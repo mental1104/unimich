@@ -1,0 +1,1177 @@
+{
+  "capturedAt": "2026-12-03T04:20:15.065Z",
+  "windows": {
+    "1h": {
+      "start": 1796268015,
+      "end": 1796271615,
+      "expected": 61,
+      "series": {
+        "cpu_percent_one_core": {
+          "query": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m])) * 100",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1.8705015783139514,
+              "mean": 1.3777045937753662,
+              "p95": 1.8705015783139514,
+              "max": 1.9950100834895912,
+              "min": 1.1276550219720816
+            },
+            {
+              "name": "immich_redis",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 0.5801633064286393,
+              "mean": 0.5066422339968281,
+              "p95": 0.5895241380139835,
+              "max": 0.6030697654435864,
+              "min": 0.1941149151677803
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 4.348552930662566,
+              "mean": 5.573376189006158,
+              "p95": 7.889798589695168,
+              "max": 8.148997407750596,
+              "min": 3.617659859994941
+            },
+            {
+              "name": "immich_server",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 0.33274662755226525,
+              "mean": 0.45236516212862277,
+              "p95": 1.4437999348209203,
+              "max": 1.762291576371438,
+              "min": 0.23585695299020112
+            },
+            {
+              "name": "postgresql",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 21.443994480436622,
+              "mean": 13.693570015429986,
+              "p95": 17.88878350285973,
+              "max": 21.443994480436622,
+              "min": 10.332877615600001
+            }
+          ]
+        },
+        "working_set_bytes": {
+          "query": "sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 35815424,
+              "mean": 124962916.72131148,
+              "p95": 162553856,
+              "max": 193654784,
+              "min": 28409856
+            },
+            {
+              "name": "immich_redis",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 61714432,
+              "mean": 175535087.21311477,
+              "p95": 199290880,
+              "max": 199434240,
+              "min": 48971776
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 389259264,
+              "mean": 1022882664.9180328,
+              "p95": 1528328192,
+              "max": 1528541184,
+              "min": 60133376
+            },
+            {
+              "name": "immich_server",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 251088896,
+              "mean": 954218260.9836066,
+              "p95": 1129590784,
+              "max": 1129701376,
+              "min": 232300544
+            },
+            {
+              "name": "postgresql",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 702173184,
+              "mean": 1209944433.3114755,
+              "p95": 1437372416,
+              "max": 1439358976,
+              "min": 473006080
+            }
+          ]
+        },
+        "rss_bytes": {
+          "query": "sum by (name) (container_memory_rss{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 16171008,
+              "mean": 97192506.75409836,
+              "p95": 130650112,
+              "max": 161849344,
+              "min": 15978496
+            },
+            {
+              "name": "immich_redis",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 6594560,
+              "mean": 140503207.86885247,
+              "p95": 178716672,
+              "max": 178888704,
+              "min": 6594560
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 64294912,
+              "mean": 68803533.63934426,
+              "p95": 73080832,
+              "max": 73093120,
+              "min": 25636864
+            },
+            {
+              "name": "immich_server",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 196243456,
+              "mean": 793706496,
+              "p95": 930910208,
+              "max": 934531072,
+              "min": 181813248
+            },
+            {
+              "name": "postgresql",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 36651008,
+              "mean": 37716572.32786885,
+              "p95": 102170624,
+              "max": 104566784,
+              "min": 18583552
+            }
+          ]
+        },
+        "read_bytes_per_second": {
+          "query": "sum by (name) (rate(container_fs_reads_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "write_bytes_per_second": {
+          "query": "sum by (name) (rate(container_fs_writes_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "network_receive_bytes_per_second": {
+          "query": "sum by (name) (rate(container_network_receive_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "network_transmit_bytes_per_second": {
+          "query": "sum by (name) (rate(container_network_transmit_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "start_time_seconds": {
+          "query": "max by (name) (container_start_time_seconds{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796261792,
+              "mean": 1796261792,
+              "p95": 1796261792,
+              "max": 1796261792,
+              "min": 1796261792
+            },
+            {
+              "name": "immich_redis",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796261793,
+              "mean": 1796261793,
+              "p95": 1796261793,
+              "max": 1796261793,
+              "min": 1796261793
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796261794,
+              "mean": 1796261794,
+              "p95": 1796261794,
+              "max": 1796261794,
+              "min": 1796261794
+            },
+            {
+              "name": "immich_server",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796261802,
+              "mean": 1796261802,
+              "p95": 1796261802,
+              "max": 1796261802,
+              "min": 1796261802
+            },
+            {
+              "name": "postgresql",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796261791,
+              "mean": 1796261791,
+              "p95": 1796261791,
+              "max": 1796261791,
+              "min": 1796261791
+            }
+          ]
+        },
+        "last_seen_seconds": {
+          "query": "max by (name) (container_last_seen{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796269798,
+              "p95": 1796271418,
+              "max": 1796271598,
+              "min": 1796267998
+            },
+            {
+              "name": "immich_redis",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796269798,
+              "p95": 1796271418,
+              "max": 1796271598,
+              "min": 1796267998
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796269798,
+              "p95": 1796271418,
+              "max": 1796271598,
+              "min": 1796267998
+            },
+            {
+              "name": "immich_server",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796269798,
+              "p95": 1796271418,
+              "max": 1796271598,
+              "min": 1796267998
+            },
+            {
+              "name": "postgresql",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796269798,
+              "p95": 1796271418,
+              "max": 1796271598,
+              "min": 1796267998
+            }
+          ]
+        },
+        "host_cpu_percent": {
+          "query": "sum(rate(node_cpu_seconds_total{job=\"nas\",mode!~\"idle|iowait\"}[5m])) / sum(rate(node_cpu_seconds_total{job=\"nas\"}[5m])) * 100",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 51.715663316963855,
+              "mean": 16.44511370059731,
+              "p95": 47.89632837023557,
+              "max": 51.715663316963855,
+              "min": 7.923944245770145
+            }
+          ]
+        },
+        "host_memory_available_bytes": {
+          "query": "node_memory_MemAvailable_bytes{job=\"nas\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 14264803328,
+              "mean": 10100708335.213116,
+              "p95": 14390398976,
+              "max": 14625005568,
+              "min": 8411463680
+            }
+          ]
+        },
+        "host_memory_total_bytes": {
+          "query": "node_memory_MemTotal_bytes{job=\"nas\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 24790577152,
+              "mean": 24790577152,
+              "p95": 24790577152,
+              "max": 24790577152,
+              "min": 24790577152
+            }
+          ]
+        },
+        "host_load1": {
+          "query": "node_load1{job=\"nas\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 8.62,
+              "mean": 3.1009836065573775,
+              "p95": 17.12,
+              "max": 19.85,
+              "min": 0.39
+            }
+          ]
+        },
+        "host_iowait_percent": {
+          "query": "sum(rate(node_cpu_seconds_total{job=\"nas\",mode=\"iowait\"}[5m])) / sum(rate(node_cpu_seconds_total{job=\"nas\"}[5m])) * 100",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 28.389957136294043,
+              "mean": 5.054164436622258,
+              "p95": 30.31946554373993,
+              "max": 38.99059672890955,
+              "min": 0.2892084681650256
+            }
+          ]
+        },
+        "host_disk_read_bytes_per_second": {
+          "query": "sum by (device) (rate(node_disk_read_bytes_total{job=\"nas\",device=~\"sata1|sata2|nvme0n1\"}[5m]))",
+          "warnings": [],
+          "result": [
+            {
+              "name": "nvme0n1",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 464080033.6842105,
+              "mean": 56217641.230946206,
+              "p95": 394702847.99999994,
+              "max": 493291555.92982453,
+              "min": 2917.5017543859644
+            },
+            {
+              "name": "sata1",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 4628235.677192982,
+              "mean": 2635690.799194708,
+              "p95": 15685768.533333331,
+              "max": 17593254.175438594,
+              "min": 0
+            },
+            {
+              "name": "sata2",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 0,
+              "mean": 4.712108139200458,
+              "p95": 14.371929824561402,
+              "max": 14.371929824561402,
+              "min": 0
+            }
+          ]
+        },
+        "host_disk_write_bytes_per_second": {
+          "query": "sum by (device) (rate(node_disk_written_bytes_total{job=\"nas\",device=~\"sata1|sata2|nvme0n1\"}[5m]))",
+          "warnings": [],
+          "result": [
+            {
+              "name": "nvme0n1",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 14308766.989473682,
+              "mean": 5799340.301179176,
+              "p95": 14946408.196491227,
+              "max": 15973110.119298244,
+              "min": 3185617.29122807
+            },
+            {
+              "name": "sata1",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 2613023.438596491,
+              "mean": 5744649.453666954,
+              "p95": 37471431.41052631,
+              "max": 44728930.80701754,
+              "min": 77055.10175438596
+            },
+            {
+              "name": "sata2",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 0,
+              "mean": 0,
+              "p95": 0,
+              "max": 0,
+              "min": 0
+            }
+          ]
+        },
+        "cadvisor_up": {
+          "query": "up{job=\"cadvisor\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 61,
+              "expected": 61,
+              "coveragePercent": 100,
+              "first": 1796268015,
+              "last": 1796271615,
+              "latest": 1,
+              "mean": 1,
+              "p95": 1,
+              "max": 1,
+              "min": 1
+            }
+          ]
+        }
+      }
+    },
+    "24h": {
+      "start": 1796185215,
+      "end": 1796271615,
+      "expected": 1441,
+      "series": {
+        "cpu_percent_one_core": {
+          "query": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m])) * 100",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 832,
+              "expected": 1441,
+              "coveragePercent": 57.737682165163086,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1.8705015783139514,
+              "mean": 2.631894856382991,
+              "p95": 1.9095768729742963,
+              "max": 241.9765826648422,
+              "min": 0.32178605171848557
+            },
+            {
+              "name": "immich_redis",
+              "samples": 844,
+              "expected": 1441,
+              "coveragePercent": 58.57043719639139,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 0.5801633064286393,
+              "mean": 0.5408105454305733,
+              "p95": 0.626889160903455,
+              "max": 3.3338687033397263,
+              "min": 0.06412478594274472
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 840,
+              "expected": 1441,
+              "coveragePercent": 58.29285218598196,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 4.348552930662566,
+              "mean": 5.97215400853592,
+              "p95": 7.9112416808134896,
+              "max": 22.586679760204124,
+              "min": 1.6114039572510608
+            },
+            {
+              "name": "immich_server",
+              "samples": 833,
+              "expected": 1441,
+              "coveragePercent": 57.807078417765446,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 0.33274662755226525,
+              "mean": 2.4736016597624504,
+              "p95": 6.381667509794517,
+              "max": 115.14640369343098,
+              "min": 0.1280542049201358
+            },
+            {
+              "name": "postgresql",
+              "samples": 843,
+              "expected": 1441,
+              "coveragePercent": 58.50104094378904,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 21.443994480436622,
+              "mean": 14.890221333989347,
+              "p95": 17.357804673010836,
+              "max": 104.48871845038245,
+              "min": 0.14206242000000202
+            }
+          ]
+        },
+        "working_set_bytes": {
+          "query": "sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 842,
+              "expected": 1441,
+              "coveragePercent": 58.431644691186676,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 35815424,
+              "mean": 288966714.3752969,
+              "p95": 865353728,
+              "max": 1796644864,
+              "min": 28409856
+            },
+            {
+              "name": "immich_redis",
+              "samples": 853,
+              "expected": 1441,
+              "coveragePercent": 59.19500346981263,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 61714432,
+              "mean": 185026855.31535757,
+              "p95": 197693440,
+              "max": 202514432,
+              "min": 48971776
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 851,
+              "expected": 1441,
+              "coveragePercent": 59.056210964607914,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 389259264,
+              "mean": 1197926209.880141,
+              "p95": 1852219392,
+              "max": 2862202880,
+              "min": 60133376
+            },
+            {
+              "name": "immich_server",
+              "samples": 841,
+              "expected": 1441,
+              "coveragePercent": 58.36224843858432,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 251088896,
+              "mean": 1106019302.43044,
+              "p95": 1541033984,
+              "max": 2835238912,
+              "min": 232300544
+            },
+            {
+              "name": "postgresql",
+              "samples": 852,
+              "expected": 1441,
+              "coveragePercent": 59.12560721721027,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 702173184,
+              "mean": 1506658260.7323945,
+              "p95": 2184732672,
+              "max": 2397736960,
+              "min": 97914880
+            }
+          ]
+        },
+        "rss_bytes": {
+          "query": "sum by (name) (container_memory_rss{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 842,
+              "expected": 1441,
+              "coveragePercent": 58.431644691186676,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 16171008,
+              "mean": 104016149.28266034,
+              "p95": 195272704,
+              "max": 602324992,
+              "min": 15978496
+            },
+            {
+              "name": "immich_redis",
+              "samples": 853,
+              "expected": 1441,
+              "coveragePercent": 59.19500346981263,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 6594560,
+              "mean": 71843158.13364595,
+              "p95": 178565120,
+              "max": 178921472,
+              "min": 6594560
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 851,
+              "expected": 1441,
+              "coveragePercent": 59.056210964607914,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 64294912,
+              "mean": 499206902.0728555,
+              "p95": 1025445888,
+              "max": 2520633344,
+              "min": 25636864
+            },
+            {
+              "name": "immich_server",
+              "samples": 841,
+              "expected": 1441,
+              "coveragePercent": 58.36224843858432,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 196243456,
+              "mean": 958735417.2271106,
+              "p95": 1343729664,
+              "max": 2412208128,
+              "min": 181813248
+            },
+            {
+              "name": "postgresql",
+              "samples": 852,
+              "expected": 1441,
+              "coveragePercent": 59.12560721721027,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 36651008,
+              "mean": 150594968.63849765,
+              "p95": 344510464,
+              "max": 611893248,
+              "min": 5709824
+            }
+          ]
+        },
+        "read_bytes_per_second": {
+          "query": "sum by (name) (rate(container_fs_reads_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "write_bytes_per_second": {
+          "query": "sum by (name) (rate(container_fs_writes_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "network_receive_bytes_per_second": {
+          "query": "sum by (name) (rate(container_network_receive_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "network_transmit_bytes_per_second": {
+          "query": "sum by (name) (rate(container_network_transmit_bytes_total{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"}[5m]))",
+          "warnings": [],
+          "result": []
+        },
+        "start_time_seconds": {
+          "query": "max by (name) (container_start_time_seconds{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 836,
+              "expected": 1441,
+              "coveragePercent": 58.01526717557252,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796261792,
+              "mean": 1796199021.4354067,
+              "p95": 1796261792,
+              "max": 1796261792,
+              "min": 1796171249
+            },
+            {
+              "name": "immich_redis",
+              "samples": 836,
+              "expected": 1441,
+              "coveragePercent": 58.01526717557252,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796261793,
+              "mean": 1796199022.4354067,
+              "p95": 1796261793,
+              "max": 1796261793,
+              "min": 1796171250
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 836,
+              "expected": 1441,
+              "coveragePercent": 58.01526717557252,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796261794,
+              "mean": 1796199024.0311005,
+              "p95": 1796261794,
+              "max": 1796261794,
+              "min": 1796171252
+            },
+            {
+              "name": "immich_server",
+              "samples": 824,
+              "expected": 1441,
+              "coveragePercent": 57.18251214434421,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796261802,
+              "mean": 1796209909.5109224,
+              "p95": 1796261802,
+              "max": 1796261802,
+              "min": 1796185117
+            },
+            {
+              "name": "postgresql",
+              "samples": 836,
+              "expected": 1441,
+              "coveragePercent": 58.01526717557252,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796261791,
+              "mean": 1796199022.0430622,
+              "p95": 1796261791,
+              "max": 1796261791,
+              "min": 1796171250
+            }
+          ]
+        },
+        "last_seen_seconds": {
+          "query": "max by (name) (container_last_seen{job=\"cadvisor\",name=~\"immich_server|immich_machine_learning|immich_redis|immich_scene_coordinator|postgresql\",image!=\"\"})",
+          "warnings": [],
+          "result": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 853,
+              "expected": 1441,
+              "coveragePercent": 59.19500346981263,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796218827.0890973,
+              "p95": 1796269078,
+              "max": 1796271598,
+              "min": 1796185198
+            },
+            {
+              "name": "immich_redis",
+              "samples": 853,
+              "expected": 1441,
+              "coveragePercent": 59.19500346981263,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796218827.0890973,
+              "p95": 1796269078,
+              "max": 1796271598,
+              "min": 1796185198
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 853,
+              "expected": 1441,
+              "coveragePercent": 59.19500346981263,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796218827.0890973,
+              "p95": 1796269078,
+              "max": 1796271598,
+              "min": 1796185198
+            },
+            {
+              "name": "immich_server",
+              "samples": 842,
+              "expected": 1441,
+              "coveragePercent": 58.431644691186676,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796218851.5902612,
+              "p95": 1796269078,
+              "max": 1796271598,
+              "min": 1796185198
+            },
+            {
+              "name": "postgresql",
+              "samples": 853,
+              "expected": 1441,
+              "coveragePercent": 59.19500346981263,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1796271598,
+              "mean": 1796218827.0890973,
+              "p95": 1796269078,
+              "max": 1796271598,
+              "min": 1796185198
+            }
+          ]
+        },
+        "host_cpu_percent": {
+          "query": "sum(rate(node_cpu_seconds_total{job=\"nas\",mode!~\"idle|iowait\"}[5m])) / sum(rate(node_cpu_seconds_total{job=\"nas\"}[5m])) * 100",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 51.715663316963855,
+              "mean": 10.65191980681055,
+              "p95": 20.789977762610427,
+              "max": 94.43252586631458,
+              "min": 0.8681135225378154
+            }
+          ]
+        },
+        "host_memory_available_bytes": {
+          "query": "node_memory_MemAvailable_bytes{job=\"nas\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 850,
+              "expected": 1441,
+              "coveragePercent": 58.986814712005554,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 14264803328,
+              "mean": 9647758246.851765,
+              "p95": 11440476160,
+              "max": 19224117248,
+              "min": 6352998400
+            }
+          ]
+        },
+        "host_memory_total_bytes": {
+          "query": "node_memory_MemTotal_bytes{job=\"nas\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 850,
+              "expected": 1441,
+              "coveragePercent": 58.986814712005554,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 24790577152,
+              "mean": 24790577152,
+              "p95": 24790577152,
+              "max": 24790577152,
+              "min": 24790577152
+            }
+          ]
+        },
+        "host_load1": {
+          "query": "node_load1{job=\"nas\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 850,
+              "expected": 1441,
+              "coveragePercent": 58.986814712005554,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 8.62,
+              "mean": 1.5782941176470588,
+              "p95": 4.03,
+              "max": 21.02,
+              "min": 0.03
+            }
+          ]
+        },
+        "host_iowait_percent": {
+          "query": "sum(rate(node_cpu_seconds_total{job=\"nas\",mode=\"iowait\"}[5m])) / sum(rate(node_cpu_seconds_total{job=\"nas\"}[5m])) * 100",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 28.389957136294043,
+              "mean": 1.8503243609201168,
+              "p95": 5.238210612101047,
+              "max": 51.92579887031563,
+              "min": 0.04173622704503994
+            }
+          ]
+        },
+        "host_disk_read_bytes_per_second": {
+          "query": "sum by (device) (rate(node_disk_read_bytes_total{job=\"nas\",device=~\"sata1|sata2|nvme0n1\"}[5m]))",
+          "warnings": [],
+          "result": [
+            {
+              "name": "nvme0n1",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 464080033.6842105,
+              "mean": 7304190.792614753,
+              "p95": 23269275.396491226,
+              "max": 493291555.92982453,
+              "min": 0
+            },
+            {
+              "name": "sata1",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 4628235.677192982,
+              "mean": 416452.1154215733,
+              "p95": 1475436.687719298,
+              "max": 17593254.175438594,
+              "min": 0
+            },
+            {
+              "name": "sata2",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 0,
+              "mean": 4.6089494835499885,
+              "p95": 14.371929824561402,
+              "max": 17.379593086709345,
+              "min": 0
+            }
+          ]
+        },
+        "host_disk_write_bytes_per_second": {
+          "query": "sum by (device) (rate(node_disk_written_bytes_total{job=\"nas\",device=~\"sata1|sata2|nvme0n1\"}[5m]))",
+          "warnings": [],
+          "result": [
+            {
+              "name": "nvme0n1",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 14308766.989473682,
+              "mean": 5625441.436346394,
+              "p95": 17190082.02105263,
+              "max": 68479965.86666666,
+              "min": 6418.857983999999
+            },
+            {
+              "name": "sata1",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 2613023.438596491,
+              "mean": 1193161.205384739,
+              "p95": 5920257.796491227,
+              "max": 44728930.80701754,
+              "min": 2239.913984
+            },
+            {
+              "name": "sata2",
+              "samples": 862,
+              "expected": 1441,
+              "coveragePercent": 59.81956974323387,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 0,
+              "mean": 0,
+              "p95": 0,
+              "max": 0,
+              "min": 0
+            }
+          ]
+        },
+        "cadvisor_up": {
+          "query": "up{job=\"cadvisor\"}",
+          "warnings": [],
+          "result": [
+            {
+              "name": "host",
+              "samples": 1422,
+              "expected": 1441,
+              "coveragePercent": 98.68147120055517,
+              "first": 1796185215,
+              "last": 1796271615,
+              "latest": 1,
+              "mean": 0.5879043600562588,
+              "p95": 1,
+              "max": 1,
+              "min": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

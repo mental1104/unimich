@@ -1,3 +1,11 @@
+2026-12-03 — Go API 模块分层与生产资源基线
+- 来源分支 codex/feature-go-api-foundation，从 dev dae0ca73b0a2d6310fa7005c53cac697ff73d7d0 创建；官方 v3.4.2 基线不变，未同步上游。使用独立 worktree，主工作区仍在 dev，保护原有测试矩阵与 HLS 修复的未提交内容，不混入本次变更。
+- 新增 server/go-api：独立 go.mod、15 个只有职责注释的 Go 包，以及进程入口、SQL 查询与编译 schema 的目录说明。明确 transport→application→domain/ports 与适配器依赖边界；数据库采用 pgx + sqlc 的方向，尚未引入依赖、生成查询或实现可运行 API。
+- 新增 server/docs/go-api：分层、业务责任、实施顺序，以及 2026-12-03 已认证 Grafana nas-overview v22 的 1h/24h 资源原始样本、统计、曲线和本机部署快照。固定采样时间、PromQL、CPU/内存口径、镜像 ID 与样本覆盖率；24h 采集不完整，空 I/O/网络指标不记零，共享数据库和 API/worker 资源不混算。
+- API 进程快照同时记录 RSS 与 VmSwap，避免将大量换出的页面误算为低内存需求；生产镜像与本地源码基线不同，当前证据只用于容量观察，不构成 Go 性能收益或客户端验收结论。
+- 检查：使用已有 Go 1.27.4 工具链执行 go test ./... 与 go vet ./... 均通过，但所有包均无测试文件；gofmt 无待格式化文件。原始样本/统计数值、文档相对链接和 Git diff 另行静态核对。未执行 Go HTTP、数据库、队列互操作或性能测试。
+- HTTP/API/SDK/数据库/迁移/官方客户端行为无变更，未接入构建、CI 或生产部署；凭据与登录 Cookie 未进入仓库。回退本次新增目录和日志即可，不涉及数据回滚。
+
 2026-12-02 — Remmich 迁入 ios/ 单仓维护
 - 从独立客户端 664e8487 导入完整历史与源码到 ios/；移除 clients/remmich gitlink，保留 e2e 测试子模块。未同步新的官方 Immich 基线。
 - 根目录 iOS CI 使用 ios/ 工作目录、独立工作流名称和 ios-v 发布标签；保留原 SHA/产物/成功测试门禁。更新文档、开发约束和上游 subtree 同步入口；后端 main 不接收客户端同步。
