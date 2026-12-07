@@ -2,9 +2,11 @@
 
 <img src="web/static/icon.svg" width="96" alt="Unimich 标志" />
 
-面向所有平台、以自托管相册为唯一事实源的照片与视频管理平台。服务端、Web 和 iPhone/iPad 客户端在同一仓库维护。服务端与 Web 基于 Immich，iOS 客户端源自 Remmich；上游版权和许可证保留。
+以自托管相册为唯一事实源的照片与视频管理平台，当前客户端面向 Web 和原生 iPhone/iPad。服务端、Web 和 iPhone/iPad 客户端在同一仓库维护。服务端与 Web 基于 Immich，iOS 客户端源自 Remmich；上游版权和许可证保留。
 
-仓库：[mental1104/unimich](https://github.com/mental1104/unimich)。`main` 维护产品稳定版本，`dev` 集成日常开发，两者包含 Go API、Web 和 iOS。原 TypeScript `dev` 保留在维护标签 [`unimich-typescript-maintenance-20261207`](https://github.com/mental1104/unimich/tree/unimich-typescript-maintenance-20261207)。
+仓库：[mental1104/unimich](https://github.com/mental1104/unimich)。`main` 维护产品稳定版本，`dev` 集成日常开发，两者包含 Go API、Web 和 iOS。当前移动端只维护 `ios/` 的 Swift 原生客户端，暂停 Android；旧 Flutter/Dart 客户端及专用工具链已从产品代码移除，历史仍可从 Git 恢复。
+
+原 TypeScript `dev` 保留在维护标签 [`unimich-typescript-maintenance-20261207`](https://github.com/mental1104/unimich/tree/unimich-typescript-maintenance-20261207)。
 
 | 模块 | 入口 |
 | --- | --- |

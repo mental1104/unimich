@@ -3,57 +3,29 @@
   "extends": ["local>immich-app/.github:renovate-config"],
   "packageRules": [
     {
-      "matchFileNames": [
-        "machine-learning/**"
-      ],
       "groupName": "machine-learning",
+      "matchFileNames": ["machine-learning/**"],
       "rangeStrategy": "in-range-only"
     },
     {
-      "matchFileNames": [
-        "machine-learning/**"
-      ],
-      "matchPackageNames": [
-        "onnxruntime*",
-        "rknn-toolkit-lite2"
-      ],
-      "groupName": null
+      "groupName": null,
+      "matchFileNames": ["machine-learning/**"],
+      "matchPackageNames": ["onnxruntime*", "rknn-toolkit-lite2"]
     },
     {
-      "matchFileNames": [
-        "mobile/**"
-      ],
-      "groupName": "mobile",
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "addLabels": [
-        "📱mobile"
-      ]
-    },
-    {
+      "enabled": false,
       "matchPackageNames": ["ghcr.io/immich-app/postgres"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
+      "matchUpdateTypes": ["major"]
     },
     {
       "matchPackageNames": ["ghcr.io/immich-app/base-server-*"],
       "maxMajorIncrement": 0
     },
     {
-      "matchPackageNames": ["ruby"],
+      "enabled": false,
       "groupName": "ruby",
       "matchCurrentVersion": "< 3.4",
-      "enabled": false
+      "matchPackageNames": ["ruby"]
     }
-  ],
-  "ignorePaths": [
-    "mobile/ios",
-    "mobile/android"
-  ],
-  "ignoreDeps": [
-    "http",
-    "intl"
   ]
 }

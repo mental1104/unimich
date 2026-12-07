@@ -1,3 +1,9 @@
+## Native-only product checkout, 2026-12-08
+
+The product now maintains the existing Swift client in `ios/` only. The legacy Flutter/Dart mobile client, Android packaging, dedicated Rust/Dart bridge, Dart OpenAPI generation and associated mobile CI/devcontainer/release hooks have been removed. This is repository cleanup, not a rewrite of this client. The existing backup error log now uses explicit self captures for two properties so Swift 6 can compile it; no app feature, API source, server contract, backend worker or Web behavior changes. Android is paused; the removed client remains recoverable from Git history.
+
+The cleanup configuration checks and the 18 remaining version-transition tests pass. The existing standalone fork-contract command fails because its explicit source list omits types now used by `LibraryMutationClient` (including `MediaAccountScope` and `LocalMediaSavePermit`); the script and client inputs match the fetched dev baseline. This is an existing check failure, not passing contract evidence. The native iPhone/iPad arm64 build succeeds after that log-only compile fix. Development signing remains blocked: Xcode has no signed-in account and the required app provisioning profile is absent. No new physical-device or production-library acceptance is claimed.
+
 ## Unimich product name, 2026-12-04
 
 The product display name is Unimich across the server, Web and personal iOS client. Existing Bundle IDs and SideStore installation identity are preserved; the Xcode project/scheme, Keychain, local storage, system Photos album and server protocol identities are not renamed. Static checks confirm 1856 matching localization keys per language and matching format placeholders. NAS lacks swiftc, so compilation, signing and device upgrade remain unverified. Current GitHub and SideStore content URLs retain the existing immix repository address. No production or device deployment occurred.

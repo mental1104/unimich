@@ -12,7 +12,7 @@
 | `ios/` | Unimich iPhone/iPad 客户端，普通 Git 目录 | `./unimich ios build`、`./unimich ios check` |
 | `packages/sdk/`、`open-api/` | 共享 API 契约和 SDK | Web 入口先构建 SDK；生成链保持原路径 |
 | `server/test/compatibility/` | Go/TypeScript HTTP 对照及验收 | 沿用已有隔离栈和运行器 |
-| `mobile/` | 保留的上游 Flutter 客户端 | 不作为 Unimich 自有 iOS 客户端修改 |
+| 移动端历史 | 旧 Flutter/Android 客户端已按用户要求移除 | 当前只维护 `ios/`；历史可从 Git 恢复 |
 
 不再增加 `clients/`、第二个 Go 服务目录或重复客户端仓库。2026-12-07 按用户要求，将现有 Go 重构整合到 `main` 和 `dev`。`main` 维护产品稳定版本，`dev` 集成后续开发；原 TypeScript `dev` 固定在维护标签 `unimich-typescript-maintenance-20261207`（`dae0ca73b0a2d6310fa7005c53cac697ff73d7d0`）。分支整合不触发本地生产部署，未上线的 worker 空闲 CPU 优化仍需独立部署。
 

@@ -16,8 +16,8 @@ Swift packages resolve through Xcode. The local API package's generator and runt
 ## Build and run
 
 ```bash
-git clone --branch dev https://github.com/mental1104/immix.git
-cd immix/ios
+git clone --branch dev https://github.com/mental1104/unimich.git
+cd unimich/ios
 open Remmich.xcodeproj
 ```
 

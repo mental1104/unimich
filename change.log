@@ -1,3 +1,11 @@
+2026-12-08 仅保留现有 Swift iOS 客户端，移除 Flutter/Android 产品链（codex/chore-native-ios-only）
+- 基于拉取后的 origin/dev 697fd0e9c03117e46acecc98db00c0454b3728be；无上游同步。按用户要求保留已有 ios/Remmich，不重写客户端、不增加功能，暂停 Android。
+- 移除旧 mobile/ Flutter/Dart 源码、专用 native/ Rust/Dart 桥接、Android fastlane/devcontainer、Dart OpenAPI 生成模板与补丁，以及 Flutter 构建/分析/测试/F-Droid 工作流；移除 draft-release 的旧 APK 构建/下载依赖。清理 mise 工具与锁、Renovate、标签/负责人、版本脚本中的失效入口；原生 iOS CI 和发布门禁保持。
+- 保留 ios/ 原生功能、Swift 包及锁、服务端/Go/worker/Web/API Schema、TypeScript SDK、共享 i18n 和上游许可；仅补 PhotoBackupController 错误日志中两个 self. 显式捕获，修复实际编译错误；修正文档仓库链接与原生平台约定。无 HTTP/DTO/数据库/安装身份变化。
+- 实际检查：18 项版本转换单测通过；修改文件 Prettier、剩余工作流 YAML、mise TOML、可复用工作流路径、无 Dart/Flutter 活跃入口与 git diff --check 通过。独立 Swift 契约脚本失败：源清单缺少 MediaAccountScope、LocalMediaSavePermit 等现有依赖；已核对脚本和输入与 origin/dev 一致，未将失败写成通过。
+- 构建与存储：依赖、源码、DerivedData、SPM/pnpm 缓存、日志和 TMPDIR 均放外接 SSD 的 AppleBuild 开发卷；Apple OpenAPI 生成插件经 Xcode 正常信任流程启用，未跳过插件验证。签名构建先遇到未落盘描述文件，再返回 No Accounts；当前 Xcode 账户列表为空，证书仍有效，待重新登录后完成签名验证。补齐两处日志 self. 后，完整 iPhone/iPad arm64 未签名编译 BUILD SUCCEEDED；尚未完成开发签名，不能据此安装真机。
+- 尚未验证模拟器、iPhone/iPad 安装/启动、真实账号图库和完整 CI；未修改/部署 NAS。回退可 revert 本次清理提交，从 Git 历史恢复旧客户端链，无数据迁移或数据库回滚。
+
 2026-12-07 保存 TypeScript 维护标签并整合 Go 产品分支
 - 按用户要求改变分支职责：现有 codex/feature-go-api-foundation 的 Go API、Web、iOS、兼容测试与部署说明整合到 main/dev；原 dev 的 dae0ca73b0a2d6310fa7005c53cac697ff73d7d0 已打注释标签 unimich-typescript-maintenance-20261207 并推送。沿用官方 v3.4.2，没有新增上游同步，保留全部上游/Fork 历史与许可证。
 - 更新分支维护说明；现有 TypeScript HLS 小尺寸声明修复单独提交。API、数据库、媒体路径、Bundle ID 与安装身份不因本次整合改变；既有 AI 暂停范围保留。
