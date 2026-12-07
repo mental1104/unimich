@@ -1,0 +1,11 @@
+{
+  "source": "https://nodejs.org/dist/v24.22.1/node-v24.22.1.tar.xz",
+  "archiveSHA256": "4f5379796280cdaeb0c2f358fd04b6a16cc4fb7dfa83b5a8c91a9d963b435231",
+  "subdirectory": "node-v24.22.1/deps/zlib",
+  "declaredVersion": "1.3.2.1-motley",
+  "frozenNodeReportedVersion": "1.3.2.1-motley-285e94b",
+  "purpose": "Match original Node-interposed PNG compression without shipping Node",
+  "changes": "Original C sources unchanged; standalone shared build uses existing native CMake project, portable CPU_NO_SIMD and upstream version script",
+  "license": "ZLIB-LICENSE",
+  "scope": "Private library directory selected only by photo edit image child process"
+}

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 原生矢量验收图：所有线条和色块均由本文件定义，无脚本、外链或位图。透明边缘用于检查查看器底色。 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="960" viewBox="0 0 1200 960" role="img" aria-labelledby="title description">
+  <title id="title">鹈鹕骑自行车</title>
+  <desc id="description">一只戴着薄荷色围巾的白色鹈鹕，骑着珊瑚红自行车，迎着海风悠闲前行。</desc>
+  <metadata>
+    <x:xmpmeta xmlns:x="adobe:ns:meta/">
+      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreateDate="2026-11-30T21:00:00+08:00">
+          <dc:title><rdf:Alt><rdf:li xml:lang="x-default">鹈鹕骑自行车 · SVG 原图验收</rdf:li></rdf:Alt></dc:title>
+        </rdf:Description>
+      </rdf:RDF>
+    </x:xmpmeta>
+  </metadata>
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2f2ef"/>
+      <stop offset="1" stop-color="#f6f5e8"/>
+    </linearGradient>
+    <linearGradient id="pouch" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffd36d"/>
+      <stop offset="1" stop-color="#f5a75a"/>
+    </linearGradient>
+  </defs>
+  <!-- 背景留有透明边界；海面与太阳均为独立矢量形状。 -->
+  <path d="M133 500C110 300 272 199 469 212S880 202 1027 399s22 389-203 407H359C224 784 144 672 133 500Z" fill="url(#sea)"/>
+  <circle cx="300" cy="315" r="67" fill="#f5ca70"/>
+  <g fill="none" stroke="#294a50" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M164 835H1040" stroke-width="5"/>
+    <path d="M235 856h132m75 0h48m390 0h80" stroke-width="3" opacity=".25"/>
+    <path d="M198 481h104m-140 24h75m-22 24h57" stroke-width="5" opacity=".45"/>
+    <path d="M882 169q16-19 32 0 15-19 31 0m-135 27q12-14 24 0 12-14 24 0" stroke-width="4" opacity=".45"/>
+  </g>
+  <g font-family="'Noto Sans', 'Noto Sans CJK SC', sans-serif" fill="#294a50">
+    <text x="120" y="116" font-size="17" font-weight="700" letter-spacing="6">PELICAN PEDAL CLUB</text>
+    <text x="119" y="169" font-size="38" font-weight="700">A VERY GOOD RIDE</text>
+    <text x="123" y="199" font-size="15" letter-spacing="2">SEA BREEZE · TWO WHEELS · NO RUSH</text>
+  </g>
+  <!-- 轮圈、辐条和车架保留细线，供高倍缩放时检查矢量清晰度。 -->
+  <g fill="none" stroke="#294a50" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="16" fill="#f9f9ed"><circle cx="348" cy="724" r="105"/><circle cx="829" cy="724" r="105"/></g>
+    <g stroke="#bac8bd" stroke-width="2">
+      <path d="M348 627v194m-97-97h194m-166-69 138 138m-138 0 138-138M829 627v194m-97-97h194m-166-69 138 138m-138 0 138-138"/>
+      <circle cx="348" cy="724" r="94"/><circle cx="829" cy="724" r="94"/>
+    </g>
+    <g stroke="#e27661" stroke-width="13">
+      <path d="m348 724 177-160 72 160H348l141-108h278L597 724m170-108 62 108M525 564l-17-45m259 97-23-70q-4-22 21-23h40"/>
+    </g>
+    <path d="M483 519h72" stroke-width="17"/>
+    <path d="M787 524h35" stroke-width="13"/>
+    <circle cx="597" cy="724" r="25" fill="#f9f9ed" stroke-width="6"/>
+    <path d="m582 709 31 31m-4-3 24 5m-55-34-23-6" stroke-width="7"/>
+    <circle cx="348" cy="724" r="8" fill="#294a50" stroke-width="2"/>
+    <circle cx="829" cy="724" r="8" fill="#294a50" stroke-width="2"/>
+    <path d="M255 658q90-100 185 0" stroke="#e27661" stroke-width="7"/>
+    <path d="M741 658q90-100 180 0" stroke="#e27661" stroke-width="7"/>
+  </g>
+  <!-- 鹈鹕的长喙与喉囊构成识别特征，翅膀握住车把，蹼足踩着踏板。 -->
+  <g stroke="#294a50" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m548 521 56 74-52 74 38 32" fill="none" stroke="#d89e47" stroke-width="13"/>
+    <path d="m569 691 32 9-8 13-42-8Z" fill="#eab05a"/>
+    <path d="m470 404-73-27 19 53-41-10 53 71" fill="#dce6db"/>
+    <path d="M432 437c6-75 89-116 159-87 50 20 60 42 72 29 23-24 9-70 24-109 18-45 79-55 114-23 34 31 28 77 6 113-30 47-47 60-54 108-8 58-71 105-146 104-83-1-156-53-175-135Z" fill="#fffced"/>
+    <path d="M457 424c25-28 80-27 119-4 38 23 40 67 82 73-31 28-84 28-120 7-36-20-56-51-81-76Z" fill="#e5ece1"/>
+    <path d="M481 439q45 5 72 40m-51-53q44 3 70 36m-34-39q32 5 50 26" fill="none" stroke="#bdcec4" stroke-width="3"/>
+    <path d="M674 438q61 20 100 67l24 19" fill="none" stroke="#fffced" stroke-width="25"/>
+    <path d="M674 438q61 20 100 67l24 19" fill="none" stroke-width="5"/>
+    <path d="m637 546 47 54-67 120 25 19" fill="none" stroke="#d89e47" stroke-width="13"/>
+    <path d="m632 730 29 8-7 15-42-8Z" fill="#eab05a"/>
+    <path d="M781 279q104-8 247 29c17 4 20 14 4 19l-184 43q-46 11-64-34Z" fill="url(#pouch)"/>
+    <path d="M781 279q104-8 247 29c17 4 20 14 4 19l-235-7" fill="#f5b84e"/>
+    <path d="m1013 314 27 3" fill="none" stroke-width="3"/>
+    <path d="M789 335q20 26 54 17" fill="none" stroke="#c78339" stroke-width="3"/>
+    <circle cx="775" cy="258" r="13" fill="#fff" stroke-width="4"/>
+    <circle cx="779" cy="258" r="6" fill="#294a50" stroke="none"/>
+    <circle cx="781" cy="256" r="2" fill="#fff" stroke="none"/>
+    <path d="m751 232 23-7" fill="none" stroke-width="4"/>
+    <path d="m706 226 12-19 8 16" fill="#fffced"/>
+    <path d="M677 367q24 21 63 16l-5 26q-36 5-65-15Z" fill="#69b7a4"/>
+    <path d="m681 388-81-21 12 34 67 10Z" fill="#69b7a4"/>
+    <path d="m682 392-57 25 30 16 40-28Z" fill="#8fcdba"/>
+  </g>
+  <g fill="none" stroke="#6f9c87" stroke-width="4" stroke-linecap="round">
+    <path d="m177 832-9-23m10 13 13-15m800 25 6-27m-5 18-12-11m38 20 7-18"/>
+  </g>
+  <text x="1043" y="891" text-anchor="end" font-family="sans-serif" font-size="12" letter-spacing="3" fill="#57756f">VECTOR ORIGINAL · SVG</text>
+</svg>

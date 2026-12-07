@@ -1,0 +1,170 @@
+[
+  {
+    "header": "",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip",
+    "expected": "gzip"
+  },
+  {
+    "header": "GZIP",
+    "expected": "gzip"
+  },
+  {
+    "header": "deflate",
+    "expected": "deflate"
+  },
+  {
+    "header": "br",
+    "expected": "br"
+  },
+  {
+    "header": "identity",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip, deflate",
+    "expected": "gzip"
+  },
+  {
+    "header": "deflate, gzip",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip, br",
+    "expected": "br"
+  },
+  {
+    "header": "br, gzip",
+    "expected": "br"
+  },
+  {
+    "header": "*",
+    "expected": "br"
+  },
+  {
+    "header": "*;q=0",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;q=0",
+    "expected": "identity"
+  },
+  {
+    "header": "identity;q=0",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;q=.5,br;q=.4",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=.4,br;q=.5",
+    "expected": "br"
+  },
+  {
+    "header": "gzip;q=.5,identity;q=1",
+    "expected": "identity"
+  },
+  {
+    "header": "deflate;q=.5,gzip;q=.5",
+    "expected": "gzip"
+  },
+  {
+    "header": "identity;q=1,deflate;q=1",
+    "expected": "identity"
+  },
+  {
+    "header": "deflate,identity",
+    "expected": "deflate"
+  },
+  {
+    "header": "br;q=0,*;q=1",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=0,*;q=1",
+    "expected": "br"
+  },
+  {
+    "header": "*;q=.5,identity;q=0",
+    "expected": "br"
+  },
+  {
+    "header": "gzip;q=NaN",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;q=",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;q=0.3junk",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=2",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=-1",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;q=0,gzip;q=1",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=1,gzip;q=0",
+    "expected": "gzip"
+  },
+  {
+    "header": "br;q=0.5,gzip;q=0.5,identity;q=1",
+    "expected": "identity"
+  },
+  {
+    "header": "unknown",
+    "expected": "identity"
+  },
+  {
+    "header": "unknown;q=.1",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;Q=0",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=1;q=0",
+    "expected": "gzip"
+  },
+  {
+    "header": "gzip;q=1e-1,deflate;q=.2",
+    "expected": "deflate"
+  },
+  {
+    "header": "br;q=Infinity,gzip;q=Infinity",
+    "expected": "br"
+  },
+  {
+    "header": "gzip;q=0.0;v=x",
+    "expected": "identity"
+  },
+  {
+    "header": "gzip;q=0,deflate;q=0,identity;q=0",
+    "expected": "identity"
+  },
+  {
+    "header": " identity ; q=0.3 ,gzip;q=0.3",
+    "expected": "gzip"
+  },
+  {
+    "header": "br;q=.5,*;q=.8",
+    "expected": "gzip"
+  },
+  {
+    "header": "*;q=0,gzip;q=.2",
+    "expected": "gzip"
+  }
+]

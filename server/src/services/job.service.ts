@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { UnrecoverableError } from 'bullmq';
 import { OnEvent } from 'src/decorators.js';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { JobCreateDto } from 'src/dtos/job.dto.js';
 import { AssetType, AssetVisibility, IntegrityReport, JobName, JobStatus, ManualJobName } from 'src/enum.js';
 import { ArgsOf } from 'src/repositories/event.repository.js';
+import { PIPELINE_QUEUES } from 'src/repositories/queue-pause.repository.js';
 import { ForkAssetTask, type ForkAssetTaskName } from 'src/schema/tables/fork-asset-task-status.table.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobItem } from 'src/types.js';
@@ -11,6 +13,15 @@ import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 
 const getAssetTaskName = (item: JobItem): ForkAssetTaskName | undefined => {
   switch (item.name) {
+    case JobName.SmartSearch: {
+      return ForkAssetTask.SmartSearch;
+    }
+    case JobName.Ocr: {
+      return ForkAssetTask.Ocr;
+    }
+    case JobName.AssetDetectDuplicates: {
+      return ForkAssetTask.DuplicateDetection;
+    }
     case JobName.AssetGenerateThumbnails: {
       return ForkAssetTask.ThumbnailGeneration;
     }
@@ -109,7 +120,12 @@ export class JobService extends BaseService {
   }
 
   @OnEvent({ name: 'JobRun' })
-  async onJobRun(...[queueName, job]: ArgsOf<'JobRun'>) {
+  /**
+   * 执行并持久化任务结果；照片链路的异常交还 BullMQ，避免失败被当作成功删除。
+   * @param args 队列、原任务及可选执行次数；省略次数表示执行一次。
+   * @returns 成功或跳过时完成；异常参与有界重试，显式 Failed 为不可重试终态。
+   */
+  async onJobRun(...[queueName, job, execution]: ArgsOf<'JobRun'>) {
     try {
       await this.eventRepository.emit('JobStart', queueName, job);
       if (job.name === JobName.AssetExtractMetadata) {
@@ -122,6 +138,9 @@ export class JobService extends BaseService {
         }
       }
       const response = await this.jobRepository.run(job);
+      if (response === JobStatus.Failed && PIPELINE_QUEUES.has(queueName)) {
+        throw new UnrecoverableError(`Job handler returned failed: ${job.name}`);
+      }
       await this.eventRepository.emit('JobSuccess', { job, response });
       if (response && typeof response === 'string' && [JobStatus.Success, JobStatus.Skipped].includes(response)) {
         const taskName = getAssetTaskName(job);
@@ -145,13 +164,21 @@ export class JobService extends BaseService {
         const assetId = getAssetTaskId(job);
         if (taskName && assetId) {
           try {
-            await this.assetJobRepository.failAssetTask(assetId, taskName, error);
+            const retrying =
+              !(error instanceof UnrecoverableError) && (execution?.attempt ?? 1) < (execution?.maxAttempts ?? 1);
+            await (retrying
+              ? this.assetJobRepository.retryAssetTask(assetId, taskName, error)
+              : this.assetJobRepository.failAssetTask(assetId, taskName, error));
           } catch (statusError) {
             this.logger.error(`Failed to persist ${taskName} failure for asset ${assetId}: ${statusError}`);
           }
         }
       }
       await this.eventRepository.emit('JobError', { job, error });
+      if (PIPELINE_QUEUES.has(queueName)) {
+        // 不吞掉错误，BullMQ 才会保留失败记录并执行约定的退避重试。
+        throw error;
+      }
     } finally {
       await this.eventRepository.emit('JobComplete', queueName, job);
     }
@@ -162,6 +189,12 @@ export class JobService extends BaseService {
    * @param item 已完成的任务及其资产上下文。
    * @param response 当前任务的最终状态。
    * @returns 后续任务安排完成时结束；队列失败将向上抛出。
+   */
+  /**
+   * 按任务结果安排后续处理，并以同步流相同的客户端身份发布实时资产事件。
+   * @param item 已执行的任务及其关联资产；只读，不修改原任务内容。
+   * @param response 任务执行结果；仅成功的缩略图任务发布对应就绪通知。
+   * @returns 后续入队和通知发送完成后结束；仓库失败交由上层任务错误处理。
    */
   private async onDone(item: JobItem, response: JobStatus) {
     switch (item.name) {
@@ -207,7 +240,8 @@ export class JobService extends BaseService {
               ownerId: asset.ownerId,
               originalFileName: asset.originalFileName,
               thumbhash: asset.thumbhash ? hexOrBufferToBase64(asset.thumbhash) : null,
-              checksum: hexOrBufferToBase64(asset.checksum),
+              // 编辑事件同样会覆盖手机远程索引，必须保留同步流的在线代表及离线身份。
+              checksum: hexOrBufferToBase64((!asset.isOffline && asset.clientChecksum) || asset.checksum),
               fileCreatedAt: asset.fileCreatedAt,
               fileModifiedAt: asset.fileModifiedAt,
               createdAt: asset.createdAt,
@@ -265,7 +299,9 @@ export class JobService extends BaseService {
                 ownerId: asset.ownerId,
                 originalFileName: asset.originalFileName,
                 thumbhash: asset.thumbhash ? hexOrBufferToBase64(asset.thumbhash) : null,
-                checksum: hexOrBufferToBase64(asset.checksum),
+                // 与同步流使用同一代表哈希，防止实时事件用内部路径哈希覆盖手机已匹配的索引。
+                // 离线项及未分配代表的副本仍下发自身身份，不复用 contentChecksum 破坏客户端唯一约束。
+                checksum: hexOrBufferToBase64((!asset.isOffline && asset.clientChecksum) || asset.checksum),
                 fileCreatedAt: asset.fileCreatedAt,
                 fileModifiedAt: asset.fileModifiedAt,
                 createdAt: asset.createdAt,

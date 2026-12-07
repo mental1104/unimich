@@ -99,6 +99,7 @@
   <section class="mt-2 h-[calc(100%-(--spacing(20)))] immich-scrollbar overflow-auto">
     {#if tag.hasAssets}
       <Timeline
+        enableAssetContextMenu
         enableRouting={true}
         bind:timelineManager
         {options}

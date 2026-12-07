@@ -1,0 +1,15 @@
+/** 只在归属本任务的隔离 worker 中调用官方 BullMQ，读取/恢复 Fork 暂停记录；不调用应用业务代码或写任务内部状态。 */
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+
+/** queuePauseFixture 根据已验证 identity 创建受控访问器，返回 control(action,name,data)。
+ * identity.project/worker 必须指向本任务隔离栈；数据只包含原暂停快照或用于安全恢复测试的 Fork JSON 记录。
+ */
+export function queuePauseFixture(identity){
+ assert.match(identity.project,/^immich-contract-[a-f0-9]{10}$/);const worker=JSON.parse(execFileSync('docker',['inspect',identity.project+'-worker-1'],{encoding:'utf8'}))[0];assert.equal(worker.Image,identity.worker);assert(worker.Mounts.every(x=>x.Type==='volume'&&x.Name.startsWith(identity.project+'_')));
+ /** control 对 name 执行 snapshot/restore/record/unmanaged/stale；restore 精确恢复原 Fork 字节及原生暂停标记，不清空任务。 */
+ return function control(action,name,data={}){
+  const program=`const {Queue}=require('/usr/src/app/server/node_modules/bullmq');let input='';process.stdin.on('data',x=>input+=x).on('end',async()=>{let q;try{const v=JSON.parse(input),names=['thumbnailGeneration','metadataExtraction','videoMetadataExtraction','nikonPairing','videoConversion','faceDetection','facialRecognition','smartSearch','duplicateDetection','backgroundTask','storageTemplateMigration','migration','search','sidecar','library','notifications','backupDatabase','ocr','workflow','integrityCheck','editor'];if(!names.includes(v.name))throw Error('Invalid fixture queue');q=new Queue(v.name,{connection:{host:process.env.REDIS_HOSTNAME||'redis',port:Number(process.env.REDIS_PORT||6379),password:process.env.REDIS_PASSWORD||undefined,db:Number(process.env.REDIS_DBINDEX||0)},prefix:'immich_bull',skipMetasUpdate:true});const client=await q.getBackend().client,key='immich_fork:pipeline:pauses:v1';if(v.action==='restore'){if(await q.isPaused()!==v.data.paused){if(v.data.paused)await q.pause();else await q.resume();}if(v.data.intent===null)await client.hdel(key,v.name);else await client.hset(key,v.name,v.data.intent);}else if(v.action==='record'||v.action==='stale'){if(v.name!=='editor'||typeof v.data.raw!=='string'||v.data.raw.length>2000)throw Error('Invalid fixture record');if(v.action==='record')await q.pause();else await q.resume();await client.hset(key,v.name,v.data.raw);}else if(v.action==='unmanaged'){if(v.name!=='editor')throw Error('Invalid unmanaged fixture');await q.pause();await client.hdel(key,v.name);}else if(v.action!=='snapshot')throw Error('Invalid fixture action');process.stdout.write(JSON.stringify({name:v.name,paused:await q.isPaused(),intent:await client.hget(key,v.name),version:await q.getVersion(),statistics:await q.getJobCounts('active','completed','failed','delayed','waiting','paused'),pendingIDs:(await q.getJobs(['active','waiting','prioritized','delayed','paused'],0,-1,true)).map(x=>x.id)}));}catch(e){process.stderr.write(e.stack);process.exitCode=1;}finally{if(q)await q.close();}});`;
+  return JSON.parse(execFileSync('docker',['exec','-i',identity.project+'-worker-1','node','-e',program],{input:JSON.stringify({action,name,data}),encoding:'utf8',timeout:15000}));
+ };
+}

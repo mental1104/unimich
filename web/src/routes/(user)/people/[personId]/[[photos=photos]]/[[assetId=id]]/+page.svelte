@@ -357,6 +357,7 @@
 >
   {#key person.id}
     <Timeline
+      enableAssetContextMenu
       enableRouting={true}
       {person}
       bind:timelineManager

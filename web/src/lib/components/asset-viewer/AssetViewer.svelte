@@ -3,6 +3,7 @@
   import { shortcuts } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import AssetViewerNavBar from '#lib/components/asset-viewer/AssetViewerNavBar.svelte';
+  import PhotoAiPanel from '#lib/components/asset-viewer/PhotoAiPanel.svelte';
   import { preloadManager } from '#lib/components/asset-viewer/PreloadManager.svelte.ts';
   import NextAssetAction from '#lib/components/asset-viewer/actions/NextAssetAction.svelte';
   import PreviousAssetAction from '#lib/components/asset-viewer/actions/PreviousAssetAction.svelte';
@@ -24,11 +25,13 @@
   import { navigateToAsset } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { InvocationTracker } from '#lib/utils/invocationTracker.ts';
+  import { takeMediaReviewDraft } from '#lib/utils/media-review-draft.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { SlideshowHistory } from '#lib/utils/slideshow-history.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
     AssetTypeEnum,
+    AssetVisibility,
     getAssetInfo,
     getStack,
     type AlbumResponseDto,
@@ -42,6 +45,7 @@
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
   import { browser } from '$app/env';
+  import { page } from '$app/state';
   import Thumbnail from '../assets/thumbnail/Thumbnail.svelte';
   import ActivityStatus from './ActivityStatus.svelte';
   import ActivityViewer from './ActivityViewer.svelte';
@@ -118,6 +122,8 @@
   let fullscreenElement = $state<Element>();
 
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
+  let isPhotoAiOpen = $state(false);
+  let reviewDraft = $state<{ assetId: string; quote: string }>();
   let slideshowStartAssetId = $state<string>();
   let x5FallbackAssetId = $state<string>();
 
@@ -491,6 +497,45 @@
       assetViewerManager.isShowDetailPanel &&
       !assetViewerManager.isShowEditor,
   );
+  const showActivityPanel = $derived(
+    isShared && album && assetViewerManager.isShowActivityPanel && authManager.authenticated,
+  );
+  const canOpenPhotoAi = $derived(authManager.authenticated && !sharedLink && asset.type === AssetTypeEnum.Image);
+  const canOpenWorkbench = $derived(
+    authManager.authenticated &&
+      asset.ownerId === authManager.user.id &&
+      !asset.isTrashed &&
+      (asset.visibility === AssetVisibility.Timeline || asset.visibility === AssetVisibility.Archive),
+  );
+  const showPhotoAiPanel = $derived(
+    isPhotoAiOpen &&
+      canOpenPhotoAi &&
+      $slideshowState === SlideshowState.None &&
+      !assetViewerManager.isShowEditor &&
+      !showDetailPanel &&
+      !showActivityPanel,
+  );
+
+  // 从审阅台显式进入时打开聊天并预填评语，用户仍可修改和决定是否发送。
+  $effect(() => {
+    const id = asset.id;
+    if (!canOpenPhotoAi || page.url.searchParams.get('review') !== 'ask') return;
+    const quote = takeMediaReviewDraft(authManager.user.id, id, 'ask');
+    if (quote === undefined) return;
+    reviewDraft = { assetId: id, quote };
+    isPhotoAiOpen = true;
+  });
+
+  /** AI 入口与信息、活动使用同一侧，打开 AI 时先让出该位置。 */
+  function togglePhotoAi() {
+    if (showPhotoAiPanel) {
+      isPhotoAiOpen = false;
+      return;
+    }
+    assetViewerManager.closeDetailPanel();
+    assetViewerManager.closeActivityPanel();
+    isPhotoAiOpen = true;
+  }
 
   const onSwipe = (event: SwipeCustomEvent) => {
     if (assetViewerManager.zoom > 1) {
@@ -547,6 +592,7 @@
         onClose={onClose ? () => onClose(stack?.primaryAssetId ?? asset.id) : undefined}
         {isPlayingOriginalVideo}
         {setPlayOriginalVideo}
+        onTogglePhotoAi={canOpenPhotoAi ? togglePhotoAi : undefined}
       />
     </div>
   {/if}
@@ -645,7 +691,10 @@
   </div>
 
   {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && nextAsset}
-    <div class="col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end">
+    <div
+      class="col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end"
+      style:margin-inline-end={showPhotoAiPanel ? 'var(--photo-ai-panel-width)' : undefined}
+    >
       <NextAssetAction onNextAsset={() => navigateAsset('next')} />
     </div>
   {/if}
@@ -707,7 +756,7 @@
     </div>
   {/if}
 
-  {#if isShared && album && assetViewerManager.isShowActivityPanel && authManager.authenticated}
+  {#if showActivityPanel && album}
     <div
       transition:fly={{ duration: 150 }}
       id="activity-panel"
@@ -723,11 +772,27 @@
       />
     </div>
   {/if}
+  {#if showPhotoAiPanel}
+    <PhotoAiPanel
+      assetId={asset.id}
+      fileName={asset.originalFileName}
+      reviewQuote={reviewDraft?.assetId === asset.id ? reviewDraft.quote : undefined}
+      {canOpenWorkbench}
+      onClose={() => (isPhotoAiOpen = false)}
+    />
+  {/if}
 </section>
 
 <style>
   #immich-asset-viewer {
+    --photo-ai-panel-width: min(420px, 42vw);
     contain: layout;
+  }
+
+  @media (max-width: 700px) {
+    #immich-asset-viewer {
+      --photo-ai-panel-width: min(420px, 90vw);
+    }
   }
 
   .horizontal-scrollbar::-webkit-scrollbar {

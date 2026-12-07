@@ -1,0 +1,843 @@
+{
+  "package": "@futo-org/backups-orchestrator-api",
+  "version": "1.18.1",
+  "integrity": "sha512-MqbUEmYV/5hykAtZqFf1gDvmig+YbcRwWmWhMK7DdQuERrGJpMZ76PlBgEBMY2JiZ7Bay1d0s362YXdDpRjTfQ==",
+  "registrationSource": "server/src/app.module.ts",
+  "controllerCount": 11,
+  "sourceHashes": {
+    "dist/orchestrationApi.module.js": "9cfd59d65c6ff2c9aaf4384d0599290c01f2a03be9a8ca0845de33dfb6d2b668",
+    "dist/controllers/auth.controller.js": "8d25fba51ec8589bf7bd925a55c3a0f50334e3b1a49e18d530557ac43f1dea5f",
+    "dist/controllers/backend.controller.js": "61ef1f3edc08665fe0f7fd7007a24720334ad774fbafd16ff5546ee9491fb7a3",
+    "dist/controllers/config.controller.js": "264fd4fde46f3651ce4c33531bc1712305ff230e20dad211f466142b0e42f711",
+    "dist/controllers/development.controller.js": "f96fa9c96b4fb52a37fff99a5ed9cc712981c0dd8612456527ba5a3e22d424e6",
+    "dist/controllers/filesystem.controller.js": "0488cd71ccdf0160a909e28621bb7fc4ce856f188ee85f1831f8096899d2d3a6",
+    "dist/controllers/integrations.controller.js": "c95a05af0f73ccca474bf8cf6bf0c99647b93474e9295bbaf9048e6f6ba853e6",
+    "dist/controllers/job.controller.js": "0d95fa8fa1a85a8b9fdf2609cdf024da33e73a2329b0176e27edff361bb6742a",
+    "dist/controllers/onboarding.controller.js": "53017e06e41041d0a8c11e7e36054c7e86fc369aef2265702b1c904645171089",
+    "dist/controllers/repository.controller.js": "9cf9aa9995403413f39d45b82db8a3cfdbcabee4f3bc23d319f590867e52700b",
+    "dist/controllers/schedule.controller.js": "17cde847e0610edda545f52e9af76eadecf3c650dc69d388a921efb5ee87440f",
+    "dist/controllers/supportMode.controller.js": "b9887fdf0b8544c172b6111174e9855e64e8ff942d31e96fc7bc590b428934a3"
+  },
+  "routes": [
+    {
+      "operationId": "FutoAuthController_connectDeviceAuthorize",
+      "declaredOperationId": "futoBackupsConnectDeviceAuthorize",
+      "method": "POST",
+      "path": "/futo-backups/auth/oidc/device/authorize",
+      "summary": "Start connecting a FUTO Backups account",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/auth.controller.js:55"
+    },
+    {
+      "operationId": "FutoAuthController_connectDeviceToken",
+      "declaredOperationId": "futoBackupsConnectDeviceToken",
+      "method": "POST",
+      "path": "/futo-backups/auth/oidc/device/token",
+      "summary": "Poll a FUTO Backups account connection",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "DeviceFlowIdentityPollRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/auth.controller.js:67"
+    },
+    {
+      "operationId": "FutoAuthController_sessionDeviceAuthorize",
+      "declaredOperationId": "futoBackupsSessionDeviceAuthorize",
+      "method": "POST",
+      "path": "/futo-backups/auth/session/device/authorize",
+      "summary": "Start signing in with FUTO Backups account",
+      "successStatus": 201,
+      "publicProviderRoute": true,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/auth.controller.js:81"
+    },
+    {
+      "operationId": "FutoAuthController_sessionDeviceToken",
+      "declaredOperationId": "futoBackupsSessionDeviceToken",
+      "method": "POST",
+      "path": "/futo-backups/auth/session/device/token",
+      "summary": "Poll a FUTO Backups account sign in",
+      "successStatus": 200,
+      "publicProviderRoute": true,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "DeviceFlowIdentityPollRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/auth.controller.js:94"
+    },
+    {
+      "operationId": "FutoAuthController_createSession",
+      "declaredOperationId": "futoBackupsCreateSession",
+      "method": "POST",
+      "path": "/futo-backups/auth/session",
+      "summary": "Create session",
+      "successStatus": 201,
+      "publicProviderRoute": true,
+      "inputDecorators": [
+        "Body",
+        "Req",
+        "Res"
+      ],
+      "inputTypes": [
+        "CreateSessionRequestDto",
+        "Object",
+        "Object"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/auth.controller.js:109"
+    },
+    {
+      "operationId": "FutoAuthController_createTicket",
+      "declaredOperationId": "futoBackupsCreateTicket",
+      "method": "POST",
+      "path": "/futo-backups/auth/ticket",
+      "summary": "Create a ticket",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "TicketCreateRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/auth.controller.js:126"
+    },
+    {
+      "operationId": "FutoBackendController_getBackends",
+      "declaredOperationId": "futoBackupsGetBackends",
+      "method": "GET",
+      "path": "/futo-backups/backend",
+      "summary": "List backends",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/backend.controller.js:29"
+    },
+    {
+      "operationId": "FutoBackendController_createLocalBackend",
+      "declaredOperationId": "futoBackupsCreateLocalBackend",
+      "method": "POST",
+      "path": "/futo-backups/backend/local",
+      "summary": "Create a local backend",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "CreateLocalBackendRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/backend.controller.js:41"
+    },
+    {
+      "operationId": "FutoConfigController_getConfig",
+      "declaredOperationId": "futoBackupsGetConfig",
+      "method": "GET",
+      "path": "/futo-backups/config",
+      "summary": "Get backups orchestrator configuration",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/config.controller.js:29"
+    },
+    {
+      "operationId": "FutoConfigController_updateConfig",
+      "declaredOperationId": "futoBackupsUpdateConfig",
+      "method": "PUT",
+      "path": "/futo-backups/config",
+      "summary": "Update backups orchestrator configuration",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "ConfigUpdateRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/config.controller.js:41"
+    },
+    {
+      "operationId": "FutoDevelopmentController_resetOrchestrator",
+      "declaredOperationId": "futoBackupsResetOrchestrator",
+      "method": "POST",
+      "path": "/futo-backups/debug/reset",
+      "summary": "Reset the backups orchestrator",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/development.controller.js:22"
+    },
+    {
+      "operationId": "FutoFilesystemController_getFileListing",
+      "declaredOperationId": "futoBackupsGetFileListing",
+      "method": "GET",
+      "path": "/futo-backups/fs",
+      "summary": "List files",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Query"
+      ],
+      "inputTypes": [
+        "FilesystemListingRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/filesystem.controller.js:26"
+    },
+    {
+      "operationId": "FutoIntegrationsController_getIntegrations",
+      "declaredOperationId": "futoBackupsGetIntegrations",
+      "method": "GET",
+      "path": "/futo-backups/integrations",
+      "summary": "Get backup integrations",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/integrations.controller.js:43"
+    },
+    {
+      "operationId": "FutoIntegrationsController_getImmichBackupStatus",
+      "declaredOperationId": "futoBackupsGetImmichBackupStatus",
+      "method": "GET",
+      "path": "/futo-backups/integrations/immich/status",
+      "summary": "Get Immich backup status",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/integrations.controller.js:55"
+    },
+    {
+      "operationId": "FutoIntegrationsController_configureImmichIntegration",
+      "declaredOperationId": "futoBackupsConfigureImmichIntegration",
+      "method": "POST",
+      "path": "/futo-backups/integrations/immich",
+      "summary": "Configure the Immich backup integration",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "ConfigureImmichIntegrationRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/integrations.controller.js:67"
+    },
+    {
+      "operationId": "FutoIntegrationsController_ignoreImmichDatabaseDumpWarning",
+      "declaredOperationId": "futoBackupsIgnoreImmichDatabaseDumpWarning",
+      "method": "POST",
+      "path": "/futo-backups/integrations/immich/database-dump/ignore-warning",
+      "summary": "Ignore the Immich database dump warning",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/integrations.controller.js:80"
+    },
+    {
+      "operationId": "FutoIntegrationsController_configureImmichDatabaseDump",
+      "declaredOperationId": "futoBackupsConfigureImmichDatabaseDump",
+      "method": "POST",
+      "path": "/futo-backups/integrations/immich/database-dump",
+      "summary": "Configure Immich database dumps",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "ConfigureImmichDatabaseDumpRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/integrations.controller.js:92"
+    },
+    {
+      "operationId": "FutoIntegrationsController_startImmichRollback",
+      "declaredOperationId": "futoBackupsStartImmichRollback",
+      "method": "POST",
+      "path": "/futo-backups/integrations/immich/rollback",
+      "summary": "Roll Immich back to a snapshot",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body",
+        "Res"
+      ],
+      "inputTypes": [
+        "ImmichRollbackRequestDto",
+        "Object"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/integrations.controller.js:105"
+    },
+    {
+      "operationId": "FutoJobController_getJobs",
+      "declaredOperationId": "futoBackupsGetJobs",
+      "method": "GET",
+      "path": "/futo-backups/jobs",
+      "summary": "List jobs",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Query"
+      ],
+      "inputTypes": [
+        "JobListRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/job.controller.js:67"
+    },
+    {
+      "operationId": "FutoJobController_getJob",
+      "declaredOperationId": "futoBackupsGetJob",
+      "method": "GET",
+      "path": "/futo-backups/jobs/{id}",
+      "summary": "Get a job",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "UUIDParamDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/job.controller.js:80"
+    },
+    {
+      "operationId": "FutoJobController_cancelJob",
+      "declaredOperationId": "futoBackupsCancelJob",
+      "method": "DELETE",
+      "path": "/futo-backups/jobs/{id}",
+      "summary": "Cancel a job",
+      "successStatus": 204,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "UUIDParamDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/job.controller.js:94"
+    },
+    {
+      "operationId": "FutoJobController_downloadJobLog",
+      "declaredOperationId": "futoBackupsDownloadJobLog",
+      "method": "GET",
+      "path": "/futo-backups/jobs/{id}/download",
+      "summary": "Download a job log",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Res"
+      ],
+      "inputTypes": [
+        "UUIDParamDto",
+        "Object"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/job.controller.js:109"
+    },
+    {
+      "operationId": "FutoJobController_downloadJobSupportLog",
+      "declaredOperationId": "futoBackupsDownloadJobSupportLog",
+      "method": "GET",
+      "path": "/futo-backups/jobs/{id}/support-log/download",
+      "summary": "Download a job support log",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Res"
+      ],
+      "inputTypes": [
+        "UUIDParamDto",
+        "Object"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/job.controller.js:124"
+    },
+    {
+      "operationId": "FutoOnboardingController_onboardingStatus",
+      "declaredOperationId": "futoBackupsOnboardingStatus",
+      "method": "GET",
+      "path": "/futo-backups/onboarding",
+      "summary": "Get backup onboarding status",
+      "successStatus": 200,
+      "publicProviderRoute": true,
+      "inputDecorators": [
+        "Req"
+      ],
+      "inputTypes": [
+        "Object"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:48"
+    },
+    {
+      "operationId": "FutoOnboardingController_currentRecoveryKey",
+      "declaredOperationId": "futoBackupsCurrentRecoveryKey",
+      "method": "GET",
+      "path": "/futo-backups/onboarding/recovery-key",
+      "summary": "Get the backup recovery key",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:62"
+    },
+    {
+      "operationId": "FutoOnboardingController_importRecoveryKey",
+      "declaredOperationId": "futoBackupsImportRecoveryKey",
+      "method": "PUT",
+      "path": "/futo-backups/onboarding/recovery-key",
+      "summary": "Import a backup recovery key",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "ImportRecoveryKeyRequest"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:74"
+    },
+    {
+      "operationId": "FutoOnboardingController_confirmRecoveryKey",
+      "declaredOperationId": "futoBackupsConfirmRecoveryKey",
+      "method": "POST",
+      "path": "/futo-backups/onboarding/recovery-key",
+      "summary": "Confirm the backup recovery key",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:88"
+    },
+    {
+      "operationId": "FutoOnboardingController_skipOnboardingExtraConfig",
+      "declaredOperationId": "futoBackupsSkipOnboardingExtraConfig",
+      "method": "POST",
+      "path": "/futo-backups/onboarding/skip",
+      "summary": "Skip optional backup onboarding",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:100"
+    },
+    {
+      "operationId": "FutoOnboardingController_enableTelemetry",
+      "declaredOperationId": "futoBackupsEnableTelemetry",
+      "method": "POST",
+      "path": "/futo-backups/onboarding/telemetry",
+      "summary": "Enable FUTO Backups telemetry",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:112"
+    },
+    {
+      "operationId": "FutoOnboardingController_continueAfterRestore",
+      "declaredOperationId": "futoBackupsContinueAfterRestore",
+      "method": "POST",
+      "path": "/futo-backups/onboarding/restore/continue",
+      "summary": "Continue after a restore",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:124"
+    },
+    {
+      "operationId": "FutoOnboardingController_reportError",
+      "declaredOperationId": "futoBackupsReportError",
+      "method": "POST",
+      "path": "/futo-backups/onboarding/report-error",
+      "summary": "Report a startup error",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/onboarding.controller.js:136"
+    },
+    {
+      "operationId": "FutoRepositoryController_createRepository",
+      "declaredOperationId": "futoBackupsCreateRepository",
+      "method": "POST",
+      "path": "/futo-backups/repository",
+      "summary": "Create a new backup",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body",
+        "Query"
+      ],
+      "inputTypes": [
+        "RepositoryCreateRequestDto",
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:72"
+    },
+    {
+      "operationId": "FutoRepositoryController_getRepositories",
+      "declaredOperationId": "futoBackupsGetRepositories",
+      "method": "GET",
+      "path": "/futo-backups/repository",
+      "summary": "List backups",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:87"
+    },
+    {
+      "operationId": "FutoRepositoryController_inspectRepositories",
+      "declaredOperationId": "futoBackupsInspectRepositories",
+      "method": "GET",
+      "path": "/futo-backups/repository/inspect",
+      "summary": "List remote backups",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Query"
+      ],
+      "inputTypes": [
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:99"
+    },
+    {
+      "operationId": "FutoRepositoryController_updateRepository",
+      "declaredOperationId": "futoBackupsUpdateRepository",
+      "method": "PATCH",
+      "path": "/futo-backups/repository/{id}",
+      "summary": "Update a backup",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Body",
+        "Query"
+      ],
+      "inputTypes": [
+        "String",
+        "RepositoryUpdateRequestDto",
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:113"
+    },
+    {
+      "operationId": "FutoRepositoryController_deleteRepository",
+      "declaredOperationId": "futoBackupsDeleteRepository",
+      "method": "DELETE",
+      "path": "/futo-backups/repository/{id}",
+      "summary": "Remove a backup",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:129"
+    },
+    {
+      "operationId": "FutoRepositoryController_syncRepositoryDeletion",
+      "declaredOperationId": "futoBackupsSyncRepositoryDeletion",
+      "method": "POST",
+      "path": "/futo-backups/repository/{id}/sync-deletion",
+      "summary": "Sync a remote deletion",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:142"
+    },
+    {
+      "operationId": "FutoRepositoryController_createBackup",
+      "declaredOperationId": "futoBackupsCreateBackup",
+      "method": "POST",
+      "path": "/futo-backups/repository/{id}",
+      "summary": "Start a backup",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:155"
+    },
+    {
+      "operationId": "FutoRepositoryController_checkImportRepository",
+      "declaredOperationId": "futoBackupsCheckImportRepository",
+      "method": "GET",
+      "path": "/futo-backups/repository/{id}/import",
+      "summary": "Check a repository import",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Query"
+      ],
+      "inputTypes": [
+        "String",
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:169"
+    },
+    {
+      "operationId": "FutoRepositoryController_importRepository",
+      "declaredOperationId": "futoBackupsImportRepository",
+      "method": "POST",
+      "path": "/futo-backups/repository/{id}/import",
+      "summary": "Import a repository",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Query"
+      ],
+      "inputTypes": [
+        "String",
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:184"
+    },
+    {
+      "operationId": "FutoRepositoryController_reconfigureRepositoryPrimaryBackend",
+      "declaredOperationId": "futoBackupsReconfigureRepositoryPrimaryBackend",
+      "method": "PUT",
+      "path": "/futo-backups/repository/{id}/backend",
+      "summary": "Change the primary backend",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Body"
+      ],
+      "inputTypes": [
+        "String",
+        "RepositoryPrimaryBackendReconfigureRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:199"
+    },
+    {
+      "operationId": "FutoRepositoryController_getSnapshots",
+      "declaredOperationId": "futoBackupsGetSnapshots",
+      "method": "GET",
+      "path": "/futo-backups/repository/{id}/snapshots",
+      "summary": "List snapshots",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:213"
+    },
+    {
+      "operationId": "FutoRepositoryController_pruneRepository",
+      "declaredOperationId": "futoBackupsPruneRepository",
+      "method": "POST",
+      "path": "/futo-backups/repository/{id}/snapshots/prune",
+      "summary": "Prune a repository",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:227"
+    },
+    {
+      "operationId": "FutoRepositoryController_restoreSnapshot",
+      "declaredOperationId": "futoBackupsRestoreSnapshot",
+      "method": "POST",
+      "path": "/futo-backups/repository/{id}/snapshots/{snapshot}",
+      "summary": "Restore a snapshot",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Param",
+        "Body"
+      ],
+      "inputTypes": [
+        "String",
+        "String",
+        "RepositorySnapshotRestoreRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:241"
+    },
+    {
+      "operationId": "FutoRepositoryController_restoreFromPoint",
+      "declaredOperationId": "futoBackupsRestoreFromPoint",
+      "method": "POST",
+      "path": "/futo-backups/repository/{id}/snapshots/{snapshot}/restore-from-point",
+      "summary": "Restore from snapshot",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Param",
+        "Query",
+        "Body"
+      ],
+      "inputTypes": [
+        "String",
+        "String",
+        "String",
+        "RepositorySnapshotRestoreFromPointRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:258"
+    },
+    {
+      "operationId": "FutoRepositoryController_forgetSnapshot",
+      "declaredOperationId": "futoBackupsForgetSnapshot",
+      "method": "DELETE",
+      "path": "/futo-backups/repository/{id}/snapshots/{snapshot}",
+      "summary": "Delete a snapshot",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Param"
+      ],
+      "inputTypes": [
+        "String",
+        "String"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:277"
+    },
+    {
+      "operationId": "FutoRepositoryController_getSnapshotListing",
+      "declaredOperationId": "futoBackupsGetSnapshotListing",
+      "method": "GET",
+      "path": "/futo-backups/repository/{id}/snapshots/{snapshot}/listing",
+      "summary": "List snapshot files",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Param",
+        "Query"
+      ],
+      "inputTypes": [
+        "String",
+        "String",
+        "FilesystemListingRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/repository.controller.js:293"
+    },
+    {
+      "operationId": "FutoScheduleController_createSchedule",
+      "declaredOperationId": "futoBackupsCreateSchedule",
+      "method": "POST",
+      "path": "/futo-backups/schedule",
+      "summary": "Create a schedule",
+      "successStatus": 201,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "ScheduleCreateRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/schedule.controller.js:36"
+    },
+    {
+      "operationId": "FutoScheduleController_getSchedules",
+      "declaredOperationId": "futoBackupsGetSchedules",
+      "method": "GET",
+      "path": "/futo-backups/schedule",
+      "summary": "List schedules",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/schedule.controller.js:49"
+    },
+    {
+      "operationId": "FutoScheduleController_updateSchedule",
+      "declaredOperationId": "futoBackupsUpdateSchedule",
+      "method": "PATCH",
+      "path": "/futo-backups/schedule/{id}",
+      "summary": "Update a schedule",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param",
+        "Body"
+      ],
+      "inputTypes": [
+        "UUIDParamDto",
+        "ScheduleUpdateRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/schedule.controller.js:61"
+    },
+    {
+      "operationId": "FutoScheduleController_removeSchedule",
+      "declaredOperationId": "futoBackupsRemoveSchedule",
+      "method": "DELETE",
+      "path": "/futo-backups/schedule/{id}",
+      "summary": "Delete a schedule",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Param"
+      ],
+      "inputTypes": [
+        "UUIDParamDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/schedule.controller.js:77"
+    },
+    {
+      "operationId": "FutoSupportModeController_getSupportMode",
+      "declaredOperationId": "futoBackupsGetSupportMode",
+      "method": "GET",
+      "path": "/futo-backups/support-mode",
+      "summary": "Get support mode",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [],
+      "inputTypes": [],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/supportMode.controller.js:29"
+    },
+    {
+      "operationId": "FutoSupportModeController_updateSupportMode",
+      "declaredOperationId": "futoBackupsUpdateSupportMode",
+      "method": "PUT",
+      "path": "/futo-backups/support-mode",
+      "summary": "Update support mode",
+      "successStatus": 200,
+      "publicProviderRoute": false,
+      "inputDecorators": [
+        "Body"
+      ],
+      "inputTypes": [
+        "SupportModeUpdateRequestDto"
+      ],
+      "source": "@futo-org/backups-orchestrator-api@1.18.1/dist/controllers/supportMode.controller.js:41"
+    }
+  ]
+}

@@ -30,14 +30,52 @@ describe('VideoNativeViewer small video playback', () => {
     vi.restoreAllMocks();
   });
 
-  const mount = (asset = factory.asset({ exifInfo: { fileSizeInByte: 1024 } }), assetId = asset.id) =>
+  const mount = (
+    asset = factory.asset({ exifInfo: { fileSizeInByte: 1024 } }),
+    assetId = asset.id,
+    playOriginalVideo = false,
+  ) =>
     render(VideoNativeViewer, {
       asset,
       assetId,
       loopVideo: true,
       cacheKey: null,
-      playOriginalVideo: false,
+      playOriginalVideo,
     });
+
+  it.each([undefined, 1024, 100 * 1024 * 1024])('honors explicit original playback for size %s', async (size) => {
+    const asset = factory.asset({ exifInfo: { fileSizeInByte: size } });
+    const { baseElement: container } = await mount(asset, asset.id, true);
+    await vi.waitFor(() => expect(container.querySelector('video')).not.toBeNull());
+    const video = container.querySelector('video')!;
+    expect(video.getAttribute('src')).toContain('/original?');
+    expect(video.getAttribute('src')).toContain('edited=false');
+    expect(container.querySelector('hls-video')).toBeNull();
+
+    video.dispatchEvent(new Event('error'));
+    await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
+    expect(container.querySelector('hls-video')).toBeNull();
+    expect(video.getAttribute('src')).toContain('/original?');
+  });
+
+  it('allows manually switching to HLS after an explicit original error', async () => {
+    const asset = factory.asset({ exifInfo: { fileSizeInByte: 100 * 1024 * 1024 } });
+    const view = await mount(asset, asset.id, true);
+    await vi.waitFor(() => expect(view.baseElement.querySelector('video')).not.toBeNull());
+    view.baseElement.querySelector('video')!.dispatchEvent(new Event('error'));
+    await vi.waitFor(() => expect(view.baseElement.querySelector('[role="alert"]')).not.toBeNull());
+
+    await view.rerender({ playOriginalVideo: false });
+    await vi.waitFor(() => expect(view.baseElement.querySelector('hls-video')).not.toBeNull());
+    expect(view.baseElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('does not request motion metadata in explicit original mode', async () => {
+    const { baseElement: container } = await mount(undefined, 'motion-video', true);
+    await vi.waitFor(() => expect(container.querySelector('video')).not.toBeNull());
+    expect(getAssetInfo).not.toHaveBeenCalled();
+    expect(container.querySelector('video')!.getAttribute('src')).toContain('/assets/motion-video/original?');
+  });
 
   it('requests the original directly and switches to HLS on a playback error', async () => {
     const { baseElement: container } = await mount();

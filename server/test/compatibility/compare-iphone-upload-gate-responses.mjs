@@ -1,0 +1,10 @@
+/** 比较两端暂停门禁的完整上传响应；仅替换本轮201上传资产ID，保留503正文和判重状态。 */
+import fs from'node:fs';import assert from'node:assert/strict';import{resolve}from'node:path';
+const[reference,candidate]=process.argv.slice(2).map(p=>JSON.parse(fs.readFileSync(resolve(p))));assert(reference.assertionsPassed&&candidate.assertionsPassed);
+/** load 加载summary对应回执并用首个201创建标签绑定真实UUID。 */
+function load(summary){const rows=JSON.parse(fs.readFileSync(summary.evidence+'/http.json')),aliases=new Map();for(const r of rows)if(r.method==='POST'&&r.path.startsWith('/api/assets')&&r.status===201){assert(r.response.id);aliases.set(r.response.id,r.label);}return{rows,aliases};}
+/** normalize 只转换已核验资产ID；其他响应字段保持原值。 */
+function normalize(value,map){if(Array.isArray(value))return value.map(v=>normalize(v,map));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,normalize(v,map)]));return typeof value==='string'&&map.has(value)?'<'+map.get(value)+'>':value;}
+const left=load(reference),right=load(candidate),selected=left.rows.filter(r=>r.method==='POST'&&r.path.startsWith('/api/assets'));assert.equal(selected.length,8);for(const r of selected){const other=right.rows.find(v=>v.label===r.label);assert(other,r.label);assert.equal(other.status,r.status,r.label);assert.equal(other.path,r.path);assert.deepEqual(normalize(other.response,right.aliases),normalize(r.response,left.aliases),r.label);}
+for(const s of[reference,candidate])assert.deepEqual(s.cleanup,{originalAPIEnvironmentRestored:true,remainingUsers:0,remainingAssets:0});assert.deepEqual(candidate.checks,reference.checks);
+console.log(JSON.stringify({referenceRun:reference.runID,candidateRun:candidate.runID,selectedFullUploadResponses:8,pausedAllAndVideo503Compared:true,knownPrecheck200Preserved:true,nonOwnerAndSharedBypassVerified:true,sourceReferenceRequests:reference.requests,nativeRequests:candidate.requests,normalization:['Actual201 asset IDs only; first source run additionally creates synthetic admin'],scope:'Pause gate only; configured external-library publication remains incomplete',passed:true},null,2));

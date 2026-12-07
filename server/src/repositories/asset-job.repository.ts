@@ -4,12 +4,12 @@ import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetFileType, AssetStatus, AssetType, AssetVisibility, QueueName } from 'src/enum.js';
+import { AssetFileType, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import {
   ForkAssetTask,
-  type ForkAssetTaskName,
   ForkAssetTaskState,
+  type ForkAssetTaskName,
 } from 'src/schema/tables/fork-asset-task-status.table.js';
 import {
   anyUuid,
@@ -127,6 +127,7 @@ export class AssetJobRepository {
         'asset.visibility',
         'asset.originalFileName',
         'asset.originalPath',
+        'asset.backupChecksum',
         'asset.ownerId',
         'asset.thumbhash',
         'asset.type',
@@ -275,7 +276,13 @@ export class AssetJobRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID]] })
+  /**
+   * 读取库扫描所需的原片状态及可空内容指纹，不读取文件内容。
+   * @param ids 当前扫描批次的资产 UUID 列表。
+   * @returns 已存在资产的扫描字段，缺失 ID 不返回。
+   */
   getForSyncAssets(ids: string[]) {
+    // 版本记录由源资产状态触发器维护，不能再当成独立物理文件扫描。
     return this.db
       .selectFrom('asset')
       .select([
@@ -285,8 +292,10 @@ export class AssetJobRepository {
         'asset.originalPath',
         'asset.status',
         'asset.fileModifiedAt',
+        'asset.contentChecksum',
       ])
       .where('asset.id', '=', anyUuid(ids))
+      .where('asset.backupChecksum', 'is', null)
       .execute();
   }
 
@@ -302,6 +311,7 @@ export class AssetJobRepository {
         'asset.livePhotoVideoId',
         'asset.originalPath',
         'asset.isOffline',
+        'asset.backupChecksum',
       ])
       .$call(withExif)
       .select(withFiles)
@@ -467,7 +477,12 @@ export class AssetJobRepository {
       .execute();
   }
 
-  async getMetadataExtractionProgress() {
+  /**
+  汇总全局资产处理进度。先取得队列快照，再在数据库中排除已经建档的候选文件。
+  @param pendingLibraryImports 外部库队列已发现的候选路径，已按图库和路径去重。
+  @returns 各节点的进度，接入节点的总量包含已建档资产和仍待建档的候选文件。
+  */
+  async getMetadataExtractionProgress(pendingLibraryImports: ReadonlyArray<{ libraryId: string; path: string }>) {
     const counts = await this.db
       .selectFrom('asset')
       .leftJoin('asset_job_status as legacy_status', 'legacy_status.assetId', 'asset.id')
@@ -531,21 +546,7 @@ export class AssetJobRepository {
       .executeTakeFirstOrThrow();
 
     const total = Number(counts.total);
-    const progress = Object.fromEntries(
-      Object.entries({
-        library: counts.total,
-        thumbnailGeneration: counts.thumbnailCompleted,
-        faceDetection: counts.faceDetectionCompleted,
-        smartSearch: counts.smartSearchCompleted,
-        ocr: counts.ocrCompleted,
-        duplicateDetection: counts.duplicateDetectionCompleted,
-        facialRecognition: counts.facialRecognitionCompleted,
-      }).map(([name, completed]) => [name, { total, completed: Number(completed) }]),
-    ) as Record<string, { total: number; completed: number }>;
-    progress[QueueName.RawPairing] = {
-      total: Number(counts.rawPairingTotal),
-      completed: Number(counts.rawPairingCompleted),
-    };
+    const progress = await this.getPipelineProgress(pendingLibraryImports);
 
     return {
       total,
@@ -565,6 +566,122 @@ export class AssetJobRepository {
       skipped: number;
       notStarted: number;
       pipeline: Record<string, { total: number; completed: number }>;
+    };
+  }
+
+  /**
+  在同一个 PostgreSQL 快照中统计已建档资产并核对待导入路径，避免同一文件在接入时被计算两次。
+  @param pendingLibraryImports 已去重的队列候选路径，同一个路径可以属于不同图库。
+  @returns 各处理节点的资产或人脸统计。接入分母只覆盖已知文件，随扫描发现更新。
+  */
+  private async getPipelineProgress(pendingLibraryImports: ReadonlyArray<{ libraryId: string; path: string }>) {
+    const { rows } = await sql<{
+      name: string;
+      total: string;
+      completed: string;
+      blocked: string;
+      failed: string;
+      queued: string;
+      running: string;
+      notStarted: string;
+      unit: 'assets' | 'faces';
+    }>`
+      WITH facts AS (
+        SELECT a.*, j."assetId" IS NOT NULL AS has_status,
+          j."facesRecognizedAt", j."ocrAt", j."duplicatesDetectedAt",
+          EXISTS(SELECT 1 FROM asset_exif e WHERE e."assetId" = a.id) AS has_exif,
+          EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId" = a.id AND f.type = 'preview') AS has_preview,
+          EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId" = a.id AND f.type = 'thumbnail') AS has_thumbnail,
+          EXISTS(SELECT 1 FROM smart_search ss WHERE ss."assetId" = a.id) AS has_embedding
+        FROM asset a LEFT JOIN asset_job_status j ON j."assetId" = a.id
+        WHERE a."deletedAt" IS NULL
+      ), tasks AS (
+        SELECT f.id, task.name, task.done, task.ready, task.task_name, 'assets'::text AS unit
+        FROM facts f CROSS JOIN LATERAL (VALUES
+          ('library', true, true, NULL::text, true),
+          ('thumbnailGeneration', f.has_thumbnail AND f.has_preview AND f.thumbhash IS NOT NULL,
+            f.has_status AND f.has_exif, 'thumbnail-generation', f.visibility != 'hidden'),
+          ('smartSearch', f.has_embedding, f.has_status AND f.has_preview, NULL, f.visibility != 'hidden'),
+          ('faceDetection', f."facesRecognizedAt" IS NOT NULL, f.has_status AND f.has_preview,
+            'face-detection', f.visibility != 'hidden'),
+          ('ocr', f."ocrAt" IS NOT NULL, f.has_status AND f.has_preview, NULL, f.visibility != 'hidden'),
+          ('duplicateDetection', f."duplicatesDetectedAt" IS NOT NULL, f.has_status AND f.has_embedding,
+            NULL, f.visibility IN ('timeline', 'archive') AND f."stackId" IS NULL),
+          ('nikonPairing', f."stackId" IS NOT NULL, f.has_exif, 'raw-pairing', f.is_raw IS TRUE)
+        ) AS task(name, done, ready, task_name, applicable) WHERE task.applicable
+        UNION ALL
+        SELECT face.id, 'facialRecognition', face."personGroupId" IS NOT NULL, true, NULL, 'faces'
+        FROM asset_face face JOIN facts f ON f.id = face."assetId"
+        WHERE face."deletedAt" IS NULL AND face."isVisible" IS TRUE
+          AND face."sourceType" = 'machine-learning' AND f.visibility != 'hidden'
+      ), classified AS (
+        SELECT t.name, t.unit, CASE
+          WHEN t.done OR (t.name = 'nikonPairing' AND s.status IN ('completed', 'skipped')) THEN 'completed'
+          WHEN NOT t.ready THEN 'blocked'
+          WHEN s.status IN ('failed', 'queued', 'running') THEN s.status
+          ELSE 'notStarted' END AS state
+        FROM tasks t LEFT JOIN fork_asset_task_status s ON s."assetId" = t.id AND s."taskName" = t.task_name
+        UNION ALL
+        -- 与扫描器采用相同的建档规则，排除已知原路径和备份版本的暂存路径。
+        SELECT 'library', 'assets', 'queued'
+        FROM unnest(
+          ${pendingLibraryImports.map(({ libraryId }) => libraryId)}::uuid[],
+          ${pendingLibraryImports.map(({ path }) => path)}::text[]
+        ) AS pending("libraryId", path)
+        JOIN library l ON l.id = pending."libraryId" AND l."deletedAt" IS NULL
+        WHERE NOT EXISTS (
+          SELECT 1 FROM asset a
+          WHERE a."libraryId" = l.id AND a."isExternal" AND a."originalPath" = pending.path
+        ) AND NOT EXISTS (
+          SELECT 1 FROM asset a
+          WHERE a."libraryId" = l.id AND a."isExternal" AND a."backupOriginalPath" IS NOT NULL
+            AND a."backupOriginalPath" = pending.path
+        )
+      )
+      SELECT name, unit, count(*) AS total,
+        count(*) FILTER (WHERE state = 'completed') AS completed,
+        count(*) FILTER (WHERE state = 'blocked') AS blocked,
+        count(*) FILTER (WHERE state = 'failed') AS failed,
+        count(*) FILTER (WHERE state = 'queued') AS queued,
+        count(*) FILTER (WHERE state = 'running') AS running,
+        count(*) FILTER (WHERE state = 'notStarted') AS "notStarted"
+      FROM classified GROUP BY name, unit
+    `.execute(this.db);
+    const empty = {
+      total: 0,
+      completed: 0,
+      blocked: 0,
+      failed: 0,
+      queued: 0,
+      running: 0,
+      notStarted: 0,
+      unit: 'assets',
+    };
+    const progress = Object.fromEntries([
+      ...[
+        'library',
+        'thumbnailGeneration',
+        'smartSearch',
+        'faceDetection',
+        'ocr',
+        'duplicateDetection',
+        'nikonPairing',
+      ].map((name) => [name, { ...empty }]),
+      ['facialRecognition', { ...empty, unit: 'faces' }],
+    ]);
+    return {
+      ...progress,
+      ...Object.fromEntries(
+        rows.map(({ name, unit, ...counts }) => [
+          name,
+          {
+            ...Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value)])),
+            total: Number(counts.total),
+            completed: Number(counts.completed),
+            unit,
+          },
+        ]),
+      ),
     };
   }
 
@@ -663,6 +780,26 @@ export class AssetJobRepository {
     await this.db
       .updateTable('fork_asset_task_status')
       .set({ status: ForkAssetTaskState.Failed, failedAt: now, errorMessage: message, updatedAt: now })
+      .where('assetId', '=', asUuid(assetId))
+      .where('taskName', '=', taskName)
+      .execute();
+  }
+
+  /**
+   * 保留同一代任务的有界重试状态，不把等待下一次执行误记为最终失败。
+   * @param assetId 正在执行的资产 ID。
+   * @param taskName 当前阶段。
+   * @param error 本次尝试错误，仅保留最多 4000 字符。
+   * @returns 状态更新为 queued，累计次数及 generation 保持不变。
+   */
+  async retryAssetTask(assetId: string, taskName: ForkAssetTaskName, error: unknown): Promise<void> {
+    await this.db
+      .updateTable('fork_asset_task_status')
+      .set({
+        status: ForkAssetTaskState.Queued,
+        errorMessage: String(error instanceof Error ? error.message : error).slice(0, 4000),
+        updatedAt: new Date(),
+      })
       .where('assetId', '=', asUuid(assetId))
       .where('taskName', '=', taskName)
       .execute();

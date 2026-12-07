@@ -67,6 +67,7 @@
   import { goto, onNavigate } from '$app/navigation';
   import type { PageProps } from './$types';
   import AlbumDescription from './AlbumDescription.svelte';
+  import AlbumTags from './AlbumTags.svelte';
   import AlbumTitle from './AlbumTitle.svelte';
 
   let { params }: PageProps = $props();
@@ -335,6 +336,7 @@
     <main class="relative h-dvh overflow-hidden px-2 pt-(--navbar-height) max-md:pt-(--navbar-height-md) md:px-6">
       <Timeline
         enableRouting={viewMode === AlbumPageViewMode.SELECT_ASSETS ? false : true}
+        enableAssetContextMenu={viewMode === AlbumPageViewMode.VIEW}
         {album}
         {albumUsers}
         bind:timelineManager
@@ -398,6 +400,7 @@
               {/if}
 
               <AlbumDescription id={album.id} {isEditor} description={album.description} />
+              <AlbumTags id={album.id} tags={album.tags ?? []} isEditor={isOwned} onUpdate={refreshAlbum} />
               <section class="my-5" aria-label={$t('album_asset_filters')}>
                 <div class="flex flex-wrap items-center gap-2">
                   <SearchButton

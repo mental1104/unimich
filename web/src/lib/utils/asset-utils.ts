@@ -155,7 +155,7 @@ export function getAssetRatio(asset: AssetResponseDto) {
   return asset.width && asset.height ? asset.width / asset.height : null;
 }
 
-// list of supported image extensions from https://developer.mozilla.org/en-US/docs/Web/Media/Formats/Image_types excluding svg
+// 浏览器直接显示的图片；SVG 通过 img 加载，并兼容历史 MIME 别名。
 const supportedImageMimeTypes = new Set([
   'image/apng',
   'image/avif',
@@ -163,6 +163,8 @@ const supportedImageMimeTypes = new Set([
   'image/gif',
   'image/jpeg',
   'image/png',
+  'image/svg+xml',
+  'image/svg',
   'image/webp',
 ]);
 
@@ -217,6 +219,15 @@ async function addSupportedMimeTypes(): Promise<void> {
 }
 // eslint-disable-next-line unicorn/no-top-level-side-effects
 void addSupportedMimeTypes();
+
+/**
+判断当前未编辑资产是否使用 SVG 原图；已编辑的位图成片沿用普通查看方式。
+@param asset 资产 MIME 与编辑标记；兼容历史 image/svg，不根据文件名猜格式。
+@returns 仅原生 SVG 为 true，缺失 MIME 或已编辑版本为 false。
+*/
+export function isSvgImage(asset: Pick<AssetResponseDto, 'originalMimeType' | 'isEdited'>): boolean {
+  return !asset.isEdited && (asset.originalMimeType === 'image/svg+xml' || asset.originalMimeType === 'image/svg');
+}
 
 /** Returns true if the asset is an image supported by web browsers, false otherwise */
 export function isWebCompatibleImage(asset: AssetResponseDto): boolean {

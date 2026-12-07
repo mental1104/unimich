@@ -114,6 +114,8 @@
   })();
 
   let map: Map | undefined = $state();
+  // 面板可见不代表跟随视口；点选地点必须保留该聚合点的精确资产集合。
+  let viewportSelectionActive = $state(false);
   let marker: Marker | null = null;
   let abortController: AbortController;
 
@@ -140,6 +142,7 @@
     onSelect([assetId]);
   }
 
+  /** @param clusterId 点中的聚合点ID。@param map 当前地图。@returns 展示该点资产，随后布局变化或平移不能替换为整个视口集合。 */
   async function handleClusterClick(clusterId: number, map: Map | null) {
     if (!map) {
       return;
@@ -150,6 +153,7 @@
     const ids = leaves.map((leaf) => leaf.properties?.id as string);
 
     if (onClusterSelect && ids.length > 1) {
+      viewportSelectionActive = false;
       const [firstLongitude, firstLatitude] = (leaves[0].geometry as Point).coordinates;
       let west = firstLongitude;
       let south = firstLatitude;
@@ -349,10 +353,12 @@
     untrack(() => map?.jumpTo({ center, zoom }));
   });
 
+  /** 显式查看地图区域或自动打开区域面板时启用视口跟随；地点点选不调用此入口。 */
   const handleViewportSelect = () => {
     if (!map || !onClusterSelect || !mapMarkers) {
       return;
     }
+    viewportSelectionActive = true;
     const bounds = map.getBounds();
     const west = bounds.getWest();
     const east = bounds.getEast();
@@ -372,11 +378,16 @@
     onClusterSelect(visibleIds, bbox);
   };
 
+  /** 仅区域浏览随视口更新；聚合点选择不因面板展开、地图resize或平移而被覆盖。 */
   const handleMoveEnd = () => {
-    if (viewportGridActive && !assetViewerManager.isViewing) {
+    if (viewportGridActive && viewportSelectionActive && !assetViewerManager.isViewing) {
       handleViewportSelect();
     }
   };
+
+  $effect(() => {
+    if (!viewportGridActive) viewportSelectionActive = false;
+  });
 
   const onAssetsChanged = async () => {
     mapMarkers = await loadMapMarkers();

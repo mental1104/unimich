@@ -1,0 +1,154 @@
+{
+  "node": "v24.22.1",
+  "cases": [
+    {
+      "input": "",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " ",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "true",
+      "messageJSON": null
+    },
+    {
+      "input": "false",
+      "messageJSON": null
+    },
+    {
+      "input": "null",
+      "messageJSON": null
+    },
+    {
+      "input": "42",
+      "messageJSON": null
+    },
+    {
+      "input": "1e999",
+      "messageJSON": null
+    },
+    {
+      "input": "\"plain\"",
+      "messageJSON": null
+    },
+    {
+      "input": "\"\\ud800\"",
+      "messageJSON": null
+    },
+    {
+      "input": "[]",
+      "messageJSON": null
+    },
+    {
+      "input": "{}",
+      "messageJSON": null
+    },
+    {
+      "input": "broken-json",
+      "messageJSON": "\"Unexpected token 'b', \\\"broken-json\\\" is not valid JSON\""
+    },
+    {
+      "input": "undefined",
+      "messageJSON": "\"\\\"undefined\\\" is not valid JSON\""
+    },
+    {
+      "input": "NaN",
+      "messageJSON": "\"\\\"NaN\\\" is not valid JSON\""
+    },
+    {
+      "input": "{\"x\":",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[1,]",
+      "messageJSON": "\"Unexpected token ']', \\\"[1,]\\\" is not valid JSON\""
+    },
+    {
+      "input": "{\"x\":1,}",
+      "messageJSON": "\"Expected double-quoted property name in JSON at position 7 (line 1 column 8)\""
+    },
+    {
+      "input": "{\"x\" 1}",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 5 (line 1 column 6)\""
+    },
+    {
+      "input": "{\"x\":\"bad\nline\"}",
+      "messageJSON": "\"Bad control character in string literal in JSON at position 9 (line 1 column 10)\""
+    },
+    {
+      "input": "true trailing",
+      "messageJSON": "\"Unexpected non-whitespace character after JSON at position 5 (line 1 column 6)\""
+    },
+    {
+      "input": "1 2",
+      "messageJSON": "\"Unexpected non-whitespace character after JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "\"x\" trailing",
+      "messageJSON": "\"Unexpected non-whitespace character after JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "{",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 1 (line 1 column 2)\""
+    },
+    {
+      "input": "[",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "01",
+      "messageJSON": "\"Unexpected number in JSON at position 1 (line 1 column 2)\""
+    },
+    {
+      "input": "-",
+      "messageJSON": "\"No number after minus sign in JSON at position 1 (line 1 column 2)\""
+    },
+    {
+      "input": "1.",
+      "messageJSON": "\"Unterminated fractional number in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "1e",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "\"\\u00xz\"",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 5 (line 1 column 6)\""
+    },
+    {
+      "input": "{\"成都\":false,}",
+      "messageJSON": "\"Expected double-quoted property name in JSON at position 12 (line 1 column 13)\""
+    },
+    {
+      "input": "[\"😀\",]",
+      "messageJSON": "\"Unexpected token ']', \\\"[\\\"😀\\\",]\\\" is not valid JSON\""
+    },
+    {
+      "input": "﻿{}",
+      "messageJSON": "\"Unexpected token '﻿', \\\"﻿{}\\\" is not valid JSON\""
+    },
+    {
+      "input": "Infinity",
+      "messageJSON": "\"\\\"Infinity\\\" is not valid JSON\""
+    },
+    {
+      "input": "-Infinity",
+      "messageJSON": "\"No number after minus sign in JSON at position 1 (line 1 column 2)\""
+    },
+    {
+      "input": " undefined",
+      "messageJSON": "\"Unexpected token 'u', \\\" undefined\\\" is not valid JSON\""
+    },
+    {
+      "input": "undefined ",
+      "messageJSON": "\"Unexpected token 'u', \\\"undefined \\\" is not valid JSON\""
+    },
+    {
+      "input": " NaN",
+      "messageJSON": "\"Unexpected token 'N', \\\" NaN\\\" is not valid JSON\""
+    }
+  ],
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754"
+}

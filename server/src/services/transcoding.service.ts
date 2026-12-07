@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ChildProcess } from 'node:child_process';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { env } from 'node:process';
 import {
   HLS_BACKPRESSURE_PAUSE_SEGMENTS,
   HLS_BACKPRESSURE_RESUME_SEGMENTS,
@@ -14,7 +15,14 @@ import {
 } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
-import { DatabaseLock, ImmichWorker, JobName, QueueName, TranscodeTarget } from 'src/enum.js';
+import {
+  DatabaseLock,
+  ImmichWorker,
+  JobName,
+  QueueName,
+  TranscodeHardwareAcceleration,
+  TranscodeTarget,
+} from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { VideoInterfaces } from 'src/types.js';
@@ -30,6 +38,8 @@ type Session = {
   lastCompletedSegment: number | null;
   ownerId: string;
   paused: boolean;
+  /** 自动预览始终使用 CPU，不继承手动播放的硬件开关。 */
+  preview: boolean;
   process: ChildProcess | null;
   revision: number;
   starting: boolean;
@@ -63,8 +73,13 @@ export class TranscodingService extends BaseService {
     return this.removeExpiredSessions();
   }
 
+  /**
+   * 登记播放租约及用途；数据库创建失败时通知 API，不启动转码。
+   * @param request 已鉴权的会话请求，preview 缺省表示正常播放。
+   * @returns 会话登记完成；重复主键由其他 worker 持有，不重复建立本地状态。
+   */
   @OnEvent({ name: 'HlsSessionRequest', server: true, workers: [ImmichWorker.Microservices] })
-  async onSessionRequest({ assetId, sessionId, ownerId }: ArgOf<'HlsSessionRequest'>) {
+  async onSessionRequest({ assetId, sessionId, ownerId, preview = false }: ArgOf<'HlsSessionRequest'>) {
     try {
       const expiresAt = new Date(Date.now() + HLS_LEASE_DURATION_MS);
       await this.videoStreamRepository.createSession({ id: sessionId, assetId, expiresAt });
@@ -77,6 +92,7 @@ export class TranscodingService extends BaseService {
         lastCompletedSegment: null,
         ownerId,
         paused: false,
+        preview,
         process: null,
         revision: 0,
         starting: false,
@@ -87,7 +103,16 @@ export class TranscodingService extends BaseService {
       this.websocketRepository.serverSend('HlsSessionResult', { sessionId });
     } catch (error) {
       // If insertion failed due to a PK constraint, another worker has already created a session for this ID.
-      if (!isVideoStreamSessionPkConstraint(error)) {
+      if (isVideoStreamSessionPkConstraint(error)) {
+        // 同一租约由其他 worker 持有时也广播成功；不新建本地转码进程。
+        const existing = await this.videoStreamRepository.getSession(sessionId);
+        this.websocketRepository.serverSend(
+          'HlsSessionResult',
+          existing?.assetId === assetId && existing.expiresAt > new Date()
+            ? { sessionId }
+            : { sessionId, error: 'Playback session is not available' },
+        );
+      } else {
         this.logger.error(`Failed to create HLS session ${sessionId}: ${error}`);
         this.websocketRepository.serverSend('HlsSessionResult', { sessionId, error: 'Failed to create HLS session' });
       }
@@ -254,6 +279,13 @@ export class TranscodingService extends BaseService {
       config = BaseConfig.create(
         {
           ...ffmpeg,
+          // 仅正常播放读取独立开关；后台 MediaService 继续使用原有 CPU 配置。
+          // 预览即使在全局硬件加速开启时，也保持软件解码和编码。
+          ...(session.preview
+            ? { accel: TranscodeHardwareAcceleration.Disabled, accelDecode: false, preset: 'veryfast' }
+            : env.IMMICH_FORK_PLAYBACK_ACCEL === 'qsv'
+              ? { accel: TranscodeHardwareAcceleration.Qsv, accelDecode: true }
+              : {}),
           targetVideoCodec: variant.codec,
           targetResolution: String(variant.resolution),
           maxBitrate: `${Math.round(variant.bitrate / 1000)}k`,
@@ -272,7 +304,8 @@ export class TranscodingService extends BaseService {
     }
     const args = config.getHlsCommand(
       {
-        initFilename: 'init.mp4',
+        // 每代写独立暂存头部；被码率切换中断的零字节文件永不暴露给播放器。
+        initFilename: `init-${revision}.mp4.tmp`,
         inputPath: asset.originalPath,
         packetCount: asset.packets.packetCount,
         playlistFilename: join(variantDir, 'playlist.m3u8'),
@@ -280,12 +313,13 @@ export class TranscodingService extends BaseService {
         segmentDuration: HLS_SEGMENT_DURATION,
         segmentFilename: join(variantDir, 'seg_%d.m4s'),
         startSegment,
-        target: TranscodeTarget.All,
+        // 悬浮始终静音，不为未展示的声音额外编码、下载或等待。
+        target: session.preview ? TranscodeTarget.Video : TranscodeTarget.All,
         timeBase: asset.videoStream.timeBase,
         totalDuration: asset.packets.totalDuration,
       },
       asset.videoStream,
-      asset.audioStream ?? undefined,
+      session.preview ? undefined : (asset.audioStream ?? undefined),
     );
     // BaseConfig.create 和 getHlsCommand 中没有 await；前面的 getConfig 是最后一个可能让出执行权的位置。
     if (
@@ -303,7 +337,7 @@ export class TranscodingService extends BaseService {
     this.logger.log(
       `HLS timing stage=spawn session=${session.id} variant=${variantIndex} prepareMs=${spawnStartedAt - preparationStartedAt} spawnCallMs=${Date.now() - spawnStartedAt}`,
     );
-    this.attachProcessHandlers(process, session, variantIndex, spawnStartedAt);
+    this.attachProcessHandlers(process, session, variantIndex, spawnStartedAt, revision);
     return process;
   }
 
@@ -318,8 +352,15 @@ export class TranscodingService extends BaseService {
    * @param session 由当前 Microservices worker 持有的播放会话。
    * @param variantIndex 当前正在编码的档位。
    * @param spawnStartedAt 进程 spawn 调用前的时间戳，单位毫秒。
+   * @param revision 本次转码代际，用于唯一暂存文件和拒绝过期发布。
    */
-  private attachProcessHandlers(process: ChildProcess, session: Session, variantIndex: number, spawnStartedAt: number) {
+  private attachProcessHandlers(
+    process: ChildProcess,
+    session: Session,
+    variantIndex: number,
+    spawnStartedAt: number,
+    revision: number,
+  ) {
     let stderr = '';
     const variantDir = StorageCore.getHlsVariantFolder({
       ownerId: session.ownerId,
@@ -327,16 +368,30 @@ export class TranscodingService extends BaseService {
       variantIndex,
     });
 
+    let initializationStarted = false;
+    const firstSegmentPath = join(variantDir, `seg_${session.startSegment ?? 0}.m4s`);
+    /** 首片事件与成功退出可能交错；每代只发布一次，旧代仍由等待器的身份守卫拒绝。 */
+    const publishInitialization = () => {
+      if (initializationStarted) {
+        return;
+      }
+      initializationStarted = true;
+      void this.waitForInitFile(
+        session,
+        process,
+        variantIndex,
+        join(variantDir, `init-${revision}.mp4.tmp`),
+        spawnStartedAt,
+        revision,
+      );
+    };
+
     // hlsenc writes each segment as `seg_K.m4s.tmp` then renames to
     // `seg_K.m4s`. The rename event fires the moment the renamed file is
     // observable — the only signal we need to tell the API worker the
     // segment is ready to serve.
     const watcher = this.storageRepository.watchDir(variantDir, (eventType, filename) => {
       if (eventType !== 'rename' || !filename || session.process !== process) {
-        return;
-      }
-      if (filename === 'init.mp4') {
-        void this.waitForInitFile(session, process, variantIndex, join(variantDir, filename), spawnStartedAt);
         return;
       }
       const match = HLS_SEGMENT_FILENAME_REGEX.exec(filename);
@@ -348,6 +403,10 @@ export class TranscodingService extends BaseService {
       // Ignore stale events from old process after seek
       if (expected === null || segmentIndex !== expected) {
         return;
+      }
+      // 首个完整媒体分片原子落盘意味着 FFmpeg 已写完本代初始化头，随后才公开 init.mp4。
+      if (segmentIndex === session.startSegment) {
+        publishInitialization();
       }
       session.lastCompletedSegment = segmentIndex;
       const producedSegments = segmentIndex - (session.startSegment ?? segmentIndex) + 1;
@@ -380,6 +439,23 @@ export class TranscodingService extends BaseService {
       if (session.process !== process || session.variantIndex !== variantIndex) {
         return;
       }
+      // 极短视频可能先退出、后递送文件事件；成功退出时只认已完整落盘的首片。
+      if (!code && !initializationStarted) {
+        void this.storageRepository
+          .checkFileExists(firstSegmentPath)
+          .then((ready) => {
+            if (ready) {
+              publishInitialization();
+            }
+          })
+          .catch(() => {
+            this.websocketRepository.serverSend('HlsInitResult', {
+              sessionId: session.id,
+              variantIndex,
+              error: 'Unable to inspect completed HLS segment',
+            });
+          });
+      }
       session.paused = false;
       session.process = null;
       session.lastCompletedSegment = null;
@@ -398,11 +474,12 @@ export class TranscodingService extends BaseService {
   }
 
   /**
-   * 等待初始化文件大小稳定后发出就绪通知，避免读取尚未写完的 fMP4 头部。
+   * 首个完整分片后，将本代稳定的暂存头原子发布，再通知 API；切换档位不暴露零字节或半写入文件。
    * @param session 正在转码的会话。
    * @param process 正在输出初始化文件的进程。
    * @param variantIndex 当前媒体档位。
-   * @param path init.mp4 的绝对路径。
+   * @param path 本代 init-<revision>.mp4.tmp 绝对路径。
+   * @param revision 当前转码代际，旧进程不得发布或通知新代。
    * @param spawnStartedAt 进程启动时间戳，用于测量首个可读初始化文件的延迟。
    */
   private async waitForInitFile(
@@ -411,16 +488,37 @@ export class TranscodingService extends BaseService {
     variantIndex: number,
     path: string,
     spawnStartedAt: number,
+    revision: number,
   ) {
     let previousSize = 0;
     for (let attempt = 0; attempt < 1500; attempt++) {
-      if (session.variantIndex !== variantIndex || (session.process !== process && process.exitCode !== 0)) {
+      if (
+        this.sessions.get(session.id) !== session ||
+        session.revision !== revision ||
+        session.variantIndex !== variantIndex ||
+        (session.process !== process && process.exitCode !== 0)
+      ) {
         return;
       }
 
       try {
         const { size } = await this.storageRepository.stat(path);
         if (size > 0 && size === previousSize) {
+          if (
+            this.sessions.get(session.id) !== session ||
+            session.revision !== revision ||
+            session.variantIndex !== variantIndex
+          ) {
+            return;
+          }
+          await this.storageRepository.rename(path, join(dirname(path), 'init.mp4'));
+          if (
+            this.sessions.get(session.id) !== session ||
+            session.revision !== revision ||
+            session.variantIndex !== variantIndex
+          ) {
+            return;
+          }
           this.logger.log(
             `HLS timing stage=init_ready session=${session.id} variant=${variantIndex} wallMs=${Date.now() - spawnStartedAt}`,
           );

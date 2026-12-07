@@ -18,6 +18,7 @@ import { DB } from 'src/schema/index.js';
 import { MemoryTable } from 'src/schema/tables/memory.table.js';
 import type { IBulkAsset } from 'src/types.js';
 import { asLocalTime } from 'src/utils/date.js';
+import { discoveryRatingFilter } from 'src/utils/discovery-rating.js';
 
 const asMakeDate = (eb: ExpressionBuilder<DB, 'asset'>, { year, month, day }: YearMonthDay) =>
   eb.fn('make_date', [sql`${year}::int`, sql`${month}::int`, sql`${day}::int`]);
@@ -77,12 +78,14 @@ export class MemoryRepository implements IBulkAsset {
     { name: 'upcoming filter', params: [DummyValue.UUID, { isUpcoming: true }] },
     { name: 'not upcoming filter', params: [DummyValue.UUID, { isUpcoming: false }] },
   )
+  /** @param ownerId 回忆所有者ID。 @param dto 回忆筛选和分页条件。 @returns 按当前评级过滤照片的回忆，保留已存成员关系。 */
   search(ownerId: string, dto: MemorySearchDto) {
     return this.searchBuilder(ownerId, dto)
       .select((eb) =>
         jsonArrayFrom(
           eb
             .selectFrom('asset')
+            .where(discoveryRatingFilter)
             .selectAll('asset')
             .innerJoin('memory_asset', 'asset.id', 'memory_asset.assetId')
             .whereRef('memory_asset.memoriesId', '=', 'memory.id')
@@ -124,9 +127,11 @@ export class MemoryRepository implements IBulkAsset {
       .execute();
   }
 
+  /** @param ownerId 生日回忆所有者ID。 @param personGroupId 目标人物组ID。 @returns 含有效预览且符合推荐评级的生日照片查询，不写回资产。 */
   private personAssets(ownerId: string, personGroupId: string) {
     return this.db
       .selectFrom('asset')
+      .where(discoveryRatingFilter)
       .where('asset.ownerId', '=', ownerId)
       .where('asset.visibility', '=', AssetVisibility.Timeline)
       .where('asset.deletedAt', 'is', null)
@@ -252,6 +257,7 @@ export class MemoryRepository implements IBulkAsset {
     await this.db.deleteFrom('memory_asset').where('memoriesId', '=', id).where('assetId', 'in', assetIds).execute();
   }
 
+  /** @param id 回忆ID。 @returns 按当前评级读取其可见照片的查询，不删除低星成员关系。 */
   private getByIdBuilder(id: string) {
     return this.db
       .selectFrom('memory')
@@ -260,6 +266,7 @@ export class MemoryRepository implements IBulkAsset {
         jsonArrayFrom(
           eb
             .selectFrom('asset')
+            .where(discoveryRatingFilter)
             .selectAll('asset')
             .innerJoin('memory_asset', 'asset.id', 'memory_asset.assetId')
             .whereRef('memory_asset.memoriesId', '=', 'memory.id')

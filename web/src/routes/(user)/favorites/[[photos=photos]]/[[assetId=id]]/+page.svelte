@@ -47,6 +47,7 @@
 
 <UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} title={data.meta.title} scrollbar={false}>
   <Timeline
+    enableAssetContextMenu
     enableRouting={true}
     withStacked={true}
     bind:timelineManager

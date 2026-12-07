@@ -1,0 +1,4 @@
+FROM runtimebase
+# 仅覆盖本次按需窗口涉及的服务端产物及网页，保留现有 SDK、驱动与其他 Fork 功能。
+COPY dist/ /usr/src/app/server/dist/
+COPY www/ /build/www/

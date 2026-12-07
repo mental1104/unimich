@@ -15,6 +15,13 @@ const setup = (data: MockData, overrides = {}) => {
 };
 
 test.describe('shared link', () => {
+  /** 共享链接回归隔离地名和场景叠放扩展，保留真实共享权限与下载请求断言。 */
+  test.beforeEach(async ({ page, api }) => {
+    api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await page.addInitScript(() => {
+      if (location.protocol.startsWith('http')) localStorage.setItem('immich.scene-stacks', 'false');
+    });
+  });
   test('guest downloads one asset and then the whole album', async ({ page, context, data, api, app }) => {
     const { link, album, assets } = setup(data);
     await context.clearCookies();

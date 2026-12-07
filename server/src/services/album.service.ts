@@ -83,7 +83,7 @@ export class AlbumService extends BaseService {
     const isShared = hasSharedUsers || hasSharedLink;
 
     return {
-      ...(await this.mapWithMetadata(album, auth)),
+      ...(await this.mapWithMetadata(album, auth, true)),
       contributorCounts:
         isShared && !auth.sharedLink ? await this.albumRepository.getContributorCounts(album.id) : undefined,
     };
@@ -149,6 +149,13 @@ export class AlbumService extends BaseService {
         throw new BadRequestException('Invalid album thumbnail');
       }
     }
+    if (dto.tagIds) {
+      const tagIds = [...new Set(dto.tagIds)];
+      if (!(await this.albumRepository.areTagsOwnedByUser(auth.user.id, tagIds))) {
+        throw new BadRequestException('Invalid album tag');
+      }
+      await this.albumRepository.setTags(id, tagIds);
+    }
     const updatedAlbum = await this.albumRepository.update(
       album.id,
       {
@@ -163,7 +170,7 @@ export class AlbumService extends BaseService {
       auth.user.id,
     );
 
-    return this.mapWithMetadata(updatedAlbum);
+    return this.mapWithMetadata(updatedAlbum, auth, true);
   }
 
   async delete(auth: AuthDto, id: string): Promise<void> {
@@ -358,8 +365,18 @@ export class AlbumService extends BaseService {
     return findOrFail(() => this.albumRepository.getById(id, authUserId), 'Album');
   }
 
-  private async mapWithMetadata(album: MapAlbumDto, auth?: AuthDto): Promise<AlbumResponseDto> {
-    const [metadata] = await this.albumRepository.getMetadataForIds([album.id]);
-    return { ...mapAlbum(album, { auth }), ...mapAlbumMetadata(metadata) };
+  /**
+   * 查询相册的聚合信息和可见标签，保留共享链接的成员隐私。
+   * @param album 已授权查询的相册。
+   * @param auth 当前访问身份，可用于隐藏共享链接访问者不可见的字段。
+   * @param withTags 是否为相册详情或编辑结果查询标签。
+   * @returns 相册摘要及其资产统计。
+   */
+  private async mapWithMetadata(album: MapAlbumDto, auth?: AuthDto, withTags = false): Promise<AlbumResponseDto> {
+    const [[metadata], tags] = await Promise.all([
+      this.albumRepository.getMetadataForIds([album.id]),
+      withTags && !auth?.sharedLink ? this.albumRepository.getTags(album.id) : undefined,
+    ]);
+    return { ...mapAlbum({ ...album, tags }, { auth }), ...mapAlbumMetadata(metadata) };
   }
 }

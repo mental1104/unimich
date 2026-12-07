@@ -1,4 +1,4 @@
-import { Selectable, ShallowDehydrateObject } from 'kysely';
+import { Selectable, ShallowDehydrateObject, sql } from 'kysely';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import {
@@ -120,6 +120,9 @@ export type Memory = {
 
 export type Asset = {
   id: string;
+  backupChecksum: Buffer<ArrayBufferLike> | null;
+  backupSourceId: string | null;
+  backupOriginalPath: string | null;
   checksum: Buffer<ArrayBufferLike>;
   checksumAlgorithm: ChecksumAlgorithm;
   fileCreatedAt: Date;
@@ -308,8 +311,12 @@ const user2Columns = [
 export const columns = {
   asset: [
     'asset.id',
+    'asset.backupChecksum',
+    'asset.backupSourceId',
+    'asset.backupOriginalPath',
     'asset.checksum',
     'asset.checksumAlgorithm',
+    'asset.contentChecksum',
     'asset.fileCreatedAt',
     'asset.fileModifiedAt',
     'asset.isExternal',
@@ -334,6 +341,11 @@ export const columns = {
     'asset.status',
     'asset.checksum',
     'asset.checksumAlgorithm',
+    'asset.contentChecksum',
+    'asset.clientChecksum',
+    'asset.backupChecksum',
+    'asset.backupSourceId',
+    'asset.backupOriginalPath',
     'asset.duplicateId',
     'asset.duration',
     'asset.fileCreatedAt',
@@ -437,7 +449,10 @@ export const columns = {
     'asset.ownerId',
     'asset.originalFileName',
     'asset.thumbhash',
-    'asset.checksum',
+    // 只下发持久分配的代表指纹，防止同库副本违反官方客户端的唯一约束。
+    sql<Buffer>`case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end`.as(
+      'checksum',
+    ),
     'asset.fileCreatedAt',
     'asset.fileModifiedAt',
     'asset.createdAt',
@@ -459,7 +474,9 @@ export const columns = {
     'asset.ownerId',
     'asset.originalFileName',
     'asset.thumbhash',
-    'asset.checksum',
+    sql<Buffer>`case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end`.as(
+      'checksum',
+    ),
     'asset.fileCreatedAt',
     'asset.fileModifiedAt',
     'asset.createdAt',
@@ -480,7 +497,9 @@ export const columns = {
     'asset.ownerId',
     'asset.originalFileName',
     'asset.thumbhash',
-    'asset.checksum',
+    sql<Buffer>`case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end`.as(
+      'checksum',
+    ),
     'asset.fileCreatedAt',
     'asset.fileModifiedAt',
     'asset.localDateTime',

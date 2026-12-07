@@ -1,0 +1,42 @@
+package domain
+
+// TimelineDateTask 保留原独立日期固化任务名，不并入官方元数据队列。
+const TimelineDateTask = "timeline-date-freeze"
+
+// TimelineDateTotals 来自真实原账本；total 只计在线未删除图片，其余计数沿用原各自查询范围。
+type TimelineDateTotals struct {
+	Total     int64 `json:"total"`
+	Frozen    int64 `json:"frozen"`
+	Completed int64 `json:"completed"`
+	Skipped   int64 `json:"skipped"`
+	Failed    int64 `json:"failed"`
+	Running   int64 `json:"running"`
+	Queued    int64 `json:"queued"`
+}
+
+// TimelineDateProgress 是原控制面公开状态，停用时仍返回数据库计数但控制字段为 false/null。
+type TimelineDateProgress struct {
+	Enabled bool `json:"enabled"`
+	TimelineDateTotals
+	Backfill    bool    `json:"backfill"`
+	ActivatedAt *string `json:"activatedAt"`
+	State       string  `json:"state"`
+}
+
+// TimelineDateControl 是原 Redis 控制哈希和原生暂停标记的读取结果，不自行更换启用时刻。
+type TimelineDateControl struct {
+	Enabled, Paused, Backfill bool
+	ActivatedAt               *string
+}
+
+// TimelineDateJob 保存原生作业的当前状态及原失败原因；不存在不等于可伪造完成。
+type TimelineDateJob struct {
+	Exists              bool
+	State, FailedReason string
+}
+
+// TimelineDateCandidate 保留发现器的原资产顺序及原账本是否存在，避免重复递增已排队任务的代次。
+type TimelineDateCandidate struct {
+	ID      string
+	HasTask bool
+}

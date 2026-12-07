@@ -1,0 +1,2 @@
+-- 原 asset_ocr 的 sqlc 分析声明；真实表、审计与级联由原迁移/worker 管理。
+CREATE TABLE public.asset_ocr(id uuid DEFAULT public.uuid_generate_v4() NOT NULL,"assetId" uuid NOT NULL,x1 real NOT NULL,y1 real NOT NULL,x2 real NOT NULL,y2 real NOT NULL,x3 real NOT NULL,y3 real NOT NULL,x4 real NOT NULL,y4 real NOT NULL,"boxScore" real NOT NULL,"textScore" real NOT NULL,text text NOT NULL,"isVisible" boolean DEFAULT true NOT NULL,"updatedAt" timestamptz DEFAULT now() NOT NULL,"updateId" uuid DEFAULT public.immich_uuid_v7() NOT NULL);

@@ -28,10 +28,16 @@ import {
   user_delete_audit,
   user_metadata_audit,
 } from 'src/schema/functions.js';
+import {
+  fork_iphone_client_checksum,
+  fork_iphone_promote_checksum,
+  fork_iphone_reference_state,
+} from 'src/schema/functions/fork-iphone-checksum.js';
 import { ActivityTable } from 'src/schema/tables/activity.table.js';
 import { AlbumAssetAuditTable } from 'src/schema/tables/album-asset-audit.table.js';
 import { AlbumAssetTable } from 'src/schema/tables/album-asset.table.js';
 import { AlbumAuditTable } from 'src/schema/tables/album-audit.table.js';
+import { AlbumTagTable } from 'src/schema/tables/album-tag.table.js';
 import { AlbumUserAuditTable } from 'src/schema/tables/album-user-audit.table.js';
 import { AlbumUserTable } from 'src/schema/tables/album-user.table.js';
 import { AlbumTable } from 'src/schema/tables/album.table.js';
@@ -54,8 +60,26 @@ import { AuthChallengeTable } from 'src/schema/tables/auth-challenge.table.js';
 import { ClusterGroupRequestTable } from 'src/schema/tables/cluster-group-request.table.js';
 import { ClusterGroupTable } from 'src/schema/tables/cluster-group.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
+import { ForkAlbumCategoryTable } from 'src/schema/tables/fork-album-category.table.js';
+import { ForkAlbumGroupCategoryTable } from 'src/schema/tables/fork-album-group-category.table.js';
+import {
+  ForkAssetAiAnalysisTable,
+  ForkAssetAiGroupMemberTable,
+  ForkAssetAiGroupTable,
+  ForkAssetAiModelCallTable,
+  ForkAssetAiScanTable,
+} from 'src/schema/tables/fork-asset-ai.table.js';
 import { ForkAssetTaskStatusTable } from 'src/schema/tables/fork-asset-task-status.table.js';
 import { ForkGeodataNameTable } from 'src/schema/tables/fork-geodata-name.table.js';
+import { ForkIphoneImageFingerprintTable } from 'src/schema/tables/fork-iphone-image-fingerprint.table.js';
+import { ForkIphoneSourceSnapshotTable } from 'src/schema/tables/fork-iphone-source-snapshot.table.js';
+import { ForkIphoneUploadOriginTable } from 'src/schema/tables/fork-iphone-upload-origin.table.js';
+import { ForkPhotoCopilotMessageTable } from 'src/schema/tables/fork-photo-copilot-message.table.js';
+import { ForkPhotoCopilotSessionTable } from 'src/schema/tables/fork-photo-copilot-session.table.js';
+import { ForkPhotoEditVersionTable } from 'src/schema/tables/fork-photo-edit-version.table.js';
+import { ForkQueryEmbeddingCacheTable } from 'src/schema/tables/fork-query-embedding-cache.table.js';
+import { ForkSearchPresetFolderTable } from 'src/schema/tables/fork-search-preset-folder.table.js';
+import { ForkSearchPresetTable } from 'src/schema/tables/fork-search-preset.table.js';
 import { GeodataPlacesTable } from 'src/schema/tables/geodata-places.table.js';
 import { IntegrityReportTable } from 'src/schema/tables/integrity-report.table.js';
 import { LibraryTable } from 'src/schema/tables/library.table.js';
@@ -106,6 +130,11 @@ import { WorkflowTable } from 'src/schema/tables/workflow.table.js';
 @Database({ name: 'immich' })
 export class ImmichDatabase {
   tables = [
+    ForkAlbumCategoryTable,
+    ForkAlbumGroupCategoryTable,
+    ForkSearchPresetTable,
+    ForkQueryEmbeddingCacheTable,
+    ForkSearchPresetFolderTable,
     ActivityTable,
     AlbumAssetTable,
     AlbumAssetAuditTable,
@@ -122,8 +151,19 @@ export class ImmichDatabase {
     AssetMetadataTable,
     AssetMetadataAuditTable,
     AssetJobStatusTable,
+    ForkAssetAiAnalysisTable,
+    ForkAssetAiGroupTable,
+    ForkAssetAiGroupMemberTable,
+    ForkAssetAiModelCallTable,
+    ForkAssetAiScanTable,
     ForkAssetTaskStatusTable,
     ForkGeodataNameTable,
+    ForkIphoneImageFingerprintTable,
+    ForkIphoneSourceSnapshotTable,
+    ForkIphoneUploadOriginTable,
+    ForkPhotoCopilotSessionTable,
+    ForkPhotoCopilotMessageTable,
+    ForkPhotoEditVersionTable,
     AssetOcrTable,
     AssetOcrAuditTable,
     AssetTable,
@@ -178,6 +218,9 @@ export class ImmichDatabase {
   ];
 
   functions = [
+    fork_iphone_client_checksum,
+    fork_iphone_promote_checksum,
+    fork_iphone_reference_state,
     immich_uuid_v7,
     updated_at,
     f_concat_ws,
@@ -223,6 +266,7 @@ export interface DB {
   album: AlbumTable;
   album_audit: AlbumAuditTable;
   album_asset: AlbumAssetTable;
+  album_tag: AlbumTagTable;
   album_asset_audit: AlbumAssetAuditTable;
   album_user: AlbumUserTable;
   album_user_audit: AlbumUserAuditTable;
@@ -241,6 +285,16 @@ export interface DB {
   asset_metadata: AssetMetadataTable;
   asset_metadata_audit: AssetMetadataAuditTable;
   asset_job_status: AssetJobStatusTable;
+  fork_album_category: ForkAlbumCategoryTable;
+  fork_album_group_category: ForkAlbumGroupCategoryTable;
+  fork_search_preset: ForkSearchPresetTable;
+  fork_query_embedding_cache: ForkQueryEmbeddingCacheTable;
+  fork_search_preset_folder: ForkSearchPresetFolderTable;
+  fork_asset_ai_analysis: ForkAssetAiAnalysisTable;
+  fork_asset_ai_group: ForkAssetAiGroupTable;
+  fork_asset_ai_group_member: ForkAssetAiGroupMemberTable;
+  fork_asset_ai_model_call: ForkAssetAiModelCallTable;
+  fork_asset_ai_scan: ForkAssetAiScanTable;
   fork_asset_task_status: ForkAssetTaskStatusTable;
   asset_ocr: AssetOcrTable;
   asset_ocr_audit: AssetOcrAuditTable;
@@ -253,6 +307,12 @@ export interface DB {
 
   geodata_places: GeodataPlacesTable;
   fork_geodata_name: ForkGeodataNameTable;
+  fork_iphone_image_fingerprint: ForkIphoneImageFingerprintTable;
+  fork_iphone_source_snapshot: ForkIphoneSourceSnapshotTable;
+  fork_iphone_upload_origin: ForkIphoneUploadOriginTable;
+  fork_photo_copilot_session: ForkPhotoCopilotSessionTable;
+  fork_photo_copilot_message: ForkPhotoCopilotMessageTable;
+  fork_photo_edit_version: ForkPhotoEditVersionTable;
 
   integrity_report: IntegrityReportTable;
 

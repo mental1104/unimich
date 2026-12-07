@@ -1,0 +1,172 @@
+package postgres
+
+import (
+	"context"
+	"github.com/mental1104/immich/server/go-api/internal/domain"
+	"math"
+	"strings"
+)
+
+// timelineSQL 构造 actor/q 的参数化固定谓词；detail 保留原桶内容的 EXIF、删除终态与堆叠差异。
+func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*searchSQL, string, string) {
+	b := &searchSQL{}
+	viewer := ""
+	// 只有实际引用身份的条件才绑定参数，避免仅 ScopeUsers 查询留下无法推导类型的参数空洞。
+	if (q.PersonID != "" && q.ScopeUsers != nil) || q.AlbumLike == "mine" {
+		viewer = b.bind(actor.User.ID) + "::uuid"
+	}
+	from := ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
+	if detail {
+		from = ` FROM asset JOIN asset_exif ON asset_exif."assetId"=asset.id`
+	}
+	if q.Trashed {
+		b.conditions = append(b.conditions, `asset."deletedAt" IS NOT NULL`, `asset.status!='deleted'`)
+	} else {
+		b.conditions = append(b.conditions, `asset."deletedAt" IS NULL`)
+	}
+	if q.Visibility == "" {
+		b.conditions = append(b.conditions, `asset.visibility IN ('archive','timeline')`)
+	} else {
+		b.conditions = append(b.conditions, `asset.visibility=`+b.bind(q.Visibility))
+	}
+	if q.AlbumID != "" {
+		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM album_asset aa WHERE aa."assetId"=asset.id AND aa."albumId"=`+b.bind(q.AlbumID)+`::uuid)`)
+	}
+	if q.PersonID != "" {
+		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM asset_face f WHERE f."assetId"=asset.id AND f."personGroupId"=`+b.bind(q.PersonID)+`::uuid AND f."deletedAt" IS NULL AND f."isVisible" IS TRUE)`)
+	}
+	if q.ScopeUsers != nil {
+		scope := `asset."ownerId"=ANY(` + b.bind(q.ScopeUsers) + `::uuid[])`
+		if q.PersonID != "" {
+			scope += ` OR EXISTS(SELECT 1 FROM album_asset aa JOIN album al ON al.id=aa."albumId" AND al."deletedAt" IS NULL JOIN album_user au ON au."albumId"=al.id AND au."userId"=` + viewer + ` WHERE aa."assetId"=asset.id)`
+		}
+		b.conditions = append(b.conditions, "("+scope+")")
+	}
+	if q.AlbumLike != "" {
+		liked := `EXISTS(SELECT 1 FROM activity a JOIN "user" liker ON liker.id=a."userId" AND liker."deletedAt" IS NULL WHERE a."assetId"=asset.id AND a."albumId"=` + b.bind(q.AlbumID) + `::uuid AND a."isLiked"`
+		if q.AlbumLike == "mine" {
+			liked += ` AND a."userId"=` + viewer
+		}
+		b.conditions = append(b.conditions, liked+")")
+	}
+	if q.Favorite != nil {
+		b.conditions = append(b.conditions, `asset."isFavorite"=`+b.bind(*q.Favorite))
+	}
+	if q.AssetType != "" {
+		b.conditions = append(b.conditions, `asset.type=`+b.bind(q.AssetType))
+	}
+	if q.TagID != "" {
+		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM tag_closure tc JOIN tag_asset ta ON ta."tagId"=tc.id_descendant WHERE ta."assetId"=asset.id AND tc.id_ancestor=`+b.bind(q.TagID)+`::uuid)`)
+	}
+	if q.Stacked {
+		condition := `NOT EXISTS(SELECT 1 FROM stack st WHERE st.id=asset."stackId" AND st."primaryAssetId"!=asset.id`
+		if detail && q.AlbumID != "" {
+			condition += ` AND EXISTS(SELECT 1 FROM album_asset aa WHERE aa."assetId"=st."primaryAssetId" AND aa."albumId"=` + b.bind(q.AlbumID) + `::uuid)`
+		}
+		condition += ")"
+		if !detail {
+			condition = `(asset."stackId" IS NULL OR EXISTS(SELECT 1 FROM stack st WHERE st.id=asset."stackId" AND st."primaryAssetId"=asset.id))`
+		}
+		b.conditions = append(b.conditions, condition)
+	}
+	if box := q.Box; box != nil {
+		west, south, east, north := b.bind(box.West), b.bind(box.South), b.bind(box.East), b.bind(box.North)
+		unwrapped := box.East
+		if box.West > box.East {
+			unwrapped += 360
+		}
+		centerLon := math.Mod((box.West+unwrapped)/2+540, 360) - 180
+		clat, clon := b.bind((box.South+box.North)/2), b.bind(centerLon)
+		center := `ll_to_earth_public(` + clat + `,` + clon + `)`
+		radius := `greatest(earth_distance(` + center + `,ll_to_earth_public(` + south + `,` + west + `)),earth_distance(` + center + `,ll_to_earth_public(` + south + `,` + east + `)),earth_distance(` + center + `,ll_to_earth_public(` + north + `,` + west + `)),earth_distance(` + center + `,ll_to_earth_public(` + north + `,` + east + `)))`
+		b.conditions = append(b.conditions, `earth_box(`+center+`,`+radius+`) @> ll_to_earth_public(asset_exif.latitude,asset_exif.longitude)`, `asset_exif.latitude>=`+south+` AND asset_exif.latitude<=`+north)
+		if box.West <= box.East {
+			b.conditions = append(b.conditions, `asset_exif.longitude>=`+west+` AND asset_exif.longitude<=`+east)
+		} else {
+			b.conditions = append(b.conditions, `(asset_exif.longitude>=`+west+` OR asset_exif.longitude<=`+east+`)`)
+		}
+	}
+	column := `asset."localDateTime"`
+	if q.OrderBy == "createdAt" {
+		column = `asset."createdAt"`
+	}
+	return b, from, `date_trunc('month',` + column + ` AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+}
+
+// TimelineBuckets 在 ctx 下返回 actor/query 的真实月计数；排序值只从固定 asc/desc 分支选择。
+func (s *MediaStore) TimelineBuckets(ctx context.Context, actor domain.Actor, q domain.TimelineQuery) ([]domain.TimelineBucketCount, error) {
+	b, from, bucket := timelineSQL(actor, q, false)
+	order := "DESC"
+	if q.Order == "asc" {
+		order = "ASC"
+	}
+	rows, e := s.pool.Query(ctx, `SELECT (`+bucket+` AT TIME ZONE 'UTC')::date::text,count(*)::bigint`+from+` WHERE `+strings.Join(b.conditions, " AND ")+` GROUP BY 1 ORDER BY 1 `+order, b.args...)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	result := []domain.TimelineBucketCount{}
+	for rows.Next() {
+		var row domain.TimelineBucketCount
+		if e = rows.Scan(&row.Bucket, &row.Count); e != nil {
+			return nil, e
+		}
+		result = append(result, row)
+	}
+	return result, rows.Err()
+}
+
+// TimelineBucket 在 ctx 下返回 actor/query/bucket 的原 PostgreSQL 平行数组；不重编码日期、ratio 或空数组。
+func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q domain.TimelineQuery, bucket string) ([]byte, error) {
+	b, from, truncated := timelineSQL(actor, q, true)
+	if strings.HasPrefix(bucket, "+") || strings.HasPrefix(bucket, "-") {
+		bucket = bucket[1:]
+	}
+	target := b.bind(bucket) + "::text"
+	if q.OrderBy == "createdAt" {
+		b.conditions = append(b.conditions, `asset."createdAt">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."createdAt"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
+	} else {
+		b.conditions = append(b.conditions, truncated+`=`+target+`::timestamptz`)
+	}
+	viewer := b.bind(actor.User.ID) + "::uuid"
+	columns := []string{`asset.duration`, `asset.id`, `asset.visibility`, `(asset."isFavorite" AND asset."ownerId"=` + viewer + `) AS "isFavorite"`, `(asset.type='IMAGE') AS "isImage"`, `(asset."deletedAt" IS NOT NULL) AS "isTrashed"`, `asset."livePhotoVideoId"`, `(SELECT motion."fileSizeInByte"::double precision FROM asset_exif motion WHERE motion."assetId"=asset."livePhotoVideoId") AS "livePhotoVideoFileSize"`, `asset."fileCreatedAt" AT TIME ZONE 'UTC' AS "fileCreatedAt"`, `asset."createdAt" AT TIME ZONE 'UTC' AS "createdAt"`, `asset."ownerId"`, `asset_exif."projectionType"`, `coalesce(CASE WHEN asset.height=0 OR asset.width=0 THEN 1 ELSE round(asset.width::numeric/asset.height::numeric,3) END,1) AS ratio`, `asset.status`, `encode(asset.thumbhash,'base64') AS thumbhash`, `extract(epoch FROM (asset."localDateTime" AT TIME ZONE 'UTC'-asset."fileCreatedAt" AT TIME ZONE 'UTC'))::real/3600 AS "localOffsetHours"`}
+	names := []string{"duration", "id", "visibility", "isFavorite", "isImage", "isTrashed", "livePhotoVideoId", "livePhotoVideoFileSize", "fileCreatedAt", "localOffsetHours", "createdAt", "ownerId", "projectionType", "ratio", "status", "thumbhash"}
+	if !q.MetadataHidden {
+		columns = append(columns, `asset_exif.city`, `asset_exif.country`)
+		names = append(names, "city", "country")
+	}
+	if q.Coordinates {
+		columns = append(columns, `asset_exif.latitude`, `asset_exif.longitude`)
+		names = append(names, "latitude", "longitude")
+	}
+	if q.Stacked {
+		count := `SELECT count(*)::text FROM asset stacked WHERE stacked."stackId"=asset."stackId" AND stacked."deletedAt" IS NULL`
+		if q.AlbumID != "" {
+			count += ` AND EXISTS(SELECT 1 FROM album_asset aa WHERE aa."assetId"=stacked.id AND aa."albumId"=` + b.bind(q.AlbumID) + `::uuid)`
+		} else {
+			count += ` AND stacked.visibility='timeline'`
+		}
+		columns = append(columns, `CASE WHEN asset."stackId" IS NOT NULL AND (`+count+`)> '0' THEN ARRAY[asset."stackId"::text,(`+count+`)] END AS stack`)
+		names = append(names, "stack")
+	}
+	aggregates := []string{}
+	for _, name := range names {
+		if name == "stack" {
+			aggregates = append(aggregates, `coalesce(json_agg(stack),'[]'::json) AS stack`)
+		} else {
+			aggregates = append(aggregates, `coalesce(array_agg("`+name+`"),'{}') AS "`+name+`"`)
+		}
+	}
+	direction := "DESC"
+	if q.Order == "asc" {
+		direction = "ASC"
+	}
+	dateOrder := `(asset."localDateTime" AT TIME ZONE 'UTC')::date`
+	if q.OrderBy == "createdAt" {
+		dateOrder = `"createdAt"`
+	}
+	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + dateOrder + ` ` + direction + `,asset."fileCreatedAt" ` + direction + `,asset."originalFileName" ` + direction + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
+	var raw string
+	e := s.pool.QueryRow(ctx, statement, b.args...).Scan(&raw)
+	return []byte(raw), e
+}

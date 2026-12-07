@@ -1,0 +1,200 @@
+{
+  "capturedAt": "2026-12-03T04:21:25.986Z",
+  "kernel": "Linux 5.10.55+ x86_64 GNU/Linux",
+  "cpuModel": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+  "logicalCpus": 8,
+  "meminfo": [
+    "MemTotal:       24209548 kB",
+    "MemAvailable:   14049200 kB",
+    "SwapTotal:      16625580 kB",
+    "SwapFree:        8551340 kB"
+  ],
+  "containers": [
+    {
+      "name": "immich_server",
+      "image": "immich-server:remove-photo-edit-nav-20261202",
+      "imageId": "sha256:c3812a3c3f288313b684ca371234c89e2d4dc3335afd3a72227ea8115349ee90",
+      "startedAt": "2026-12-03T01:36:42.629022449Z",
+      "status": "running",
+      "health": "healthy",
+      "restartCount": 0,
+      "limits": {
+        "memoryBytes": 10737418240,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0
+      },
+      "forkLabels": {
+        "immich.fork.change": "insta360-panorama-video",
+        "immich.fork.ipad-backup-source": "dev-2df4b9c73-plus-ef25b80ef-server",
+        "immich.fork.ipad-ocr-source": "63e0b4886",
+        "immich.fork.rating-base": "57a1f1005",
+        "immich.fork.rating-scope": "random,memories,explore;management-preserved",
+        "immich.fork.runtime-base": "gallery-context-menu-20261128-r1",
+        "immich.fork.source": "53e192820",
+        "immich.fork.source-base": "711026660",
+        "immich.fork.web-base": "57a1f1005"
+      }
+    },
+    {
+      "name": "immich_machine_learning",
+      "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.2",
+      "imageId": "sha256:e1abc3a59f856602b8e3dbe55158d66a5977646c67b721ae36d196e9f751506d",
+      "startedAt": "2026-12-03T01:36:32.167825109Z",
+      "status": "running",
+      "health": "healthy",
+      "restartCount": 0,
+      "limits": {
+        "memoryBytes": 4294967296,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0
+      },
+      "forkLabels": {}
+    },
+    {
+      "name": "immich_redis",
+      "image": "docker.io/valkey/valkey:9@sha256:8e8d64b405ce18f41b8e5ee20aa4687a8ed0022d1298f2ce31cdcf3a76e09411",
+      "imageId": "sha256:d49bf19b0eff47e3b6d9a264fdb5eff4ac55de54d343e7fa7244a0f3f16b668d",
+      "startedAt": "2026-12-03T01:36:33.112090883Z",
+      "status": "running",
+      "health": "healthy",
+      "restartCount": 0,
+      "limits": {
+        "memoryBytes": 536870912,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0
+      },
+      "forkLabels": {}
+    },
+    {
+      "name": "immich_scene_coordinator",
+      "image": "immich-scene-stacks:scene-v1.3",
+      "imageId": "sha256:165bc1e25d29185dc53cb22e19a406a4fe1b92734e707f948ee5dc052bd6c8ef",
+      "startedAt": "2026-12-03T01:36:34.950104397Z",
+      "status": "running",
+      "health": "healthy",
+      "restartCount": 0,
+      "limits": {
+        "memoryBytes": 3221225472,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0
+      },
+      "forkLabels": {}
+    },
+    {
+      "name": "postgresql",
+      "image": "homelab-postgres:17.11-vchord0.4.3-vector0.8.1-20261110",
+      "imageId": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+      "startedAt": "2026-12-03T01:36:31.737620587Z",
+      "status": "running",
+      "health": "healthy",
+      "restartCount": 0,
+      "limits": {
+        "memoryBytes": 3221225472,
+        "nanoCpus": 0,
+        "cpuQuota": 0,
+        "cpuPeriod": 0
+      },
+      "forkLabels": {}
+    }
+  ],
+  "processes": [
+    "PID                 PPID                COMMAND             RSS                 %CPU",
+    "13115               13088               tini                20                  0.0",
+    "13239               13115               immich              98996               0.3",
+    "14116               13239               immich-api          85676               0.8"
+  ],
+  "dockerStats": [
+    {
+      "name": "immich_server",
+      "cpu": "0.39%",
+      "memory": "210.2MiB / 10GiB",
+      "blockIO": "0B / 0B",
+      "networkIO": "685MB / 741MB",
+      "pids": "0"
+    },
+    {
+      "name": "immich_machine_learning",
+      "cpu": "0.14%",
+      "memory": "35.18MiB / 4GiB",
+      "blockIO": "0B / 0B",
+      "networkIO": "362kB / 318kB",
+      "pids": "0"
+    },
+    {
+      "name": "immich_redis",
+      "cpu": "0.26%",
+      "memory": "34.96MiB / 512MiB",
+      "blockIO": "0B / 0B",
+      "networkIO": "53.9MB / 26.8MB",
+      "pids": "0"
+    },
+    {
+      "name": "immich_scene_coordinator",
+      "cpu": "9.62%",
+      "memory": "97.28MiB / 3GiB",
+      "blockIO": "0B / 0B",
+      "networkIO": "191MB / 1.69MB",
+      "pids": "0"
+    },
+    {
+      "name": "postgresql",
+      "cpu": "0.32%",
+      "memory": "514.2MiB / 3GiB",
+      "blockIO": "0B / 0B",
+      "networkIO": "111MB / 882MB",
+      "pids": "0"
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 4,
+    "patch": 2,
+    "prerelease": null,
+    "featureLevel": 2
+  },
+  "processMemory": [
+    {
+      "pid": 13115,
+      "name": "tini",
+      "capturedAt": "2026-12-03T04:21:28.669Z",
+      "status": [
+        "Name:\ttini",
+        "VmSize:\t    2564 kB",
+        "VmRSS:\t      20 kB",
+        "RssAnon:\t      20 kB",
+        "RssFile:\t       0 kB",
+        "VmSwap:\t      76 kB"
+      ]
+    },
+    {
+      "pid": 13239,
+      "name": "immich",
+      "capturedAt": "2026-12-03T04:21:28.669Z",
+      "status": [
+        "Name:\timmich",
+        "VmSize:\t28710888 kB",
+        "VmRSS:\t   99556 kB",
+        "RssAnon:\t   87192 kB",
+        "RssFile:\t   12364 kB",
+        "VmSwap:\t  325492 kB"
+      ]
+    },
+    {
+      "pid": 14116,
+      "name": "immich-api",
+      "capturedAt": "2026-12-03T04:21:28.670Z",
+      "status": [
+        "Name:\timmich-api",
+        "VmSize:\t10905584 kB",
+        "VmRSS:\t   85676 kB",
+        "RssAnon:\t   77144 kB",
+        "RssFile:\t    8532 kB",
+        "VmSwap:\t  508876 kB"
+      ]
+    }
+  ]
+}

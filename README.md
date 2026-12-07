@@ -1,3 +1,26 @@
+# Unimich
+
+<img src="web/static/icon.svg" width="96" alt="Unimich 标志" />
+
+面向所有平台、以自托管相册为唯一事实源的照片与视频管理平台。服务端、Web 和 iPhone/iPad 客户端在同一仓库维护。服务端与 Web 基于 Immich，iOS 客户端源自 Remmich；上游版权和许可证保留。
+
+仓库：[mental1104/unimich](https://github.com/mental1104/unimich)。`main` 维护产品稳定版本，`dev` 集成日常开发，两者包含 Go API、Web 和 iOS。原 TypeScript `dev` 保留在维护标签 [`unimich-typescript-maintenance-20261207`](https://github.com/mental1104/unimich/tree/unimich-typescript-maintenance-20261207)。
+
+| 模块 | 入口 |
+| --- | --- |
+| Go API（重构中） | [分层与构建](server/go-api/README.md) · [验收进度](server/docs/go-api/implementation-progress.md) |
+| TypeScript API / worker | [server/](server/) |
+| Web | [web/](web/README.md) |
+| iOS | [ios/](ios/README.md) |
+| API 契约 | [完整 OpenAPI](open-api/README.md) |
+
+从仓库根目录运行 `./unimich api build`、`./unimich web build` 或 `./unimich ios build`；对应检查使用 `check`。依赖准备、保留标识和部署边界见 [单仓维护与品牌兼容](docs/unimich-monorepo.md)。这些入口不会部署或迁移数据。
+
+原生 Go API 已上线，原版后台 worker 保留。范围内基础 HTTP 回归为 809/809；经用户同意暂时停用 8 个未迁移 AI 评审/Copilot 路由。详见[上线与回退记录](server/docs/go-api/spectrum-and-deployment-r316.md)。Bundle ID、数据库和存储路径、协议、SDK 及现有安装身份保持兼容。
+
+<details>
+<summary>上游 Immich 项目说明与来源（保留原文）</summary>
+
 <p align="center"> 
   <br/>
   <a href="https://opensource.org/license/agpl-v3"><img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg?color=3F51B5&style=for-the-badge&label=License&logoColor=000000&labelColor=ececec" alt="License: AGPLv3"></a>
@@ -124,3 +147,5 @@ Read more about translations [here](https://docs.immich.app/developer/translatio
 <a href="https://github.com/immich-app/immich/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=immich-app/immich" width="100%"/>
 </a>
+
+</details>

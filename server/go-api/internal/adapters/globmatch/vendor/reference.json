@@ -1,0 +1,346 @@
+{
+  "version": "4.0.7",
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "cases": [
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/*.jpg",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/*.JPG",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/@eaDir/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "/photos/**/IMG_*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/*.{jpg,png}",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/IMG_*+([0-9]).png",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/!(ignore).JPG",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "!**/*.png",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/.*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/.hidden/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "/photos/{1960..1980}/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "/photos/1970/[0-1][0-9]/*.???",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "/photos/**",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "/photos/*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/IMG_@(19700102|20000101)*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/IMG_?(x)*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405.JPG",
+      "pattern": "**/IMG_!(*+1).png",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/*.jpg",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/*.JPG",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/@eaDir/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "/photos/**/IMG_*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/*.{jpg,png}",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/IMG_*+([0-9]).png",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/!(ignore).JPG",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "!**/*.png",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/.*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/.hidden/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "/photos/{1960..1980}/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "/photos/1970/[0-1][0-9]/*.???",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "/photos/**",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "/photos/*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/IMG_@(19700102|20000101)*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/IMG_?(x)*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/IMG_19700102_030405+1.png",
+      "pattern": "**/IMG_!(*+1).png",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/*.jpg",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/*.JPG",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/@eaDir/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "/photos/**/IMG_*",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/*.{jpg,png}",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/IMG_*+([0-9]).png",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/!(ignore).JPG",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "!**/*.png",
+      "matches": true
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/.*",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/.hidden/**",
+      "matches": true
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "/photos/{1960..1980}/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "/photos/1970/[0-1][0-9]/*.???",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "/photos/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "/photos/*",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/IMG_@(19700102|20000101)*",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/IMG_?(x)*",
+      "matches": false
+    },
+    {
+      "path": "/photos/.hidden/1970/01/IMG_19700102_030405.heic",
+      "pattern": "**/IMG_!(*+1).png",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/*.jpg",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/*.JPG",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/@eaDir/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "/photos/**/IMG_*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/*.{jpg,png}",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/IMG_*+([0-9]).png",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/!(ignore).JPG",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "!**/*.png",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/.*",
+      "matches": true
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/.hidden/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "/photos/{1960..1980}/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "/photos/1970/[0-1][0-9]/*.???",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "/photos/**",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "/photos/*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/IMG_@(19700102|20000101)*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/IMG_?(x)*",
+      "matches": false
+    },
+    {
+      "path": "/photos/1970/01/.IMG.jpg",
+      "pattern": "**/IMG_!(*+1).png",
+      "matches": false
+    }
+  ]
+}

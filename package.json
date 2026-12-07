@@ -1,7 +1,7 @@
 {
-  "name": "immich-monorepo",
+  "name": "unimich-monorepo",
   "version": "3.4.2",
-  "description": "Monorepo for Immich",
+  "description": "Unimich server, Web and iOS monorepo",
   "type": "module",
   "private": true,
   "scripts": {

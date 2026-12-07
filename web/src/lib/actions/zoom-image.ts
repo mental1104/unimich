@@ -8,9 +8,15 @@ type TouchEventLike = {
 };
 const asTouchEvent = (event: Event) => event as unknown as TouchEventLike;
 
-export const zoomImageAction = (node: HTMLElement, options?: { zoomTarget?: HTMLElement }) => {
-  const zoomInstance = createZoomImageWheel(node, {
-    maxZoom: 10,
+/**
+绑定查看器的滚轮、拖动及手势；格式切换时重建缩放实例以应用独立上限。
+@param node 查看器交互容器；销毁时撤销本 action 的监听。
+@param options zoomTarget 为图层容器，maxZoom 为相对适应窗口的倍数，默认 10。
+@returns Svelte action 更新及清理接口；不修改其他查看器状态。
+*/
+export const zoomImageAction = (node: HTMLElement, options?: { zoomTarget?: HTMLElement; maxZoom?: number }) => {
+  let zoomInstance = createZoomImageWheel(node, {
+    maxZoom: options?.maxZoom ?? 10,
     initialState: assetViewerManager.zoomState,
     zoomTarget: options?.zoomTarget,
   });
@@ -127,7 +133,19 @@ export const zoomImageAction = (node: HTMLElement, options?: { zoomTarget?: HTML
   node.style.overflow = 'visible';
   node.style.touchAction = 'none';
   return {
-    update(newOptions?: { zoomTarget?: HTMLElement }) {
+    /** @param newOptions 当前图片的目标及缩放上限；仅上限变化才释放旧实例。 */
+    update(newOptions?: { zoomTarget?: HTMLElement; maxZoom?: number }) {
+      if ((newOptions?.maxZoom ?? 10) !== (options?.maxZoom ?? 10)) {
+        // SVG 与普通照片切换时释放旧订阅，避免遗留手势处理器或沿用 50 倍上限。
+        unsubscribes[1]();
+        zoomInstance.cleanup();
+        zoomInstance = createZoomImageWheel(node, {
+          maxZoom: newOptions?.maxZoom ?? 10,
+          initialState: assetViewerManager.zoomState,
+          zoomTarget: newOptions?.zoomTarget,
+        });
+        unsubscribes[1] = zoomInstance.subscribe(({ state }) => assetViewerManager.onZoomChange(state));
+      }
       options = newOptions;
       if (newOptions?.zoomTarget !== undefined) {
         zoomInstance.setState({ zoomTarget: newOptions.zoomTarget });

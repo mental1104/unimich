@@ -1,3 +1,4 @@
+import { getPanoramaDisplayRatio } from '#lib/managers/panorama-layout.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { getAssetRatio } from '#lib/utils/asset-utils.ts';
 import { isTimelineAsset, isTimelineAssets } from '#lib/utils/timeline-util.ts';
@@ -35,18 +36,20 @@ export function getJustifiedLayoutFromAssets(
   return justifiedLayout(assets, options);
 }
 
+/** @param assets 保留原始宽高比的时间线资产。@param options 上游行高和间距配置。@returns 全景占正方形位置的WASM布局。 */
 function wasmLayoutFromTimeline(assets: TimelineAsset[], options: LayoutOptions) {
   const aspectRatios = new Float32Array(assets.length);
   for (let i = 0; i < assets.length; i++) {
-    aspectRatios[i] = assets[i].ratio;
+    aspectRatios[i] = getPanoramaDisplayRatio(assets[i], assets[i].ratio);
   }
   return new JustifiedLayout(aspectRatios, options);
 }
 
+/** @param assets 相册或搜索返回的完整资产。@param options 上游行高和间距配置。@returns 全景占正方形位置的WASM布局。 */
 function wasmLayoutFromDto(assets: AssetResponseDto[], options: LayoutOptions) {
   const aspectRatios = new Float32Array(assets.length);
   for (let i = 0; i < assets.length; i++) {
-    aspectRatios[i] = getAssetRatio(assets[i]) ?? 1;
+    aspectRatios[i] = getPanoramaDisplayRatio(assets[i], getAssetRatio(assets[i]) ?? 1);
   }
   return new JustifiedLayout(aspectRatios, options);
 }
@@ -97,6 +100,7 @@ class Adapter {
   }
 }
 
+/** @param assets 不修改原始元数据的图库资产。@param options 行高、宽度及间距配置。@returns 与WASM使用同一全景显示比例的JS备用布局。 */
 export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], options: CommonLayoutOptions) {
   const adapter = {
     targetRowHeight: options.rowHeight,
@@ -107,7 +111,9 @@ export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], op
   };
 
   const result = createJustifiedLayout(
-    assets.map((asset) => (isTimelineAsset(asset) ? asset.ratio : (getAssetRatio(asset) ?? 1))),
+    assets.map((asset) =>
+      getPanoramaDisplayRatio(asset, isTimelineAsset(asset) ? asset.ratio : (getAssetRatio(asset) ?? 1)),
+    ),
     adapter,
   );
   return new Adapter(result);

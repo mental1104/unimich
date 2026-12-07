@@ -81,6 +81,16 @@ export const getKyselyConfig = (connection: DatabaseConnectionParams): KyselyCon
         return;
       }
 
+      // Kysely 的错误对象和参数可能包含用户的聊天或媒体分析正文。
+      if (
+        event.query.sql.includes('"fork_photo_copilot_') ||
+        event.query.sql.includes('"fork_photo_edit_version"') ||
+        event.query.sql.includes('"fork_asset_ai_')
+      ) {
+        console.error('Photo assistant database query failed');
+        return;
+      }
+
       console.error('Query failed :', {
         durationMs: event.queryDurationMillis,
         error: event.error,
@@ -110,10 +120,16 @@ export const removeUndefinedKeys = <T extends object>(update: T, template: unkno
 };
 
 export const ASSET_CHECKSUM_CONSTRAINT = 'UQ_assets_owner_checksum';
+export const ASSET_LIBRARY_CHECKSUM_CONSTRAINT = 'asset_ownerId_libraryId_checksum_idx';
 export const VIDEO_STREAM_SESSION_PK_CONSTRAINT = 'video_stream_session_pkey';
 
+/**
+ * 识别受支持版本的资产唯一键冲突；只表示需要重新查重，不证明文件内容相同。
+ * @param error 数据库驱动异常；非资产约束不会命中。
+ * @returns 是否应进入既有的、按当前用户内容 checksum 重新查询的恢复分支。
+ */
 export const isAssetChecksumConstraint = (error: unknown) =>
-  (error as PostgresError)?.constraint_name === ASSET_CHECKSUM_CONSTRAINT;
+  [ASSET_CHECKSUM_CONSTRAINT, ASSET_LIBRARY_CHECKSUM_CONSTRAINT].includes((error as PostgresError)?.constraint_name ?? '');
 
 export const isVideoStreamSessionPkConstraint = (error: unknown) =>
   (error as PostgresError)?.constraint_name === VIDEO_STREAM_SESSION_PK_CONSTRAINT;
@@ -463,6 +479,16 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
       ),
     )
     .$if(!!options.albumIds && options.albumIds.length > 0, (qb) => inAlbums(qb, options.albumIds!))
+    .$if(!!options.albumIdsAny?.length, (qb) =>
+      qb.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('album_asset')
+            .whereRef('album_asset.assetId', '=', 'asset.id')
+            .where('album_asset.albumId', 'in', options.albumIdsAny!),
+        ),
+      ),
+    )
     .$if(!!options.tagIds && options.tagIds.length > 0, (qb) => hasTags(qb, options.tagIds!))
     .$if(options.tagIds === null, (qb) =>
       qb.where((eb) => eb.not(eb.exists((eb) => eb.selectFrom('tag_asset').whereRef('assetId', '=', 'asset.id')))),
@@ -832,14 +858,17 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
         ]
       : []),
     ...(branch.resolution ? [resolutionPredicate(branch.resolution.eq)] : []),
+    ...(branch.orientation
+      ? [eb(eb.ref('asset.width'), branch.orientation.eq === 'landscape' ? '>' : '<', eb.ref('asset.height'))]
+      : []),
     ...(branch.isScreenshot ? [branch.isScreenshot.eq ? screenshotPredicate() : eb.not(screenshotPredicate())] : []),
     ...existsPredicates(eb, branch.isEncoded, () => encodedVideoFiles(eb)),
     ...existsPredicates(eb, branch.hasAlbums, () => albumAssets(eb)),
     ...existsPredicates(eb, branch.hasPeople, () => visibleFaces(eb)),
     ...existsPredicates(eb, branch.hasTags, () => tagAssets(eb)),
-    ...comparisonPredicates(eb, 'asset_exif.city', branch.city),
-    ...comparisonPredicates(eb, 'asset_exif.state', branch.state),
-    ...comparisonPredicates(eb, 'asset_exif.country', branch.country),
+    ...stringPatternPredicates(eb, 'asset_exif.city', branch.city),
+    ...stringPatternPredicates(eb, 'asset_exif.state', branch.state),
+    ...stringPatternPredicates(eb, 'asset_exif.country', branch.country),
     ...comparisonPredicates(eb, 'asset_exif.make', branch.make),
     ...comparisonPredicates(eb, 'asset_exif.model', branch.model),
     ...comparisonPredicates(eb, 'asset_exif.lensModel', branch.lensModel),
@@ -860,6 +889,10 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
       : []),
     ...comparisonPredicates(eb, 'asset_exif.rating', branch.rating),
     ...comparisonPredicates(eb, 'asset_exif.fileSizeInByte', branch.fileSizeInBytes),
+    ...comparisonPredicates(eb, 'asset_exif.iso', branch.iso),
+    ...comparisonPredicates(eb, 'asset_exif.fNumber', branch.fNumber),
+    ...comparisonPredicates(eb, 'asset_exif.focalLength', branch.focalLength),
+    ...exposureTimePredicates(branch.exposureTime),
     ...comparisonPredicates(eb, 'asset.fileCreatedAt', branch.takenAt),
     ...comparisonPredicates(eb, 'asset.createdAt', branch.createdAt),
     ...comparisonPredicates(eb, 'asset.updatedAt', branch.updatedAt),
@@ -877,6 +910,25 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
           ),
         ]
       : []),
+  ];
+}
+
+/** 将 EXIF 快门值解析为秒，支持常见的分数与十进制格式。 */
+function exposureTimePredicates(filter: SearchFilterBranch['exposureTime'] = {}) {
+  const seconds = sql<number>`case
+    when "asset_exif"."exposureTime" ~ '^[0-9]+([.][0-9]+)?/[0-9]+([.][0-9]+)?$'
+      then split_part("asset_exif"."exposureTime", '/', 1)::numeric / nullif(split_part("asset_exif"."exposureTime", '/', 2)::numeric, 0)
+    when "asset_exif"."exposureTime" ~ '^[0-9]+([.][0-9]+)?$'
+      then "asset_exif"."exposureTime"::numeric
+    else null
+  end`;
+  return [
+    ...(filter.lt !== undefined ? [sql<SqlBool>`(${seconds}) < ${filter.lt}`] : []),
+    ...(filter.lte !== undefined ? [sql<SqlBool>`(${seconds}) <= ${filter.lte}`] : []),
+    ...(filter.gt !== undefined ? [sql<SqlBool>`(${seconds}) > ${filter.gt}`] : []),
+    ...(filter.gte !== undefined ? [sql<SqlBool>`(${seconds}) >= ${filter.gte}`] : []),
+    ...(filter.eq !== undefined ? [sql<SqlBool>`abs((${seconds}) - ${filter.eq}) < 0.000000001`] : []),
+    ...(filter.ne !== undefined ? [sql<SqlBool>`abs((${seconds}) - ${filter.ne}) >= 0.000000001`] : []),
   ];
 }
 

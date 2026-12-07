@@ -45,6 +45,8 @@ export const Route = {
 
   // albums
   albums: () => '/albums',
+  /** 无参数；返回当前用户待整理相簿的独立入口，不改变普通相簿视图。 */
+  pendingAlbums: () => '/pending',
   viewAlbum: ({ id }: { id: string }) => `/albums/${id}`,
   viewAlbumAsset: ({ albumId, assetId }: { albumId: string; assetId: string }) =>
     `/albums/${albumId}/photos/${assetId}`,
@@ -88,8 +90,14 @@ export const Route = {
     `/people/${id}` + asQueryString(params),
 
   // photos
+  /** 无参数；返回独立随机照片入口。 */
+  randomPhotos: () => '/random',
+  /** 无参数；返回只展示视频的时间轴入口。 */
+  videos: () => '/videos',
   photos: (params?: { at?: string }) => '/photos' + asQueryString(params),
-  viewAsset: ({ id }: { id: string }) => `/photos/${id}`,
+  viewAsset: ({ id }: { id: string }, params?: { review?: 'ask' }) => `/photos/${id}` + asQueryString(params),
+  /** @param assetId 可选原片 UUID。@returns 工作台索引或该照片的后期历史。 */
+  photoEditAdvice: (assetId?: string) => '/photo-edit-advice' + asQueryString({ assetId }),
   archive: () => '/archive',
   favorites: () => '/favorites',
   locked: () => '/locked',
@@ -98,6 +106,8 @@ export const Route = {
   recentlyAdded: () => '/recently-added',
 
   // search
+  /** @param params 可选规则ID；省略时打开首条自有规则。@returns 已保存搜索的照片页URL。 */
+  savedSearches: (params?: { ruleId?: string }) => '/saved-searches' + asQueryString(params),
   search: (dto?: MetadataSearchDto | SmartSearchDto) => {
     const metadata = omitBy(dto ?? {}, (value) => value === undefined);
     const query = Object.keys(metadata).length === 0 ? undefined : JSON.stringify(metadata);
@@ -134,6 +144,7 @@ export const Route = {
 
   // utilities
   utilities: () => '/utilities',
+  mediaAiReview: (assetId?: string) => '/utilities/media-ai-review' + asQueryString({ assetId }),
   duplicatesUtility: (params?: { index?: number }) => '/utilities/duplicates' + asQueryString(params),
   largeFileUtility: () => '/utilities/large-files',
   geolocationUtility: () => '/utilities/geolocation',

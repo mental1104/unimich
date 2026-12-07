@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Unimich uses photo access to back up the albums you select, preserve original photos, videos and Live Photos, and save or browse downloaded media. Uploads start when you choose to back up or explicitly enable automatic backup.</string>
+	<key>MLNIdeographicFontFamilyName</key>
+	<array>
+		<string>PingFang SC</string>
+		<string>Hiragino Sans</string>
+		<string>Apple SD Gothic Neo</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Users configure their own Immich and Photon HTTP or HTTPS endpoints. -->
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>processing</string>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>io.github.ender-wang.Remmich.library-sync</string>
+		<string>io.github.ender-wang.Remmich.library-refresh</string>
+	</array>
+</dict>
+</plist>

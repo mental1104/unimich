@@ -1,0 +1,7 @@
+The public CA trust bundle is copied unmodified from the frozen compatible
+worker image sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754,
+source file /etc/ssl/certs/ca-certificates.crt. It contains public certificates,
+not private keys. No upstream certificate or source notice was changed.
+The original runtime image's source and licensing notices remain applicable.
+This resource enables the Go standard library's normal HTTPS verification;
+NODE_EXTRA_CA_CERTS can extend trust without disabling certificate checks.

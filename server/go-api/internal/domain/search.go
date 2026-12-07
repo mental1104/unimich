@@ -1,0 +1,94 @@
+package domain
+
+import "time"
+
+// SearchField 限定元数据搜索可用的字段；HTTP 层只从已知字段表构造，数据库层再次检查。
+type SearchField string
+
+// SearchTerm 是经过边界验证的单个旧版条件；字段决定使用 Text/Flag/Number/Date/Values/Bytes 中哪一项。
+// Null 表示显式 JSON null，不能与未提供该条件混淆。
+type SearchTerm struct {
+	Field  SearchField
+	Text   string
+	Flag   bool
+	Number int64
+	Date   time.Time
+	Values []string
+	Bytes  []byte
+	Null   bool
+}
+
+// MetadataSearch 保存旧版搜索条件及分页选项；不会把 HTTP JSON 或 SQL 语句传入领域层。
+type MetadataSearch struct {
+	Terms                                        []SearchTerm
+	AlbumIDs                                     []string
+	Size, Page                                   int64
+	Ascending, WithDeleted, WithEXIF, WithPeople bool
+	WithStacked                                  *bool
+	Visibility                                   string
+	// AlbumIDsAny/Seed 仅由目录文字搜索用例设置，外部请求不能指定任意查询范围。
+	AlbumIDsAny []string
+	Seed        string
+}
+
+// SearchPage 保存本页真实资产，HasNext 来自数据库多取一项；Total 不能冒充全库总数。
+type SearchPage struct {
+	Offset  int64
+	Items   []AssetDetail
+	HasNext bool
+}
+
+// SearchOperator 是结构化协议允许的操作名；SQL 层必须以固定分支转换，不能直接拼入请求值。
+type SearchOperator string
+
+// SearchValueKind 限定结构化操作数的形状，避免在应用层继续传递 JSON 映射。
+type SearchValueKind uint8
+
+const (
+	SearchText SearchValueKind = iota
+	SearchNumber
+	SearchBoolean
+	SearchDate
+	SearchTexts
+	SearchNumbers
+	SearchHash
+	SearchHashes
+)
+
+// SearchValue 保存已校验的标量或列表；Null 仅用于明确允许 eq/ne null 的字段。
+type SearchValue struct {
+	Kind    SearchValueKind
+	Null    bool
+	Text    string
+	Number  float64
+	Flag    bool
+	Date    time.Time
+	Texts   []string
+	Numbers []float64
+	Hash    []byte
+	Hashes  [][]byte
+}
+
+// SearchCondition 表示一个字段的一个操作，同字段多个操作按 AND 组合。
+type SearchCondition struct {
+	Field    SearchField
+	Operator SearchOperator
+	Value    SearchValue
+}
+
+// SearchBranch 不包含递归 OR，保持既有筛选树只允许顶层的一组 OR 分支。
+type SearchBranch struct{ Conditions []SearchCondition }
+
+// StructuredSearch 保存新形状及其经过用例解析的偏移；Cursor/Page 保留未提供与显式值的区别。
+// Seed 仅由目录分流设置，不是公开排序表达式。
+type StructuredSearch struct {
+	Filter                          SearchBranch
+	Or                              []SearchBranch
+	Size, Offset                    int64
+	Page                            *int64
+	Cursor                          *string
+	OrderField                      string
+	Ascending, WithEXIF, WithPeople bool
+	WithStacked                     *bool
+	Seed                            string
+}

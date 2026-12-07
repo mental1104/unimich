@@ -17,9 +17,11 @@ describe(SearchService.name, () => {
   let sut: SearchService;
   let mocks: ServiceMocks;
 
+  /** 默认没有匹配相簿；让普通智能搜索继续覆盖模型分支，专门的相簿用例可单独覆盖返回值。 */
   beforeEach(() => {
     ({ sut, mocks } = newTestService(SearchService));
     mocks.partner.getAll.mockResolvedValue([]);
+    mocks.album.searchIdsByText.mockResolvedValue([]);
   });
 
   it('should work', () => {
@@ -218,6 +220,192 @@ describe(SearchService.name, () => {
   });
 
   describe('new shape routing', () => {
+    /** 中文与EXIF文本转换不能丢掉官方平铺镜头条件，两条分支都不需要向量推理。 */
+    it.each(['ISO >= 400', '合成查询'])('preserves lens constraints on parsed smart paths %#', async (query) => {
+      const auth = AuthFactory.create();
+      mocks.search.searchMetadataV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      mocks.search.searchRandomPageV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchSmart(auth, { query, size: 10, page: 1, lensModel: 'Synthetic Lens' });
+      const call = mocks.search.searchMetadataV3.mock.lastCall ?? mocks.search.searchRandomPageV3.mock.lastCall;
+      expect(call?.[1].filter?.lensModel).toEqual({ eq: 'Synthetic Lens' });
+      expect(mocks.search.searchMetadataV3.mock.calls.length + mocks.search.searchRandomPageV3.mock.calls.length).toBe(
+        1,
+      );
+      expect(mocks.machineLearning.encodeText).not.toHaveBeenCalled();
+    });
+
+    /** 从文字提取EXIF时保留客户端已选的平铺约束；页码和账号范围也不能被重置。 */
+    it('preserves selected legacy filters when extracting numeric EXIF text', async () => {
+      const auth = AuthFactory.create();
+      const personId = newUuid();
+      const takenAfter = new Date('2026-03-08T00:00:00Z');
+      mocks.search.searchMetadataV3.mockResolvedValue({ hasNextPage: true, items: [] });
+      const result = await sut.searchSmart(auth, {
+        query: 'ISO >= 400',
+        size: 10,
+        page: 2,
+        visibility: AssetVisibility.Archive,
+        isFavorite: true,
+        country: 'Synthetic Country',
+        state: 'Synthetic State',
+        city: 'Synthetic City',
+        make: 'Synthetic Make',
+        model: 'Synthetic Model',
+        personIds: [personId],
+        takenAfter,
+        rating: null,
+      });
+      expect(mocks.search.searchMetadataV3).toHaveBeenCalledWith(
+        { take: 10, skip: 10 },
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            iso: { gte: 400 },
+            visibility: { eq: AssetVisibility.Archive },
+            isFavorite: { eq: true },
+            country: { eq: 'Synthetic Country' },
+            state: { eq: 'Synthetic State' },
+            city: { eq: 'Synthetic City' },
+            make: { eq: 'Synthetic Make' },
+            model: { eq: 'Synthetic Model' },
+            personIds: { any: [personId] },
+            takenAt: { gte: takenAfter },
+            rating: { eq: null },
+            trashedAt: { eq: null },
+          }),
+        }),
+        expect.objectContaining({ userIds: [auth.user.id] }),
+      );
+      expect(result.assets.nextPage).toBe('3');
+      expect(result.assets.nextCursor).toBeNull();
+      expect(mocks.machineLearning.encodeText).not.toHaveBeenCalled();
+    });
+
+    /** 显式包含回收站或离线搜索继续沿用旧式包含规则，不因转换额外排除数据。 */
+    it.each([{ withDeleted: true }, { isOffline: true }])('preserves explicit trash inclusion %j', async (options) => {
+      const auth = AuthFactory.create();
+      mocks.search.searchMetadataV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchSmart(auth, { query: 'ISO >= 400', size: 10, ...options });
+      const filter = mocks.search.searchMetadataV3.mock.lastCall?.[1].filter;
+      expect(filter).toBeDefined();
+      expect(filter?.trashedAt).toBeUndefined();
+      if ('isOffline' in options) expect(filter?.isOffline).toEqual({ eq: true });
+    });
+
+    /** 旧式回收时间边界自动包含回收记录，即使withDeleted显式false也不能丢掉边界。 */
+    it('preserves explicit trashed date bounds during EXIF conversion', async () => {
+      const auth = AuthFactory.create();
+      const after = new Date('2025-12-31T00:00:00Z');
+      const before = new Date('2026-01-02T00:00:00Z');
+      mocks.search.searchMetadataV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchSmart(auth, {
+        query: 'ISO >= 400',
+        size: 10,
+        withDeleted: false,
+        trashedAfter: after,
+        trashedBefore: before,
+      });
+      expect(mocks.search.searchMetadataV3.mock.lastCall?.[1].filter?.trashedAt).toEqual({ gte: after, lte: before });
+    });
+
+    /** 平铺locked限制在EXIF转换后仍须触发二次认证，不能退化为普通未锁定搜索。 */
+    it('requires elevated access for locked assets after EXIF extraction', async () => {
+      const auth = AuthFactory.from().session().build();
+      await expect(
+        sut.searchSmart(auth, { query: 'ISO >= 400', size: 10, visibility: AssetVisibility.Locked }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(mocks.search.searchMetadataV3).not.toHaveBeenCalled();
+    });
+
+    /** 已有结构化上界与其他条件保留，文本中增加的下界不能覆盖它们。 */
+    it('combines extracted EXIF bounds with existing structured conditions', async () => {
+      const auth = AuthFactory.create();
+      mocks.search.searchMetadataV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchSmart(auth, {
+        query: 'ISO >= 400',
+        size: 10,
+        filter: { iso: { lte: 1600 }, city: { eq: 'Synthetic City' } },
+      });
+      expect(mocks.search.searchMetadataV3).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          filter: expect.objectContaining({ iso: { gte: 400, lte: 1600 }, city: { eq: 'Synthetic City' } }),
+        }),
+        expect.anything(),
+      );
+    });
+
+    /** 普通文字和非法EXIF表达式继续走原分页，不因附带地点筛选而被升级为无分页V3。 */
+    it.each(['synthetic', 'ISO > 1/0'])('keeps legacy paging without a valid EXIF expression: %s', async (query) => {
+      const auth = AuthFactory.create();
+      mocks.machineLearning.encodeText.mockResolvedValue('[1, 2, 3]');
+      mocks.search.searchSmart.mockResolvedValue({ hasNextPage: true, items: [] });
+      const result = await sut.searchSmart(auth, { query, city: 'Synthetic City', size: 10, page: 2 });
+      expect(mocks.search.searchSmart).toHaveBeenCalledWith(
+        { page: 2, size: 10 },
+        expect.objectContaining({ city: 'Synthetic City' }),
+      );
+      expect(mocks.search.searchSmartV3).not.toHaveBeenCalled();
+      expect(result.assets.nextPage).toBe('3');
+    });
+
+    /** 目录命中仍必须遵守锁定资产的二次认证，不能经随机相簿查询绕开。 */
+    it('requires elevated access for locked assets after a directory match', async () => {
+      mocks.album.searchIdsByText.mockResolvedValue([newUuid()]);
+      const auth = AuthFactory.from().session().build();
+      await expect(
+        sut.searchMetadata(auth, { size: 10, description: 'Travel', visibility: AssetVisibility.Locked }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(
+        sut.searchSmart(auth, { size: 10, query: 'Travel', visibility: AssetVisibility.Locked }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(mocks.search.searchRandomPage).not.toHaveBeenCalled();
+    });
+
+    /** 已选相簿代表明确范围；目录同名不能扩展该范围。 */
+    it('keeps explicit album restrictions and shared link boundaries', async () => {
+      const auth = AuthFactory.create();
+      const albumId = newUuid();
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([albumId]));
+      mocks.search.searchMetadata.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchMetadata(auth, { size: 10, description: 'Travel', albumIds: [albumId] });
+      mocks.search.searchMetadataV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchMetadata(auth, {
+        size: 10,
+        filter: { description: { like: 'Travel' }, albumIds: { any: [albumId] } },
+      });
+      expect(mocks.album.searchIdsByText).not.toHaveBeenCalled();
+      await expect(
+        sut.searchMetadata(AuthFactory.from().sharedLink().build(), { size: 10, description: 'Travel' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.album.searchIdsByText).not.toHaveBeenCalled();
+    });
+
+    /** 同字段中的其他运算符也是用户的显式约束，只消费实际命中的名称词。 */
+    it('preserves a second text operator after consuming the directory keyword', async () => {
+      const auth = AuthFactory.create();
+      const albumId = newUuid();
+      mocks.album.searchIdsByText.mockResolvedValue([albumId]);
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([albumId]));
+      mocks.search.searchRandomPageV3.mockResolvedValue({ hasNextPage: false, items: [] });
+      await sut.searchMetadata(auth, {
+        size: 10,
+        filter: { description: { like: 'Travel', eq: 'flower' }, originalFileName: { like: 'camera' } },
+      });
+      expect(mocks.search.searchRandomPageV3).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          filter: expect.objectContaining({
+            description: { eq: 'flower' },
+            originalFileName: { like: 'camera' },
+            albumIds: { any: [albumId] },
+          }),
+        }),
+        expect.anything(),
+        expect.any(String),
+        true,
+      );
+    });
+
     /** 全景条件作为附加约束传递，不丢失现有用户归属和可见性保护。 */
     it('passes panorama filters through legacy and structured metadata search', async () => {
       const auth = AuthFactory.create();
@@ -350,6 +538,7 @@ describe(SearchService.name, () => {
         { page: 1, size: 100 },
         {
           query: 'test',
+          textQuery: 'test',
           size: 100,
           embedding: '[1, 2, 3]',
           userIds: [authStub.user1.user.id],

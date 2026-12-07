@@ -1,0 +1,125 @@
+import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import AssetRatingModal from '#lib/modals/AssetRatingModal.svelte';
+import { getAlbumAssetActions, isAlbumEditor } from '#lib/services/album.service.ts';
+import { getAssetActions, getAssetBulkActions, toggleFavoriteAssets } from '#lib/services/asset.service.ts';
+import { downloadArchive } from '#lib/utils/asset-utils.ts';
+import { navigate } from '#lib/utils/navigation.ts';
+import { AssetVisibility, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
+import { modalManager, type ActionItem } from '@immich/ui';
+import { mdiDownload, mdiHeart, mdiHeartOutline, mdiImageOutline, mdiStarOutline } from '@mdi/js';
+import type { MessageFormatter } from 'svelte-i18n';
+
+/**
+为时间线中右键点中的单张资产生成菜单，不读取或修改全局多选集合。
+@param $t 当前语言的格式化器。
+@param asset 通过权限检查读取的完整单张资产，不能用叠放成员或已选集合替换。
+@param album 当前相簿；首页省略，只有相簿编辑者可设置其封面。
+@returns 当前账号可执行的单张操作；未登录、分享链接、锁定或已删除资产返回空数组。
+*/
+export function getAssetContextMenuActions(
+  $t: MessageFormatter,
+  asset: AssetResponseDto,
+  album?: AlbumResponseDto,
+): ActionItem[] {
+  if (
+    !authManager.authenticated ||
+    authManager.isSharedLink ||
+    asset.isTrashed ||
+    asset.visibility === AssetVisibility.Locked
+  ) {
+    return [];
+  }
+  const actions = getAssetActions($t, asset, album);
+  const items: ActionItem[] = [
+    {
+      title: $t('open'),
+      icon: mdiImageOutline,
+      onAction: () => navigate({ targetRoute: 'current', assetId: asset.id }),
+    },
+  ];
+  if (album && isAlbumEditor(album)) {
+    items.push(getAlbumAssetActions($t, album, asset).SetCover);
+  }
+  items.push(
+    actions.Favorite,
+    actions.Unfavorite,
+    {
+      title: $t('rate_asset'),
+      icon: mdiStarOutline,
+      // 评分展示偏好只控制信息面板；右键明确编辑评分不应受该显示开关影响。
+      $if: () => asset.ownerId === authManager.user.id,
+      onAction: () =>
+        modalManager.show(AssetRatingModal, { assetIds: [asset.id], initialRating: asset.exifInfo?.rating }),
+    },
+    actions.AddToAlbum,
+    actions.Download,
+    actions.Share,
+    {
+      ...actions.Tag,
+      // 右键显式添加标签不受侧栏/标签展示偏好限制，仍要求照片归当前账号所有。
+      $if: () => asset.ownerId === authManager.user.id,
+    },
+    actions.RemoveFromAlbum,
+  );
+  return items.filter((item) => item.$if?.() ?? true);
+}
+
+/**
+为当前多选集合生成批量菜单，复用已有批量权限和操作，不添加设置相簿封面等单张动作。
+@param $t 当前语言格式化器。
+@param album 当前相簿；省略时不显示移出相簿操作。
+@returns 绑定当前选择快照的可用批量动作；共享链接、未登录、锁定和垃圾箱场景返回空数组。
+*/
+export function getAssetBulkContextMenuActions($t: MessageFormatter, album?: AlbumResponseDto): ActionItem[] {
+  const selected = [...assetMultiSelectManager.assets];
+  if (
+    !authManager.authenticated ||
+    authManager.isSharedLink ||
+    selected.length < 2 ||
+    selected.some((asset) => asset.isTrashed || asset.visibility === AssetVisibility.Locked)
+  )
+    return [];
+  const ids = selected.map((asset) => asset.id);
+  const signature = [...ids].sort().join(',');
+  const allOwned = selected.every((asset) => asset.ownerId === authManager.user.id);
+  const allFavorite = selected.every((asset) => asset.isFavorite);
+  const actions = getAssetBulkActions($t, album);
+  const items: ActionItem[] = [
+    {
+      title: $t(allFavorite ? 'unfavorite' : 'to_favorite'),
+      icon: allFavorite ? mdiHeart : mdiHeartOutline,
+      $if: () => allOwned,
+      onAction: () => toggleFavoriteAssets(selected, !allFavorite),
+    },
+    {
+      title: $t('rate_asset'),
+      icon: mdiStarOutline,
+      $if: () => allOwned,
+      onAction: () => modalManager.show(AssetRatingModal, { assetIds: ids }),
+    },
+    actions.AddToAlbum,
+    { title: $t('download'), icon: mdiDownload, onAction: () => downloadArchive('immich', { assetIds: ids }) },
+    actions.CreateSharedLink,
+    { ...actions.Tag, title: $t('add_tag'), $if: () => allOwned },
+    actions.Archive,
+    actions.Unarchive,
+    actions.RemoveFromAlbum,
+  ];
+  return items
+    .filter((item) => item.$if?.() ?? true)
+    .map((item) => ({
+      ...item,
+      /** @param event 菜单操作上下文，原样传递；选择变化时拒绝旧动作，避免操作另一组照片。 */
+      onAction: async (event: Parameters<ActionItem['onAction']>[0]) => {
+        if (
+          assetMultiSelectManager.assets
+            .map((asset) => asset.id)
+            .sort()
+            .join(',') !== signature
+        )
+          return;
+        await item.onAction(event);
+      },
+    }));
+}

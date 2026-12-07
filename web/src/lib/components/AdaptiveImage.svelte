@@ -59,6 +59,7 @@
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
   import { getAssetUrls } from '#lib/utils.ts';
   import { AdaptiveImageLoader, type QualityList } from '#lib/utils/adaptive-image-loader.svelte.ts';
+  import { isSvgImage } from '#lib/utils/asset-utils.ts';
   import { scaleToCover, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
@@ -70,6 +71,8 @@
     sharedLink?: SharedLinkResponseDto;
     objectFit?: 'contain' | 'cover';
     container: Size;
+    /** SVG 的透明底色；普通图片保持现有灰底。 */
+    svgBackground?: 'checkerboard' | 'light' | 'dark';
     onUrlChange?: (url: string) => void;
     onImageReady?: () => void;
     onError?: () => void;
@@ -87,12 +90,17 @@
     sharedLink,
     objectFit = 'contain',
     container,
+    svgBackground = 'checkerboard',
     onUrlChange,
     onImageReady,
     onError,
     backdrop,
     overlays,
   }: Props = $props();
+
+  const vectorImage = $derived(isSvgImage(asset));
+  // SVG 由浏览器按缩放重新绘制，避免 Chromium 位图纹理缓存固定在低分辨率。
+  const rasterBudget = $derived(vectorImage ? 0 : maxRasterPixels);
 
   const afterThumbnail = (loader: AdaptiveImageLoader) => {
     if (assetViewerManager.zoom > 1) {
@@ -154,7 +162,7 @@
     () => {
       const scaleFn = objectFit === 'cover' ? scaleToCover : scaleToFit;
       const { width, height } = scaleFn(imageDimensions, container);
-      if (maxRasterPixels === 0) {
+      if (rasterBudget === 0) {
         return {
           insetInlineStart: (container.width - width) / 2 + 'px',
           top: (container.height - height) / 2 + 'px',
@@ -166,7 +174,7 @@
         };
       }
       const nativeRatio = imageDimensions.width / width;
-      const budgetRatio = Math.sqrt(maxRasterPixels / Math.max(width * height, 1));
+      const budgetRatio = Math.sqrt(rasterBudget / Math.max(width * height, 1));
       const rasterRatio = Math.max(1, Math.min(nativeRatio, budgetRatio));
       return {
         insetInlineStart: (container.width - width) / 2 + 'px',
@@ -234,10 +242,10 @@
       style:height={rasterHeight}
       style:transform="scale({rasterScale})"
       style:transform-origin={languageManager.rtl ? 'right top' : 'left top'}
-      style:will-change={maxRasterPixels > 0 ? 'transform' : undefined}
+      style:will-change={rasterBudget > 0 ? 'transform' : undefined}
     >
       {#if show.alphaBackground}
-        <AlphaBackground />
+        <AlphaBackground variant={vectorImage ? svgBackground : 'default'} />
       {/if}
 
       {#if show.thumbhash}

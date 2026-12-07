@@ -1,0 +1,12 @@
+Hey {{DISPLAY_NAME}}!
+
+This is a test email from your Immich Instance!
+
+{{BASE_URL}}
+
+----------------------------------------
+
+https://play.google.com/store/apps/details?id=app.alextran.immich
+https://apps.apple.com/sg/app/immich/id1613945652
+
+Immich https://immich.app project is available under GNU AGPL v3 license.

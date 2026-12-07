@@ -1,0 +1,1313 @@
+{
+  "scope": [
+    "mental1104/immich",
+    "mental1104/Remmich"
+  ],
+  "clientDev": "eb3721ec2d9117caa7ae436b6f7d4543a84470f4",
+  "clientValidatedProduct": "79e2bf8c14a05d9a3976f1be2cf3272712b34fb5",
+  "parentOriginalBranches": [
+    {
+      "ref": "refs/heads/codex/backup-dev-before-v3.4.2-20261123",
+      "commit": "97658de3809107ffd2070250f19869ea0c9bd538"
+    },
+    {
+      "ref": "refs/heads/codex/backup-main-before-v3.4.2-20261123",
+      "commit": "2101f6185a4b7f49e1f1e22eb978667c123478db"
+    },
+    {
+      "ref": "refs/heads/codex/chore-pin-remmich-advanced-search",
+      "commit": "732fb9ca8a4baea8f5033beebbdb47e84c3dcf38"
+    },
+    {
+      "ref": "refs/heads/codex/chore-pin-remmich-lens",
+      "commit": "41959ef02abc8fb2cfd76e552087689d1ecd8000"
+    },
+    {
+      "ref": "refs/heads/codex/chore-pin-remmich-rating",
+      "commit": "b6f5a8e6334ecb744da4713e9a3e4d752b10bb4f"
+    },
+    {
+      "ref": "refs/heads/codex/chore-pin-remmich-search",
+      "commit": "c213baa265afa04d7ec4f79d70332e346098a9b4"
+    },
+    {
+      "ref": "refs/heads/codex/deploy-photo-copilot-20261110",
+      "commit": "2ac3a0c295c9d350c9b81642d103d4abe6830ae6"
+    },
+    {
+      "ref": "refs/heads/codex/deploy-photo-edit-workbench-20261111",
+      "commit": "a7acc85663f49514d56618e88c65cc28d111bcb4"
+    },
+    {
+      "ref": "refs/heads/codex/docs-advanced-smart-draft",
+      "commit": "dc7c0d41a33da3ba6a942b0f239d63652894cfd2"
+    },
+    {
+      "ref": "refs/heads/codex/docs-core-merged-backup-http",
+      "commit": "765337873896d80b6afc2d6bd47e2dc4099bcbc9"
+    },
+    {
+      "ref": "refs/heads/codex/docs-fedba7a-compiled-api-evidence",
+      "commit": "46fcb19201fc03f84c4a108ffe647132e3faf711"
+    },
+    {
+      "ref": "refs/heads/codex/docs-fedba7a-runtime-evidence",
+      "commit": "1c6b4d89f00e0c6f7735ca1532c9131df5a1c282"
+    },
+    {
+      "ref": "refs/heads/codex/docs-lens-merged-smart-server",
+      "commit": "bdaf30bbbf355a132ce30fea8726245b0ae542de"
+    },
+    {
+      "ref": "refs/heads/codex/docs-local-live-compiled-evidence",
+      "commit": "597f98ca74b6fa80f258ad6d928eea36c77bc569"
+    },
+    {
+      "ref": "refs/heads/codex/docs-native-candidate-ci",
+      "commit": "17768283f56ba2a0a5b6ead134235f1d5f0520a1"
+    },
+    {
+      "ref": "refs/heads/codex/docs-native-live-runtime-evidence",
+      "commit": "016cbb1f3fe5687f8070a8f1066ef1abcd54e914"
+    },
+    {
+      "ref": "refs/heads/codex/docs-phone-pass-date-refresh-ready",
+      "commit": "1511d3c457c19221fc51c8d3a17a87b46b18f57b"
+    },
+    {
+      "ref": "refs/heads/codex/docs-photo-navigation-deployment",
+      "commit": "2cd627457029dd459924c9516b3092516d5a187a"
+    },
+    {
+      "ref": "refs/heads/codex/docs-rating-merged-lens-baseline",
+      "commit": "dfd991a3147ad85b51d2f3d7ccccf69483750be4"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-a713-ci-receipt",
+      "commit": "a3cfce7b0ab9f651fc358f108378fc3b20209eea"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-backup-http-evidence",
+      "commit": "301d51044c41d7f67044c2e58d3bdb588737961c"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-candidate-build-a207",
+      "commit": "4c7a3d7987f9b4f2ae54c64bfe12e6a777b632a3"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-candidate-ci",
+      "commit": "71540b42c96de91ce7fd147ac39483aebb0d7b35"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-candidate-repair",
+      "commit": "82a843b3a7c118d674610b68147a9525e9e8861c"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-capability-matrix",
+      "commit": "d7332d8deb1ef9009bc219002a03462501b178b8"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-evening-candidate",
+      "commit": "ca72e79491f5283653a0e6d4e6a9fb4dd4078989"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-first-five-complete",
+      "commit": "769e42317e2233efb341fe140cd42309773f408d"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-first-five-development",
+      "commit": "b007d14d5e20ffcd5851e082fbaa525b455df38b"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-goal-scope",
+      "commit": "941aa1ca822c9a1e0711fdec39635e7c429b8c6a"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-ipad-deferred",
+      "commit": "c72b4d5cd4aa034c30e22c54992d306b89fe135c"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-local-first-priority",
+      "commit": "49366212cd6d8e0cdddd47bf47ed32a39f41d90c"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-maintenance-audit",
+      "commit": "5d295d467ce1fb20bd087940b8afe4767fa50468"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-parallel-current",
+      "commit": "3329882fb2a933254ff94547cee97002715e8aac"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-parallel-search",
+      "commit": "cdbb056329fb4329517b077c0a63217aadd666ec"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-parallel-stages",
+      "commit": "65d467c788993a2b8ac3fcce13faff38be7a4f33"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-progress-20261125",
+      "commit": "8b0fd38256449c35f6303d001be5ddd087aadb4f"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-search-ci-ready",
+      "commit": "1c647212d060ab36d6b47c5ed02a9d608f2023f1"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-serial-validation",
+      "commit": "120c93a6a266aab8344bf905b199d27251b88ca8"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-server-build",
+      "commit": "4b0dce1708d360ae4a947c7b3753fe73777b4a7d"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-sharing-http-and-candidates",
+      "commit": "4af6a3a3c33616dee8c2a26dcf8d047e775f66df"
+    },
+    {
+      "ref": "refs/heads/codex/docs-remmich-unified-acceptance-policy",
+      "commit": "a62bf619bf3fca17cdf369c30ba0f0babfb35773"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-current-contract",
+      "commit": "3469432ff96fb77c30783ae99aade562c4a645f0"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-dismissal-candidate",
+      "commit": "be2771a286dfcf4714406a2c36ced486060f20d4"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-integrated",
+      "commit": "af6d1bfe16e21c5052cda95a59f901a1b91f3e10"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-official-validation",
+      "commit": "a951c2af123ce78b4c7a19e077566066a7876234"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-presets-progress",
+      "commit": "45f82dbf6814d6564d4d18d7a9b5df835e9e39da"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-push",
+      "commit": "23f51fc055c67d1ee58fba29d6feb18d53703a01"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-rating-ci-repair",
+      "commit": "f232050b3515eae2bfae4510c742f494f539b797"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-rating-pr",
+      "commit": "369d56b78c7e771a0904cdc941ed388e6d98b2b0"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-ui-four-pass",
+      "commit": "7d5db7b6ab08b059db102419f529dbaf7e978638"
+    },
+    {
+      "ref": "refs/heads/codex/docs-search-validation",
+      "commit": "c2338f993faaf0a9e39a5290d2dfbb134b812080"
+    },
+    {
+      "ref": "refs/heads/codex/feature-album-categories",
+      "commit": "c4e7496f5e7f7cbd7260341f631573313a439421"
+    },
+    {
+      "ref": "refs/heads/codex/feature-asset-context-menu",
+      "commit": "0e332b2bc1cbf3e87ce1a0d3b45ffe4198d55bb0"
+    },
+    {
+      "ref": "refs/heads/codex/feature-clip-query-cache",
+      "commit": "05a09c2c14826f582e6a53b75fa14194006d7ba1"
+    },
+    {
+      "ref": "refs/heads/codex/feature-fork-smart-pagination",
+      "commit": "aa9aa667f7f540a4091463c5d0812237ee9437b6"
+    },
+    {
+      "ref": "refs/heads/codex/feature-game-scene-stacks",
+      "commit": "fb0337fc81b5413285aa346ce8e38c775568898e"
+    },
+    {
+      "ref": "refs/heads/codex/feature-insta360-sdk",
+      "commit": "2df4b9c7354c47cd004d51a1fe07bb4cc7ccac55"
+    },
+    {
+      "ref": "refs/heads/codex/feature-library-directory-watch",
+      "commit": "8ab2b5b0f777e0c7305419a869767a19626e62b0"
+    },
+    {
+      "ref": "refs/heads/codex/feature-media-ai-analysis",
+      "commit": "f6d145d20fc44f3673b577e930ea881055a71b93"
+    },
+    {
+      "ref": "refs/heads/codex/feature-navigation-menu",
+      "commit": "4423fa34cc8fc26433eb8e8ba61484a19af00685"
+    },
+    {
+      "ref": "refs/heads/codex/feature-panorama-sphere-thumbnails",
+      "commit": "27c96353e4596527e911ba416d93bf20f51f20da"
+    },
+    {
+      "ref": "refs/heads/codex/feature-pending-albums",
+      "commit": "3fbd2495280e2210363df20847e870b1356ff334"
+    },
+    {
+      "ref": "refs/heads/codex/feature-pending-sidebar-current",
+      "commit": "f2c9746ce58a7e9c00f8eef08f8bb8f9a87a31ba"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-ai-panel",
+      "commit": "aac16f4d2d58e113f897bc0664fbae22454d4494"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-copilot",
+      "commit": "d3d32e845ef84ee7e47f2a3a5233953398487422"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-copilot-history",
+      "commit": "c51a20a5971615e2778aad54ef98f02d64f5dbf5"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-edit-annotations",
+      "commit": "d6f3dd63a788a1bbc1a1648599cdc0356c255491"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-edit-workbench",
+      "commit": "22def29e113df104076c6148d9b12a683cd48b0c"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-random-video",
+      "commit": "da5434357460f325cfe52e30ca3b4f022dcd3546"
+    },
+    {
+      "ref": "refs/heads/codex/feature-playback-hardware",
+      "commit": "711026660514e5131ebf19b1f42d34e09e19a03a"
+    },
+    {
+      "ref": "refs/heads/codex/feature-remmich-client",
+      "commit": "d7c6519a84d037a12be551a15358684c68df4f64"
+    },
+    {
+      "ref": "refs/heads/codex/feature-remmich-search-contract",
+      "commit": "f29b66b207364c1e7912ded68bf8d3a307c5017e"
+    },
+    {
+      "ref": "refs/heads/codex/feature-saved-search-drag",
+      "commit": "e5be279aca016117351ab475bf17acd3a6c7b596"
+    },
+    {
+      "ref": "refs/heads/codex/feature-saved-searches",
+      "commit": "9836edc5ab1d2f89fef6d3b3a0658f82c02106a4"
+    },
+    {
+      "ref": "refs/heads/codex/feature-scene-stacks",
+      "commit": "af448568fb3d76c683bfee31d2a542b2b59500cf"
+    },
+    {
+      "ref": "refs/heads/codex/feature-shared-upload-cow",
+      "commit": "34a0362eb624c04d4a72af3ecf2b85664e821a72"
+    },
+    {
+      "ref": "refs/heads/codex/feature-svg-preview",
+      "commit": "711026660514e5131ebf19b1f42d34e09e19a03a"
+    },
+    {
+      "ref": "refs/heads/codex/feature-timeline-date-freeze",
+      "commit": "77e822d439e4f14d231e4120bc144bd3f9d82537"
+    },
+    {
+      "ref": "refs/heads/codex/fix-album-flat-results",
+      "commit": "8ed0561041a1bb4b96d5af1920b2e82b28076a08"
+    },
+    {
+      "ref": "refs/heads/codex/fix-album-workspace-layout",
+      "commit": "9502da60c1f1fc704a8dc0bf3e93afd5b95c5bca"
+    },
+    {
+      "ref": "refs/heads/codex/fix-discovery-rating",
+      "commit": "57a1f1005159bb9d43b010dcf3ad2914e9a77a3d"
+    },
+    {
+      "ref": "refs/heads/codex/fix-downstream-recovery",
+      "commit": "f6d145d20fc44f3673b577e930ea881055a71b93"
+    },
+    {
+      "ref": "refs/heads/codex/fix-exif-search-filter-preservation",
+      "commit": "42d782a5dae7edae768e06a757022d7a02ed9207"
+    },
+    {
+      "ref": "refs/heads/codex/fix-exif-search-trash-scope",
+      "commit": "f332143c6afdb9921300380a7f2154830b185fb0"
+    },
+    {
+      "ref": "refs/heads/codex/fix-gallery-context-menu",
+      "commit": "57a1f1005159bb9d43b010dcf3ad2914e9a77a3d"
+    },
+    {
+      "ref": "refs/heads/codex/fix-game-screenshot-dates",
+      "commit": "d5b25df41c9af7327fca7f3fbd8ddbe82b0dd996"
+    },
+    {
+      "ref": "refs/heads/codex/fix-hls-atomic-init",
+      "commit": "363ea4dcf214e0b04237f2434df4bc6c7e493856"
+    },
+    {
+      "ref": "refs/heads/codex/fix-hls-session-reuse",
+      "commit": "024e94aab912bf932a9813c8e086c35c8e56126b"
+    },
+    {
+      "ref": "refs/heads/codex/fix-hover-preview-startup",
+      "commit": "9ad40a618a62fc4e5f2b85c4e14bff2caaf71b8f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-ipad-backup-closure-20261202",
+      "commit": "235f393f03938826dd294adff7efd3ddff3c70e3"
+    },
+    {
+      "ref": "refs/heads/codex/fix-ipad-ocr-drain-20261202",
+      "commit": "85832b7d91bcceac75768cecc15f132555059db1"
+    },
+    {
+      "ref": "refs/heads/codex/fix-library-lock-recovery",
+      "commit": "0b2fdcdaf49d0ee30de1d8316220d14fe631b194"
+    },
+    {
+      "ref": "refs/heads/codex/fix-library-lock-recovery-v3.3.6",
+      "commit": "9079741f723beaa2d857b6fbed62c7a59358fc76"
+    },
+    {
+      "ref": "refs/heads/codex/fix-library-pipeline-progress",
+      "commit": "d2709400d4384be25c5bd445e4058da35991a84e"
+    },
+    {
+      "ref": "refs/heads/codex/fix-manual-library-watch",
+      "commit": "a1da789f6d396a98b1ec546aba91832aa9c7edc9"
+    },
+    {
+      "ref": "refs/heads/codex/fix-manual-timeline-date-lock",
+      "commit": "04807e9153ec8e91c8dba53cb988a70e3bbf085b"
+    },
+    {
+      "ref": "refs/heads/codex/fix-panorama-square-layout",
+      "commit": "e711169c61207920f7ce394f476a93bafdf0b5a3"
+    },
+    {
+      "ref": "refs/heads/codex/fix-pending-album-visibility",
+      "commit": "36f161a803074aab9b50d5db70882105801c7b9f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-pipeline-lifecycle",
+      "commit": "da17ebecc0e4fa3e66628c7f8f448d3a1fbda39a"
+    },
+    {
+      "ref": "refs/heads/codex/fix-readonly-rating-persistence",
+      "commit": "e5be279aca016117351ab475bf17acd3a6c7b596"
+    },
+    {
+      "ref": "refs/heads/codex/fix-rejected-rating-extraction",
+      "commit": "604418015d602ea3ed21169023574ef30cc5949f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-remmich-server-build",
+      "commit": "1b31b8600f4716b3d82d302ef1739b4a917d4adf"
+    },
+    {
+      "ref": "refs/heads/codex/fix-remmich-upload-path-conflict",
+      "commit": "ef25b80efa72167e173ee711516ff78caebb3f0f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-saved-search-appearance",
+      "commit": "467335491c69466ac0d5bdba220cefd27a56b5ea"
+    },
+    {
+      "ref": "refs/heads/codex/fix-scene-stack-dispatch",
+      "commit": "f43c22caf7c0bee6ff8c20a653a693889911bd3b"
+    },
+    {
+      "ref": "refs/heads/codex/fix-scene-stack-expansion",
+      "commit": "6be65f48141f2e7e8115cc9531fc2ddac8a22ea7"
+    },
+    {
+      "ref": "refs/heads/codex/fix-screenshot-date-coverage",
+      "commit": "34a0362eb624c04d4a72af3ecf2b85664e821a72"
+    },
+    {
+      "ref": "refs/heads/codex/fix-screenshot-date-recovery",
+      "commit": "77b45c59d4f28c3ee4310f768e516b2a12c33e2c"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-lens-preservation",
+      "commit": "117d56f12faa46a9b202e12680d47406174a7149"
+    },
+    {
+      "ref": "refs/heads/codex/fix-timeline-date-concurrency",
+      "commit": "15208d1083e2efe89c4c6435cc38664a1d685930"
+    },
+    {
+      "ref": "refs/heads/codex/fix-timeline-missing-sidecar",
+      "commit": "36f45051efee2c9484059887e3e94ce181c74569"
+    },
+    {
+      "ref": "refs/heads/codex/integrate-rejected-rating-extraction",
+      "commit": "7d9b3422a1d7aaaa315323f339e78004aafecbae"
+    },
+    {
+      "ref": "refs/heads/codex/perf-scene-gpu-concurrency",
+      "commit": "97658de3809107ffd2070250f19869ea0c9bd538"
+    },
+    {
+      "ref": "refs/heads/codex/pr-library-directory-watch",
+      "commit": "9ef95cee4f9a13e46910934d879568eb7442f02e"
+    },
+    {
+      "ref": "refs/heads/codex/pre-v3.4.0-dev",
+      "commit": "22def29e113df104076c6148d9b12a683cd48b0c"
+    },
+    {
+      "ref": "refs/heads/codex/pre-v3.4.0-main",
+      "commit": "5a05dae95e0767edfe4da0ea36a99b9129da9c75"
+    },
+    {
+      "ref": "refs/heads/codex/release-album-flat-results",
+      "commit": "e69e65fba834ea1afc6029d73549fde48383d0c5"
+    },
+    {
+      "ref": "refs/heads/codex/release-album-layout",
+      "commit": "618f86630b7181bfbdbbb5db50caf49c5a5aeed1"
+    },
+    {
+      "ref": "refs/heads/codex/release-asset-context-menu",
+      "commit": "57a1f1005159bb9d43b010dcf3ad2914e9a77a3d"
+    },
+    {
+      "ref": "refs/heads/codex/release-downstream-recovery-v3.3.6",
+      "commit": "99083057307611033ef070152e4ebba31355d9a0"
+    },
+    {
+      "ref": "refs/heads/codex/release-library-directory-watch-v3.3.6",
+      "commit": "d46bbbc2d51ab1b25569b5c00d73204ef012fa6a"
+    },
+    {
+      "ref": "refs/heads/codex/release-manual-library-watch-v3.3.6",
+      "commit": "9c994df953b92383659d92e4a858baef13c7fbdf"
+    },
+    {
+      "ref": "refs/heads/codex/release-navigation-menu-v3.3.6",
+      "commit": "8cff9f4d9fdceb82ee2269d12f0dc86eb3f1a50a"
+    },
+    {
+      "ref": "refs/heads/codex/release-pending-album-visibility",
+      "commit": "6990a4be4e5538980f129eed8ae3e612b239b4de"
+    },
+    {
+      "ref": "refs/heads/codex/release-pending-albums-v3.3.6",
+      "commit": "2f6a7843b99282aa1149743418b7b2961ab2abab"
+    },
+    {
+      "ref": "refs/heads/codex/release-pending-sidebar-latest",
+      "commit": "57236a7dab7412879c267431b1d4253dfbcf5f25"
+    },
+    {
+      "ref": "refs/heads/codex/release-photo-ai-panel-v3.3.6",
+      "commit": "f1cee19db9a15fb42a70fe913781a4c2e882f5c9"
+    },
+    {
+      "ref": "refs/heads/codex/release-photo-edit-annotations-v3.3.6",
+      "commit": "4fba01ef4c9d844cfbee9e127cf84caf3f50c838"
+    },
+    {
+      "ref": "refs/heads/codex/release-photo-random-video-v3.3.6",
+      "commit": "d20281da7ca4fa4150183513bbcebd24de67c2fe"
+    },
+    {
+      "ref": "refs/heads/codex/release-pipeline-lifecycle-v3.3.6",
+      "commit": "80e0585d50feed10e01f994a2b1db306e1af5323"
+    },
+    {
+      "ref": "refs/heads/codex/release-saved-searches",
+      "commit": "579c066da436084b4cbc2a98d60c47cd0908ea29"
+    },
+    {
+      "ref": "refs/heads/codex/release-scene-stacks-v3.3.6",
+      "commit": "44ae48a08dd554f96633a94cabd63b1c77d7b976"
+    },
+    {
+      "ref": "refs/heads/codex/release-search-presets",
+      "commit": "342784e60e919ca9f957c8aabe8cee31af4789e6"
+    },
+    {
+      "ref": "refs/heads/codex/remove-photo-edit-nav-20261202",
+      "commit": "7a1e6f549244d77785e75301e15f6ac803992ddc"
+    },
+    {
+      "ref": "refs/heads/codex/sync-v3.3.6",
+      "commit": "70c4b0d845d5c2c56974daa29cafc6c5dedd8ebd"
+    },
+    {
+      "ref": "refs/heads/codex/sync-v3.4.0",
+      "commit": "a6a4b2bf904bea7fe4a75468df6cffe4373b297e"
+    },
+    {
+      "ref": "refs/heads/codex/sync-v3.4.2",
+      "commit": "fbe180d5d5e33b90fbb5292b5eeb2d9d3a01a92b"
+    },
+    {
+      "ref": "refs/heads/codex/test-ai-results-readonly-contract",
+      "commit": "05a09c2c14826f582e6a53b75fa14194006d7ba1"
+    },
+    {
+      "ref": "refs/heads/codex/test-exif-search-http",
+      "commit": "25caf9936be1c25ad862a1f7f301a5caa677e30e"
+    },
+    {
+      "ref": "refs/heads/codex/test-remmich-remaining-filters",
+      "commit": "848989a5521116a0d346ecb9c4e777d1692ff166"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-directory-pagination",
+      "commit": "ade32b79e1d750e9e0e015f78fcaba6361ad6fd0"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-fork-pagination",
+      "commit": "b749b5cae2af2dfcdcfab3c00378bff588440f42"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-preset-contracts",
+      "commit": "3761f0a76db4d6765c158e6aae0b701c83f1efea"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-preset-http",
+      "commit": "b9b4ddbb4bf71195e48004ba353406a16611ea26"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-rating-contracts",
+      "commit": "60c9fa9f1b0a4ebb1c5f76006fb7c18a3bc480f2"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-remaining-filters",
+      "commit": "ada394e453ab548e57a039f50821228d64d758b7"
+    },
+    {
+      "ref": "refs/heads/codex/test-smart-ranking-continuity",
+      "commit": "2c96929c4f85063d712a7b5292df2905056c8104"
+    },
+    {
+      "ref": "refs/heads/dev",
+      "commit": "2df4b9c7354c47cd004d51a1fe07bb4cc7ccac55"
+    },
+    {
+      "ref": "refs/heads/main",
+      "commit": "a4dc775872f26d843f8606404707e65bb467cd42"
+    },
+    {
+      "ref": "refs/heads/nas-dev-x5-jpg",
+      "commit": "d04025934ef1f6095445727bd22aaa3ef5d44b24"
+    },
+    {
+      "ref": "refs/heads/rollback/pre-v3.3.5-f955ab20e",
+      "commit": "f955ab20eb02786cea4446ffa5430ad9a069fb14"
+    },
+    {
+      "ref": "refs/heads/upgrade/v3.3.5",
+      "commit": "7277b11b48f6e997651feb945e38d81ed7daa47b"
+    },
+    {
+      "ref": "refs/heads/x5-viewer-v3.3.3",
+      "commit": "14c0f2b1aabcb79fc32dc5a7b985dd2ccb17151b"
+    }
+  ],
+  "clientOriginalBranches": [
+    {
+      "ref": "refs/heads/codex/archive-date-index-wiring-0858e42",
+      "commit": "0858e42f3be03ae052245bc8401124b24d81da56"
+    },
+    {
+      "ref": "refs/heads/codex/ci-search-screenshot-artifacts",
+      "commit": "1eacd72acaca8342dbc3564a9da0d2a968c6a43b"
+    },
+    {
+      "ref": "refs/heads/codex/feature-ai-results-reader-client",
+      "commit": "a0a0b275de0398b1465ffa7bae17b780d7bdc384"
+    },
+    {
+      "ref": "refs/heads/codex/feature-ai-results-reader-ui",
+      "commit": "f4b561ba651dda0eb71dba8598da6dca6823a32f"
+    },
+    {
+      "ref": "refs/heads/codex/feature-album-directory-management",
+      "commit": "cfe4421e8c68d21580c58d9361b2e7938aba4b81"
+    },
+    {
+      "ref": "refs/heads/codex/feature-album-public-links",
+      "commit": "612e0c3a257b127429345f192e8cf192cfb512e9"
+    },
+    {
+      "ref": "refs/heads/codex/feature-album-sharing",
+      "commit": "38f40e8b5cd7c776d0f95e095432f3f519850721"
+    },
+    {
+      "ref": "refs/heads/codex/feature-asset-metadata-integration",
+      "commit": "45db8a038984b7fbddb900d0928489398a795522"
+    },
+    {
+      "ref": "refs/heads/codex/feature-asset-metadata-management",
+      "commit": "b6f20b6499158ef8159bf98b5c1eceb5bb2caeb7"
+    },
+    {
+      "ref": "refs/heads/codex/feature-asset-tag-colors",
+      "commit": "db35eb6edcb524db6a220c459737ec0a1ce650d0"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-album-exclusions",
+      "commit": "5408273e4abdfe72f4766f810292fb4474fdeedc"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-exclusion-integration",
+      "commit": "59cd8362262bdd28b718844e5678a3cac3547036"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-network-recovery",
+      "commit": "73d6f10b9ed520ea0d98fb4ae1a0e7a5f9c80d8f"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-next-candidate",
+      "commit": "59e9102a4b7a5b598aecc6fd763323dab5907fe2"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-raw-jpeg",
+      "commit": "00a2b2ffc2285c3ea1d1f0743dd3ce4996f37d42"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-reliability",
+      "commit": "f1b53f6eb5a0998b7499c04eb860f4e1312604f7"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-unattempted-recovery",
+      "commit": "458b5c6e94ccf6facbbd7d52efebac156010f457"
+    },
+    {
+      "ref": "refs/heads/codex/feature-backup-validation-candidate",
+      "commit": "e45100a7fd42055e5b34b99ae01d55eaddc3111d"
+    },
+    {
+      "ref": "refs/heads/codex/feature-browsing-organization",
+      "commit": "309dd5ca97fa1cd134bd3d682ea229849304193b"
+    },
+    {
+      "ref": "refs/heads/codex/feature-foreground-photo-backup",
+      "commit": "6b3885bcff4b2c870220f1cb9661486b7ae76a89"
+    },
+    {
+      "ref": "refs/heads/codex/feature-ipad-library-layout",
+      "commit": "89fc8e5e36f422c7154080e3e7a731461bbadb12"
+    },
+    {
+      "ref": "refs/heads/codex/feature-ipad-visual-editing",
+      "commit": "fb39e4dda7306871d680979a1f78b19bf7e4b540"
+    },
+    {
+      "ref": "refs/heads/codex/feature-live-photo-audio-controller",
+      "commit": "cbd97f09d27b30e4565f63d15657d9cfa00e3246"
+    },
+    {
+      "ref": "refs/heads/codex/feature-live-photo-still-checksum",
+      "commit": "c6f7343d49a6ccc157097ba8748e0d15dfafd46e"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-live-media",
+      "commit": "fedba7ae83d8f0519229c7ef994c732bade21954"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-live-photo-playback",
+      "commit": "89f1fba4935946c054fb16bbdcf276376510d38c"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-live-photo-reader",
+      "commit": "cccc55cca066c1046b47789958ad7eb147ba0bc8"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-live-photo-routing",
+      "commit": "6da5db1467b72e1f6ffa25623d9252c1a03b25f9"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-media-checksum-matching",
+      "commit": "face6d7289d2789672cf1e539be4389e3417e6a2"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-media-match",
+      "commit": "472d8a7909d0dda4038fb98fb9800b9e841ae400"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-media-matching",
+      "commit": "44dbafde3b4645df73de3581c010a682b9774887"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-media-scan",
+      "commit": "d31770b3e8e2b5b06b37ea3a63526828ab47f126"
+    },
+    {
+      "ref": "refs/heads/codex/feature-local-photo-media-reader",
+      "commit": "92512008aec51479720e4af0808a94d2ed34f3dc"
+    },
+    {
+      "ref": "refs/heads/codex/feature-metadata-date-timeline-refresh",
+      "commit": "c20e3009643ea287f546c2eb91979261dd419b3d"
+    },
+    {
+      "ref": "refs/heads/codex/feature-native-live-photo-fixture-research",
+      "commit": "23377150dc8fb36eaf665a83481e4cddf4cc46c6"
+    },
+    {
+      "ref": "refs/heads/codex/feature-native-search",
+      "commit": "98e6dec6d944ba95b64226b24ccf0db17e05e615"
+    },
+    {
+      "ref": "refs/heads/codex/feature-native-stack-integration",
+      "commit": "d5c03f2835d864f1210cdea9c7d83948611f7b43"
+    },
+    {
+      "ref": "refs/heads/codex/feature-native-stack-management",
+      "commit": "87fabdaa1c455d61043d815f09602535c9ed46de"
+    },
+    {
+      "ref": "refs/heads/codex/feature-parallel-client-slices",
+      "commit": "fedba7ae83d8f0519229c7ef994c732bade21954"
+    },
+    {
+      "ref": "refs/heads/codex/feature-partner-sharing",
+      "commit": "7562797a13c40e9d4cfd23e23a278cf5cf3daa37"
+    },
+    {
+      "ref": "refs/heads/codex/feature-people-management",
+      "commit": "94289543f62c01a4b0e283d9edcdc83dee90227c"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-album-management",
+      "commit": "b10dcc40104e069f2beee92f2eaa2dec7c058134"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-backup-album-automatic",
+      "commit": "0985ed37e615ddda12322b5cf96dff6ee41d06aa"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-backup-album-create",
+      "commit": "98109d61c36d0732f8848455f94c296bc0ca8481"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-backup-album-editors",
+      "commit": "921d350d7937106a50f1d861e3ce9e5476e31626"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-backup-album-sync",
+      "commit": "f13f7e35f6a8472ba858d5516258abb0780e179d"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-copilot-client",
+      "commit": "d6c072d10c135a0df1e0caecb48c00fe3823baf3"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photo-copilot-ui",
+      "commit": "283232c1b1f001b9a04a2455a6bfdd499ed74c58"
+    },
+    {
+      "ref": "refs/heads/codex/feature-photos-scene-folding",
+      "commit": "526b4a0b66b98f69054b333cc05c460e696815ce"
+    },
+    {
+      "ref": "refs/heads/codex/feature-random-browsing",
+      "commit": "ed0fb7d0a44e5b066e5189ae63f1020759e01f05"
+    },
+    {
+      "ref": "refs/heads/codex/feature-raw-jpeg-existing-proof",
+      "commit": "776be40218fb8884001d0b94339d32d7964f06dd"
+    },
+    {
+      "ref": "refs/heads/codex/feature-remmich-first-five",
+      "commit": "0d5b4d4bea156e3da5176be5793047e75dbd2f60"
+    },
+    {
+      "ref": "refs/heads/codex/feature-scene-group-integration",
+      "commit": "2dc5ca42b4765fc826ef1f02424daaad137f34d9"
+    },
+    {
+      "ref": "refs/heads/codex/feature-scene-stack-library",
+      "commit": "34924320208b6e817f56896a8f42991691707e6a"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-advanced-smart",
+      "commit": "9969913747f4764a50ddf11099d2776411394491"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-completion",
+      "commit": "b26fa539e65a3218adc40409fe08034eb887deb2"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-device-models",
+      "commit": "e1af9999fbf104656ba71a6e21ba4d88157edeb4"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-exif",
+      "commit": "b4203acd3507b25d98d7cf37fc2ef612bf53ade3"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-lens",
+      "commit": "01865862fd7ea5785ec11bde4ec5230ca81eddc6"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-media",
+      "commit": "6d0b8e14f04860258215686e5b65efb428fd8bcf"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-modes",
+      "commit": "7182bda338ad58262bf59c598a55fe52f8b4fec4"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-people-dates",
+      "commit": "f08086494da8e46b6ba0969b6562fd5534527076"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-presets",
+      "commit": "ca271bb3cfe9e73bd893a2bba1fc78bc1f339673"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-rating",
+      "commit": "eabc102f6a81448217de76634c181f3c8e64403f"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-reference",
+      "commit": "090824c7fc9c5db2a8b86f9b4a1200d48d90e563"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-regions",
+      "commit": "7e4714e7a591255bf4bc29065b28f43be94eaccb"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-suggestions",
+      "commit": "5a4f9f0e2d6c3cfef8be33d90cbd8b15241c42a4"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-tags",
+      "commit": "aa90693d83865e13e28ff91d426c3ac70ca5619c"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-ui-acceptance",
+      "commit": "cadf191aa210ad79dd74f6b32e594b0b96c8a5c2"
+    },
+    {
+      "ref": "refs/heads/codex/feature-search-visibility",
+      "commit": "bcaf66f6c170a91cec96a25c8e962311be2c80bf"
+    },
+    {
+      "ref": "refs/heads/codex/feature-steam-scene-browser",
+      "commit": "7dfffd312ff617955c155ef71bf2d189ea7f634d"
+    },
+    {
+      "ref": "refs/heads/codex/feature-system-background-photo-backup",
+      "commit": "f875fbf226e2c1b84fff4292a305bb1118c19f2e"
+    },
+    {
+      "ref": "refs/heads/codex/fix-album-user-ownership-decoding",
+      "commit": "df816a5c5a82e65625faf2e2aafe2ad71a5a9daa"
+    },
+    {
+      "ref": "refs/heads/codex/fix-backup-album-sync-ux",
+      "commit": "0d5b4d4bea156e3da5176be5793047e75dbd2f60"
+    },
+    {
+      "ref": "refs/heads/codex/fix-backup-motion-verification",
+      "commit": "2c13d912c75e4627b32d61f9c5e8c0084c887479"
+    },
+    {
+      "ref": "refs/heads/codex/fix-backup-page-ux",
+      "commit": "0d5b4d4bea156e3da5176be5793047e75dbd2f60"
+    },
+    {
+      "ref": "refs/heads/codex/fix-backup-row-storage",
+      "commit": "3189e3cf2ef16586f452eda827edf726448f5665"
+    },
+    {
+      "ref": "refs/heads/codex/fix-backup-start-freeze",
+      "commit": "683bc70f7889673d2960e7ac578bd0c03216f14d"
+    },
+    {
+      "ref": "refs/heads/codex/fix-backup-stop-before-load",
+      "commit": "42336987857182ef6d91a1f75f4d216f009b7967"
+    },
+    {
+      "ref": "refs/heads/codex/fix-candidate-runtime-contracts",
+      "commit": "24d23417f8d1f50b4c2541682dc700af5c95a26b"
+    },
+    {
+      "ref": "refs/heads/codex/fix-ci-evidence-budget",
+      "commit": "09a438cffdac02718c1027dc1bdca0e2649ecebe"
+    },
+    {
+      "ref": "refs/heads/codex/fix-ci-phone-boot-timeout",
+      "commit": "73dda3df890057a754d7a0f6dfece379c48213a2"
+    },
+    {
+      "ref": "refs/heads/codex/fix-ci-simulator-selection",
+      "commit": "519dde412059e7d1e655732e6f169e268283a400"
+    },
+    {
+      "ref": "refs/heads/codex/fix-directory-album-ownership-decoding",
+      "commit": "b835a743183d4fe9d35eb133ab72922768f097e5"
+    },
+    {
+      "ref": "refs/heads/codex/fix-editor-window-continuity",
+      "commit": "8958be6e22e44687583805e8ea361e09577c0d1f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-local-live-proof-source",
+      "commit": "beccb099a5b357f402b6832ee659268872f8ea47"
+    },
+    {
+      "ref": "refs/heads/codex/fix-local-match-deleted-candidates",
+      "commit": "f8ce12d83959f20b3d12dff550bcea282dbcf4d4"
+    },
+    {
+      "ref": "refs/heads/codex/fix-local-match-inaccessible-candidates",
+      "commit": "441318241bc7686bb36340a39352cd07aca6d991"
+    },
+    {
+      "ref": "refs/heads/codex/fix-management-album-roles",
+      "commit": "3de0d86a6da2f8c9e701aee179f7cddfca86e841"
+    },
+    {
+      "ref": "refs/heads/codex/fix-native-live-writer-feed",
+      "commit": "fef16084781304a321dfa94cb35e69a382fdd097"
+    },
+    {
+      "ref": "refs/heads/codex/fix-organization-compile-review",
+      "commit": "0f09949fd4d80142f79693e9bb24b3ade1f857f5"
+    },
+    {
+      "ref": "refs/heads/codex/fix-partner-library-scope",
+      "commit": "7562797a13c40e9d4cfd23e23a278cf5cf3daa37"
+    },
+    {
+      "ref": "refs/heads/codex/fix-pending-co-owner-selection",
+      "commit": "51ccb1bdc3b851d238eb31cfe421d88cc63f7e8c"
+    },
+    {
+      "ref": "refs/heads/codex/fix-people-fresh-confirmation",
+      "commit": "24e9daa7ed5b82258e10365c1576df7a3cc59a66"
+    },
+    {
+      "ref": "refs/heads/codex/fix-public-link-option-preservation",
+      "commit": "0752429881c7a14d6533bc773f94dfd936bb0eb8"
+    },
+    {
+      "ref": "refs/heads/codex/fix-random-browsing-refresh",
+      "commit": "88381d271bbc394548910bab82646fab8fd23ee9"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-ipad-dismissal",
+      "commit": "a5c2df3e7b53d0b78490f3f246675f3c874412c1"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-phone-close-button",
+      "commit": "eddb263c8ad4238384a7912c17b18a392f431b86"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-phone-ui",
+      "commit": "1255a65270c5f680b415374b2e4cdc7e13a943f3"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-phone-ui-a713",
+      "commit": "fabfcdd30715183a9cfb9b8f7eb55ae5400594c2"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-simulator-preparation",
+      "commit": "39e6466c224effd0f247655e2166ae727e245359"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-tags-contract",
+      "commit": "afa3364f07ba867b8e684c0a3330257e46afae8a"
+    },
+    {
+      "ref": "refs/heads/codex/fix-search-ui-label-query",
+      "commit": "174e623678d06b5a36f27a9ace36181daeaaa434"
+    },
+    {
+      "ref": "refs/heads/codex/fix-shared-app-scheme",
+      "commit": "bda834feae5d3dc5fde748a0a84a173b65fda62f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-tablet-simulator-startup",
+      "commit": "6f7a6206e0299cfff3bab0e7ae2ae478dea3057f"
+    },
+    {
+      "ref": "refs/heads/codex/fix-viewer-cleanup-typecheck",
+      "commit": "2ff5b8caaf32a5c275624626c26ab4c2e1121222"
+    },
+    {
+      "ref": "refs/heads/codex/fix-viewer-modifier-boundaries",
+      "commit": "795fd39345528b84b573ebe32e85a63663fa7273"
+    },
+    {
+      "ref": "refs/heads/codex/fix-viewer-visibility-init",
+      "commit": "1d389d5f8980779c8dd732dc288b2607f86cfb1f"
+    },
+    {
+      "ref": "refs/heads/codex/integrate-album-automatic-processing",
+      "commit": "0d30e95e361f1c03ea169ed3bae9883c8e848e29"
+    },
+    {
+      "ref": "refs/heads/codex/integrate-asset-tags-management",
+      "commit": "e531aabf43cc4790ce41d8468313d713ebf9ebf0"
+    },
+    {
+      "ref": "refs/heads/codex/integrate-automatic-photo-backup",
+      "commit": "ead7be58569b824ad44ec10560fb23804336a093"
+    },
+    {
+      "ref": "refs/heads/codex/integrate-photo-backup-album-sync",
+      "commit": "265d622449037c05d20faa3244f75a80f537983f"
+    },
+    {
+      "ref": "refs/heads/codex/integrate-remmich-management",
+      "commit": "0d5b4d4bea156e3da5176be5793047e75dbd2f60"
+    },
+    {
+      "ref": "refs/heads/codex/test-backup-account-takeover",
+      "commit": "64d8f0950dc5fdacbcf027c4677b1b6ac74da069"
+    },
+    {
+      "ref": "refs/heads/codex/test-ipad-album-container-resize",
+      "commit": "bd30e0dcbd0bee5e96886781cf132acfe950873f"
+    },
+    {
+      "ref": "refs/heads/codex/test-live-still-match-display",
+      "commit": "df7b5948dc8f8011a0c60521df699b83ad01642a"
+    },
+    {
+      "ref": "refs/heads/codex/test-local-media-nuke-routing",
+      "commit": "8daa0be9b403d386216cd52d2d9bd4d197e43a9c"
+    },
+    {
+      "ref": "refs/heads/codex/test-local-metadata-http",
+      "commit": "10f1a2748593f63e0389972ea129ecac91393b2a"
+    },
+    {
+      "ref": "refs/heads/codex/test-real-native-live-routing",
+      "commit": "191b63de177f94c114249a76267b79c7bcb4e685"
+    },
+    {
+      "ref": "refs/heads/codex/test-saved-search-panel-ui",
+      "commit": "418752c3deb05bf66c063e3aa5dd5c36efe2e02b"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-final-candidate",
+      "commit": "29d5bf78e98106e90ef7a801724a977960be61c3"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-preset-lifecycle",
+      "commit": "f15ec2dfcc645471720ffbd8c409ff7ce6d02569"
+    },
+    {
+      "ref": "refs/heads/codex/test-search-query-race",
+      "commit": "08d88e433d4a515d0da5db4a7b189929f41afd4b"
+    },
+    {
+      "ref": "refs/heads/dev",
+      "commit": "a521360565c5571aab997f670bd6136f5aead274"
+    }
+  ],
+  "parentOriginalWorktreeHeads": [
+    "024e94aab912bf932a9813c8e086c35c8e56126b",
+    "04807e9153ec8e91c8dba53cb988a70e3bbf085b",
+    "05a09c2c14826f582e6a53b75fa14194006d7ba1",
+    "1511d3c457c19221fc51c8d3a17a87b46b18f57b",
+    "15208d1083e2efe89c4c6435cc38664a1d685930",
+    "235f393f03938826dd294adff7efd3ddff3c70e3",
+    "27c96353e4596527e911ba416d93bf20f51f20da",
+    "2df4b9c7354c47cd004d51a1fe07bb4cc7ccac55",
+    "34a0362eb624c04d4a72af3ecf2b85664e821a72",
+    "363ea4dcf214e0b04237f2434df4bc6c7e493856",
+    "36f45051efee2c9484059887e3e94ce181c74569",
+    "3fbd2495280e2210363df20847e870b1356ff334",
+    "4fba01ef4c9d844cfbee9e127cf84caf3f50c838",
+    "57a1f1005159bb9d43b010dcf3ad2914e9a77a3d",
+    "604418015d602ea3ed21169023574ef30cc5949f",
+    "6990a4be4e5538980f129eed8ae3e612b239b4de",
+    "711026660514e5131ebf19b1f42d34e09e19a03a",
+    "769e42317e2233efb341fe140cd42309773f408d",
+    "77b45c59d4f28c3ee4310f768e516b2a12c33e2c",
+    "77e822d439e4f14d231e4120bc144bd3f9d82537",
+    "7a1e6f549244d77785e75301e15f6ac803992ddc",
+    "7d9b3422a1d7aaaa315323f339e78004aafecbae",
+    "85832b7d91bcceac75768cecc15f132555059db1",
+    "9079741f723beaa2d857b6fbed62c7a59358fc76",
+    "9836edc5ab1d2f89fef6d3b3a0658f82c02106a4",
+    "99083057307611033ef070152e4ebba31355d9a0",
+    "9ad40a618a62fc4e5f2b85c4e14bff2caaf71b8f",
+    "9c994df953b92383659d92e4a858baef13c7fbdf",
+    "a1da789f6d396a98b1ec546aba91832aa9c7edc9",
+    "a4dc775872f26d843f8606404707e65bb467cd42",
+    "a6a4b2bf904bea7fe4a75468df6cffe4373b297e",
+    "ada394e453ab548e57a039f50821228d64d758b7",
+    "b007d14d5e20ffcd5851e082fbaa525b455df38b",
+    "c0c15ee201fb3c85ad6de7ff763dedb9434b0840",
+    "cbe58ac9a1875c901699b988309f7b339bd3b180",
+    "d46bbbc2d51ab1b25569b5c00d73204ef012fa6a",
+    "d5b25df41c9af7327fca7f3fbd8ddbe82b0dd996",
+    "e5be279aca016117351ab475bf17acd3a6c7b596",
+    "e711169c61207920f7ce394f476a93bafdf0b5a3",
+    "ef25b80efa72167e173ee711516ff78caebb3f0f",
+    "f1cee19db9a15fb42a70fe913781a4c2e882f5c9",
+    "f6d145d20fc44f3673b577e930ea881055a71b93"
+  ],
+  "clientOriginalWorktreeHeads": [
+    "00a2b2ffc2285c3ea1d1f0743dd3ce4996f37d42",
+    "0752429881c7a14d6533bc773f94dfd936bb0eb8",
+    "08d88e433d4a515d0da5db4a7b189929f41afd4b",
+    "090824c7fc9c5db2a8b86f9b4a1200d48d90e563",
+    "0985ed37e615ddda12322b5cf96dff6ee41d06aa",
+    "09a438cffdac02718c1027dc1bdca0e2649ecebe",
+    "0d30e95e361f1c03ea169ed3bae9883c8e848e29",
+    "0d5b4d4bea156e3da5176be5793047e75dbd2f60",
+    "0f09949fd4d80142f79693e9bb24b3ade1f857f5",
+    "10f1a2748593f63e0389972ea129ecac91393b2a",
+    "174e623678d06b5a36f27a9ace36181daeaaa434",
+    "191b63de177f94c114249a76267b79c7bcb4e685",
+    "1eacd72acaca8342dbc3564a9da0d2a968c6a43b",
+    "23377150dc8fb36eaf665a83481e4cddf4cc46c6",
+    "24d23417f8d1f50b4c2541682dc700af5c95a26b",
+    "24e9daa7ed5b82258e10365c1576df7a3cc59a66",
+    "265d622449037c05d20faa3244f75a80f537983f",
+    "283232c1b1f001b9a04a2455a6bfdd499ed74c58",
+    "29d5bf78e98106e90ef7a801724a977960be61c3",
+    "2c13d912c75e4627b32d61f9c5e8c0084c887479",
+    "2dc5ca42b4765fc826ef1f02424daaad137f34d9",
+    "3189e3cf2ef16586f452eda827edf726448f5665",
+    "38f40e8b5cd7c776d0f95e095432f3f519850721",
+    "39e6466c224effd0f247655e2166ae727e245359",
+    "3de0d86a6da2f8c9e701aee179f7cddfca86e841",
+    "418752c3deb05bf66c063e3aa5dd5c36efe2e02b",
+    "42336987857182ef6d91a1f75f4d216f009b7967",
+    "441318241bc7686bb36340a39352cd07aca6d991",
+    "44dbafde3b4645df73de3581c010a682b9774887",
+    "458b5c6e94ccf6facbbd7d52efebac156010f457",
+    "45db8a038984b7fbddb900d0928489398a795522",
+    "472d8a7909d0dda4038fb98fb9800b9e841ae400",
+    "51ccb1bdc3b851d238eb31cfe421d88cc63f7e8c",
+    "526b4a0b66b98f69054b333cc05c460e696815ce",
+    "5408273e4abdfe72f4766f810292fb4474fdeedc",
+    "59cd8362262bdd28b718844e5678a3cac3547036",
+    "59e9102a4b7a5b598aecc6fd763323dab5907fe2",
+    "612e0c3a257b127429345f192e8cf192cfb512e9",
+    "62a6471bb187380d37decf2e5f6996890ba85f29",
+    "64d8f0950dc5fdacbcf027c4677b1b6ac74da069",
+    "683bc70f7889673d2960e7ac578bd0c03216f14d",
+    "6b3885bcff4b2c870220f1cb9661486b7ae76a89",
+    "6da5db1467b72e1f6ffa25623d9252c1a03b25f9",
+    "6f7a6206e0299cfff3bab0e7ae2ae478dea3057f",
+    "73d6f10b9ed520ea0d98fb4ae1a0e7a5f9c80d8f",
+    "73dda3df890057a754d7a0f6dfece379c48213a2",
+    "7562797a13c40e9d4cfd23e23a278cf5cf3daa37",
+    "776be40218fb8884001d0b94339d32d7964f06dd",
+    "795fd39345528b84b573ebe32e85a63663fa7273",
+    "7dfffd312ff617955c155ef71bf2d189ea7f634d",
+    "8958be6e22e44687583805e8ea361e09577c0d1f",
+    "89f1fba4935946c054fb16bbdcf276376510d38c",
+    "89fc8e5e36f422c7154080e3e7a731461bbadb12",
+    "8daa0be9b403d386216cd52d2d9bd4d197e43a9c",
+    "921d350d7937106a50f1d861e3ce9e5476e31626",
+    "92512008aec51479720e4af0808a94d2ed34f3dc",
+    "98109d61c36d0732f8848455f94c296bc0ca8481",
+    "a0a0b275de0398b1465ffa7bae17b780d7bdc384",
+    "a5c2df3e7b53d0b78490f3f246675f3c874412c1",
+    "aa90693d83865e13e28ff91d426c3ac70ca5619c",
+    "afa3364f07ba867b8e684c0a3330257e46afae8a",
+    "b26fa539e65a3218adc40409fe08034eb887deb2",
+    "b6f20b6499158ef8159bf98b5c1eceb5bb2caeb7",
+    "b835a743183d4fe9d35eb133ab72922768f097e5",
+    "bd30e0dcbd0bee5e96886781cf132acfe950873f",
+    "bda834feae5d3dc5fde748a0a84a173b65fda62f",
+    "beccb099a5b357f402b6832ee659268872f8ea47",
+    "c20e3009643ea287f546c2eb91979261dd419b3d",
+    "c6f7343d49a6ccc157097ba8748e0d15dfafd46e",
+    "cbd97f09d27b30e4565f63d15657d9cfa00e3246",
+    "cccc55cca066c1046b47789958ad7eb147ba0bc8",
+    "cfe4421e8c68d21580c58d9361b2e7938aba4b81",
+    "d31770b3e8e2b5b06b37ea3a63526828ab47f126",
+    "d5c03f2835d864f1210cdea9c7d83948611f7b43",
+    "d6c072d10c135a0df1e0caecb48c00fe3823baf3",
+    "db35eb6edcb524db6a220c459737ec0a1ce650d0",
+    "df7b5948dc8f8011a0c60521df699b83ad01642a",
+    "df816a5c5a82e65625faf2e2aafe2ad71a5a9daa",
+    "e45100a7fd42055e5b34b99ae01d55eaddc3111d",
+    "e531aabf43cc4790ce41d8468313d713ebf9ebf0",
+    "ead7be58569b824ad44ec10560fb23804336a093",
+    "ed0fb7d0a44e5b066e5189ae63f1020759e01f05",
+    "eddb263c8ad4238384a7912c17b18a392f431b86",
+    "f13f7e35f6a8472ba858d5516258abb0780e179d",
+    "f15ec2dfcc645471720ffbd8c409ff7ce6d02569",
+    "f1b53f6eb5a0998b7499c04eb860f4e1312604f7",
+    "f4b561ba651dda0eb71dba8598da6dca6823a32f",
+    "f875fbf226e2c1b84fff4292a305bb1118c19f2e",
+    "f8ce12d83959f20b3d12dff550bcea282dbcf4d4",
+    "fabfcdd30715183a9cfb9b8f7eb55ae5400594c2",
+    "face6d7289d2789672cf1e539be4389e3417e6a2",
+    "fedba7ae83d8f0519229c7ef994c732bade21954",
+    "fef16084781304a321dfa94cb35e69a382fdd097"
+  ],
+  "preservedDirtySources": [
+    {
+      "branch": "codex/consolidate-snapshot-media-ai-analysis-20261202",
+      "commit": "e116583bd1153cdc1b62e1ce1921951c6fab198f",
+      "untrackedSourceCount": 56
+    },
+    {
+      "branch": "codex/consolidate-snapshot-clip-query-cache-20261126-20261202",
+      "commit": "89a93399bf6428cbc2e3c05b42fa81a21ee15702",
+      "untrackedSourceCount": 12
+    },
+    {
+      "branch": "codex/consolidate-snapshot-discovery-rating-20261128-20261202",
+      "commit": "050c9d518914c61ca2e52c783a9945d35834d46b",
+      "untrackedSourceCount": 2
+    },
+    {
+      "branch": "codex/consolidate-snapshot-gallery-context-menu-20261128-20261202",
+      "commit": "2323fa4ff01d46fda5da00429e8e25b9628b7a91",
+      "untrackedSourceCount": 4
+    },
+    {
+      "branch": "codex/consolidate-snapshot-immich-external-content-match-build-20261202",
+      "commit": "6c5c571934ddb6fe113be18f8448d7878be6d6e9",
+      "untrackedSourceCount": 0
+    },
+    {
+      "branch": "codex/consolidate-snapshot-insta360-sdk-20261201-20261202",
+      "commit": "392f5b68409987d74950adf1dff62de20feb11fe",
+      "untrackedSourceCount": 0
+    },
+    {
+      "branch": "codex/consolidate-snapshot-playback-hardware-20261201-20261202",
+      "commit": "bcd2f91ec20e003cf3bd4a04136b06584a42fff0",
+      "untrackedSourceCount": 3
+    },
+    {
+      "branch": "codex/consolidate-snapshot-reminder-rating-20261130-20261202",
+      "commit": "7fb96d1cb1f5e56b2a6a8eb88fddd3179c623b08",
+      "untrackedSourceCount": 1
+    },
+    {
+      "branch": "codex/consolidate-snapshot-shared-upload-cow-20261130-20261202",
+      "commit": "313a43ad02f093409932acaeb97471123f63d907",
+      "untrackedSourceCount": 0
+    }
+  ],
+  "retainedPausedFeatures": [
+    "Photo Copilot client/UI drafts",
+    "saved AI results client/UI drafts"
+  ],
+  "historyArchiveDoesNotActivateFeatures": true,
+  "privateEvidenceAndDependenciesExcluded": true,
+  "deploymentChangedByConsolidation": false
+}

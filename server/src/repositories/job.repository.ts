@@ -2,6 +2,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { JobType, JobsOptions, Queue, Worker } from 'bullmq';
+import type { ChainableCommander } from 'ioredis';
 import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
 import { DISABLED_JOB_QUEUES } from 'src/constants.js';
@@ -21,6 +22,7 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { QueuePauseRepository, type PipelinePause } from 'src/repositories/queue-pause.repository.js';
 import { ForkAssetTask, type ForkAssetTaskName } from 'src/schema/tables/fork-asset-task-status.table.js';
 import type { JobCounts, JobItem, JobOf } from 'src/types.js';
 import { ImmichStartupError, getKeyByValue, getMethodNames } from 'src/utils/misc.js';
@@ -35,8 +37,18 @@ type JobMapItem = {
 const WORKER_WATCH_INTERVAL_MS = 30_000;
 const VIDEO_METADATA_LOAD_CHECK_INTERVAL_MS = 5000;
 
+/** @param item 原生任务。 @returns 需要持久化的资产阶段；非资产任务为空。 */
 const getAssetTaskName = (item: JobItem): ForkAssetTaskName | undefined => {
   switch (item.name) {
+    case JobName.SmartSearch: {
+      return ForkAssetTask.SmartSearch;
+    }
+    case JobName.Ocr: {
+      return ForkAssetTask.Ocr;
+    }
+    case JobName.AssetDetectDuplicates: {
+      return ForkAssetTask.DuplicateDetection;
+    }
     case JobName.AssetGenerateThumbnails: {
       return ForkAssetTask.ThumbnailGeneration;
     }
@@ -157,6 +169,7 @@ export class JobRepository {
     }
   }
 
+  /** 启动允许的原生工作进程，把真实尝试次数交给任务账本；禁用队列继续暂停。 */
   startWorkers() {
     const { bull } = this.configRepository.getEnv();
     for (const queueName of Object.values(QueueName)) {
@@ -169,7 +182,12 @@ export class JobRepository {
       this.logger.debug(`Starting worker for queue: ${queueName}`);
       this.workers[queueName] = new Worker(
         queueName,
-        (job) => this.eventRepository.emit('JobRun', queueName, job as JobItem),
+        // 将 BullMQ 的执行次数传入账本，区分等待重试与最终失败。
+        (job) =>
+          this.eventRepository.emit('JobRun', queueName, job as JobItem, {
+            attempt: job.attemptsMade + 1,
+            maxAttempts: job.opts.attempts ?? 1,
+          }),
         { ...bull.config, concurrency: 1, name: ImmichWorker.Microservices },
       );
     }
@@ -183,11 +201,15 @@ export class JobRepository {
     void this.updateVideoMetadataWorker();
   }
 
+  /** API 进程观察工作进程及持久化暂停期限；两类观察都不创建资产任务。 */
   watchWorkers() {
+    this.moduleRef.get(QueuePauseRepository, { strict: false }).start();
     this.workerWatcher ??= setInterval(() => void this.checkWorkers(), WORKER_WATCH_INTERVAL_MS);
   }
 
+  /** 停止本进程观察器，保留队列和暂停期限，供下一次启动恢复。 */
   teardown() {
+    this.moduleRef.get(QueuePauseRepository, { strict: false }).stop();
     if (this.videoMetadataWatcher) {
       clearInterval(this.videoMetadataWatcher);
       this.videoMetadataWatcher = undefined;
@@ -379,12 +401,14 @@ export class JobRepository {
     return this.getQueue(name).isPaused();
   }
 
-  pause(name: QueueName) {
-    return this.getQueue(name).pause();
+  /** @param name 队列名称。 @param mode 内部调用默认永久维护，管理页普通暂停传临时模式。 @returns 持久化后暂停。 */
+  pause(name: QueueName, mode: PipelinePause['mode'] = 'persistent') {
+    return this.moduleRef.get(QueuePauseRepository, { strict: false }).pause(name, mode);
   }
 
+  /** @param name 队列名称。 @returns 恢复原生队列并删除旧暂停期限。 */
   resume(name: QueueName) {
-    return this.getQueue(name).resume();
+    return this.moduleRef.get(QueuePauseRepository, { strict: false }).resume(name);
   }
 
   empty(name: QueueName) {
@@ -407,10 +431,61 @@ export class JobRepository {
     ) as unknown as Promise<JobCounts>;
   }
 
+  /**
+  读取外部库扫描已发现的文件。积压的复查任务可能携带大量资产 ID，因此先读取任务名，再读取导入任务的路径。
+  @returns 按图库和原路径去重的待导入文件。包含执行中、等待、延迟和旧版暂停列表中的任务。
+  */
+  async getPendingLibraryImportPaths() {
+    const queue = this.getQueue(QueueName.Library);
+    const ids = await queue.getRanges(['active', 'waiting', 'delayed', 'prioritized', 'paused' as JobType], 0, -1);
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const client = await queue.getBackend().client;
+    const pathsByLibrary = new Map<string, Set<string>>();
+    // 用有界的流水线读取任务名，避免把复查批次的完整任务数据传回 API 进程。
+    const pageSize = 500;
+    for (let offset = 0; offset < ids.length; offset += pageSize) {
+      const page = ids.slice(offset, offset + pageSize);
+      // BullMQ 6 的 Redis 适配器会转发 HGET，但其事务类型仅声明了内部使用的命令。
+      const pipeline = client.pipeline() as ReturnType<typeof client.pipeline> & Pick<ChainableCommander, 'hget'>;
+      for (const id of page) {
+        pipeline.hget(queue.toKey(id), 'name');
+      }
+      const names = await pipeline.exec();
+      const importIds: string[] = [];
+      for (const [index, [error, name]] of (names ?? []).entries()) {
+        if (error) {
+          throw error;
+        }
+        if (name === JobName.LibrarySyncFiles) {
+          importIds.push(page[index]);
+        }
+      }
+
+      const jobs = await Promise.all(importIds.map((id) => queue.getJob(id)));
+      for (const job of jobs) {
+        // 读取任务期间可能有工作进程完成并删除它。已入库文件会由数据库统计。
+        if (job?.name !== JobName.LibrarySyncFiles) {
+          continue;
+        }
+        const { libraryId, paths } = job.data as JobOf<JobName.LibrarySyncFiles>;
+        const knownPaths = pathsByLibrary.get(libraryId) ?? new Set<string>();
+        for (const path of paths) {
+          knownPaths.add(path);
+        }
+        pathsByLibrary.set(libraryId, knownPaths);
+      }
+    }
+    return [...pathsByLibrary].flatMap(([libraryId, paths]) => [...paths].map((path) => ({ libraryId, path })));
+  }
+
   private getQueueName(name: JobName) {
     return (this.handlers[name] as JobMapItem).queueName;
   }
 
+  /** @param items 本批任务，先记录资产阶段再入队。 @returns 入队完成；失败保留账本并抛错，不吞掉批次错误。 */
   async queueAll(items: JobItem[]): Promise<void> {
     items = items.filter((item) => !DISABLED_JOB_QUEUES.has(this.getQueueName(item.name)));
     if (items.length === 0) {
@@ -478,7 +553,7 @@ export class JobRepository {
 
       if (job.options?.jobId || job.options?.deduplication) {
         // need to use add() instead of addBulk() for jobId/deduplication to take effect
-        promises.push(this.getQueue(queueName).add(item.name, item.data, job.options));
+        promises.push(this.addWithRecovery(queueName, item, job.options));
       } else {
         itemsByQueue[queueName] ||= [];
         itemsByQueue[queueName].push(job);
@@ -487,7 +562,8 @@ export class JobRepository {
 
     for (const [queueName, jobs] of Object.entries(itemsByQueue)) {
       const queue = this.getQueue(queueName as QueueName);
-      promises.push(queue.addBulk(jobs));
+      // addBulk 使用 opts；options 会静默丢失重试、退避及优先级配置。
+      promises.push(queue.addBulk(jobs.map(({ name, data, options }) => ({ name, data, opts: options }))));
     }
 
     try {
@@ -512,6 +588,40 @@ export class JobRepository {
 
   async queue(item: JobItem): Promise<void> {
     return this.queueAll([item]);
+  }
+
+  /**
+   * 保留资产任务的稳定去重键，同时允许新的上游触发恢复旧的失败任务。
+   * @param queueName 原生队列名称。
+   * @param item 本次资产任务，数据覆盖只发生在已失败任务上。
+   * @param options 原生去重、优先级和重试选项；其他任务保持既有 add 语义。
+   * @returns 新任务入队或失败任务通过原生 retry 恢复后结束；真正的队列错误继续抛出。
+   */
+  private async addWithRecovery(queueName: QueueName, item: JobItem, options: JobsOptions | undefined): Promise<void> {
+    const queue = this.getQueue(queueName);
+    if (options?.jobId && [JobName.AssetExtractMetadata, JobName.AssetStackRawPair].includes(item.name)) {
+      const existing = await queue.getJob(options.jobId);
+      if (existing && (await existing.getState()) === 'failed') {
+        // add 遇到保留的相同 jobId 会静默去重，必须显式恢复，避免账本 queued 而没有任务可执行。
+        try {
+          await existing.updateData(item.data ?? {});
+          await existing.retry('failed');
+        } catch (error) {
+          const state = await existing.getState();
+          // 另一生产者可能已经完成恢复；原生状态才是判据，不重复创建活跃任务。
+          if (['waiting', 'active', 'delayed', 'prioritized', 'waiting-children', 'completed'].includes(state)) {
+            return;
+          }
+          if (state !== 'unknown') {
+            throw error;
+          }
+          // 已被另一执行者完成并删除时，本次显式触发仍可创建一个受同一键保护的新任务。
+          await queue.add(item.name, item.data, options);
+        }
+        return;
+      }
+    }
+    await queue.add(item.name, item.data, options);
   }
 
   async waitForQueueCompletion(...queues: QueueName[]): Promise<void> {
@@ -543,8 +653,18 @@ export class JobRepository {
     });
   }
 
+  /** @param item 本次任务及去重数据。 @returns 原生配置；图库入库及推理使用三次有界重试。 */
   private getJobOptions(item: JobItem): JobsOptions | null {
     switch (item.name) {
+      case JobName.LibrarySyncFiles:
+      case JobName.SmartSearch:
+      case JobName.AssetDetectFaces:
+      case JobName.Ocr:
+      case JobName.AssetDetectDuplicates:
+      case JobName.FacialRecognition: {
+        // 单张任务最多执行三次；短暂不可用可恢复，永久错误最终进入失败集合。
+        return { attempts: 3, backoff: { type: 'exponential', delay: 5000 } };
+      }
       case JobName.NotifyAlbumUpdate: {
         return {
           jobId: `${item.data.id}/${item.data.recipientId}`,

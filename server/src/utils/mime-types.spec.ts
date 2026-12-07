@@ -106,6 +106,13 @@ describe('mimeTypes', () => {
   }
 
   describe('toExtension', () => {
+    /** 标准 SVG 类型用于响应；历史别名仍可用于既有上传及资产识别。 */
+    it('recognizes standard and legacy SVG MIME types', () => {
+      expect(mimeTypes.lookup('pelican.SVG')).toBe('image/svg+xml');
+      expect(mimeTypes.toExtension('image/svg+xml')).toBe('.svg');
+      expect(mimeTypes.toExtension('image/svg')).toBe('.svg');
+    });
+
     it('should get an extension for a png file', () => {
       expect(mimeTypes.toExtension('image/png')).toEqual('.png');
     });

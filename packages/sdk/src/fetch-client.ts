@@ -873,6 +873,22 @@ export type ContributorCountResponseDto = {
     /** User ID */
     userId: string;
 };
+export type TagResponseDto = {
+    /** Tag color (hex) */
+    color?: string;
+    /** Creation date */
+    createdAt: string;
+    /** Tag ID */
+    id: string;
+    /** Tag name */
+    name: string;
+    /** Parent tag ID */
+    parentId?: string;
+    /** Last update date */
+    updatedAt: string;
+    /** Tag value (full path) */
+    value: string;
+};
 export type AlbumResponseDto = {
     /** Album name */
     albumName: string;
@@ -904,6 +920,8 @@ export type AlbumResponseDto = {
     shared: boolean;
     /** UTC representation of (local) start date (earliest asset) */
     startDate?: string;
+    /** Tags associated with the album */
+    tags?: TagResponseDto[];
     /** Last update date */
     updatedAt: string;
 };
@@ -953,6 +971,8 @@ export type UpdateAlbumDto = {
     /** Enable activity feed */
     isActivityEnabled?: boolean;
     order?: AssetOrder;
+    /** Tag IDs associated with the album */
+    tagIds?: string[];
 };
 export type BulkIdsDto = {
     /** IDs to process */
@@ -1290,22 +1310,6 @@ export type AssetStackResponseDto = {
     id: string;
     /** Primary asset ID */
     primaryAssetId: string;
-};
-export type TagResponseDto = {
-    /** Tag color (hex) */
-    color?: string;
-    /** Creation date */
-    createdAt: string;
-    /** Tag ID */
-    id: string;
-    /** Tag name */
-    name: string;
-    /** Parent tag ID */
-    parentId?: string;
-    /** Last update date */
-    updatedAt: string;
-    /** Tag value (full path) */
-    value: string;
 };
 export type AssetTaskStatusResponseDto = {
     attempts: number;
@@ -2327,6 +2331,11 @@ export type PublicConfigDto = {
     server: PublicConfigServerDto;
 };
 export type QueueResponseDto = {
+    /** External library content hash index progress */
+    externalContentHashProgress?: {
+        indexed: number;
+        total: number;
+    };
     /** Whether the queue is paused */
     isPaused: boolean;
     /** PostgreSQL-backed global metadata and asset pipeline progress */
@@ -2336,8 +2345,14 @@ export type QueueResponseDto = {
         notStarted: number;
         pipeline: {
             [key: string]: {
+                blocked?: number;
                 completed: number;
+                failed?: number;
+                notStarted?: number;
+                queued?: number;
+                running?: number;
                 total: number;
+                unit?: Unit;
             };
         };
         queued: number;
@@ -2388,20 +2403,6 @@ export type StringFilter = {
     ne?: string;
     notIn?: string[];
 };
-export type StringFilterNullable = {
-    eq?: string | null;
-    "in"?: string[];
-    ne?: string | null;
-    notIn?: string[];
-};
-export type DateFilter = {
-    eq?: string;
-    gt?: string;
-    gte?: string;
-    lt?: string;
-    lte?: string;
-    ne?: string;
-};
 export type StringPatternFilter = {
     endsWith?: string;
     eq?: string | null;
@@ -2411,6 +2412,14 @@ export type StringPatternFilter = {
     notIn?: string[];
     notLike?: string;
     startsWith?: string;
+};
+export type DateFilter = {
+    eq?: string;
+    gt?: string;
+    gte?: string;
+    lt?: string;
+    lte?: string;
+    ne?: string;
 };
 export type NumberFilter = {
     eq?: number;
@@ -2429,12 +2438,21 @@ export type IdFilter = {
     eq?: string;
     ne?: string;
 };
+export type StringFilterNullable = {
+    eq?: string | null;
+    "in"?: string[];
+    ne?: string | null;
+    notIn?: string[];
+};
 export type IdFilterNullable = {
     eq?: string | null;
     ne?: string | null;
 };
 export type StringSimilarityFilter = {
     matches: string;
+};
+export type MediaOrientationFilter = {
+    eq: SearchOrientation;
 };
 export type NumberFilterNullable = {
     eq?: number | null;
@@ -2472,12 +2490,15 @@ export type EnumFilterAssetVisibility = {
 export type SearchFilterBranch = {
     albumIds?: IdsFilter;
     checksum?: StringFilter;
-    city?: StringFilterNullable;
-    country?: StringFilterNullable;
+    city?: StringPatternFilter;
+    country?: StringPatternFilter;
     createdAt?: DateFilter;
     description?: StringPatternFilter;
     encodedVideoPath?: StringFilter;
+    exposureTime?: NumberFilter;
+    fNumber?: NumberFilter;
     fileSizeInBytes?: NumberFilter;
+    focalLength?: NumberFilter;
     hasAlbums?: BoolFilter;
     hasPeople?: BoolFilter;
     hasTags?: BoolFilter;
@@ -2493,17 +2514,19 @@ export type SearchFilterBranch = {
     isScreenshot?: BoolFilter;
     isSteamScreenshot?: BoolFilter;
     isSwitchScreenshot?: BoolFilter;
+    iso?: NumberFilter;
     lensModel?: StringFilterNullable;
     libraryId?: IdFilterNullable;
     make?: StringFilterNullable;
     model?: StringFilterNullable;
     ocr?: StringSimilarityFilter;
+    orientation?: MediaOrientationFilter;
     originalFileName?: StringPatternFilter;
     originalPath?: StringPatternFilter;
     personIds?: IdsFilter;
     rating?: NumberFilterNullable;
     resolution?: MediaResolutionFilter;
-    state?: StringFilterNullable;
+    state?: StringPatternFilter;
     tagIds?: IdsFilter;
     takenAt?: DateFilter;
     trashedAt?: DateFilterNullable;
@@ -2514,12 +2537,15 @@ export type SearchFilterBranch = {
 export type SearchFilter = {
     albumIds?: IdsFilter;
     checksum?: StringFilter;
-    city?: StringFilterNullable;
-    country?: StringFilterNullable;
+    city?: StringPatternFilter;
+    country?: StringPatternFilter;
     createdAt?: DateFilter;
     description?: StringPatternFilter;
     encodedVideoPath?: StringFilter;
+    exposureTime?: NumberFilter;
+    fNumber?: NumberFilter;
     fileSizeInBytes?: NumberFilter;
+    focalLength?: NumberFilter;
     hasAlbums?: BoolFilter;
     hasPeople?: BoolFilter;
     hasTags?: BoolFilter;
@@ -2535,18 +2561,20 @@ export type SearchFilter = {
     isScreenshot?: BoolFilter;
     isSteamScreenshot?: BoolFilter;
     isSwitchScreenshot?: BoolFilter;
+    iso?: NumberFilter;
     lensModel?: StringFilterNullable;
     libraryId?: IdFilterNullable;
     make?: StringFilterNullable;
     model?: StringFilterNullable;
     ocr?: StringSimilarityFilter;
     or?: SearchFilterBranch[];
+    orientation?: MediaOrientationFilter;
     originalFileName?: StringPatternFilter;
     originalPath?: StringPatternFilter;
     personIds?: IdsFilter;
     rating?: NumberFilterNullable;
     resolution?: MediaResolutionFilter;
-    state?: StringFilterNullable;
+    state?: StringPatternFilter;
     tagIds?: IdsFilter;
     takenAt?: DateFilter;
     trashedAt?: DateFilterNullable;
@@ -8858,6 +8886,10 @@ export enum WorkflowTrigger {
     AssetOcrExtraction = "AssetOcrExtraction",
     AssetTagged = "AssetTagged"
 }
+export enum Unit {
+    Assets = "assets",
+    Faces = "faces"
+}
 export enum QueueJobStatus {
     Active = "active",
     Failed = "failed",
@@ -8941,6 +8973,10 @@ export enum MediaResolution {
     $1080P = "1080p",
     $2K = "2k",
     $4K = "4k"
+}
+export enum SearchOrientation {
+    Landscape = "landscape",
+    Portrait = "portrait"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",

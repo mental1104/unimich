@@ -9,6 +9,7 @@ import { join, parse } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
 import {
   AssetFileType,
   AssetType,
@@ -22,6 +23,7 @@ import {
   QueueName,
   SourceType,
 } from 'src/enum.js';
+import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { ReverseGeocodeResult } from 'src/repositories/map.repository.js';
 import { ImmichTags } from 'src/repositories/metadata.repository.js';
@@ -33,7 +35,9 @@ import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { mergeTimeZone } from 'src/utils/date.js';
+import { materializeIphoneBackupImage } from 'src/utils/iphone-backup-image.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
+import { getGameScreenshotCaptureDate } from 'src/utils/game-screenshot-date.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
@@ -135,6 +139,9 @@ type Dates = {
   localDateTime: Date;
 };
 
+/** 元数据任务的完整逻辑资产；原片临时路径只在当前任务内替换，不写入数据库。 */
+type MetadataAsset = NonNullable<Awaited<ReturnType<AssetJobRepository['getForMetadataExtraction']>>>;
+
 @Injectable()
 export class MetadataService extends BaseService {
   @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })
@@ -231,7 +238,7 @@ export class MetadataService extends BaseService {
 
   @OnJob({ name: JobName.AssetExtractMetadata, queue: QueueName.MetadataExtraction })
   async handleMetadataExtraction(data: JobOf<JobName.AssetExtractMetadata>) {
-    const [{ metadata, reverseGeocoding }, asset] = await Promise.all([
+    const [config, asset] = await Promise.all([
       this.getConfig({ withCache: true }),
       this.assetJobRepository.getForMetadataExtraction(data.id),
     ]);
@@ -240,6 +247,29 @@ export class MetadataService extends BaseService {
       return;
     }
 
+    if (!asset.backupChecksum) return this.extractMetadataForAsset(asset, config, data);
+    const original = await this.assetRepository.getForOriginal(asset.id, false);
+    if (!original.backupMetadata) throw new Error('Missing backup metadata recovery');
+    const restored = await materializeIphoneBackupImage(original.originalPath, original.backupMetadata);
+    try {
+      return await this.extractMetadataForAsset({ ...asset, originalPath: restored.path }, config, data);
+    } finally {
+      await restored.cleanup();
+    }
+  }
+
+  /**
+   * 从当前任务固定的原片读取 EXIF、尺寸及 motion 数据，引用版本使用恢复出的手机完整文件。
+   * @param asset 当前任务资产；替换后的原片路径只指向任务专属临时文件。
+   * @param config 当前元数据及逆地理配置。
+   * @param data 原始队列参数，维持任务分类和完成事件语义。
+   * @returns 既有任务结果；读取或恢复失败直接失败，不回退到后来变化的 NAS 图像。
+   */
+  private async extractMetadataForAsset(
+    asset: MetadataAsset,
+    { metadata, reverseGeocoding }: Pick<SystemConfig, 'metadata' | 'reverseGeocoding'>,
+    data: JobOf<JobName.AssetExtractMetadata>,
+  ) {
     // 暂停 INSV 提取，避免对大文件执行全片扫描；强制重扫同样跳过。
     if (asset.originalPath.toLowerCase().endsWith('.insv')) {
       await this.assetJobRepository.skipAssetTask(asset.id, ForkAssetTask.MetadataExtraction);
@@ -259,10 +289,35 @@ export class MetadataService extends BaseService {
       this.getExifTags(asset),
       this.storageRepository.stat(asset.originalPath),
     ]);
+    // 恢复临时文件的创建时间不属于手机原片，不能污染缺少 EXIF 时的日期回退或修改时间。
+    if (asset.backupChecksum) {
+      Object.assign(stats, {
+        mtime: asset.fileModifiedAt,
+        mtimeMs: asset.fileModifiedAt.valueOf(),
+        birthtimeMs: asset.fileCreatedAt.valueOf(),
+      });
+    }
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
 
-    const dates = this.getDates(asset, exifTags, stats);
+    let dates = this.getDates(asset, exifTags, stats);
+    // 人工日期锁与文件名无关：IMG编号、拍屏及相机照片都必须沿用已保存的日期和时区。
+    const locked = await this.assetJobRepository.getLockedPropertiesForMetadataExtraction(asset.id);
+    if (locked?.includes('dateTimeOriginal')) {
+      const saved = await this.assetRepository.getById(asset.id, { exifInfo: true });
+      if (saved?.exifInfo?.dateTimeOriginal) {
+        // 同时保护时间线字段，避免只保留EXIF日期却按文件修改时间重新分桶。
+        const dateTimeOriginal = DateTime.fromISO(saved.exifInfo.dateTimeOriginal, {
+          zone: saved.exifInfo.timeZone ?? 'UTC',
+        });
+        if (dateTimeOriginal.isValid)
+          dates = {
+            dateTimeOriginal: dateTimeOriginal.toJSDate(),
+            localDateTime: dateTimeOriginal.setZone('UTC', { keepLocalTime: true }).toJSDate(),
+            timeZone: saved.exifInfo.timeZone,
+          };
+      }
+    }
 
     const { width, height } = this.getImageDimensions(exifTags);
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
@@ -326,7 +381,8 @@ export class MetadataService extends BaseService {
       // comments
       description: String(exifTags.ImageDescription || exifTags.Description || '').trim(),
       profileDescription: exifTags.ProfileDescription || null,
-      rating: exifTags.Rating === 0 ? null : validateRange(exifTags.Rating, 1, 5),
+      // 官方-1表示拒绝，不是未评分；其余值保留原1–5范围，避免小数经舍入变成非法0。
+      rating: exifTags.Rating === -1 ? -1 : validateRange(exifTags.Rating, 1, 5),
 
       // grouping
       livePhotoCID: (exifTags.ContentIdentifier || exifTags.MediaGroupUUID) ?? null,
@@ -501,6 +557,7 @@ export class MetadataService extends BaseService {
   }
 
   @OnJob({ name: JobName.SidecarWrite, queue: QueueName.Sidecar })
+  /** @param job 旁车写入任务及目标ID。@returns 无法保存旁车时跳过文件同步并保留编辑锁，成功落盘后才解除锁。 */
   async handleSidecarWrite(job: JobOf<JobName.SidecarWrite>): Promise<JobStatus> {
     const { id } = job;
     const asset = await this.assetJobRepository.getForSidecarWriteJob(id);
@@ -543,13 +600,32 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await this.metadataRepository.writeTags(sidecarPath, exif);
+    // 只读图库写入失败时数据库仍是用户编辑的权威值，不能解锁后被旧原片覆盖。
+    if (!(await this.metadataRepository.writeTags(sidecarPath, exif))) {
+      return JobStatus.Skipped;
+    }
 
     if (asset.files.length === 0) {
       await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: sidecarPath });
     }
 
-    await this.assetRepository.unlockProperties(asset.id, lockedProperties);
+    let propertiesToUnlock = lockedProperties;
+    if (lockedProperties.includes('dateTimeOriginal')) {
+      const source = await this.assetRepository.getById(asset.id);
+      if (
+        source &&
+        getGameScreenshotCaptureDate(source.originalFileName || source.originalPath, {
+          make: asset.exifInfo.make ?? undefined,
+          model: asset.exifInfo.model ?? undefined,
+        })
+      ) {
+        // 截图日期是用户固化值；并行提取可能仍持有边车写入前的文件列表，不能在这里提前解锁。
+        propertiesToUnlock = lockedProperties.filter(
+          (property) => !['dateTimeOriginal', 'timeZone'].includes(property),
+        );
+      }
+    }
+    await this.assetRepository.unlockProperties(asset.id, propertiesToUnlock);
 
     return JobStatus.Success;
   }
@@ -1033,11 +1109,27 @@ export class MetadataService extends BaseService {
   }
 
   private getDates(
-    asset: { id: string; originalPath: string; fileCreatedAt: Date },
+    asset: { id: string; originalPath: string; originalFileName?: string; fileCreatedAt: Date },
     exifTags: ImmichTags,
     stats: Stats,
   ) {
-    const result = firstDateTime(exifTags);
+    let result = firstDateTime(exifTags);
+    // 截图命名时间优先于通用创建时间，但不能覆盖原片或旁车里明确的拍摄时间。
+    const capture = getGameScreenshotCaptureDate(asset.originalFileName || asset.originalPath, {
+      make: exifTags.Make,
+      model: exifTags.Model,
+    });
+    if (capture) {
+      const authoritative = firstDateTime({
+        SubSecDateTimeOriginal: exifTags.SubSecDateTimeOriginal,
+        DateTimeOriginal: exifTags.DateTimeOriginal,
+        GPSDateTime: exifTags.GPSDateTime,
+        DateTimeUTC: exifTags.DateTimeUTC,
+      });
+      const dateTime = ExifDateTime.fromEXIF(capture.exifDateTime, exifTags.zone);
+      if (authoritative) result = authoritative;
+      else if (dateTime) result = { tag: 'DateTimeOriginal', dateTime };
+    }
     const tag = result?.tag;
     const dateTime = result?.dateTime;
     if (dateTime) {

@@ -1,0 +1,2083 @@
+{
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "sourceSha256": "9ed8e1aa51a76ca25c37615a15faac84b37cd054351facc49492cbfb65dc752e",
+  "cases": [
+    {
+      "label": "legacy-codex",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "nullable-upload",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "upload",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "parent": null,
+        "edited": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "review": {
+          "verdict": "Keep",
+          "improvements": [],
+          "regressions": [],
+          "nextStep": "None"
+        }
+      }
+    },
+    {
+      "label": "upload-parent",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "upload",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "parent": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "edited": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "review": {
+          "verdict": "Keep",
+          "improvements": [],
+          "regressions": [],
+          "nextStep": "None"
+        }
+      }
+    },
+    {
+      "label": "codex-regions",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": [
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "empty-regions",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[]}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": []
+          }
+        }
+      }
+    },
+    {
+      "label": "nonpercentage-histogram",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":-10,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":-10,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "upload",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": -10,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "parent": null,
+        "edited": {
+          "darkPercent": -10,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "review": {
+          "verdict": "Keep",
+          "improvements": [],
+          "regressions": [],
+          "nextStep": "None"
+        }
+      }
+    },
+    {
+      "label": "histogram-above100",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":110,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":110,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "upload",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 110,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "parent": null,
+        "edited": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 110,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "review": {
+          "verdict": "Keep",
+          "improvements": [],
+          "regressions": [],
+          "nextStep": "None"
+        }
+      }
+    },
+    {
+      "label": "regions-no-cross-field-rule",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":97,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": [
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 97,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "strip-unknown-deep",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0,\"extra\":1970},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\",\"extra\":true}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\",\"extra\":true}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\",\"extra\":true}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"extra\":true,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0,\"extra\":true}]},\"extra\":true},\"extra\":\"discard\"}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": [
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "strip-upload-unknown",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0,\"extra\":true},\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\",\"extra\":\"discard\"}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "upload",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "parent": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "edited": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "review": {
+          "verdict": "Keep",
+          "improvements": [],
+          "regressions": [],
+          "nextStep": "None"
+        }
+      }
+    },
+    {
+      "label": "missing-kind",
+      "input": "{\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-kind",
+      "input": "{\"kind\":null,\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-source",
+      "input": "{\"kind\":\"codex\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-source",
+      "input": "{\"kind\":\"codex\",\"source\":null,\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-original",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-original",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":null,\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":null}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.verdict",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.verdict",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":null,\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.score",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.score",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":null,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.diagnosis",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.diagnosis",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":null,\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.style",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.style",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":null,\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.mask",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.mask",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":null,\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.curve",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.curve",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":null,\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.recoverable",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.recoverable",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":null,\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.limits",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.limits",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":null,\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.lightroom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.lightroom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":null,\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.snapseed",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.snapseed",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":null,\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.photomator",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.photomator",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":null,\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}]}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":null}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.crop",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.crop",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":null,\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.crop.left",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.crop.left",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":null,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.crop.top",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.crop.top",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":null,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.crop.right",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.crop.right",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":null,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.crop.bottom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.crop.bottom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":null},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.exposure",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.exposure",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":null,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.warmth",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.warmth",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":null,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.contrast",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.contrast",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":null,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-plan.render.saturation",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-plan.render.saturation",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":null}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-original.darkPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-original.darkPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":null,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-original.middlePercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-original.middlePercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":null,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-original.brightPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-original.brightPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":null,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-original.blackClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-original.blackClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":null,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "missing-original.whiteClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-original.whiteClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":null},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-parent",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-edited",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-null-edited",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":null,\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-review",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-null-review",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":null}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-review.verdict",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-null-review.verdict",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":null,\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-review.improvements",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-null-review.improvements",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":null,\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-review.regressions",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-null-review.regressions",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":null,\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-missing-review.nextStep",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[]}}",
+      "accepted": false
+    },
+    {
+      "label": "upload-null-review.nextStep",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":null}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.score--1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":-1,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.score-10",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":10,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 10,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.score-11",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":11,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.score-0.5",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0.5,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.score-\"1\"",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":\"1\",\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.crop.left--1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":-1,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.crop.left-30",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":30,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 30,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.crop.left-31",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":31,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.exposure--1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":-1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": -1,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.exposure-1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 1,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.exposure--1.1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":-1.1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.exposure-1.1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":1.1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.warmth--0.15",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":-0.15,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": -0.15,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.warmth-0.15",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0.15,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0.15,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.warmth-0.16",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0.16,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.contrast--0.3",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":-0.3,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": -0.3,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.contrast-0.3",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0.3,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0.3,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.contrast-0.31",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0.31,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.saturation-0.6",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":0.6}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 0.6
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.saturation-1.4",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1.4}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1.4
+          }
+        }
+      }
+    },
+    {
+      "label": "plan.render.saturation-0.59",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":0.59}}}",
+      "accepted": false
+    },
+    {
+      "label": "plan.render.saturation-1.41",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1.41}}}",
+      "accepted": false
+    },
+    {
+      "label": "workflow-105",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "workflow-106",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            },
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "workflow-107",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "workflow-108",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[null],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "workflow-109",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":null,\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-110",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":null}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-111",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[null]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-112",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": [
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              },
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              },
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              },
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "Synthetic 1970",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "regions-113",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-114",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-115",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": [
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "regions-116",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-117",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1,
+            "regions": [
+              {
+                "kind": "mask",
+                "shape": "ellipse",
+                "target": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "height": 100,
+                "exposure": 0
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "regions-118",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-119",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"other\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-120",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"circle\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-121",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":98,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-122",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":-1,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-123",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":2,\"height\":100,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-124",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":101,\"exposure\":0}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "regions-125",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":1.1}]}}}",
+      "accepted": false
+    },
+    {
+      "label": "review-list-126",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[\"ok\",\"ok\",\"ok\",\"ok\",\"ok\",\"ok\"],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": true,
+      "normalized": {
+        "kind": "upload",
+        "source": "synthetic1970",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "parent": null,
+        "edited": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "review": {
+          "verdict": "Keep",
+          "improvements": [
+            "ok",
+            "ok",
+            "ok",
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "regressions": [],
+          "nextStep": "None"
+        }
+      }
+    },
+    {
+      "label": "review-list-127",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[\"bad\",\"bad\",\"bad\",\"bad\",\"bad\",\"bad\",\"bad\"],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "review-list-128",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[null],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "review-list-129",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[false],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "accepted": false
+    },
+    {
+      "label": "case-sensitive-kind",
+      "input": "{\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}},\"Kind\":\"codex\"}",
+      "accepted": false
+    },
+    {
+      "label": "case-sensitive-histogram",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0,\"DarkPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "case-extra-cannot-override",
+      "input": "{\"kind\":\"codex\",\"source\":\"kept\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}},\"Source\":\"discard\"}",
+      "accepted": true,
+      "normalized": {
+        "kind": "codex",
+        "source": "kept",
+        "original": {
+          "darkPercent": 0,
+          "middlePercent": 100,
+          "brightPercent": 0,
+          "blackClippedPercent": 0,
+          "whiteClippedPercent": 0
+        },
+        "plan": {
+          "verdict": "Keep",
+          "score": 0,
+          "diagnosis": "Synthetic",
+          "style": "Neutral",
+          "mask": "None",
+          "curve": "None",
+          "recoverable": "Unknown",
+          "limits": "8-bit only",
+          "lightroom": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "snapseed": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "photomator": [
+            {
+              "tool": "Synthetic 1970",
+              "change": "Keep <neutral> & safe",
+              "check": "Synthetic \"stop\""
+            }
+          ],
+          "render": {
+            "crop": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0
+            },
+            "exposure": 0,
+            "warmth": 0,
+            "contrast": 0,
+            "saturation": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "infinite-value",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":1e400,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    },
+    {
+      "label": "null-root",
+      "input": "null",
+      "accepted": false
+    },
+    {
+      "label": "array-root",
+      "input": "[]",
+      "accepted": false
+    },
+    {
+      "label": "unknown-kind",
+      "input": "{\"kind\":\"other\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "accepted": false
+    }
+  ]
+}

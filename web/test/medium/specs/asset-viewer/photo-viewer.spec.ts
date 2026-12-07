@@ -10,6 +10,13 @@ const zoomIn = async (page: Page) => {
 };
 
 test.describe('photo viewer', () => {
+  /** 本文件只验收图片查看器，明确处理Fork地名并隔离场景叠放查询。 */
+  test.beforeEach(async ({ page, api }) => {
+    api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await page.addInitScript(() => {
+      if (location.protocol.startsWith('http')) localStorage.setItem('immich.scene-stacks', 'false');
+    });
+  });
   test('loads the original when zoomed and right-click targets the image', async ({ page, data, api, app }) => {
     const asset = factory.asset();
     data.addAssets(asset);

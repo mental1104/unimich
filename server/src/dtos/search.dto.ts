@@ -303,6 +303,11 @@ const searchFilterBranchShape = {
   isFavorite: BoolFilterSchema,
   isMotion: BoolFilterSchema,
   resolution: z.object({ eq: MediaResolutionSchema }).optional().meta({ id: 'MediaResolutionFilter' }),
+  // 与EXIF等结构化条件组合时继续支持既有的横/竖构图条件。
+  orientation: z
+    .object({ eq: z.enum(['landscape', 'portrait']).meta({ id: 'SearchOrientation' }) })
+    .optional()
+    .meta({ id: 'MediaOrientationFilter' }),
   isPanorama: BoolFilterSchema,
   isPhoneVideo: BoolFilterSchema,
   isScreenshot: BoolFilterSchema,
@@ -315,9 +320,9 @@ const searchFilterBranchShape = {
   hasAlbums: BoolFilterSchema,
   hasPeople: BoolFilterSchema,
   hasTags: BoolFilterSchema,
-  city: StringFilterNullableSchema,
-  state: StringFilterNullableSchema,
-  country: StringFilterNullableSchema,
+  city: StringPatternFilterSchema,
+  state: StringPatternFilterSchema,
+  country: StringPatternFilterSchema,
   make: StringFilterNullableSchema,
   model: StringFilterNullableSchema,
   lensModel: StringFilterNullableSchema,
@@ -327,6 +332,10 @@ const searchFilterBranchShape = {
   ocr: StringSimilarityFilterSchema,
   rating: NumberFilterNullableSchema,
   fileSizeInBytes: NumberFilterSchema,
+  iso: NumberFilterSchema,
+  fNumber: NumberFilterSchema,
+  focalLength: NumberFilterSchema,
+  exposureTime: NumberFilterSchema,
   takenAt: DateFilterSchema,
   createdAt: DateFilterSchema,
   updatedAt: DateFilterSchema,
@@ -399,6 +408,11 @@ const withShapeExclusivity = <T extends z.ZodObject<z.ZodRawShape>>(schema: T) =
 
     for (const field of deprecatedFields) {
       if (values[field] === undefined) {
+        continue;
+      }
+
+      // The search page still uses numeric pages for V3 metadata results.
+      if (field === 'page' && values.filter !== undefined) {
         continue;
       }
 

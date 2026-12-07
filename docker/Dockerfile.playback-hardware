@@ -1,0 +1,3 @@
+FROM runtimebase
+# 仅替换已验证的两个播放模块，保留当前生产其他服务端与 Web 功能。
+COPY dist/ /usr/src/app/server/dist/

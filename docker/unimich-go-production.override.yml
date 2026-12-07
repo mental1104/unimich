@@ -1,0 +1,21 @@
+# 加到现有 Immich include 的最后；保留域名、端口、数据库、身份、所有挂载与原后台镜像。
+# 使用支持 !reset 的 Compose；切换前核对镜像 ID、生产备份和部署兼容性记录。
+services:
+  immich-server:
+    image: unimich-api:lean-20261207-r318
+    entrypoint: [/immich-api]
+    command: !reset []
+    environment:
+      IMMICH_WORKERS_INCLUDE: api
+      # 默认普通文本；json 按需启用；auto 仅在终端着色。等级沿用原配置，默认 INFO。
+      UNIMICH_LOG_FORMAT: ${UNIMICH_LOG_FORMAT:-text}
+      UNIMICH_LOG_COLOR: ${UNIMICH_LOG_COLOR:-auto}
+      # 经用户同意，暂时停用未迁移的 Photo Copilot；原有 ML/OCR/人脸识别保留。
+      IMMICH_PHOTO_COPILOT_ENABLED: "false"
+    healthcheck:
+      test: [CMD, /immich-api, --healthcheck]
+      interval: 15s
+      timeout: 4s
+      start_period: 60s
+      retries: 3
+

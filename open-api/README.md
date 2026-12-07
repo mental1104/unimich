@@ -1,0 +1,47 @@
+# 后端 OpenAPI 文档
+
+核心控制器的完整文档为 [immich-full-openapi-specs.json](immich-full-openapi-specs.json)，可导入支持 OpenAPI 3.0 的接口工具。它由当前整合源码及核心控制器注册表生成，包含默认 Swagger 隐藏的 Fork 端点。
+
+生成文件的服务器地址使用相对 `/api`，导入工具时为它设置目标 Immich 实例的域名。
+
+当前收录 59 个核心控制器、244 个路径、356 个操作和 475 个 schema。生成后与这些控制器的已注册路由逐项核对，操作 ID 唯一，所有 schema 引用在本文件内可解析；结果见 [coverage.json](coverage.json)。HLS 主列表、SSE、HTML 快照及二进制文件使用对应媒体类型。
+
+API 模块还通过锁定的 FUTO 备份依赖引入 11 个控制器、53 个操作，尚未收录到本文件；维护进程另有 11 个同路径的合同变体。不能把这份文档的覆盖率理解为整个 API 容器的验收覆盖率。完整盘点和重构验收范围见 [Go API 兼容性矩阵](../server/docs/go-api-compatibility/README.md)。
+
+[immich-openapi-specs.json](immich-openapi-specs.json) 保留默认兼容范围，用于现有官方 SDK 生成；完整文档使用控制器限定的操作 ID，避免 Fork 方法同名冲突。默认线上 Swagger 可见范围不因完整离线生成而改变。
+
+## 主要扩展能力
+
+| 路径前缀 | 能力与边界 |
+| --- | --- |
+| `/fork/album-categories` | 原生相簿分类及组归属，仍遵守当前账号的相簿权限。 |
+| `/fork/search-presets` | 已保存条件、目录与顺序管理。 |
+| `/fork/search/smart` | 现有混合搜索；模型和缓存可用性受部署配置约束。 |
+| `/fork/scene-stacks` | 按现有权限读取完整场景分组。 |
+| `/fork/insta360-preview`、`/fork/video-playback` | 派生全景预览、按需 HLS、会话能力及释放；读取资产始终校验权限。 |
+| `/fork/photo-copilot`、`/fork/photo-edit-advice` | 既有分析、对话、建议与版本管理；需相应服务和目录配置。移除网页导航不等于删除这些 API。 |
+| `/fork/media-ai-review` | 当前账号的只读评审快照与目录；真实评审数据还需网页会话，API Key 等身份可能只取得不可用状态或 404。 |
+| `/admin/fork/*` | 管理员流水线、时间线日期与备份策略；保留管理员及操作权限约束。 |
+
+## 合同范围
+
+这是整合后的**源码接口能力**，不是生产环境所有可选功能均已启用的声明。本次代码整理没有部署新合并后端、运行迁移或恢复暂停的分析/客户端草稿；线上仍使用独立验收过的既有镜像。功能开关、目录、权限和后端依赖可能使某些请求返回不可用状态。
+
+28 个 Fork 成功响应尚未在现有代码中声明静态响应 DTO，已逐项标记 `x-immich-response-schema-incomplete` 并列在 coverage.json 中；没有虚构这些动态字段。其具体载荷以相应控制器、服务和已有功能合同为准。部分运行时校验的动态查询也需参照源码；例如评审目录的 `limit` 为 1–50，默认 24，跨页携带同一 `revision`，照片排序与视频筛选不能互换。此文档不把省略静态 schema 解释为必定没有响应正文。
+
+## 重新生成与核对
+
+使用项目锁定的依赖和 Node 24，在仓库内执行：
+
+```sh
+cd server
+pnpm build
+node dist/bin/sync-open-api.js
+node dist/bin/sync-open-api.js --full
+cd ..
+node open-api/verify.mjs
+```
+
+生成命令使用 Nest preview 模式，不实例化业务服务，不监听端口，也不执行数据库迁移或任务队列。本轮在 `--network none` 的隔离容器中实际执行。`verify.mjs` 对照编译产物中的真实注册控制器检查路由覆盖、操作 ID 和本地引用，生成 coverage.json。
+
+TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼容文档生成，再独立构建；不以完整 Fork 操作 ID 替换既有客户端合同。

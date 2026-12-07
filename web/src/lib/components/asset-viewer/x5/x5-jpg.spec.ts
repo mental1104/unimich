@@ -21,6 +21,9 @@ describe(isPanoramaImage.name, () => {
   it('recognizes the verified X5 JPEG export without GPano', () => {
     expect(isPanoramaImage(asset)).toBe(true);
     expect(isPanoramaImage({ ...asset, originalFileName: 'export.jpeg' })).toBe(true);
+    expect(
+      isPanoramaImage({ ...asset, exifInfo: { ...asset.exifInfo, exifImageWidth: 5888, exifImageHeight: 2944 } }),
+    ).toBe(true);
   });
 
   /** 显式投影无需相机或尺寸启发式；其他投影不被覆盖。 */

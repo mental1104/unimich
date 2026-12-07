@@ -1,0 +1,33 @@
+{
+  "package": "@futo-org/backups-orchestrator-api@1.18.1",
+  "migrations": [
+    {
+      "name": "1793295581871-InitialMigration",
+      "sourceFile": "dist/schema/migrations/1793295581871-InitialMigration.js",
+      "sourceSHA256": "35e8202f490041ec0238088bb86b8346298578044346d2170b3d9e224959070c",
+      "upSQLSHA256": "45d303751d9e6358d94c2c8d64a22b957831d3b9aedec08af947b40efdb79d22",
+      "statements": 21
+    },
+    {
+      "name": "1794492929949-InstallationId",
+      "sourceFile": "dist/schema/migrations/1794492929949-InstallationId.js",
+      "sourceSHA256": "fa6fad54feff22b8ddad6f349d07df81255a6aa90c71afa33325e45a98ff0ce0",
+      "upSQLSHA256": "3c22afc0f777ef1e0c3ce5d391bc0e45e8733148789179b5858161a7bd6931a4",
+      "statements": 1
+    },
+    {
+      "name": "1794502867591-MarkDefaultSchedules",
+      "sourceFile": "dist/schema/migrations/1794502867591-MarkDefaultSchedules.js",
+      "sourceSHA256": "05f28111756a4e63bc75bf9c5ab41a8e751f2503d9db6f19186c88e2a7ad8620",
+      "upSQLSHA256": "529b785868868458f0dd9b4e5f32564a749124b1675e7e776516d8df4c769090",
+      "statements": 3
+    },
+    {
+      "name": "1794844179560-RepositoryName",
+      "sourceFile": "dist/schema/migrations/1794844179560-RepositoryName.js",
+      "sourceSHA256": "139706719c3b5ab258a89c1a6a12c016c63b2aae4dbe067f2f45e1c016c2ab5f",
+      "upSQLSHA256": "1b269029b09cee1a95e4533004b24fb9ef038fba26a5be88a098a3059282c365",
+      "statements": 1
+    }
+  ]
+}

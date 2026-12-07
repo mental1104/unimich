@@ -46,6 +46,8 @@ type EventMap = {
 
   // asset events
   AssetCreate: [{ asset: Pick<Asset, 'id' | 'ownerId'>; file?: UploadFile }];
+  /** 仅新备份上传发布路径发送，等待原始身份持久化后才允许异步元数据任务启动。 */
+  ForkIphoneBackupUpload: [{ assetId: string }];
   AssetTag: [{ assetId: string; userId: string }];
   AssetUntag: [{ assetId: string }];
   AssetHide: [{ assetId: string; userId: string }];
@@ -61,7 +63,7 @@ type EventMap = {
   AssetRestoreAll: [{ assetIds: string[]; userId: string }];
 
   /** a worker receives a job and emits this event to run it */
-  JobRun: [QueueName, JobItem];
+  JobRun: [QueueName, JobItem, { attempt: number; maxAttempts: number }?];
   /** job pre-hook */
   JobStart: [QueueName, JobItem];
   /** job post-hook */
@@ -105,7 +107,7 @@ type EventMap = {
   HlsSegmentResult: [{ sessionId: string; variantIndex: number; segmentIndex: number; error?: string }];
   HlsInitResult: [{ sessionId: string; variantIndex: number; error?: string }];
   HlsHeartbeat: [{ sessionId: string; variantIndex?: number; segmentIndex?: number }];
-  HlsSessionRequest: [{ sessionId: string; assetId: string; ownerId: string }];
+  HlsSessionRequest: [{ sessionId: string; assetId: string; ownerId: string; preview?: boolean }];
   HlsSessionResult: [{ sessionId: string; error?: string }];
   HlsSessionEnd: [{ sessionId: string }];
 

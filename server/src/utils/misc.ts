@@ -17,6 +17,7 @@ import { extraModels } from 'src/decorators.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { ApiCustomExtension, ImmichCookie, ImmichHeader, MetadataKey } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { annotateFullOpenApi } from 'src/utils/full-open-api.js';
 
 type OperationObject = NonNullable<OpenAPIObject['paths'][string]['get']>;
 type ReferenceOrSchemaObject = Extract<ApiBodyOptions, { schema: unknown }>['schema'];
@@ -317,15 +318,27 @@ const patchOpenAPI = (document: OpenAPIObject) => {
   return document;
 };
 
-export const useSwagger = (app: INestApplication, { write }: { write: boolean }) => {
+/**
+ * 构建现有 API 文档；完整范围仅由离线生成入口请求，在线默认范围不变。
+ * @param app 已建立的 Nest 应用；生成入口使用不连接数据库的 preview 模式。
+ * @param options write 决定是否落盘，scope=full 使用独立文件及控制器限定的唯一操作名。
+ * @returns 无返回值；写入失败向生成命令传播，不修改运行接口或授权。
+ */
+export const useSwagger = (
+  app: INestApplication,
+  { write, scope = 'public' }: { write: boolean; scope?: 'public' | 'full' },
+) => {
   const builder = new DocumentBuilder()
-    .setTitle('Immich')
-    .setDescription('Immich API')
+    .setTitle('Unimich')
+    .setDescription(
+      scope === 'full'
+        ? 'Unimich server source capabilities, including authenticated Fork extensions. Availability depends on runtime configuration.'
+        : 'Unimich API',
+    )
     .setVersion(serverVersion.toString())
     .addBearerAuth({
       type: 'http',
-      scheme: 'Bearer',
-      in: 'header',
+      scheme: 'bearer',
     })
     .addCookieAuth(ImmichCookie.AccessToken)
     .addApiKey(
@@ -344,13 +357,15 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
   const config = builder.build();
 
   const options: SwaggerDocumentOptions = {
-    operationIdFactory: (controllerKey: string, methodKey: string) => methodKey,
+    operationIdFactory: (controllerKey: string, methodKey: string) =>
+      scope === 'full' ? `${controllerKey}_${methodKey}` : methodKey,
     extraModels,
     ignoreGlobalPrefix: true,
   };
 
   const specification = SwaggerModule.createDocument(app, config, options);
   const openApiDoc = cleanupOpenApiDoc(specification);
+  if (scope === 'full') annotateFullOpenApi(openApiDoc);
 
   const customOptions: SwaggerCustomOptions = {
     swaggerOptions: {
@@ -358,7 +373,7 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
     },
     jsonDocumentUrl: '/api/spec.json',
     yamlDocumentUrl: '/api/spec.yaml',
-    customSiteTitle: 'Immich API Documentation',
+    customSiteTitle: 'Unimich API Documentation',
   };
 
   SwaggerModule.setup('doc', app, openApiDoc, customOptions);
@@ -368,7 +383,10 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
     return;
   }
 
-  const outputPath = path.resolve(process.cwd(), '../open-api/immich-openapi-specs.json');
+  const outputPath = path.resolve(
+    process.cwd(),
+    scope === 'full' ? '../open-api/immich-full-openapi-specs.json' : '../open-api/immich-openapi-specs.json',
+  );
   writeFileSync(outputPath, JSON.stringify(patchOpenAPI(openApiDoc), null, 2), { encoding: 'utf8' });
 };
 

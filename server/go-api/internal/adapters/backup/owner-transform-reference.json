@@ -1,0 +1,63 @@
+{
+  "source": "Original createSqlOwnerTransformStream; synthetic SQL only",
+  "cases": [
+    {
+      "name": "ordinary",
+      "user": "postgres",
+      "chunks": [
+        "ALTER TABLE a OWNER TO postgres;\n"
+      ],
+      "expected": "ALTER TABLE a OWNER TO \"postgres\";\n"
+    },
+    {
+      "name": "short-name",
+      "user": "postgres",
+      "chunks": [
+        "ALTER TABLE a OWNER TO x;\n"
+      ],
+      "expected": "ALTER TABLE a OWNER TO \"postgres\";\n"
+    },
+    {
+      "name": "long-old-name",
+      "user": "x",
+      "chunks": [
+        "ALTER TABLE a OWNER TO original_owner;\n"
+      ],
+      "expected": "ALTER TABLE a OWNER TO \"x\"ginal_owner;\n"
+    },
+    {
+      "name": "split-marker",
+      "user": "postgres",
+      "chunks": [
+        "ALTER TABLE a OWN",
+        "ER TO po",
+        "stgres;\n"
+      ],
+      "expected": "ALTER TABLE a OWNER TO \"postgres\";\n"
+    },
+    {
+      "name": "copy-data",
+      "user": "postgres",
+      "chunks": [
+        "ALTER TABLE a OWNER TO x;\nCOPY a FROM stdin;\nOWNER TO preserved;\n\\.\nALTER TABLE b OWNER TO original;\n"
+      ],
+      "expected": "ALTER TABLE a OWNER TO \"postgres\";\nCOPY a FROM stdin;\nOWNER TO preserved;\n\\.\nALTER TABLE b OWNER TO original;\n"
+    },
+    {
+      "name": "empty",
+      "user": "postgres",
+      "chunks": [
+        ""
+      ],
+      "expected": ""
+    },
+    {
+      "name": "multiple",
+      "user": "postgres",
+      "chunks": [
+        "ALTER TABLE a OWNER TO x;\nALTER TABLE b OWNER TO postgres;\n"
+      ],
+      "expected": "ALTER TABLE a OWNER TO \"postgres\";\nALTER TABLE b OWNER TO \"postgres\";\n"
+    }
+  ]
+}

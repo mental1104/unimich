@@ -102,6 +102,7 @@
 
   <div class="min-h-0 flex-1">
     <Timeline
+      enableAssetContextMenu
       bind:timelineManager
       enableRouting={false}
       options={timelineOptions}

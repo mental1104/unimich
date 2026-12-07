@@ -57,6 +57,8 @@ env:
 
 jobs:
   pre-job:
+    # 上游发布依赖官方组织密钥；Fork同步源码时不启用移动发布流水线。
+    if: ${{ github.repository == 'immich-app/immich' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

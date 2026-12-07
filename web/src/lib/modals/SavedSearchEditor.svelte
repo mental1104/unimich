@@ -1,0 +1,252 @@
+<script lang="ts">
+  import { MediaType, QueryType } from '#lib/constants.ts';
+  import { executeMutation } from '#lib/queries/client.ts';
+  import {
+    searchPresetMutation,
+    type SearchPreset,
+    type SearchPresetFolder,
+  } from '#lib/queries/search-preset.query.ts';
+  import type { SearchExifCondition } from '#lib/types.ts';
+  import {
+    combineSearchConditions,
+    getSearchConditionAtoms,
+    type SearchPresetConditions,
+  } from '#lib/utils/search-presets.ts';
+  import { createSearchRule, type SearchRuleField } from '#lib/utils/search-rule-editor.ts';
+  import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
+  import { t } from 'svelte-i18n';
+
+  /** 模态编辑器持有独立草稿；取消、保存失败均不修改搜索栏。folderId空值表示未分组。 */
+  type Props = {
+    preset?: SearchPreset;
+    conditions?: SearchPresetConditions;
+    folders: SearchPresetFolder[];
+    folderId?: string | null;
+    onClose: (id?: string | null) => void;
+  };
+  const { preset, conditions = {}, folders, folderId = null, onClose }: Props = $props();
+  let name = $state(preset?.name ?? '');
+  let folder = $state(preset?.folderId ?? folderId ?? '');
+  let atoms = $state(getSearchConditionAtoms(preset?.conditions ?? conditions, $t));
+  let field = $state<SearchRuleField>('mediaType');
+  let value = $state('image');
+  let operator = $state<SearchExifCondition['operator']>('eq');
+  let queryType = $state(QueryType.SMART);
+  let busy = $state(false);
+  let deleting = $state(false);
+  let error = $state(false);
+  const numeric = $derived(['iso', 'fNumber', 'exposureTime', 'focalLength'].includes(field));
+  const boolean = $derived(field === 'isFavorite' || field === 'isArchive');
+  const date = $derived(field === 'takenAfter' || field === 'takenBefore');
+  const fields = [
+    ['mediaType', 'media'],
+    ['query', 'search'],
+    ['isFavorite', 'favorites'],
+    ['isArchive', 'archive'],
+    ['rating', 'rating'],
+    ['country', 'country'],
+    ['state', 'state'],
+    ['city', 'city'],
+    ['make', 'camera'],
+    ['model', 'capture_device'],
+    ['lensModel', 'camera_lens'],
+    ['takenAfter', 'start_date'],
+    ['takenBefore', 'end_date'],
+    ['iso', 'iso'],
+    ['fNumber', 'f_number'],
+    ['exposureTime', 'exposure_time'],
+    ['focalLength', 'focal_length'],
+  ] as const;
+
+  /** @returns 校验输入后按稳定原子ID替换同字段槽位；EXIF上下界保持独立。无效输入保留旧条件。 */
+  function add() {
+    try {
+      const added = getSearchConditionAtoms(createSearchRule(field, value, operator, queryType), $t);
+      atoms = [...atoms.filter((atom) => added.every(({ id }) => id !== atom.id)), ...added];
+      error = false;
+    } catch {
+      error = true;
+    }
+  }
+  /** @returns 确认后删除自有规则；照片保持不变，失败保留弹框。 */
+  async function remove() {
+    if (!preset) return;
+    busy = true;
+    try {
+      await executeMutation(searchPresetMutation, [{ method: 'DELETE', id: preset.id }], {
+        onSuccess: () => onClose(null),
+      });
+    } finally {
+      busy = false;
+    }
+  }
+  /** @returns 仅持久化当前草稿；日期倒置时拒绝保存，失败保留表单，成功关闭弹框。 */
+  async function save() {
+    const conditions = combineSearchConditions(atoms);
+    if (conditions.takenAfter && conditions.takenBefore && conditions.takenAfter > conditions.takenBefore) {
+      error = true;
+      return;
+    }
+    busy = true;
+    try {
+      await executeMutation(
+        searchPresetMutation,
+        [
+          {
+            method: preset ? 'PATCH' : 'POST',
+            id: preset?.id,
+            name: name.trim(),
+            conditions,
+            folderId: folder || null,
+          },
+        ],
+        { onSuccess: (saved) => onClose(saved?.id ?? preset?.id) },
+      );
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Modal
+  title={$t(preset ? 'saved_searches_edit' : 'saved_searches_new')}
+  size="large"
+  onClose={() => {
+    if (!busy) onClose();
+  }}
+>
+  <ModalBody>
+    <!-- 原生select和input同时指定前景/背景，展开的option沿用相同配色。 -->
+    <fieldset disabled={busy} class="flex flex-col gap-5 p-5">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <Field label={$t('saved_searches_rule_name')}
+          ><Input
+            disabled={busy}
+            bind:value={name}
+            maxlength={100}
+            placeholder={$t('saved_searches_rule_placeholder')}
+          /></Field
+        >
+        <label class="flex flex-col gap-2 text-sm"
+          >{$t('saved_searches_folder')}
+          <select
+            class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-3"
+            bind:value={folder}
+            disabled={busy}
+          >
+            <option value="">{$t('saved_searches_ungrouped')}</option>
+            {#each folders as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+          </select>
+        </label>
+      </div>
+      <section class="rounded-xl border p-4" aria-label={$t('saved_searches_match_all')}>
+        <p class="mb-3 text-sm font-semibold">{$t('saved_searches_match_all')}</p>
+        {#if atoms.length === 0}<p class="py-4 text-sm text-gray-500">{$t('saved_searches_rule_required')}</p>{/if}
+        {#each atoms as atom (atom.id)}
+          <div class="flex items-center justify-between gap-2 border-b py-2 last:border-b-0">
+            <span class="text-sm wrap-anywhere">{atom.label}</span>
+            <Button
+              size="small"
+              variant="ghost"
+              aria-label={`${$t('saved_searches_remove_condition')}: ${atom.label}`}
+              onclick={() => (atoms = atoms.filter(({ id }) => id !== atom.id))}>×</Button
+            >
+          </div>
+        {/each}
+      </section>
+      <form
+        class="flex flex-col gap-3 rounded-xl bg-primary/5 p-4"
+        onsubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <label class="text-sm font-medium" for="search-rule-field">{$t('filter_by')}</label>
+        <div class="flex flex-wrap items-end gap-2">
+          <select
+            id="search-rule-field"
+            class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 min-w-32 rounded-lg border p-2.5"
+            bind:value={field}
+            onchange={() => {
+              value = field === 'mediaType' ? 'image' : field === 'rating' ? '5' : '';
+              error = false;
+            }}
+          >
+            {#each fields as [id, label] (id)}<option value={id}>{$t(label)}</option>{/each}
+          </select>
+          {#if field === 'query'}
+            <select
+              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              bind:value={queryType}
+              aria-label={$t('search_type')}
+            >
+              <option value={QueryType.SMART}>{$t('context')}</option>
+              <option value={QueryType.METADATA}>{$t('filename')}</option>
+              <option value={QueryType.DESCRIPTION}>{$t('description')}</option>
+              <option value={QueryType.FULL_PATH}>{$t('path')}</option>
+              <option value={QueryType.OCR}>OCR</option>
+            </select>
+          {/if}
+          {#if numeric}
+            <select
+              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              bind:value={operator}
+              aria-label={$t('saved_searches_operator')}
+            >
+              <option value="eq">=</option><option value="gte">≥</option><option value="lte">≤</option><option
+                value="gt">&gt;</option
+              ><option value="lt">&lt;</option>
+            </select>
+          {/if}
+          {#if field === 'mediaType'}
+            <select
+              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              bind:value
+              aria-label={$t('saved_searches_condition_value')}
+            >
+              <option value={MediaType.Image}>{$t('photos')}</option><option value={MediaType.Video}
+                >{$t('videos')}</option
+              >
+            </select>
+          {:else if field === 'rating'}
+            <select
+              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              bind:value
+              aria-label={$t('saved_searches_condition_value')}
+            >
+              {#each [5, 4, 3, 2, 1, 0] as rating (rating)}<option value={String(rating)}>{rating} ★</option>{/each}
+              <option value="none">{$t('none')}</option>
+            </select>
+          {:else if !boolean}
+            <input
+              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 min-w-0 flex-1 rounded-lg border p-2.5"
+              type={date ? 'date' : 'text'}
+              inputmode={numeric ? 'decimal' : 'text'}
+              bind:value
+              aria-label={$t('saved_searches_condition_value')}
+              placeholder={field === 'exposureTime' ? '0.008 s (1/125)' : ''}
+            />
+          {/if}
+          <Button type="submit" variant="outline" disabled={busy}>{$t('saved_searches_add_condition')}</Button>
+        </div>
+      </form>
+      {#if error}<p role="alert" class="text-sm text-red-500">{$t('saved_searches_invalid')}</p>{/if}
+      {#if deleting}<div role="alert" class="flex flex-wrap items-center gap-2 text-sm">
+          <p class="grow">{$t('saved_searches_rule_delete')}</p>
+          <Button color="danger" size="small" onclick={remove}>{$t('confirm')}</Button><Button
+            variant="ghost"
+            size="small"
+            onclick={() => (deleting = false)}>{$t('cancel')}</Button
+          >
+        </div>{/if}
+      <div class="flex justify-end gap-2">
+        {#if preset}<Button variant="ghost" color="danger" disabled={busy} onclick={() => (deleting = true)}
+            >{$t('delete')}</Button
+          >
+          <div class="grow"></div>{/if}
+        <Button variant="ghost" disabled={busy} onclick={() => onClose()}>{$t('cancel')}</Button>
+        <Button disabled={busy || !name.trim() || atoms.length === 0} onclick={save}>{$t('save')}</Button>
+      </div>
+    </fieldset>
+  </ModalBody>
+</Modal>

@@ -1,0 +1,1508 @@
+{
+  "icu": "78.3",
+  "runtime": "v24.22.1",
+  "vectors": [
+    {
+      "input": "宝可梦",
+      "query": "宝可梦",
+      "terms": [
+        "宝可梦"
+      ]
+    },
+    {
+      "input": "雪",
+      "query": "雪",
+      "terms": [
+        "雪"
+      ]
+    },
+    {
+      "input": "照片",
+      "query": "照片",
+      "terms": [
+        "照片"
+      ]
+    },
+    {
+      "input": "日本旅行 京都冬天的寺庙",
+      "query": "日本旅行 京都冬天的寺庙",
+      "terms": [
+        "日本",
+        "旅行",
+        "京都",
+        "冬天",
+        "寺庙"
+      ]
+    },
+    {
+      "input": "宝可梦卡片和雪景",
+      "query": "宝可梦卡片和雪景",
+      "terms": [
+        "卡片",
+        "雪景"
+      ]
+    },
+    {
+      "input": "ＳＮＯＷ　ＰＨＯＴＯ",
+      "query": "snow photo",
+      "terms": [
+        "snow"
+      ]
+    },
+    {
+      "input": "Καλημέρα ΟΣ",
+      "query": "καλημέρα ος",
+      "terms": [
+        "καλημέρα",
+        "ος"
+      ]
+    },
+    {
+      "input": "ıİI İSTANBUL",
+      "query": "ıi̇i i̇stanbul",
+      "terms": [
+        "ıi̇i",
+        "i̇stanbul"
+      ]
+    },
+    {
+      "input": "ab",
+      "query": "ab",
+      "terms": []
+    },
+    {
+      "input": "﻿  中国　 ",
+      "query": "中国",
+      "terms": [
+        "中国"
+      ]
+    },
+    {
+      "input": "NO snow",
+      "query": "no snow",
+      "terms": []
+    },
+    {
+      "input": "without snow",
+      "query": "without snow",
+      "terms": []
+    },
+    {
+      "input": "notebook snow",
+      "query": "notebook snow",
+      "terms": [
+        "notebook",
+        "snow"
+      ]
+    },
+    {
+      "input": "没有雪的照片",
+      "query": "没有雪的照片",
+      "terms": []
+    },
+    {
+      "input": "photos with snow and mountains",
+      "query": "photos with snow and mountains",
+      "terms": [
+        "photos",
+        "snow",
+        "mountains"
+      ]
+    },
+    {
+      "input": "1970-01-02 1.25 100 ISO",
+      "query": "1970-01-02 1.25 100 iso",
+      "terms": [
+        "1970",
+        "01",
+        "02",
+        "1.25",
+        "100",
+        "iso"
+      ]
+    },
+    {
+      "input": "𠀀𠀁𠀂𠀃",
+      "query": "𠀀𠀁𠀂𠀃",
+      "terms": [
+        "𠀀𠀁𠀂𠀃"
+      ]
+    },
+    {
+      "input": "𠀀𠀁𠀂𠀃𠀄",
+      "query": "𠀀𠀁𠀂𠀃𠀄",
+      "terms": [
+        "𠀀",
+        "𠀁",
+        "𠀂",
+        "𠀃",
+        "𠀄"
+      ]
+    },
+    {
+      "input": "👩‍👩‍👧‍👦 ❤️ 雪山",
+      "query": "👩‍👩‍👧‍👦 ❤️ 雪山",
+      "terms": [
+        "雪山"
+      ]
+    },
+    {
+      "input": "one two three four five six seven eight nine ten",
+      "query": "one two three four five six seven eight nine ten",
+      "terms": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight"
+      ]
+    },
+    {
+      "input": "中华人民共和国北京旅行",
+      "query": "中华人民共和国北京旅行",
+      "terms": [
+        "中华",
+        "人民",
+        "共和国",
+        "北京",
+        "旅行"
+      ]
+    },
+    {
+      "input": "日本語の写真を見る",
+      "query": "日本語の写真を見る",
+      "terms": [
+        "日本語",
+        "写真",
+        "見る"
+      ]
+    },
+    {
+      "input": "한국 서울 여행 사진",
+      "query": "한국 서울 여행 사진",
+      "terms": [
+        "한국",
+        "서울",
+        "여행",
+        "사진"
+      ]
+    },
+    {
+      "input": "snow snow snow snow",
+      "query": "snow snow snow snow",
+      "terms": [
+        "snow"
+      ]
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "terms": []
+    },
+    {
+      "input": "ﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺ",
+      "query": "صلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلمصلى الله عليه وسلم",
+      "terms": []
+    },
+    {
+      "input": "",
+      "query": "",
+      "terms": []
+    },
+    {
+      "input": "a\nb\rc\r\nd",
+      "query": "a\nb\rc\r\nd",
+      "terms": []
+    },
+    {
+      "input": "<>& literal\\u2028",
+      "query": "<>& literal\\u2028",
+      "terms": [
+        "literal",
+        "u2028"
+      ]
+    },
+    {
+      "input": "100%_雪\\山",
+      "query": "100%_雪\\山",
+      "terms": [
+        "100"
+      ]
+    }
+  ],
+  "countries": [
+    [
+      "阿森松岛",
+      "ascension island"
+    ],
+    [
+      "安道尔",
+      "andorra"
+    ],
+    [
+      "阿拉伯联合酋长国",
+      "united arab emirates"
+    ],
+    [
+      "阿富汗",
+      "afghanistan"
+    ],
+    [
+      "安提瓜和巴布达",
+      "antigua & barbuda"
+    ],
+    [
+      "安圭拉",
+      "anguilla"
+    ],
+    [
+      "阿尔巴尼亚",
+      "albania"
+    ],
+    [
+      "亚美尼亚",
+      "armenia"
+    ],
+    [
+      "库拉索",
+      "curaçao"
+    ],
+    [
+      "安哥拉",
+      "angola"
+    ],
+    [
+      "南极洲",
+      "antarctica"
+    ],
+    [
+      "阿根廷",
+      "argentina"
+    ],
+    [
+      "美属萨摩亚",
+      "american samoa"
+    ],
+    [
+      "奥地利",
+      "austria"
+    ],
+    [
+      "澳大利亚",
+      "australia"
+    ],
+    [
+      "阿鲁巴",
+      "aruba"
+    ],
+    [
+      "奥兰群岛",
+      "åland islands"
+    ],
+    [
+      "阿塞拜疆",
+      "azerbaijan"
+    ],
+    [
+      "波斯尼亚和黑塞哥维那",
+      "bosnia & herzegovina"
+    ],
+    [
+      "巴巴多斯",
+      "barbados"
+    ],
+    [
+      "孟加拉国",
+      "bangladesh"
+    ],
+    [
+      "比利时",
+      "belgium"
+    ],
+    [
+      "布基纳法索",
+      "burkina faso"
+    ],
+    [
+      "保加利亚",
+      "bulgaria"
+    ],
+    [
+      "巴林",
+      "bahrain"
+    ],
+    [
+      "布隆迪",
+      "burundi"
+    ],
+    [
+      "贝宁",
+      "benin"
+    ],
+    [
+      "圣巴泰勒米",
+      "st. barthélemy"
+    ],
+    [
+      "百慕大",
+      "bermuda"
+    ],
+    [
+      "文莱",
+      "brunei"
+    ],
+    [
+      "玻利维亚",
+      "bolivia"
+    ],
+    [
+      "荷属加勒比区",
+      "caribbean netherlands"
+    ],
+    [
+      "巴西",
+      "brazil"
+    ],
+    [
+      "巴哈马",
+      "bahamas"
+    ],
+    [
+      "不丹",
+      "bhutan"
+    ],
+    [
+      "缅甸",
+      "myanmar (burma)"
+    ],
+    [
+      "布韦岛",
+      "bouvet island"
+    ],
+    [
+      "博茨瓦纳",
+      "botswana"
+    ],
+    [
+      "白俄罗斯",
+      "belarus"
+    ],
+    [
+      "伯利兹",
+      "belize"
+    ],
+    [
+      "加拿大",
+      "canada"
+    ],
+    [
+      "科科斯（基林）群岛",
+      "cocos (keeling) islands"
+    ],
+    [
+      "刚果（金）",
+      "congo - kinshasa"
+    ],
+    [
+      "中非共和国",
+      "central african republic"
+    ],
+    [
+      "刚果（布）",
+      "congo - brazzaville"
+    ],
+    [
+      "瑞士",
+      "switzerland"
+    ],
+    [
+      "科特迪瓦",
+      "côte d’ivoire"
+    ],
+    [
+      "库克群岛",
+      "cook islands"
+    ],
+    [
+      "智利",
+      "chile"
+    ],
+    [
+      "喀麦隆",
+      "cameroon"
+    ],
+    [
+      "中国",
+      "china"
+    ],
+    [
+      "哥伦比亚",
+      "colombia"
+    ],
+    [
+      "克利珀顿岛",
+      "clipperton island"
+    ],
+    [
+      "萨克岛",
+      "sark"
+    ],
+    [
+      "哥斯达黎加",
+      "costa rica"
+    ],
+    [
+      "塞尔维亚",
+      "serbia"
+    ],
+    [
+      "古巴",
+      "cuba"
+    ],
+    [
+      "佛得角",
+      "cape verde"
+    ],
+    [
+      "库拉索",
+      "curaçao"
+    ],
+    [
+      "圣诞岛",
+      "christmas island"
+    ],
+    [
+      "塞浦路斯",
+      "cyprus"
+    ],
+    [
+      "捷克",
+      "czechia"
+    ],
+    [
+      "德国",
+      "germany"
+    ],
+    [
+      "德国",
+      "germany"
+    ],
+    [
+      "迪戈加西亚岛",
+      "diego garcia"
+    ],
+    [
+      "吉布提",
+      "djibouti"
+    ],
+    [
+      "丹麦",
+      "denmark"
+    ],
+    [
+      "多米尼克",
+      "dominica"
+    ],
+    [
+      "多米尼加共和国",
+      "dominican republic"
+    ],
+    [
+      "贝宁",
+      "benin"
+    ],
+    [
+      "阿尔及利亚",
+      "algeria"
+    ],
+    [
+      "休达及梅利利亚",
+      "ceuta & melilla"
+    ],
+    [
+      "厄瓜多尔",
+      "ecuador"
+    ],
+    [
+      "爱沙尼亚",
+      "estonia"
+    ],
+    [
+      "埃及",
+      "egypt"
+    ],
+    [
+      "西撒哈拉",
+      "western sahara"
+    ],
+    [
+      "厄立特里亚",
+      "eritrea"
+    ],
+    [
+      "西班牙",
+      "spain"
+    ],
+    [
+      "埃塞俄比亚",
+      "ethiopia"
+    ],
+    [
+      "欧盟",
+      "european union"
+    ],
+    [
+      "欧元区",
+      "eurozone"
+    ],
+    [
+      "芬兰",
+      "finland"
+    ],
+    [
+      "斐济",
+      "fiji"
+    ],
+    [
+      "福克兰群岛",
+      "falkland islands"
+    ],
+    [
+      "密克罗尼西亚",
+      "micronesia"
+    ],
+    [
+      "法罗群岛",
+      "faroe islands"
+    ],
+    [
+      "法国",
+      "france"
+    ],
+    [
+      "法国",
+      "france"
+    ],
+    [
+      "加蓬",
+      "gabon"
+    ],
+    [
+      "英国",
+      "united kingdom"
+    ],
+    [
+      "格林纳达",
+      "grenada"
+    ],
+    [
+      "格鲁吉亚",
+      "georgia"
+    ],
+    [
+      "法属圭亚那",
+      "french guiana"
+    ],
+    [
+      "根西岛",
+      "guernsey"
+    ],
+    [
+      "加纳",
+      "ghana"
+    ],
+    [
+      "直布罗陀",
+      "gibraltar"
+    ],
+    [
+      "格陵兰",
+      "greenland"
+    ],
+    [
+      "冈比亚",
+      "gambia"
+    ],
+    [
+      "几内亚",
+      "guinea"
+    ],
+    [
+      "瓜德罗普",
+      "guadeloupe"
+    ],
+    [
+      "赤道几内亚",
+      "equatorial guinea"
+    ],
+    [
+      "希腊",
+      "greece"
+    ],
+    [
+      "南乔治亚和南桑威奇群岛",
+      "south georgia & south sandwich islands"
+    ],
+    [
+      "危地马拉",
+      "guatemala"
+    ],
+    [
+      "关岛",
+      "guam"
+    ],
+    [
+      "几内亚比绍",
+      "guinea-bissau"
+    ],
+    [
+      "圭亚那",
+      "guyana"
+    ],
+    [
+      "中国香港特别行政区",
+      "hong kong sar china"
+    ],
+    [
+      "赫德岛和麦克唐纳群岛",
+      "heard & mcdonald islands"
+    ],
+    [
+      "洪都拉斯",
+      "honduras"
+    ],
+    [
+      "克罗地亚",
+      "croatia"
+    ],
+    [
+      "海地",
+      "haiti"
+    ],
+    [
+      "匈牙利",
+      "hungary"
+    ],
+    [
+      "布基纳法索",
+      "burkina faso"
+    ],
+    [
+      "加纳利群岛",
+      "canary islands"
+    ],
+    [
+      "印度尼西亚",
+      "indonesia"
+    ],
+    [
+      "爱尔兰",
+      "ireland"
+    ],
+    [
+      "以色列",
+      "israel"
+    ],
+    [
+      "马恩岛",
+      "isle of man"
+    ],
+    [
+      "印度",
+      "india"
+    ],
+    [
+      "英属印度洋领地",
+      "british indian ocean territory"
+    ],
+    [
+      "伊拉克",
+      "iraq"
+    ],
+    [
+      "伊朗",
+      "iran"
+    ],
+    [
+      "冰岛",
+      "iceland"
+    ],
+    [
+      "意大利",
+      "italy"
+    ],
+    [
+      "泽西岛",
+      "jersey"
+    ],
+    [
+      "牙买加",
+      "jamaica"
+    ],
+    [
+      "约旦",
+      "jordan"
+    ],
+    [
+      "日本",
+      "japan"
+    ],
+    [
+      "肯尼亚",
+      "kenya"
+    ],
+    [
+      "吉尔吉斯斯坦",
+      "kyrgyzstan"
+    ],
+    [
+      "柬埔寨",
+      "cambodia"
+    ],
+    [
+      "基里巴斯",
+      "kiribati"
+    ],
+    [
+      "科摩罗",
+      "comoros"
+    ],
+    [
+      "圣基茨和尼维斯",
+      "st. kitts & nevis"
+    ],
+    [
+      "朝鲜",
+      "north korea"
+    ],
+    [
+      "韩国",
+      "south korea"
+    ],
+    [
+      "科威特",
+      "kuwait"
+    ],
+    [
+      "开曼群岛",
+      "cayman islands"
+    ],
+    [
+      "哈萨克斯坦",
+      "kazakhstan"
+    ],
+    [
+      "老挝",
+      "laos"
+    ],
+    [
+      "黎巴嫩",
+      "lebanon"
+    ],
+    [
+      "圣卢西亚",
+      "st. lucia"
+    ],
+    [
+      "列支敦士登",
+      "liechtenstein"
+    ],
+    [
+      "斯里兰卡",
+      "sri lanka"
+    ],
+    [
+      "利比里亚",
+      "liberia"
+    ],
+    [
+      "莱索托",
+      "lesotho"
+    ],
+    [
+      "立陶宛",
+      "lithuania"
+    ],
+    [
+      "卢森堡",
+      "luxembourg"
+    ],
+    [
+      "拉脱维亚",
+      "latvia"
+    ],
+    [
+      "利比亚",
+      "libya"
+    ],
+    [
+      "摩洛哥",
+      "morocco"
+    ],
+    [
+      "摩纳哥",
+      "monaco"
+    ],
+    [
+      "摩尔多瓦",
+      "moldova"
+    ],
+    [
+      "黑山",
+      "montenegro"
+    ],
+    [
+      "法属圣马丁",
+      "st. martin"
+    ],
+    [
+      "马达加斯加",
+      "madagascar"
+    ],
+    [
+      "马绍尔群岛",
+      "marshall islands"
+    ],
+    [
+      "北马其顿",
+      "north macedonia"
+    ],
+    [
+      "马里",
+      "mali"
+    ],
+    [
+      "缅甸",
+      "myanmar (burma)"
+    ],
+    [
+      "蒙古",
+      "mongolia"
+    ],
+    [
+      "中国澳门特别行政区",
+      "macao sar china"
+    ],
+    [
+      "北马里亚纳群岛",
+      "northern mariana islands"
+    ],
+    [
+      "马提尼克",
+      "martinique"
+    ],
+    [
+      "毛里塔尼亚",
+      "mauritania"
+    ],
+    [
+      "蒙特塞拉特",
+      "montserrat"
+    ],
+    [
+      "马耳他",
+      "malta"
+    ],
+    [
+      "毛里求斯",
+      "mauritius"
+    ],
+    [
+      "马尔代夫",
+      "maldives"
+    ],
+    [
+      "马拉维",
+      "malawi"
+    ],
+    [
+      "墨西哥",
+      "mexico"
+    ],
+    [
+      "马来西亚",
+      "malaysia"
+    ],
+    [
+      "莫桑比克",
+      "mozambique"
+    ],
+    [
+      "纳米比亚",
+      "namibia"
+    ],
+    [
+      "新喀里多尼亚",
+      "new caledonia"
+    ],
+    [
+      "尼日尔",
+      "niger"
+    ],
+    [
+      "诺福克岛",
+      "norfolk island"
+    ],
+    [
+      "尼日利亚",
+      "nigeria"
+    ],
+    [
+      "瓦努阿图",
+      "vanuatu"
+    ],
+    [
+      "尼加拉瓜",
+      "nicaragua"
+    ],
+    [
+      "荷兰",
+      "netherlands"
+    ],
+    [
+      "挪威",
+      "norway"
+    ],
+    [
+      "尼泊尔",
+      "nepal"
+    ],
+    [
+      "瑙鲁",
+      "nauru"
+    ],
+    [
+      "纽埃",
+      "niue"
+    ],
+    [
+      "新西兰",
+      "new zealand"
+    ],
+    [
+      "阿曼",
+      "oman"
+    ],
+    [
+      "巴拿马",
+      "panama"
+    ],
+    [
+      "秘鲁",
+      "peru"
+    ],
+    [
+      "法属波利尼西亚",
+      "french polynesia"
+    ],
+    [
+      "巴布亚新几内亚",
+      "papua new guinea"
+    ],
+    [
+      "菲律宾",
+      "philippines"
+    ],
+    [
+      "巴基斯坦",
+      "pakistan"
+    ],
+    [
+      "波兰",
+      "poland"
+    ],
+    [
+      "圣皮埃尔和密克隆群岛",
+      "st. pierre & miquelon"
+    ],
+    [
+      "皮特凯恩群岛",
+      "pitcairn islands"
+    ],
+    [
+      "波多黎各",
+      "puerto rico"
+    ],
+    [
+      "巴勒斯坦领土",
+      "palestinian territories"
+    ],
+    [
+      "葡萄牙",
+      "portugal"
+    ],
+    [
+      "帕劳",
+      "palau"
+    ],
+    [
+      "巴拉圭",
+      "paraguay"
+    ],
+    [
+      "卡塔尔",
+      "qatar"
+    ],
+    [
+      "大洋洲边远群岛",
+      "outlying oceania"
+    ],
+    [
+      "留尼汪",
+      "réunion"
+    ],
+    [
+      "津巴布韦",
+      "zimbabwe"
+    ],
+    [
+      "罗马尼亚",
+      "romania"
+    ],
+    [
+      "塞尔维亚",
+      "serbia"
+    ],
+    [
+      "俄罗斯",
+      "russia"
+    ],
+    [
+      "卢旺达",
+      "rwanda"
+    ],
+    [
+      "沙特阿拉伯",
+      "saudi arabia"
+    ],
+    [
+      "所罗门群岛",
+      "solomon islands"
+    ],
+    [
+      "塞舌尔",
+      "seychelles"
+    ],
+    [
+      "苏丹",
+      "sudan"
+    ],
+    [
+      "瑞典",
+      "sweden"
+    ],
+    [
+      "新加坡",
+      "singapore"
+    ],
+    [
+      "圣赫勒拿",
+      "st. helena"
+    ],
+    [
+      "斯洛文尼亚",
+      "slovenia"
+    ],
+    [
+      "斯瓦尔巴和扬马延",
+      "svalbard & jan mayen"
+    ],
+    [
+      "斯洛伐克",
+      "slovakia"
+    ],
+    [
+      "塞拉利昂",
+      "sierra leone"
+    ],
+    [
+      "圣马力诺",
+      "san marino"
+    ],
+    [
+      "塞内加尔",
+      "senegal"
+    ],
+    [
+      "索马里",
+      "somalia"
+    ],
+    [
+      "苏里南",
+      "suriname"
+    ],
+    [
+      "南苏丹",
+      "south sudan"
+    ],
+    [
+      "圣多美和普林西比",
+      "são tomé & príncipe"
+    ],
+    [
+      "俄罗斯",
+      "russia"
+    ],
+    [
+      "萨尔瓦多",
+      "el salvador"
+    ],
+    [
+      "荷属圣马丁",
+      "sint maarten"
+    ],
+    [
+      "叙利亚",
+      "syria"
+    ],
+    [
+      "斯威士兰",
+      "eswatini"
+    ],
+    [
+      "特里斯坦-达库尼亚群岛",
+      "tristan da cunha"
+    ],
+    [
+      "特克斯和凯科斯群岛",
+      "turks & caicos islands"
+    ],
+    [
+      "乍得",
+      "chad"
+    ],
+    [
+      "法属南部领地",
+      "french southern territories"
+    ],
+    [
+      "多哥",
+      "togo"
+    ],
+    [
+      "泰国",
+      "thailand"
+    ],
+    [
+      "塔吉克斯坦",
+      "tajikistan"
+    ],
+    [
+      "托克劳",
+      "tokelau"
+    ],
+    [
+      "东帝汶",
+      "timor-leste"
+    ],
+    [
+      "土库曼斯坦",
+      "turkmenistan"
+    ],
+    [
+      "突尼斯",
+      "tunisia"
+    ],
+    [
+      "汤加",
+      "tonga"
+    ],
+    [
+      "东帝汶",
+      "timor-leste"
+    ],
+    [
+      "土耳其",
+      "türkiye"
+    ],
+    [
+      "特立尼达和多巴哥",
+      "trinidad & tobago"
+    ],
+    [
+      "图瓦卢",
+      "tuvalu"
+    ],
+    [
+      "台湾",
+      "taiwan"
+    ],
+    [
+      "坦桑尼亚",
+      "tanzania"
+    ],
+    [
+      "乌克兰",
+      "ukraine"
+    ],
+    [
+      "乌干达",
+      "uganda"
+    ],
+    [
+      "英国",
+      "united kingdom"
+    ],
+    [
+      "美国本土外小岛屿",
+      "u.s. outlying islands"
+    ],
+    [
+      "联合国",
+      "united nations"
+    ],
+    [
+      "美国",
+      "united states"
+    ],
+    [
+      "乌拉圭",
+      "uruguay"
+    ],
+    [
+      "乌兹别克斯坦",
+      "uzbekistan"
+    ],
+    [
+      "梵蒂冈",
+      "vatican city"
+    ],
+    [
+      "圣文森特和格林纳丁斯",
+      "st. vincent & grenadines"
+    ],
+    [
+      "越南",
+      "vietnam"
+    ],
+    [
+      "委内瑞拉",
+      "venezuela"
+    ],
+    [
+      "英属维尔京群岛",
+      "british virgin islands"
+    ],
+    [
+      "美属维尔京群岛",
+      "u.s. virgin islands"
+    ],
+    [
+      "越南",
+      "vietnam"
+    ],
+    [
+      "瓦努阿图",
+      "vanuatu"
+    ],
+    [
+      "瓦利斯和富图纳",
+      "wallis & futuna"
+    ],
+    [
+      "萨摩亚",
+      "samoa"
+    ],
+    [
+      "伪地区",
+      "pseudo-accents"
+    ],
+    [
+      "伪双向语言地区",
+      "pseudo-bidi"
+    ],
+    [
+      "科索沃",
+      "kosovo"
+    ],
+    [
+      "也门",
+      "yemen"
+    ],
+    [
+      "也门",
+      "yemen"
+    ],
+    [
+      "马约特",
+      "mayotte"
+    ],
+    [
+      "塞尔维亚",
+      "serbia"
+    ],
+    [
+      "南非",
+      "south africa"
+    ],
+    [
+      "赞比亚",
+      "zambia"
+    ],
+    [
+      "刚果（金）",
+      "congo - kinshasa"
+    ],
+    [
+      "津巴布韦",
+      "zimbabwe"
+    ],
+    [
+      "未知地区",
+      "unknown region"
+    ]
+  ],
+  "lowerVectors": [
+    {
+      "input": "宝可梦",
+      "lower": "宝可梦"
+    },
+    {
+      "input": "雪",
+      "lower": "雪"
+    },
+    {
+      "input": "照片",
+      "lower": "照片"
+    },
+    {
+      "input": "日本旅行 京都冬天的寺庙",
+      "lower": "日本旅行 京都冬天的寺庙"
+    },
+    {
+      "input": "宝可梦卡片和雪景",
+      "lower": "宝可梦卡片和雪景"
+    },
+    {
+      "input": "ＳＮＯＷ　ＰＨＯＴＯ",
+      "lower": "ｓｎｏｗ　ｐｈｏｔｏ"
+    },
+    {
+      "input": "Καλημέρα ΟΣ",
+      "lower": "καλημέρα ος"
+    },
+    {
+      "input": "ıİI İSTANBUL",
+      "lower": "ıi̇i i̇stanbul"
+    },
+    {
+      "input": "ab",
+      "lower": "ab"
+    },
+    {
+      "input": "﻿  中国　 ",
+      "lower": "﻿  中国　 "
+    },
+    {
+      "input": "NO snow",
+      "lower": "no snow"
+    },
+    {
+      "input": "without snow",
+      "lower": "without snow"
+    },
+    {
+      "input": "notebook snow",
+      "lower": "notebook snow"
+    },
+    {
+      "input": "没有雪的照片",
+      "lower": "没有雪的照片"
+    },
+    {
+      "input": "photos with snow and mountains",
+      "lower": "photos with snow and mountains"
+    },
+    {
+      "input": "1970-01-02 1.25 100 ISO",
+      "lower": "1970-01-02 1.25 100 iso"
+    },
+    {
+      "input": "𠀀𠀁𠀂𠀃",
+      "lower": "𠀀𠀁𠀂𠀃"
+    },
+    {
+      "input": "𠀀𠀁𠀂𠀃𠀄",
+      "lower": "𠀀𠀁𠀂𠀃𠀄"
+    },
+    {
+      "input": "👩‍👩‍👧‍👦 ❤️ 雪山",
+      "lower": "👩‍👩‍👧‍👦 ❤️ 雪山"
+    },
+    {
+      "input": "one two three four five six seven eight nine ten",
+      "lower": "one two three four five six seven eight nine ten"
+    },
+    {
+      "input": "中华人民共和国北京旅行",
+      "lower": "中华人民共和国北京旅行"
+    },
+    {
+      "input": "日本語の写真を見る",
+      "lower": "日本語の写真を見る"
+    },
+    {
+      "input": "한국 서울 여행 사진",
+      "lower": "한국 서울 여행 사진"
+    },
+    {
+      "input": "snow snow snow snow",
+      "lower": "snow snow snow snow"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "lower": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "input": "ﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺ",
+      "lower": "ﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺ"
+    },
+    {
+      "input": "",
+      "lower": ""
+    },
+    {
+      "input": "a\nb\rc\r\nd",
+      "lower": "a\nb\rc\r\nd"
+    },
+    {
+      "input": "<>& literal\\u2028",
+      "lower": "<>& literal\\u2028"
+    },
+    {
+      "input": "100%_雪\\山",
+      "lower": "100%_雪\\山"
+    },
+    {
+      "input": "ΟΣ",
+      "lower": "ος"
+    },
+    {
+      "input": "ΑΘΗΝΑ",
+      "lower": "αθηνα"
+    },
+    {
+      "input": "İSTANBUL",
+      "lower": "i̇stanbul"
+    },
+    {
+      "input": "ＳＮＯＷ",
+      "lower": "ｓｎｏｗ"
+    },
+    {
+      "input": "﻿  City  ",
+      "lower": "﻿  city  "
+    },
+    {
+      "input": "",
+      "lower": ""
+    },
+    {
+      "input": "Straße",
+      "lower": "straße"
+    }
+  ]
+}

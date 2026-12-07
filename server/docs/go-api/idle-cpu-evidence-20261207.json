@@ -1,0 +1,77 @@
+{
+  "productionBefore": {
+    "seconds": 45.076,
+    "cpuOneCorePercent": {
+      "immich_server": 0.1109237731830686,
+      "immich_worker": 0.4658798473688881
+    },
+    "maintenanceTableScansPerSecond": 3.993255834590469
+  },
+  "isolated": {
+    "condition": "same owned empty stack and frozen worker image; sequential runs; 20-second warmup; no business load",
+    "old": {
+      "seconds": 30.133,
+      "cpuOneCorePercent": {
+        "api": 0.09955862343609995,
+        "worker": 0.6969103640526997
+      },
+      "maintenanceTableScansPerSecond": 3.9823449374439983
+    },
+    "fixed": {
+      "seconds": 30.122,
+      "cpuOneCorePercent": {
+        "api": 0.03319832680432906,
+        "worker": 0.43157824845627785
+      },
+      "maintenanceTableScansPerSecond": 0.9959498041298719
+    }
+  },
+  "exitPromiseRegression": {
+    "iterations": 250,
+    "oldPendingSubscriptions": 249,
+    "fixedPendingSubscriptions": 0
+  },
+  "maintenance": {
+    "passed": true,
+    "checks": [
+      "running worker automatically paused",
+      "worker cold restart during maintenance did not start a competing API",
+      "database reconnection kept the worker paused",
+      "false maintenance flag did not bypass an active database recovery lock",
+      "API and original worker resumed after lock release"
+    ],
+    "runID": "workercoordination1970-1796657095884-f898db"
+  },
+  "image": {
+    "before": "sha256:7d20ccb0c432c98a3c20e945f51066386dab4e57339e5f17bea64a4fdc773b52",
+    "after": "sha256:063d41a95fef98cd7b99a55c5f84a6de71a6e2e022ff8f51aee16b9ea2820fe8",
+    "changed": [
+      4
+    ],
+    "stableLayers": 4
+  },
+  "cleanup": {
+    "failure": null,
+    "originalConfigurationRestored": true,
+    "ownedStackStopped": true
+  },
+  "live": [
+    {
+      "name": "/immich_server",
+      "image": "unimich-api:lean-20261207-r318",
+      "imageId": "sha256:7e6c108557f1e4e987aff7c67061f9f3dec62b2c516e793d14a14ab7f97cad71",
+      "started": "2026-12-07T12:22:41.365675901Z",
+      "healthy": true,
+      "restarts": 0
+    },
+    {
+      "name": "/immich_worker",
+      "image": "unimich-worker:lean-20261207-r318",
+      "imageId": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+      "started": "2026-12-07T12:22:09.411446725Z",
+      "healthy": true,
+      "restarts": 0
+    }
+  ],
+  "deployed": false
+}

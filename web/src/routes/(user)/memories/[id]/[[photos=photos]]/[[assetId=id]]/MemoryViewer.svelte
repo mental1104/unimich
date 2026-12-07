@@ -628,6 +628,7 @@
 
     <div data-testid="memory-gallery" {@attach galleryObserver} bind:this={memoryGallery}>
       <GalleryViewer
+        enableAssetContextMenu
         assets={currentTimelineAssets}
         viewerAssets={current.viewerAssets}
         viewport={galleryViewport}

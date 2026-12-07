@@ -1,0 +1,10 @@
+/** 从冻结原sirv依赖生成公开MIME表与来源许可证；参数为仓库内目标数据文件和通知目录，不读取配置或个人数据。 */
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+const [output,notices]=process.argv.slice(2);if(!output?.startsWith('/')||!notices?.startsWith('/'))throw Error('Absolute public output paths required');
+const script=String.raw`const fs=require('fs'),path=require('path'),{createRequire}=require('module'),{createHash}=require('crypto');const sirv=require.resolve('sirv'),r=createRequire(sirv),mime=r.resolve('mrmime'),totalist=r.resolve('totalist/sync');const packages=[sirv,mime,totalist].map(file=>{let root=path.dirname(file);while(!fs.existsSync(path.join(root,'package.json'))||!JSON.parse(fs.readFileSync(path.join(root,'package.json'))).name)root=path.dirname(root);const p=JSON.parse(fs.readFileSync(path.join(root,'package.json')));return{name:p.name,version:p.version,sourceSHA256:createHash('sha256').update(fs.readFileSync(file)).digest('hex'),declaredLicense:p.license,noticeKind:fs.readdirSync(root).some(name=>/^licen[cs]e(?:\.|$)/i.test(name))?'LICENSE':'NOTICE',license:fs.readFileSync(path.join(root,fs.readdirSync(root).find(name=>/^licen[cs]e(?:\.|$)/i.test(name))??'readme.md'),'utf8')};});console.log(JSON.stringify({mimes:r('mrmime').mimes,packages}));`;
+const data=JSON.parse(execFileSync('docker',['run','--rm','--network','none','--read-only','--entrypoint','node','-w','/usr/src/app/server','sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754','-e',script],{encoding:'utf8',maxBuffer:1024*1024}));
+fs.mkdirSync(path.dirname(output),{recursive:true});fs.mkdirSync(notices,{recursive:true});fs.writeFileSync(output,JSON.stringify(data.mimes,null,2)+'\n');
+for(const item of data.packages)fs.writeFileSync(path.join(notices,item.name.toUpperCase()+'-'+item.noticeKind),item.license);
+fs.writeFileSync(path.join(notices,'SOURCE.json'),JSON.stringify({image:'sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754',packages:data.packages.map(({license,...item})=>item)},null,2)+'\n');console.log(JSON.stringify({mimeExtensions:Object.keys(data.mimes).length}));

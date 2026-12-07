@@ -81,7 +81,7 @@ export const getSearchTypeTitle = (type: string) => {
       return $t('file_name_text');
     }
     case 'description': {
-      return $t('description');
+      return $t('search_photo_note');
     }
     case 'fullPath': {
       return $t('full_path_or_folder');

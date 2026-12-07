@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, GoneException, NotFoundException } from '@nestjs/common';
 import { HlsVideoResolution, VideoCodec } from 'src/enum.js';
 import { HlsService } from 'src/services/hls.service.js';
 import { eiffelTower, train, waterfall } from 'test/fixtures/media.stub.js';
@@ -49,6 +49,78 @@ describe(HlsService.name, () => {
       });
     };
 
+    it('reuses a live Fork playback lease without a second worker request', async () => {
+      setup(eiffelTower);
+      const id = '10000000-0000-4000-8000-000000000001';
+      const first = await sut.getReusableMainPlaylist(auth, assetId, id);
+      const request = mocks.websocket.serverSend.mock.calls.find(([event]) => event === 'HlsSessionRequest')![1] as {
+        sessionId: string;
+      };
+      mocks.videoStream.getSession.mockResolvedValue({
+        id: request.sessionId,
+        assetId,
+        expiresAt: new Date(Date.now() + 60000),
+        createdAt: new Date(),
+      });
+      const second = await sut.getReusableMainPlaylist(auth, assetId, id);
+      expect(second).toEqual(first);
+      expect(first).toContain('../../../../assets/' + assetId + '/video/stream/');
+      expect(mocks.websocket.serverSend.mock.calls.filter(([event]) => event === 'HlsSessionRequest')).toHaveLength(1);
+      expect(mocks.access.asset.checkOwnerAccess).toHaveBeenCalledTimes(2);
+    });
+
+    it('isolates separate opens and rechecks revoked access before reuse', async () => {
+      setup(eiffelTower);
+      const first = await sut.getReusableMainPlaylist(auth, assetId, '10000000-0000-4000-8000-000000000001');
+      const next = await sut.getReusableMainPlaylist(auth, assetId, '10000000-0000-4000-8000-000000000002');
+      expect(next).not.toEqual(first);
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      await expect(
+        sut.getReusableMainPlaylist(auth, assetId, '10000000-0000-4000-8000-000000000001'),
+      ).rejects.toThrow();
+    });
+
+    it('isolates the same open ID across accounts', async () => {
+      setup(eiffelTower);
+      const id = '10000000-0000-4000-8000-000000000001';
+      const first = await sut.getReusableMainPlaylist(auth, assetId, id);
+      const other = factory.auth();
+      const second = await sut.getReusableMainPlaylist(other, assetId, id);
+      expect(other.user.id).not.toEqual(auth.user.id);
+      expect(second).not.toEqual(first);
+    });
+
+    it('rejects an expired lease without starting another transcode', async () => {
+      setup(eiffelTower);
+      mocks.videoStream.getSession.mockResolvedValue({
+        id: sessionId,
+        assetId,
+        expiresAt: new Date(0),
+        createdAt: new Date(0),
+      });
+      await expect(
+        sut.getReusableMainPlaylist(auth, assetId, '10000000-0000-4000-8000-000000000001'),
+      ).rejects.toBeInstanceOf(GoneException);
+      expect(mocks.websocket.serverSend).not.toHaveBeenCalled();
+    });
+
+    it('registers the listener before a synchronous worker acknowledgement', async () => {
+      setup(eiffelTower);
+      mocks.websocket.serverSend.mockImplementation((event, ...rest) => {
+        if (event === 'HlsSessionRequest')
+          sut.onSessionResult({ sessionId: (rest[0] as { sessionId: string }).sessionId });
+      });
+      await expect(
+        sut.getReusableMainPlaylist(auth, assetId, '10000000-0000-4000-8000-000000000003'),
+      ).resolves.toContain('#EXTM3U');
+    });
+
+    it('does not create a lease for a capability check', async () => {
+      setup(eiffelTower);
+      expect(await sut.playbackCapabilities()).toEqual({ version: 1, realtimeTranscoding: true });
+      expect(mocks.websocket.serverSend).not.toHaveBeenCalled();
+    });
+
     it('offers AV1, HEVC, and H.264 when AV1 is configured and the accelerator supports it', async () => {
       setup(eiffelTower, allCodecs);
       const playlist = await sut.getMainPlaylist(auth, assetId);
@@ -79,13 +151,43 @@ describe(HlsService.name, () => {
       ]);
     });
 
-    it('offers a 360p H.264 variant for hover previews without changing configured resolutions', async () => {
+    it.each([
+      { width: 96, height: 64, rotation: 0, expected: '96x64' },
+      { width: 64, height: 96, rotation: 0, expected: '64x96' },
+      { width: 96, height: 64, rotation: 90, expected: '64x96' },
+      { width: 97, height: 65, rotation: 0, expected: '716x480' },
+      { width: 960, height: 640, rotation: 0, expected: '720x480' },
+    ])(
+      'advertises actual encoded dimensions for $width x $height rotated $rotation',
+      async ({ width, height, rotation, expected }) => {
+        // 偶数小源不放大；奇数源仍按原转码规则缩放；旋转后的方向必须与真实输出相同。
+        setup(
+          { ...eiffelTower, videoStream: { ...eiffelTower.videoStream, width, height, rotation } },
+          [VideoCodec.H264],
+          [HlsVideoResolution.p480],
+        );
+        const playlist = await sut.getMainPlaylist(auth, assetId);
+        expect(playlist).toContain(`RESOLUTION=${expected}`);
+        // 仍提供最低档播放入口，不能通过移除所有档位掩盖尺寸声明错误。
+        expect(playlist).toContain(`${sessionId}/2/playlist.m3u8`);
+      },
+    );
+
+    it('offers a silent 240p H.264 variant for hover previews without changing configured resolutions', async () => {
       setup(eiffelTower, [VideoCodec.H264], [HlsVideoResolution.p480]);
       const playlist = await sut.getMainPlaylist(auth, assetId, '', true);
 
-      expect(playlist).toContain('RESOLUTION=360x640');
+      expect(playlist).toContain('RESOLUTION=240x426');
       expect(playlist).toContain(`${sessionId}/17/playlist.m3u8`);
+      expect(playlist).toContain('BANDWIDTH=337500');
+      expect(playlist).not.toContain('mp4a.40.2');
       expect(playlist).toContain('RESOLUTION=480x852');
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('HlsSessionRequest', {
+        sessionId,
+        assetId,
+        ownerId: auth.user.id,
+        preview: true,
+      });
     });
 
     it('prefixes variant URLs without changing the existing HLS endpoint output', async () => {
@@ -219,6 +321,34 @@ describe(HlsService.name, () => {
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
       mocks.videoStream.getSession.mockResolvedValue({ id: sessionId, assetId } as never);
       mocks.storage.checkFileExists.mockResolvedValue(true);
+      mocks.storage.stat.mockResolvedValue({ size: 1024 } as never);
+    });
+
+    // 预热被切换中断留下的空文件，不能作为 HTTP 200 缓存头返回。
+    it('waits for a published init when a zero-byte init path already exists', async () => {
+      mocks.storage.stat.mockResolvedValue({ size: 0 } as never);
+      let completed = false;
+      const pending = sut.getSegment(auth, assetId, sessionId, variantIndex, 'init.mp4').then((value) => {
+        completed = true;
+        return value;
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(completed).toBe(false);
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith(
+        'HlsSegmentRequest',
+        expect.objectContaining({ variantIndex }),
+      );
+      mocks.storage.stat.mockResolvedValue({ size: 1024 } as never);
+      sut.onInitResult({ sessionId, variantIndex });
+      await expect(pending).resolves.toBeDefined();
+    });
+
+    it('rejects an init-ready event that still exposes an empty file', async () => {
+      mocks.storage.stat.mockResolvedValue({ size: 0 } as never);
+      const pending = sut.getSegment(auth, assetId, sessionId, variantIndex, 'init.mp4');
+      await new Promise((resolve) => setImmediate(resolve));
+      sut.onInitResult({ sessionId, variantIndex });
+      await expect(pending).rejects.toMatchObject({ status: 503 });
     });
 
     it('emits HlsHeartbeat with segmentIndex 0 for the first init.mp4 request', async () => {
@@ -241,6 +371,7 @@ describe(HlsService.name, () => {
         variantIndex,
         segmentIndex: 0,
       });
+      mocks.storage.checkFileExists.mockResolvedValue(true);
       sut.onInitResult({ sessionId, variantIndex });
 
       await expect(pending).resolves.toBeDefined();
@@ -259,7 +390,7 @@ describe(HlsService.name, () => {
 
       await expect(sut.getSegment(auth, assetId, sessionId, variantIndex, 'init.mp4')).resolves.toBeDefined();
       expect(mocks.websocket.serverSend).not.toHaveBeenCalledWith('HlsSegmentRequest', expect.anything());
-      expect(mocks.storage.checkFileExists).toHaveBeenCalledTimes(2);
+      expect(mocks.storage.checkFileExists).toHaveBeenCalledTimes(3);
     });
 
     it('emits HlsHeartbeat with the parsed segment number for seg_K.m4s', async () => {

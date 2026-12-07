@@ -1,0 +1,54 @@
+[
+  {
+    "input": "",
+    "hex": ""
+  },
+  {
+    "input": "a",
+    "hex": ""
+  },
+  {
+    "input": "abc",
+    "hex": "ab"
+  },
+  {
+    "input": "ABcd",
+    "hex": "abcd"
+  },
+  {
+    "input": "12zz34",
+    "hex": "12"
+  },
+  {
+    "input": "00 ff",
+    "hex": "00"
+  },
+  {
+    "input": "0000000000000000000000000000000000000000",
+    "hex": "0000000000000000000000000000000000000000"
+  },
+  {
+    "input": "MDEyMzQ1Njc4OWFiY2RlZmdoaWo=",
+    "hex": "303132333435363738396162636465666768696a"
+  },
+  {
+    "input": "MDEyMzQ1Njc4OWFiY2RlZmdoaWo_",
+    "hex": "303132333435363738396162636465666768696a3f"
+  },
+  {
+    "input": "MDEyMzQ1Njc4OWFiY2RlZmdoaW!?",
+    "hex": "30313233343536373839616263646566676869"
+  },
+  {
+    "input": "============================",
+    "hex": ""
+  },
+  {
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaa🚀",
+    "hex": "aaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "hex": "c71c71c71c71c71c71c71c71c71c71c71c71c71c71"
+  }
+]

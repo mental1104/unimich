@@ -24,9 +24,11 @@
     mdiRotate360,
   } from '@mdi/js';
   import { onMount } from 'svelte';
+  import { t } from 'svelte-i18n';
   import type { ClassValue } from 'svelte/elements';
   import { fade } from 'svelte/transition';
   import ImageThumbnail from './ImageThumbnail.svelte';
+  import PanoramaThumbnail from './PanoramaThumbnail.svelte';
   import VideoThumbnail from './VideoThumbnail.svelte';
 
   interface Props {
@@ -48,7 +50,13 @@
     onClick?: (asset: TimelineAsset) => void;
     onPreview?: (asset: TimelineAsset) => void;
     onSelect?: (asset: TimelineAsset) => void;
+    /** 普通管理图库可用Ctrl/Cmd增减选择及Shift范围选择；专用选择器保留原有点击语义。 */
+    enableModifierSelection?: boolean;
     onMouseEvent?: (event: { isMouseOver: boolean; selectedGroupIndex: number }) => void;
+    /** 右键命中的单张快照；回调负责决定是否替换浏览器菜单，不更改勾选状态。 */
+    onContextMenu?: (event: MouseEvent, asset: TimelineAsset) => void;
+    /** 点击外层徽标，仅展开或收起相似场景组。 */
+    onSceneToggle?: () => void;
   }
 
   let {
@@ -68,7 +76,10 @@
     onClick = undefined,
     onPreview = undefined,
     onSelect = undefined,
+    enableModifierSelection = false,
     onMouseEvent = undefined,
+    onContextMenu,
+    onSceneToggle = undefined,
     imageClass = '',
     brokenAssetClass = '',
   }: Props = $props();
@@ -79,6 +90,22 @@
   let loaded = $state(false);
   let thumbError = $state(false);
   let skipFade = $state(false);
+
+  // 2:1只筛选候选，组件还需投影元数据或受限相机规格确认；GIF与显式其他投影维持原显示。
+  const panoramaCandidate = $derived(
+    asset.isImage &&
+      !asset.duration &&
+      Math.abs(asset.ratio - 2) < 0.02 &&
+      (!asset.projectionType || asset.projectionType === ProjectionType.EQUIRECTANGULAR),
+  );
+
+  /** @param errored 原缩略图是否读取失败；保留Thumbhash淡出与离屏跳过动画的原有语义。 */
+  const completeThumbnail = (errored: boolean) => {
+    const rect = element?.getBoundingClientRect();
+    skipFade = !rect || rect.bottom < 0 || rect.top > window.innerHeight;
+    loaded = true;
+    thumbError = errored;
+  };
 
   let width = $derived(thumbnailSize || thumbnailWidth || 235);
   let height = $derived(thumbnailSize || thumbnailHeight || 235);
@@ -101,7 +128,12 @@
     onClick?.($state.snapshot(asset));
   };
 
+  /** @param e 缩略图鼠标点击；管理图库的修饰键点击进入选择，其他场景保留新标签行为。 */
   const handleClick = (e: MouseEvent) => {
+    if (enableModifierSelection && (e.ctrlKey || e.metaKey || e.shiftKey) && !readonly && !disabled && onSelect) {
+      onIconClickedHandler(e);
+      return;
+    }
     if (e.ctrlKey || e.metaKey) {
       window.open(currentUrlReplaceAssetId(asset.id), '_blank');
       return;
@@ -145,9 +177,13 @@
   let startX: number = 0;
   let startY: number = 0;
 
+  /** @param element 绑定的缩略图元素。 @param onLongPress 无修饰键主指针按住350ms后的回调。 @returns 卸载绑定监听器的清理对象；右键及修饰键选择不启动计时。 */
   function longPress(element: HTMLElement, { onLongPress }: { onLongPress: () => void }) {
     let didPress = false;
+    /** @param evt 指针按下事件；仅普通主指针启动长按选择计时。 */
     const start = (evt: PointerEvent) => {
+      // 右键和中键只执行自身操作，不能启动350ms后的长按选择。
+      if (evt.button !== 0 || (enableModifierSelection && (evt.ctrlKey || evt.metaKey || evt.shiftKey))) return;
       startX = evt.clientX;
       startY = evt.clientY;
       didPress = false;
@@ -216,6 +252,9 @@
   style:height="{height}px"
   onmouseenter={onMouseEnter}
   onmouseleave={onMouseLeave}
+  oncontextmenu={(event) => {
+    if (!disabled) onContextMenu?.(event, $state.snapshot(asset));
+  }}
   use:longPress={{ onLongPress: () => onSelect?.($state.snapshot(asset)) }}
   onkeydown={(evt) => {
     if (evt.key === 'Enter') {
@@ -239,21 +278,30 @@
 >
   <div class="group absolute inset-y-0" style:width="inherit" style:height="inherit">
     <div class={['absolute size-full bg-transparent transition-transform select-none', { 'scale-[0.85]': selected }]}>
-      <ImageThumbnail
-        class={['absolute group-focus-visible:rounded-lg', imageClass]}
-        brokenAssetClass={['z-1 absolute group-focus-visible:rounded-lg', brokenAssetClass]}
-        url={getAssetMediaUrl({ id: asset.id, size: AssetMediaSize.Thumbnail, cacheKey: asset.thumbhash })}
-        altText={$getAltText(asset)}
-        widthStyle="{width}px"
-        heightStyle="{height}px"
-        curve={selected}
-        onComplete={(errored) => {
-          const rect = element?.getBoundingClientRect();
-          skipFade = !rect || rect.bottom < 0 || rect.top > window.innerHeight;
-          loaded = true;
-          thumbError = errored;
-        }}
-      />
+      {#if panoramaCandidate}
+        <PanoramaThumbnail
+          {asset}
+          class={['absolute group-focus-visible:rounded-lg', imageClass]}
+          brokenAssetClass={['z-1 absolute group-focus-visible:rounded-lg', brokenAssetClass]}
+          url={getAssetMediaUrl({ id: asset.id, size: AssetMediaSize.Thumbnail, cacheKey: asset.thumbhash })}
+          altText={$getAltText(asset)}
+          widthStyle="{width}px"
+          heightStyle="{height}px"
+          curve={selected}
+          onComplete={completeThumbnail}
+        />
+      {:else}
+        <ImageThumbnail
+          class={['absolute group-focus-visible:rounded-lg', imageClass]}
+          brokenAssetClass={['z-1 absolute group-focus-visible:rounded-lg', brokenAssetClass]}
+          url={getAssetMediaUrl({ id: asset.id, size: AssetMediaSize.Thumbnail, cacheKey: asset.thumbhash })}
+          altText={$getAltText(asset)}
+          widthStyle="{width}px"
+          heightStyle="{height}px"
+          curve={selected}
+          onComplete={completeThumbnail}
+        />
+      {/if}
       {#if asset.isVideo}
         <div class="pointer-events-none absolute size-full group-focus-visible:rounded-lg">
           <VideoThumbnail
@@ -276,7 +324,6 @@
               ? getAssetHlsUrl(asset.livePhotoVideoId, true)
               : undefined}
             hlsAssetId={asset.livePhotoVideoId}
-            knownFileSize={asset.livePhotoVideoFileSize}
             enablePlayback={mouseOver && $playVideoThumbnailOnHover}
             pauseIcon={mdiMotionPauseOutline}
             playIcon={mdiMotionPlayOutline}
@@ -398,6 +445,23 @@
         in:fade={{ duration: 100 }}
         out:fade={{ duration: 100 }}
       ></div>
+    {/if}
+
+    {#if asset.sceneStack && onSceneToggle}
+      <button
+        type="button"
+        class="absolute bottom-2 end-2 z-3 rounded-lg bg-black/70 px-2 py-1 text-xs text-white"
+        aria-label={$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'expand_scene_stack')}
+        aria-expanded={asset.sceneStack.expanded}
+        onclick={(event) => {
+          event.stopPropagation();
+          event.preventDefault();
+          onSceneToggle?.();
+        }}
+        onkeydown={(event) => event.stopPropagation()}
+      >
+        {$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'scene_stacks')} · {asset.sceneStack.count}
+      </button>
     {/if}
 
     <!-- Select asset button  -->

@@ -1,5 +1,6 @@
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
+import { AlbumCategoryRepository } from 'src/repositories/album-category.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
@@ -19,6 +20,7 @@ import { DuplicateRepository } from 'src/repositories/duplicate.repository.js';
 import { EmailRepository } from 'src/repositories/email.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { IntegrityRepository } from 'src/repositories/integrity.repository.js';
+import { IphoneBackupRepository } from 'src/repositories/iphone-backup.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -35,8 +37,12 @@ import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PasskeyRepository } from 'src/repositories/passkey.repository.js';
 import { PersonUserRepository } from 'src/repositories/person-user.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { PhotoCopilotRepository } from 'src/repositories/photo-copilot.repository.js';
+import { PhotoEditAdviceRepository } from 'src/repositories/photo-edit-advice.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { QueuePauseRepository } from 'src/repositories/queue-pause.repository.js';
+import { SearchPresetRepository } from 'src/repositories/search-preset.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { ServerInfoRepository } from 'src/repositories/server-info.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
@@ -59,6 +65,7 @@ import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { WorkflowRepository } from 'src/repositories/workflow.repository.js';
 
 export const repositories = [
+  AlbumCategoryRepository,
   AccessRepository,
   ActivityRepository,
   AlbumRepository,
@@ -79,7 +86,9 @@ export const repositories = [
   EmailRepository,
   EventRepository,
   IntegrityRepository,
+  IphoneBackupRepository,
   JobRepository,
+  QueuePauseRepository,
   LibraryRepository,
   LoggingRepository,
   MachineLearningRepository,
@@ -95,10 +104,13 @@ export const repositories = [
   PartnerRepository,
   PasskeyRepository,
   PersonRepository,
+  PhotoCopilotRepository,
+  PhotoEditAdviceRepository,
   PersonUserRepository,
   PluginRepository,
   ProcessRepository,
   SearchRepository,
+  SearchPresetRepository,
   SessionRepository,
   ServerInfoRepository,
   SharedLinkRepository,

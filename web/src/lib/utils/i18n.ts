@@ -1,3 +1,4 @@
+import { brandMessages } from '#lib/brand.ts';
 import type { Lang } from '#lib/constants.ts';
 import { locale, t, waitLocale } from 'svelte-i18n';
 import { get, type Unsubscriber } from 'svelte/store';
@@ -137,7 +138,7 @@ export const langs: Lang[] = [
     .map((code) => ({
       name: getLanguageName(convertBCP47(code)),
       code,
-      loader: () => import(`#i18n/${code}.json`),
+      loader: async () => ({ default: brandMessages((await import(`#i18n/${code}.json`)).default) }),
       rtl: rtlCodes.has(code),
     }))
     .sort((a, b) => a.code.localeCompare(b.code)),

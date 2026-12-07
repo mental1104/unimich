@@ -1,0 +1,26 @@
+{
+  "image": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "packages": [
+    {
+      "name": "sirv",
+      "version": "3.0.2",
+      "sourceSHA256": "245cf4a18c3902ba690497a9088e6dcb5d7a9012fd6bd76ecedfad0fcbf6d55d",
+      "declaredLicense": "MIT",
+      "noticeKind": "NOTICE"
+    },
+    {
+      "name": "mrmime",
+      "version": "2.0.1",
+      "sourceSHA256": "d85cf096c0fbd1da566df54c22e32c8fa9873437b06b64b99d055763db3c4f38",
+      "declaredLicense": "MIT",
+      "noticeKind": "LICENSE"
+    },
+    {
+      "name": "totalist",
+      "version": "3.0.1",
+      "sourceSHA256": "77b41c919524457aadd72b423b166e66c36c484d249c09124c22269ef8b3d6cb",
+      "declaredLicense": "MIT",
+      "noticeKind": "LICENSE"
+    }
+  ]
+}

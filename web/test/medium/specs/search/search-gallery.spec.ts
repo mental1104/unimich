@@ -10,6 +10,10 @@ const setup = () =>
   );
 
 test.describe('search gallery viewer', () => {
+  /** 照片详情会读取既有离线地名接口；这里提供空辅助数据，继续验证原搜索导航。 */
+  test.beforeEach(({ api }) => {
+    api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  });
   test('deleting advances to the next result', async ({ page, data, api, app }) => {
     const assets = setup();
     data.addAssets(assets);

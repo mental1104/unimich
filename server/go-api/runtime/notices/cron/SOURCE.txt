@@ -1,0 +1,4 @@
+cron 4.4.0, npm package cron (MIT).
+Frozen TypeScript reference image uses cron 4.4.0.
+The Go API reimplements the finite field grammar, presets and day matching in internal/domain/futo_cron.go.
+No JavaScript cron implementation or Node runtime is packaged.

@@ -1,0 +1,7 @@
+@futo-org/restic-wrapper 1.9.0
+Copyright 2025 Immich. MIT License (included unchanged in LICENSE).
+Frozen source: TypeScript reference image
+sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166
+Package dist/index.mjs was inspected for Restic arguments, password environment,
+initialization and JSON protocol behavior. The Unimich API invokes Restic from
+native Go; it does not run or distribute the JavaScript wrapper runtime.

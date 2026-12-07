@@ -1,0 +1,292 @@
+import { MediaType } from '#lib/constants.ts';
+import type { SearchPresetCatalog } from '#lib/queries/search-preset.query.ts';
+import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
+import { test as base, expect } from '#test/medium/fixtures.ts';
+import { mkdir } from 'node:fs/promises';
+
+/** 中文截图使用独立worker上下文，不把语言脚本带入其他搜索回归用例。 */
+const test = base.extend({
+  workerContext: [
+    async ({ browser }, use, info) => {
+      const context = await browser.newContext({
+        baseURL: info.project.use.baseURL,
+        locale: 'zh-CN',
+        timezoneId: 'UTC',
+        serviceWorkers: 'block',
+        reducedMotion: 'reduce',
+      });
+      await context.addInitScript(() => {
+        if (location.protocol.startsWith('http')) localStorage.setItem('lang', 'zh-Hans');
+      });
+      await use(context);
+      await context.close();
+    },
+    { scope: 'worker' },
+  ],
+});
+
+/** 桩出既有场景分组和地名依赖，不改变待测搜索查询。 */
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
+
+/** 完整布局验证左栏展开、规则照片直达、编辑持久化与单张照片返回；仅使用合成资料。 */
+test('opens rules from the sidebar as photos and reveals conditions only in the editor', async ({
+  page,
+  context,
+  api,
+  data,
+  app,
+}) => {
+  const folderId = '44444444-4444-4444-8444-444444444444';
+  const firstId = '11111111-1111-4111-8111-111111111111';
+  const secondId = '33333333-3333-4333-8333-333333333333';
+  const catalog: SearchPresetCatalog = {
+    folders: [{ id: folderId, name: '旅行与生活' }],
+    presets: [
+      {
+        id: firstId,
+        name: '旅行中收藏的照片',
+        folderId,
+        conditions: { mediaType: MediaType.Image, isFavorite: true, city: 'Kyoto' },
+      },
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        name: '京都 · 风景记录',
+        folderId,
+        conditions: { city: 'Kyoto', mediaType: MediaType.Image },
+      },
+      {
+        id: secondId,
+        name: '高感光度照片',
+        folderId: null,
+        conditions: { mediaType: MediaType.Image, exifConditions: [{ field: 'iso', operator: 'gte', value: 1600 }] },
+      },
+    ],
+  };
+  const assets = Array.from({ length: 160 }, (_, index) =>
+    factory.asset({ ownerId: data.user.id, isFavorite: index < 80, originalFileName: `Sample-${index + 1}.jpg` }),
+  );
+  data.addAssets(assets);
+  api.on({
+    searchAssets: ({ body }) => {
+      const result = data.searchAssets({});
+      const items = assets.slice(body.city === 'Kyoto' ? 0 : 80, body.city === 'Kyoto' ? 80 : 160);
+      return { json: { ...result, assets: { ...result.assets, items, total: items.length, count: items.length } } };
+    },
+  });
+  await context.route('**/api/fork/search-presets/**', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: catalog });
+      return;
+    }
+    const id = new URL(route.request().url()).pathname.split('/').at(-1);
+    expect(route.request().method()).toBe('PATCH');
+    const body = route.request().postDataJSON();
+    catalog.presets = catalog.presets.map((preset) => (preset.id === id ? { ...preset, ...body } : preset));
+    await route.fulfill({ json: catalog.presets.find((preset) => preset.id === id) });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(Route.photos());
+  await page.getByRole('button', { name: '已保存搜索', exact: true }).click();
+  await expect(page).toHaveURL(Route.photos());
+  await page.getByRole('button', { name: '旅行与生活', exact: true }).click();
+  await page.getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
+  await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId }));
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+  await expect
+    .poll(async () => app.timeline.thumbnail(assets[0]).evaluate((element) => element.getBoundingClientRect().height))
+    .toBeLessThanOrEqual(235.5);
+  await expect(page.locator('#search-chips')).toHaveCount(0);
+  await expect(page.getByText('同时满足以下条件', { exact: true })).toHaveCount(0);
+  expect(api.searchAssets).toHaveBeenCalledWith({
+    body: expect.objectContaining({ city: 'Kyoto', isFavorite: true, type: 'IMAGE' }),
+  });
+  // 大于一屏的结果必须能在内部滚动容器中继续呈现，切换规则时回到顶部。
+  const scroller = page.locator('main > .immich-scrollbar');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(app.timeline.thumbnail(assets[79])).toBeVisible();
+  await scroller.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+  const output = process.env.SAVED_SEARCH_PREVIEW_DIR;
+  if (output) {
+    await mkdir(output, { recursive: true });
+    await page.screenshot({ path: `${output}/saved-searches-desktop.png`, fullPage: true });
+  }
+
+  // 切换规则只替换右侧照片，原规则条件不混入下一次请求。
+  await page.getByRole('link', { name: '高感光度照片', exact: true }).click();
+  await expect(app.timeline.thumbnail(assets[80])).toBeVisible();
+  await expect(app.timeline.thumbnail(assets[0])).toHaveCount(0);
+  expect(api.searchAssets).toHaveBeenCalledWith({
+    body: expect.objectContaining({ filter: expect.objectContaining({ iso: { gte: 1600 } }) }),
+  });
+  await page.getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+  await app.timeline.thumbnail(assets[0]).click();
+  await app.viewer.waitForAsset(assets[0]);
+  await page.goBack();
+  await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId }));
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('城市 · Kyoto', { exact: true })).toBeVisible();
+  if (output) await page.screenshot({ path: `${output}/saved-searches-editor.png`, fullPage: true });
+  await dialog.getByRole('textbox').nth(0).fill('旅途精选');
+  await dialog.getByRole('combobox', { name: '所属文件夹' }).selectOption('');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '旅途精选', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+  await expect(page.locator('#search-chips')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toBeVisible();
+  await expect
+    .poll(async () => app.timeline.thumbnail(assets[0]).evaluate((element) => element.getBoundingClientRect().height))
+    .toBeLessThanOrEqual(100.5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (output) await page.screenshot({ path: `${output}/saved-searches-mobile.png`, fullPage: true });
+});
+
+/** 第一条规则响应迟到，也不能覆盖第二条规则的照片或混入结果集合。 */
+test('keeps the selected rules photos when a previous response arrives late', async ({
+  page,
+  context,
+  api,
+  data,
+  app,
+}) => {
+  const firstId = '11111111-1111-4111-8111-111111111111';
+  const secondId = '22222222-2222-4222-8222-222222222222';
+  const first = factory.asset({ ownerId: data.user.id });
+  const second = factory.asset({ ownerId: data.user.id });
+  data.addAssets([first, second]);
+  const catalog: SearchPresetCatalog = {
+    folders: [],
+    presets: [
+      { id: firstId, name: 'Slow rule', conditions: { city: 'Kyoto' } },
+      { id: secondId, name: 'Current rule', conditions: { city: 'Osaka' } },
+    ],
+  };
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  api.on({
+    searchAssets: async ({ body }) => {
+      if (body.city === 'Kyoto') await gate;
+      const result = data.searchAssets({});
+      const items = [body.city === 'Kyoto' ? first : second];
+      return { json: { ...result, assets: { ...result.assets, items, count: 1, total: 1 } } };
+    },
+  });
+  await context.route('**/api/fork/search-presets/catalog', (route) => route.fulfill({ json: catalog }));
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(Route.savedSearches({ ruleId: firstId }));
+    await expect.poll(() => api.searchAssets.calls.length).toBe(1);
+    await page.getByRole('link', { name: 'Current rule', exact: true }).click();
+    await expect(app.timeline.thumbnail(second)).toBeVisible();
+    const lateResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/search/metadata') && response.request().postDataJSON()?.city === 'Kyoto',
+    );
+    release();
+    await lateResponse;
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
+    await expect(app.timeline.thumbnail(first)).toHaveCount(0);
+    await expect(app.timeline.thumbnail(second)).toBeVisible();
+    expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ city: 'Osaka' }) });
+    expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ city: 'Kyoto' }) });
+  } finally {
+    release();
+  }
+});
+
+/** 在真实浏览器拖动规则，验证组内顺序、空组、移回未分组、刷新及保存失败时不显示假成功。 */
+test('drags rules between ordered positions and folders without changing conditions', async ({ page, context, logger }) => {
+  const first = '11111111-1111-4111-8111-111111111111';
+  const second = '22222222-2222-4222-8222-222222222222';
+  const third = '33333333-3333-4333-8333-333333333333';
+  const folderA = '44444444-4444-4444-8444-444444444444';
+  const folderB = '55555555-5555-4555-8555-555555555555';
+  const catalog: SearchPresetCatalog = {
+    folders: [
+      { id: folderA, name: '测试相机' },
+      { id: folderB, name: '空文件夹' },
+    ],
+    presets: [first, second, third].map((id, index) => ({
+      id,
+      name: `拖拽规则${index + 1}`,
+      folderId: folderA,
+      conditions: { model: `Synthetic camera ${index}` },
+    })),
+  };
+  const original = structuredClone(catalog.presets);
+  const moves: Array<{ id: string; folderId: string | null; beforeId: string | null }> = [];
+  let fail = false;
+  await context.route('**/api/fork/search-presets/**', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: catalog });
+    expect(route.request().method()).toBe('PATCH');
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    const body = route.request().postDataJSON();
+    expect(Object.keys(body).sort()).toEqual(['beforeId', 'folderId']);
+    moves.push({ id, ...body });
+    if (fail) return route.fulfill({ status: 500, json: { message: 'Synthetic save failure' } });
+    const rule = catalog.presets.find((rule) => rule.id === id)!;
+    catalog.presets = catalog.presets.filter((rule) => rule.id !== id);
+    rule.folderId = body.folderId;
+    const index =
+      body.beforeId === null ? catalog.presets.length : catalog.presets.findIndex((rule) => rule.id === body.beforeId);
+    catalog.presets.splice(index, 0, rule);
+    await route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(Route.photos());
+  await page.getByRole('button', { name: '已保存搜索', exact: true }).click();
+  await page.getByRole('button', { name: '测试相机', exact: true }).click();
+  const tree = page.locator('#saved-search-rule-tree');
+  const links = tree.getByRole('link');
+  const one = page.getByRole('link', { name: '拖拽规则1', exact: true });
+  const two = page.getByRole('link', { name: '拖拽规则2', exact: true });
+  const three = page.getByRole('link', { name: '拖拽规则3', exact: true });
+  await three.dragTo(one, { targetPosition: { x: 20, y: 3 } });
+  await expect(links).toHaveText(['拖拽规则3', '拖拽规则1', '拖拽规则2']);
+  expect(moves.at(-1)).toEqual({ id: third, folderId: folderA, beforeId: first });
+  await one.dragTo(page.getByRole('button', { name: '空文件夹', exact: true }));
+  await expect(one).toHaveCount(0);
+  await page.getByRole('button', { name: '空文件夹', exact: true }).click();
+  await expect(one).toBeVisible();
+  expect(moves.at(-1)).toEqual({ id: first, folderId: folderB, beforeId: null });
+  // “未分组”仅在拖动期间出现，需要先启动鼠标拖动再定位落点。
+  await one.hover();
+  await page.mouse.down();
+  await page.mouse.move(100, 350, { steps: 8 });
+  await tree.getByRole('button', { name: '未分组', exact: true }).hover();
+  await page.mouse.up();
+  await expect.poll(() => catalog.presets.find((rule) => rule.id === first)?.folderId).toBeNull();
+  await expect(one).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: '已保存搜索', exact: true }).click();
+  await page.getByRole('button', { name: '测试相机', exact: true }).click();
+  await expect(one).toBeVisible();
+  await expect(links).toHaveText(['拖拽规则1', '拖拽规则3', '拖拽规则2']);
+  fail = true;
+  await two.dragTo(three, { targetPosition: { x: 20, y: 3 } });
+  await expect(tree).toHaveAttribute('aria-busy', 'false');
+  await expect(links).toHaveText(['拖拽规则1', '拖拽规则3', '拖拽规则2']);
+  for (const rule of catalog.presets)
+    expect(rule.conditions).toEqual(original.find((item) => item.id === rule.id)?.conditions);
+  await expect(page).toHaveURL(Route.photos());
+  expect(logger.error).toHaveBeenCalledWith(/500/);
+});

@@ -1,0 +1,5 @@
+send 1.2.1
+Repository: "pillarjs/send"
+License: MIT (LICENSE included unchanged).
+Original download, precondition, freshness and byte-range behavior inspected from the frozen TypeScript runtime. Unimich implements the HTTP contract in native Go; this is not an unmodified package distribution.
+Modified implementation: internal/transport/httpapi/futo_job_download.go

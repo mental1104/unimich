@@ -7,7 +7,10 @@ export const newMetadataRepositoryMock = (): Mocked<RepositoryInterface<Metadata
     setMaxConcurrency: vitest.fn(),
     teardown: vitest.fn(),
     readTags: vitest.fn(),
-    writeTags: vitest.fn(),
+    readBackupTags: vitest.fn(),
+    readTimelineDateTags: vitest.fn(),
+    writeTimelineTags: vitest.fn(),
+    writeTags: vitest.fn().mockResolvedValue(true),
     extractBinaryTag: vitest.fn(),
   };
 };

@@ -1,0 +1,589 @@
+import Foundation
+import SQLite3
+import Testing
+@testable import Remmich
+
+@Suite(.serialized)
+struct LibraryIndexStoreTests {
+    @Test func retainedNamesAndEmailsAreScopedAndDeletedWithTheirLocalData() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let first = SavedSessionRegistryTests.session("first")
+        let second = SavedSessionRegistryTests.session("second")
+        try await store.recordAccountIdentity(first)
+        try await store.recordAccountIdentity(second)
+        let firstScope = MediaAccountScope(session: first)
+        let secondScope = MediaAccountScope(session: second)
+        let sessions = KeychainSessionStore(records: SessionRecordFixture())
+        try await sessions.save(first)
+        try await sessions.delete()
+        let reader = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let accounts = try await reader.storedAccounts()
+        let retained = try #require(accounts.first { $0.namespace == firstScope.cacheNamespace })
+        #expect(retained.accountName == first.name && retained.accountEmail == first.userEmail)
+        let other = try #require(accounts.first { $0.namespace == secondScope.cacheNamespace })
+        #expect(other.accountName == second.name && other.accountEmail == second.userEmail)
+        #expect(try await sessions.savedSessions().isEmpty)
+        try await reader.removeAccount(namespace: firstScope.cacheNamespace)
+        #expect(try await reader.storedAccounts().map(\.namespace) == [secondScope.cacheNamespace])
+    }
+
+    @Test func unsupportedSchemaRequiresResetWithoutChangingExistingData() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "current")
+        let files = await store.databaseFiles(scope: scope)
+        try FileManager.default.createDirectory(at: files.catalog.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var handle: OpaquePointer?
+        try #require(sqlite3_open(files.catalog.path, &handle) == SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        try #require(sqlite3_exec(handle, "CREATE TABLE existing_data(value TEXT); INSERT INTO existing_data VALUES('kept'); PRAGMA user_version = 6", nil, nil, nil) == SQLITE_OK)
+        await #expect(throws: LibraryIndexStoreError.self) {
+            try await store.prepare(scope: scope)
+        }
+        var statement: OpaquePointer?
+        try #require(sqlite3_prepare_v2(handle, "SELECT (SELECT user_version FROM pragma_user_version), value FROM existing_data", -1, &statement, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        try #require(sqlite3_step(statement) == SQLITE_ROW)
+        #expect(sqlite3_column_int(statement, 0) == 6)
+        #expect(try String(cString: #require(sqlite3_column_text(statement, 1))) == "kept")
+    }
+
+    @Test func accountSummariesUseAcceptedAssetsAndVerifiedThumbnailMetadataPairs() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let first = Self.scope(userID: "summary-first")
+        let second = Self.scope(userID: "summary-second")
+        let generation = try await store.beginGeneration(scope: first)
+        try await store.upsert(assets: [Self.asset(id: "one"), Self.asset(id: "two"), Self.asset(id: "stale")], generation: generation, scope: first)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: 4, scope: first)
+        try await store.setPaused(true, scope: first)
+        let syncDate = Date(timeIntervalSince1970: 1234)
+        try await store.setLastIndexSyncAt(syncDate, scope: first)
+        try await store.setLastCacheSyncAt(syncDate, scope: first)
+        let otherGeneration = try await store.beginGeneration(scope: second)
+        try await store.upsert(assets: [Self.asset(id: "other")], generation: otherGeneration, scope: second)
+        _ = try await store.acceptGeneration(otherGeneration, watermark: nil, historicalCursor: nil, expectedAssetCount: 1, scope: second)
+        for (id, kind, verified, bytes) in [
+            ("one", MediaDerivative.thumbnail, true, Int64(99)),
+            ("two", .thumbnail, false, 500),
+            ("one", .original, true, 50000),
+            ("orphan", .thumbnail, true, 300),
+            ("stale", .thumbnail, true, 800),
+        ] {
+            try await store.upsert(derivatives: [
+                .init(assetID: id, derivative: kind, pixelSize: nil, sourceRevision: id == "stale" ? "old-revision" : Self.asset(id: id).updatedAt.ISO8601Format(), relativeFileKey: id + kind.rawValue,
+                      byteCount: bytes, digest: "fixture", isVerified: verified, lastAccessedAt: .now, completedAt: .now),
+            ], scope: first)
+        }
+        for id in ["one", "two", "orphan", "stale"] {
+            try await store.upsert(assetDetail: .init(
+                id: id, capturedAt: .now, originalFileName: "fixture.jpg", originalMimeType: nil,
+                width: nil, height: nil, description: nil, cameraMake: nil, cameraModel: nil, lensModel: nil,
+                fileSizeBytes: nil, iso: nil, focalLength: nil, aperture: nil, exposureTime: nil,
+                latitude: nil, longitude: nil, city: nil, state: nil, country: nil
+            ), scope: first)
+        }
+        let staging = try await store.beginGeneration(scope: first)
+        try await store.upsert(assets: [Self.asset(id: "unaccepted")], generation: staging, scope: first)
+        let accounts = try await store.storedAccounts()
+        let summary = try #require(accounts.first { $0.namespace == first.cacheNamespace })
+        #expect(summary.indexedAssetCount == 3 && summary.expectedAssetCount == 4 && summary.isIndexPaused)
+        #expect(summary.thumbnailCount == 1 && summary.metadataCount == 3 && summary.cachedAssetCount == 1)
+        #expect(summary.thumbnailBytes == 99)
+        #expect(summary.lastIndexSyncAt == syncDate && summary.lastCacheSyncAt == syncDate)
+        let other = try #require(accounts.first { $0.namespace == second.cacheNamespace })
+        #expect(other.indexedAssetCount == 1 && other.expectedAssetCount == 1 && !other.isIndexPaused)
+        #expect(other.thumbnailCount == 0 && other.metadataCount == 0 && other.thumbnailBytes == 0)
+    }
+
+    @Test func openingPhotosUseOnlyNewestAcceptedVisibleRowsAndTheirVerifiedThumbnails() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "opening-photos")
+        let generation = try await store.beginGeneration(scope: scope)
+        let assets = [
+            Self.asset(id: "old", captureTime: 90),
+            Self.asset(id: "new", captureTime: 100, kind: .video),
+            Self.asset(id: "newest", captureTime: 110),
+            Self.asset(id: "hidden", captureTime: 120, visibility: "hidden"),
+            Self.asset(id: "trashed", captureTime: 130, trashed: true),
+        ]
+        try await store.upsert(assets: assets, generation: generation, scope: scope)
+        #expect(try await store.openingTimelineWindow(scope: scope, limit: 2) == nil)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil,
+                                             expectedAssetCount: assets.count, scope: scope)
+        try await store.upsert(derivatives: assets.map {
+            .init(assetID: $0.id, derivative: .thumbnail, pixelSize: nil, sourceRevision: $0.updatedAt.ISO8601Format(),
+                  relativeFileKey: "\($0.id).jpg", byteCount: 100, digest: "fixture", isVerified: $0.id != "new",
+                  lastAccessedAt: .now, completedAt: .now)
+        }, scope: scope)
+        let staging = try await store.beginGeneration(scope: scope)
+        try await store.upsert(assets: [Self.asset(id: "staging", captureTime: 140)], generation: staging, scope: scope)
+        let window = try #require(await store.openingTimelineWindow(scope: scope, limit: 2))
+        #expect(window.generation == generation)
+        #expect(window.assets.map(\.id) == ["newest", "new"])
+        #expect(window.thumbnails.map(\.assetID) == ["newest"])
+        let videoWindow = try #require(await store.openingTimelineWindow(scope: scope, limit: 2, mediaScope: .videos))
+        #expect(videoWindow.assets.map(\.id) == ["new"])
+        #expect(videoWindow.thumbnails.isEmpty)
+        let covers = try await store.albumCoverThumbnails(scope: scope, assetIDs: ["newest", "new"])
+        #expect(covers.map(\.assetID) == ["newest"])
+        let otherScope = Self.scope(userID: "other-opening-covers")
+        #expect(try await store.albumCoverThumbnails(scope: otherScope, assetIDs: ["newest"]).isEmpty)
+    }
+
+    @Test func syncTimestampsPreservePersistedUnixSeconds() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "fractional-sync-time")
+        try await store.prepare(scope: scope)
+        let generation = try await store.beginGeneration(scope: scope)
+        _ = try await store.acceptGeneration(
+            generation, watermark: nil, historicalCursor: nil, expectedAssetCount: 0, scope: scope
+        )
+        // A reference-epoch ULP at this date is smaller than a Unix-epoch ULP.
+        let timestamp = Date(timeIntervalSinceReferenceDate: Double(800_000_000).nextUp)
+        try await store.setLastIndexSyncAt(timestamp, scope: scope)
+        try await store.setLastCacheSyncAt(timestamp, scope: scope)
+        let snapshot = try #require(try await store.snapshot(scope: scope))
+        let indexTimestamp = try #require(snapshot.syncState.lastIndexSyncAt)
+        let cacheTimestamp = try #require(snapshot.syncState.lastCacheSyncAt)
+        #expect(indexTimestamp.timeIntervalSince1970 == timestamp.timeIntervalSince1970)
+        #expect(cacheTimestamp.timeIntervalSince1970 == timestamp.timeIntervalSince1970)
+    }
+
+    @Test func createsCurrentSchemaAndReadsOnlyAcceptedGeneration() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "one")
+
+        try await store.prepare(scope: scope)
+        #expect(try await store.schemaVersion() == SQLiteLibraryIndexStore.currentSchemaVersion)
+        let generation = try await store.beginGeneration(scope: scope)
+        try await store.upsert(
+            assets: [Self.asset(id: "asset-1")],
+            generation: generation,
+            scope: scope
+        )
+        #expect(try await store.snapshot(scope: scope) == nil)
+
+        _ = try await store.acceptGeneration(
+            generation,
+            watermark: Date(timeIntervalSince1970: 500),
+            historicalCursor: "cursor",
+            expectedAssetCount: 4,
+            scope: scope
+        )
+        let indexSyncAt = Date(timeIntervalSince1970: 600)
+        let cacheSyncAt = Date(timeIntervalSince1970: 700)
+        try await store.setLastIndexSyncAt(indexSyncAt, scope: scope)
+        try await store.setLastCacheSyncAt(cacheSyncAt, scope: scope)
+        let snapshot = try #require(try await store.snapshot(scope: scope))
+        #expect(snapshot.generation == generation)
+        #expect(snapshot.assets.map(\.id) == ["asset-1"])
+        #expect(snapshot.syncState.indexedAssetCount == 1)
+        #expect(snapshot.syncState.expectedAssetCount == 4)
+        #expect(snapshot.syncState.historicalCursor == "cursor")
+        #expect(snapshot.syncState.lastIndexSyncAt == indexSyncAt)
+        #expect(snapshot.syncState.lastCacheSyncAt == cacheSyncAt)
+
+        try await store.setLastCacheSyncAt(nil, scope: scope)
+        let cacheClearedSnapshot = try #require(try await store.snapshot(scope: scope))
+        #expect(cacheClearedSnapshot.syncState.lastIndexSyncAt == indexSyncAt)
+        #expect(cacheClearedSnapshot.syncState.lastCacheSyncAt == nil)
+    }
+
+    @Test func collectionCatalogSurvivesTimelinePublicationAndKeepsExactQueryFields() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "owner")
+        let other = Self.scope(userID: "other")
+        let record = Self.asset(id: "cover")
+        let bucket = TimelineBucketID(rawValue: record.bucketKey)
+        let key = LibraryIndexCard.recentlyTaken.timelineKey
+        var asset = record.timelineAssetSummary
+        asset.stack = .init(id: "stack", assetCount: 2)
+        asset.place = .init(city: "Shanghai", country: "China")
+        var otherPlace = Self.asset(id: "other-place").timelineAssetSummary
+        otherPlace.place = .init(city: "Paris", country: "France")
+        try await store.saveCollectionTimeline(.init(summaries: [.init(id: bucket, assetCount: 2)], olderCursor: 0),
+                                               key: key, scope: scope, replacing: [bucket: [asset, otherPlace]], removing: [])
+
+        let generation = try await store.beginGeneration(scope: scope)
+        try await store.upsert(assets: [record], generation: generation, scope: scope)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: 1, scope: scope)
+        let saved = try await store.collectionAssets(key, bucket: bucket, scope: scope)
+        #expect(saved == [asset, otherPlace])
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: other) == nil)
+        let places = try await store.collectionPlaceCovers(scope: scope, offset: 0, limit: 1)
+        #expect(places?.count == 2 && places?.covers == [asset])
+        let allPlaces = try await store.collectionPlaceCovers(scope: scope, offset: 0, limit: .max)
+        #expect(allPlaces?.count == 2 && allPlaces?.covers == [asset, otherPlace])
+
+        try await store.saveCollectionTimeline(.init(summaries: [], olderCursor: 0), key: key,
+                                               scope: scope, replacing: [:], removing: [bucket])
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == nil)
+        let remainingPlaces = try await store.collectionPlaceCovers(scope: scope, offset: 0, limit: 1)?.count
+        #expect(remainingPlaces == 0)
+        #expect(try await store.snapshot(scope: scope)?.assets.map(\.id) == [record.id])
+    }
+
+    @Test func libraryDeltaChecksRecentAndChangedMonthsAndRotatesEarlierMonths() {
+        let summaries = (1 ... 7).reversed().map {
+            TimelineBucketSummary(id: .init(rawValue: "2026-0\($0)-01"), assetCount: 2)
+        }
+        let prior = summaries.dropLast().map(\.self)
+        let first = LibraryTimelineCatalog.delta(from: .init(summaries: prior, olderCursor: 0), summaries: summaries, rebuild: false)
+        #expect(first.buckets.map(\.id) == Array(summaries.prefix(4)).map(\.id) + [summaries[6].id])
+        let next = LibraryTimelineCatalog.delta(from: .init(summaries: summaries, olderCursor: first.cursor),
+                                                summaries: summaries, rebuild: false)
+        #expect(next.buckets.map(\.id) == [summaries[0].id, summaries[1].id, summaries[4].id, summaries[5].id])
+        #expect(LibraryTimelineCatalog.delta(from: nil, summaries: summaries, rebuild: true).buckets == summaries)
+    }
+
+    @Test func isolatesAccountsAndRetainsPriorAcceptedGeneration() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let first = Self.scope(userID: "one")
+        let second = Self.scope(userID: "two")
+
+        let accepted = try await store.beginGeneration(scope: first)
+        try await store.upsert(
+            assets: [Self.asset(id: "accepted", checksum: "accepted-revision")],
+            generation: accepted,
+            scope: first
+        )
+        _ = try await store.acceptGeneration(
+            accepted,
+            watermark: nil,
+            historicalCursor: nil,
+            expectedAssetCount: 1,
+            scope: first
+        )
+        let interrupted = try await store.beginGeneration(scope: first)
+        try await store.upsert(
+            assets: [
+                Self.asset(id: "accepted", checksum: "interrupted-revision"),
+                Self.asset(id: "unaccepted"),
+            ],
+            generation: interrupted,
+            scope: first
+        )
+
+        let other = try await store.beginGeneration(scope: second)
+        try await store.upsert(assets: [Self.asset(id: "other")], generation: other, scope: second)
+        _ = try await store.acceptGeneration(
+            other,
+            watermark: nil,
+            historicalCursor: nil,
+            expectedAssetCount: 1,
+            scope: second
+        )
+
+        #expect(try await store.snapshot(scope: first)?.generation == accepted)
+        #expect(try await store.snapshot(scope: first)?.assets.map(\.id) == ["accepted"])
+        #expect(try await store.snapshot(scope: first)?.assets.first?.checksum == "accepted-revision")
+        #expect(try await store.snapshot(scope: second)?.assets.map(\.id) == ["other"])
+    }
+
+    @Test func persistsGroupsAndDerivativeManifestSeparately() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "one")
+        let generation = try await store.beginGeneration(scope: scope)
+        let now = Date(timeIntervalSince1970: 1000)
+        try await store.replace(
+            groups: [
+                .init(
+                    mediaScope: .photos,
+                    level: "day",
+                    key: "2026-10-18",
+                    intervalStart: now,
+                    intervalEnd: now.addingTimeInterval(86400),
+                    assetCount: 3,
+                    owningBucketKeys: ["2026-10-01"],
+                    coverAssetIDs: ["asset-1"],
+                    mosaicSeed: UInt64.max
+                ),
+            ],
+            generation: generation,
+            scope: scope
+        )
+        try await store.upsert(
+            derivatives: [
+                .init(
+                    assetID: "asset-1",
+                    derivative: .preview,
+                    pixelSize: .init(width: 1206, height: 1809),
+                    sourceRevision: "revision",
+                    relativeFileKey: "preview/asset-1.jpg",
+                    byteCount: 428_000,
+                    digest: "digest",
+                    isVerified: true,
+                    lastAccessedAt: now,
+                    completedAt: now
+                ),
+            ],
+            scope: scope
+        )
+        _ = try await store.acceptGeneration(
+            generation,
+            watermark: nil,
+            historicalCursor: nil,
+            expectedAssetCount: 0,
+            scope: scope
+        )
+
+        let snapshot = try #require(try await store.snapshot(scope: scope))
+        #expect(snapshot.groups.first?.mosaicSeed == UInt64.max)
+        #expect(snapshot.derivatives.first?.byteCount == 428_000)
+        try await store.clearDerivatives(scope: scope, kinds: [.preview])
+        #expect(try await store.snapshot(scope: scope)?.derivatives.isEmpty == true)
+        #expect(try await store.snapshot(scope: scope)?.groups.count == 1)
+    }
+
+    @Test func promotionAndMaintenanceKeepOnlyAcceptedGenerationData() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "bounded")
+
+        let first = try await store.beginGeneration(scope: scope)
+        try await store.upsert(
+            assets: [Self.asset(id: "first")],
+            generation: first,
+            scope: scope
+        )
+        _ = try await store.acceptGeneration(
+            first,
+            watermark: nil,
+            historicalCursor: "older",
+            expectedAssetCount: 2,
+            scope: scope
+        )
+
+        let second = try await store.beginGeneration(scope: scope)
+        try await store.upsert(
+            assets: [Self.asset(id: "second")],
+            generation: second,
+            scope: scope
+        )
+        let promotion = try await store.acceptGeneration(
+            second,
+            watermark: nil,
+            historicalCursor: nil,
+            expectedAssetCount: 2,
+            scope: scope
+        )
+        #expect(promotion.removedGenerations == 1)
+        #expect(promotion.removedAssetRows == 1)
+        #expect(try await store.snapshot(scope: scope)?.assets.map(\.id) == ["first", "second"])
+
+        let abandoned = try await store.beginGeneration(scope: scope)
+        // Reclaim actual asset pages; a tiny row-only fixture cannot promise a
+        // monotonic file size after VACUUM repacks the enlarged schema/indexes.
+        try await store.upsert(
+            assets: (0 ..< 256).map { Self.asset(id: "abandoned-\($0)") },
+            generation: abandoned,
+            scope: scope
+        )
+        let maintenance = try #require(
+            try await store.finishMaintenanceIfNeeded(scope: scope)
+        )
+        #expect(maintenance.removedGenerations == 1)
+        #expect(maintenance.removedAssetRows == 258)
+        #expect(maintenance.metadataBytesAfter <= maintenance.metadataBytesBefore)
+        #expect(maintenance.didCompact)
+        #expect(try await store.snapshot(scope: scope)?.generation == second)
+        #expect(try await store.snapshot(scope: scope)?.assets.map(\.id) == ["first", "second"])
+    }
+
+    @Test func listsAndRemovesOnlyTheSelectedStoredAccount() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let first = Self.scope(userID: "retained-one")
+        let second = Self.scope(userID: "retained-two")
+        let now = Date(timeIntervalSince1970: 1000)
+
+        for (scope, assetID) in [(first, "first"), (second, "second")] {
+            let generation = try await store.beginGeneration(scope: scope)
+            try await store.upsert(
+                assets: [Self.asset(id: assetID)],
+                generation: generation,
+                scope: scope
+            )
+            try await store.upsert(
+                derivatives: [
+                    .init(
+                        assetID: assetID,
+                        derivative: .thumbnail,
+                        pixelSize: .init(width: 256, height: 256),
+                        sourceRevision: "revision",
+                        relativeFileKey: "thumbnail/\(assetID).jpg",
+                        byteCount: 1024,
+                        digest: "digest",
+                        isVerified: true,
+                        lastAccessedAt: now,
+                        completedAt: now
+                    ),
+                ],
+                scope: scope
+            )
+            _ = try await store.acceptGeneration(
+                generation,
+                watermark: nil,
+                historicalCursor: nil,
+                expectedAssetCount: 1,
+                scope: scope
+            )
+        }
+
+        let accounts = try await store.storedAccounts()
+        #expect(accounts.count == 2)
+        #expect(accounts.allSatisfy { $0.indexedAssetCount == 1 })
+        #expect(accounts.allSatisfy { $0.derivativeCount == 1 && $0.derivativeBytes == 1024 })
+
+        try await store.removeAccount(namespace: first.cacheNamespace)
+
+        let remaining = try await store.storedAccounts()
+        #expect(remaining.map(\.namespace) == [second.cacheNamespace])
+        #expect(try await store.snapshot(scope: second)?.assets.map(\.id) == ["second"])
+        #expect(try await store.snapshot(scope: second)?.derivatives.count == 1)
+    }
+
+    @Test func persistsRichAssetDetailPerAccount() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let scope = Self.scope(userID: "detail-owner")
+        let detail = AssetDetail(
+            id: "asset-detail", capturedAt: Date(timeIntervalSince1970: 100),
+            originalFileName: "DSC_0001.JPG", originalMimeType: "image/jpeg",
+            width: 8256, height: 5504, description: "A bird",
+            cameraMake: "Nikon", cameraModel: "NIKON Z f",
+            lensModel: "NIKKOR Z 180-600mm", fileSizeBytes: 18_300_000,
+            iso: 800, focalLength: 600, aperture: 6.3, exposureTime: "1/2000",
+            latitude: 31.2, longitude: 121.5, city: "Shanghai",
+            state: "Shanghai", country: "China"
+        )
+
+        let writer = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        try await writer.upsert(assetDetail: detail, scope: scope)
+        let reader = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        #expect(try await reader.cachedAssetDetail(id: detail.id, scope: scope) == detail)
+        #expect(try await reader.cachedAssetDetailIDs(scope: scope) == [detail.id])
+        #expect(try await reader.cachedAssetDetail(id: detail.id, scope: Self.scope(userID: "other")) == nil)
+
+        try await reader.clearAssetDetails(scope: scope)
+        #expect(try await reader.cachedAssetDetailIDs(scope: scope).isEmpty)
+        try await writer.upsert(assetDetail: detail, scope: scope)
+
+        try await reader.removeAccount(namespace: scope.cacheNamespace)
+        #expect(try await reader.cachedAssetDetail(id: detail.id, scope: scope) == nil)
+    }
+
+    @Test func libraryCoverReadsUseScopedCameraMetadataAndAcceptedGeotaggedAssets() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "owner")
+        let other = Self.scope(userID: "other")
+        let generation = try await store.beginGeneration(scope: scope)
+        let assets = [
+            Self.asset(id: "near", captureTime: 110),
+            Self.asset(id: "distant", captureTime: 115),
+            Self.asset(id: "focus", captureTime: 120, kind: .video),
+            Self.asset(id: "archive", captureTime: 130, visibility: "archive"),
+            Self.asset(id: "partner", captureTime: 140, ownerID: "partner"),
+        ]
+        try await store.upsert(assets: assets, generation: generation, scope: scope)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: assets.count, scope: scope)
+        let staging = try await store.beginGeneration(scope: scope)
+        try await store.upsert(assets: [Self.asset(id: "staging", captureTime: 150)], generation: staging, scope: scope)
+
+        for (id, owner, longitude, model) in [
+            ("focus", scope, 179.8, "Z f"), ("near", scope, -179.9, " \n"), ("distant", scope, 12.0, "Cam"),
+            ("archive", scope, 45.0, "Cam"), ("partner", scope, 46.0, "Cam"), ("staging", scope, 47.0, "Cam"), ("missing", other, 48.0, "Cam"),
+        ] {
+            try await store.upsert(assetDetail: .init(
+                id: id, capturedAt: .now, originalFileName: "fixture.jpg", originalMimeType: nil,
+                width: nil, height: nil, description: nil, cameraMake: nil, cameraModel: model, lensModel: nil,
+                fileSizeBytes: nil, iso: nil, focalLength: nil, aperture: nil, exposureTime: nil,
+                latitude: 25, longitude: longitude, city: nil, state: nil, country: nil
+            ), scope: owner)
+        }
+
+        let flags = try await store.libraryCameraMetadata(assetIDs: ["near", "focus", "missing"], scope: scope)
+        #expect(flags == ["near": false, "focus": true])
+        let places = try await store.libraryPlacesCoverCoordinates(scope: scope)
+        #expect(places.map(\.longitude).sorted() == [-179.9, 12.0, 179.8])
+        #expect(try await store.libraryPlacesCoverCoordinates(scope: other).isEmpty)
+    }
+
+    private static func scope(userID: String) -> MediaAccountScope {
+        MediaAccountScope(session: .init(
+            apiURL: URL(string: "https://example.com/api")!,
+            accessToken: "token",
+            userID: userID,
+            userEmail: "\(userID)@example.com",
+            name: userID,
+            isAdmin: false,
+            serverVersion: .init(major: 3, minor: 2, patch: 0, prerelease: nil)
+        ))
+    }
+
+    private static func asset(id: String, checksum: String = "checksum", captureTime: TimeInterval = 100,
+                              visibility: String = "timeline", trashed: Bool = false,
+                              kind: LibraryIndexAssetKind = .image, ownerID: String = "owner") -> LibraryIndexAssetRecord
+    {
+        .init(
+            id: id,
+            ownerID: ownerID,
+            kind: kind,
+            livePhotoVideoID: nil,
+            capturedAt: Date(timeIntervalSince1970: captureTime),
+            uploadedAt: Date(timeIntervalSince1970: 101),
+            updatedAt: Date(timeIntervalSince1970: 102),
+            checksum: checksum,
+            width: 4000,
+            height: 3000,
+            aspectRatio: 4.0 / 3.0,
+            durationMilliseconds: nil,
+            isFavorite: false,
+            visibility: visibility,
+            isTrashed: trashed,
+            isOffline: false,
+            bucketKey: "2026-10-01",
+            dayKey: "2026-10-18",
+            weekKey: "2026-W42",
+            monthKey: "2026-10",
+            yearKey: "2026"
+        )
+    }
+}
+
+private struct Fixture {
+    let directory: URL
+    let databaseURL: URL
+
+    init() throws {
+        directory = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        databaseURL = directory.appending(path: "index.sqlite3")
+    }
+
+    func cleanup() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+}

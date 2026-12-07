@@ -1,0 +1,561 @@
+{
+  "kind": "frozen_synthetic_backup_date_reference",
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "rows": [
+    {
+      "label": "exif-local",
+      "value": "1970:01:02 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "37137ed62c8b75f7ae66867649006c6d8d266efab8eabc921bf10c373d8b3750"
+    },
+    {
+      "label": "fraction",
+      "value": "1970:01:02 03:04:05.123456789",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QF0aHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUuMTIzNDU2Nzg5Ii8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "2d0a8d17973883457405433b087b766b19b56bc336a94b9096669001ea0f6f05"
+    },
+    {
+      "label": "offset",
+      "value": "1970:01:02 03:04:05+08:00",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFwaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUrMDg6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "026afeb81b6c7541485d447ea2c471bd86d7ae1f38e3ddd0090f7f29cc99e7ae"
+    },
+    {
+      "label": "offset-compact",
+      "value": "1970:01:02 03:04:05+0800",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFvaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUrMDgwMCIvPjwvcmRmOlJERj48L3g6eG1wbWV0YT7/2wCEAAUGBgsICwsLCwsNCwsLDQ4ODQ0ODg8NDg4ODQ8QEBARERAQEBAPExITDxARExQUExETFhYWExYVFRYZFhkWFhIBBQUFCgcKCAkJCAsICggLCgoJCQoKDAkKCQoJDA0LCgsLCgsNDAsLCAsLDAwMDQ0MDA0KCwoNDA0NDBMUExMTnP/AABEIABAAEAMBIgACEQEDEQH/xAApAAEAAwAAAAAAAAAAAAAAAAAABQYHEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIAAwAAPwDHgFmQT//Z",
+      "sha256": "366b10555a8692ef8bb2f907f072a4386c72ea59a5308ca6e5520e8f30eb328d"
+    },
+    {
+      "label": "offset-hour",
+      "value": "1970:01:02 03:04:05+08",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFtaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUrMDgiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "e650ecdf3e626a425ae1211dfa63980a51d477f0d0c6a22f615de48b9b45d3ea"
+    },
+    {
+      "label": "iso",
+      "value": "1970-01-02T03:04:05Z",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFraHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzAtMDEtMDJUMDM6MDQ6MDVaIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "47118665033f09079bdf24cd5e555f364ec15ae96f5b50741f4eea449de80641"
+    },
+    {
+      "label": "slash-invalid",
+      "value": "1970/01/02 03:04:05",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzAvMDEvMDIgMDM6MDQ6MDUiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "d2efbd11e4d4f6b67d2456568f1137136147e5da21a67874eded77b8a7cdddd8"
+    },
+    {
+      "label": "minute",
+      "value": "1970:01:02 03:04",
+      "parserAccepted": true,
+      "parserClock": "19700102_030400",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030400",
+      "bytes": "/9j/4QFnaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "1e01922dca0fc2cd7d0f8a3afa399288e7b91fa98c1d1f7036715f36483c061e"
+    },
+    {
+      "label": "midnight-24",
+      "value": "1970:01:02 24:00:00",
+      "parserAccepted": true,
+      "parserClock": "19700103_000000",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700103_000000",
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMjQ6MDA6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "0261f1c4ddd85c9bd54cea237cd44249cf9dfdbc2cff1a6efef4df7fd9183961"
+    },
+    {
+      "label": "leap-second-invalid",
+      "value": "1970:01:02 23:59:60",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMjM6NTk6NjAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "6617f7e1dbfab51e5d598fbc72bb7757b3ec11e2cadcb4b973146ce74ea5bec5"
+    },
+    {
+      "label": "invalid-day",
+      "value": "1970:02:29 12:00:00",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDI6MjkgMTI6MDA6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "70d587b38f5caa69b4a94f2b9edc9f5c25e16de8187ed66cdf5762358eedc398"
+    },
+    {
+      "label": "invalid-offset",
+      "value": "1970:01:02 03:04:05+99:00",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFwaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUrOTk6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "0b4010aae6e039885ffd0497a7f7fe467dd1c5b25167283e250b447403d1e4ec"
+    },
+    {
+      "label": "invalid-offset-24",
+      "value": "1970:01:02 03:04:05+24:00",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFwaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUrMjQ6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "1b92903976028bff1c31d4692f14f5ca7189e0a81d6ae5cc13bec8a0cf09842d"
+    },
+    {
+      "label": "unsupported-offset",
+      "value": "1970:01:02 03:04:05-00:30",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFwaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUtMDA6MzAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "ebca1aa156676cd2b5b2d1c705baad75bd740ec811f72f922f5901ee874ec77b"
+    },
+    {
+      "label": "unsupported-utc-abbreviation",
+      "value": "1970:01:02 03:04:05 UTC",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFuaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUgVVRDIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "84166e54c3dbf1814445b8861286fc0b3956b69c64d8ac0224340eab16eea54c"
+    },
+    {
+      "label": "zero-year-invalid",
+      "value": "0000:01:01 00:00:00",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjAwMDA6MDE6MDEgMDA6MDA6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "46d5bc2013815bcda26c5a55d5edb23c06acce210ebcf95a550ddd6ae46b780f"
+    },
+    {
+      "label": "original-priority",
+      "value": "1970:02:02 03:04:05",
+      "original": "1970:01:03 10:20:30+05:30",
+      "create": "1970:03:04 11:22:33",
+      "parserAccepted": true,
+      "parserClock": "19700202_030405",
+      "selectedTag": "DateTimeOriginal",
+      "clock": "19700103_102030",
+      "bytes": "/9j/4QHBaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDI6MDIgMDM6MDQ6MDUiIGV4aWY6RGF0ZVRpbWVPcmlnaW5hbD0iMTk3MDowMTowMyAxMDoyMDozMCswNTozMCIgeG1wOkNyZWF0ZURhdGU9IjE5NzA6MDM6MDQgMTE6MjI6MzMiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "59cec9a6acbe3a47645566016ffb9fbc3ce62ea8524473485336808b62ad7c06"
+    },
+    {
+      "label": "create-priority",
+      "value": "1970:02:02 03:04:05",
+      "create": "1970:03:04 11:22:33",
+      "parserAccepted": true,
+      "parserClock": "19700202_030405",
+      "selectedTag": "CreateDate",
+      "clock": "19700304_112233",
+      "bytes": "/9j/4QGPaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDI6MDIgMDM6MDQ6MDUiIHhtcDpDcmVhdGVEYXRlPSIxOTcwOjAzOjA0IDExOjIyOjMzIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "22800379c894c478cd450c961630f032e2ba9499d1c05553d091d3b8a4018f56"
+    },
+    {
+      "label": "month-boundary-offset",
+      "value": "1970:01:31 23:40:00-08:00",
+      "parserAccepted": true,
+      "parserClock": "19700131_234000",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700131_234000",
+      "bytes": "/9j/4QFwaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MzEgMjM6NDA6MDAtMDg6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "107a49ae84b85ff2aa41d39139a84b877e90045e6ec3125e82bf44cb07491d1f"
+    },
+    {
+      "label": "year-boundary-24",
+      "value": "1970:12:31 24:00:00",
+      "parserAccepted": true,
+      "parserClock": "19710101_000000",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19710101_000000",
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MTI6MzEgMjQ6MDA6MDAiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "98cba6e85f312c21b33499a7b50ed38d8fa5df92e340fc8034bb014bca647181"
+    },
+    {
+      "label": "loose-date",
+      "value": "Jan 2 1970 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFqaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IkphbiAyIDE5NzAgMDM6MDQ6MDUiLz48L3JkZjpSREY+PC94OnhtcG1ldGE+/9sAhAAFBgYLCAsLCwsLDQsLCw0ODg0NDg4PDQ4ODg0PEBAQEREQEBAQDxMSEw8QERMUFBMRExYWFhMWFRUWGRYZFhYSAQUFBQoHCggJCQgLCAoICwoKCQkKCgwJCgkKCQwNCwoLCwoLDQwLCwgLCwwMDA0NDAwNCgsKDQwNDQwTFBMTE5z/wAARCAAQABADASIAAhEBAxEB/8QAKQABAAMAAAAAAAAAAAAAAAAAAAUGBxABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACAAMAAD8Ax4BZkE//2Q==",
+      "sha256": "8790c8bc9cc6bc71026f3335e31da1790ebf7bb087ca88de17f891d7d09999dc"
+    },
+    {
+      "label": "loose-comma",
+      "value": "Jan 2 1970, 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFraHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IkphbiAyIDE5NzAsIDAzOjA0OjA1Ii8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "784c999c3addb8fd54b8ee3b4127d5ecc9e531a0770ad0e9470bfebcdde0f7c3"
+    },
+    {
+      "label": "loose-weekday",
+      "value": "Fri Jan 2 03:04:05 1970",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_030405",
+      "bytes": "/9j/4QFuaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IkZyaSBKYW4gMiAwMzowNDowNSAxOTcwIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "2303f1fa4b9ce5d9907637201ce60d0fe9be2806862620363ef3367737efbb1f"
+    },
+    {
+      "label": "loose-am-pm",
+      "value": "Fri 2 Jan 1970 09:04:05 PM",
+      "parserAccepted": true,
+      "parserClock": "19700102_210405",
+      "selectedTag": "SourceImageCreateTime",
+      "clock": "19700102_210405",
+      "bytes": "/9j/4QFxaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IkZyaSAyIEphbiAxOTcwIDA5OjA0OjA1IFBNIi8+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAIQABQYGCwgLCwsLCw0LCwsNDg4NDQ4ODw0ODg4NDxAQEBEREBAQEA8TEhMPEBETFBQTERMWFhYTFhUVFhkWGRYWEgEFBQUKBwoICQkICwgKCAsKCgkJCgoMCQoJCgkMDQsKCwsKCw0MCwsICwsMDAwNDQwMDQoLCg0MDQ0MExQTExOc/8AAEQgAEAAQAwEiAAIRAQMRAf/EACkAAQADAAAAAAAAAAAAAAAAAAAFBgcQAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAgADAAA/AMeAWZBP/9k=",
+      "sha256": "054c91002ee7f0be1423405cfafa1891ca2351b28285452a4c4edec411997d8f"
+    },
+    {
+      "label": "named-zone",
+      "value": "1970:01:02 03:04:05 America/New_York",
+      "parserAccepted": false,
+      "parserClock": null,
+      "selectedTag": null,
+      "clock": null,
+      "bytes": "/9j/4QF7aHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6R1Bhbm89Imh0dHA6Ly9ucy5nb29nbGUuY29tL3Bob3Rvcy8xLjAvcGFub3JhbWEvIiB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiBHUGFubzpTb3VyY2VJbWFnZUNyZWF0ZVRpbWU9IjE5NzA6MDE6MDIgMDM6MDQ6MDUgQW1lcmljYS9OZXdfWW9yayIvPjwvcmRmOlJERj48L3g6eG1wbWV0YT7/2wCEAAUGBgsICwsLCwsNCwsLDQ4ODQ0ODg8NDg4ODQ8QEBARERAQEBAPExITDxARExQUExETFhYWExYVFRYZFhkWFhIBBQUFCgcKCAkJCAsICggLCgoJCQoKDAkKCQoJDA0LCgsLCgsNDAsLCAsLDAwMDQ0MDA0KCwoNDA0NDBMUExMTnP/AABEIABAAEAMBIgACEQEDEQH/xAApAAEAAwAAAAAAAAAAAAAAAAAABQYHEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIAAwAAPwDHgFmQT//Z",
+      "sha256": "c623ce813c6fdab0bb88eb2f7864707f329bc0209279b19aacc31c5377eac042"
+    }
+  ],
+  "parserCases": [
+    {
+      "label": "extra-0",
+      "value": "1970:01:02 03:04:05+00",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-1",
+      "value": "1970:01:02 03:04:05+0",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-2",
+      "value": "1970:01:02 03:04:05+00:00",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-3",
+      "value": "1970:01:02 03:04:05-00:00",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-4",
+      "value": "1970:01:02 03:04:05+05:30:00",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-5",
+      "value": "1970:01:02 03:04:05+05:30:01",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-6",
+      "value": "1970:01:02 03:04:05−08:00",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-7",
+      "value": "1970:01:02 03:04:05+05:90",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-8",
+      "value": "1970:01:02 03:04:05+00:30",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-9",
+      "value": "1970:01:02 03:04:05-12:00",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-10",
+      "value": "1970:01:02 03:04:05-04:30",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-11",
+      "value": "1970:01:02 03:04:05+05:40",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-12",
+      "value": "1970:01:02 03:04:05+08:45",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-13",
+      "value": "1970:01:02 03:04:05+09:45",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-14",
+      "value": "1970:01:02 03:04:05+13:45",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-15",
+      "value": "1970:01:02 03:04:05+15:00",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-16",
+      "value": "1970:01:02 03:04:05 PST",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-17",
+      "value": "1970:01:02 03:04:05 PDT",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-18",
+      "value": "1970:01:02 03:04:05 CST",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-19",
+      "value": "1970:01:02 03:04:05 GMT",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-20",
+      "value": "1970:01:02 03:04:05 UTC",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-21",
+      "value": "1970:01:02 03:04:05 Z",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-22",
+      "value": "1970:01:02 03:04:05Zfoo",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-23",
+      "value": "1970:01:02 03:04:05 GMT+8",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-24",
+      "value": "1970:01:02 03:04:05 UTC+8",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-25",
+      "value": "1970:01:02 03:04:05 pdt",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-26",
+      "value": "1970:01:02 03:04:05 UTC+05:30",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-27",
+      "value": "1970:1:2 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-28",
+      "value": "1970-1-2 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-29",
+      "value": "1970-1-2T03:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-30",
+      "value": "1970:01:02T03:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-31",
+      "value": "1970:01-02 03:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-32",
+      "value": "1970:01:02 24:00",
+      "parserAccepted": true,
+      "parserClock": "19700103_000000"
+    },
+    {
+      "label": "extra-33",
+      "value": "1970:01:02 24:00:00.0",
+      "parserAccepted": true,
+      "parserClock": "19700103_000000"
+    },
+    {
+      "label": "extra-34",
+      "value": "1970:01:02 24:00:00.1",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-35",
+      "value": "0001:01:01 00:00:00",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-36",
+      "value": "1970:01:02 3:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-37",
+      "value": "1970:01:02 03:4:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-38",
+      "value": "1970:01:02 03:04:5",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-39",
+      "value": "1970:01:02  03:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-40",
+      "value": "1970:01:02\t03:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-41",
+      "value": "jan 2 1970 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-42",
+      "value": "Jan 2 1970 3:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-43",
+      "value": "Thu Jan 2 03:04:05 1970",
+      "parserAccepted": false,
+      "parserClock": null
+    },
+    {
+      "label": "extra-44",
+      "value": "Fri 2 Jan 1970 9:04:05 PM",
+      "parserAccepted": true,
+      "parserClock": "19700102_210405"
+    },
+    {
+      "label": "extra-45",
+      "value": "Fri 2 Jan 1970 09:04:05 pm",
+      "parserAccepted": true,
+      "parserClock": "19700102_210405"
+    },
+    {
+      "label": "extra-46",
+      "value": "2 Jan 1970 9:04:05 PM",
+      "parserAccepted": true,
+      "parserClock": "19700102_210405"
+    },
+    {
+      "label": "extra-47",
+      "value": "2 Jan 1970 09:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_090405"
+    },
+    {
+      "label": "extra-48",
+      "value": "02 Jan 1970 03:04:05",
+      "parserAccepted": true,
+      "parserClock": "19700102_030405"
+    },
+    {
+      "label": "extra-49",
+      "value": "January 2 1970 03:04:05",
+      "parserAccepted": false,
+      "parserClock": null
+    }
+  ]
+}

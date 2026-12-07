@@ -1,7 +1,7 @@
 import { defaultLang, locales } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { alwaysLoadOriginalFile, lang, locale } from '#lib/stores/preferences.store.ts';
-import { isWebCompatibleImage } from '#lib/utils/asset-utils.ts';
+import { isSvgImage, isWebCompatibleImage } from '#lib/utils/asset-utils.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { convertBCP47, langs } from '#lib/utils/i18n.ts';
 import {
@@ -210,10 +210,16 @@ export const getAssetUrl = ({
   return getAssetMediaUrl({ id, size, cacheKey });
 };
 
+/**
+获取查看器各层 URL，SVG 预览优先原图，分享限制仍由 getAssetUrl 统一检查。
+@param asset 当前资产及缓存标记。
+@param sharedLink 可选的分享权限；禁止下载或隐藏元数据时始终返回预览。
+@returns 现有鉴权命名空间内的缩略图、预览与原图地址。
+*/
 export function getAssetUrls(asset: AssetResponseDto, sharedLink?: SharedLinkResponseDto) {
   return {
     thumbnail: getAssetMediaUrl({ id: asset.id, cacheKey: asset.thumbhash, size: AssetMediaSize.Thumbnail }),
-    preview: getAssetUrl({ asset, sharedLink })!,
+    preview: getAssetUrl({ asset, sharedLink, forceOriginal: isSvgImage(asset) })!,
     original: getAssetUrl({ asset, sharedLink, forceOriginal: true })!,
   };
 }

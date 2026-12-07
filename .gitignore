@@ -26,6 +26,18 @@ vite.config.js.timestamp-*
 .pnpm-store
 .devcontainer/library
 .devcontainer/.env*
+.insta360-release/
+.panorama-frame-release/
 *.tsbuildinfo
 *.tsbuildInfo
 misc/release/notes.md
+
+# Local dependency links and isolated generated release artifacts
+**/node_modules
+.hls-release/
+.hls-atomic-release/
+.hover-preview-release/
+.playback-release/
+
+# Unified local Go build output
+/build/

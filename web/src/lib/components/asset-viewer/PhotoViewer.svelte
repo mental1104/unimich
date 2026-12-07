@@ -12,7 +12,7 @@
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
-  import { canCopyImageToClipboard, copyImageToClipboard } from '#lib/utils/asset-utils.ts';
+  import { canCopyImageToClipboard, copyImageToClipboard, isSvgImage } from '#lib/utils/asset-utils.ts';
   import { getNaturalSize, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getOcrBoundingBoxes } from '#lib/utils/ocr-utils.ts';
@@ -37,6 +37,8 @@
 
   const { slideshowState, slideshowLook } = slideshowStore;
   const asset = $derived(cursor.current);
+  const vectorImage = $derived(isSvgImage(asset));
+  let svgBackground = $state<'checkerboard' | 'light' | 'dark'>('checkerboard');
 
   let visibleImageReady: boolean = $state(false);
 
@@ -222,12 +224,13 @@
   bind:clientHeight={containerHeight}
   role="presentation"
   ondblclick={onZoom}
-  use:zoomImageAction={{ zoomTarget: adaptiveImage }}
+  use:zoomImageAction={{ zoomTarget: adaptiveImage, maxZoom: vectorImage ? 50 : 10 }}
   {...useSwipe((event) => onSwipe?.(event))}
 >
   <AdaptiveImage
     {asset}
     {sharedLink}
+    {svgBackground}
     {container}
     objectFit={$slideshowState !== SlideshowState.None && $slideshowLook === SlideshowLook.Cover ? 'cover' : 'contain'}
     {onUrlChange}
@@ -299,6 +302,22 @@
       {/each}
     {/snippet}
   </AdaptiveImage>
+  {#if vectorImage}
+    <label
+      class="absolute right-4 bottom-4 z-10 flex items-center gap-2 rounded-lg bg-white/95 p-2 text-sm text-gray-900 shadow-sm dark:bg-gray-900/95 dark:text-gray-100"
+      data-overlay-interactive
+    >
+      {$t('svg_preview.background')}
+      <select
+        class="rounded-sm border border-gray-300 bg-white p-1 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+        bind:value={svgBackground}
+      >
+        <option value="checkerboard">{$t('svg_preview.checkerboard')}</option>
+        <option value="light">{$t('light')}</option>
+        <option value="dark">{$t('dark')}</option>
+      </select>
+    </label>
+  {/if}
 
   {#if assetViewerManager.isFaceEditMode && assetViewerManager.imgRef}
     <FaceEditor htmlElement={assetViewerManager.imgRef} {containerWidth} {containerHeight} assetId={asset.id} />

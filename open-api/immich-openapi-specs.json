@@ -19041,10 +19041,9 @@
   "components": {
     "securitySchemes": {
       "bearer": {
-        "scheme": "Bearer",
+        "scheme": "bearer",
         "bearerFormat": "JWT",
-        "type": "http",
-        "in": "header"
+        "type": "http"
       },
       "cookie": {
         "type": "apiKey",
@@ -20526,6 +20525,13 @@
             "description": "UTC representation of (local) start date (earliest asset)",
             "format": "date-time",
             "type": "string"
+          },
+          "tags": {
+            "description": "Tags associated with the album",
+            "items": {
+              "$ref": "#/components/schemas/TagResponseDto"
+            },
+            "type": "array"
           },
           "updatedAt": {
             "description": "Last update date",
@@ -24133,6 +24139,17 @@
         ],
         "type": "object"
       },
+      "MediaOrientationFilter": {
+        "properties": {
+          "eq": {
+            "$ref": "#/components/schemas/SearchOrientation"
+          }
+        },
+        "required": [
+          "eq"
+        ],
+        "type": "object"
+      },
       "MediaResolution": {
         "enum": [
           "720p",
@@ -27313,6 +27330,26 @@
       },
       "QueueResponseDto": {
         "properties": {
+          "externalContentHashProgress": {
+            "description": "External library content hash index progress",
+            "properties": {
+              "indexed": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "indexed"
+            ],
+            "type": "object"
+          },
           "isPaused": {
             "description": "Whether the queue is paused",
             "type": "boolean"
@@ -27338,7 +27375,32 @@
               "pipeline": {
                 "additionalProperties": {
                   "properties": {
+                    "blocked": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "completed": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "failed": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "notStarted": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "queued": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "running": {
                       "maximum": 9007199254740991,
                       "minimum": 0,
                       "type": "integer"
@@ -27347,6 +27409,13 @@
                       "maximum": 9007199254740991,
                       "minimum": 0,
                       "type": "integer"
+                    },
+                    "unit": {
+                      "enum": [
+                        "assets",
+                        "faces"
+                      ],
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -28655,10 +28724,10 @@
             "$ref": "#/components/schemas/StringFilter"
           },
           "city": {
-            "$ref": "#/components/schemas/StringFilterNullable"
+            "$ref": "#/components/schemas/StringPatternFilter"
           },
           "country": {
-            "$ref": "#/components/schemas/StringFilterNullable"
+            "$ref": "#/components/schemas/StringPatternFilter"
           },
           "createdAt": {
             "$ref": "#/components/schemas/DateFilter"
@@ -28669,7 +28738,16 @@
           "encodedVideoPath": {
             "$ref": "#/components/schemas/StringFilter"
           },
+          "exposureTime": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
+          "fNumber": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
           "fileSizeInBytes": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
+          "focalLength": {
             "$ref": "#/components/schemas/NumberFilter"
           },
           "hasAlbums": {
@@ -28717,6 +28795,9 @@
           "isSwitchScreenshot": {
             "$ref": "#/components/schemas/BoolFilter"
           },
+          "iso": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
           "lensModel": {
             "$ref": "#/components/schemas/StringFilterNullable"
           },
@@ -28739,6 +28820,9 @@
             "minItems": 1,
             "type": "array"
           },
+          "orientation": {
+            "$ref": "#/components/schemas/MediaOrientationFilter"
+          },
           "originalFileName": {
             "$ref": "#/components/schemas/StringPatternFilter"
           },
@@ -28755,7 +28839,7 @@
             "$ref": "#/components/schemas/MediaResolutionFilter"
           },
           "state": {
-            "$ref": "#/components/schemas/StringFilterNullable"
+            "$ref": "#/components/schemas/StringPatternFilter"
           },
           "tagIds": {
             "$ref": "#/components/schemas/IdsFilter"
@@ -28788,10 +28872,10 @@
             "$ref": "#/components/schemas/StringFilter"
           },
           "city": {
-            "$ref": "#/components/schemas/StringFilterNullable"
+            "$ref": "#/components/schemas/StringPatternFilter"
           },
           "country": {
-            "$ref": "#/components/schemas/StringFilterNullable"
+            "$ref": "#/components/schemas/StringPatternFilter"
           },
           "createdAt": {
             "$ref": "#/components/schemas/DateFilter"
@@ -28802,7 +28886,16 @@
           "encodedVideoPath": {
             "$ref": "#/components/schemas/StringFilter"
           },
+          "exposureTime": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
+          "fNumber": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
           "fileSizeInBytes": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
+          "focalLength": {
             "$ref": "#/components/schemas/NumberFilter"
           },
           "hasAlbums": {
@@ -28850,6 +28943,9 @@
           "isSwitchScreenshot": {
             "$ref": "#/components/schemas/BoolFilter"
           },
+          "iso": {
+            "$ref": "#/components/schemas/NumberFilter"
+          },
           "lensModel": {
             "$ref": "#/components/schemas/StringFilterNullable"
           },
@@ -28864,6 +28960,9 @@
           },
           "ocr": {
             "$ref": "#/components/schemas/StringSimilarityFilter"
+          },
+          "orientation": {
+            "$ref": "#/components/schemas/MediaOrientationFilter"
           },
           "originalFileName": {
             "$ref": "#/components/schemas/StringPatternFilter"
@@ -28881,7 +28980,7 @@
             "$ref": "#/components/schemas/MediaResolutionFilter"
           },
           "state": {
-            "$ref": "#/components/schemas/StringFilterNullable"
+            "$ref": "#/components/schemas/StringPatternFilter"
           },
           "tagIds": {
             "$ref": "#/components/schemas/IdsFilter"
@@ -28923,6 +29022,13 @@
           "localDateTime",
           "fileSizeInBytes",
           "rating"
+        ],
+        "type": "string"
+      },
+      "SearchOrientation": {
+        "enum": [
+          "landscape",
+          "portrait"
         ],
         "type": "string"
       },
@@ -34155,6 +34261,15 @@
           },
           "order": {
             "$ref": "#/components/schemas/AssetOrder"
+          },
+          "tagIds": {
+            "description": "Tag IDs associated with the album",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"

@@ -1,0 +1,31 @@
+# 构建 Go API 调用的 libvips 原生工具；测试沿用 server/test/compatibility 的独立工件客户端。
+cmake_minimum_required(VERSION 3.20)
+project(unimich_profile_image LANGUAGES CXX)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(VIPS REQUIRED IMPORTED_TARGET vips-cpp)
+add_executable(unimich-profile-image main.cpp)
+target_compile_features(unimich-profile-image PRIVATE cxx_std_20)
+target_compile_options(unimich-profile-image PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+target_link_libraries(unimich-profile-image PRIVATE PkgConfig::VIPS)
+install(TARGETS unimich-profile-image RUNTIME DESTINATION bin)
+# 修图工作台复用同一 libvips 依赖，保留独立参数与像素处理顺序，避免改变头像输出。
+add_executable(unimich-photo-edit-image ../photo-edit-image/main.cpp)
+target_compile_features(unimich-photo-edit-image PRIVATE cxx_std_20)
+target_compile_options(unimich-photo-edit-image PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+target_link_libraries(unimich-photo-edit-image PRIVATE PkgConfig::VIPS)
+install(TARGETS unimich-photo-edit-image RUNTIME DESTINATION bin)
+# Node发布包所带zlib的源码路径必须显式提供，运行层只打包私有共享库，不引入Node运行时。
+# Node裁剪版上游CMake引用了未随包提供的benchmark，因此在本工程仅编译原库源文件。
+set(UNIMICH_PHOTO_ZLIB_SOURCE "" CACHE PATH "Verified Node v24.22.1 deps/zlib source directory")
+if(UNIMICH_PHOTO_ZLIB_SOURCE)
+  enable_language(C)
+  set(photo_zlib_sources adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c
+      inflate.c infback.c inftrees.c inffast.c trees.c uncompr.c zutil.c)
+  list(TRANSFORM photo_zlib_sources PREPEND "${UNIMICH_PHOTO_ZLIB_SOURCE}/")
+  add_library(unimich-photo-zlib SHARED ${photo_zlib_sources})
+  target_include_directories(unimich-photo-zlib PRIVATE "${UNIMICH_PHOTO_ZLIB_SOURCE}")
+  target_compile_definitions(unimich-photo-zlib PRIVATE ZLIB_BUILD HAVE_HIDDEN HAVE_UNISTD_H CPU_NO_SIMD _LARGEFILE64_SOURCE=1)
+  target_link_options(unimich-photo-zlib PRIVATE "-Wl,--version-script=${UNIMICH_PHOTO_ZLIB_SOURCE}/zlib.map")
+  set_target_properties(unimich-photo-zlib PROPERTIES OUTPUT_NAME z SOVERSION 1 VERSION 1.3.2.1)
+  install(TARGETS unimich-photo-zlib LIBRARY DESTINATION lib/unimich-photo-edit)
+endif()

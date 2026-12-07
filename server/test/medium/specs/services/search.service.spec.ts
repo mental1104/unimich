@@ -467,6 +467,7 @@ describe(SearchService.name, () => {
       expect(response.assets.items.map(({ id }) => id)).toEqual([assetIds[1], assetIds[0], assetIds[2]]);
     });
 
+    /** 相似度相同的结果也按ID稳定跨页；EXIF/评分/账号反例不能挤占实际排名位置。 */
     it('should order smart search results by embedding distance with cursor offsets', async () => {
       const { ctx } = setup();
       const { user } = await ctx.newUser();
@@ -475,11 +476,30 @@ describe(SearchService.name, () => {
       const assetIds: string[] = [];
       for (let i = 0; i < 3; i++) {
         const { asset } = await ctx.newAsset({ ownerId: user.id });
+        await ctx.newExif({ assetId: asset.id, city: 'Synthetic Rank City', iso: 800, rating: 0 });
         await searchRepository.upsert(asset.id, unitVector(i));
         assetIds.push(asset.id);
       }
 
-      const options = { filter: {}, embedding: unitVector(0) };
+      // 更接近查询但违反一个条件的资产必须先被过滤，再计算分页边界。
+      for (const exif of [
+        { city: 'Synthetic Rank City', iso: 100, rating: 0 },
+        { city: 'Synthetic Rank City', iso: 800, rating: 5 },
+        { city: 'Synthetic Other City', iso: 800, rating: 0 },
+      ]) {
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        await ctx.newExif({ assetId: asset.id, ...exif });
+        await searchRepository.upsert(asset.id, unitVector(0));
+      }
+      const { user: other } = await ctx.newUser();
+      const { asset: otherAsset } = await ctx.newAsset({ ownerId: other.id });
+      await ctx.newExif({ assetId: otherAsset.id, city: 'Synthetic Rank City', iso: 800, rating: 0 });
+      await searchRepository.upsert(otherAsset.id, unitVector(0));
+
+      const options = {
+        filter: { city: { eq: 'Synthetic Rank City' }, iso: { gte: 400 }, rating: { eq: 0 } },
+        embedding: unitVector(0),
+      };
       const scope = { userIds: [user.id], lockedOwnerId: user.id };
       const firstPage = await searchRepository.searchSmartV3({ take: 2 }, options, scope);
       expect(firstPage.items.length).toBe(2);
@@ -489,6 +509,13 @@ describe(SearchService.name, () => {
       const secondPage = await searchRepository.searchSmartV3({ take: 2, skip: 2 }, options, scope);
       expect(secondPage.items.length).toBe(1);
       expect(secondPage.hasNextPage).toBe(false);
+      const tiedIds = assetIds.slice(1).toSorted();
+      const ids = [...firstPage.items, ...secondPage.items].map(({ id }) => id);
+      expect(ids).toEqual([assetIds[0], ...tiedIds]);
+      expect(new Set(ids).size).toBe(3);
+      const repeated = await searchRepository.searchSmartV3({ take: 2, skip: 2 }, options, scope);
+      expect(repeated.items.map(({ id }) => id)).toEqual([tiedIds[1]]);
+      expect(repeated.hasNextPage).toBe(false);
     });
   });
 });

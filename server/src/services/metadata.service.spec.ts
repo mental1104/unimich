@@ -1,8 +1,12 @@
 import { BinaryField, ExifDateTime } from 'exiftool-vendored';
 import { DateTime } from 'luxon';
 import { R_OK } from 'node:constants';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Stats } from 'node:fs';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import { StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
@@ -19,6 +23,7 @@ import {
 } from 'src/enum.js';
 import { ImmichTags } from 'src/repositories/metadata.repository.js';
 import { MetadataService, firstDateTime } from 'src/services/metadata.service.js';
+import { createIphoneBackupRecovery } from 'src/utils/iphone-backup-image.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { PersonGroupFactory } from 'test/factories/person-group.factory.js';
 import { PersonFactory } from 'test/factories/person.factory.js';
@@ -90,6 +95,8 @@ describe(MetadataService.name, () => {
 
     mocks.assetJob.queueMetadataTasks.mockImplementation((ids) => Promise.resolve(ids));
     mocks.assetJob.completeMetadataTask.mockResolvedValue();
+    // 普通资产默认没有人工日期锁，各日期保护场景再显式覆盖。
+    mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
 
     mockReadTags();
 
@@ -104,6 +111,76 @@ describe(MetadataService.name, () => {
 
   it('should be defined', () => {
     expect(sut).toBeDefined();
+  });
+
+  /** 使用真实合成 JPEG 和恢复文件验证引用任务，NAS 后来的文件不参与解析。 */
+  describe('retained iPhone original metadata', () => {
+    let directory: string;
+    let phone: Buffer;
+    let snapshotPath: string;
+
+    /** 为当前场景生成带手机方向元数据的真实文件与后来变化的 NAS 文件。 */
+    beforeEach(async () => {
+      directory = await mkdtemp(join(tmpdir(), 'immich-metadata-reference-test-'));
+      phone = await sharp({ create: { width: 32, height: 16, channels: 3, background: '#123456' } })
+        .withMetadata({ orientation: 6 })
+        .jpeg()
+        .toBuffer();
+      snapshotPath = join(directory, 'retained.jpg');
+      await writeFile(snapshotPath, phone);
+    });
+
+    /** 只清理本场景生成的文件，不依赖或接触图库。 */
+    afterEach(async () => {
+      await rm(directory, { recursive: true, force: true });
+    });
+
+    /** 原片 EXIF、大小和日期来自原手机版本，临时文件时间不能覆盖已有日期。 */
+    it('extracts the exact phone version and preserves its file dates', async () => {
+      const asset = AssetFactory.create({
+        originalPath: join(directory, 'new-nas.jpg'),
+        backupChecksum: createHash('sha1').update(phone).digest(),
+        backupMetadata: createIphoneBackupRecovery(phone, phone),
+      });
+      await writeFile(asset.originalPath, 'newer different NAS image');
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.asset.getForOriginal.mockResolvedValue({ ...asset, originalPath: snapshotPath });
+      mocks.storage.stat.mockResolvedValue({ size: phone.length, mtime: new Date(), mtimeMs: Date.now() } as Stats);
+      mocks.metadata.readTags.mockReset().mockImplementation(async (filename) => {
+        expect(await readFile(filename)).toEqual(phone);
+        return { Orientation: 6, ImageWidth: 32, ImageHeight: 16 };
+      });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.asset.getForOriginal).toHaveBeenCalledWith(asset.id, false);
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ exif: expect.objectContaining({ orientation: '6', fileSizeInByte: phone.length }) }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(
+        expect.objectContaining({ fileModifiedAt: asset.fileModifiedAt }),
+      );
+      const restoredPath = mocks.metadata.readTags.mock.calls[0][0];
+      expect(restoredPath).not.toBe(asset.originalPath);
+      await expect(access(restoredPath)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await readFile(asset.originalPath, 'utf8')).toBe('newer different NAS image');
+    });
+
+    /** 元数据读取失败也必须回收已恢复文件，不回退到可变的 NAS 原片。 */
+    it('removes its restored original when metadata extraction fails', async () => {
+      const asset = AssetFactory.create({
+        backupChecksum: createHash('sha1').update(phone).digest(),
+        backupMetadata: createIphoneBackupRecovery(phone, phone),
+      });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.asset.getForOriginal.mockResolvedValue({ ...asset, originalPath: snapshotPath });
+      mocks.storage.stat.mockResolvedValue({ size: phone.length, mtime: new Date() } as Stats);
+      mocks.metadata.readTags.mockReset().mockRejectedValue(new Error('Synthetic metadata failure'));
+      await expect(sut.handleMetadataExtraction({ id: asset.id })).rejects.toThrow('Synthetic metadata failure');
+      const restoredPath = mocks.metadata.readTags.mock.calls[0][0];
+      await expect(access(restoredPath)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
+    });
   });
 
   describe('onBootstrapEvent', () => {
@@ -1705,6 +1782,41 @@ describe(MetadataService.name, () => {
       );
     });
 
+    /** 官方拒绝态-1必须在重提取后保留，不能与清除评分的null混同。 */
+    it('should preserve rejected rating during metadata extraction', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ Rating: -1 });
+
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ rating: -1 }),
+          lockedPropertiesBehavior: 'skip',
+        }),
+      );
+    });
+
+    /** 保留既有范围边界：负数、小于一星的小数及非有限值不能因支持-1而变成合法评分或0。 */
+    it.each([-2, -0.5, 0.1, 0.5, NaN, Infinity, -Infinity, undefined])(
+      'should keep unsupported rating %s unrated',
+      async (rating) => {
+        const asset = AssetFactory.create();
+        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+        mockReadTags({ Rating: rating });
+
+        await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+
+        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+          expect.objectContaining({
+            exif: expect.objectContaining({ rating: null }),
+            lockedPropertiesBehavior: 'skip',
+          }),
+        );
+      },
+    );
+
     it('should handle invalid rating value', async () => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
@@ -2219,7 +2331,191 @@ describe(MetadataService.name, () => {
     });
   });
 
+  /** 文件修改时间变化不能把具名截图的拍摄日期重新移动到导入月份。 */
+  describe('screenshot filename dates', () => {
+    /** 模拟下载后统一变晚的文件时间，不让fixture缺失掩盖日期选择。 */
+    beforeEach(() => {
+      const later = new Date('2026-10-21T00:00:00Z');
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
+      mocks.storage.stat.mockResolvedValue({
+        mtime: later,
+        mtimeMs: later.valueOf(),
+        birthtimeMs: later.valueOf(),
+      } as Stats);
+    });
+    it('keeps the same capture date across later filesystem timestamps', async () => {
+      const asset = AssetFactory.create({
+        originalFileName: '123456_20240225201335_1.png',
+        originalPath: '/synthetic/123456_20240225201335_1.png',
+        fileCreatedAt: new Date('2026-10-21T00:00:00Z'),
+      });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      for (const timestamp of ['2026-10-21T00:00:00Z', '2026-11-30T00:00:00Z']) {
+        const later = new Date(timestamp);
+        mocks.storage.stat.mockResolvedValue({
+          mtime: later,
+          mtimeMs: later.valueOf(),
+          birthtimeMs: later.valueOf(),
+        } as Stats);
+        mockReadTags();
+        await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+        expect(mocks.asset.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: asset.id,
+            fileCreatedAt: new Date('2024-02-25T20:13:35Z'),
+            localDateTime: new Date('2024-02-25T20:13:35Z'),
+          }),
+        );
+        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+          expect.objectContaining({
+            exif: expect.objectContaining({ dateTimeOriginal: new Date('2024-02-25T20:13:35Z') }),
+          }),
+        );
+      }
+    });
+    /** 手动日期锁同时保护EXIF和时间线，即使原片不可写也保持修正后的月份。 */
+    it('keeps a manually locked capture date on the timeline', async () => {
+      const asset = AssetFactory.from({ originalFileName: '123456_20240225201335_1.png' })
+        .exif({ dateTimeOriginal: new Date('2021-05-06T07:08:09Z'), timeZone: 'UTC' })
+        .build();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['dateTimeOriginal', 'timeZone']);
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+      mockReadTags();
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+      expect(mocks.asset.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: asset.id,
+          fileCreatedAt: new Date('2021-05-06T07:08:09Z'),
+          localDateTime: new Date('2021-05-06T07:08:09Z'),
+        }),
+      );
+    });
+    /** 3DS只有日期的命名不触发自动时刻推断；显式日期锁仍保持用户约定的15点与时区。 */
+    it('preserves a manually assigned Nintendo date-only wall time during re-extraction', async () => {
+      const asset = AssetFactory.from({ originalFileName: 'Nintendo 3DS-2024-02-25-.jpg' })
+        .exif({ dateTimeOriginal: new Date('2024-02-25T07:00:00Z'), timeZone: 'UTC+8' })
+        .build();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['dateTimeOriginal', 'timeZone']);
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+      mockReadTags();
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+      expect(mocks.asset.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: asset.id,
+          fileCreatedAt: new Date('2024-02-25T07:00:00Z'),
+          localDateTime: new Date('2024-02-25T15:00:00Z'),
+        }),
+      );
+    });
+    /** 任意文件名的人工日期均保持本地15点，不能被原片日期或后来文件时间覆盖。 */
+    it.each(['IMG_1234.PNG', 'IMG20190102030405.jpg'])(
+      'preserves a manually assigned wall time for %s',
+      async (originalFileName) => {
+        const asset = AssetFactory.from({ originalFileName })
+          .exif({ dateTimeOriginal: new Date('2020-02-03T07:00:00Z'), timeZone: 'UTC+8' })
+          .build();
+        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+        mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['dateTimeOriginal', 'timeZone']);
+        mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+        mockReadTags({ DateTimeOriginal: ExifDateTime.fromEXIF('2019:01:02 03:04:05')! });
+        await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+        expect(mocks.asset.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: asset.id,
+            fileCreatedAt: new Date('2020-02-03T07:00:00Z'),
+            localDateTime: new Date('2020-02-03T15:00:00Z'),
+          }),
+        );
+      },
+    );
+    /** 有可信时区时保留文件名墙钟，不把晚间截图漂移到下一天。 */
+    it('preserves filename wall time in the existing metadata timezone', async () => {
+      const asset = AssetFactory.create({ originalFileName: '123456_20240225201335_1.png' });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ zone: 'UTC+8' });
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+      expect(mocks.asset.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: asset.id,
+          fileCreatedAt: new Date('2024-02-25T12:13:35Z'),
+          localDateTime: new Date('2024-02-25T20:13:35Z'),
+        }),
+      );
+    });
+    it('does not prefer generic creation time over a real capture date', async () => {
+      const asset = AssetFactory.create({ originalFileName: '123456_20240225201335_1.png' });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({
+        DateTimeOriginal: ExifDateTime.fromEXIF('2020:01:02 03:04:05')!,
+        SubSecCreateDate: ExifDateTime.fromEXIF('2026:10:21 00:00:00.000')!,
+      });
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ dateTimeOriginal: new Date('2020-01-02T03:04:05Z') }),
+        }),
+      );
+    });
+    it('preserves an explicit sidecar capture date', async () => {
+      const asset = AssetFactory.from({ originalFileName: 'Game Title 2024_2_25 20_13_35.png' })
+        .file({ type: AssetFileType.Sidecar })
+        .build();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({}, { DateTimeOriginal: ExifDateTime.fromEXIF('2020:01:02 03:04:05')! });
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ dateTimeOriginal: new Date('2020-01-02T03:04:05Z') }),
+        }),
+      );
+    });
+  });
+
   describe('handleSidecarWrite', () => {
+    /** 边车成功写入后仍保留截图日期锁，避免并行提取拿旧文件列表覆盖手动日期。 */
+    it('retains screenshot date locks after successful sidecar writing', async () => {
+      const asset = AssetFactory.from({ originalFileName: '123456_20240225201335_1.png' })
+        .exif({ make: null, model: null, dateTimeOriginal: new Date('2021-03-04T05:06:07Z') })
+        .build();
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([
+        'dateTimeOriginal',
+        'timeZone',
+        'description',
+      ]);
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
+      expect(mocks.asset.unlockProperties).toHaveBeenCalledWith(asset.id, ['description']);
+    });
+    /** 保留线上已有的只读写失败保护，避免替换日期提取服务时回退。 */
+    it('retains edit locks and file records when sidecar writing fails', async () => {
+      const asset = AssetFactory.from().exif({ rating: 4 }).build();
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['rating']);
+      mocks.metadata.writeTags.mockResolvedValue(false);
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.asset.unlockProperties).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+    });
+    /** 默认模拟真实落盘成功；失败分支单独核验，不使用undefined代替保存结果。 */
+    beforeEach(() => {
+      mocks.metadata.writeTags.mockResolvedValue(true);
+    });
+
+    /** 只读原片目录无法写入时保留评分锁，不登记不存在的旁车文件，也不产生失败重试。 */
+    it('preserves user rating locks when sidecar persistence fails', async () => {
+      const asset = AssetFactory.from().exif({ rating: 2 }).build();
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['rating']);
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.metadata.writeTags.mockResolvedValue(false);
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(`${asset.originalPath}.xmp`, { Rating: 2 });
+      expect(mocks.asset.unlockProperties).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+    });
+
     it('should skip assets that no longer exist', async () => {
       mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
       mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(void 0);
@@ -2282,6 +2578,40 @@ describe(MetadataService.name, () => {
       await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
       expect(mocks.metadata.writeTags).toHaveBeenCalledWith(asset.files[0].path, { Rating: 4 });
       expect(mocks.asset.unlockProperties).toHaveBeenCalledWith(asset.id, ['rating']);
+    });
+
+    /** 调用实际服务方法并消费mock仓库写出标签；拒绝态-1与null清除的0经任务往返后必须各自保持。 */
+    it.each([
+      { rating: -1, sidecarRating: -1 },
+      { rating: null, sidecarRating: 0 },
+    ])('should retain rating $rating after sidecar write and re-extraction', async ({ rating, sidecarRating }) => {
+      const asset = AssetFactory.from().file({ type: AssetFileType.Sidecar }).exif().build();
+      asset.exifInfo.rating = rating;
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['rating']);
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(asset.files[0].path, { Rating: sidecarRating });
+      expect(mocks.asset.unlockProperties).toHaveBeenCalledWith(asset.id, ['rating']);
+
+      // 消费writeTags真正接收到的值，而非重新拼一份预期标签，覆盖两个任务之间的语义边界。
+      const writtenTags = mocks.metadata.writeTags.mock.calls[0]?.[1];
+      mockReadTags({}, { Rating: writtenTags?.Rating });
+      mocks.storage.stat.mockResolvedValue({
+        size: 123_456,
+        mtime: asset.fileModifiedAt,
+        mtimeMs: asset.fileModifiedAt.valueOf(),
+        birthtimeMs: asset.fileCreatedAt.valueOf(),
+      } as Stats);
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      await sut.handleMetadataExtraction({ id: asset.id, assetType: asset.type });
+
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ rating }),
+          lockedPropertiesBehavior: 'skip',
+        }),
+      );
     });
 
     it('should write null rating as 0', async () => {

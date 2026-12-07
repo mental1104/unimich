@@ -1,0 +1,92 @@
+{
+  "name": "Unimich",
+  "identifier": "io.github.espeonblue.Remmich.source",
+  "sourceURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/source.json",
+  "subtitle": "Unimich iOS client: backup, editing and management.",
+  "website": "https://github.com/mental1104/immix",
+  "iconURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/sidestore-icon.png",
+  "tintColor": "6366F1",
+  "apps": [
+    {
+      "name": "Unimich",
+      "bundleIdentifier": "io.github.espeonblue.Remmich",
+      "developerName": "mental1104 (fork of Ender Wang)",
+      "subtitle": "Unimich iOS client: backup, editing and management.",
+      "localizedDescription": "Personal fork with foreground original-file backup, Live Photo pairing, non-destructive edits and library management. Search still contains demo data. See repository documentation for limitations and verification.",
+      "iconURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/sidestore-icon.png",
+      "tintColor": "6366F1",
+      "category": "photo-video",
+      "screenshots": [
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/onboarding.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/photos-timeline.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/photo-viewer.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/info-panel.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/map-view.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/date-cards.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/profile.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/albums.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/library.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/library-recently-added.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/library-memories.webp",
+          "width": 660,
+          "height": 1348
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/mental1104/immix/dev/ios/.github/assets/screenshots/library-places.webp",
+          "width": 660,
+          "height": 1348
+        }
+      ],
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Remmich connects to your Immich server on your local network.",
+          "NSPhotoLibraryUsageDescription": "Remmich needs access to create and reuse the Remmich album, save selected media, and browse and verify your saved photos and videos."
+        }
+      }
+    }
+  ],
+  "news": []
+}

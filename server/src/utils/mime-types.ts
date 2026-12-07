@@ -60,7 +60,7 @@ const webUnsupportedImage = {
   '.jpe': ['image/jpeg'],
   '.jxl': ['image/jxl'],
   '.mpo': ['image/jpeg'],
-  '.svg': ['image/svg'],
+  '.svg': ['image/svg+xml', 'image/svg'],
   '.tif': ['image/tiff'],
   '.tiff': ['image/tiff'],
 };

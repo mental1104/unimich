@@ -1,0 +1,14 @@
+/** 对照 TS/Go HLS 成功播放列表与明确错误正文；只归一化本轮随机资产/租约 UUID，不删改媒体声明。 */
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const [referencePath,candidatePath]=process.argv.slice(2);assert(referencePath?.startsWith('/')&&candidatePath?.startsWith('/'));assert.notEqual(resolve(referencePath),resolve(candidatePath));
+/** load 读取 path 下本专项成功证据及 HTTP 记录，拒绝只有状态检查通过的中断运行。 */
+function load(path){const summary=JSON.parse(readFileSync(resolve(path,'summary.json')));assert.equal(summary.kind,'partial_hls_http_evidence');assert.equal(summary.assertionsPassed,true);return {summary,records:JSON.parse(readFileSync(resolve(path,'http.json')))};}
+/** normalize 仅替换 body 文本中的 UUID；派生租约正确性已由客户端按本轮身份独立计算验证。 */
+function normalize(body){return typeof body==='string'?body.replace(/[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}/gi,'<uuid>'):body;}
+// 并发请求完成顺序不固定；按 label 及同名调用次数一一对应，仍严格检查记录总数及方法/状态。
+const a=load(referencePath),b=load(candidatePath),comparisons=[];assert.equal(a.records.length,b.records.length);
+const candidates=new Map();for(const record of b.records){const queue=candidates.get(record.label)??[];queue.push(record);candidates.set(record.label,queue);}
+for(const x of a.records){const y=candidates.get(x.label)?.shift();assert(y,'Missing candidate request occurrence');assert.equal(x.label,y.label);assert.equal(x.method,y.method);assert.equal(normalize(x.path),normalize(y.path));assert.equal(x.status,y.status);if(!('response'in x)||!('response'in y)||x.path==='/api/assets'||x.path==='/api/admin/config'||x.path==='/api/shared-links'||x.path==='/api/api-keys'||x.path.startsWith('/api/admin/users')||x.path==='/api/auth/login')continue;try{assert.deepEqual(normalize(x.response),normalize(y.response));comparisons.push({label:x.label,result:'passed'});}catch(error){comparisons.push({label:x.label,result:'failed',message:error.message});}}
+const summary={kind:'partial_hls_response_comparison',referenceRunID:a.summary.runID,candidateRunID:b.summary.runID,referenceImage:a.summary.apiImage,candidateImage:b.summary.apiImage,compared:comparisons.length,failed:comparisons.filter(x=>x.result==='failed').length,normalization:['Random UUIDs in playlist URL text only; derived reuse ID independently checked by HTTP clients'],scope:'Successful playlist/capability and selected error bodies only. Media bytes independently decoded per run, not assumed byte-identical; alternate codecs/rotation/timeout/fault/TTL switching and complete contracts remain open',comparisons};writeFileSync(resolve(candidatePath,'hls-response-comparison.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify({compared:summary.compared,failed:summary.failed,evidence:resolve(candidatePath,'hls-response-comparison.json')}));assert(summary.compared>0);assert.equal(summary.failed,0,'HLS response comparison failed');

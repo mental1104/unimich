@@ -25,6 +25,7 @@ import {
   AssetType,
   AssetVisibility,
   CalendarHeatmapType,
+  DatabaseLock,
 } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { AssetAudioTable, AssetKeyframeTable, AssetVideoTable } from 'src/schema/tables/asset-av.table.js';
@@ -33,6 +34,7 @@ import { AssetFileTable } from 'src/schema/tables/asset-file.table.js';
 import { AssetJobStatusTable } from 'src/schema/tables/asset-job-status.table.js';
 import { AssetMetadataTable } from 'src/schema/tables/asset-metadata.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
+import { EXTERNAL_CONTENT_HASH_KEY } from 'src/utils/external-content-match.js';
 import {
   anyUuid,
   asUuid,
@@ -40,7 +42,6 @@ import {
   inSharedAlbum,
   removeUndefinedKeys,
   truncatedDate,
-  unnest,
   withDefaultVisibility,
   withEdits,
   withExif,
@@ -54,6 +55,8 @@ import {
   withTagId,
   withTags,
 } from 'src/utils/database.js';
+import { discoveryRatingFilter } from 'src/utils/discovery-rating.js';
+import { getIphoneBackupConfig } from 'src/utils/iphone-backup.js';
 
 export type AssetStats = Record<AssetType, number>;
 
@@ -175,6 +178,7 @@ const withBoundingBox = <T>(qb: SelectQueryBuilder<DB, 'asset' | 'asset_exif', T
 };
 
 @Injectable()
+/** 读写资产记录；上传内容匹配始终限制在当前用户及显式配置的目标库内。 */
 export class AssetRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
@@ -386,6 +390,42 @@ export class AssetRepository {
       .execute();
   }
 
+  /**
+   * 一次性读取本批次资产保存的指纹缓存，避免给每个原片增加单独的 SELECT。
+   * @param ids 要查询的 UUID 列表；空列表不访问数据库。
+   * @returns 资产 ID 及指纹 JSON，未索引的资产不会出现。
+   */
+  getExternalContentHashes(ids: string[]) {
+    if (ids.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.db
+      .selectFrom('asset_metadata')
+      .select(['assetId', 'value'])
+      .where('key', '=', EXTERNAL_CONTENT_HASH_KEY)
+      .where('assetId', '=', anyUuid(ids))
+      .execute();
+  }
+
+  async getExternalContentHashProgress() {
+    const { total, indexed } = await this.db
+      .selectFrom('asset as external_asset')
+      .leftJoin('asset_metadata as content_hash', (join) =>
+        join
+          .onRef('content_hash.assetId', '=', 'external_asset.id')
+          .on('content_hash.key', '=', EXTERNAL_CONTENT_HASH_KEY),
+      )
+      .where('external_asset.libraryId', 'is not', null)
+      .where('external_asset.deletedAt', 'is', null)
+      .select([
+        sql<number>`count(distinct external_asset.id)`.as('total'),
+        sql<number>`count(distinct external_asset.id) filter (where content_hash."assetId" is not null)`.as('indexed'),
+      ])
+      .executeTakeFirstOrThrow();
+
+    return { total: Number(total), indexed: Number(indexed) };
+  }
+
   upsertMetadata(id: string, items: Array<{ key: string; value: Record<string, unknown> }>) {
     if (items.length === 0) {
       return [];
@@ -457,7 +497,67 @@ export class AssetRepository {
     return ids.map(({ id }) => id);
   }
 
+  /**
+   * 在短事务内发布已经读完文件的外部资产，与手机上传共用发布锁。
+   * @param assets 同一用户、同一外部库的准备结果；调用前必须完成所有文件 I/O。
+   * @returns 本次新建和更新指纹的 ID。重复路径保留原 ID，任何错误回滚整个批次。
+   */
+  async importExternalAssets(
+    assets: Insertable<AssetTable>[],
+  ): Promise<{ created: string[]; updated: string[]; present: string[] }> {
+    if (assets.length === 0) {
+      return { created: [], updated: [], present: [] };
+    }
+    const { libraryId, ownerId } = assets[0];
+    if (!libraryId || assets.some((asset) => asset.libraryId !== libraryId || asset.ownerId !== ownerId)) {
+      throw new Error('External asset publication requires one owner and library');
+    }
+    return this.db.transaction().execute(async (tx) => {
+      // 超时由 PostgreSQL 终止语句或连接并回滚。不能用 Promise.race 放走仍在写库的回调。
+      await sql`select set_config('lock_timeout', '10s', true),
+        set_config('statement_timeout', '30s', true),
+        set_config('idle_in_transaction_session_timeout', '30s', true)`.execute(tx);
+      await sql`select pg_advisory_xact_lock(${DatabaseLock.ForkIphoneBackup})`.execute(tx);
+      await tx
+        .selectFrom('library')
+        .select('id')
+        .where('id', '=', libraryId)
+        .where('ownerId', '=', ownerId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirstOrThrow();
+
+      const created: string[] = [];
+      const updated: string[] = [];
+      const present: string[] = [];
+      for (const asset of assets) {
+        const existing = await tx
+          .selectFrom('asset')
+          .select(['id', 'contentChecksum'])
+          .where('libraryId', '=', libraryId)
+          .where('originalPath', '=', asset.originalPath)
+          .where('backupChecksum', 'is', null)
+          .executeTakeFirst();
+        if (existing) {
+          present.push(existing.id);
+          if (asset.contentChecksum && !existing.contentChecksum?.equals(asset.contentChecksum)) {
+            await tx
+              .updateTable('asset')
+              .set({ contentChecksum: asset.contentChecksum })
+              .where('id', '=', existing.id)
+              .execute();
+            updated.push(existing.id);
+          }
+          continue;
+        }
+        const result = await tx.insertInto('asset').values(asset).returning('id').executeTakeFirstOrThrow();
+        created.push(result.id);
+      }
+      return { created, updated, present };
+    });
+  }
+
   @GenerateSql({ params: [DummyValue.UUID, { year: 2000, day: 1, month: 1 }] })
+  /** @param ownerIds 已授权所有者集合。 @param year 回忆目标年份。 @param day 当月日数。 @param month 月份。 @returns 排除低星照片的往年今日候选。 */
   getByDayOfYear(ownerIds: string[], { year, day, month }: YearMonthDay) {
     return this.db
       .with('res', (qb) =>
@@ -479,6 +579,7 @@ export class AssetRepository {
             (qb) =>
               qb
                 .selectFrom('asset')
+                .where(discoveryRatingFilter)
                 .select(['asset.id', 'asset.localDateTime'])
                 .innerJoin('asset_job_status', 'asset.id', 'asset_job_status.assetId')
                 .where(sql`(asset."localDateTime" at time zone 'UTC')::date`, '=', sql`today.date`)
@@ -539,6 +640,7 @@ export class AssetRepository {
       .selectAll('asset')
       .where('libraryId', '=', asUuid(libraryId))
       .where('originalPath', '=', originalPath)
+      .where('backupChecksum', 'is', null)
       .limit(1)
       .executeTakeFirst();
   }
@@ -669,28 +771,135 @@ export class AssetRepository {
       .executeTakeFirst();
   }
 
+  /**
+   * 内部存储层查找完整原片候选，不改变任何用户的上传预检或读取权限。
+   * @param checksum 服务端收到完整上传后计算的内容SHA-1，仅用于缩小候选范围。
+   * @returns 最多三个只读候选路径；最终必须由存储层逐字节核验，不能凭SHA-1共用内容。
+   * 按用户关联现有ownerId索引，排除引用版本、离线及已删除资产，无需新增迁移。
+   */
+  findStorageReuseCandidates(checksum: Buffer): Promise<{ originalPath: string }[]> {
+    return this.db
+      .selectFrom('user')
+      .innerJoinLateral(
+        (eb) => eb.selectFrom('asset')
+          .select('asset.originalPath')
+          .whereRef('asset.ownerId', '=', 'user.id')
+          .where('asset.deletedAt', 'is', null)
+          .where('asset.isOffline', '=', false)
+          .where('asset.backupChecksum', 'is', null)
+          .where((eb) => eb.or([eb('asset.checksum', '=', checksum), eb('asset.contentChecksum', '=', checksum)]))
+          .limit(3)
+          .as('storage_candidate'),
+        (join) => join.onTrue(),
+      )
+      .select('storage_candidate.originalPath')
+      .where('user.deletedAt', 'is', null)
+      .limit(3)
+      .execute();
+  }
+
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.BUFFER]] })
+  /**
+   * 为上传预检读取当前用户的内容匹配；外部库只参与显式启用的目标库。
+   * @param userId 当前已鉴权用户 UUID，匹配不跨用户。
+   * @param checksums 文件内容 SHA-1 列表，不修改调用者输入。
+   * @returns 内容匹配记录；同内容的客户端代表排在最后，供预检映射优先复用。
+   */
   getByChecksums(userId: string, checksums: Buffer[]) {
+    const backup = getIphoneBackupConfig();
     return this.db
       .selectFrom('asset')
-      .select(['id', 'checksum', 'deletedAt'])
+      .select(['id', 'deletedAt'])
+      .select(
+        backup ? sql<Buffer>`coalesce("backupChecksum", "contentChecksum", "checksum")`.as('checksum') : 'checksum',
+      )
       .where('ownerId', '=', asUuid(userId))
-      .where('checksum', 'in', checksums)
+      .where((eb) =>
+        eb.or([
+          eb('checksum', 'in', checksums),
+          ...(backup
+            ? [
+                eb.and([
+                  eb('libraryId', '=', asUuid(backup.libraryId)),
+                  eb('isOffline', '=', false),
+                  eb(sql<Buffer>`coalesce("backupChecksum", "contentChecksum")`, 'in', checksums),
+                  eb.exists(
+                    eb
+                      .selectFrom('library')
+                      .select('library.id')
+                      .whereRef('library.id', '=', 'asset.libraryId')
+                      .where('library.deletedAt', 'is', null),
+                  ),
+                ]),
+              ]
+            : []),
+        ]),
+      )
+      .orderBy(sql`"clientChecksum" IS NOT NULL`, 'asc')
       .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER] })
+  /**
+   * 读取当前用户可复用的上传资产或目标外部库资产；不返回离线、已删除外部资产。
+   * @param ownerId 当前用户 UUID。
+   * @param checksum 待上传文件的内容 SHA-1。
+   * @returns 优先已有上传、再选客户端代表的资产 UUID；没有匹配时返回 undefined。
+   */
   async getUploadAssetIdByChecksum(ownerId: string, checksum: Buffer): Promise<string | undefined> {
+    const backup = getIphoneBackupConfig();
     const asset = await this.db
       .selectFrom('asset')
       .select('id')
       .where('ownerId', '=', asUuid(ownerId))
-      .where('checksum', '=', checksum)
-      .where('libraryId', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('checksum', '=', checksum), eb('libraryId', 'is', null)]),
+          ...(backup
+            ? [
+                eb.and([
+                  sql<boolean>`coalesce("backupChecksum", "contentChecksum") = ${checksum}`,
+                  eb('libraryId', '=', asUuid(backup.libraryId)),
+                  eb('isOffline', '=', false),
+                  eb('deletedAt', 'is', null),
+                  eb.exists(
+                    eb
+                      .selectFrom('library')
+                      .select('library.id')
+                      .whereRef('library.id', '=', 'asset.libraryId')
+                      .where('library.deletedAt', 'is', null),
+                  ),
+                ]),
+              ]
+            : []),
+        ]),
+      )
+      .orderBy(sql`"libraryId" IS NOT NULL`, 'asc')
+      .orderBy(sql`"clientChecksum" IS NOT NULL`, 'desc')
       .limit(1)
       .executeTakeFirst();
 
     return asset?.id;
+  }
+
+  /**
+   * 检查外部库的候选路径哈希是否已被数据库占用；不将路径占用当作内容重复。
+   * 调用者持有 ForkIphoneBackup 发布锁；离线和软删除记录仍可能占用唯一键。
+   * @param ownerId 已鉴权上传用户 UUID。
+   * @param libraryId 已验证归属的目标外部库 UUID。
+   * @param checksum 候选路径的 SHA1(path:) 哈希，不是原片内容哈希。
+   * @returns 有记录占用时为 true；不修改已有记录或文件。
+   */
+  async isUploadPathReserved(ownerId: string, libraryId: string, checksum: Buffer): Promise<boolean> {
+    const asset = await this.db
+      .selectFrom('asset')
+      .select('id')
+      .where('ownerId', '=', asUuid(ownerId))
+      .where('libraryId', '=', asUuid(libraryId))
+      .where('checksum', '=', checksum)
+      .limit(1)
+      .executeTakeFirst();
+    return asset !== undefined;
   }
 
   findLivePhotoMatch(options: LivePhotoSearchOptions) {
@@ -1036,6 +1245,7 @@ export class AssetRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { minAssetsPerField: 5, maxFields: 12 }] })
+  /** @param ownerId 当前用户ID。 @param minAssetsPerField 城市数量门槛。 @param maxFields 推荐卡片上限。 @returns 使用推荐评级照片作封面的城市卡片。 */
   async getAssetIdByCity(ownerId: string, { minAssetsPerField, maxFields }: AssetExploreFieldOptions) {
     const items = await this.db
       .with('cities', (qb) =>
@@ -1047,6 +1257,7 @@ export class AssetRepository {
           .having((eb) => eb.fn('count', [eb.ref('assetId')]), '>=', minAssetsPerField),
       )
       .selectFrom('asset')
+      .where(discoveryRatingFilter)
       .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
       .innerJoin('cities', 'asset_exif.city', 'cities.city')
       .distinctOn('asset_exif.city')
@@ -1063,9 +1274,11 @@ export class AssetRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID, 12] })
+  /** @param ownerId 当前用户ID。 @param maxAssets 推荐卡片数量上限。 @returns 推荐评级范围内的最近照片卡片。 */
   async getRecentlyCreatedAssetIds(ownerId: string, maxAssets: number) {
     const items = await this.db
       .selectFrom('asset')
+      .where(discoveryRatingFilter)
       .select(['id as data', 'createdAt as value'])
       .where('ownerId', '=', asUuid(ownerId))
       .where('asset.visibility', '=', AssetVisibility.Timeline)
@@ -1187,26 +1400,35 @@ export class AssetRepository {
     });
   }
 
+  /**
+   * 批量排除已建档的外部库路径，包括仍待清理的版本原路径，防止重复导入。
+   * @param libraryId 本轮扫描所属的外部库，不匹配其他库中的同名路径。
+   * @param paths 扫描得到的路径批次；不修改输入，允许空批次与重复路径。
+   * @returns 未建档路径的新数组，保留输入顺序和其中重复的新路径；查询失败直接抛错。
+   */
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.STRING]] })
   async filterNewExternalAssetPaths(libraryId: string, paths: string[]): Promise<string[]> {
-    const result = await this.db
-      .selectFrom(unnest(paths).as('path'))
-      .select('path')
-      .where((eb) =>
-        eb.not(
-          eb.exists(
-            this.db
-              .selectFrom('asset')
-              .select('originalPath')
-              .whereRef('asset.originalPath', '=', eb.ref('path'))
-              .where('libraryId', '=', asUuid(libraryId))
-              .where('isExternal', '=', true),
-          ),
-        ),
+    // 空批次无需访问数据库，同时避免构造空 IN 集合。
+    if (paths.length === 0) return [];
+
+    const candidates = this.db
+      .selectFrom('asset')
+      .where('libraryId', '=', asUuid(libraryId))
+      .where('isExternal', '=', true);
+    // 两路独立集合查询可使用原片路径索引；版本原路径至多扫描一次，避免每个输入重复扫描整库。
+    const result = await candidates
+      .select('originalPath as path')
+      .where('originalPath', 'in', paths)
+      .unionAll(
+        candidates
+          // 与非空输入路径相等时该列不可能为 NULL，收窄联合结果的类型。
+          .select((eb) => eb.ref('backupOriginalPath').$notNull().as('path'))
+          .where('backupOriginalPath', 'in', paths),
       )
       .execute();
 
-    return result.map((row) => row.path as string);
+    const existing = new Set(result.map((row) => row.path));
+    return paths.filter((path) => !existing.has(path));
   }
 
   async getLibraryAssetCount(libraryId: string): Promise<number> {
@@ -1219,12 +1441,20 @@ export class AssetRepository {
     return count;
   }
 
+  /**
+   * 选择可下载原片；源失效的版本不能继续从共用路径读取文件。
+   * @param ids 已在服务层鉴权的资产 ID。
+   * @param isEdited 是否优先提供已编辑的导出文件。
+   * @returns 下载字段查询，包含仅供服务端无损重建使用的恢复配方。
+   */
   private buildGetForOriginal(ids: string[], isEdited: boolean) {
     return this.db
       .selectFrom('asset')
       .select('asset.id')
       .select('originalFileName')
+      .select('backupMetadata')
       .where('asset.id', 'in', ids)
+      .where((eb) => eb.or([eb('asset.backupChecksum', 'is', null), eb('asset.isOffline', '=', false)]))
       .$if(isEdited, (qb) =>
         qb
           .leftJoin('asset_file', (join) =>
@@ -1235,7 +1465,18 @@ export class AssetRepository {
           )
           .select('asset_file.path as editedPath'),
       )
-      .select('originalPath');
+      .select((eb) =>
+        eb.fn
+          .coalesce(
+            eb
+              .selectFrom('fork_iphone_source_snapshot')
+              .select('path')
+              .where('sourceId', '=', eb.fn.coalesce('asset.backupSourceId', 'asset.id'))
+              .whereRef('fork_iphone_source_snapshot.checksum', '=', 'asset.contentChecksum'),
+            eb.ref('asset.originalPath'),
+          )
+          .as('originalPath'),
+      );
   }
 
   @GenerateSql({ params: [DummyValue.UUID, true] })

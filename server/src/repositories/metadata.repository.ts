@@ -114,6 +114,9 @@ export class MetadataRepository {
     taskTimeoutMillis: 2 * 60 * 1000,
   });
 
+  // ExifTool 进程加载 MWG 后无法卸载；备份等价校验需使用独立的原始标签进程池。
+  private backupExiftool = new ExifTool({ useMWG: false, taskTimeoutMillis: 2 * 60 * 1000 });
+
   constructor(private logger: LoggingRepository) {
     this.logger.setContext(MetadataRepository.name);
   }
@@ -123,7 +126,7 @@ export class MetadataRepository {
   }
 
   async teardown() {
-    await this.exiftool.end();
+    await Promise.all([this.exiftool.end(), this.backupExiftool.end()]);
   }
 
   readTags(path: string): Promise<ImmichTags> {
@@ -135,19 +138,81 @@ export class MetadataRepository {
     }) as Promise<ImmichTags>;
   }
 
+  /**
+  严格读取备份等价校验所需的分组元数据和图像 SHA-256，不写入任何标签。
+  @param path 已限制在目标库内的 JPEG/PNG 原片路径。
+  @returns 原始分组字段；读取失败直接抛错，不能以空标签误判两份文件等价。
+  */
+  async readBackupTags(path: string): Promise<Record<string, unknown>> {
+    return this.backupExiftool.readRaw(path, {
+      readArgs: ['-G0:1', '-a', '-s', '-n', '-struct', '-api', 'ImageHashType=SHA256', '-ImageDataHash', '-all'],
+    });
+  }
+
+  /**
+  只向隔离暂存原片写入归档日期；异常向上传递，不将写失败伪装成空元数据。
+  @param path 同目录暂存 JPEG/PNG，调用者负责校验后原子替换。
+  @param date 含时区偏移的 EXIF 本地日期。
+  @param offset 对应 UTC 偏移，避免跨时区重新导入时移日。
+  @param identifiers 已保留旧值并追加归档来源的标准 XMP Identifier 列表。
+  */
+  async writeTimelineTags(path: string, date: string, offset: string, identifiers: string[]): Promise<void> {
+    // 分组写入名属于 ExifTool 的稳定接口，vendored 类型尚未列出所有分组前缀。
+    const tags: Partial<Tags> = {};
+    Object.assign(tags, {
+      'EXIF:DateTimeOriginal': date,
+      'EXIF:OffsetTimeOriginal': offset,
+      'XMP-exif:DateTimeOriginal': date + offset,
+      'XMP-dc:Identifier': identifiers,
+    });
+    await this.backupExiftool.write(path, tags, ['-overwrite_original']);
+  }
+
+  /** @param path 原片或既有旁车路径。@returns 严格读取日期和归档标记；审计时不计算整张图像哈希。 */
+  async readTimelineDateTags(path: string): Promise<Record<string, unknown>> {
+    return this.backupExiftool.readRaw(path, {
+      readArgs: [
+        '-G0:1',
+        '-a',
+        '-s',
+        '-n',
+        '-XMP-dc:Identifier',
+        '-DateTimeOriginal',
+        '-SubSecDateTimeOriginal',
+        '-CreateDate',
+        '-SubSecCreateDate',
+        '-CreationDate',
+        '-MediaCreateDate',
+        '-DateCreated',
+        '-DateTimeCreated',
+        '-DateTimeUTC',
+        '-GPSDateTime',
+        '-SonyDateTime2',
+        '-SourceImageCreateTime',
+        '-CreationTime',
+        '-FileType',
+        '-Error',
+        '-Warning',
+      ],
+    });
+  }
+
   extractBinaryTag(path: string, tagName: string): Promise<Buffer> {
     return this.exiftool.extractBinaryTagToBuffer(tagName, path);
   }
 
-  async writeTags(path: string, tags: Partial<Tags>): Promise<void> {
+  /** @param path 原片或旁车路径。@param tags 待写标签。@returns ExifTool写入成功为true；失败保留日志并返回false，调用者不得释放用户编辑锁。 */
+  async writeTags(path: string, tags: Partial<Tags>): Promise<boolean> {
     // If exiftool assigns a field with ^= instead of =, empty values will be written too.
     // Since exiftool-vendored doesn't support an option for this, we append the ^ to the name of the tag instead.
     // https://exiftool.org/exiftool_pod.html#:~:text=is%20used%20to%20write%20an%20empty%20string
     const tagsToWrite = Object.fromEntries(Object.entries(tags).map(([key, value]) => [`${key}^`, value]));
     try {
       await this.exiftool.write(path, tagsToWrite);
+      return true;
     } catch (error) {
       this.logger.warn(`Error writing exif data (${path}): ${error}`);
+      return false;
     }
   }
 }

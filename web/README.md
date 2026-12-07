@@ -1,3 +1,5 @@
+> 当前产品为 Unimich，统一构建与保留标识见 [单仓维护说明](../docs/unimich-monorepo.md)。
+
 # Immich web project
 
 This project uses the [SvelteKit](https://kit.svelte.dev/) web framework. Please refer to [the SvelteKit docs](https://kit.svelte.dev/docs) for information on getting started as a contributor to this project. In particular, it will help you navigate the project's code if you understand the basics of [SvelteKit routing](https://kit.svelte.dev/docs/routing).

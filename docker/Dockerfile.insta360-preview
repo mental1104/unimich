@@ -1,0 +1,15 @@
+ARG SDK_IMAGE=insta360-sdk:stream-v2
+FROM ${SDK_IMAGE} AS sdk
+# SDK 使用自己的完整动态库闭包和加载器，不替换正式镜像系统库或 FFmpeg。
+USER root
+RUN mkdir -p /export/bin /export/lib && cp /usr/local/bin/insta360-export /export/bin/ && \
+    ldd /usr/local/bin/insta360-export | awk '/=> \/|^\s*\// { for (i=1;i<=NF;i++) if ($i ~ /^\//) print $i }' | \
+    xargs -I '{}' cp -L '{}' /export/lib/ && \
+    cp -L /lib64/ld-linux-x86-64.so.2 /export/lib/
+
+FROM runtimebase
+COPY --from=sdk /export/ /opt/insta360/
+COPY dist/ /usr/src/app/server/dist/
+COPY www/ /build/www/
+ENV IMMICH_FORK_INSTA360_ENABLED=true
+ENV VK_DRIVER_FILES=/usr/lib/jellyfin-ffmpeg/share/vulkan/icd.d/intel_icd.x86_64.json

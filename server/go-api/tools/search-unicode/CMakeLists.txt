@@ -1,0 +1,13 @@
+# 原生工具只提供原 ICU 文本规则，业务/权限/SQL 留在 Go；工件测试沿用 server/test/compatibility。
+cmake_minimum_required(VERSION 3.20)
+project(unimich_search_unicode LANGUAGES CXX)
+set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
+find_package(ICU 78.3 EXACT REQUIRED COMPONENTS i18n uc data)
+find_package(Threads REQUIRED)
+add_executable(unimich-search-unicode main.cpp)
+target_compile_features(unimich-search-unicode PRIVATE cxx_std_20)
+target_compile_definitions(unimich-search-unicode PRIVATE U_STATIC_IMPLEMENTATION)
+target_compile_options(unimich-search-unicode PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+target_link_options(unimich-search-unicode PRIVATE -static-libstdc++ -static-libgcc)
+target_link_libraries(unimich-search-unicode PRIVATE ICU::i18n ICU::uc ICU::data Threads::Threads ${CMAKE_DL_LIBS})
+install(TARGETS unimich-search-unicode RUNTIME DESTINATION bin)

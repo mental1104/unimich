@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "verdict": {
+      "type": "string"
+    },
+    "improvements": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "regressions": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nextStep": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "verdict",
+    "improvements",
+    "regressions",
+    "nextStep"
+  ],
+  "additionalProperties": false
+}

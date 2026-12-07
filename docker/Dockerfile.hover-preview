@@ -1,0 +1,4 @@
+FROM runtimebase
+# 仅替换预览配置、HLS 服务及 Web；保留 INSV、QSV 和数据库基线。
+COPY dist/ /usr/src/app/server/dist/
+COPY www/ /build/www/

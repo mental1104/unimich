@@ -3,16 +3,19 @@
   import type { AssetCursor } from '#lib/components/asset-viewer/AssetViewer.svelte';
   import type { Action } from '#lib/components/asset-viewer/actions/action.ts';
   import Thumbnail from '#lib/components/assets/thumbnail/Thumbnail.svelte';
+  import TimelineAssetContextMenu from '#lib/components/timeline/TimelineAssetContextMenu.svelte';
   import { AssetAction } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
   import { Route } from '#lib/route.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { deleteAssets } from '#lib/utils/actions.ts';
@@ -33,8 +36,11 @@
     TIMELINE: { INTERSECTION_EXPAND_TOP, INTERSECTION_EXPAND_BOTTOM },
   } = TUNABLES;
 
+  /** 媒体网格与查看器的输入；默认使用整页滚动，内部容器可显式提供 scrollTop。 */
   type Props = {
     assets: AssetResponseDto[];
+    /** 已保存搜索沿用首页目标行高，禁止少量照片被拉高填满整行。 */
+    matchTimelineSize?: boolean;
     viewerAssets?: AssetResponseDto[];
     withStacked?: boolean;
     stackAssetIds?: ReadonlySet<string>;
@@ -42,6 +48,8 @@
     assetInteraction: AssetMultiSelectManager;
     showArchiveIcon?: boolean;
     viewport: Viewport;
+    /** 内部滚动容器的偏移；未提供时沿用整页滚动位置。 */
+    scrollTop?: number;
     onEndReached?: (() => void) | undefined;
     showAssetName?: boolean;
     onReload?: (() => void) | undefined;
@@ -49,10 +57,13 @@
     slidingWindowOffset?: number;
     arrowNavigation?: boolean;
     allowDeletion?: boolean;
+    /** 普通私有浏览页显式启用右键与修饰键选择；共享查看器默认关闭。 */
+    enableAssetContextMenu?: boolean;
   };
 
   let {
     assets = $bindable(),
+    matchTimelineSize = false,
     viewerAssets,
     withStacked = false,
     stackAssetIds,
@@ -60,6 +71,7 @@
     assetInteraction,
     showArchiveIcon = false,
     viewport,
+    scrollTop,
     onEndReached = undefined,
     showAssetName = false,
     onReload = undefined,
@@ -67,15 +79,18 @@
     pageHeaderOffset = 0,
     arrowNavigation = true,
     allowDeletion = true,
+    enableAssetContextMenu = false,
   }: Props = $props();
+  let assetContextMenu = $state<ReturnType<typeof TimelineAssetContextMenu>>();
 
   const navigationAssets = $derived(viewerAssets ?? assets);
 
   const geometry = $derived(
     getJustifiedLayoutFromAssets(assets, {
       spacing: 2,
-      heightTolerance: 0.5,
-      rowHeight: Math.floor(viewport.width) < 850 ? 100 : 235,
+      // 首页基准为桌面235px、手机100px；该模式不允许为了凑满一行而放大。
+      heightTolerance: matchTimelineSize ? 0 : 0.5,
+      rowHeight: (matchTimelineSize ? mediaQueryManager.maxMd : Math.floor(viewport.width) < 850) ? 100 : 235,
       rowWidth: Math.floor(viewport.width),
     }),
   );
@@ -91,10 +106,10 @@
   };
 
   let lastAssetMouseEvent: TimelineAsset | null = $state(null);
-  let scrollTop = $state(0);
+  let documentScrollTop = $state(0);
 
   let slidingWindow = $derived.by(() => {
-    const top = (scrollTop || 0) - slidingWindowOffset - INTERSECTION_EXPAND_TOP;
+    const top = (scrollTop ?? documentScrollTop) - slidingWindowOffset - INTERSECTION_EXPAND_TOP;
     const bottom = top + viewport.height + slidingWindowOffset + INTERSECTION_EXPAND_BOTTOM;
     return {
       top,
@@ -107,7 +122,8 @@
     assets[index] = asset;
   };
 
-  const updateSlidingWindow = () => (scrollTop = document.scrollingElement?.scrollTop ?? 0);
+  /** 无参数；同步整页滚动位置，仅供未显式指定内部偏移的调用方使用。 */
+  const updateSlidingWindow = () => (documentScrollTop = document.scrollingElement?.scrollTop ?? 0);
 
   const debouncedOnEndReached = debounce(() => onEndReached?.(), 750, { maxWait: 100, leading: true });
 
@@ -349,6 +365,10 @@
 
 <svelte:document onselectstart={onSelectStart} use:shortcuts={shortcutList} onscroll={() => updateSlidingWindow()} />
 
+{#if enableAssetContextMenu && authManager.authenticated && !authManager.isSharedLink}
+  <TimelineAssetContextMenu bind:this={assetContextMenu} />
+{/if}
+
 {#if assets.length > 0}
   <div
     style:position="relative"
@@ -360,6 +380,10 @@
         <div class="absolute" style:overflow="clip" style={getStyle(index)}>
           {const currentAsset = $derived(toTimelineAsset(asset))}
           <Thumbnail
+            enableModifierSelection={enableAssetContextMenu}
+            onContextMenu={enableAssetContextMenu
+              ? (event, asset) => void assetContextMenu?.show(event, asset)
+              : undefined}
             onClick={() => {
               if (assetInteraction.selectionActive) {
                 handleSelectAssets(currentAsset);

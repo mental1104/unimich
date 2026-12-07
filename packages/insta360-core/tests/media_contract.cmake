@@ -1,0 +1,116 @@
+# 用公开合成视频验证 B 帧、音轨、投影标记、覆盖保护、不同步及 INSP 分块读取。
+# 输入为 CMake 传入的固定工具路径，所有生成物仅位于本次构建目录。
+file(MAKE_DIRECTORY "${WORK}")
+set(P2 "p2_50_50_50_0_0_0_50_150_50_0_0_0_200_100_")
+
+# 执行指定工具并要求成功；参数保持 argv 边界，不经过 shell。
+# ARGV 是完整命令参数；成功时将 stdout 放入调用方的 LAST_OUTPUT。
+function(run)
+  execute_process(COMMAND ${ARGV} RESULT_VARIABLE STATUS OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR)
+  if(NOT STATUS EQUAL 0)
+    message(FATAL_ERROR "Command failed: ${ERR}")
+  endif()
+  set(LAST_OUTPUT "${OUT}" PARENT_SCOPE)
+endfunction()
+
+# 每次验收使用新的输出子目录，既能重跑也不会清除历史证据。
+string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef RUN_ID)
+set(OUT "${WORK}/${RUN_ID}")
+file(MAKE_DIRECTORY "${OUT}")
+run("${FFMPEG}" -hide_banner -loglevel error -f lavfi -i color=red:size=32x32:rate=30
+  -f lavfi -i color=blue:size=32x32:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000
+  -map 0:v -map 1:v -map 2:a -t 2 -c:v libx264 -bf 2 -c:a aac -f mp4 "${OUT}/source.insv")
+configure_file("${OUT}/source.insv" "${OUT}/missing-calibration.insv" COPYONLY)
+execute_process(COMMAND "${EXPORT}" "${OUT}/missing-calibration.insv" "${OUT}/missing.mp4" 64 32 1
+  RESULT_VARIABLE STATUS OUTPUT_QUIET ERROR_QUIET)
+if(STATUS EQUAL 0 OR EXISTS "${OUT}/missing.mp4")
+  message(FATAL_ERROR "Missing calibration was silently guessed")
+endif()
+file(APPEND "${OUT}/source.insv" "${P2}")
+# GPU 后端只读取标定，仍须遵守原片只读、输出不可覆盖和 2:1 几何契约。
+run("${EXPORT}" --shader "${OUT}/source.insv" "${OUT}/stitch.glsl" 64 32)
+execute_process(COMMAND "${EXPORT}" --shader "${OUT}/source.insv" "${OUT}/stitch.glsl" 64 32
+  RESULT_VARIABLE STATUS OUTPUT_QUIET ERROR_QUIET)
+if(STATUS EQUAL 0)
+  message(FATAL_ERROR "Shader output was overwritten")
+endif()
+execute_process(COMMAND "${EXPORT}" --shader "${OUT}/source.insv" "${OUT}/invalid.glsl" 64 64
+  RESULT_VARIABLE STATUS OUTPUT_QUIET ERROR_QUIET)
+if(STATUS EQUAL 0 OR EXISTS "${OUT}/invalid.glsl")
+  message(FATAL_ERROR "Invalid shader geometry was accepted")
+endif()
+execute_process(COMMAND "${EXPORT}" --shader "${OUT}/missing-calibration.insv" "${OUT}/missing.glsl" 64 32
+  RESULT_VARIABLE STATUS OUTPUT_QUIET ERROR_QUIET)
+if(STATUS EQUAL 0 OR EXISTS "${OUT}/missing.glsl")
+  message(FATAL_ERROR "Missing shader calibration was guessed")
+endif()
+run("${FFMPEG}" -v error -i "${OUT}/source.insv" -map 0:v:0 -c copy -f mp4 "${OUT}/single.insv")
+file(APPEND "${OUT}/single.insv" "${P2}")
+execute_process(COMMAND "${EXPORT}" "${OUT}/single.insv" "${OUT}/single.mp4" 64 32 1
+  RESULT_VARIABLE STATUS OUTPUT_QUIET ERROR_QUIET)
+if(STATUS EQUAL 0 OR EXISTS "${OUT}/single.mp4")
+  message(FATAL_ERROR "Single-track source was treated as two lenses")
+endif()
+run("${EXPORT}" "${OUT}/source.insv" "${OUT}/panorama.mp4" 64 32 1)
+string(JSON COUNT GET "${LAST_OUTPUT}" paired_frames)
+string(JSON SKEW GET "${LAST_OUTPUT}" maximum_pair_skew_us)
+string(JSON AUDIO GET "${LAST_OUTPUT}" audio_copied)
+if(NOT COUNT EQUAL 30 OR NOT SKEW EQUAL 0 OR NOT AUDIO)
+  message(FATAL_ERROR "Unexpected synchronized export counters: ${LAST_OUTPUT}")
+endif()
+run("${FFPROBE}" -v error -show_streams -of json "${OUT}/panorama.mp4")
+string(JSON SIDE GET "${LAST_OUTPUT}" streams 0 side_data_list)
+string(JSON DURATION GET "${LAST_OUTPUT}" streams 0 duration)
+string(JSON CODEC GET "${LAST_OUTPUT}" streams 1 codec_name)
+if(NOT SIDE MATCHES "\"projection\" *: *\"equirectangular\"" OR DURATION LESS 0.99 OR DURATION GREATER 1.01 OR NOT CODEC STREQUAL "aac")
+  message(FATAL_ERROR "Invalid panorama metadata, timing or audio")
+endif()
+run("${FFMPEG}" -v error -i "${OUT}/panorama.mp4" -f null -)
+file(STRINGS "${OUT}/panorama.mp4" LEGACY_XML REGEX "GSpherical:ProjectionType")
+if(NOT LEGACY_XML MATCHES "<GSpherical:ProjectionType>equirectangular</GSpherical:ProjectionType>")
+  message(FATAL_ERROR "Legacy spherical metadata missing")
+endif()
+file(SHA256 "${OUT}/panorama.mp4" BEFORE)
+execute_process(COMMAND "${EXPORT}" "${OUT}/source.insv" "${OUT}/panorama.mp4" 64 32 1 RESULT_VARIABLE STATUS OUTPUT_QUIET ERROR_QUIET)
+file(SHA256 "${OUT}/panorama.mp4" AFTER)
+if(STATUS EQUAL 0 OR NOT BEFORE STREQUAL AFTER)
+  message(FATAL_ERROR "Existing export was overwritten")
+endif()
+run("${EXPORT}" "${OUT}/source.insv" "${OUT}/flat.mp4" 64 36 1 0 0 90)
+run("${FFPROBE}" -v error -show_streams -of json "${OUT}/flat.mp4")
+string(JSON HEIGHT GET "${LAST_OUTPUT}" streams 0 height)
+string(JSON SIDE ERROR_VARIABLE NO_SIDE GET "${LAST_OUTPUT}" streams 0 side_data_list)
+if(NOT HEIGHT EQUAL 36 OR NOT NO_SIDE)
+  message(FATAL_ERROR "Flat output has wrong dimensions or spherical metadata")
+endif()
+
+run("${FFMPEG}" -hide_banner -loglevel error -f lavfi -i color=red:size=32x32:rate=30
+  -f lavfi -i color=blue:size=32x32:rate=30 -filter_complex "[1:v]setpts=PTS+1[late]"
+  -map 0:v -map "[late]" -fps_mode:v:0 passthrough -fps_mode:v:1 passthrough
+  -t 2 -c:v libx264 -bf 2 -f mp4 "${OUT}/offset.insv")
+file(APPEND "${OUT}/offset.insv" "${P2}")
+run("${EXPORT}" "${OUT}/offset.insv" "${OUT}/offset.mp4" 64 32 1)
+string(JSON DROPPED GET "${LAST_OUTPUT}" dropped_frames)
+string(JSON SKEW GET "${LAST_OUTPUT}" maximum_pair_skew_us)
+# MP4 edit-list 时间以毫秒量化，允许小于一毫秒的封装误差，但不能错配整帧。
+if(DROPPED LESS 1 OR SKEW GREATER 1000)
+  message(FATAL_ERROR "Unsynchronized source was silently paired")
+endif()
+
+run("${FFMPEG}" -hide_banner -loglevel error -f lavfi -i color=red:size=64x32 -frames:v 1 -c:v mjpeg -f image2 "${OUT}/source.insp")
+# 将标定放在大预览之前，确保不能只读取最后 2 MiB。
+file(APPEND "${OUT}/source.insp" "${P2}")
+string(REPEAT "x" 3145728 PADDING)
+file(APPEND "${OUT}/source.insp" "${PADDING}")
+run("${EXPORT}" "${OUT}/source.insp" "${OUT}/panorama.jpg" 64 32)
+file(STRINGS "${OUT}/panorama.jpg" JPEG REGEX "GPano:ProjectionType")
+if(NOT JPEG MATCHES "GPano:ProjectionType=\"equirectangular\"")
+  message(FATAL_ERROR "JPEG panorama metadata missing")
+endif()
+run("${EXPORT}" "${OUT}/source.insp" "${OUT}/flat.jpg" 64 36 0 0 90)
+run("${FFPROBE}" -v error -show_entries stream=width,height -of json "${OUT}/flat.jpg")
+string(JSON HEIGHT GET "${LAST_OUTPUT}" streams 0 height)
+if(NOT HEIGHT EQUAL 36)
+  message(FATAL_ERROR "Flat JPEG dimensions differ")
+endif()
+message(STATUS "Media contracts passed: B frames, audio, timestamps, metadata, overwrite, skew and INSP exports")

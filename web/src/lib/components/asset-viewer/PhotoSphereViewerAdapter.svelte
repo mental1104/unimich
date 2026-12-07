@@ -46,9 +46,17 @@
     adapter?: AdapterConstructor | [AdapterConstructor, unknown];
     plugins?: (PluginConstructor | [PluginConstructor, unknown])[];
     navbar?: boolean;
+    onRendererUnavailable?: () => void;
   };
 
-  let { panorama, originalPanorama, adapter = EquirectangularAdapter, plugins = [], navbar = false }: Props = $props();
+  let {
+    panorama,
+    originalPanorama,
+    adapter = EquirectangularAdapter,
+    plugins = [],
+    navbar = false,
+    onRendererUnavailable,
+  }: Props = $props();
 
   let container: HTMLDivElement | undefined = $state();
   let viewer: Viewer;
@@ -168,46 +176,59 @@
       return;
     }
 
-    viewer = new Viewer({
-      adapter,
-      plugins: [
-        MarkersPlugin,
-        SettingsPlugin,
-        [
-          ResolutionPlugin,
-          {
-            defaultResolution: $alwaysLoadOriginalFile && originalPanorama ? 'original' : 'default',
-            resolutions: [
-              {
-                id: 'default',
-                label: 'Default',
-                panorama,
-              },
-              ...(originalPanorama
-                ? [
-                    {
-                      id: 'original',
-                      label: 'Original',
-                      panorama: originalPanorama,
-                    },
-                  ]
-                : []),
-            ],
-          },
+    try {
+      const created = new Viewer({
+        adapter,
+        plugins: [
+          MarkersPlugin,
+          SettingsPlugin,
+          [
+            ResolutionPlugin,
+            {
+              defaultResolution: $alwaysLoadOriginalFile && originalPanorama ? 'original' : 'default',
+              resolutions: [
+                {
+                  id: 'default',
+                  label: 'Default',
+                  panorama,
+                },
+                ...(originalPanorama
+                  ? [
+                      {
+                        id: 'original',
+                        label: 'Original',
+                        panorama: originalPanorama,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ],
+          ...plugins,
         ],
-        ...plugins,
-      ],
-      container,
-      touchmoveTwoFingers: false,
-      mousewheelCtrlKey: false,
-      navbar,
-      minFov: 15,
-      maxFov: 90,
-      // 0 为现有缩放范围的最远端，避免打开全景时默认放大到中间倍率。
-      defaultZoomLvl: 0,
-      zoomSpeed: 0.5,
-      fisheye: false,
-    });
+        container,
+        touchmoveTwoFingers: false,
+        mousewheelCtrlKey: false,
+        navbar,
+        minFov: 15,
+        maxFov: 90,
+        // 0 为现有缩放范围的最远端，避免打开全景时默认放大到中间倍率。
+        defaultZoomLvl: 0,
+        zoomSpeed: 0.5,
+        fisheye: false,
+      });
+      // 上游在能力检查失败时会返回未初始化完整的实例，不能继续注册插件或调用 destroy。
+      if (onRendererUnavailable && !created.renderer) {
+        onRendererUnavailable();
+        return;
+      }
+      viewer = created;
+    } catch (error) {
+      // 视频调用方可以在驱动拒绝创建实际渲染上下文时切换为软件视口；照片保留原错误语义。
+      if (!onRendererUnavailable) throw error;
+      onRendererUnavailable();
+      return;
+    }
     const resolutionPlugin = viewer.getPlugin<ResolutionPlugin>(ResolutionPlugin);
     const zoomHandler = ({ zoomLevel }: events.ZoomUpdatedEvent) => {
       // zoomLevel is 0-100

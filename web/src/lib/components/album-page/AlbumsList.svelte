@@ -2,6 +2,7 @@
   import AlbumCardGroup from '#lib/components/album-page/AlbumCardGroup.svelte';
   import AlbumsTable from '#lib/components/album-page/AlbumsTable.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
   import { handleDeleteAlbum, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
     AlbumFilter,
@@ -37,6 +38,12 @@
     onAlbumSelect?: (albumId: string) => void;
     selectableAlbumIds?: string[];
     empty?: Snippet;
+    directory?: AlbumCategoryState;
+    categoryId?: string | null;
+    /** 当前原分组名；null表示全部，空字符串表示未分组。 */
+    groupName?: string | null;
+    compact?: boolean;
+    coversOnly?: boolean;
   }
 
   let {
@@ -54,6 +61,11 @@
     // eslint-disable-next-line no-useless-assignment
     selectableAlbumIds = $bindable([]),
     empty,
+    directory,
+    categoryId = null,
+    groupName = null,
+    compact = false,
+    coversOnly = false,
   }: Props = $props();
 
   interface AlbumGroupOption {
@@ -163,15 +175,32 @@
     }
   });
   const normalizedSearchQuery = $derived(normalizeSearchString(searchQuery));
+  /** @param groupName 原分组名。@returns 个人归属；空字符串表示虚拟默认大组。 */
+  function categoryFor(groupName: string | null | undefined) {
+    return directory?.groups.find((group) => group.groupName === (groupName?.trim() || ''))?.categoryId ?? '';
+  }
+  // 大组和左栏分组同时限定结果，后续文字搜索和全选均沿用这一范围。
+  const categoryAlbums = $derived(
+    albums.filter(
+      (album) =>
+        (categoryId === null || categoryFor(album.customGroupName) === categoryId) &&
+        (groupName === null || (album.customGroupName?.trim() || '') === groupName),
+    ),
+  );
   let filteredAlbums = $derived(
     normalizedSearchQuery
-      ? albums.filter(
-          ({ albumName, description, customGroupName }) =>
+      ? categoryAlbums.filter(
+          ({ albumName, description = '', customGroupName }) =>
             normalizeSearchString(albumName).includes(normalizedSearchQuery) ||
-            normalizeSearchString(description ?? '').includes(normalizedSearchQuery) ||
-            normalizeSearchString(customGroupName?.trim() || $t('ungrouped')).includes(normalizedSearchQuery),
+            normalizeSearchString(description).includes(normalizedSearchQuery) ||
+            normalizeSearchString(customGroupName?.trim() || $t('ungrouped')).includes(normalizedSearchQuery) ||
+            (directory &&
+              normalizeSearchString(
+                directory?.categories.find((category) => category.id === categoryFor(customGroupName))?.name ??
+                  $t('album_category_default'),
+              ).includes(normalizedSearchQuery)),
         )
-      : albums,
+      : categoryAlbums,
   );
 
   let albumGroupOption = $derived(getSelectedAlbumGroupOption(userSettings));
@@ -207,7 +236,7 @@
   };
 </script>
 
-{#if albums.length > 0}
+{#if filteredAlbums.length > 0}
   {#if userSettings.view === AlbumViewMode.Cover}
     <!-- Album Cards -->
     {#if albumGroupOption === AlbumGroupBy.None}
@@ -219,6 +248,8 @@
         {selectionMode}
         {selectedAlbumIds}
         {onAlbumSelect}
+        {compact}
+        {coversOnly}
       />
     {:else}
       {#each groupedAlbums as albumGroup (albumGroup.id)}
@@ -231,6 +262,8 @@
           {selectionMode}
           {selectedAlbumIds}
           {onAlbumSelect}
+          {compact}
+          {coversOnly}
         />
       {/each}
     {/if}
@@ -238,6 +271,8 @@
     <!-- Album Table -->
     <AlbumsTable {groupedAlbums} {albumGroupOption} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />
   {/if}
+{:else if albums.length > 0}
+  <p class="py-16 text-center text-immich-fg/70 dark:text-immich-dark-fg/70">{$t('no_albums_found')}</p>
 {:else}
   <!-- Empty Message -->
   {@render empty?.()}

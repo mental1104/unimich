@@ -34,6 +34,7 @@
     "migrations:revert": "sql-tools -u ${DB_URL:-postgres://postgres:postgres@localhost:5432/immich} migrations revert",
     "migrations:sync-order": "sql-tools migrations sync-order",
     "migrations:verify-order": "sql-tools migrations verify-order",
+    "media-ai": "node dist/bin/media-ai-analysis.js",
     "backfill:metadata-task-status": "node dist/bin/backfill-metadata-task-status.js",
     "schema:drop": "sql-tools -u ${DB_URL:-postgres://postgres:postgres@localhost:5432/immich} query 'DROP schema public cascade; CREATE schema public;'",
     "schema:reset": "pnpm run schema:drop && pnpm run migrations:run",

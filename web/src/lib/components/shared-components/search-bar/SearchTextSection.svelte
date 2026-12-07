@@ -23,7 +23,7 @@
     <div class="flex flex-wrap gap-2">
       {#if config.machineLearning.clip.enabled}
         <SearchButton checked active={queryType === 'smart'} onclick={() => setType('smart')}>
-          {$t('context')}
+          {$t('search_smart_visual')}
         </SearchButton>
       {/if}
       <SearchButton checked active={queryType === 'metadata'} onclick={() => setType('metadata')}>

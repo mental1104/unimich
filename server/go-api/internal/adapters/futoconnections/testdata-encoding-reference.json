@@ -1,0 +1,1022 @@
+{
+  "nodeVersion": "v24.22.1",
+  "packageVersion": "1.18.1",
+  "cases": [
+    {
+      "stage": "pointer",
+      "mode": "plain",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "",
+        "bytes": "eyJtZXRhX3VybCI6Imh0dHA6Ly8xMjcuMC4wLjE6MzYwMzUvbWV0YWRhdGEifQ==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "gzip",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDI2sTA31wepSEksSVSqBQCDvfykLgAAAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "x-gzip",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "x-gzip",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDI2Nbcw1AepSEksSVSqBQBIot6DLgAAAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "deflate",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "eJyrVspNLUmMLy3KUbJSyigpKbDS1zc0Mtcz0DPQM7QyMTAyM9YHqUhJLElUqgUATD0Nyg==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "raw-deflate",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "q1bKTS1JjC8tylGyUsooKSmw0tc3NDLXM9Az0DO0MjEyM7DUB6lISSxJVKoFAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "br",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "br",
+        "bytes": "ixaAeyJtZXRhX3VybCI6Imh0dHA6Ly8xMjcuMC4wLjE6NDQ1MDkvbWV0YWRhdGEifQM=",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "zstd",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "zstd",
+        "bytes": "KLUv/SAucQEAeyJtZXRhX3VybCI6Imh0dHA6Ly8xMjcuMC4wLjE6MzY0NzUvbWV0YWRhdGEifQ==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "upper-gzip",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "GZIP",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDI2N7Y01AepSEksSVSqBQBHRWLvLgAAAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "unknown-plain",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "unknown",
+        "bytes": "eyJtZXRhX3VybCI6Imh0dHA6Ly8xMjcuMC4wLjE6Mzc4NzUvbWV0YWRhdGEifQ==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "identity-plain",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "identity",
+        "bytes": "eyJtZXRhX3VybCI6Imh0dHA6Ly8xMjcuMC4wLjE6NDQwNjUvbWV0YWRhdGEifQ==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "unknown-gzip",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "unknown",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDI2NjY31AepSEksSVSqBQCULPifLgAAAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "mixed-unknown",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, unknown",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDI2NTOy1AepSEksSVSqBQDmU4IiLgAAAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "stacked",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, deflate, br",
+        "bytes": "CyKAeJyT7+ZgAAPm1WGnfHU9e/R1TwVuCjqloam54dJ1cxOj68YXjC8YbzEyNDPfdoV9pYenjmfIKlaGSe4Se/WA+gCgxxU4Aw==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "five",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, gzip, gzip, gzip, gzip",
+        "bytes": "H4sIAAAAAAAAAwF4AIf/H4sIAAAAAAAAA5Pv5mAAA+bJ758lMDA/O/l+vqqBgf3uWTv2LLuy7Zf3SvtsuelXL7Vql9vtCYnS2fPjq+FHudrOGmfl5ODDd5d/i7WSqblj4Rqy2/LF3cvzQ/m28jjqxK+WbWBjZMjZZssfCDQbAHqv/5JkAAAALNb5BngAAAA=",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "six",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, gzip, gzip, gzip, gzip, gzip",
+        "bytes": "H4sIAAAAAAAAA5Pv5mAAA2bGcoaO//Jw7uT3zxIYmJ+dfD9f1cDA3vpn3b5VjY1/30Vaf9PZvent9O9ev3N2vgzX35o1/fZbzs5LNz8/Xv3Qfeetc1LpT49fnbnu6M3L21/u/74tXqNK5039lavxN9u/3vy09OjUm+IWRia3LHT5WaR4GdZ821eYzMDAMFvtx/FyoLUAyqzQw44AAAA=",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "gzip-no-trailer",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDIxtTA11gepSEksSVSqBQA=",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "gzip-bad-checksum",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQy1zPQM9AztDI2NTC11AepSEksSVSqBQAJHjOnLgAAAA==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "gzip-partial",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA6tWyk0tSYwvLcpRslLKKCkpsNLXNzQ=",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "deflate-no-trailer",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "eJyrVspNLUmMLy3KUbJSyigpKbDS1zc0Mtcz0DPQM7QytjQztdQHqUhJLElUqgUA",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "raw-partial",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "q1bKTS1JjC8tylGyUsooKSmw0tc3NDI=",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "br-partial",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "br",
+        "bytes": "ixaAeyJtZXRhX3VybCI6Imh0dHA6Ly8xMg==",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "zstd-partial",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "zstd",
+        "bytes": "KLUv/SAucQEAeyJtZXRhX3VybCI6Imh0dHA6",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "bad-gzip",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "bad-deflate",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "bad-br",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "br",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "pointer",
+      "mode": "bad-zstd",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "zstd",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"meta_url\":\"http://127.0.0.1:<port>/metadata\"}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "plain",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "",
+        "bytes": "eyJhcGlfcm9vdCI6Imh0dHBzOi8vY2xvdWQuZXhhbXBsZS5pbnZhbGlkL2FwaSIsImNvbmZpZyI6eyJjb25uZWN0aW9uc19tYXRoIjoiNCJ9LCJkZWZhdWx0X3NpdGUiOiJzIiwic2l0ZXMiOlt7ImNvZGUiOiJzIiwiZGlzcGxheV9uYW1lIjoiU2l0ZSIsImRlc2NyaXB0aW9uIjoiIiwicmVzdF91cmwiOiJodHRwczovL3N0b3JhZ2UuZXhhbXBsZS5pbnZhbGlkIiwiZGVmYXVsdF9jbHVzdGVyIjoiYyIsInNpdGVfY29uZmlnIjp7fSwiY2x1c3RlcnMiOlt7ImNvZGUiOiJjIiwiZGlzcGxheV9uYW1lIjoiQ2x1c3RlciIsImNsdXN0ZXJfY29uZmlnIjp7fX1dfV19",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "gzip",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcn1b1lNc+AQAA",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "x-gzip",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "x-gzip",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcn1b1lNc+AQAA",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "deflate",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "eJxljsFqwzAQRP9lziK+9KRrPqHHYMQiKcmCLAntujQY/XsQuInb3obZnZm3gSq7VorC4q5axU6TT2UNp/hNS03xxPmLEoeJKsPAl3zlG+w2VI5euWRxC+kdFh/oBiFeaU3qhDXCQmAwpMBeRij8mIGlJnq4TMuwPsf7SItvXEctLGDQoqhbWzrwiZZGt/iXEO9tn1bR2GDh93n3Au8G+/kXkv+PdN5bXoFDSZ/73J+7mG7h",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "raw-deflate",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "ZY7BasMwEET/Zc4ivvSkaz6hx2DEIinJgiwJ7bo0GP17ELiJ296G2Z2Zt4Equ1aKwuKuWsVOk09lDaf4TUtN8cT5ixKHiSrDwJd85RvsNlSOXrlkcQvpHRYf6AYhXmlN6oQ1wkJgMKTAXkYo/JiBpSZ6uEzLsD7H+0iLb1xHLSxg0KKoW1s68ImWRrf4lxDvbZ9W0dhg4fd59wLvBvv5F5L/j3TeW16BQ0mf+9yf",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "br",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "br",
+        "bytes": "Gz0BAIzUYs0Z7gTfzy31lz+zGJohGmUcY5YPIsNhGlcsOpY7oJhSau3kV/28JQ94S4OiMM0eaps4Rez5+ZzRXLRoI0XmI+8xxT/gaul3L/mimbc2EnDyXHAQHZOF7DjYWVSIyQRhk5ew3QswmPtu5JS88E6EgLPX/z0egfQ4LurjSkgzdJX54SBltxXp5UhVRCoCZFdXAw==",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "zstd",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "zstd",
+        "bytes": "KLUv/WA+AIUFAEIKHxxgR+MGCFpKi25b3/7/UkGoDBdMIef4BSIAAOECj3jEAzgvz5zjmza7dK5GttWcmjPN2l5+PNt2OABJZQoyMV6EBPD8cj5ee9l0clkoenkfHH90IobV2j6qEryxhVrn5ctyQJtyQK2giSFJoAJyK51hQGbdx/G9VjPL8kkTAEgwQLVAErIDjy3mWKF5eFauwLL/sbGSoW1kprQIDUKEVHFtBsdJDKvIcImiDcoe",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "upper-gzip",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "GZIP",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcn1b1lNc+AQAA",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "unknown-plain",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "unknown",
+        "bytes": "eyJhcGlfcm9vdCI6Imh0dHBzOi8vY2xvdWQuZXhhbXBsZS5pbnZhbGlkL2FwaSIsImNvbmZpZyI6eyJjb25uZWN0aW9uc19tYXRoIjoiNCJ9LCJkZWZhdWx0X3NpdGUiOiJzIiwic2l0ZXMiOlt7ImNvZGUiOiJzIiwiZGlzcGxheV9uYW1lIjoiU2l0ZSIsImRlc2NyaXB0aW9uIjoiIiwicmVzdF91cmwiOiJodHRwczovL3N0b3JhZ2UuZXhhbXBsZS5pbnZhbGlkIiwiZGVmYXVsdF9jbHVzdGVyIjoiYyIsInNpdGVfY29uZmlnIjp7fSwiY2x1c3RlcnMiOlt7ImNvZGUiOiJjIiwiZGlzcGxheV9uYW1lIjoiQ2x1c3RlciIsImNsdXN0ZXJfY29uZmlnIjp7fX1dfV19",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "identity-plain",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "identity",
+        "bytes": "eyJhcGlfcm9vdCI6Imh0dHBzOi8vY2xvdWQuZXhhbXBsZS5pbnZhbGlkL2FwaSIsImNvbmZpZyI6eyJjb25uZWN0aW9uc19tYXRoIjoiNCJ9LCJkZWZhdWx0X3NpdGUiOiJzIiwic2l0ZXMiOlt7ImNvZGUiOiJzIiwiZGlzcGxheV9uYW1lIjoiU2l0ZSIsImRlc2NyaXB0aW9uIjoiIiwicmVzdF91cmwiOiJodHRwczovL3N0b3JhZ2UuZXhhbXBsZS5pbnZhbGlkIiwiZGVmYXVsdF9jbHVzdGVyIjoiYyIsInNpdGVfY29uZmlnIjp7fSwiY2x1c3RlcnMiOlt7ImNvZGUiOiJjIiwiZGlzcGxheV9uYW1lIjoiQ2x1c3RlciIsImNsdXN0ZXJfY29uZmlnIjp7fX1dfV19",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "unknown-gzip",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "unknown",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcn1b1lNc+AQAA",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "mixed-unknown",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, unknown",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcn1b1lNc+AQAA",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "stacked",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, deflate, br",
+        "bytes": "C2WAeJwBwAA//x+LCAAAAAAAAANljsFqwzAQRP9lziK+9KRrPqHHYMQiKcmCLAntujQY/XsQuInb3obZnZm3gSq7VorC4q5axU6TT2UNp/hNS03xxPmLEoeJKsPAl3zlG+w2VI5euWRxC+kdFh/oBiFeaU3qhDXCQmAwpMBeRij8mIGlJnq4TMuwPsf7SItvXEctLGDQoqhbWzrwiZZGt/iXEO9tn1bR2GDh93n3Au8G+/kXkv+PdN5bXoFDSZ/73J9W9ZTXPgEAANo/XlAD",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "five",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, gzip, gzip, gzip, gzip",
+        "bytes": "H4sIAAAAAAAAAwEBAf7+H4sIAAAAAAAAAwHqABX/H4sIAAAAAAAAA5Pv5mAAA2bGAwz2/+Xh3NS+g1mHDQRc/qeeU9r3ZUm23cLjCUeUNE826XC+3WUi8bdaYEfn7XttN+fO3N6otTus69CjdVFH/Sb7p/Iu/+Hr7fvxyM9uofZOrcMHptc8lX5jFtIXtzOlkPulrJj8CzbFuEzfVy2mh5wSDJYciHPT+DOjcala1Q6f0xvsjv/26M6PcdfVSbiwaEV0tNWHzmlu239MF3ifOz/s4o2Eh98rvzO9Z/v9U3zS//6Se9Fxjc6e83/fmR/2dcp1O0YGBjsdJe8DQPcDAOD9WgXXAAAAm05mnuoAAADLDTSPAQEAAA==",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "six",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip, gzip, gzip, gzip, gzip, gzip",
+        "bytes": "H4sIAAAAAAAAA5Pv5mAAA2ZGRsZ//+QR3FcMov8R3MnvnyUwMKcdY+b59v/pwztX9jVHtvOyxPxbPi/41vdUz213Dz3mdJ9i4m/2smDf3VSlj9ujEtyfv63ONX9+7s69FVut17y+sLg00P2v2u/ln/T+P3z99vfHE+fzFn7zW3uYfdl1m6l1yWKXxLcbL53we+maGX+4zY7u8LkfrrusfY4QzzSZjuLLP4wXF66Muso3/7L0m77/316c6y+8ftVzx4YM15ItV9vPZebdrvcRr5hvbf/mUW9L+33t/cZ703//Da659P/fpOqLhb3n5n2uvz9T/lvpqVJrNzY2a1nV98wO35kZHvyNYr3OwMAw2y9t3isGBobTvCb9jIwMDABC6xVYGAEAAA==",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "gzip-no-trailer",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcnw==",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "gzip-bad-checksum",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL6R0WH+gGIV5pTeqENcJCYDCkwF5GKPyYgaUmerhMy7A+x/tIi29cRy0sYNCiqFtbOvCJlka3+JcQ722fVtHYYOH3efcC7wb7+ReS/4903ltegUNJn/vcn1f1lNc+AQAA",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "gzip-partial",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "H4sIAAAAAAAAA2WOwWrDMBBE/2XOIr70pGs+ocdgxCIpyYIsCe26NBj9exC4idvehtmdmbeBKrtWisLirlrFTpNPZQ2n+E1LTfHE+YsSh4kqw8CXfOUb7DZUjl65ZHEL",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "deflate-no-trailer",
+      "accepted": true,
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "eJxljsFqwzAQRP9lziK+9KRrPqHHYMQiKcmCLAntujQY/XsQuInb3obZnZm3gSq7VorC4q5axU6TT2UNp/hNS03xxPmLEoeJKsPAl3zlG+w2VI5euWRxC+kdFh/oBiFeaU3qhDXCQmAwpMBeRij8mIGlJnq4TMuwPsf7SItvXEctLGDQoqhbWzrwiZZGt/iXEO9tn1bR2GDh93n3Au8G+/kXkv+PdN5bXoFDSZ/73J8=",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "raw-partial",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "ZY7BasMwEET/Zc4ivvSkaz6hx2DEIinJgiwJ7bo0GP17ELiJ296G2Z2Zt4Equ1aKwuKuWsVOk09lDaf4TUtN8cT5ixKHiSrDwJd85RvsNlSOXrlkcQvp",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "br-partial",
+      "accepted": false,
+      "errorName": "SyntaxError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "br",
+        "bytes": "Gz0BAIzUYs0Z7gTfzy31lz+zGJohGmUcY5YPIsNhGlcsOpY7oJhSau3kV/28JQ94S4OiMM0eaps4Rez5+ZzRXLRoI0XmI+8xxT/g",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "zstd-partial",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "zstd",
+        "bytes": "KLUv/WA+AIUFAEIKHxxgR+MGCFpKi25b3/7/UkGoDBdMIef4BSIAAOECj3jEAzgvz5zjmza7dK5GttWcmjPN2l5+PNt2OABJZQoyMV6EBPD8cj5ee9l0clkoenkf",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "bad-gzip",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "gzip",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "bad-deflate",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "deflate",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "bad-br",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "br",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    },
+    {
+      "stage": "metadata",
+      "mode": "bad-zstd",
+      "accepted": false,
+      "errorName": "TypeError",
+      "requests": [
+        {
+          "path": "/pointer",
+          "acceptEncoding": "gzip, deflate"
+        },
+        {
+          "path": "/metadata",
+          "acceptEncoding": "gzip, deflate"
+        }
+      ],
+      "wire": {
+        "encoding": "zstd",
+        "bytes": "aW52YWxpZCBjb21wcmVzc2VkIHJlc3BvbnNl",
+        "json": "{\"api_root\":\"https://cloud.example.invalid/api\",\"config\":{\"connections_math\":\"4\"},\"default_site\":\"s\",\"sites\":[{\"code\":\"s\",\"display_name\":\"Site\",\"description\":\"\",\"rest_url\":\"https://storage.example.invalid\",\"default_cluster\":\"c\",\"site_config\":{},\"clusters\":[{\"code\":\"c\",\"display_name\":\"Cluster\",\"cluster_config\":{}}]}]}"
+      }
+    }
+  ]
+}

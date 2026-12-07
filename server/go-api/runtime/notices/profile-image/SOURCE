@@ -1,0 +1,41 @@
+Unimich profile-image native runtime
+
+The HTTP server and business flow run in Go. The native executable uses libvips
+for image decoding, colorspace/ICC conversion, resampling and encoding. It does
+not embed Node or Sharp. The ordering of selected operations and encoder defaults
+follows Sharp 0.35.5 (Lovell Fuller and others, Apache-2.0); SHARP-LICENSE is copied
+from the frozen original worker package. The bridge source records this origin.
+
+Original worker image:
+sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754
+
+Runtime libraries, explicit codec modules, fonts and configuration are copied from
+that image. collect-runtime.mjs records every copied path, resolved source,
+SHA-256, byte count, installed package copyright and available pkg-config version.
+It excludes Node, application code, credentials and user media. Debian package
+copyright files and common license texts are retained in the runtime bundle.
+
+Upstream license and notice snapshots:
+- libvips 8.18.7: https://github.com/libvips/libvips/blob/v8.18.7/LICENSE
+  license blob 4362b49151d7b34ef83b3067a8f9c9f877d72a0e.
+  LIBVIPS-NOTICE preserves the leading notices of libvips/include/vips/vips.h
+  from the same tag. The original shared libraries are unmodified.
+- libheif 1.23.6: https://github.com/strukturag/libheif/blob/v1.23.6/COPYING
+- libjxl 0.12.0: https://github.com/libjxl/libjxl/blob/v0.12.0/LICENSE
+- LibRaw 0.22.0: https://github.com/LibRaw/LibRaw/blob/0.22.0/COPYRIGHT
+  and LICENSE.LGPL / LICENSE.CDDL from the same tag.
+- ImageMagick 7.1.2-21: https://github.com/ImageMagick/ImageMagick/blob/7.1.2-21/LICENSE
+  The exact patch version is present in the original MagickCore ELF version text.
+- libjpeg-turbo: LICENSE.md and README.ijg snapshots from
+  https://github.com/libjpeg-turbo/libjpeg-turbo/tree/main on 2026-12-05.
+  The locally built JPEG library has no recoverable semantic version in the
+  available pkg-config files or ELF strings. Its original image digest and exact
+  ELF SHA-256 are retained; these notice snapshots do not assert a version match.
+
+Build headers in the isolated compiler image are Debian libvips-dev 8.16.1;
+execution uses the original 8.18.7 libraries with the same SONAME. Artifact tests
+against the original MediaRepository verify this specific Linux x86_64 runtime;
+no portability or performance conclusion is implied.
+
+These files preserve upstream rights and attribution. They do not replace the
+repository's existing license or remove upstream authorship and source history.

@@ -1,0 +1,18 @@
+{
+  "sourceImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "version": "2.0.10",
+  "files": [
+    {
+      "source": "/usr/src/app/server/node_modules/.pnpm/ua-parser-js@2.0.10/node_modules/ua-parser-js/src/main/ua-parser.js",
+      "target": "ua-parser.js",
+      "bytes": 77598,
+      "sha256": "10c532cc720a41b4315f00f1a9834a11ef5a40f5635d0adc73580786c90a0065"
+    },
+    {
+      "source": "/usr/src/app/server/node_modules/.pnpm/ua-parser-js@2.0.10/node_modules/ua-parser-js/LICENSE.md",
+      "target": "LICENSE.md",
+      "bytes": 32095,
+      "sha256": "677a9f8c04196ea6cea9a1da75b9e3923d3e82c82de010d6081a163afdcefd76"
+    }
+  ]
+}

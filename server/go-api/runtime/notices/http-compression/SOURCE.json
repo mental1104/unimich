@@ -1,0 +1,24 @@
+{
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "brotli": {
+    "module": "github.com/andybalholm/brotli",
+    "version": "v1.2.4"
+  },
+  "nativeGoBehavior": "Compression and negotiation behavior reproduced from frozen source; no Node or server TypeScript executed by Go API",
+  "negotiationReference": "internal/transport/httpapi/testdata/original-photo-edit-encoding.json",
+  "samples": 42,
+  "compression": {
+    "version": "1.8.2",
+    "sourceSha256": "332fbd6dca91e7a8937398dabf967df2d66e53908a1174a648860346fff40c61"
+  },
+  "negotiator": {
+    "version": "0.6.4",
+    "sourceSha256": "b1a7d9ac13dd4441361504233bcbb2ddd2ff0545910c3d42edfb5444b5d92437"
+  },
+  "licenses": {
+    "BROTLI-LICENSE": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+    "COMPRESSION-LICENSE": "23d466b1b134b415b66fa50c6526b4cf3e7b9258554da88d3abb371721e7ce68",
+    "FLATE-LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "NEGOTIATOR-LICENSE": "553d4d20029a24e315b428a1a54a9e109eaa340f2e958a4f50a92362c2c4070b"
+  }
+}

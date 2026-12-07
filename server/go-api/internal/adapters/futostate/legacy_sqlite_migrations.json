@@ -1,0 +1,336 @@
+{
+  "kind": "original_legacy_sqlite_migrations",
+  "package": "@futo-org/backups-orchestrator-api@1.18.1",
+  "sourceHashes": {
+    "legacySqlite.js": "d1b4c0316627508f78c16c5df88f96f4e0fa33f03919a057d473bf679031642f",
+    "legacyState.repository.js": "d157f60e731c78695fd6b678a44342f7f21c874e11b4ff9f0425f2c7197ead4f"
+  },
+  "migrations": [
+    {
+      "name": "20260218105210-InitialMigration",
+      "sourceSHA256": "344d906da12d96b26f1149981287cc2428c53e561dcc9cc2638c192a8bca784b",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"config\" (\"key\" varchar primary key, \"value\" varchar)",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260218122600-AddRepositories",
+      "sourceSHA256": "f8ce269deeddc508e62a0c2acadb3cca66083a28d29d9f7a359587f2cfadf78b",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"backends\" (\"id\" text primary key, \"configuration\" jsonb)",
+          "parameters": []
+        },
+        {
+          "sql": "create table \"repositories\" (\"id\" text primary key, \"backendId\" text references \"backends\" (\"id\"))",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260224112323-RepositoryPathTable",
+      "sourceSHA256": "73afd371b9fd02317c5c41fe8f4901abfef3d623a17c95cafaa7c2fa93807e68",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"repositoryPaths\" (\"id\" text references \"repositories\" (\"id\"), \"path\" text, constraint \"primary_key\" primary key (\"id\", \"path\"))",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260224123344-RunHistoryTable",
+      "sourceSHA256": "2eff97f141f574bf4f12c4813b598c5501fd856889aad6174dee66fc97c56524",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"runHistory\" (\"id\" text primary key, \"repositoryId\" text references \"repositories\" (\"id\"), \"start\" datetime, \"end\" datetime, \"logFilePath\" text, \"status\" text check (status IN ('incomplete', 'complete', 'failed')))",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260224125102-RepositoryMetricsTable",
+      "sourceSHA256": "ab5699aa197eea53f5be7a438ccd174ed351d61856847cbd1d0b69b7ea0ba949",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"repositoryLocalMetrics\" (\"id\" text primary key references \"repositories\" (\"id\"), \"sizeBytes\" integer, \"lastBackup\" datetime)",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260304162353-ScheduleTable",
+      "sourceSHA256": "260d74b7ba6efb76235cbfdea1d23aa0fed447830f647e41a5456fafd0899fa5",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"schedules\" (\"id\" text primary key, \"name\" text, \"paused\" boolean, \"cron\" jsonb, \"ordering\" jsonb default '[]', \"lastRun\" datetime, \"lastFinished\" datetime)",
+          "parameters": []
+        },
+        {
+          "sql": "create table \"repositorySchedules\" (\"repository\" text references \"repositories\" (\"id\") on delete cascade, \"schedule\" text references \"schedules\" (\"id\") on delete cascade, constraint \"primary_key\" primary key (\"repository\", \"schedule\"))",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260313222211-AddMetricsColumns",
+      "sourceSHA256": "a9927d16ea7b6fe0c345c2a3ad75289b475ca6fe9cdd041c83853804663ece2a",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"repositoryLocalMetrics\" add column \"lastSuccessfulBackup\" datetime",
+          "parameters": []
+        },
+        {
+          "sql": "alter table \"repositoryLocalMetrics\" add column \"lastBackupDuration\" integer",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260330120000-RepositoryIntegrationImmichTable",
+      "sourceSHA256": "f3f09419fa3365750a2d5e73b216501190d4c860bc52db5b85fc0061340f4050",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"repositoryIntegrationImmich\" (\"id\" text primary key references \"repositories\" (\"id\"), \"configuration\" jsonb not null)",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260330130000-AddScheduleIdToImmichIntegration",
+      "sourceSHA256": "2a70211bd02f5f733e7b6ed602110d4cf5ad42ddc2f8528b79af652aa6243de0",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"repositoryIntegrationImmich\" add column \"scheduleId\" text references \"schedules\" (\"id\")",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260507120000-AddRunHistoryType",
+      "sourceSHA256": "11b0ebfc1c4a76af3878fc4d1f4d39688cff70b4617df980fb5951257ef6ae3b",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"runHistory\" add column \"type\" text default 'backup' not null check (type IN ('backup', 'restore'))",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260512120000-AddRepositoryRetentionPolicy",
+      "sourceSHA256": "0cdbef20adbc3be768ccd5087ec3bc55a21ae98f5e36978488598cbcae07ee56",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"repositories\" add column \"retentionPolicy\" text",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260512130000-AllowForgetRunHistoryType",
+      "sourceSHA256": "d96147dc9e3a8bb3381e17bd9128e155ea9be5185b71d13178bd1c764d1fdb70",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "PRAGMA foreign_keys = OFF",
+          "parameters": []
+        },
+        {
+          "sql": "create table \"runHistory_new\" as select * from \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "drop table \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "ALTER TABLE \"runHistory_new\" RENAME TO \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "PRAGMA foreign_keys = ON",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260603120000-AddRepositoryRemoteId",
+      "sourceSHA256": "b7659c54bfd2fc82d73b3d320ff9a412cbf65627a63e5ca7697a6d8bb58c1d16",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"repositories\" add column \"remoteId\" text",
+          "parameters": []
+        },
+        {
+          "sql": "UPDATE repositories SET \"remoteId\" = id",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260729130000-AddRepositoryPlacement",
+      "sourceSHA256": "98422bba6c9c7de3d47bb309201de42491fbe46c60e086bf98135b0031bf06ca",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"repositories\" add column \"siteCode\" text",
+          "parameters": []
+        },
+        {
+          "sql": "alter table \"repositories\" add column \"storageClusterCode\" text",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260814120000-AllowWarnRunHistoryStatus",
+      "sourceSHA256": "5c643d72b5828db1cd43223529764ba958346446a6d378192640ca632e047988",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "PRAGMA foreign_keys = OFF",
+          "parameters": []
+        },
+        {
+          "sql": "create table \"runHistory_new\" as select * from \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "drop table \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "ALTER TABLE \"runHistory_new\" RENAME TO \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "PRAGMA foreign_keys = ON",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260814120100-AddLastBackupStatus",
+      "sourceSHA256": "70fe78ca5c053ac7f4a6792019694095d8c62eb9db36f51d1d34a5b4c7bdec98",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "alter table \"repositoryLocalMetrics\" add column \"lastBackupStatus\" text check (\"lastBackupStatus\" IS NULL OR \"lastBackupStatus\" IN ('complete', 'warn', 'failed'))",
+          "parameters": []
+        },
+        {
+          "sql": "\n    UPDATE \"repositoryLocalMetrics\"\n    SET \"lastBackupStatus\" = CASE\n      WHEN \"lastBackup\" IS NULL THEN NULL\n      WHEN \"lastSuccessfulBackup\" = \"lastBackup\" THEN 'complete'\n      ELSE 'failed'\n    END\n  ",
+          "parameters": []
+        },
+        {
+          "sql": "alter table \"repositoryLocalMetrics\" drop column \"lastSuccessfulBackup\"",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20260917120000-AllowCancelledStatus",
+      "sourceSHA256": "d0828b7ad12997e23601169d9c5e033ded33bf93d64a6732fe422f33c384d102",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "PRAGMA foreign_keys = OFF",
+          "parameters": []
+        },
+        {
+          "sql": "create table \"runHistory_new\" (\"id\" text primary key, \"repositoryId\" text references \"repositories\" (\"id\"), \"start\" datetime, \"end\" datetime, \"logFilePath\" text, \"status\" text check (status IN ('incomplete', 'complete', 'warn', 'failed', 'cancelled')), \"type\" text default 'backup' not null check (type IN ('backup', 'restore', 'forget')))",
+          "parameters": []
+        },
+        {
+          "sql": "\n    INSERT INTO \"runHistory_new\" (\"id\", \"repositoryId\", \"start\", \"end\", \"logFilePath\", \"status\", \"type\")\n    SELECT \"id\", \"repositoryId\", \"start\", \"end\", \"logFilePath\", \"status\", \"type\" FROM \"runHistory\"\n  ",
+          "parameters": []
+        },
+        {
+          "sql": "drop table \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "ALTER TABLE \"runHistory_new\" RENAME TO \"runHistory\"",
+          "parameters": []
+        },
+        {
+          "sql": "PRAGMA foreign_keys = ON",
+          "parameters": []
+        },
+        {
+          "sql": "PRAGMA foreign_keys = OFF",
+          "parameters": []
+        },
+        {
+          "sql": "create table \"repositoryLocalMetrics_new\" (\"id\" text primary key references \"repositories\" (\"id\"), \"sizeBytes\" integer, \"lastBackup\" datetime, \"lastBackupDuration\" integer, \"lastBackupStatus\" text check (\"lastBackupStatus\" IS NULL OR \"lastBackupStatus\" IN ('complete', 'warn', 'failed', 'cancelled')))",
+          "parameters": []
+        },
+        {
+          "sql": "\n    INSERT INTO \"repositoryLocalMetrics_new\" (\"id\", \"sizeBytes\", \"lastBackup\", \"lastBackupDuration\", \"lastBackupStatus\")\n    SELECT \"id\", \"sizeBytes\", \"lastBackup\", \"lastBackupDuration\", \"lastBackupStatus\"\n    FROM \"repositoryLocalMetrics\"\n    WHERE \"rowid\" IN (SELECT MAX(\"rowid\") FROM \"repositoryLocalMetrics\" GROUP BY \"id\")\n  ",
+          "parameters": []
+        },
+        {
+          "sql": "drop table \"repositoryLocalMetrics\"",
+          "parameters": []
+        },
+        {
+          "sql": "ALTER TABLE \"repositoryLocalMetrics_new\" RENAME TO \"repositoryLocalMetrics\"",
+          "parameters": []
+        },
+        {
+          "sql": "PRAGMA foreign_keys = ON",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20261013120000-AddJobs",
+      "sourceSHA256": "e2eff52425ca557e9666334dc6bd2efcf72be6c52c9296d6a94c4e4ac14ab14f",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "create table \"jobs\" (\"id\" text primary key, \"name\" text not null, \"repositoryId\" text not null, \"data\" text not null, \"status\" text not null check (status IN ('queued', 'running', 'complete', 'warn', 'failed', 'cancelled', 'incomplete')), \"outcome\" text, \"logFilePath\" text not null, \"queuedAt\" datetime not null, \"start\" datetime, \"end\" datetime)",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20261015120000-MigrateRunHistoryToJobs",
+      "sourceSHA256": "9228dda7c21352c916a504abf8960a06b720a2b51b887bb992cb0f2c3651649e",
+      "kind": "native_run_history_conversion",
+      "statements": [
+        {
+          "sql": "select * from \"runHistory\" where \"repositoryId\" is not null",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "20261015120100-DropRunHistory",
+      "sourceSHA256": "31a77b00a9e7d4ed7f33ad6a21eeafca2768d2c789705af14cb817d6b8ed58f4",
+      "kind": "fixed_sql",
+      "statements": [
+        {
+          "sql": "drop table \"runHistory\"",
+          "parameters": []
+        }
+      ]
+    }
+  ],
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "notice": "FUTO Holdings, Inc. / @futo-org/backups-orchestrator-api 1.18.1. Source First License 1.1; see runtime/notices/futo-backups/LICENSE. Modified packaging: original SQLite up queries captured for native Go execution; original migration names retained."
+}

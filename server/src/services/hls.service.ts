@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  GoneException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -67,7 +74,13 @@ export class HlsService extends BaseService {
    * @param variantPathPrefix 子播放列表 URL 前缀；默认空字符串保持原 HLS 接口兼容。
    * @returns 包含分支播放列表相对 URL 的 UTF-8 文本，配置或元数据不可用时抛出 HTTP 异常。
    */
-  async getMainPlaylist(auth: AuthDto, assetId: string, variantPathPrefix = '', includePreviewVariant = false) {
+  async getMainPlaylist(
+    auth: AuthDto,
+    assetId: string,
+    variantPathPrefix = '',
+    includePreviewVariant = false,
+    reusableSessionId?: string,
+  ) {
     await this.requireAccess({ auth, permission: Permission.AssetView, ids: [assetId] });
     const { ffmpeg } = await this.getConfig({ withCache: true });
     if (!ffmpeg.realtime.enabled) {
@@ -81,12 +94,77 @@ export class HlsService extends BaseService {
 
     // Sharing the sessionId allows only one microservices worker to successfully insert to the session table.
     // The microservices worker that creates a session owns the transcoding lifecycle for it.
-    const sessionId = this.cryptoRepository.randomUUID();
-    this.websocketRepository.serverSend('HlsSessionRequest', { sessionId, assetId, ownerId: auth.user.id });
-    await this.pendingSessions.wait(sessionId);
+    const sessionId = reusableSessionId ?? this.cryptoRepository.randomUUID();
+    // 复用仅由独立 Fork 入口传入；每次请求仍先核权限、配置和资产元数据。
+    if (reusableSessionId) {
+      const current = await this.videoStreamRepository.getSession(sessionId);
+      if (current && current.expiresAt <= new Date()) {
+        throw new GoneException('Playback session expired');
+      }
+      if (current && current.assetId === assetId && current.expiresAt > new Date()) {
+        this.trackSession(sessionId);
+        return this.generateMainPlaylist(sessionId, ffmpeg, asset, variantPathPrefix, includePreviewVariant);
+      }
+    }
+    // 必须先监听再广播；本机同步回执或另一 worker 的快速回执也不能丢失。
+    const pending = this.pendingSessions.wait(sessionId);
+    // 悬停预览与手动播放共用 HLS；显式传递用途，避免预览意外占用核显。
+    this.websocketRepository.serverSend('HlsSessionRequest', {
+      sessionId,
+      assetId,
+      ownerId: auth.user.id,
+      preview: includePreviewVariant,
+    });
+    await pending;
     this.trackSession(sessionId);
 
     return this.generateMainPlaylist(sessionId, ffmpeg, asset, variantPathPrefix, includePreviewVariant);
+  }
+
+  /** 返回本客户端是否可用实时 HLS；不创建会话，不读取原片。 */
+  async playbackCapabilities() {
+    const { ffmpeg } = await this.getConfig({ withCache: true });
+    return { version: 1, realtimeTranscoding: ffmpeg.realtime.enabled };
+  }
+
+  /**
+   * 同一账号、资产、本次打开 ID 生成同一租约；重读主列表不再创建重复转码。
+   * @param auth 每次重新校验的当前身份，不支持分享链接。
+   * @param assetId 待播放资产 UUID。
+   * @param playbackId 客户端每次打开新建的随机 UUID，不是凭据。
+   * @returns 含官方分片 URL 的主列表；权限、配置或源元数据不可用时拒绝。
+   */
+  getReusableMainPlaylist(auth: AuthDto, assetId: string, playbackId: string) {
+    return this.getMainPlaylist(
+      auth,
+      assetId,
+      '../../../../assets/' + assetId + '/video/stream/',
+      false,
+      this.playbackSessionID(auth, assetId, playbackId),
+    );
+  }
+
+  /** @param auth 当前身份。@param assetId 资产 UUID。@param playbackId 本次打开 ID。@returns 释放该身份派生的会话；不影响其他打开或其他账号。 */
+  endReusableSession(auth: AuthDto, assetId: string, playbackId: string) {
+    return this.endSession(auth, assetId, this.playbackSessionID(auth, assetId, playbackId));
+  }
+
+  /** @param auth 账号身份。@param assetId 资产 UUID。@param playbackId 本次打开 UUID。@returns 账号隔离的确定性 UUID，供数据库主键去重。 */
+  private playbackSessionID(auth: AuthDto, assetId: string, playbackId: string) {
+    const hash = createHash('sha256')
+      .update(JSON.stringify(['fork-playback-v1', auth.user.id, assetId, playbackId]))
+      .digest('hex');
+    return (
+      hash.slice(0, 8) +
+      '-' +
+      hash.slice(8, 12) +
+      '-4' +
+      hash.slice(13, 16) +
+      '-8' +
+      hash.slice(17, 20) +
+      '-' +
+      hash.slice(20, 32)
+    );
   }
 
   async getMediaPlaylist(auth: AuthDto, assetId: string, sessionId: string, variantIndex: number, position?: number) {
@@ -138,11 +216,12 @@ export class HlsService extends BaseService {
       cacheControl: CacheControl.PrivateWithCache,
     });
 
+    const isInit = filename === 'init.mp4';
     const apiSession = this.trackSession(sessionId, variantIndex);
     const segmentIndex = this.getSegmentIndex(apiSession, filename, initSegment);
     this.websocketRepository.serverSend('HlsHeartbeat', { sessionId, variantIndex, segmentIndex });
 
-    if (await this.storageRepository.checkFileExists(path, constants.R_OK)) {
+    if (await this.isReadyFile(path, isInit)) {
       if (filename === 'init.mp4' || segmentIndex === 0) {
         this.logger.log(
           `HLS timing stage=api_file session=${sessionId} variant=${variantIndex} file=${filename} cacheHit=true requestMs=${Date.now() - requestStartedAt}`,
@@ -151,13 +230,12 @@ export class HlsService extends BaseService {
       return response;
     }
 
-    const isInit = filename === 'init.mp4';
     const key = isInit
       ? this.getInitKey({ sessionId, variantIndex })
       : this.getSegmentKey({ sessionId, variantIndex, segmentIndex });
     const pending = isInit ? this.pendingInits.wait(key) : this.pendingSegments.wait(key);
     // 首次检查与注册监听之间可能恰好完成文件重命名；监听已注册后复查两种分片。
-    if (await this.storageRepository.checkFileExists(path, constants.R_OK)) {
+    if (await this.isReadyFile(path, isInit)) {
       if (isInit) {
         this.pendingInits.complete(key, { sessionId, variantIndex });
       } else {
@@ -167,6 +245,9 @@ export class HlsService extends BaseService {
       this.websocketRepository.serverSend('HlsSegmentRequest', { sessionId, assetId, variantIndex, segmentIndex });
     }
     await pending;
+    if (isInit && !(await this.isReadyFile(path, true))) {
+      throw new ServiceUnavailableException('HLS initialization is not ready');
+    }
     if (isInit || segmentIndex === 0) {
       this.logger.log(
         `HLS timing stage=api_file session=${sessionId} variant=${variantIndex} file=${filename} cacheHit=false requestMs=${Date.now() - requestStartedAt}`,
@@ -174,6 +255,21 @@ export class HlsService extends BaseService {
     }
 
     return response;
+  }
+
+  /** @param path 会话内媒体路径。@param init 初始化头需要额外排除旧版本留下的空文件。@returns 仅可公开的缓存文件；文件在检查间消失时返回 false。 */
+  private async isReadyFile(path: string, init: boolean) {
+    if (!(await this.storageRepository.checkFileExists(path, constants.R_OK))) {
+      return false;
+    }
+    if (!init) {
+      return true;
+    }
+    try {
+      return (await this.storageRepository.stat(path)).size > 0;
+    } catch {
+      return false;
+    }
   }
 
   async endSession(auth: AuthDto, assetId: string, sessionId: string): Promise<void> {
@@ -215,10 +311,16 @@ export class HlsService extends BaseService {
       ) {
         continue;
       }
-      const { width, height } = getOutputSize(asset.videoStream, resolution);
+      // 与 BaseConfig.shouldScale 保持一致：偶数小源直接保留原尺寸，奇数源仍按档位缩放为偶数。
+      // 档位保留最低分辨率回退，但 RESOLUTION 和 codec level 必须描述实际分片，不能虚报放大。
+      const keepsSourceSize =
+        sourceResolution <= resolution && asset.videoStream.width % 2 === 0 && asset.videoStream.height % 2 === 0;
+      const { width, height } = getOutputSize(asset.videoStream, keepsSourceSize ? sourceResolution : resolution);
+      // 静音预览的转码不包含音轨；手动播放保留原有音视频声明。
       const codecString = getCodecString(codec, width, height, fps);
+      const codecs = includePreviewVariant ? codecString : `${codecString},mp4a.40.2`;
       lines.push(
-        `#EXT-X-STREAM-INF:BANDWIDTH=${Math.round(bitrate * 1.35)},RESOLUTION=${width}x${height},CODECS="${codecString},mp4a.40.2",VIDEO-RANGE=SDR,FRAME-RATE=${roundedFps}`,
+        `#EXT-X-STREAM-INF:BANDWIDTH=${Math.round(bitrate * 1.35)},RESOLUTION=${width}x${height},CODECS="${codecs}",VIDEO-RANGE=SDR,FRAME-RATE=${roundedFps}`,
         `${variantPathPrefix}${sessionId}/${i}/playlist.m3u8`,
       );
     }
