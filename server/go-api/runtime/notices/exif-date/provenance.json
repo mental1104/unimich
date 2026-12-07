@@ -1,0 +1,10 @@
+{
+  "package": "exiftool-vendored",
+  "version": "39.0.1",
+  "sources": {
+    "ExifDateTime.js": "85a7f5b1e7f3cc8a496082dcb7ad52782bba2e4f93c5732e04d4174377bc490d",
+    "TimeParsing.js": "40acce2e069ee51a4a9ee68a6ae08077e70cc770b26431ac8221c178218d6607",
+    "Timezones.js": "1839f02a236e2b25492c76159283a715772ddf4960c9670d2a59dcb72c360a45"
+  },
+  "usage": "Native local-calendar parsing compatibility; no JavaScript runtime package shipped"
+}

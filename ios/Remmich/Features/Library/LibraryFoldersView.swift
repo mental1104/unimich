@@ -185,7 +185,7 @@ private struct LibraryFoldersView: View {
             let children = tree.children(of: folder)
             if children.isEmpty {
                 ContentUnavailableView("No Folders", systemImage: "folder",
-                                       description: Text("Folders containing photos and videos in Immich appear here."))
+                                       description: Text("Folders containing photos and videos in Unimich appear here."))
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: LibraryCollectionCardMetrics.spacing) {
@@ -213,7 +213,7 @@ private struct LibraryFoldersView: View {
                 }
             }
         } else if media.activeAPIURL == nil {
-            ContentUnavailableView("Immich Is Unavailable", systemImage: "wifi.slash")
+            ContentUnavailableView("Unimich Is Unavailable", systemImage: "wifi.slash")
         } else if store.didFail {
             ErrorStateView(title: "Couldn’t Load Folders") { Task { await store.load(source: source) } }
         } else {

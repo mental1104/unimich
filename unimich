@@ -1,0 +1,48 @@
+#!/bin/sh
+# Unimich 单仓构建入口。参数为 api/web/ios 与 build/check；仅构建和检查，不部署或迁移数据库。
+# 依赖 Go、pnpm（或 corepack）、macOS Xcode；退出码透传对应工具，产物位于各模块原有目录。
+set -eu
+cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
+case "${1:-}:${2:-}" in
+  api:build)
+    mkdir -p build
+    cd server/go-api
+    # 去除检出目录差异，使相同源码在本地/CI 路径下生成稳定的业务二进制。
+    CGO_ENABLED=0 "${GO:-go}" build -trimpath -o ../../build/unimich-api ./cmd/api
+    ;;
+  api:check)
+    # NAS 的 /tmp 可能禁止执行；测试临时程序放在仓库已忽略的构建目录，保留显式 GOTMPDIR 覆盖。
+    mkdir -p build/go-tmp
+    unimich_go_tmp="$(pwd)/build/go-tmp"
+    export GOTMPDIR="${GOTMPDIR:-$unimich_go_tmp}"
+    cd server/go-api
+    "${GO:-go}" vet ./...
+    "${GO:-go}" test ./...
+    ;;
+  web:build|web:check)
+    action=$2
+    # SDK 是 Web 的 workspace 依赖；先构建它，避免依赖另一个检出的生成结果。
+    if command -v pnpm >/dev/null 2>&1; then set -- pnpm; else set -- corepack pnpm; fi
+    "$@" --filter @immich/sdk build
+    if [ "$action" = build ]; then
+      "$@" --filter immich-web build
+    else
+      "$@" --filter immich-web check:typescript
+      "$@" --filter immich-web check:svelte
+    fi
+    ;;
+  ios:build|ios:check)
+    action=$2
+    cd ios
+    # 保留 Xcode 工程、scheme 与安装身份；构建统一从单仓 ios/ 运行。
+    if [ "$action" = build ]; then
+      xcodebuild build-for-testing -project Remmich.xcodeproj -scheme Remmich -destination 'generic/platform=iOS Simulator' -jobs 1 CODE_SIGNING_ALLOWED=NO
+    else
+      bash Scripts/check-fork-contracts.sh
+    fi
+    ;;
+  *)
+    echo 'Usage: ./unimich {api|web|ios} {build|check}' >&2
+    exit 2
+    ;;
+esac

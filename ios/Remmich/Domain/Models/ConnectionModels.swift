@@ -36,7 +36,7 @@ nonisolated enum ServerCompatibility {
 
     static func rejectionMessage(for version: ServerVersion) -> String? {
         guard version.major == 3 else {
-            return "Remmich currently supports Immich 3.x. This server reports \(version.description)."
+            return "Unimich currently supports Immich 3.x. This server reports \(version.description)."
         }
         return nil
     }

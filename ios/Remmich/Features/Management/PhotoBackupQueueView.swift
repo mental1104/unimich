@@ -37,7 +37,7 @@ struct PhotoBackupQueueView: View {
                     } header: {
                         Text("Tasks")
                     } footer: {
-                        Text("Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Immich before upload; duplicates keep the existing server item.")
+                        Text("Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Unimich before upload; duplicates keep the existing server item.")
                     }
                 }
             } else {

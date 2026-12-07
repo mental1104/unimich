@@ -432,7 +432,7 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
             description = L10n.string("Photos library item, including iCloud optimized items")
         case .immichUnlinked:
             symbol = "cloud"
-            description = L10n.string("Immich display confirmed; no verified Photos association")
+            description = L10n.string("Unimich display confirmed; no verified Photos association")
         case .pending:
             symbol = "ellipsis"
             description = L10n.string("Photo source has not been confirmed")

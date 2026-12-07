@@ -136,7 +136,7 @@ actor PreviewTimelineReader: TimelineReading, VideoReading, AssetDetailReading {
             originalMimeType: isVideo ? "video/mp4" : "image/jpeg",
             width: isVideo ? 3840 : 6048,
             height: isVideo ? 2160 : 4024,
-            description: hasSparseMetadata ? nil : "A preview asset from the Remmich timeline.",
+            description: hasSparseMetadata ? nil : "A preview asset from the Unimich timeline.",
             cameraMake: hasSparseMetadata ? nil : "NIKON",
             cameraModel: hasSparseMetadata ? nil : "Z f",
             lensModel: hasSparseMetadata ? nil : "NIKKOR Z 24-70mm f/2.8 VR S",

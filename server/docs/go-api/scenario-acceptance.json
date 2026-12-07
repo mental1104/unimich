@@ -1,0 +1,935 @@
+{
+  "kind": "requirement_traced_business_scenario_acceptance",
+  "generatedAt": "2026-12-07T07:23:32.134Z",
+  "apiImage": "sha256:198091eb9292265cc04b0f9b0d8bf9755469889ec164b888ef187048da2ab15e",
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "reviewerSHA256": "cb20275abdcf47cb9cdf208beb1f930ec9507a20b7e76962aadb11be21835e33",
+  "businessScenarios": {
+    "passed": 2,
+    "total": 79,
+    "rate": "2.5%",
+    "pending": 77
+  },
+  "crossCuttingGates": [
+    {
+      "id": "X-01",
+      "title": "Socket.IO 握手、事件、重连与用户房间隔离",
+      "source": "server/src/repositories/websocket.repository.ts",
+      "acceptance": "通过 /api/socket.io 的真实 Socket.IO 协议验证鉴权、更新/删除/任务事件、重连和跨账号隔离；不能用裸 WebSocket echo 替代。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-02",
+      "title": "API 进程启动、就绪、优雅退出和在途请求",
+      "source": "server/src/workers/api.ts",
+      "acceptance": "相同公开启动参数下验证依赖未就绪、SIGTERM、流和上传在途、资源释放与再次启动；不替换 worker 来掩盖协议不兼容。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-03",
+      "title": "保留 worker 的数据库、队列和事件合同",
+      "source": "server/src/workers/microservices.ts",
+      "acceptance": "API 使用现有模式、作业名称/载荷和事件驱动未修改的 worker；真实任务终态及文件产物证明兼容。禁止自动迁移正式数据库。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-04",
+      "title": "HTTP 全局语义与反向代理",
+      "source": "server/src/app.common.ts",
+      "acceptance": "核对 /api 前缀例外、HEAD/OPTIONS/CORS、错误封套、Cookie、Origin/Host/代理头、正文限额及断开连接行为。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-05",
+      "title": "网页静态资源与路由承接",
+      "source": "server/src/services/api.service.ts",
+      "acceptance": "明确 Go 容器是否继续承接现有 SSR/静态入口；未改网页在原入口加载、深链刷新、登录及资源请求必须正常。",
+      "status": "not_revalidated_in_this_run",
+      "historicalAcceptance": {
+        "gate": "X-05",
+        "status": "passed_for_documented_gate",
+        "apiImage": "sha256:a89f1fa11fdf7f335e2578b0867e2ad252832421a66aedb3c1a997b8c89b75d6",
+        "auditRunID": "webgate1970-1796553673635-e349be",
+        "browserRunID": "webbrowser1970-1796553422617-0e0f6b",
+        "acceptance": "明确 Go 容器是否继续承接现有 SSR/静态入口；未改网页在原入口加载、深链刷新、登录及资源请求必须正常。",
+        "acceptanceSHA256": "d0dc1661d3c60a586627db17e182bf7a3f2da2274133fa445e37204b6a9c6b90",
+        "staticFilesVerified": 1299,
+        "staticBytesVerified": 37827782,
+        "actualReloadedPages": 3,
+        "protocolRequestsReplayed": false,
+        "protocolReceiptsRecompared": 99,
+        "baselineRunID": "contract1970-1796551687555-909311",
+        "baselineRerunThisRound": false,
+        "evidence": "/volume2/workflow/code/scratch/immich-go-api-execution-20261203/go-fresh-state/runs/webgate1970-1796553673635-e349be/summary.json",
+        "goalAchieved": false
+      }
+    },
+    {
+      "id": "X-06",
+      "title": "官方客户端和 Remmich 的真实路径",
+      "source": "ios/AGENTS.md",
+      "acceptance": "固定客户端版本执行登录、上传判重、增量同步、Live Photo、播放下载和删除重试；HTTP 与 Schema 测试不能代替该验收。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-07",
+      "title": "媒体与旁车的文件安全",
+      "source": "server/src/services/asset-media.service.ts",
+      "acceptance": "所有夹具记录初始及结束 SHA-256；外部库只读源、引用代表文件、原片和已恢复备份关系在并发/失败/重启下保持约定。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-08",
+      "title": "依赖故障、并发和可恢复性",
+      "source": "server/src/services/sync.service.ts",
+      "acceptance": "分别注入数据库/Valkey/模型/磁盘暂时故障、超时及响应丢失，验证真实失败类别、有限重试、去重和恢复；不以跳过失败换取通过。",
+      "status": "not_revalidated_in_this_run"
+    },
+    {
+      "id": "X-09",
+      "title": "备份模块的实时通信与独立代理协议",
+      "source": "server/src/app.module.ts",
+      "acceptance": "验证 /api/futo-backups/socket.io 的正常模式管理员认证与维护模式认证、作业事件及重连；依赖包的 restic proxy/后端 HTTP 交互使用独立协议夹具，不由 53 条控制器路由替代。",
+      "status": "not_revalidated_in_this_run"
+    }
+  ],
+  "fullyAcceptedContracts": 0,
+  "overallCompletionPercent": null,
+  "goalAchieved": false,
+  "scenarios": [
+    {
+      "id": "BOOT-01",
+      "title": "发现实例、版本和客户端能力",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "BOOT-02",
+      "title": "网站发现、WebAuthn 关联和定制样式",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "BOOT-03",
+      "title": "实例统计与存储容量的权限边界",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "AUTH-01",
+      "title": "首次管理员注册与禁止重复初始化",
+      "status": "business_requirements_passed",
+      "specificationSHA256": "1b7ecfce449bf37d1b2561f545238a7aea14c86172d23ab8fed3988af1f54c9d",
+      "requirements": {
+        "fixture": {
+          "requirement": "零用户的全新数据库与已有管理员的独立快照",
+          "sourceLabels": [
+            "initial-config",
+            "minimal-create",
+            "minimal-duplicate-empty"
+          ],
+          "candidateLabels": [
+            "initial-config",
+            "minimal-create",
+            "minimal-duplicate-empty"
+          ]
+        },
+        "steps": [
+          {
+            "requirement": "首次创建管理员",
+            "sourceLabels": [
+              "minimal-create"
+            ],
+            "candidateLabels": [
+              "minimal-create"
+            ]
+          },
+          {
+            "requirement": "正常登录回读管理员身份",
+            "sourceLabels": [
+              "minimal-login",
+              "minimal-me"
+            ],
+            "candidateLabels": [
+              "minimal-login",
+              "minimal-me"
+            ]
+          },
+          {
+            "requirement": "再次调用首次注册入口",
+            "sourceLabels": [
+              "minimal-duplicate-empty",
+              "overposted-duplicate-empty"
+            ],
+            "candidateLabels": [
+              "minimal-duplicate-empty",
+              "overposted-duplicate-empty"
+            ]
+          }
+        ],
+        "assertions": [
+          {
+            "requirement": "只创建一个管理员；重复初始化不会新建用户或提升权限",
+            "sourceLabels": [
+              "race-0",
+              "race-1",
+              "race-2",
+              "race-winner-me",
+              "overposted-me"
+            ],
+            "candidateLabels": [
+              "race-0",
+              "race-1",
+              "race-2",
+              "race-winner-me",
+              "overposted-me"
+            ]
+          },
+          {
+            "requirement": "两条分支分别保存状态和错误正文",
+            "sourceLabels": [
+              "initial-config",
+              "minimal-create",
+              "minimal-duplicate-empty"
+            ],
+            "candidateLabels": [
+              "initial-config",
+              "minimal-create",
+              "minimal-duplicate-empty"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "requirement": "并发首次注册、非法邮箱、弱或缺失密码",
+            "sourceLabels": [
+              "invalid-email",
+              "missing-password",
+              "null-password",
+              "minimal-create",
+              "empty-password-create",
+              "empty-password-login",
+              "burst-0",
+              "burst-1",
+              "burst-2",
+              "burst-3",
+              "burst-4",
+              "burst-5",
+              "burst-6",
+              "burst-7",
+              "burst-winner-me",
+              "race-winner-me"
+            ],
+            "candidateLabels": [
+              "invalid-email",
+              "missing-password",
+              "null-password",
+              "minimal-create",
+              "empty-password-create",
+              "empty-password-login",
+              "burst-0",
+              "burst-1",
+              "burst-2",
+              "burst-3",
+              "burst-4",
+              "burst-5",
+              "burst-6",
+              "burst-7",
+              "burst-winner-me",
+              "race-winner-me"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "sourceRunID": "signup1970-1796627647497-84abe0",
+        "candidateRunID": "signup1970-1796627647500-39314b",
+        "requestsEach": 40,
+        "fullResponsesCompared": 40,
+        "sourceImage": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+        "candidateImage": "sha256:198091eb9292265cc04b0f9b0d8bf9755469889ec164b888ef187048da2ab15e",
+        "controlledParticipantsEach": 3,
+        "burstParticipantsEach": 8,
+        "sourceBurstStatusCounts": {
+          "201": 1,
+          "500": 7
+        },
+        "candidateBurstStatusCounts": {
+          "201": 1,
+          "500": 7
+        },
+        "cookieContractVerified": true,
+        "persistedPasswordStateCompared": true,
+        "normalization": [
+          "Only actual SQL fixture identities and timestamps",
+          "Avatar value verified from SQL or exact synthetic email",
+          "Cookie attributes retain values; expiry independently validated against execution window",
+          "Controlled 3-way race sorted by status; natural burst accepts only original verified guard/conflict envelopes and exactly one winner"
+        ],
+        "differences": [],
+        "passed": true
+      },
+      "freshInstallEvidence": {
+        "source": {
+          "project": "immich-contract-751cf75cde",
+          "volumes": [
+            {
+              "name": "immich-contract-751cf75cde_database",
+              "createdAt": "2026-12-07T15:12:35+08:00"
+            },
+            {
+              "name": "immich-contract-751cf75cde_media",
+              "createdAt": "2026-12-07T15:12:35+08:00"
+            }
+          ],
+          "initialUserAssetAlbumPersonCounts": "0|0|0|0",
+          "originalSchemaPreparedByFrozenStack": true,
+          "firstAdminRequestNotYetSent": true
+        },
+        "candidate": {
+          "project": "immich-contract-4e5a2bb58d",
+          "volumes": [
+            {
+              "name": "immich-contract-4e5a2bb58d_database",
+              "createdAt": "2026-12-07T15:12:35+08:00"
+            },
+            {
+              "name": "immich-contract-4e5a2bb58d_media",
+              "createdAt": "2026-12-07T15:12:35+08:00"
+            }
+          ],
+          "initialUserAssetAlbumPersonCounts": "0|0|0|0",
+          "originalSchemaPreparedByFrozenStack": true,
+          "firstAdminRequestNotYetSent": true
+        }
+      },
+      "evidence": {
+        "source": "/volume2/workflow/code/scratch/immich-go-api-execution-20261203/scenario-signup-reference-r311/runs/signup1970-1796627647497-84abe0/summary.json",
+        "candidate": "/volume2/workflow/code/scratch/immich-go-api-execution-20261203/scenario-signup-native-r311/runs/signup1970-1796627647500-39314b/summary.json",
+        "sourceSummarySHA256": "82d34893cb874bd9355e0a03ac36b143b7a981467042eaf6df61f5bd20bff13c",
+        "candidateSummarySHA256": "23c5a16f05db725999e7171e677bceb40b684ce2e54be1f65dcc016d19c488b3",
+        "clientSHA256": "474ed84efb915d3d7a4bb721e3e50b433497e37ee4fd0b3929e272ce1c53f982",
+        "comparerSHA256": "1c14f8386301fc0b9c4c8db4dea88b782d651ea3a94e9879efe4ce28034f01a4"
+      },
+      "limit": "Original listed business requirements only; cross-cutting gates and overall refactor completion remain open"
+    },
+    {
+      "id": "AUTH-02",
+      "title": "密码登录、令牌验证、改密和退出",
+      "status": "business_requirements_passed",
+      "specificationSHA256": "116810748a7fe042af8e2d99a5f0285c13c004ed8874e473bc96486b53cdc320",
+      "requirements": {
+        "fixture": {
+          "requirement": "U1、独立会话、旧密码与新密码",
+          "sourceLabels": [
+            "positive-default-a",
+            "positive-default-b"
+          ],
+          "candidateLabels": [
+            "positive-default-a",
+            "positive-default-b"
+          ]
+        },
+        "steps": [
+          {
+            "requirement": "登录获取正常会话",
+            "sourceLabels": [
+              "positive-default-a"
+            ],
+            "candidateLabels": [
+              "positive-default-a"
+            ]
+          },
+          {
+            "requirement": "验证身份与认证状态",
+            "sourceLabels": [
+              "positive-default-validate",
+              "positive-default-status"
+            ],
+            "candidateLabels": [
+              "positive-default-validate",
+              "positive-default-status"
+            ]
+          },
+          {
+            "requirement": "改密后分别使用旧新密码",
+            "sourceLabels": [
+              "positive-default-change",
+              "positive-default-old-denied",
+              "positive-default-new-valid"
+            ],
+            "candidateLabels": [
+              "positive-default-change",
+              "positive-default-old-denied",
+              "positive-default-new-valid"
+            ]
+          },
+          {
+            "requirement": "退出并复用旧令牌探测",
+            "sourceLabels": [
+              "positive-default-logout",
+              "positive-default-old-token-denied"
+            ],
+            "candidateLabels": [
+              "positive-default-logout",
+              "positive-default-old-token-denied"
+            ]
+          }
+        ],
+        "assertions": [
+          {
+            "requirement": "Cookie 属性、会话有效期和失效时点一致",
+            "sourceLabels": [
+              "positive-default-a",
+              "positive-default-logout",
+              "expiry-status-before",
+              "expiry-status-after"
+            ],
+            "candidateLabels": [
+              "positive-default-a",
+              "positive-default-logout",
+              "expiry-status-before",
+              "expiry-status-after"
+            ]
+          },
+          {
+            "requirement": "旧凭据按基线被拒绝，不只比较登录响应",
+            "sourceLabels": [
+              "positive-default-old-denied",
+              "positive-default-new-valid",
+              "positive-default-old-token-denied"
+            ],
+            "candidateLabels": [
+              "positive-default-old-denied",
+              "positive-default-new-valid",
+              "positive-default-old-token-denied"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "requirement": "错误密码、禁用账号、过期令牌、重复退出、并发改密",
+            "sourceLabels": [
+              "invalid-wrong-old",
+              "unknown-account-login",
+              "disabled-password-denied",
+              "disabled-session-denied",
+              "expiry-status-after",
+              "expiry-validate-after",
+              "expiry-logout-after",
+              "positive-default-repeat-logout",
+              "concurrent-change-a",
+              "concurrent-change-b",
+              "concurrent-a-token-denied",
+              "concurrent-b-token-denied",
+              "concurrent-old-denied",
+              "concurrent-new-a",
+              "concurrent-new-b"
+            ],
+            "candidateLabels": [
+              "invalid-wrong-old",
+              "unknown-account-login",
+              "disabled-password-denied",
+              "disabled-session-denied",
+              "expiry-status-after",
+              "expiry-validate-after",
+              "expiry-logout-after",
+              "positive-default-repeat-logout",
+              "concurrent-change-a",
+              "concurrent-change-b",
+              "concurrent-a-token-denied",
+              "concurrent-b-token-denied",
+              "concurrent-old-denied",
+              "concurrent-new-a",
+              "concurrent-new-b"
+            ]
+          }
+        ]
+      },
+      "comparison": {
+        "sourceRunID": "authlife1970-1796573074835-47b6ce",
+        "candidateRunID": "authlife1970-1796627019220-1fc4ee",
+        "sourceImage": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+        "candidateImage": "sha256:198091eb9292265cc04b0f9b0d8bf9755469889ec164b888ef187048da2ab15e",
+        "requestsEach": 186,
+        "coreFullResponsesCompared": 164,
+        "invalidInputCasesEach": 12,
+        "positiveChangeModesEach": 4,
+        "concurrentWritersEach": 2,
+        "cookiesVerified": true,
+        "passwordAndSessionUnchangedOnInvalid": true,
+        "sourceFinalPasswordStatuses": [
+          201,
+          401
+        ],
+        "candidateFinalPasswordStatuses": [
+          201,
+          401
+        ],
+        "normalization": [
+          "Only actually created fixture identities",
+          "User timestamps/avatar verified against SQL or exact fixture email",
+          "API Key creation times verified within request window",
+          "Session expiry verified against actual SQL",
+          "Concurrent update timestamp and final winner use recorded race window and unique successful login",
+          "Cookie attributes retained; exact clear semantics and 400-day lifetime verified"
+        ],
+        "differences": [],
+        "passed": true
+      },
+      "evidence": {
+        "source": "/volume2/workflow/code/scratch/immich-go-api-execution-20261203/ts-state/runs/authlife1970-1796573074835-47b6ce/summary.json",
+        "candidate": "/volume2/workflow/code/scratch/immich-go-api-execution-20261203/go-fresh-state/runs/authlife1970-1796627019220-1fc4ee/summary.json",
+        "sourceSummarySHA256": "a195b767d3fa23a6e3659d258b55b5c2dd4ae968a193b12b46fccc30cb2432fc",
+        "candidateSummarySHA256": "b29f556bf5106065b4a9bf56b9cfd569759fc7bde2ef29e3c344a274b620295f",
+        "clientSHA256": "bfd8fe52c8deb72c30e5d8878082032b43743e99e6bf3ab0796b992953ad513d",
+        "comparerSHA256": "8bd6c8ac9b685d43fc9903572a13e79d415cc6f521197fe8506797a90f648f68"
+      },
+      "limit": "Original listed business requirements only; cross-cutting gates and overall refactor completion remain open"
+    },
+    {
+      "id": "AUTH-03",
+      "title": "PIN 设置、修改、重置及当前会话解锁",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "AUTH-04",
+      "title": "多设备会话配对、维护和撤销",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "AUTH-05",
+      "title": "API Key 的最小权限、轮换和撤销",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "AUTH-06",
+      "title": "OAuth 登录、绑定、解绑及单点退出",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "AUTH-07",
+      "title": "Passkey 注册、登录与凭据管理",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "USER-01",
+      "title": "用户发现、个人资料与日历热图",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "USER-02",
+      "title": "个人偏好及默认配置继承",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "USER-03",
+      "title": "头像上传、读取和删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "USER-04",
+      "title": "用户与管理员引导状态持久化",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "USER-05",
+      "title": "用户和服务端许可证生命周期",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "USER-06",
+      "title": "管理员管理临时用户及恢复",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "UPLOAD-01",
+      "title": "上传预检、新建与内容判重",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ASSET-01",
+      "title": "资产查询、编辑、批量更新和信息复制",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ASSET-02",
+      "title": "自定义资产 metadata 键值与批量管理",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ASSET-03",
+      "title": "无损编辑记录、渲染与恢复",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ASSET-04",
+      "title": "资产后台作业及 OCR 结果",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "DELETE-01",
+      "title": "回收站、指定恢复和彻底清理",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FILES-01",
+      "title": "原片、缩略图和直接视频播放",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FILES-02",
+      "title": "打包下载信息及流式 ZIP 下载",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FILES-03",
+      "title": "派生资产文件搜索、读取及删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ALBUM-01",
+      "title": "相簿创建、查询、修改与删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ALBUM-02",
+      "title": "相簿资产单批及多相簿关联",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ALBUM-03",
+      "title": "共享相簿成员、角色与撤权",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "ACT-01",
+      "title": "共享相簿评论、点赞及活动计数",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SHARE-01",
+      "title": "匿名分享链接及密码、期限和权限",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SHARE-02",
+      "title": "伙伴关系、时间线可见性与撤销",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "TAG-01",
+      "title": "标签层级、幂等 upsert 与资产关联",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "STACK-01",
+      "title": "普通叠放创建、主图切换及解散",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "DUP-01",
+      "title": "重复组读取、分组解除及重复处置",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "PEOPLE-01",
+      "title": "人物创建、资料维护、检索与删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "PEOPLE-02",
+      "title": "人物合并、面孔重新归属及旧合并入口",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "PEOPLE-03",
+      "title": "人物与共享用户关系",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "PEOPLE-04",
+      "title": "手工面孔框、查询、移动及删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "PEOPLE-05",
+      "title": "跨用户聚类组邀请与离组",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "MEMORY-01",
+      "title": "回忆创建、资产管理与统计",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SEARCH-01",
+      "title": "元数据过滤、分页、探索和随机抽取",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SEARCH-02",
+      "title": "官方与 Fork 智能搜索及缓存降级",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SEARCH-03",
+      "title": "城市、地点、人物和输入建议检索",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "GEO-01",
+      "title": "地图标记、反向地理和本地化地点",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "TIMELINE-01",
+      "title": "时间轴桶、时区及筛选一致性",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FOLDER-01",
+      "title": "原始文件夹路径浏览",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SYNC-01",
+      "title": "JSONL 全量/增量同步、断流和恢复",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "SYNC-02",
+      "title": "同步 ACK 的会话隔离及重置",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FLOW-01",
+      "title": "工作流定义、触发、执行日志和分享导出",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "PLUGIN-01",
+      "title": "插件、方法和模板能力发现",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "NOTICE-01",
+      "title": "用户通知读取、已读更新及删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "NOTICE-02",
+      "title": "管理员通知、模板及测试邮件",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "LIBRARY-01",
+      "title": "外部图库创建、更新和删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "LIBRARY-02",
+      "title": "外部路径校验、扫描及统计终态",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "QUEUE-01",
+      "title": "队列发现、作业控制、重试及旧管理入口",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "CONFIG-01",
+      "title": "实例配置、默认值、公开投影及系统状态",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "MAINT-01",
+      "title": "进入维护模式、维护认证及退出",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "BACKUP-01",
+      "title": "数据库备份列举、下载、上传和恢复",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "INTEGRITY-01",
+      "title": "完整性报告生成结果、下载和删除",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FORK-01",
+      "title": "已保存搜索规则、目录与拖动排序",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FORK-02",
+      "title": "相簿分类与组归属",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FORK-03",
+      "title": "相似场景完整分组查询",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FORK-06",
+      "title": "照片后期建议、版本文件与提交",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "HLS-01",
+      "title": "官方 HLS 主表、变体、分片及会话释放",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "HLS-02",
+      "title": "Fork 同次打开的 HLS 会话复用",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "HLS-03",
+      "title": "Insta360 全景准备、流状态和诊断",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "POLICY-01",
+      "title": "Fork 流水线策略及管理命令",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "POLICY-02",
+      "title": "Fork 时间线日期修复控制与进度",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "POLICY-03",
+      "title": "Fork iPhone 备份进度、控制及引用保护",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-01",
+      "title": "备份模块设备授权、会话和访问票据",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-02",
+      "title": "备份后端、配置和文件系统浏览",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-03",
+      "title": "备份集成、数据库转储及回滚",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-04",
+      "title": "备份任务列表、取消和脱敏日志下载",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-05",
+      "title": "备份引导、恢复密钥、遥测选择与恢复续行",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-06",
+      "title": "备份仓库创建、导入、后端变更及删除同步",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-07",
+      "title": "备份快照浏览、保留清理及恢复",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-08",
+      "title": "备份计划创建、修改和撤销",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-09",
+      "title": "备份支持模式的启用、范围和关闭",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    },
+    {
+      "id": "FUTO-10",
+      "title": "开发重置入口在生产拒绝、在测试中可恢复",
+      "status": "pending_requirement_review",
+      "reason": "Existing evidence not yet mapped to every original fixture/step/assertion/edge"
+    }
+  ]
+}

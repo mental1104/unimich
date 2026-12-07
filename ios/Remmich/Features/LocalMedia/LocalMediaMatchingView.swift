@@ -10,7 +10,7 @@ struct LocalMediaMatchingView: View {
             Section("本机照片优先") {
                 Toggle("自动匹配并优先使用本机照片", isOn: Binding(get: { controller.enabled }, set: { controller.setEnabled($0, using: manager) }))
                     .accessibilityIdentifier("local-media-enabled")
-                Text("将手机已有照片与Immich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。")
+                Text("将手机已有照片与Unimich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("匹配状态") {
@@ -22,7 +22,7 @@ struct LocalMediaMatchingView: View {
                 LabeledContent("未确认本机项目", value: "\(controller.unmatched)")
                 if controller.metadataFailures > 0 {
                     LabeledContent("元数据读取问题", value: "\(controller.metadataFailures)")
-                    Text("部分Immich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。")
+                    Text("部分Unimich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。")
                         .font(.footnote).foregroundStyle(.orange)
                 }
                 if controller.running {
@@ -35,7 +35,7 @@ struct LocalMediaMatchingView: View {
             }
             Section("范围与限制") {
                 Text("首次启用需要照片访问权限。有限权限只扫描已授权范围；启用配置与确认关联按服务器和账号隔离保存。以后启动恢复并自动刷新，照片库变化会使旧关联失效。")
-                Text("仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Immich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Immich。关联不代表原片已备份，不能用作清理设备空间的凭据。")
+                Text("仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Unimich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Unimich。关联不代表原片已备份，不能用作清理设备空间的凭据。")
             }.font(.footnote).foregroundStyle(.secondary)
         }
         .navigationTitle("本机照片匹配")

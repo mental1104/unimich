@@ -1,0 +1,7 @@
+{
+  "sourceImage": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+  "sourcePath": "/etc/passwd",
+  "selection": "Only the public uid 0 record; no password database, login shell or authentication configuration is copied",
+  "purpose": "Preserve actual Restic snapshot username metadata when the original default uid 0 runtime is used",
+  "nonDefaultUIDValidation": "not verified"
+}

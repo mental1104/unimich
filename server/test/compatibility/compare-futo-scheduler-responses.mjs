@@ -1,0 +1,16 @@
+/** 对照计划 CRUD、真实秒触发及活动备份跳过；仅归一化本轮 UUID、运行名和真实 tick 时间。 */
+import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{resolve}from'node:path';
+const summaries=process.argv.slice(2).map(p=>JSON.parse(readFileSync(resolve(p),'utf8')));assert.equal(summaries.length,2);for(const s of summaries){assert(s.assertionsPassed);assert.equal(s.failed,0);assert.deepEqual(s.cleanup,{remainingFixtures:0,remainingUsers:0,remainingKeys:0,noQueuedJobsCreated:true});}
+/** evidence 读取公开响应、事件及独立观察，不访问认证或配置秘密。 */
+function evidence(s,file){return JSON.parse(readFileSync(resolve(s.evidence,file),'utf8'));}
+const aliases=summaries.map(s=>evidence(s,'aliases.json'));
+/** text 只替换本轮 ID/名；时间仅限实际 lastRun/lastFinished 的毫秒 UTC 字段，保持事件原顺序。 */
+function text(value,a){for(const[id,label]of Object.entries(a.ids))value=value.replaceAll(id,label);return value.replaceAll(a.runID,'<run>').replace(/"(lastRun|lastFinished)":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g,'"$1":"<tick:$1>"');}
+/** normalize 保留数组和 null/缺失差异，只有已由协议观察证实的实际 tick 日期可归一化。 */
+function normalize(v,a,key){if(Array.isArray(v))return v.map(x=>normalize(x,a));if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,normalize(x,a,k)]));if(typeof v!=='string')return v;if(['lastRun','lastFinished'].includes(key)){assert.match(v,/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);return '<tick:'+key+'>';}return text(v,a);}
+const records=summaries.map(s=>evidence(s,'http.json'));assert.equal(records[0].length,records[1].length);let bodies=0;for(let i=0;i<records[0].length;i++){const l=records[0][i],r=records[1][i];assert.equal(r.label,l.label);assert.equal(r.status,l.status);if(!l.path.startsWith('/api/futo-backups/schedule'))continue;assert.deepEqual(normalize(r.response,aliases[1]),normalize(l.response,aliases[0]),l.label);bodies++;}
+const events=summaries.map((s,i)=>evidence(s,'events.json').map(f=>({label:f.label,name:text(f.name,aliases[i]),args:f.args})));// 两条独立连接之间的到达交错不是协议顺序；分别严格比较每条连接的完整序列。
+for(const label of ["one","two","photos"]){const l=events[0].filter(f=>f.label===label),r=events[1].filter(f=>f.label===label);assert.equal(r.length,l.length,label+" event count");for(let i=0;i<l.length;i++)assert.deepEqual(r[i],l[i],label+" event "+i);}
+for(const rows of events)assert.deepEqual(rows.filter(f=>f.label==="one").map(f=>f.name),rows.filter(f=>f.label==="two").map(f=>f.name));assert(events[0].length>0);assert(!events[0].some(f=>f.label==='photos'));for(const f of events[0])assert.deepEqual(f.args,[]);
+assert.deepEqual(evidence(summaries[1],'provider.json'),evidence(summaries[0],'provider.json'));assert.deepEqual(evidence(summaries[1],'observations.json'),evidence(summaries[0],'observations.json'));
+console.log(JSON.stringify({referenceRun:summaries[0].runID,candidateRun:summaries[1].runID,requestsEach:records[0].length,fullHTTPBodies:bodies,exactSocketIOEventNames:events[0].length,providerMetrics:1,independentObservations:1,unverified:['Queued backup execution and real job terminal-state waiting','Full DST recovery, delayed clock and timer race corpus','Multi-instance leadership transitions, active-job restart reconciliation and complete bootstrap','Unexpected transport guard is present but not deliberately triggered']},null,2));

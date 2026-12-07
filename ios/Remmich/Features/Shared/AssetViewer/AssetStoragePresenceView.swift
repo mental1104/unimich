@@ -15,9 +15,9 @@ struct AssetStoragePresenceView: View {
         var title: String {
             switch self {
             case .checking: "Checking storage presence…"
-            case .both: "In Photos and Immich"
+            case .both: "In Photos and Unimich"
             case .phoneOnly: "In Photos; no identical original in this account"
-            case .remoteUnlinked: "In Immich; Photos association not confirmed"
+            case .remoteUnlinked: "In Unimich; Photos association not confirmed"
             case .unknown: "Storage presence not confirmed"
             }
         }

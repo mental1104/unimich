@@ -1,0 +1,1501 @@
+{
+  "cases": [
+    {
+      "label": "legacy-codex",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "nullable-upload",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\nKeep\n\n## 有所改善\n\n## 仍需调整\n\n## 下一步\nNone\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 上传版 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"upload\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"parent\": null,\n  \"edited\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"review\": {\n    \"verdict\": \"Keep\",\n    \"improvements\": [],\n    \"regressions\": [],\n    \"nextStep\": \"None\"\n  }\n}\n"
+    },
+    {
+      "label": "upload-parent",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\nKeep\n\n## 有所改善\n\n## 仍需调整\n\n## 下一步\nNone\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 父版本 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 上传版 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"upload\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"parent\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"edited\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"review\": {\n    \"verdict\": \"Keep\",\n    \"improvements\": [],\n    \"regressions\": [],\n    \"nextStep\": \"None\"\n  }\n}\n"
+    },
+    {
+      "label": "codex-regions",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": [
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            }
+          ]
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": [\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    }\n  ]\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": [\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        }\n      ]\n    }\n  }\n}\n"
+    },
+    {
+      "label": "empty-regions",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[]}}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": []
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": []\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": []\n    }\n  }\n}\n"
+    },
+    {
+      "label": "nonpercentage-histogram",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":-10,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":-10,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\nKeep\n\n## 有所改善\n\n## 仍需调整\n\n## 下一步\nNone\n\n## 输入图像亮度\n- 原片输入 · 暗部 -10.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 上传版 · 暗部 -10.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"upload\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": -10,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"parent\": null,\n  \"edited\": {\n    \"darkPercent\": -10,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"review\": {\n    \"verdict\": \"Keep\",\n    \"improvements\": [],\n    \"regressions\": [],\n    \"nextStep\": \"None\"\n  }\n}\n"
+    },
+    {
+      "label": "histogram-above100",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":110,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":110,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\nKeep\n\n## 有所改善\n\n## 仍需调整\n\n## 下一步\nNone\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 110.0% · 近黑 0.00% · 近白 0.00%\n- 上传版 · 暗部 0.0% · 中间调 100.0% · 亮部 110.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"upload\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 110,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"parent\": null,\n  \"edited\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 110,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"review\": {\n    \"verdict\": \"Keep\",\n    \"improvements\": [],\n    \"regressions\": [],\n    \"nextStep\": \"None\"\n  }\n}\n"
+    },
+    {
+      "label": "regions-no-cross-field-rule",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":97,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": [
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 97,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            }
+          ]
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": [\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 97,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    }\n  ]\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": [\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 97,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        }\n      ]\n    }\n  }\n}\n"
+    },
+    {
+      "label": "strip-unknown-deep",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0,\"extra\":1970},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\",\"extra\":true}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\",\"extra\":true}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\",\"extra\":true}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"extra\":true,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0,\"extra\":true}]},\"extra\":true},\"extra\":\"discard\"}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": [
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            }
+          ]
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": [\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    }\n  ]\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": [\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        }\n      ]\n    }\n  }\n}\n"
+    },
+    {
+      "label": "strip-upload-unknown",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0,\"extra\":true},\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\",\"extra\":\"discard\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\nKeep\n\n## 有所改善\n\n## 仍需调整\n\n## 下一步\nNone\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 父版本 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 上传版 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"upload\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"parent\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"edited\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"review\": {\n    \"verdict\": \"Keep\",\n    \"improvements\": [],\n    \"regressions\": [],\n    \"nextStep\": \"None\"\n  }\n}\n"
+    },
+    {
+      "label": "missing-source",
+      "input": "{\"kind\":\"codex\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-source",
+      "input": "{\"kind\":\"codex\",\"source\":null,\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-original",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-original",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":null,\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":null}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.verdict",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.verdict",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":null,\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.score",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.score",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":null,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.diagnosis",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.diagnosis",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":null,\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.style",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.style",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":null,\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.mask",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.mask",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":null,\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.curve",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.curve",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":null,\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.recoverable",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.recoverable",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":null,\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.limits",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.limits",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":null,\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.lightroom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.lightroom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":null,\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.snapseed",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.snapseed",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":null,\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.photomator",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.photomator",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":null,\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}]}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":null}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.crop",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.crop",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":null,\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.crop.left",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.crop.left",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":null,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.crop.top",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.crop.top",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":null,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.crop.right",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.crop.right",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":null,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.crop.bottom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.crop.bottom",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":null},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.exposure",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.exposure",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":null,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.warmth",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.warmth",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":null,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.contrast",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.contrast",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":null,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-plan.render.saturation",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-plan.render.saturation",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":null}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-original.darkPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-original.darkPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":null,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-original.middlePercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-original.middlePercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":null,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-original.brightPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-original.brightPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":null,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-original.blackClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-original.blackClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":null,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "missing-original.whiteClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "null-original.whiteClippedPercent",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":null},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-parent",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-edited",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-null-edited",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":null,\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-review",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-null-review",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":null}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-review.verdict",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-null-review.verdict",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":null,\"improvements\":[],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-review.improvements",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-null-review.improvements",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":null,\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-review.regressions",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-null-review.regressions",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":null,\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-missing-review.nextStep",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[]}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "upload-null-review.nextStep",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[],\"regressions\":[],\"nextStep\":null}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.score--1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":-1,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.score-10",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":10,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 10/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 10,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.score-11",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":11,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.score-0.5",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0.5,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.score-\"1\"",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":\"1\",\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.crop.left--1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":-1,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.crop.left-30",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":30,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 30,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 30,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.crop.left-31",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":31,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.exposure--1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":-1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": -1,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": -1,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.exposure-1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 1,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 1,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.exposure--1.1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":-1.1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.exposure-1.1",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":1.1,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.warmth--0.15",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":-0.15,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": -0.15,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": -0.15,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.warmth-0.15",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0.15,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0.15,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0.15,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.warmth-0.16",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0.16,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.contrast--0.3",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":-0.3,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": -0.3,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": -0.3,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.contrast-0.3",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0.3,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0.3,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0.3,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.contrast-0.31",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0.31,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.saturation-0.6",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":0.6}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 0.6\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 0.6\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.saturation-1.4",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1.4}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1.4\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1.4\n    }\n  }\n}\n"
+    },
+    {
+      "label": "plan.render.saturation-0.59",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":0.59}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "plan.render.saturation-1.41",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1.41}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "workflow-105",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "workflow-106",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n2. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n3. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n4. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n5. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n6. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n7. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n8. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n9. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      },\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "workflow-107",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"},{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "workflow-108",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[null],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "workflow-109",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":null,\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-110",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":null}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-111",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[null]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-112",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": [
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            },
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            },
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            },
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "Synthetic 1970",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            }
+          ]
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": [\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    },\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    },\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    },\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"Synthetic 1970\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    }\n  ]\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": [\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        },\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        },\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        },\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"Synthetic 1970\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        }\n      ]\n    }\n  }\n}\n"
+    },
+    {
+      "label": "regions-113",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0},{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-114",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-115",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": [
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            }
+          ]
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": [\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    }\n  ]\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": [\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        }\n      ]\n    }\n  }\n}\n"
+    },
+    {
+      "label": "regions-116",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-117",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "score": 0,
+        "diagnosis": "Synthetic",
+        "style": "Neutral",
+        "mask": "None",
+        "curve": "None",
+        "recoverable": "Unknown",
+        "limits": "8-bit only",
+        "lightroom": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "snapseed": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "photomator": [
+          {
+            "tool": "Synthetic 1970",
+            "change": "Keep <neutral> & safe",
+            "check": "Synthetic \"stop\""
+          }
+        ],
+        "render": {
+          "crop": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "exposure": 0,
+          "warmth": 0,
+          "contrast": 0,
+          "saturation": 1,
+          "regions": [
+            {
+              "kind": "mask",
+              "shape": "ellipse",
+              "target": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 100,
+              "exposure": 0
+            }
+          ]
+        }
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n标注图保留完整画幅，成品应用裁剪、全局调整及标注选区的羽化曝光。曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1,\n  \"regions\": [\n    {\n      \"kind\": \"mask\",\n      \"shape\": \"ellipse\",\n      \"target\": \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 100,\n      \"height\": 100,\n      \"exposure\": 0\n    }\n  ]\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1,\n      \"regions\": [\n        {\n          \"kind\": \"mask\",\n          \"shape\": \"ellipse\",\n          \"target\": \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\n          \"x\": 0,\n          \"y\": 0,\n          \"width\": 100,\n          \"height\": 100,\n          \"exposure\": 0\n        }\n      ]\n    }\n  }\n}\n"
+    },
+    {
+      "label": "regions-118",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-119",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"other\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-120",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"circle\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-121",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":98,\"y\":0,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-122",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":-1,\"width\":100,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-123",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":2,\"height\":100,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-124",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":101,\"exposure\":0}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "regions-125",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1,\"regions\":[{\"kind\":\"mask\",\"shape\":\"ellipse\",\"target\":\"Synthetic 1970\",\"x\":0,\"y\":0,\"width\":100,\"height\":100,\"exposure\":1.1}]}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "review-list-126",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[\"ok\",\"ok\",\"ok\",\"ok\",\"ok\",\"ok\"],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": true,
+      "model": {
+        "verdict": "Keep",
+        "improvements": [
+          "ok",
+          "ok",
+          "ok",
+          "ok",
+          "ok",
+          "ok"
+        ],
+        "regressions": [],
+        "nextStep": "None"
+      },
+      "markdown": "# 照片后期建议\n\n图像来源 synthetic1970\n\nKeep\n\n## 有所改善\n- ok\n- ok\n- ok\n- ok\n- ok\n- ok\n\n## 仍需调整\n\n## 下一步\nNone\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n- 上传版 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"upload\",\n  \"source\": \"synthetic1970\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"parent\": null,\n  \"edited\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"review\": {\n    \"verdict\": \"Keep\",\n    \"improvements\": [\n      \"ok\",\n      \"ok\",\n      \"ok\",\n      \"ok\",\n      \"ok\",\n      \"ok\"\n    ],\n    \"regressions\": [],\n    \"nextStep\": \"None\"\n  }\n}\n"
+    },
+    {
+      "label": "review-list-127",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[\"bad\",\"bad\",\"bad\",\"bad\",\"bad\",\"bad\",\"bad\"],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "review-list-128",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[null],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "review-list-129",
+      "input": "{\"kind\":\"upload\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"parent\":null,\"edited\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"review\":{\"verdict\":\"Keep\",\"improvements\":[false],\"regressions\":[],\"nextStep\":\"None\"}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "case-sensitive-histogram",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0,\"DarkPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    },
+    {
+      "label": "case-extra-cannot-override",
+      "input": "{\"kind\":\"codex\",\"source\":\"kept\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":0,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}},\"Source\":\"discard\"}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": "# 照片后期建议\n\n图像来源 kept\n\n**Keep · 0/10**\n\nSynthetic\n\n方向 Neutral\n\n蒙版 None\n曲线 None\n能改善 Unknown\n上限 8-bit only\n\n## Lightroom Mobile\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Snapseed\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## Photomator\n1. **Synthetic 1970** — Keep <neutral> & safe。检查 Synthetic \"stop\"\n\n## 效果图参数\n此版本应用了全局调整。局部蒙版、曲线和修复按手工步骤执行。\n\n```json\n{\n  \"crop\": {\n    \"left\": 0,\n    \"top\": 0,\n    \"right\": 0,\n    \"bottom\": 0\n  },\n  \"exposure\": 0,\n  \"warmth\": 0,\n  \"contrast\": 0,\n  \"saturation\": 1\n}\n```\n\n## 输入图像亮度\n- 原片输入 · 暗部 0.0% · 中间调 100.0% · 亮部 0.0% · 近黑 0.00% · 近白 0.00%\n",
+      "document": "{\n  \"kind\": \"codex\",\n  \"source\": \"kept\",\n  \"original\": {\n    \"darkPercent\": 0,\n    \"middlePercent\": 100,\n    \"brightPercent\": 0,\n    \"blackClippedPercent\": 0,\n    \"whiteClippedPercent\": 0\n  },\n  \"plan\": {\n    \"verdict\": \"Keep\",\n    \"score\": 0,\n    \"diagnosis\": \"Synthetic\",\n    \"style\": \"Neutral\",\n    \"mask\": \"None\",\n    \"curve\": \"None\",\n    \"recoverable\": \"Unknown\",\n    \"limits\": \"8-bit only\",\n    \"lightroom\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"snapseed\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"photomator\": [\n      {\n        \"tool\": \"Synthetic 1970\",\n        \"change\": \"Keep <neutral> & safe\",\n        \"check\": \"Synthetic \\\"stop\\\"\"\n      }\n    ],\n    \"render\": {\n      \"crop\": {\n        \"left\": 0,\n        \"top\": 0,\n        \"right\": 0,\n        \"bottom\": 0\n      },\n      \"exposure\": 0,\n      \"warmth\": 0,\n      \"contrast\": 0,\n      \"saturation\": 1\n    }\n  }\n}\n"
+    },
+    {
+      "label": "infinite-value",
+      "input": "{\"kind\":\"codex\",\"source\":\"synthetic1970\",\"original\":{\"darkPercent\":0,\"middlePercent\":100,\"brightPercent\":0,\"blackClippedPercent\":0,\"whiteClippedPercent\":0},\"plan\":{\"verdict\":\"Keep\",\"score\":1e400,\"diagnosis\":\"Synthetic\",\"style\":\"Neutral\",\"mask\":\"None\",\"curve\":\"None\",\"recoverable\":\"Unknown\",\"limits\":\"8-bit only\",\"lightroom\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"snapseed\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"photomator\":[{\"tool\":\"Synthetic 1970\",\"change\":\"Keep <neutral> & safe\",\"check\":\"Synthetic \\\"stop\\\"\"}],\"render\":{\"crop\":{\"left\":0,\"top\":0,\"right\":0,\"bottom\":0},\"exposure\":0,\"warmth\":0,\"contrast\":0,\"saturation\":1}}}",
+      "modelAccepted": false,
+      "model": null,
+      "markdown": null,
+      "document": null
+    }
+  ]
+}

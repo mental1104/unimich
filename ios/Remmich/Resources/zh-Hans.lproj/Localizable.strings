@@ -59,7 +59,7 @@
 "%@ app icon" = "%@ 应用图标";
 "%@ failed" = "%@ 失败";
 "%@ for %@ everywhere. The name, hierarchy, other tag colors and photo relationships are kept." = "为所有位置的 %@ 执行 %@。名称、层级、其他标签颜色和照片关联保持不变。";
-"%@ from your Immich library will appear here." = "Immich 图库中的%@将显示在这里。";
+"%@ from your Unimich library will appear here." = "Unimich 图库中的%@将显示在这里。";
 "%@ of %@" = "%@ / %@";
 "%@ of %@ GPS assets completed" = "已完成 %@ / %@ 项带位置资源";
 "%@ of %lld" = "%@ / %lld";
@@ -290,7 +290,7 @@
 "Confirm directory change" = "确认目录更改";
 "Confirm person change" = "确认人物更改";
 "Confirm stack change" = "确认叠放更改";
-"Connect to Immich" = "连接到 Immich";
+"Connect to Unimich" = "连接到 Unimich";
 "Connect to the current account and reload albums." = "请连接当前账户并重新读取相簿。";
 "Connect to the current account before managing album photos." = "请连接当前账户后再管理相簿照片。";
 "Connect to the current account before managing metadata." = "请连接当前账户后再管理元数据。";
@@ -415,7 +415,7 @@
 "Focal" = "焦距";
 "Focal length (mm)" = "焦距（毫米）";
 "Folders" = "文件夹";
-"Folders containing photos and videos in Immich appear here." = "Immich 中包含照片和视频的文件夹将显示在这里。";
+"Folders containing photos and videos in Unimich appear here." = "Unimich 中包含照片和视频的文件夹将显示在这里。";
 "Follow System" = "跟随系统";
 "Forward 10 Seconds" = "快进 10 秒";
 "Full" = "完整";
@@ -435,12 +435,12 @@
 "I checked Photos — allow retry" = "已检查系统照片，允许重试";
 "I checked Photos…" = "已检查系统照片…";
 "Image details loading" = "正在读取图像信息";
-"Immich Is Unavailable" = "Immich 不可用";
-"Immich Server" = "Immich 服务器";
-"Immich Server · %@" = "Immich 服务器 · %@";
-"Immich account" = "Immich 账户";
-"Immich library · Read only" = "Immich 图库 · 只读";
-"Immich元数据暂不可用，继续仅用本机校验和匹配。" = "Immich元数据暂不可用，继续仅用本机校验和匹配。";
+"Unimich Is Unavailable" = "Unimich 不可用";
+"Unimich Server" = "Unimich 服务器";
+"Unimich Server · %@" = "Unimich 服务器 · %@";
+"Unimich account" = "Unimich 账户";
+"Unimich library · Read only" = "Unimich 图库 · 只读";
+"Unimich元数据暂不可用，继续仅用本机校验和匹配。" = "Unimich元数据暂不可用，继续仅用本机校验和匹配。";
 "In an album" = "已加入相簿";
 "In trash" = "在回收站中";
 "Incomplete" = "不完整";
@@ -482,7 +482,7 @@
 "Library Section" = "图库内容";
 "Library Sync & Index" = "图库同步与索引";
 "Library indexing progress" = "图库索引进度";
-"Links you create in Immich appear here." = "在 Immich 中创建的链接将显示在这里。";
+"Links you create in Unimich appear here." = "在 Unimich 中创建的链接将显示在这里。";
 "List View" = "列表视图";
 "Live Photo" = "实况照片";
 "Live Photo motion" = "实况动态部分";
@@ -653,7 +653,7 @@
 "On Device" = "本机已保存";
 "On Device Unavailable" = "本机已保存项目不可用";
 "One tag name" = "单个标签名称";
-"Only Remmich uses this choice. Your device language, photos, and backup settings stay unchanged." = "此选择仅用于 Remmich，不会更改设备语言、照片或备份设置。";
+"Only Unimich uses this choice. Your device language, photos, and backup settings stay unchanged." = "此选择仅用于 Unimich，不会更改设备语言、照片或备份设置。";
 "Only an album owner or editor can change its group. Reload the album roles." = "只有相簿所有者或编辑者能更改分组，请重新读取相簿角色。";
 "Only items owned by this account can use this action." = "只有当前账户拥有的项目能使用此操作。";
 "Only the asset owner can manage tags here." = "只有照片所有者能在此管理标签。";
@@ -662,7 +662,7 @@
 "Only the owner can manage tags here." = "只有所有者可以管理这里的标签。";
 "Only visible, non-trashed members are listed. Stack-wide changes also affect any members omitted by the server." = "仅列出可见且不在回收站中的成员，对整个叠放的更改也会影响服务器省略的成员。";
 "Only your record is renamed. An empty name becomes Unnamed." = "仅重命名你的记录，留空时显示“未命名”。";
-"Open Remmich to save to Photos" = "打开 Remmich 以保存到系统照片";
+"Open Unimich to save to Photos" = "打开 Unimich 以保存到系统照片";
 "Open Steam scene group" = "打开 Steam 场景组";
 "Open newest %@ week" = "打开最新%@周视图";
 "Open photo" = "打开照片";
@@ -738,7 +738,7 @@
 "Photos Settings" = "照片设置";
 "Photos and videos" = "照片与视频";
 "Photos could not be loaded. Retry this page or close and Reload stacks." = "无法载入照片，请重试本页，或关闭后重新读取叠放。";
-"Photos from your Immich library will appear here." = "Immich 图库中的照片将显示在这里。";
+"Photos from your Unimich library will appear here." = "Unimich 图库中的照片将显示在这里。";
 "Photos → %@" = "系统照片 → %@";
 "Place Cache" = "地点缓存";
 "Place cache storage" = "地点缓存用量";
@@ -746,7 +746,7 @@
 "Place data © OpenStreetMap contributors" = "地点数据 © OpenStreetMap 贡献者";
 "Place data © OpenStreetMap · Photon" = "地点数据 © OpenStreetMap · Photon";
 "Place names are fetched when you view assets with the default Photon service." = "使用默认 Photon 服务时，在查看照片时查询地点名称。";
-"Place names are provided by Photon. Map tiles use your Immich server’s configured source." = "地名由 Photon 提供，地图瓦片使用 Immich 服务器配置的数据源。";
+"Place names are provided by Photon. Map tiles use your Unimich server’s configured source." = "地名由 Photon 提供，地图瓦片使用 Unimich 服务器配置的数据源。";
 "Place tags failed" = "地点标记失败";
 "Place tags pending" = "地点标记待处理";
 "Place-name Language" = "地名语言";
@@ -843,12 +843,12 @@
 "Reload the directory before making another change." = "请重新读取目录后再更改。";
 "Remaining" = "剩余";
 "Remaining time is estimated from processed asset memberships across all albums. Thumbnails use the shared cache." = "剩余时间根据所有相簿中已处理的资源成员关系估算。缩略图使用共享缓存。";
-"Remmich %@ logo" = "Remmich %@ 标志";
-"Remmich currently supports password sign-in. You can connect to a different server using Back." = "Remmich 目前支持密码登录，返回后可连接其他服务器。";
-"Remmich is validating the configured routes." = "Remmich 正在验证已配置的连接地址。";
-"Remmich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Immich server." = "Remmich 会在下载并验证新缩略图期间保留现有缓存，重建成功后才替换。不会更改 Immich 服务器。";
-"Remmich logo" = "Remmich 标志";
-"Remmich never changes anything in your Immich library." = "Remmich 不会更改 Immich 图库中的内容。";
+"Unimich %@ logo" = "Unimich %@ 标志";
+"Unimich currently supports password sign-in. You can connect to a different server using Back." = "Unimich 目前支持密码登录，返回后可连接其他服务器。";
+"Unimich is validating the configured routes." = "Unimich 正在验证已配置的连接地址。";
+"Unimich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Unimich server." = "Unimich 会在下载并验证新缩略图期间保留现有缓存，重建成功后才替换。不会更改 Unimich 服务器。";
+"Unimich logo" = "Unimich 标志";
+"Unimich never changes anything in your Unimich library." = "Unimich 不会更改 Unimich 图库中的内容。";
 "Remove" = "移除";
 "Remove %@ only from this asset. The tag tree and other asset links remain." = "仅从此照片移除 %@，标签树和其他资源关联保留。";
 "Remove History?" = "移除记录？";
@@ -1078,8 +1078,8 @@
 "Testing…" = "正在测试…";
 "Text" = "文本";
 "That category name already exists. Reload the directory and choose another name." = "此类别名称已存在，请重新读取目录并选择其他名称。";
-"The Immich timeline could not be loaded." = "无法载入 Immich 时间线。";
-"The Immich timeline response could not be understood." = "无法解析 Immich 时间线响应。";
+"The Unimich timeline could not be loaded." = "无法载入 Unimich 时间线。";
+"The Unimich timeline response could not be understood." = "无法解析 Unimich 时间线响应。";
 "The Remmich album is not available with your current Photos selection." = "当前照片授权范围中无法访问 Remmich 相簿。";
 "The account or endpoint is unavailable." = "账户或服务器地址不可用。";
 "The active endpoint is being refreshed." = "正在更新当前连接地址。";
@@ -1109,7 +1109,7 @@
 "The instance did not return a valid Photon response." = "服务未返回有效的 Photon 响应。";
 "The member change was not confirmed. Reload before making another change." = "成员更改未获确认，请重新读取后再更改。";
 "The memory’s assets aren’t available." = "无法访问此回忆中的照片。";
-"The newest Immich timeline section could not be loaded." = "无法载入 Immich 最新的时间线区段。";
+"The newest Unimich timeline section could not be loaded." = "无法载入 Unimich 最新的时间线区段。";
 "The operation could not be completed. Reload before another operation." = "无法完成操作，请重新读取后再操作。";
 "The operation could not be confirmed. It may have changed server records. Reload before another change." = "无法确认操作，服务器记录可能已变化，请重新读取后再更改。";
 "The paired Live Photo motion is not playable." = "配对的实况视频无法播放。";
@@ -1162,8 +1162,8 @@
 "The timeline request was replaced by a newer connection." = "时间线请求已被新连接替换。";
 "The unedited preview could not be loaded. Check connection and retry." = "无法载入未编辑预览，请检查连接后重试。";
 "The video stream was interrupted." = "视频流已中断。";
-"This Immich server has not completed setup yet." = "此 Immich 服务器尚未完成初始化。";
-"This Immich server is currently in maintenance mode." = "此 Immich 服务器当前处于维护模式。";
+"This Unimich server has not completed setup yet." = "此 Unimich 服务器尚未完成初始化。";
+"This Unimich server is currently in maintenance mode." = "此 Unimich 服务器当前处于维护模式。";
 "This account does not have permission for this directory operation." = "当前账户无权执行此目录操作。";
 "This account does not have permission for this item." = "当前账户无权访问此项目。";
 "This account does not have permission to change this album." = "当前账户无权更改此相簿。";
@@ -1175,7 +1175,7 @@
 "This action does not apply to the current selection." = "此操作不适用于当前选择。";
 "This asset is not present in the current main timeline. Refresh metadata before retrying; stacked or hidden members are not inserted." = "此照片不在当前主时间线中，请刷新元数据后重试，不会补入叠放或隐藏成员。";
 "This changes the tag color everywhere. Names, hierarchy and photo relationships are kept." = "这会在所有位置更改标签颜色，名称、层级和照片关联保持不变。";
-"This clears the saved index, thumbnails, and metadata for %@. Your saved sign-in and Immich server library are kept." = "这会清除 %@ 已保存的索引、缩略图和元数据，保留登录信息和服务器图库。";
+"This clears the saved index, thumbnails, and metadata for %@. Your saved sign-in and Unimich server library are kept." = "这会清除 %@ 已保存的索引、缩略图和元数据，保留登录信息和服务器图库。";
 "This directory selection is no longer available. Reload the directory." = "所选目录已不可用，请重新读取目录。";
 "This item is no longer available." = "此项目已不可用。";
 "This media type cannot use the still-image editor." = "此媒体类型无法使用静态图像编辑器。";
@@ -1188,7 +1188,7 @@
 "This public link action is unavailable. Reload and check the selected options." = "此公开链接操作不可用，请重新读取并检查所选选项。";
 "This rebuilds album lists and local asset metadata. Offline cached files remain separate." = "这会重建相簿列表和本地资源元数据，离线缓存文件独立保留。";
 "This rebuilds local metadata. Offline cached files remain separate." = "这会重建本地元数据，离线缓存文件独立保留。";
-"This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Immich server or the timeline index." = "这会移除缓存的时间线缩略图和元数据，并关闭自动缓存。不会更改服务器或时间线索引。";
+"This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Unimich server or the timeline index." = "这会移除缓存的时间线缩略图和元数据，并关闭自动缓存。不会更改服务器或时间线索引。";
 "This resource combination cannot be confirmed as a complete backup." = "无法确认此资源组合构成完整备份。";
 "This saved search contains filters this app cannot apply yet. Its conditions have been preserved." = "此搜索含有应用尚不支持的筛选条件，已保留原条件。";
 "This server does not provide album categories. Standard album management remains available." = "此服务器不提供相簿类别，仍可使用标准相簿管理。";
@@ -1241,10 +1241,10 @@
 "Use Local Names" = "使用当地地名";
 "Use Natural Aspect Layout" = "按原始比例布局";
 "Use Square Layout" = "使用方形布局";
-"Use addresses for the same Immich account. Primary is checked first, then fallbacks. Response times refresh while this page is open." = "请填写同一 Immich 账户的服务器地址。优先检查主地址，再检查备用地址；打开本页时会持续更新响应时间。";
+"Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open." = "请填写同一 Unimich 账户的服务器地址。优先检查主地址，再检查备用地址；打开本页时会持续更新响应时间。";
 "Use an existing group" = "使用已有分组";
 "Use as album cover" = "设为相簿封面";
-"Use decimal degrees with a period. Coordinates go only to your Immich server. Clearing coordinates is not supported by this server." = "使用小数点表示的十进制度数，坐标仅发送至你的 Immich 服务器，此服务器不支持清除坐标。";
+"Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server." = "使用小数点表示的十进制度数，坐标仅发送至你的 Unimich 服务器，此服务器不支持清除坐标。";
 "Use selected item as album cover" = "将所选照片设为相簿封面";
 "Use text search" = "使用文本搜索";
 "Use the selected member as this stack's representative? Photos are kept." = "将所选成员设为此叠放的代表照片？照片会保留。";
@@ -1254,12 +1254,12 @@
 "Video playback was interrupted by the system." = "视频播放被系统中断。";
 "Video player" = "视频播放器";
 "Videos" = "视频";
-"Videos from your Immich library will appear here." = "Immich 图库中的视频将显示在这里。";
+"Videos from your Unimich library will appear here." = "Unimich 图库中的视频将显示在这里。";
 "View" = "查看";
 "Viewer layout" = "查看器布局";
 "Waiting" = "等待中";
 "Waiting for Low Power Mode to turn off" = "等待关闭低电量模式";
-"Waiting for a reachable Immich endpoint." = "正在等待可连接的 Immich 地址。";
+"Waiting for a reachable Unimich endpoint." = "正在等待可连接的 Unimich 地址。";
 "Waiting for asset metadata" = "等待资源元数据";
 "Waiting for connection" = "等待连接";
 "Waiting for device temperature to return to a safe level" = "等待设备温度恢复正常";
@@ -1275,10 +1275,10 @@
 "X %@，Y %@，宽 %@，高 %@ 像素" = "X %@，Y %@，宽 %@，高 %@ 像素";
 "Years" = "年";
 "Yesterday, %@" = "昨天，%@";
-"Your Immich server data stays unchanged." = "不会更改 Immich 服务器中的数据。";
+"Your Unimich server data stays unchanged." = "不会更改 Unimich 服务器中的数据。";
 "Your photos stay in Apple Photos." = "你的照片仍保留在系统照片中。";
-"Your saved session is retained. Remmich will retry after a path change or app activation." = "已保留登录会话，Remmich 将在网络路径变化或应用重新激活后重试。";
-"Your saved session is retained. Remmich will retry when the network becomes available." = "已保留登录会话，Remmich 将在网络恢复后重试。";
+"Your saved session is retained. Unimich will retry after a path change or app activation." = "已保留登录会话，Unimich 将在网络路径变化或应用重新激活后重试。";
+"Your saved session is retained. Unimich will retry when the network becomes available." = "已保留登录会话，Unimich 将在网络恢复后重试。";
 "Your session is no longer authorized. Sign in again." = "当前会话已失去授权，请重新登录。";
 "Zoom In" = "放大";
 "Zoom Out" = "缩小";
@@ -1290,7 +1290,7 @@
 "仅已授权照片" = "仅已授权照片";
 "仅扫描当前已授权照片；不可用选择须明确移除后重新扫描。" = "仅扫描当前已授权照片；不可用选择须明确移除后重新扫描。";
 "仅显示你创建的相簿链接。持有链接的人可按设置访问；撤销不删除照片或相簿。" = "仅显示你创建的相簿链接。持有链接的人可按设置访问；撤销不删除照片或相簿。";
-"仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Immich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Immich。关联不代表原片已备份，不能用作清理设备空间的凭据。" = "仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Immich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Immich。关联不代表原片已备份，不能用作清理设备空间的凭据。";
+"仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Unimich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Unimich。关联不代表原片已备份，不能用作清理设备空间的凭据。" = "仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Unimich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Unimich。关联不代表原片已备份，不能用作清理设备空间的凭据。";
 "仅继续未尝试项目？" = "仅继续未尝试项目？";
 "从 %@ 移除" = "从 %@ 移除";
 "从回收站恢复" = "从回收站恢复";
@@ -1324,7 +1324,7 @@
 "允许向公共 Photon 发送照片坐标以查询地名" = "允许向公共 Photon 发送照片坐标以查询地名";
 "元数据关联" = "元数据关联";
 "元数据读取问题" = "元数据读取问题";
-"先核对 Immich 已有项目；旧备份记录可选导入，无需下载原片来匹配。" = "先核对 Immich 已有项目；旧备份记录可选导入，无需下载原片来匹配。";
+"先核对 Unimich 已有项目；旧备份记录可选导入，无需下载原片来匹配。" = "先核对 Unimich 已有项目；旧备份记录可选导入，无需下载原片来匹配。";
 "先读取目标并明确选择已有自有相簿，再预览和确认补入。只修改相簿关系。" = "先读取目标并明确选择已有自有相簿，再预览和确认补入。只修改相簿关系。";
 "全部分组" = "全部分组";
 "全部大组" = "全部大组";
@@ -1375,7 +1375,7 @@
 "取消未发送的创建预览" = "取消未发送的创建预览";
 "只刷新照片列表" = "只刷新照片列表";
 "只读" = "只读";
-"只读匹配Immich元数据…" = "只读匹配Immich元数据…";
+"只读匹配Unimich元数据…" = "只读匹配Unimich元数据…";
 "只读核查创建结果" = "只读核查创建结果";
 "只重试所选任务？" = "只重试所选任务？";
 "只重试这一项" = "只重试这一项";
@@ -1406,8 +1406,8 @@
 "密码操作" = "密码操作";
 "导入旧备份记录（可选）" = "导入旧备份记录（可选）";
 "将 %@ 设为%@" = "将 %@ 设为%@";
-"将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Immich下载原片，不改名、不删除相簿/照片，也不自动移除成员。" = "将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Immich下载原片，不改名、不删除相簿/照片，也不自动移除成员。";
-"将手机已有照片与Immich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。" = "将手机已有照片与Immich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。";
+"将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Unimich下载原片，不改名、不删除相簿/照片，也不自动移除成员。" = "将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Unimich下载原片，不改名、不删除相簿/照片，也不自动移除成员。";
+"将手机已有照片与Unimich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。" = "将手机已有照片与Unimich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。";
 "尚未授权" = "尚未授权";
 "已保存启用配置；连接服务器后自动匹配。" = "已保存启用配置；连接服务器后自动匹配。";
 "已停止。队列与部分回执已保留；继续时重新查重。" = "已停止。队列与部分回执已保留；继续时重新查重。";
@@ -1531,7 +1531,7 @@
 "清除已有的全部编辑？" = "清除已有的全部编辑？";
 "清除本页全部调整" = "清除本页全部调整";
 "清除目录筛选" = "清除目录筛选";
-"点击扫描，关联本机与Immich已有照片；不会上传或删除照片。" = "点击扫描，关联本机与Immich已有照片；不会上传或删除照片。";
+"点击扫描，关联本机与Unimich已有照片；不会上传或删除照片。" = "点击扫描，关联本机与Unimich已有照片；不会上传或删除照片。";
 "点击选框后可用方向键移动；Shift 每次十像素，Option 调整宽高。也可展开精确像素调整。" = "点击选框后可用方向键移动；Shift 每次十像素，Option 调整宽高。也可展开精确像素调整。";
 "照片列表核对失败，可只重试读取，不会再次修改伙伴共享。" = "照片列表核对失败，可只重试读取，不会再次修改伙伴共享。";
 "照片备份" = "照片备份";
@@ -1597,7 +1597,7 @@
 "自动相簿同步默认关闭；仅前台或已开启系统后台时使用保存的映射与相簿规则。" = "自动相簿同步默认关闭；仅前台或已开启系统后台时使用保存的映射与相簿规则。";
 "自动相簿同步（本账户）" = "自动相簿同步（本账户）";
 "自动相簿开关未确认保存；请重读并明确设置，不自动扩大同步范围。" = "自动相簿开关未确认保存；请重读并明确设置，不自动扩大同步范围。";
-"自动相簿等待已有照片授权；不主动弹框，不从iCloud或Immich下载原片。" = "自动相簿等待已有照片授权；不主动弹框，不从iCloud或Immich下载原片。";
+"自动相簿等待已有照片授权；不主动弹框，不从iCloud或Unimich下载原片。" = "自动相簿等待已有照片授权；不主动弹框，不从iCloud或Unimich下载原片。";
 "自动规则已关闭并保存；已发送请求仍可能已保存，其他实例在下次检查时停止，不回滚已有成员。" = "自动规则已关闭并保存；已发送请求仍可能已保存，其他实例在下次检查时停止，不回滚已有成员。";
 "自定义地址（留空清除）" = "自定义地址（留空清除）";
 "范围与限制" = "范围与限制";
@@ -1611,7 +1611,7 @@
 "请先明确选择相簿并扫描保存，再继续未尝试项目。" = "请先明确选择相簿并扫描保存，再继续未尝试项目。";
 "请先确认照片授权，再继续未尝试项目；未启动上传。" = "请先确认照片授权，再继续未尝试项目；未启动上传。";
 "请先读取当前账户的备份队列，再扫描相簿。" = "请先读取当前账户的备份队列，再扫描相簿。";
-"请先连接Immich服务器。" = "请先连接Immich服务器。";
+"请先连接Unimich服务器。" = "请先连接Unimich服务器。";
 "请先连接服务器。" = "请先连接服务器。";
 "请先重新读取手机相簿，确认包含和排除的选择仍可访问。" = "请先重新读取手机相簿，确认包含和排除的选择仍可访问。";
 "读取伙伴关系" = "读取伙伴关系";
@@ -1632,7 +1632,7 @@
 "选择用户" = "选择用户";
 "选择相簿" = "选择相簿";
 "选择账户" = "选择账户";
-"部分Immich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。" = "部分Immich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。";
+"部分Unimich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。" = "部分Unimich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。";
 "重命名" = "重命名";
 "重命名相簿" = "重命名相簿";
 "重新扫描已授权照片" = "重新扫描已授权照片";
@@ -1743,10 +1743,10 @@
 "Enabled" = "已开启";
 "Not Enabled" = "未开启";
 "Turn Off Backup" = "关闭备份";
-"Scanning reads Photos metadata only. Enable backup to keep new items backed up to Immich while Remmich is in the foreground; saved progress and receipts are retained." = "扫描只读取 Photos 元数据。开启备份后，Remmich 在前台持续将新增项目备份到 Immich；已保存的进度与回执保留。";
-"Enable one-way backup from Photos and iCloud to Immich while Remmich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup." = "开启后，Remmich 在前台检测 Photos／iCloud 中的新增照片与视频，先查重，再单向备份到 Immich；是否下载 iCloud 原片遵循已保存的选项。暂停会关闭自动继续，已保存的进度与回执保留；不会同时开启后台备份。";
+"Scanning reads Photos metadata only. Enable backup to keep new items backed up to Unimich while Unimich is in the foreground; saved progress and receipts are retained." = "扫描只读取 Photos 元数据。开启备份后，Unimich 在前台持续将新增项目备份到 Unimich；已保存的进度与回执保留。";
+"Enable one-way backup from Photos and iCloud to Unimich while Unimich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup." = "开启后，Unimich 在前台检测 Photos／iCloud 中的新增照片与视频，先查重，再单向备份到 Unimich；是否下载 iCloud 原片遵循已保存的选项。暂停会关闭自动继续，已保存的进度与回执保留；不会同时开启后台备份。";
 "The saved iCloud option also applies to new items backed up in the foreground. Changing it requires another library scan; matching does not download originals." = "已保存的 iCloud 选项也适用于前台备份的新增项目。更改后需重新扫描资料库；匹配不会下载原片。";
-"When enabled, new Photos and iCloud items are backed up one way to Immich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry." = "开启后，Photos／iCloud 中的新增项目会在前台单向备份到 Immich。暂停会关闭此功能；失败或结果未确认的项目需要明确重试。";
+"When enabled, new Photos and iCloud items are backed up one way to Unimich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry." = "开启后，Photos／iCloud 中的新增项目会在前台单向备份到 Unimich。暂停会关闭此功能；失败或结果未确认的项目需要明确重试。";
 "Matching only controls local Photos browsing. It does not enable original backup or authorize uploads." = "此匹配开关仅控制本机 Photos 浏览，不会开启原片备份，也不授予上传权限。";
 
 "Native library backup is enabled. New Photos items will be checked and backed up while the app is in the foreground." = "已开启原生资料库备份。App 在前台时会检查新增 Photos 项目并备份。";
@@ -1769,7 +1769,7 @@
 "Preview unavailable" = "缩略图暂不可用";
 "Local Photos preview" = "本机 Photos 缩略图";
 "Checking or Uploading Original" = "查重并上传原图";
-"Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Immich before upload; duplicates keep the existing server item." = "开始备份后才从 Photos 或 iCloud 准备原片；上传前按 checksum 查重，重复项复用服务器已有文件。";
+"Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Unimich before upload; duplicates keep the existing server item." = "开始备份后才从 Photos 或 iCloud 准备原片；上传前按 checksum 查重，重复项复用服务器已有文件。";
 "iCloud Original Downloads" = "iCloud 原片下载";
 
 /* Direct native backup controls and honest preparation progress */
@@ -1780,10 +1780,10 @@
 "Start backup to check the current Photos library and prepare tasks. Opening this page does not read or upload originals." = "点开始备份后检查当前照片资料库并准备任务。打开此页面不会读取或上传原片。";
 "View Photos thumbnails and each upload stage. Opening the queue does not rescan the library or start originals. Start backup checks current Photos sources and server duplicates with your iCloud option." = "查看缩略图和逐项备份状态。打开队列不会重新扫描或读取原片；开始备份时会按当前 iCloud 选项核查照片和服务器重复项。";
 "The iCloud option also applies to new items backed up in the foreground. Start backup saves this option and checks the latest Photos sources automatically." = "此选项也适用于前台新增照片。点开始备份即可保存选项并检查最新照片来源。";
-"Keep Remmich in the foreground to start backup. Saved progress is retained." = "请保持 Remmich 在前台再开始备份，已有进度会保留。";
+"Keep Unimich in the foreground to start backup. Saved progress is retained." = "请保持 Unimich 在前台再开始备份，已有进度会保留。";
 "Another operation is finishing. Start backup again when it finishes. Saved progress is retained." = "另一项操作正在结束，请稍后开始备份，已有进度会保留。";
 "Backup is already running. Saved progress is retained." = "备份已在运行，已有进度会保留。";
-"Connect to Immich before starting backup. Saved progress is retained." = "连接 Immich 后即可开始备份，已有进度会保留。";
+"Connect to Unimich before starting backup. Saved progress is retained." = "连接 Unimich 后即可开始备份，已有进度会保留。";
 "Prepare the full Photos library queue before starting backup. Saved progress is retained." = "请先准备完整照片资料库队列再开始，已有进度会保留。";
 "The backup account or settings changed. Reload the queue and start again. Saved progress is retained." = "备份账号或设置已变化，请重新打开队列后开始，已有进度会保留。";
 "The video's Photos source is not confirmed yet. Please retry." = "尚未确认此视频的 Photos 来源，请重试。";
@@ -1845,10 +1845,10 @@
 
 /* Selection source presence */
 "Photos / iCloud" = "本机 / iCloud";
-"Immich (unlinked)" = "Immich（未关联）";
+"Unimich (unlinked)" = "Unimich（未关联）";
 "Checking source" = "待确认";
 "Photos library item, including iCloud optimized items" = "系统照片中存在，包含已优化存储的 iCloud 项目";
-"Immich display confirmed; no verified Photos association" = "已确认 Immich 展示来源，尚无已验证的系统照片关联";
+"Unimich display confirmed; no verified Photos association" = "已确认 Unimich 展示来源，尚无已验证的系统照片关联";
 "Photo source has not been confirmed" = "照片来源尚待确认";
 
 "Photo source" = "照片来源";
@@ -1875,7 +1875,7 @@
 
 "Browse your Photos library before uploading. This page never starts a backup." = "浏览尚未上传的手机照片；打开此页不会启动备份。";
 
-"Photos available to Remmich will appear here." = "Remmich 获准访问的照片会显示在这里。";
+"Photos available to Unimich will appear here." = "Unimich 获准访问的照片会显示在这里。";
 
 "Syncing local search index…" = "正在同步本地搜索索引…";
 
@@ -1903,11 +1903,11 @@
 
 "Checking storage presence…" = "正在核验照片所在位置…";
 
-"In Photos and Immich" = "本机相簿和 Immich 都有";
+"In Photos and Unimich" = "本机相簿和 Unimich 都有";
 
-"In Photos; no identical original in this account" = "本机有；当前 Immich 账号未找到同一原片";
+"In Photos; no identical original in this account" = "本机有；当前 Unimich 账号未找到同一原片";
 
-"In Immich; Photos association not confirmed" = "Immich 有；尚未确认本机关联";
+"In Unimich; Photos association not confirmed" = "Unimich 有；尚未确认本机关联";
 
 "Storage presence not confirmed" = "照片所在位置尚未确认";
 

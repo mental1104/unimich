@@ -89,7 +89,7 @@ struct MapsPlacesSettingsView: View {
             Divider()
             Link("Place data © OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
                 .font(.footnote)
-            Text("Place names are provided by Photon. Map tiles use your Immich server’s configured source.")
+            Text("Place names are provided by Photon. Map tiles use your Unimich server’s configured source.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .task { endpoint = locations?.preferences.endpoint ?? MapsPlacesPreferences.defaultEndpoint }

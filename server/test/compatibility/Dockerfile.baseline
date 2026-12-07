@@ -1,0 +1,9 @@
+# 从仓库标准 Dockerfile 的 server 构建阶段取完整产物；运行环境沿用明确指定的既有镜像。
+# 此镜像仅用于隔离 HTTP/worker 验收；内含的 Web 和插件来自运行时底座，不能据此宣称前端已重建。
+ARG SERVER_BUILD_IMAGE
+ARG RUNTIME_IMAGE
+FROM ${SERVER_BUILD_IMAGE} AS compiled
+FROM ${RUNTIME_IMAGE}
+COPY --from=compiled /output/server-pruned /usr/src/app/server
+ARG SOURCE_REVISION
+LABEL immich.contract.source-revision=${SOURCE_REVISION}

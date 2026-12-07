@@ -3336,7 +3336,7 @@ struct AssetViewerView: View {
         case .photoSourcePending:
             "The video's Photos source is not confirmed yet. Please retry."
         case .connectionRequired:
-            "Waiting for a reachable Immich endpoint."
+            "Waiting for a reachable Unimich endpoint."
         case .unknown:
             "This video is currently unavailable."
         }

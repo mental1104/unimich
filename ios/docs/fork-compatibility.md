@@ -1,3 +1,7 @@
+## Unimich product name, 2026-12-04
+
+The product display name is Unimich across the server, Web and personal iOS client. Existing Bundle IDs and SideStore installation identity are preserved; the Xcode project/scheme, Keychain, local storage, system Photos album and server protocol identities are not renamed. Static checks confirm 1856 matching localization keys per language and matching format placeholders. NAS lacks swiftc, so compilation, signing and device upgrade remain unverified. Current GitHub and SideStore content URLs retain the existing immix repository address. No production or device deployment occurred.
+
 > 2026-12-02：客户端迁入 Immich dev 的 ios/；源码/接口行为不变，维护及实际验证边界见 [迁移说明](monorepo.md)。
 
 ## 2026-12-02: Consolidate Mac and NAS client source history

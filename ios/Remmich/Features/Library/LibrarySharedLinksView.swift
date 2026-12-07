@@ -149,12 +149,12 @@ private struct LibrarySharedLinksView: View {
                     .refreshable { await store.load(source: source, refresh: true) }
                 }
             } else if media.activeAPIURL == nil {
-                ContentUnavailableView("Immich Is Unavailable", systemImage: "wifi.slash")
+                ContentUnavailableView("Unimich Is Unavailable", systemImage: "wifi.slash")
             } else if store.didFail {
                 ErrorStateView(title: "Couldn’t Load Shared Links") { Task { await store.load(source: source) } }
             } else if store.links != nil {
                 ContentUnavailableView("No Shared Links", systemImage: "link",
-                                       description: Text("Links you create in Immich appear here."))
+                                       description: Text("Links you create in Unimich appear here."))
             } else {
                 LoadingStateView(label: "Loading Shared Links")
             }

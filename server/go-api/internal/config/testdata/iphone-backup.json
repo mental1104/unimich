@@ -1,0 +1,129 @@
+[
+  {
+    "env": {},
+    "library": null,
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup"
+    },
+    "library": "19700000-0000-4000-8000-000000000001",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "relative"
+    },
+    "library": null,
+    "error": true
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_TIME_ZONE": "UTC+3"
+    },
+    "library": "19700000-0000-4000-8000-000000000001",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_TIME_ZONE": "asia/shanghai"
+    },
+    "library": "19700000-0000-4000-8000-000000000001",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_TIME_ZONE": "Etc/UTC"
+    },
+    "library": "19700000-0000-4000-8000-000000000001",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_TIME_ZONE": "No/Such_Zone"
+    },
+    "library": null,
+    "error": true
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_MIN_MONTH": ""
+    },
+    "library": null,
+    "error": true
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_MIN_MONTH": "197001"
+    },
+    "library": "19700000-0000-4000-8000-000000000001",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_MIN_MONTH": "197013"
+    },
+    "library": null,
+    "error": true
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_HISTORICAL_ROOT": "/synthetic/history"
+    },
+    "library": "19700000-0000-4000-8000-000000000001",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_HISTORICAL_ROOT": "/synthetic/backup/child"
+    },
+    "library": null,
+    "error": true
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "19700000-0000-4000-8000-000000000001",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup",
+      "IMMICH_FORK_IPHONE_BACKUP_HISTORICAL_ROOT": "/synthetic"
+    },
+    "library": null,
+    "error": true
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup"
+    },
+    "library": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "error": false
+  },
+  {
+    "env": {
+      "IMMICH_FORK_IPHONE_BACKUP_LIBRARY_ID": "00000000-0000-0000-0000-000000000000",
+      "IMMICH_FORK_IPHONE_BACKUP_ROOT": "/synthetic/backup"
+    },
+    "library": "00000000-0000-0000-0000-000000000000",
+    "error": false
+  }
+]

@@ -327,7 +327,7 @@ struct AccountSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { account in
-            Text("This clears the saved index, thumbnails, and metadata for \(Self.accountLabel(account)). Your saved sign-in and Immich server library are kept.")
+            Text("This clears the saved index, thumbnails, and metadata for \(Self.accountLabel(account)). Your saved sign-in and Unimich server library are kept.")
         }
         .confirmationDialog(
             "Rebuild Offline Cache?",
@@ -339,7 +339,7 @@ struct AccountSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Remmich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Immich server.")
+            Text("Unimich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Unimich server.")
         }
         .confirmationDialog(
             "Clear Offline Cache?",
@@ -351,7 +351,7 @@ struct AccountSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Immich server or the timeline index.")
+            Text("This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Unimich server or the timeline index.")
         }
         .alert("Couldn’t Change App Icon", isPresented: Binding(
             get: { appIcons.errorMessage != nil },
@@ -763,11 +763,11 @@ struct AccountSettingsView: View {
                         navigate(to: .appearance)
                     }
                 }
-                .accessibilityLabel(L10n.string(selectedPage == .home ? "Change app icon" : "Remmich logo"))
+                .accessibilityLabel(L10n.string(selectedPage == .home ? "Change app icon" : "Unimich logo"))
                 .accessibilityHint(selectedPage == .home ? "Touch and hold to choose an app icon" : "")
                 .accessibilityAction(named: "Change app icon") { navigate(to: .appearance) }
             VStack(spacing: 4) {
-                Text("Remmich").font(stacked ? .title2.bold() : .title.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                Text("Unimich").font(stacked ? .title2.bold() : .title.bold()).lineLimit(1).minimumScaleFactor(0.8)
                 Text("照片备份 · 无损编辑 · 图库管理")
                     .fontWeight(.medium)
                     .font(.system(.callout, design: .rounded))
@@ -780,7 +780,7 @@ struct AccountSettingsView: View {
     }
 
     private var versionFooter: some View {
-        Text("Remmich · \(appVersion) (\(appBuild))\(Self.buildRevision.map { " · " + $0 } ?? "")")
+        Text("Unimich · \(appVersion) (\(appBuild))\(Self.buildRevision.map { " · " + $0 } ?? "")")
             .font(.caption2)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -964,7 +964,7 @@ struct AccountSettingsView: View {
             profileValueRow("Name", value: accountDisplayName, symbol: "person.crop.circle")
             profileValueRow("Email", value: session.userEmail, symbol: "envelope")
             sectionCaption("SERVER").padding(.top, 24)
-            profileValueRow("Immich Server", value: session.serverVersion.description, symbol: "server.rack")
+            profileValueRow("Unimich Server", value: session.serverVersion.description, symbol: "server.rack")
             Button { navigate(to: .connection) } label: {
                 profileValueRow("Connection", value: connectionSummary, symbol: "network", showsChevron: true)
             }
@@ -992,7 +992,7 @@ struct AccountSettingsView: View {
                 .buttonStyle(.plain)
             }
             sectionCaption("SESSION").padding(.top, 24)
-            Text("Your Immich server data stays unchanged.")
+            Text("Your Unimich server data stays unchanged.")
                 .font(.footnote).foregroundStyle(.secondary)
                 .padding(.bottom, 8)
             AccountSignOutButton(action: performSignOut) {
@@ -1121,7 +1121,7 @@ struct AccountSettingsView: View {
             }
             Button("Add fallback address", systemImage: "plus") { fallbackAddresses.append("") }
                 .font(.footnote).buttonStyle(.glass).buttonBorderShape(.capsule)
-            Text("Use addresses for the same Immich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.")
+            Text("Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.")
                 .font(.footnote).foregroundStyle(.secondary)
             Button { validateAndSaveProfile() } label: {
                 if isSaving {
@@ -2372,13 +2372,13 @@ struct AccountSettingsView: View {
     private var routeStatusDetail: String {
         switch routeStatus {
         case .waitingForNetwork:
-            "Your saved session is retained. Remmich will retry when the network becomes available."
+            "Your saved session is retained. Unimich will retry when the network becomes available."
         case .checking:
-            "Remmich is validating the configured routes."
+            "Unimich is validating the configured routes."
         case .connected:
             "The active endpoint is being refreshed."
         case .unavailable:
-            "Your saved session is retained. Remmich will retry after a path change or app activation."
+            "Your saved session is retained. Unimich will retry after a path change or app activation."
         }
     }
 

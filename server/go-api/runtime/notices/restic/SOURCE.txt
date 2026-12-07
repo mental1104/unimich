@@ -1,0 +1,16 @@
+Restic 0.19.1+futo.2 (linux/amd64, go1.27.3, CGO_ENABLED=0).
+Upstream source: https://github.com/restic/restic
+FUTO patches: https://github.com/futo-org/restic
+License: BSD 2-Clause License, included unchanged in LICENSE.
+License source blob: 29b2ee55a92ff2c5516d7b916224c85fa7e9139a
+(futo-org/restic LICENSE, retrieved 2026-12-04).
+
+The unmodified tool is extracted from the frozen TypeScript reference image:
+sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166
+Original path: /usr/local/bin/restic
+Binary SHA-256: 4fea3951d2fc060cab847bcc0a13e74f797d98f7c64b81c32d44934a5e02e622
+The original server/Dockerfile pins its tool source to:
+ghcr.io/futo-org/restic:0.19.1-futo.2@sha256:72a88670ee0bbb5485c74bd9a7fb3f36d46bf3f8e29c6d0886cd6039077a3184
+
+Restic is packaged as a separate stable layer before the API binary.
+Packaging the tool does not establish HTTP backup/restore compatibility.

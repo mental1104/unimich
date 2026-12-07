@@ -1,0 +1,1127 @@
+{
+  "sourceImage": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+  "node": "v24.22.1",
+  "bodyParser": "2.4.0",
+  "cases": [
+    {
+      "input": "",
+      "messageJSON": null
+    },
+    {
+      "input": " ",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "\t\n",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{}",
+      "messageJSON": null
+    },
+    {
+      "input": "[]",
+      "messageJSON": null
+    },
+    {
+      "input": "null",
+      "messageJSON": "\"Unexpected token 'n', \\\"null\\\" is not valid JSON\""
+    },
+    {
+      "input": "true",
+      "messageJSON": "\"Unexpected token 't', \\\"true\\\" is not valid JSON\""
+    },
+    {
+      "input": "false",
+      "messageJSON": "\"Unexpected token 'f', \\\"false\\\" is not valid JSON\""
+    },
+    {
+      "input": "123",
+      "messageJSON": "\"Unexpected token '1', \\\"123\\\" is not valid JSON\""
+    },
+    {
+      "input": "\"x\"",
+      "messageJSON": "\"Unexpected token '\\\"', \\\"\\\"x\\\"\\\" is not valid JSON\""
+    },
+    {
+      "input": "😀",
+      "messageJSON": "\"Unexpected token '\\ud83d', \\\"😀\\\" is not valid JSON\""
+    },
+    {
+      "input": "[😀]",
+      "messageJSON": "\"Unexpected token '\\ud83d', \\\"[😀]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"😀\",X]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[\\\"😀\\\",X]\\\" is not valid JSON\""
+    },
+    {
+      "input": "{\"甲\":}",
+      "messageJSON": "\"Unexpected token '}', \\\"{\\\"甲\\\":}\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"\\u12",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 6 (line 1 column 7)\""
+    },
+    {
+      "input": "[\"\\x\"]",
+      "messageJSON": "\"Bad escaped character in JSON at position 3 (line 1 column 4)\""
+    },
+    {
+      "input": "[\"\\",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[1.]",
+      "messageJSON": "\"Unterminated fractional number in JSON at position 3 (line 1 column 4)\""
+    },
+    {
+      "input": "[1e]",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 3 (line 1 column 4)\""
+    },
+    {
+      "input": "[1e+",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "[01]",
+      "messageJSON": "\"Unexpected number in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[-]",
+      "messageJSON": "\"No number after minus sign in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[nulX]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[nulX]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[falsX]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[falsX]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[truX]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[truX]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[NaN]",
+      "messageJSON": "\"Unexpected token 'N', \\\"[NaN]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[Infinity]",
+      "messageJSON": "\"Unexpected token 'I', \\\"[Infinity]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"\u0000\"]",
+      "messageJSON": "\"Bad control character in string literal in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[\"\n\"]",
+      "messageJSON": "\"Bad control character in string literal in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[\"\\uGGGG\"]",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "{",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 1 (line 1 column 2)\""
+    },
+    {
+      "input": "{\"",
+      "messageJSON": "\"Unterminated string in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "{\"a",
+      "messageJSON": "\"Unterminated string in JSON at position 3 (line 1 column 4)\""
+    },
+    {
+      "input": "{\"a\"",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "{\"a\":",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)\""
+    },
+    {
+      "input": "{\"a\":1,",
+      "messageJSON": "\"Expected double-quoted property name in JSON at position 7 (line 1 column 8)\""
+    },
+    {
+      "input": "{\"a\":1,\"",
+      "messageJSON": "\"Unterminated string in JSON at position 8 (line 1 column 9)\""
+    },
+    {
+      "input": "{\"a\":1,\"b",
+      "messageJSON": "\"Unterminated string in JSON at position 9 (line 1 column 10)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\"",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 10 (line 1 column 11)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[t",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[tr",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[tru",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 16 (line 1 column 17)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,f",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,fa",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,fal",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,fals",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 22 (line 1 column 23)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,n",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,nu",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,nul",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 27 (line 1 column 28)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"",
+      "messageJSON": "\"Unterminated string in JSON at position 29 (line 1 column 30)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"t",
+      "messageJSON": "\"Unterminated string in JSON at position 30 (line 1 column 31)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"te",
+      "messageJSON": "\"Unterminated string in JSON at position 31 (line 1 column 32)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"tex",
+      "messageJSON": "\"Unterminated string in JSON at position 32 (line 1 column 33)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text",
+      "messageJSON": "\"Unterminated string in JSON at position 33 (line 1 column 34)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n",
+      "messageJSON": "\"Unterminated string in JSON at position 35 (line 1 column 36)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 37 (line 1 column 38)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 38 (line 1 column 39)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u12",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 39 (line 1 column 40)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u123",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 40 (line 1 column 41)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234",
+      "messageJSON": "\"Unterminated string in JSON at position 41 (line 1 column 42)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\"",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 42 (line 1 column 43)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-",
+      "messageJSON": "\"No number after minus sign in JSON at position 44 (line 1 column 45)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 45 (line 1 column 46)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.",
+      "messageJSON": "\"Unterminated fractional number in JSON at position 46 (line 1 column 47)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.2",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 47 (line 1 column 48)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 48 (line 1 column 49)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 49 (line 1 column 50)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 50 (line 1 column 51)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 51 (line 1 column 52)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 52 (line 1 column 53)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "X\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', \\\"X\\\"a\\\":1,\\\"b\\\"\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{Xa\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 1 (line 1 column 2)\""
+    },
+    {
+      "input": "{\"X\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"aX:1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 8 (line 1 column 9)\""
+    },
+    {
+      "input": "{\"a\"X1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "{\"a\":X,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', \\\"{\\\"a\\\":X,\\\"b\\\":[tru\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1X\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)\""
+    },
+    {
+      "input": "{\"a\":1,Xb\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected double-quoted property name in JSON at position 7 (line 1 column 8)\""
+    },
+    {
+      "input": "{\"a\":1,\"X\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"bX:[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 29 (line 1 column 30)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\"X[true,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 10 (line 1 column 11)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":Xtrue,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"\\\"a\\\":1,\\\"b\\\":Xtrue,fals\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[Xrue,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"a\\\":1,\\\"b\\\":[Xrue,false\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[tXue,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"\\\":1,\\\"b\\\":[tXue,false,\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[trXe,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\":1,\\\"b\\\":[trXe,false,n\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[truX,false,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"1,\\\"b\\\":[truX,false,nu\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[trueXfalse,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 16 (line 1 column 17)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,Xalse,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"\\\"b\\\":[true,Xalse,null\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,fXlse,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"b\\\":[true,fXlse,null,\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,faXse,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"\\\":[true,faXse,null,\\\"\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,falXe,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\":[true,falXe,null,\\\"t\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,falsX,null,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"[true,falsX,null,\\\"te\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,falseXnull,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 22 (line 1 column 23)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,Xull,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"rue,false,Xull,\\\"text\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,nXll,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"ue,false,nXll,\\\"text\\\\\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,nuXl,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"e,false,nuXl,\\\"text\\\\n\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,nulX,\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\",false,nulX,\\\"text\\\\n\\\\\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,nullX\"text\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 27 (line 1 column 28)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,Xtext\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"alse,null,Xtext\\\\n\\\\u1\\\"... is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"Xext\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"tXxt\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"teXt\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"texX\\n\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"textXn\\u1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\X\\u1234\",-1.25e+3]}",
+      "messageJSON": "\"Bad escaped character in JSON at position 34 (line 1 column 35)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\nXu1234\",-1.25e+3]}",
+      "messageJSON": null
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\X1234\",-1.25e+3]}",
+      "messageJSON": "\"Bad escaped character in JSON at position 36 (line 1 column 37)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\uX234\",-1.25e+3]}",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 37 (line 1 column 38)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1X34\",-1.25e+3]}",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 38 (line 1 column 39)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u12X4\",-1.25e+3]}",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 39 (line 1 column 40)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u123X\",-1.25e+3]}",
+      "messageJSON": "\"Bad Unicode escape in JSON at position 40 (line 1 column 41)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234X,-1.25e+3]}",
+      "messageJSON": "\"Unterminated string in JSON at position 53 (line 1 column 54)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\"X-1.25e+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 42 (line 1 column 43)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",X1.25e+3]}",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"\\\\n\\\\u1234\\\",X1.25e+3]}\\\" is not valid JSON\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-X.25e+3]}",
+      "messageJSON": "\"No number after minus sign in JSON at position 44 (line 1 column 45)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1X25e+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 45 (line 1 column 46)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.X5e+3]}",
+      "messageJSON": "\"Unterminated fractional number in JSON at position 46 (line 1 column 47)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.2Xe+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 47 (line 1 column 48)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25X+3]}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 48 (line 1 column 49)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25eX3]}",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 49 (line 1 column 50)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+X]}",
+      "messageJSON": "\"Exponent part is missing a number in JSON at position 50 (line 1 column 51)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3X}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 51 (line 1 column 52)\""
+    },
+    {
+      "input": "{\"a\":1,\"b\":[true,false,null,\"text\\n\\u1234\",-1.25e+3]X",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 52 (line 1 column 53)\""
+    },
+    {
+      "input": "[",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[{",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[{\"",
+      "messageJSON": "\"Unterminated string in JSON at position 3 (line 1 column 4)\""
+    },
+    {
+      "input": "[{\"甲",
+      "messageJSON": "\"Unterminated string in JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "[{\"甲\"",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 5 (line 1 column 6)\""
+    },
+    {
+      "input": "[{\"甲\":",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[{\"甲\":\"",
+      "messageJSON": "\"Unterminated string in JSON at position 7 (line 1 column 8)\""
+    },
+    {
+      "input": "[{\"甲\":\"�",
+      "messageJSON": "\"Unterminated string in JSON at position 8 (line 1 column 9)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀",
+      "messageJSON": "\"Unterminated string in JSON at position 9 (line 1 column 10)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 10 (line 1 column 11)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 11 (line 1 column 12)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 13 (line 1 column 14)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[]",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 16 (line 1 column 17)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],{",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 18 (line 1 column 19)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],{}",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 19 (line 1 column 20)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],{}]",
+      "messageJSON": null
+    },
+    {
+      "input": "X{\"甲\":\"😀\"},0,[],{}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"X{\\\"甲\\\":\\\"😀\\\"},0,[],{}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[X\"甲\":\"😀\"},0,[],{}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[X\\\"甲\\\":\\\"😀\\\"},0,[],{}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[{X甲\":\"😀\"},0,[],{}]",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[{\"X\":\"😀\"},0,[],{}]",
+      "messageJSON": null
+    },
+    {
+      "input": "[{\"甲X:\"😀\"},0,[],{}]",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 7 (line 1 column 8)\""
+    },
+    {
+      "input": "[{\"甲\"X\"😀\"},0,[],{}]",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 5 (line 1 column 6)\""
+    },
+    {
+      "input": "[{\"甲\":X😀\"},0,[],{}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[{\\\"甲\\\":X😀\\\"},0,[],{}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[{\"甲\":\"X�\"},0,[],{}]",
+      "messageJSON": null
+    },
+    {
+      "input": "[{\"甲\":\"�X\"},0,[],{}]",
+      "messageJSON": null
+    },
+    {
+      "input": "[{\"甲\":\"😀X},0,[],{}]",
+      "messageJSON": "\"Unterminated string in JSON at position 20 (line 1 column 21)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"X,0,[],{}]",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 10 (line 1 column 11)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"}X0,[],{}]",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 11 (line 1 column 12)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},X,[],{}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[{\\\"甲\\\":\\\"😀\\\"},X,[],{}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0X[],{}]",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 13 (line 1 column 14)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,X],{}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[{\\\"甲\\\":\\\"😀\\\"},0,X],{}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[X,{}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[{\\\"甲\\\":\\\"😀\\\"},0,[X,{}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[]X{}]",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 16 (line 1 column 17)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],X}]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[{\\\"甲\\\":\\\"😀\\\"},0,[],X}]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],{X]",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 18 (line 1 column 19)\""
+    },
+    {
+      "input": "[{\"甲\":\"😀\"},0,[],{}X",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 19 (line 1 column 20)\""
+    },
+    {
+      "input": "[\"",
+      "messageJSON": "\"Unterminated string in JSON at position 2 (line 1 column 3)\""
+    },
+    {
+      "input": "[\"a",
+      "messageJSON": "\"Unterminated string in JSON at position 3 (line 1 column 4)\""
+    },
+    {
+      "input": "[\"ab",
+      "messageJSON": "\"Unterminated string in JSON at position 4 (line 1 column 5)\""
+    },
+    {
+      "input": "[\"abc",
+      "messageJSON": "\"Unterminated string in JSON at position 5 (line 1 column 6)\""
+    },
+    {
+      "input": "[\"abcd",
+      "messageJSON": "\"Unterminated string in JSON at position 6 (line 1 column 7)\""
+    },
+    {
+      "input": "[\"abcde",
+      "messageJSON": "\"Unterminated string in JSON at position 7 (line 1 column 8)\""
+    },
+    {
+      "input": "[\"abcdef",
+      "messageJSON": "\"Unterminated string in JSON at position 8 (line 1 column 9)\""
+    },
+    {
+      "input": "[\"abcdefg",
+      "messageJSON": "\"Unterminated string in JSON at position 9 (line 1 column 10)\""
+    },
+    {
+      "input": "[\"abcdefgh",
+      "messageJSON": "\"Unterminated string in JSON at position 10 (line 1 column 11)\""
+    },
+    {
+      "input": "[\"abcdefghi",
+      "messageJSON": "\"Unterminated string in JSON at position 11 (line 1 column 12)\""
+    },
+    {
+      "input": "[\"abcdefghij",
+      "messageJSON": "\"Unterminated string in JSON at position 12 (line 1 column 13)\""
+    },
+    {
+      "input": "[\"abcdefghijk",
+      "messageJSON": "\"Unterminated string in JSON at position 13 (line 1 column 14)\""
+    },
+    {
+      "input": "[\"abcdefghijkl",
+      "messageJSON": "\"Unterminated string in JSON at position 14 (line 1 column 15)\""
+    },
+    {
+      "input": "[\"abcdefghijklm",
+      "messageJSON": "\"Unterminated string in JSON at position 15 (line 1 column 16)\""
+    },
+    {
+      "input": "[\"abcdefghijklmn",
+      "messageJSON": "\"Unterminated string in JSON at position 16 (line 1 column 17)\""
+    },
+    {
+      "input": "[\"abcdefghijklmno",
+      "messageJSON": "\"Unterminated string in JSON at position 17 (line 1 column 18)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnop",
+      "messageJSON": "\"Unterminated string in JSON at position 18 (line 1 column 19)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopq",
+      "messageJSON": "\"Unterminated string in JSON at position 19 (line 1 column 20)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqr",
+      "messageJSON": "\"Unterminated string in JSON at position 20 (line 1 column 21)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrs",
+      "messageJSON": "\"Unterminated string in JSON at position 21 (line 1 column 22)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrst",
+      "messageJSON": "\"Unterminated string in JSON at position 22 (line 1 column 23)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu",
+      "messageJSON": "\"Unterminated string in JSON at position 23 (line 1 column 24)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\"",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 24 (line 1 column 25)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",t",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",tr",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",tru",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",true",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 29 (line 1 column 30)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "X\"abcdefghijklmnopqrstu\",true]",
+      "messageJSON": "\"Unexpected token 'X', \\\"X\\\"abcdefgh\\\"... is not valid JSON\""
+    },
+    {
+      "input": "[Xabcdefghijklmnopqrstu\",true]",
+      "messageJSON": "\"Unexpected token 'X', \\\"[Xabcdefghi\\\"... is not valid JSON\""
+    },
+    {
+      "input": "[\"Xbcdefghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"aXcdefghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abXdefghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcXefghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdXfghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdeXghijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefXhijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefgXijklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghXjklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghiXklmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijXlmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijkXmnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklXnopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmXopqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnXpqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnoXqrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnopXrstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnopqXstu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrXtu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrsXu\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstX\",true]",
+      "messageJSON": null
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstuX,true]",
+      "messageJSON": "\"Unterminated string in JSON at position 30 (line 1 column 31)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\"Xtrue]",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 24 (line 1 column 25)\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",Xrue]",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"nopqrstu\\\",Xrue]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",tXue]",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"opqrstu\\\",tXue]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",trXe]",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"pqrstu\\\",trXe]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",truX]",
+      "messageJSON": "\"Unexpected token 'X', ...\\\"qrstu\\\",truX]\\\" is not valid JSON\""
+    },
+    {
+      "input": "[\"abcdefghijklmnopqrstu\",trueX",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 29 (line 1 column 30)\""
+    },
+    {
+      "input": " \n",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " \n ",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " \n {",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 4 (line 2 column 3)\""
+    },
+    {
+      "input": " \n {\"",
+      "messageJSON": "\"Unterminated string in JSON at position 5 (line 2 column 4)\""
+    },
+    {
+      "input": " \n {\"a",
+      "messageJSON": "\"Unterminated string in JSON at position 6 (line 2 column 5)\""
+    },
+    {
+      "input": " \n {\"a\"",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 7 (line 2 column 6)\""
+    },
+    {
+      "input": " \n {\"a\":",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " \n {\"a\": ",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " \n {\"a\": [",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " \n {\"a\": [1",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 11 (line 2 column 10)\""
+    },
+    {
+      "input": " \n {\"a\": [1,",
+      "messageJSON": "\"Unexpected end of JSON input\""
+    },
+    {
+      "input": " \n {\"a\": [1,2",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 13 (line 2 column 12)\""
+    },
+    {
+      "input": " \n {\"a\": [1,2]",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 14 (line 2 column 13)\""
+    },
+    {
+      "input": " \n {\"a\": [1,2]}",
+      "messageJSON": null
+    },
+    {
+      "input": " \n {\"a\": [1,2]} ",
+      "messageJSON": null
+    },
+    {
+      "input": "X\n {\"a\": [1,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\"X\\n {\\\"a\\\": [1,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " X {\"a\": [1,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" X {\\\"a\\\": [1,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \nX{\"a\": [1,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" \\nX{\\\"a\\\": [1,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \n X\"a\": [1,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" \\n X\\\"a\\\": [1,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \n {Xa\": [1,2]} ",
+      "messageJSON": "\"Expected property name or '}' in JSON at position 4 (line 2 column 3)\""
+    },
+    {
+      "input": " \n {\"X\": [1,2]} ",
+      "messageJSON": null
+    },
+    {
+      "input": " \n {\"aX: [1,2]} ",
+      "messageJSON": "\"Unterminated string in JSON at position 16 (line 2 column 15)\""
+    },
+    {
+      "input": " \n {\"a\"X [1,2]} ",
+      "messageJSON": "\"Expected ':' after property name in JSON at position 7 (line 2 column 6)\""
+    },
+    {
+      "input": " \n {\"a\":X[1,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" \\n {\\\"a\\\":X[1,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \n {\"a\": X1,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" \\n {\\\"a\\\": X1,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \n {\"a\": [X,2]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" \\n {\\\"a\\\": [X,2]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \n {\"a\": [1X2]} ",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 11 (line 2 column 10)\""
+    },
+    {
+      "input": " \n {\"a\": [1,X]} ",
+      "messageJSON": "\"Unexpected token 'X', \\\" \\n {\\\"a\\\": [1,X]} \\\" is not valid JSON\""
+    },
+    {
+      "input": " \n {\"a\": [1,2X} ",
+      "messageJSON": "\"Expected ',' or ']' after array element in JSON at position 13 (line 2 column 12)\""
+    },
+    {
+      "input": " \n {\"a\": [1,2]X ",
+      "messageJSON": "\"Expected ',' or '}' after property value in JSON at position 14 (line 2 column 13)\""
+    },
+    {
+      "input": " \n {\"a\": [1,2]}X",
+      "messageJSON": "\"Unexpected non-whitespace character after JSON at position 15 (line 2 column 14)\""
+    },
+    {
+      "input": "\"abcdefghijklmnopqrstuvwxyz\"",
+      "messageJSON": "\"Unexpected token '\\\"', \\\"\\\"abcdefghi\\\"... is not valid JSON\""
+    },
+    {
+      "input": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "messageJSON": "\"Unexpected token '\\ud83d', \\\"😀😀😀😀😀\\\"... is not valid JSON\""
+    },
+    {
+      "input": " null",
+      "messageJSON": "\"Unexpected token 'n', \\\" null\\\" is not valid JSON\""
+    },
+    {
+      "input": " true",
+      "messageJSON": "\"Unexpected token 't', \\\" true\\\" is not valid JSON\""
+    },
+    {
+      "input": " \"abcdefghijklmnopqrstuvwxyz\"",
+      "messageJSON": "\"Unexpected token '\\\"', \\\" \\\"abcdefghi\\\"... is not valid JSON\""
+    },
+    {
+      "input": " 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "messageJSON": "\"Unexpected token '\\ud83d', \\\" 😀😀😀😀😀\\\"... is not valid JSON\""
+    },
+    {
+      "input": "\n\tnull",
+      "messageJSON": "\"Unexpected token 'n', \\\"\\n\\tnull\\\" is not valid JSON\""
+    },
+    {
+      "input": "\n\ttrue",
+      "messageJSON": "\"Unexpected token 't', \\\"\\n\\ttrue\\\" is not valid JSON\""
+    },
+    {
+      "input": "\n\t\"abcdefghijklmnopqrstuvwxyz\"",
+      "messageJSON": "\"Unexpected token '\\\"', \\\"\\n\\t\\\"abcdefghi\\\"... is not valid JSON\""
+    },
+    {
+      "input": "\n\t😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "messageJSON": "\"Unexpected token '\\ud83d', \\\"\\n\\t😀😀😀😀😀\\\"... is not valid JSON\""
+    },
+    {
+      "input": "                         null",
+      "messageJSON": "\"Unexpected token 'n', ...\\\"          null\\\" is not valid JSON\""
+    },
+    {
+      "input": "                         true",
+      "messageJSON": "\"Unexpected token 't', ...\\\"          true\\\" is not valid JSON\""
+    },
+    {
+      "input": "                         \"abcdefghijklmnopqrstuvwxyz\"",
+      "messageJSON": "\"Unexpected token '\\\"', ...\\\"          \\\"abcdefghi\\\"... is not valid JSON\""
+    },
+    {
+      "input": "                         😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "messageJSON": "\"Unexpected token '\\ud83d', ...\\\"          😀😀😀😀😀\\\"... is not valid JSON\""
+    }
+  ]
+}

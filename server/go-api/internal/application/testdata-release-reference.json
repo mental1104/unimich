@@ -1,0 +1,1317 @@
+{
+  "kind": "frozen_semver_release_component",
+  "nodeVersion": "v24.22.1",
+  "cases": [
+    {
+      "channel": "stable",
+      "releaseVersion": "0.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 0,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "1.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 1,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "2.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 2,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.3.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 3,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "minor"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 1,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.1-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 1,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.2",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": null
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.2+build.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": null
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.2-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-beta",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-rc.foo",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": "foo",
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-rc.9007199254740991",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": "9007199254740991",
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.5.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 5,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "minor"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.5.0-beta.2",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 5,
+          "patch": 0,
+          "prerelease": 2,
+          "featureLevel": 2
+        },
+        "type": "preminor"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "4.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "4.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "premajor"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "v4.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": " 4.0.0 ",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "﻿4.0.0﻿",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "4.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "9007199254740991.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 9007199254740991,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "9007199254740992.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "03.4.2",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-rc.01",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3+01",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-01",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "V4.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "=4.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "3.4.3-rc..1",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "",
+      "accepted": false
+    },
+    {
+      "channel": "stable",
+      "releaseVersion": "broken",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "0.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 0,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "1.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 1,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "2.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 2,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.3.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 3,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "minor"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 1,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.1-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 1,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.2",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": null
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.2+build.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": null
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.2-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": false,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-beta",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-rc.foo",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": "foo",
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-rc.9007199254740991",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": "9007199254740991",
+          "featureLevel": 2
+        },
+        "type": "prepatch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.5.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 5,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "minor"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.5.0-beta.2",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 5,
+          "patch": 0,
+          "prerelease": 2,
+          "featureLevel": 2
+        },
+        "type": "preminor"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "4.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "4.0.0-rc.1",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": 1,
+          "featureLevel": 2
+        },
+        "type": "premajor"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "v4.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": " 4.0.0 ",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "﻿4.0.0﻿",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 4,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "4.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "9007199254740991.0.0",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 9007199254740991,
+          "minor": 0,
+          "patch": 0,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "major"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "9007199254740992.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "03.4.2",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-rc.01",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3+01",
+      "accepted": true,
+      "value": {
+        "isAvailable": true,
+        "checkedAt": "1970-01-02T00:00:00.000Z",
+        "serverVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 2,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "releaseVersion": {
+          "major": 3,
+          "minor": 4,
+          "patch": 3,
+          "prerelease": null,
+          "featureLevel": 2
+        },
+        "type": "patch"
+      }
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-01",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "V4.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "=4.0.0",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "3.4.3-rc..1",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "",
+      "accepted": false
+    },
+    {
+      "channel": "releaseCandidate",
+      "releaseVersion": "broken",
+      "accepted": false
+    }
+  ],
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754"
+}

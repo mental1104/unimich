@@ -931,7 +931,7 @@ final class PhotosTimelineStore {
                 let message: String = if case let .failed(failure) = sectionsByID[newest.id]?.loadState {
                     failure
                 } else {
-                    "The newest Immich timeline section could not be loaded."
+                    "The newest Unimich timeline section could not be loaded."
                 }
                 loadState = .failed(message: message)
                 Self.logger.error(
@@ -1428,7 +1428,7 @@ final class PhotosTimelineStore {
         {
             return message
         }
-        return "The Immich timeline could not be loaded."
+        return "The Unimich timeline could not be loaded."
     }
 
     private nonisolated static func errorSummary(_ error: Error) -> String {

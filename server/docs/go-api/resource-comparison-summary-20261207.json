@@ -1,0 +1,1457 @@
+{
+  "expectedPerStage": 31,
+  "stages": {
+    "typescript": {
+      "start": 1796635800,
+      "end": 1796637600,
+      "metrics": {
+        "cpu": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1.3523995217529332,
+              "p95": 1.5215389246903872,
+              "max": 1.5541419528693603,
+              "latest": 1.2404446559448121
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 0.5113434509395504,
+              "p95": 0.6156273812056144,
+              "max": 0.6274854724044777,
+              "latest": 0.5881948811789532
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 5.53345880235691,
+              "p95": 8.43707439350912,
+              "max": 8.459790808852546,
+              "latest": 6.269871180914197
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 0.34775445972926017,
+              "p95": 0.44793709134983073,
+              "max": 0.4494745117431954,
+              "latest": 0.3572514163689852
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 27.645293350831945,
+              "p95": 102.50817223566484,
+              "max": 110.0155656026725,
+              "latest": 12.854713359849356
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 0.34775445972926017,
+            "p95": 0.44793709134983073,
+            "max": 0.4494745117431954,
+            "latest": 0.3572514163689852
+          }
+        },
+        "working_set": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 43914140.90322581,
+              "p95": 48918528,
+              "max": 48922624,
+              "latest": 43270144
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 178898877.93548387,
+              "p95": 182145024,
+              "max": 182296576,
+              "latest": 181092352
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 574002076.9032258,
+              "p95": 918183936,
+              "max": 918188032,
+              "latest": 704700416
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 667377267.6129032,
+              "p95": 680169472,
+              "max": 680177664,
+              "latest": 667852800
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1300646746.8387096,
+              "p95": 1449406464,
+              "max": 1487294464,
+              "latest": 1264857088
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 667377267.6129032,
+            "p95": 680169472,
+            "max": 680177664,
+            "latest": 667852800
+          }
+        },
+        "rss": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 19134133.677419353,
+              "p95": 23982080,
+              "max": 24117248,
+              "latest": 18595840
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 12356839.225806452,
+              "p95": 16580608,
+              "max": 16633856,
+              "latest": 7929856
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 70680179.61290322,
+              "p95": 70844416,
+              "max": 73064448,
+              "latest": 70434816
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 577605764.1290323,
+              "p95": 579596288,
+              "max": 579731456,
+              "latest": 578654208
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 57614071.741935484,
+              "p95": 77205504,
+              "max": 77508608,
+              "latest": 46055424
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 577605764.1290323,
+            "p95": 579596288,
+            "max": 579731456,
+            "latest": 578654208
+          }
+        },
+        "swap": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 173537478.19354838,
+              "p95": 174157824,
+              "max": 174157824,
+              "latest": 174157824
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 10495141.161290323,
+              "p95": 22573056,
+              "max": 34062336,
+              "latest": 7839744
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 7469254.193548387,
+              "p95": 7499776,
+              "max": 7499776,
+              "latest": 7499776
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 225177071.48387095,
+              "p95": 225591296,
+              "max": 225591296,
+              "latest": 225591296
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 18880842.322580647,
+              "p95": 21815296,
+              "max": 21815296,
+              "latest": 17625088
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 225177071.48387095,
+            "p95": 225591296,
+            "max": 225591296,
+            "latest": 225591296
+          }
+        },
+        "reads": {
+          "measured": false,
+          "components": []
+        },
+        "writes": {
+          "measured": false,
+          "components": []
+        },
+        "rx": {
+          "measured": false,
+          "components": []
+        },
+        "tx": {
+          "measured": false,
+          "components": []
+        },
+        "start": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1796603854,
+              "p95": 1796603854,
+              "max": 1796603854,
+              "latest": 1796603854
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 1796603853,
+              "p95": 1796603853,
+              "max": 1796603853,
+              "latest": 1796603853
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1796603859,
+              "p95": 1796603859,
+              "max": 1796603859,
+              "latest": 1796603859
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 1796603860,
+              "p95": 1796603860,
+              "max": 1796603860,
+              "latest": 1796603860
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1796603858,
+              "p95": 1796603858,
+              "max": 1796603858,
+              "latest": 1796603858
+            }
+          ]
+        },
+        "last_seen": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1796636698,
+              "p95": 1796637538,
+              "max": 1796637598,
+              "latest": 1796637598
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 1796636698,
+              "p95": 1796637538,
+              "max": 1796637598,
+              "latest": 1796637598
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1796636698,
+              "p95": 1796637538,
+              "max": 1796637598,
+              "latest": 1796637598
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 1796636698,
+              "p95": 1796637538,
+              "max": 1796637598,
+              "latest": 1796637598
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1796636698,
+              "p95": 1796637538,
+              "max": 1796637598,
+              "latest": 1796637598
+            }
+          ]
+        },
+        "host_cpu": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 13.863464972420756,
+              "p95": 26.308371906613814,
+              "max": 27.390400521461817,
+              "latest": 7.5118425981007615
+            }
+          ]
+        },
+        "host_iowait": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 2.866906705135956,
+              "p95": 10.403289424394778,
+              "max": 11.114000370216921,
+              "latest": 0.2066671073214798
+            }
+          ]
+        },
+        "host_memory": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 10384808398.451612,
+              "p95": 10821349376,
+              "max": 10844647424,
+              "latest": 10763911168
+            }
+          ]
+        },
+        "host_swap": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 5877818136.774194,
+              "p95": 6063652864,
+              "max": 6079905792,
+              "latest": 6049497088
+            }
+          ]
+        },
+        "host_load": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 1.6261290322580646,
+              "p95": 3.65,
+              "max": 4.94,
+              "latest": 0.46
+            }
+          ]
+        },
+        "cadvisor_up": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 1,
+              "p95": 1,
+              "max": 1,
+              "latest": 1
+            }
+          ]
+        }
+      }
+    },
+    "go_before_slim": {
+      "start": 1796643600,
+      "end": 1796645400,
+      "metrics": {
+        "cpu": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1.280903200522519,
+              "p95": 1.4220524929562013,
+              "max": 1.4687955313380827,
+              "latest": 1.3519319687894518
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 0.5316812351831769,
+              "p95": 0.6239254341181855,
+              "max": 0.6476709178722186,
+              "latest": 0.3215255847357394
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 6.410572946147285,
+              "p95": 8.601294625336893,
+              "max": 8.685212968645132,
+              "latest": 6.20780231024886
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 0.18349422533309986,
+              "p95": 0.2259275769716317,
+              "max": 0.23804557210085497,
+              "latest": 0.21453322731244373
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 0.5268889413619043,
+              "p95": 0.6285904498460666,
+              "max": 0.6797127170187707,
+              "latest": 0.4652744001979685
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 12.89456048531481,
+              "p95": 13.939218131725555,
+              "max": 13.950169660596496,
+              "latest": 13.662338541992222
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 0.7103831666950043,
+            "p95": 0.8015652793907071,
+            "max": 0.8494013972853298,
+            "latest": 0.6798076275104122
+          }
+        },
+        "working_set": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 43779501.41935484,
+              "p95": 43802624,
+              "max": 43966464,
+              "latest": 43741184
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 178107028.6451613,
+              "p95": 183164928,
+              "max": 183173120,
+              "latest": 183164928
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1371358241.032258,
+              "p95": 1600376832,
+              "max": 1600376832,
+              "latest": 971452416
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 71087929.80645162,
+              "p95": 106557440,
+              "max": 106561536,
+              "latest": 93974528
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 459085097.2903226,
+              "p95": 488230912,
+              "max": 488660992,
+              "latest": 413097984
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1478910876.903226,
+              "p95": 1655238656,
+              "max": 1661083648,
+              "latest": 1478819840
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 530173027.0967742,
+            "p95": 587816960,
+            "max": 588988416,
+            "latest": 507072512
+          }
+        },
+        "rss": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 18774214.19354839,
+              "p95": 18923520,
+              "max": 18927616,
+              "latest": 18907136
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 7483392,
+              "p95": 9015296,
+              "max": 9113600,
+              "latest": 4456448
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 70650450.58064516,
+              "p95": 71028736,
+              "max": 71069696,
+              "latest": 70889472
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 30536340.64516129,
+              "p95": 61407232,
+              "max": 61476864,
+              "latest": 58814464
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 361555637.67741936,
+              "p95": 364380160,
+              "max": 364494848,
+              "latest": 363720704
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 38869718.70967742,
+              "p95": 62242816,
+              "max": 64507904,
+              "latest": 31674368
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 392091978.32258064,
+            "p95": 422535168,
+            "max": 423313408,
+            "latest": 422535168
+          }
+        },
+        "swap": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 174109861.16129032,
+              "p95": 174292992,
+              "max": 174292992,
+              "latest": 174292992
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 12195641.806451613,
+              "p95": 35414016,
+              "max": 35414016,
+              "latest": 7839744
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 7586981.161290322,
+              "p95": 8310784,
+              "max": 8310784,
+              "latest": 7634944
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 353180.9032258064,
+              "p95": 1216512,
+              "max": 1216512,
+              "latest": 1216512
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 0,
+              "p95": 0,
+              "max": 0,
+              "latest": 0
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 15745816.774193548,
+              "p95": 25059328,
+              "max": 25059328,
+              "latest": 18300928
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 353180.9032258064,
+            "p95": 1216512,
+            "max": 1216512,
+            "latest": 1216512
+          }
+        },
+        "reads": {
+          "measured": false,
+          "components": []
+        },
+        "writes": {
+          "measured": false,
+          "components": []
+        },
+        "rx": {
+          "measured": false,
+          "components": []
+        },
+        "tx": {
+          "measured": false,
+          "components": []
+        },
+        "start": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1796603854,
+              "p95": 1796603854,
+              "max": 1796603854,
+              "latest": 1796603854
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 1796603853,
+              "p95": 1796603853,
+              "max": 1796603853,
+              "latest": 1796603853
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1796603859,
+              "p95": 1796603859,
+              "max": 1796603859,
+              "latest": 1796603859
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 1796640613,
+              "p95": 1796640613,
+              "max": 1796640613,
+              "latest": 1796640613
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 1796638227,
+              "p95": 1796638227,
+              "max": 1796638227,
+              "latest": 1796638227
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1796603858,
+              "p95": 1796603858,
+              "max": 1796603858,
+              "latest": 1796603858
+            }
+          ]
+        },
+        "last_seen": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1796644498,
+              "p95": 1796645338,
+              "max": 1796645398,
+              "latest": 1796645398
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 1796644498,
+              "p95": 1796645338,
+              "max": 1796645398,
+              "latest": 1796645398
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1796644498,
+              "p95": 1796645338,
+              "max": 1796645398,
+              "latest": 1796645398
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 1796644498,
+              "p95": 1796645338,
+              "max": 1796645398,
+              "latest": 1796645398
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 1796644498,
+              "p95": 1796645338,
+              "max": 1796645398,
+              "latest": 1796645398
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1796644498,
+              "p95": 1796645338,
+              "max": 1796645398,
+              "latest": 1796645398
+            }
+          ]
+        },
+        "host_cpu": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 7.72056131817533,
+              "p95": 8.27658852410607,
+              "max": 8.287088257203445,
+              "latest": 7.779075661737051
+            }
+          ]
+        },
+        "host_iowait": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 0.48573517063256905,
+              "p95": 1.3457894504913408,
+              "max": 1.3519230091303316,
+              "latest": 0.3852511405461379
+            }
+          ]
+        },
+        "host_memory": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 11133455987.612904,
+              "p95": 11647143936,
+              "max": 11652284416,
+              "latest": 11525263360
+            }
+          ]
+        },
+        "host_swap": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 5867856664.774194,
+              "p95": 6410469376,
+              "max": 6413615104,
+              "latest": 6384779264
+            }
+          ]
+        },
+        "host_load": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 0.7803225806451615,
+              "p95": 1.95,
+              "max": 2.24,
+              "latest": 0.94
+            }
+          ]
+        },
+        "cadvisor_up": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 1,
+              "p95": 1,
+              "max": 1,
+              "latest": 1
+            }
+          ]
+        }
+      }
+    },
+    "go_current": {
+      "start": 1796648259,
+      "end": 1796650059,
+      "metrics": {
+        "cpu": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1.2925836339749939,
+              "p95": 1.4238598583472266,
+              "max": 1.4363154248329095,
+              "latest": 1.305761276894139
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 0.5611400215414807,
+              "p95": 0.6350459721613286,
+              "max": 0.638690294826835,
+              "latest": 0.6079819673034291
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 5.904378106692148,
+              "p95": 6.304451992353018,
+              "max": 6.338986471891278,
+              "latest": 5.543323926671326
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 0.2298771215584626,
+              "p95": 0.6863054072894957,
+              "max": 0.7031012285757038,
+              "latest": 0.6863054072894957
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 0.6689742181530547,
+              "p95": 1.9326662521335307,
+              "max": 1.9380010985683358,
+              "latest": 1.9326662521335307
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 14.27391556297002,
+              "p95": 25.44016241122849,
+              "max": 26.716668757252155,
+              "latest": 25.44016241122849
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 0.8988513397115173,
+            "p95": 2.6189716594230266,
+            "max": 2.6411023271440395,
+            "latest": 2.6189716594230266
+          }
+        },
+        "working_set": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 42842574.451612905,
+              "p95": 43200512,
+              "max": 43204608,
+              "latest": 42807296
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 180680637.93548387,
+              "p95": 184451072,
+              "max": 184500224,
+              "latest": 184254464
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 384305350.1935484,
+              "p95": 412307456,
+              "max": 412307456,
+              "latest": 399089664
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 65580131.09677419,
+              "p95": 107331584,
+              "max": 110489600,
+              "latest": 107331584
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 384170446.4516129,
+              "p95": 414830592,
+              "max": 414863360,
+              "latest": 414863360
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1227146405.1612904,
+              "p95": 1443459072,
+              "max": 1459990528,
+              "latest": 1443459072
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 449750577.5483871,
+            "p95": 522194944,
+            "max": 525320192,
+            "latest": 522194944
+          }
+        },
+        "rss": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 18285865.29032258,
+              "p95": 18448384,
+              "max": 18448384,
+              "latest": 18288640
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 4313088,
+              "p95": 4562944,
+              "max": 4661248,
+              "latest": 4485120
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 70255120.51612903,
+              "p95": 70545408,
+              "max": 70754304,
+              "latest": 70250496
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 30947922.580645163,
+              "p95": 58982400,
+              "max": 58986496,
+              "latest": 49283072
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 348050465.0322581,
+              "p95": 360169472,
+              "max": 360275968,
+              "latest": 349904896
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 27389952,
+              "p95": 37896192,
+              "max": 66973696,
+              "latest": 36491264
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 378998387.61290324,
+            "p95": 404762624,
+            "max": 405037056,
+            "latest": 399187968
+          }
+        },
+        "swap": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 174698496,
+              "p95": 174698496,
+              "max": 174698496,
+              "latest": 174698496
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 11598286.451612903,
+              "p95": 25276416,
+              "max": 39198720,
+              "latest": 9056256
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 7975044.129032258,
+              "p95": 7905280,
+              "max": 10067968,
+              "latest": 7905280
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 3605933.419354839,
+              "p95": 3784704,
+              "max": 3784704,
+              "latest": 1757184
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 12862761.290322581,
+              "p95": 14327808,
+              "max": 14327808,
+              "latest": 14057472
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 29668649.29032258,
+              "p95": 35950592,
+              "max": 36220928,
+              "latest": 22163456
+            }
+          ],
+          "core": {
+            "samples": 31,
+            "mean": 16468694.709677419,
+            "p95": 18112512,
+            "max": 18112512,
+            "latest": 15814656
+          }
+        },
+        "reads": {
+          "measured": false,
+          "components": []
+        },
+        "writes": {
+          "measured": false,
+          "components": []
+        },
+        "rx": {
+          "measured": false,
+          "components": []
+        },
+        "tx": {
+          "measured": false,
+          "components": []
+        },
+        "start": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1796603854,
+              "p95": 1796603854,
+              "max": 1796603854,
+              "latest": 1796603854
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 1796603853,
+              "p95": 1796603853,
+              "max": 1796603853,
+              "latest": 1796603853
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1796603859,
+              "p95": 1796603859,
+              "max": 1796603859,
+              "latest": 1796603859
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 1796646161,
+              "p95": 1796646161,
+              "max": 1796646161,
+              "latest": 1796646161
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 1796646129,
+              "p95": 1796646129,
+              "max": 1796646129,
+              "latest": 1796646129
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1796603858,
+              "p95": 1796603858,
+              "max": 1796603858,
+              "latest": 1796603858
+            }
+          ]
+        },
+        "last_seen": {
+          "measured": true,
+          "components": [
+            {
+              "name": "immich_machine_learning",
+              "samples": 31,
+              "mean": 1796649148,
+              "p95": 1796649988,
+              "max": 1796650048,
+              "latest": 1796650048
+            },
+            {
+              "name": "immich_redis",
+              "samples": 31,
+              "mean": 1796649148,
+              "p95": 1796649988,
+              "max": 1796650048,
+              "latest": 1796650048
+            },
+            {
+              "name": "immich_scene_coordinator",
+              "samples": 31,
+              "mean": 1796649148,
+              "p95": 1796649988,
+              "max": 1796650048,
+              "latest": 1796650048
+            },
+            {
+              "name": "immich_server",
+              "samples": 31,
+              "mean": 1796649148,
+              "p95": 1796649988,
+              "max": 1796650048,
+              "latest": 1796650048
+            },
+            {
+              "name": "immich_worker",
+              "samples": 31,
+              "mean": 1796649148,
+              "p95": 1796649988,
+              "max": 1796650048,
+              "latest": 1796650048
+            },
+            {
+              "name": "postgresql",
+              "samples": 31,
+              "mean": 1796649148,
+              "p95": 1796649988,
+              "max": 1796650048,
+              "latest": 1796650048
+            }
+          ]
+        },
+        "host_cpu": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 9.137036766758792,
+              "p95": 12.69655786716518,
+              "max": 14.097508909353987,
+              "latest": 9.560223546419333
+            }
+          ]
+        },
+        "host_iowait": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 0.6749340368450159,
+              "p95": 2.538283758512401,
+              "max": 2.910335217701886,
+              "latest": 0.21199887168999593
+            }
+          ]
+        },
+        "host_memory": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 11823544914.580645,
+              "p95": 12054712320,
+              "max": 12066152448,
+              "latest": 11834830848
+            }
+          ]
+        },
+        "host_swap": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 7592256809.290322,
+              "p95": 7717257216,
+              "max": 7845445632,
+              "latest": 7415005184
+            }
+          ]
+        },
+        "host_load": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 0.8141935483870966,
+              "p95": 1.43,
+              "max": 1.44,
+              "latest": 0.58
+            }
+          ]
+        },
+        "cadvisor_up": {
+          "measured": true,
+          "components": [
+            {
+              "name": "host",
+              "samples": 31,
+              "mean": 1,
+              "p95": 1,
+              "max": 1,
+              "latest": 1
+            }
+          ]
+        }
+      }
+    }
+  },
+  "images": [
+    {
+      "ref": "immich-server:remove-photo-edit-nav-20261202",
+      "id": "sha256:c3812a3c3f288313b684ca371234c89e2d4dc3335afd3a72227ea8115349ee90",
+      "bytes": 2845373990
+    },
+    {
+      "ref": "unimich-api:request-logs-20261207-r317b",
+      "id": "sha256:77767025a502df731906d4311a21b86f5fc3951a5c1063ba69dc76b064df1541",
+      "bytes": 954178638
+    },
+    {
+      "ref": "unimich-worker:production-baseline-20261207-r315",
+      "id": "sha256:4a621eccb9995c7518c4f37dd5a2904780d7686bf8b33896bf0b71dfaf6b3a0e",
+      "bytes": 2845381577
+    },
+    {
+      "ref": "unimich-api:lean-20261207-r318",
+      "id": "sha256:7e6c108557f1e4e987aff7c67061f9f3dec62b2c516e793d14a14ab7f97cad71",
+      "bytes": 798849342
+    },
+    {
+      "ref": "unimich-worker:lean-20261207-r318",
+      "id": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+      "bytes": 1870362156
+    }
+  ],
+  "current": {
+    "capturedAt": "2026-12-07T13:27:41.744Z",
+    "containers": [
+      {
+        "name": "immich_server",
+        "image": "unimich-api:lean-20261207-r318",
+        "imageId": "sha256:7e6c108557f1e4e987aff7c67061f9f3dec62b2c516e793d14a14ab7f97cad71",
+        "started": "2026-12-07T12:22:41.365675901Z",
+        "health": "healthy",
+        "restarts": 0
+      },
+      {
+        "name": "immich_worker",
+        "image": "unimich-worker:lean-20261207-r318",
+        "imageId": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "started": "2026-12-07T12:22:09.411446725Z",
+        "health": "healthy",
+        "restarts": 0
+      },
+      {
+        "name": "immich_machine_learning",
+        "image": "ghcr.io/immich-app/immich-machine-learning:v3.4.2",
+        "imageId": "sha256:e1abc3a59f856602b8e3dbe55158d66a5977646c67b721ae36d196e9f751506d",
+        "started": "2026-12-07T00:37:34.455692903Z",
+        "health": "healthy",
+        "restarts": 0
+      },
+      {
+        "name": "immich_redis",
+        "image": "docker.io/valkey/valkey:9@sha256:8e8d64b405ce18f41b8e5ee20aa4687a8ed0022d1298f2ce31cdcf3a76e09411",
+        "imageId": "sha256:d49bf19b0eff47e3b6d9a264fdb5eff4ac55de54d343e7fa7244a0f3f16b668d",
+        "started": "2026-12-07T00:37:33.234045788Z",
+        "health": "healthy",
+        "restarts": 0
+      },
+      {
+        "name": "immich_scene_coordinator",
+        "image": "immich-scene-stacks:scene-v1.3",
+        "imageId": "sha256:165bc1e25d29185dc53cb22e19a406a4fe1b92734e707f948ee5dc052bd6c8ef",
+        "started": "2026-12-07T00:37:39.153061498Z",
+        "health": "healthy",
+        "restarts": 0
+      },
+      {
+        "name": "postgresql",
+        "image": "homelab-postgres:17.11-vchord0.4.3-vector0.8.1-20261110",
+        "imageId": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "started": "2026-12-07T00:37:38.777381904Z",
+        "health": "healthy",
+        "restarts": 0
+      }
+    ],
+    "processes": [
+      {
+        "container": "immich_server",
+        "pid": 11170,
+        "comm": "immich-api",
+        "status": [
+          "VmRSS:\t   75168 kB",
+          "RssAnon:\t   47376 kB",
+          "RssFile:\t   27792 kB",
+          "VmSwap:\t    1276 kB",
+          "Threads:\t16"
+        ]
+      },
+      {
+        "container": "immich_worker",
+        "pid": 7390,
+        "comm": "MainThread",
+        "status": [
+          "VmRSS:\t  388048 kB",
+          "RssAnon:\t  341384 kB",
+          "RssFile:\t   46664 kB",
+          "VmSwap:\t   13496 kB",
+          "Threads:\t13"
+        ]
+      }
+    ],
+    "meminfo": [
+      "MemTotal:       24209548 kB",
+      "MemAvailable:   11419144 kB",
+      "SwapTotal:      16625580 kB",
+      "SwapFree:        9387180 kB"
+    ],
+    "stats": [
+      {
+        "name": "immich_server",
+        "cpu": "0.54%",
+        "memory": "102.4MiB / 10GiB",
+        "net": "14.4MB / 25.1MB",
+        "io": "0B / 0B",
+        "pids": "0"
+      },
+      {
+        "name": "immich_worker",
+        "cpu": "1.62%",
+        "memory": "395.6MiB / 10GiB",
+        "net": "12.8MB / 22.4MB",
+        "io": "0B / 0B",
+        "pids": "0"
+      },
+      {
+        "name": "immich_machine_learning",
+        "cpu": "0.28%",
+        "memory": "40.82MiB / 4GiB",
+        "net": "1.64MB / 1.48MB",
+        "io": "0B / 0B",
+        "pids": "0"
+      },
+      {
+        "name": "immich_redis",
+        "cpu": "0.52%",
+        "memory": "175.7MiB / 512MiB",
+        "net": "253MB / 110MB",
+        "io": "0B / 0B",
+        "pids": "0"
+      },
+      {
+        "name": "immich_scene_coordinator",
+        "cpu": "5.75%",
+        "memory": "380.6MiB / 3GiB",
+        "net": "902MB / 8.04MB",
+        "io": "0B / 0B",
+        "pids": "0"
+      },
+      {
+        "name": "postgresql",
+        "cpu": "2.87%",
+        "memory": "1.344GiB / 3GiB",
+        "net": "436MB / 1.17GB",
+        "io": "0B / 0B",
+        "pids": "0"
+      }
+    ]
+  }
+}

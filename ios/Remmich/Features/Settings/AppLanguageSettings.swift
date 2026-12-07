@@ -48,7 +48,7 @@ struct AppLanguageSettingsView: View {
                 .pickerStyle(.inline)
                 .accessibilityIdentifier("app-language-picker")
             } footer: {
-                Text("Only Remmich uses this choice. Your device language, photos, and backup settings stay unchanged.")
+                Text("Only Unimich uses this choice. Your device language, photos, and backup settings stay unchanged.")
             }
         }
         .navigationTitle("App Language")

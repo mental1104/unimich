@@ -1,0 +1,194 @@
+{
+  "source": "Original worker jose jwtVerify; synthetic public test key",
+  "secret": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "cases": [
+    {
+      "label": "minimal",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAifQ.0LgkVz2dUcsy55XzuXpaODIoGjGsMMFj79c7NqMn39g",
+      "valid": true,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "HS384",
+      "token": "eyJhbGciOiJIUzM4NCJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJjdXN0b20iOnsieWVhciI6MTk3MH19.D5fh8RBklpsmzSDyOgh21Z1tjCjNGRSf4KanuYmHeDGSxVCbwx_GMixT8GfKsA9I",
+      "valid": true,
+      "payload": {
+        "username": "1970",
+        "custom": {
+          "year": 1970
+        }
+      }
+    },
+    {
+      "label": "HS512",
+      "token": "eyJhbGciOiJIUzUxMiJ9.eyJ1c2VybmFtZSI6IjE5NzAifQ.6UucnpyafPl3r4JFKqzff5nhDO2cEszdnaXir4-Ppb4hbiW22tcyY1xY_dHk-2SxUQSID9OXvJfydan0AASU_g",
+      "valid": true,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "expired",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJleHAiOjF9.U-fFizxJfCoXDOwWlUa3AkM7qBpDYKjimNX7oDERLAs",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "exp": 1
+      }
+    },
+    {
+      "label": "future-exp",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJleHAiOjQxMDI0NDQ4MDB9.PGMyVBNuAs6oxDeH_ba6H4iiECdv4KAxwj2sHaXibxg",
+      "valid": true,
+      "payload": {
+        "username": "1970",
+        "exp": 4102444800
+      }
+    },
+    {
+      "label": "future-nbf",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJuYmYiOjQxMDI0NDQ4MDB9.f4AOVMX8k3b0PMZ5SIE8jUzlN-J7N3aE3pl6pH-Zf5s",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "nbf": 4102444800
+      }
+    },
+    {
+      "label": "future-iat",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJpYXQiOjQxMDI0NDQ4MDB9.f_saxPyqxqTCEDrGbrg4g102244qP1v5EpcwMqrsCyE",
+      "valid": true,
+      "payload": {
+        "username": "1970",
+        "iat": 4102444800
+      }
+    },
+    {
+      "label": "string-iat",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJpYXQiOiJiYWQifQ.kaRztXc9aIKi0jiffQXBc-sjtzqCwq8DSUbhLWlrdnY",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "iat": "bad"
+      }
+    },
+    {
+      "label": "null-iat",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJpYXQiOm51bGx9.j1jfM-F33CTxB8ATte9qWlQvNa2ke1sxKMAlv9uuP5o",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "iat": null
+      }
+    },
+    {
+      "label": "null-exp",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJleHAiOm51bGx9.Cdh0p7aGW24Oil-as5aaiUyo6TXcYUOADZydLD2MMxI",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "exp": null
+      }
+    },
+    {
+      "label": "string-exp",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJleHAiOiJiYWQifQ.dKssKz3jDeC6iaNR9mQ9xe79nbBHLMQ45PuSDXfKb3s",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "exp": "bad"
+      }
+    },
+    {
+      "label": "null-nbf",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAiLCJuYmYiOm51bGx9.HWJJF30zg_XTYcn6i-U_kheDQBaRLWWsZdFUSyESbOc",
+      "valid": false,
+      "payload": {
+        "username": "1970",
+        "nbf": null
+      }
+    },
+    {
+      "label": "missing-username",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJjdXN0b20iOiJwcmVzZXJ2ZWQifQ.-pn8j7ZYatdZSL743XSgld3r-uZxxVGBSKpZuDLMgXg",
+      "valid": true,
+      "payload": {
+        "custom": "preserved"
+      }
+    },
+    {
+      "label": "numeric-username",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6MTk3MH0.yMpUIXRqkYPdP5rnjMKw3Bxdu1ovfBM7KVPOGNPT_uA",
+      "valid": true,
+      "payload": {
+        "username": 1970
+      }
+    },
+    {
+      "label": "empty-crit",
+      "token": "eyJhbGciOiJIUzI1NiIsImNyaXQiOltdfQ.eyJ1c2VybmFtZSI6IjE5NzAifQ.WePeiclmHZ9GAnWcq6DRsEoepCJUBjttmO2xPsry0p0",
+      "valid": false,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "unknown-crit",
+      "token": "eyJhbGciOiJIUzI1NiIsImNyaXQiOlsidW5rbm93biJdfQ.eyJ1c2VybmFtZSI6IjE5NzAifQ.hB-toPo2CNui4Q7ANuQKxZlVEn2ffWbvq_QIcBmSbsQ",
+      "valid": false,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "null-crit",
+      "token": "eyJhbGciOiJIUzI1NiIsImNyaXQiOm51bGx9.eyJ1c2VybmFtZSI6IjE5NzAifQ.-8ZzyGQouwy0TaSDHMg-KPYm2xjcRN9yaLq2iShOdAE",
+      "valid": false,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "known-b64-crit",
+      "token": "eyJhbGciOiJIUzI1NiIsImNyaXQiOlsiYjY0Il0sImI2NCI6dHJ1ZX0.eyJ1c2VybmFtZSI6IjE5NzAifQ.0hzNEbmJWutpFazpNZs4AsNaWFP5p2pCw20gPnQhDpI",
+      "valid": true,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "crit-b64-missing",
+      "token": "eyJhbGciOiJIUzI1NiIsImNyaXQiOlsiYjY0Il19.eyJ1c2VybmFtZSI6IjE5NzAifQ.N8bOsCVMIbXlGxQxapr7VkdjInts0M9pNIOYYmg6VZ8",
+      "valid": false,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "noncritical-b64",
+      "token": "eyJhbGciOiJIUzI1NiIsImI2NCI6dHJ1ZX0.eyJ1c2VybmFtZSI6IjE5NzAifQ.pMaC-TCtsm0ma9n2ptLLTW912ImgPNqPC7WioA5bwUk",
+      "valid": true,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "null-b64",
+      "token": "eyJhbGciOiJIUzI1NiIsImI2NCI6bnVsbH0.eyJ1c2VybmFtZSI6IjE5NzAifQ.z_QaQ8Mx09AZtaU6D0iwKKAObJsEr7y21tg1wIQlc_c",
+      "valid": true,
+      "payload": {
+        "username": "1970"
+      }
+    },
+    {
+      "label": "wrong-signature",
+      "token": "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6IjE5NzAifQ.a_slM4uUDeEjSg0zzkyGMnrta8PKvUCxFnMWKVNzre4",
+      "valid": false,
+      "payload": {
+        "username": "1970"
+      }
+    }
+  ]
+}

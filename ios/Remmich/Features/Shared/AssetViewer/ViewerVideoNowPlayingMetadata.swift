@@ -9,7 +9,7 @@ nonisolated enum ViewerVideoNowPlayingMetadata {
             .first { !$0.isEmpty }
         let filename = filename?.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = caption ?? (filename?.isEmpty == false ? filename : nil) ?? "Video"
-        return "Remmich · \(name.prefix(200))"
+        return "Unimich · \(name.prefix(200))"
     }
 
     @MainActor static func items(title: String, artwork: Data?) -> [AVMetadataItem] {

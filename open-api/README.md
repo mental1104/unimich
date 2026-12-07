@@ -1,10 +1,12 @@
 # 后端 OpenAPI 文档
 
-权威完整文档为 [immich-full-openapi-specs.json](immich-full-openapi-specs.json)，可导入支持 OpenAPI 3.0 的接口工具。它由当前整合源码及实际注册控制器生成，包含默认 Swagger 隐藏的 Fork 端点。
+核心控制器的完整文档为 [immich-full-openapi-specs.json](immich-full-openapi-specs.json)，可导入支持 OpenAPI 3.0 的接口工具。它由当前整合源码及核心控制器注册表生成，包含默认 Swagger 隐藏的 Fork 端点。
 
 生成文件的服务器地址使用相对 `/api`，导入工具时为它设置目标 Immich 实例的域名。
 
-当前收录 59 个控制器、244 个路径、356 个操作和 475 个 schema。生成后与所有已注册路由逐项核对，操作 ID 唯一，所有 schema 引用在本文件内可解析；结果见 [coverage.json](coverage.json)。HLS 主列表、SSE、HTML 快照及二进制文件使用对应媒体类型。
+当前收录 59 个核心控制器、244 个路径、356 个操作和 475 个 schema。生成后与这些控制器的已注册路由逐项核对，操作 ID 唯一，所有 schema 引用在本文件内可解析；结果见 [coverage.json](coverage.json)。HLS 主列表、SSE、HTML 快照及二进制文件使用对应媒体类型。
+
+API 模块还通过锁定的 FUTO 备份依赖引入 11 个控制器、53 个操作，尚未收录到本文件；维护进程另有 11 个同路径的合同变体。不能把这份文档的覆盖率理解为整个 API 容器的验收覆盖率。完整盘点和重构验收范围见 [Go API 兼容性矩阵](../server/docs/go-api-compatibility/README.md)。
 
 [immich-openapi-specs.json](immich-openapi-specs.json) 保留默认兼容范围，用于现有官方 SDK 生成；完整文档使用控制器限定的操作 ID，避免 Fork 方法同名冲突。默认线上 Swagger 可见范围不因完整离线生成而改变。
 

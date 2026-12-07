@@ -97,7 +97,7 @@ struct PhotoBackupView: View {
                     }
                 } footer: {
                     if backup.usesNativeLibrarySource {
-                        Text("Scanning reads Photos metadata only. Enable backup to keep new items backed up to Immich while Remmich is in the foreground; saved progress and receipts are retained.")
+                        Text("Scanning reads Photos metadata only. Enable backup to keep new items backed up to Unimich while Unimich is in the foreground; saved progress and receipts are retained.")
                     } else {
                         Text("Scan the entire authorized Photos library without uploading originals. Original backup starts only after your confirmation; saved progress and receipts are retained.")
                     }
@@ -189,7 +189,7 @@ struct PhotoBackupView: View {
             if resumesUnattempted {
                 Text("Recheck Photos access and the saved library scan before continuing up to \(backup.unattemptedSummary.eligibleJobIDs.count) unattempted items. The saved iCloud option is used. Failed, uncertain, cancelled, and completed items are retained.")
             } else if backup.usesNativeLibrarySource, retryID == nil {
-                Text("Enable one-way backup from Photos and iCloud to Immich while Remmich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup.")
+                Text("Enable one-way backup from Photos and iCloud to Unimich while Unimich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup.")
             } else {
                 Text("Use the latest library scan and saved iCloud option. Existing receipts are rechecked; uncertain results are not retried automatically.")
             }
@@ -446,7 +446,7 @@ struct PhotoBackupView: View {
                             .accessibilityIdentifier("backup-disable-native-foreground")
                             .disabled(loadingQueue || backup.configuringAutomatic)
                         }
-                        Text("When enabled, new Photos and iCloud items are backed up one way to Immich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry.")
+                        Text("When enabled, new Photos and iCloud items are backed up one way to Unimich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }

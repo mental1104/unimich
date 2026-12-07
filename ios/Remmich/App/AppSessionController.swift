@@ -380,11 +380,11 @@ final class AppSessionController {
             let server = try await service.connect(to: address)
             guard preparationIsCurrent(generation) else { return }
             guard server.isInitialized, server.isOnboarded else {
-                state = .failed(message: "This Immich server has not completed setup yet.", server: nil)
+                state = .failed(message: "This Unimich server has not completed setup yet.", server: nil)
                 return
             }
             guard !server.maintenanceMode else {
-                state = .failed(message: "This Immich server is currently in maintenance mode.", server: nil)
+                state = .failed(message: "This Unimich server is currently in maintenance mode.", server: nil)
                 return
             }
             if let message = ServerCompatibility.rejectionMessage(for: server.version) {

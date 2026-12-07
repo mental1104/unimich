@@ -47,7 +47,7 @@ struct RemmichLogoView: View {
                 }
             }
         }
-        .accessibilityLabel("Remmich \(icon.rawValue) logo")
+        .accessibilityLabel("Unimich \(icon.rawValue) logo")
         .onChange(of: icon) { _, _ in updateClock(isRunning: shouldAnimate) }
         .onChange(of: shouldAnimate) { _, active in
             updateClock(isRunning: active)

@@ -1,0 +1,15 @@
+/** 对照手动创建入口的完整选定正文与原 BullMQ 队列/线名/负载；不把夹具控制当作队列 API 验收。 */
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const [reference,candidate]=process.argv.slice(2);assert(reference?.startsWith('/')&&candidate?.startsWith('/'));assert.notEqual(resolve(reference),resolve(candidate));
+/** load 读取 path 的已完成专项；断言失败或仅 HTTP 状态成功的记录不能参与对照。 */
+function load(path){const summary=JSON.parse(readFileSync(resolve(path,'summary.json')));assert.equal(summary.kind,'partial_manual_job_http_evidence');assert.equal(summary.assertionsPassed,true);return {summary,http:JSON.parse(readFileSync(resolve(path,'http.json'))),wire:JSON.parse(readFileSync(resolve(path,'manual-wire-evidence.json'))),queues:JSON.parse(readFileSync(resolve(path,'queue-fixture-before.json')))};}
+/** normalize 只归一化 value 中的随机资源 UUID，保留错误正文、队列名称及具体负载类型。 */
+function normalize(value){if(Array.isArray(value))return value.map(normalize);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,normalize(item)]));return typeof value==='string'?value.replace(/[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}/gi,'<uuid>'):value;}
+/** wireShape 校验 row 的实际 ID/时间戳，并保留手动名称、真实队列、任务线名及 JSON 数据供跨实现比较。 */
+function wireShape(row){assert.match(row.id,/^\d+$/);assert(Number.isInteger(row.timestamp)&&row.timestamp>0);return {manual:row.manual,queue:row.queue,wire:row.wire,data:row.data};}
+const a=load(reference),b=load(candidate),comparisons=[];assert.equal(a.http.length,b.http.length);
+for(let i=0;i<a.http.length;i++){const x=a.http[i],y=b.http[i];assert.equal(x.label,y.label);assert.equal(x.method,y.method);assert.equal(normalize(x.path),normalize(y.path));assert.equal(x.status,y.status);if(x.path!=='/api/jobs'||x.label.startsWith('invalid-'))continue;assert.deepEqual(normalize(x.response),normalize(y.response));comparisons.push({label:x.label,result:'passed'});}
+assert.equal(a.wire.length,15);assert.equal(b.wire.length,15);assert.deepEqual(a.wire.map(wireShape),b.wire.map(wireShape));assert.deepEqual(a.queues.map(x=>({name:x.name,paused:x.paused,version:x.version})),b.queues.map(x=>({name:x.name,paused:x.paused,version:x.version})));assert(b.queues.every(x=>x.version==='bullmq:6.4.0'));
+const result={kind:'partial_manual_job_response_comparison',referenceRunID:a.summary.runID,candidateRunID:b.summary.runID,referenceImage:a.summary.apiImage,candidateImage:b.summary.apiImage,compared:comparisons.length,wireMappingsCompared:15,queueVersionsCompared:b.queues.length,failed:0,normalization:['Random resource UUIDs; job IDs/timestamps validated per run and omitted from wire mapping equality. Names, queues and complete JSON data remain exact.'],scope:'Manual POST /jobs mapping and selected responses only. Actual TagCleanup executed independently; other manual task execution, queue APIs, scheduler, DTO details, fault/concurrency and clients remain open.',comparisons};writeFileSync(resolve(candidate,'manual-job-response-comparison.json'),JSON.stringify(result,null,2));console.log(JSON.stringify({compared:result.compared,wireMappingsCompared:15,failed:0}));

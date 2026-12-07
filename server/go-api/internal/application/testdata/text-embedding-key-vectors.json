@@ -1,0 +1,75 @@
+{
+  "runtime": "v24.22.1",
+  "vectors": [
+    {
+      "revision": "clip-text-v1",
+      "modelName": "1970",
+      "language": null,
+      "query": "snow",
+      "key": "e3fff9f7414fdfafd9f3b3b980de81e4cc55d960d3dc267b90a3af44dd6458f2"
+    },
+    {
+      "revision": "clip-text-v1",
+      "modelName": "1970",
+      "language": "",
+      "query": "snow",
+      "key": "0d1019d3f66eb52edbe5c34f5d23a4073a5ebf72bea08d3cda18f47e79e10fb8"
+    },
+    {
+      "revision": "clip-text-v1",
+      "modelName": "1970",
+      "language": "en",
+      "query": "snow",
+      "key": "e367fff5a923582234bb7a93b7a635aefc9116aaf45f345078dc8dfcf71f62c6"
+    },
+    {
+      "revision": "clip-text-v1",
+      "modelName": "1970",
+      "language": "zh",
+      "query": "雪",
+      "key": "708f234c1fbfd115ed59ae075f4cc25ea346702e710707b133f080d1acc95606"
+    },
+    {
+      "revision": "r2",
+      "modelName": "1970",
+      "language": null,
+      "query": "snow",
+      "key": "bdc8783f51dc6981ab5d60fde902d8c0a66c1f12462d7cbac92f1632b838be2a"
+    },
+    {
+      "revision": "r1",
+      "modelName": "ab",
+      "language": null,
+      "query": "c",
+      "key": "c307482023de7bf8ef43f65f60a8b2ad838039ac9be82845ce240b1a49b76f09"
+    },
+    {
+      "revision": "r1",
+      "modelName": "a",
+      "language": null,
+      "query": "bc",
+      "key": "a91ba94c957107183eca5d78a9fd02a9912690b8974b2f4d3d2b5d2a262ef4f0"
+    },
+    {
+      "revision": "r1",
+      "modelName": "1970",
+      "language": null,
+      "query": "<>& literal\\u2028 ",
+      "key": "c809a16cb8012b53e7996b0d0cdd85dc53abaf7f3f41837d8f943207a2a29524"
+    },
+    {
+      "revision": "r1",
+      "modelName": "1970",
+      "language": null,
+      "query": "ＳＮＯＷ",
+      "key": "9b555295534cbd07057add4c4bb953d624427c9d863f90426ae81698c0d0f392"
+    },
+    {
+      "revision": "r1",
+      "modelName": "1970",
+      "language": null,
+      "query": "snow",
+      "key": "10e38bc99b00b2ec5e088315e7c1bbf5d167b8d1fa672c82b72cd7f3e2b33275"
+    }
+  ]
+}

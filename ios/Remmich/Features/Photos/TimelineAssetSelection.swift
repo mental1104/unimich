@@ -91,7 +91,7 @@ struct TimelineSelectionActions: View {
             .popover(isPresented: $showingSourceLegend) {
                 VStack(alignment: .leading, spacing: 16) {
                     Label { Text("Photos / iCloud") } icon: { Image(systemName: "photo.fill").foregroundStyle(.green) }
-                    Label("Immich (unlinked)", systemImage: "cloud")
+                    Label("Unimich (unlinked)", systemImage: "cloud")
                     Label("Checking source", systemImage: "ellipsis")
                 }
                 .font(.subheadline)

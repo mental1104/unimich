@@ -59,7 +59,7 @@
 "%@ app icon" = "%@ app icon";
 "%@ failed" = "%@ failed";
 "%@ for %@ everywhere. The name, hierarchy, other tag colors and photo relationships are kept." = "%@ for %@ everywhere. The name, hierarchy, other tag colors and photo relationships are kept.";
-"%@ from your Immich library will appear here." = "%@ from your Immich library will appear here.";
+"%@ from your Unimich library will appear here." = "%@ from your Unimich library will appear here.";
 "%@ of %@" = "%@ of %@";
 "%@ of %@ GPS assets completed" = "%@ of %@ GPS assets completed";
 "%@ of %lld" = "%@ of %lld";
@@ -290,7 +290,7 @@
 "Confirm directory change" = "Confirm directory change";
 "Confirm person change" = "Confirm person change";
 "Confirm stack change" = "Confirm stack change";
-"Connect to Immich" = "Connect to Immich";
+"Connect to Unimich" = "Connect to Unimich";
 "Connect to the current account and reload albums." = "Connect to the current account and reload albums.";
 "Connect to the current account before managing album photos." = "Connect to the current account before managing album photos.";
 "Connect to the current account before managing metadata." = "Connect to the current account before managing metadata.";
@@ -415,7 +415,7 @@
 "Focal" = "Focal";
 "Focal length (mm)" = "Focal length (mm)";
 "Folders" = "Folders";
-"Folders containing photos and videos in Immich appear here." = "Folders containing photos and videos in Immich appear here.";
+"Folders containing photos and videos in Unimich appear here." = "Folders containing photos and videos in Unimich appear here.";
 "Follow System" = "Follow System";
 "Forward 10 Seconds" = "Forward 10 Seconds";
 "Full" = "Full";
@@ -435,12 +435,12 @@
 "I checked Photos — allow retry" = "I checked Photos — allow retry";
 "I checked Photos…" = "I checked Photos…";
 "Image details loading" = "Image details loading";
-"Immich Is Unavailable" = "Immich Is Unavailable";
-"Immich Server" = "Immich Server";
-"Immich Server · %@" = "Immich Server · %@";
-"Immich account" = "Immich account";
-"Immich library · Read only" = "Immich library · Read only";
-"Immich元数据暂不可用，继续仅用本机校验和匹配。" = "Immich metadata is temporarily unavailable. Continuing with local checksums only.";
+"Unimich Is Unavailable" = "Unimich Is Unavailable";
+"Unimich Server" = "Unimich Server";
+"Unimich Server · %@" = "Unimich Server · %@";
+"Unimich account" = "Unimich account";
+"Unimich library · Read only" = "Unimich library · Read only";
+"Unimich元数据暂不可用，继续仅用本机校验和匹配。" = "Unimich metadata is temporarily unavailable. Continuing with local checksums only.";
 "In an album" = "In an album";
 "In trash" = "In trash";
 "Incomplete" = "Incomplete";
@@ -482,7 +482,7 @@
 "Library Section" = "Library Section";
 "Library Sync & Index" = "Library Sync & Index";
 "Library indexing progress" = "Library indexing progress";
-"Links you create in Immich appear here." = "Links you create in Immich appear here.";
+"Links you create in Unimich appear here." = "Links you create in Unimich appear here.";
 "List View" = "List View";
 "Live Photo" = "Live Photo";
 "Live Photo motion" = "Live Photo motion";
@@ -653,7 +653,7 @@
 "On Device" = "On Device";
 "On Device Unavailable" = "On Device Unavailable";
 "One tag name" = "One tag name";
-"Only Remmich uses this choice. Your device language, photos, and backup settings stay unchanged." = "Only Remmich uses this choice. Your device language, photos, and backup settings stay unchanged.";
+"Only Unimich uses this choice. Your device language, photos, and backup settings stay unchanged." = "Only Unimich uses this choice. Your device language, photos, and backup settings stay unchanged.";
 "Only an album owner or editor can change its group. Reload the album roles." = "Only an album owner or editor can change its group. Reload the album roles.";
 "Only items owned by this account can use this action." = "Only items owned by this account can use this action.";
 "Only the asset owner can manage tags here." = "Only the asset owner can manage tags here.";
@@ -662,7 +662,7 @@
 "Only the owner can manage tags here." = "Only the owner can manage tags here.";
 "Only visible, non-trashed members are listed. Stack-wide changes also affect any members omitted by the server." = "Only visible, non-trashed members are listed. Stack-wide changes also affect any members omitted by the server.";
 "Only your record is renamed. An empty name becomes Unnamed." = "Only your record is renamed. An empty name becomes Unnamed.";
-"Open Remmich to save to Photos" = "Open Remmich to save to Photos";
+"Open Unimich to save to Photos" = "Open Unimich to save to Photos";
 "Open Steam scene group" = "Open Steam scene group";
 "Open newest %@ week" = "Open newest %@ week";
 "Open photo" = "Open photo";
@@ -738,7 +738,7 @@
 "Photos Settings" = "Photos Settings";
 "Photos and videos" = "Photos and videos";
 "Photos could not be loaded. Retry this page or close and Reload stacks." = "Photos could not be loaded. Retry this page or close and Reload stacks.";
-"Photos from your Immich library will appear here." = "Photos from your Immich library will appear here.";
+"Photos from your Unimich library will appear here." = "Photos from your Unimich library will appear here.";
 "Photos → %@" = "Photos → %@";
 "Place Cache" = "Place Cache";
 "Place cache storage" = "Place cache storage";
@@ -746,7 +746,7 @@
 "Place data © OpenStreetMap contributors" = "Place data © OpenStreetMap contributors";
 "Place data © OpenStreetMap · Photon" = "Place data © OpenStreetMap · Photon";
 "Place names are fetched when you view assets with the default Photon service." = "Place names are fetched when you view assets with the default Photon service.";
-"Place names are provided by Photon. Map tiles use your Immich server’s configured source." = "Place names are provided by Photon. Map tiles use your Immich server’s configured source.";
+"Place names are provided by Photon. Map tiles use your Unimich server’s configured source." = "Place names are provided by Photon. Map tiles use your Unimich server’s configured source.";
 "Place tags failed" = "Place tags failed";
 "Place tags pending" = "Place tags pending";
 "Place-name Language" = "Place-name Language";
@@ -843,12 +843,12 @@
 "Reload the directory before making another change." = "Reload the directory before making another change.";
 "Remaining" = "Remaining";
 "Remaining time is estimated from processed asset memberships across all albums. Thumbnails use the shared cache." = "Remaining time is estimated from processed asset memberships across all albums. Thumbnails use the shared cache.";
-"Remmich %@ logo" = "Remmich %@ logo";
-"Remmich currently supports password sign-in. You can connect to a different server using Back." = "Remmich currently supports password sign-in. You can connect to a different server using Back.";
-"Remmich is validating the configured routes." = "Remmich is validating the configured routes.";
-"Remmich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Immich server." = "Remmich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Immich server.";
-"Remmich logo" = "Remmich logo";
-"Remmich never changes anything in your Immich library." = "Remmich never changes anything in your Immich library.";
+"Unimich %@ logo" = "Unimich %@ logo";
+"Unimich currently supports password sign-in. You can connect to a different server using Back." = "Unimich currently supports password sign-in. You can connect to a different server using Back.";
+"Unimich is validating the configured routes." = "Unimich is validating the configured routes.";
+"Unimich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Unimich server." = "Unimich keeps the current cache available while downloading and verifying fresh thumbnails, then replaces it only after the rebuild succeeds. It does not change the Unimich server.";
+"Unimich logo" = "Unimich logo";
+"Unimich never changes anything in your Unimich library." = "Unimich never changes anything in your Unimich library.";
 "Remove" = "Remove";
 "Remove %@ only from this asset. The tag tree and other asset links remain." = "Remove %@ only from this asset. The tag tree and other asset links remain.";
 "Remove History?" = "Remove History?";
@@ -1078,8 +1078,8 @@
 "Testing…" = "Testing…";
 "Text" = "Text";
 "That category name already exists. Reload the directory and choose another name." = "That category name already exists. Reload the directory and choose another name.";
-"The Immich timeline could not be loaded." = "The Immich timeline could not be loaded.";
-"The Immich timeline response could not be understood." = "The Immich timeline response could not be understood.";
+"The Unimich timeline could not be loaded." = "The Unimich timeline could not be loaded.";
+"The Unimich timeline response could not be understood." = "The Unimich timeline response could not be understood.";
 "The Remmich album is not available with your current Photos selection." = "The Remmich album is not available with your current Photos selection.";
 "The account or endpoint is unavailable." = "The account or endpoint is unavailable.";
 "The active endpoint is being refreshed." = "The active endpoint is being refreshed.";
@@ -1109,7 +1109,7 @@
 "The instance did not return a valid Photon response." = "The instance did not return a valid Photon response.";
 "The member change was not confirmed. Reload before making another change." = "The member change was not confirmed. Reload before making another change.";
 "The memory’s assets aren’t available." = "The memory’s assets aren’t available.";
-"The newest Immich timeline section could not be loaded." = "The newest Immich timeline section could not be loaded.";
+"The newest Unimich timeline section could not be loaded." = "The newest Unimich timeline section could not be loaded.";
 "The operation could not be completed. Reload before another operation." = "The operation could not be completed. Reload before another operation.";
 "The operation could not be confirmed. It may have changed server records. Reload before another change." = "The operation could not be confirmed. It may have changed server records. Reload before another change.";
 "The paired Live Photo motion is not playable." = "The paired Live Photo motion is not playable.";
@@ -1162,8 +1162,8 @@
 "The timeline request was replaced by a newer connection." = "The timeline request was replaced by a newer connection.";
 "The unedited preview could not be loaded. Check connection and retry." = "The unedited preview could not be loaded. Check connection and retry.";
 "The video stream was interrupted." = "The video stream was interrupted.";
-"This Immich server has not completed setup yet." = "This Immich server has not completed setup yet.";
-"This Immich server is currently in maintenance mode." = "This Immich server is currently in maintenance mode.";
+"This Unimich server has not completed setup yet." = "This Unimich server has not completed setup yet.";
+"This Unimich server is currently in maintenance mode." = "This Unimich server is currently in maintenance mode.";
 "This account does not have permission for this directory operation." = "This account does not have permission for this directory operation.";
 "This account does not have permission for this item." = "This account does not have permission for this item.";
 "This account does not have permission to change this album." = "This account does not have permission to change this album.";
@@ -1175,7 +1175,7 @@
 "This action does not apply to the current selection." = "This action does not apply to the current selection.";
 "This asset is not present in the current main timeline. Refresh metadata before retrying; stacked or hidden members are not inserted." = "This asset is not present in the current main timeline. Refresh metadata before retrying; stacked or hidden members are not inserted.";
 "This changes the tag color everywhere. Names, hierarchy and photo relationships are kept." = "This changes the tag color everywhere. Names, hierarchy and photo relationships are kept.";
-"This clears the saved index, thumbnails, and metadata for %@. Your saved sign-in and Immich server library are kept." = "This clears the saved index, thumbnails, and metadata for %@. Your saved sign-in and Immich server library are kept.";
+"This clears the saved index, thumbnails, and metadata for %@. Your saved sign-in and Unimich server library are kept." = "This clears the saved index, thumbnails, and metadata for %@. Your saved sign-in and Unimich server library are kept.";
 "This directory selection is no longer available. Reload the directory." = "This directory selection is no longer available. Reload the directory.";
 "This item is no longer available." = "This item is no longer available.";
 "This media type cannot use the still-image editor." = "This media type cannot use the still-image editor.";
@@ -1188,7 +1188,7 @@
 "This public link action is unavailable. Reload and check the selected options." = "This public link action is unavailable. Reload and check the selected options.";
 "This rebuilds album lists and local asset metadata. Offline cached files remain separate." = "This rebuilds album lists and local asset metadata. Offline cached files remain separate.";
 "This rebuilds local metadata. Offline cached files remain separate." = "This rebuilds local metadata. Offline cached files remain separate.";
-"This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Immich server or the timeline index." = "This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Immich server or the timeline index.";
+"This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Unimich server or the timeline index." = "This removes cached timeline thumbnails and metadata, and turns off automatic caching. It does not change the Unimich server or the timeline index.";
 "This resource combination cannot be confirmed as a complete backup." = "This resource combination cannot be confirmed as a complete backup.";
 "This saved search contains filters this app cannot apply yet. Its conditions have been preserved." = "This saved search contains filters this app cannot apply yet. Its conditions have been preserved.";
 "This server does not provide album categories. Standard album management remains available." = "This server does not provide album categories. Standard album management remains available.";
@@ -1241,10 +1241,10 @@
 "Use Local Names" = "Use Local Names";
 "Use Natural Aspect Layout" = "Use Natural Aspect Layout";
 "Use Square Layout" = "Use Square Layout";
-"Use addresses for the same Immich account. Primary is checked first, then fallbacks. Response times refresh while this page is open." = "Use addresses for the same Immich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.";
+"Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open." = "Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.";
 "Use an existing group" = "Use an existing group";
 "Use as album cover" = "Use as album cover";
-"Use decimal degrees with a period. Coordinates go only to your Immich server. Clearing coordinates is not supported by this server." = "Use decimal degrees with a period. Coordinates go only to your Immich server. Clearing coordinates is not supported by this server.";
+"Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server." = "Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server.";
 "Use selected item as album cover" = "Use selected item as album cover";
 "Use text search" = "Use text search";
 "Use the selected member as this stack's representative? Photos are kept." = "Use the selected member as this stack's representative? Photos are kept.";
@@ -1254,12 +1254,12 @@
 "Video playback was interrupted by the system." = "Video playback was interrupted by the system.";
 "Video player" = "Video player";
 "Videos" = "Videos";
-"Videos from your Immich library will appear here." = "Videos from your Immich library will appear here.";
+"Videos from your Unimich library will appear here." = "Videos from your Unimich library will appear here.";
 "View" = "View";
 "Viewer layout" = "Viewer layout";
 "Waiting" = "Waiting";
 "Waiting for Low Power Mode to turn off" = "Waiting for Low Power Mode to turn off";
-"Waiting for a reachable Immich endpoint." = "Waiting for a reachable Immich endpoint.";
+"Waiting for a reachable Unimich endpoint." = "Waiting for a reachable Unimich endpoint.";
 "Waiting for asset metadata" = "Waiting for asset metadata";
 "Waiting for connection" = "Waiting for connection";
 "Waiting for device temperature to return to a safe level" = "Waiting for device temperature to return to a safe level";
@@ -1275,10 +1275,10 @@
 "X %@，Y %@，宽 %@，高 %@ 像素" = "X %@, Y %@, Width %@, Height %@ Pixels";
 "Years" = "Years";
 "Yesterday, %@" = "Yesterday, %@";
-"Your Immich server data stays unchanged." = "Your Immich server data stays unchanged.";
+"Your Unimich server data stays unchanged." = "Your Unimich server data stays unchanged.";
 "Your photos stay in Apple Photos." = "Your photos stay in Apple Photos.";
-"Your saved session is retained. Remmich will retry after a path change or app activation." = "Your saved session is retained. Remmich will retry after a path change or app activation.";
-"Your saved session is retained. Remmich will retry when the network becomes available." = "Your saved session is retained. Remmich will retry when the network becomes available.";
+"Your saved session is retained. Unimich will retry after a path change or app activation." = "Your saved session is retained. Unimich will retry after a path change or app activation.";
+"Your saved session is retained. Unimich will retry when the network becomes available." = "Your saved session is retained. Unimich will retry when the network becomes available.";
 "Your session is no longer authorized. Sign in again." = "Your session is no longer authorized. Sign in again.";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
@@ -1290,7 +1290,7 @@
 "仅已授权照片" = "Authorized Photos Only";
 "仅扫描当前已授权照片；不可用选择须明确移除后重新扫描。" = "Only authorized photos are scanned. Remove unavailable selections explicitly, then scan again.";
 "仅显示你创建的相簿链接。持有链接的人可按设置访问；撤销不删除照片或相簿。" = "Only album links you created are shown. Link holders can access the permitted content. Revoking a link keeps photos and albums.";
-"仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Immich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Immich。关联不代表原片已备份，不能用作清理设备空间的凭据。" = "Only locally available resources are read. Unconfirmed, cloud-only, or server-edited items use Immich. Live Photos use local playback only after pairing and version checks. A match is not proof of original backup and must not be used to clear device storage.";
+"仅本机可用资源参与读取。无法确认、仅在iCloud或服务端另有编辑时使用Unimich。Live Photo的配对和当前版本均确认后优先本机播放，否则使用Unimich。关联不代表原片已备份，不能用作清理设备空间的凭据。" = "Only locally available resources are read. Unconfirmed, cloud-only, or server-edited items use Unimich. Live Photos use local playback only after pairing and version checks. A match is not proof of original backup and must not be used to clear device storage.";
 "仅继续未尝试项目？" = "Continue Only Unattempted Items?";
 "从 %@ 移除" = "Remove from %@";
 "从回收站恢复" = "Restore from Trash";
@@ -1324,7 +1324,7 @@
 "允许向公共 Photon 发送照片坐标以查询地名" = "Allow Photo Coordinates to Be Sent to Public Photon";
 "元数据关联" = "Metadata Matches";
 "元数据读取问题" = "Metadata Read Issues";
-"先核对 Immich 已有项目；旧备份记录可选导入，无需下载原片来匹配。" = "Check existing Immich items first. Importing old backup history is optional. Matching does not require original downloads.";
+"先核对 Unimich 已有项目；旧备份记录可选导入，无需下载原片来匹配。" = "Check existing Unimich items first. Importing old backup history is optional. Matching does not require original downloads.";
 "先读取目标并明确选择已有自有相簿，再预览和确认补入。只修改相簿关系。" = "Load targets, select an existing album you own, then preview and confirm additions. Only album relationships are changed.";
 "全部分组" = "All Groups";
 "全部大组" = "All Categories";
@@ -1375,7 +1375,7 @@
 "取消未发送的创建预览" = "Cancel Unsent Creation Preview";
 "只刷新照片列表" = "Refresh Photo List Only";
 "只读" = "Read Only";
-"只读匹配Immich元数据…" = "Matching Immich Metadata (Read Only)…";
+"只读匹配Unimich元数据…" = "Matching Unimich Metadata (Read Only)…";
 "只读核查创建结果" = "Check Creation Result (Read Only)";
 "只重试所选任务？" = "Retry Only the Selected Task?";
 "只重试这一项" = "Retry This Item Only";
@@ -1406,8 +1406,8 @@
 "密码操作" = "Password Action";
 "导入旧备份记录（可选）" = "Import Old Backup History (Optional)";
 "将 %@ 设为%@" = "Set %@ to %@";
-"将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Immich下载原片，不改名、不删除相簿/照片，也不自动移除成员。" = "Map included, non-excluded device albums to owned or editable shared albums, or separately confirm creating an empty album. Only missing relationships for confirmed photos are added. No original uploads or downloads, renames, deletions, or automatic member removals.";
-"将手机已有照片与Immich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。" = "Match existing device photos with Immich and prefer their current local versions for viewing, zoom, and playback. No uploads, deletions, or automatic iCloud original downloads.";
+"将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Unimich下载原片，不改名、不删除相簿/照片，也不自动移除成员。" = "Map included, non-excluded device albums to owned or editable shared albums, or separately confirm creating an empty album. Only missing relationships for confirmed photos are added. No original uploads or downloads, renames, deletions, or automatic member removals.";
+"将手机已有照片与Unimich匹配，浏览、放大和播放优先读取本机当前版本。不会上传或删除照片，也不自动下载iCloud原片。" = "Match existing device photos with Unimich and prefer their current local versions for viewing, zoom, and playback. No uploads, deletions, or automatic iCloud original downloads.";
 "尚未授权" = "Not Authorized";
 "已保存启用配置；连接服务器后自动匹配。" = "Matching is enabled and saved. It starts after connecting to the server.";
 "已停止。队列与部分回执已保留；继续时重新查重。" = "Stopped. The queue and partial receipts are kept. Resuming checks duplicates again.";
@@ -1531,7 +1531,7 @@
 "清除已有的全部编辑？" = "Clear All Existing Edits?";
 "清除本页全部调整" = "Clear All Adjustments";
 "清除目录筛选" = "Clear Directory Filters";
-"点击扫描，关联本机与Immich已有照片；不会上传或删除照片。" = "Scan to match existing device and Immich photos. No photos are uploaded or deleted.";
+"点击扫描，关联本机与Unimich已有照片；不会上传或删除照片。" = "Scan to match existing device and Unimich photos. No photos are uploaded or deleted.";
 "点击选框后可用方向键移动；Shift 每次十像素，Option 调整宽高。也可展开精确像素调整。" = "Select the crop, then use arrow keys to move, Shift for ten pixels, or Option to resize. Precision controls are also available.";
 "照片列表核对失败，可只重试读取，不会再次修改伙伴共享。" = "Photo list verification failed. Retrying only reloads photos and does not change partner sharing again.";
 "照片备份" = "Photo Backup";
@@ -1597,7 +1597,7 @@
 "自动相簿同步默认关闭；仅前台或已开启系统后台时使用保存的映射与相簿规则。" = "Automatic album sync is off by default. Saved mappings and rules are used only in the foreground or when background backup is enabled.";
 "自动相簿同步（本账户）" = "Automatic Album Sync (This Account)";
 "自动相簿开关未确认保存；请重读并明确设置，不自动扩大同步范围。" = "The automatic album setting was not confirmed. Reload and set it again. The sync scope is not expanded automatically.";
-"自动相簿等待已有照片授权；不主动弹框，不从iCloud或Immich下载原片。" = "Automatic album work is waiting for existing Photos permission. It will not prompt or download originals from iCloud or Immich.";
+"自动相簿等待已有照片授权；不主动弹框，不从iCloud或Unimich下载原片。" = "Automatic album work is waiting for existing Photos permission. It will not prompt or download originals from iCloud or Unimich.";
 "自动规则已关闭并保存；已发送请求仍可能已保存，其他实例在下次检查时停止，不回滚已有成员。" = "Automatic rules are disabled and saved. Sent requests may still complete. Other workers stop at the next check; existing memberships are kept.";
 "自定义地址（留空清除）" = "Custom Address (Leave Empty to Clear)";
 "范围与限制" = "Scope & Limits";
@@ -1611,7 +1611,7 @@
 "请先明确选择相簿并扫描保存，再继续未尝试项目。" = "Select albums and save a scan before continuing unattempted items.";
 "请先确认照片授权，再继续未尝试项目；未启动上传。" = "Confirm Photos permission before continuing unattempted items. No upload started.";
 "请先读取当前账户的备份队列，再扫描相簿。" = "Load the current account’s backup queue before scanning albums.";
-"请先连接Immich服务器。" = "Connect to Immich first.";
+"请先连接Unimich服务器。" = "Connect to Unimich first.";
 "请先连接服务器。" = "Connect to the server first.";
 "请先重新读取手机相簿，确认包含和排除的选择仍可访问。" = "Reload device albums to confirm included and excluded selections are still accessible.";
 "读取伙伴关系" = "Load Partner Sharing";
@@ -1632,7 +1632,7 @@
 "选择用户" = "Choose User";
 "选择相簿" = "Choose Album";
 "选择账户" = "Choose Account";
-"部分Immich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。" = "Some Immich metadata is unavailable. Only independent local checksum matching continues. Originals are not downloaded, and missing matches do not authorize uploads.";
+"部分Unimich元数据不可用；仅用独立本机校验和继续尝试，不会下载原片或把未命中当成上传。" = "Some Unimich metadata is unavailable. Only independent local checksum matching continues. Originals are not downloaded, and missing matches do not authorize uploads.";
 "重命名" = "Rename";
 "重命名相簿" = "Rename Album";
 "重新扫描已授权照片" = "Rescan Authorized Photos";
@@ -1743,10 +1743,10 @@
 "Enabled" = "Enabled";
 "Not Enabled" = "Not Enabled";
 "Turn Off Backup" = "Turn Off Backup";
-"Scanning reads Photos metadata only. Enable backup to keep new items backed up to Immich while Remmich is in the foreground; saved progress and receipts are retained." = "Scanning reads Photos metadata only. Enable backup to keep new items backed up to Immich while Remmich is in the foreground; saved progress and receipts are retained.";
-"Enable one-way backup from Photos and iCloud to Immich while Remmich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup." = "Enable one-way backup from Photos and iCloud to Immich while Remmich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup.";
+"Scanning reads Photos metadata only. Enable backup to keep new items backed up to Unimich while Unimich is in the foreground; saved progress and receipts are retained." = "Scanning reads Photos metadata only. Enable backup to keep new items backed up to Unimich while Unimich is in the foreground; saved progress and receipts are retained.";
+"Enable one-way backup from Photos and iCloud to Unimich while Unimich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup." = "Enable one-way backup from Photos and iCloud to Unimich while Unimich is in the foreground. New items are checked for duplicates before upload using your saved iCloud download option. Pausing disables automatic resuming; saved progress and receipts are kept. This does not enable background backup.";
 "The saved iCloud option also applies to new items backed up in the foreground. Changing it requires another library scan; matching does not download originals." = "The saved iCloud option also applies to new items backed up in the foreground. Changing it requires another library scan; matching does not download originals.";
-"When enabled, new Photos and iCloud items are backed up one way to Immich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry." = "When enabled, new Photos and iCloud items are backed up one way to Immich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry.";
+"When enabled, new Photos and iCloud items are backed up one way to Unimich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry." = "When enabled, new Photos and iCloud items are backed up one way to Unimich in the foreground. Pausing turns this off; failed or uncertain items need an explicit retry.";
 "Matching only controls local Photos browsing. It does not enable original backup or authorize uploads." = "Matching only controls local Photos browsing. It does not enable original backup or authorize uploads.";
 
 "Native library backup is enabled. New Photos items will be checked and backed up while the app is in the foreground." = "Native library backup is enabled. New Photos items will be checked and backed up while the app is in the foreground.";
@@ -1769,7 +1769,7 @@
 "Preview unavailable" = "Preview unavailable";
 "Local Photos preview" = "Local Photos preview";
 "Checking or Uploading Original" = "Checking or Uploading Original";
-"Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Immich before upload; duplicates keep the existing server item." = "Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Immich before upload; duplicates keep the existing server item.";
+"Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Unimich before upload; duplicates keep the existing server item." = "Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Unimich before upload; duplicates keep the existing server item.";
 "iCloud Original Downloads" = "iCloud Original Downloads";
 
 /* Direct native backup controls and honest preparation progress */
@@ -1780,10 +1780,10 @@
 "Start backup to check the current Photos library and prepare tasks. Opening this page does not read or upload originals." = "Start backup to check the current Photos library and prepare tasks. Opening this page does not read or upload originals.";
 "View Photos thumbnails and each upload stage. Opening the queue does not rescan the library or start originals. Start backup checks current Photos sources and server duplicates with your iCloud option." = "View Photos thumbnails and each upload stage. Opening the queue does not rescan the library or start originals. Start backup checks current Photos sources and server duplicates with your iCloud option.";
 "The iCloud option also applies to new items backed up in the foreground. Start backup saves this option and checks the latest Photos sources automatically." = "The iCloud option also applies to new items backed up in the foreground. Start backup saves this option and checks the latest Photos sources automatically.";
-"Keep Remmich in the foreground to start backup. Saved progress is retained." = "Keep Remmich in the foreground to start backup. Saved progress is retained.";
+"Keep Unimich in the foreground to start backup. Saved progress is retained." = "Keep Unimich in the foreground to start backup. Saved progress is retained.";
 "Another operation is finishing. Start backup again when it finishes. Saved progress is retained." = "Another operation is finishing. Start backup again when it finishes. Saved progress is retained.";
 "Backup is already running. Saved progress is retained." = "Backup is already running. Saved progress is retained.";
-"Connect to Immich before starting backup. Saved progress is retained." = "Connect to Immich before starting backup. Saved progress is retained.";
+"Connect to Unimich before starting backup. Saved progress is retained." = "Connect to Unimich before starting backup. Saved progress is retained.";
 "Prepare the full Photos library queue before starting backup. Saved progress is retained." = "Prepare the full Photos library queue before starting backup. Saved progress is retained.";
 "The backup account or settings changed. Reload the queue and start again. Saved progress is retained." = "The backup account or settings changed. Reload the queue and start again. Saved progress is retained.";
 "The video's Photos source is not confirmed yet. Please retry." = "The video's Photos source is not confirmed yet. Please retry.";
@@ -1845,10 +1845,10 @@
 
 /* Selection source presence */
 "Photos / iCloud" = "Photos / iCloud";
-"Immich (unlinked)" = "Immich (unlinked)";
+"Unimich (unlinked)" = "Unimich (unlinked)";
 "Checking source" = "Checking source";
 "Photos library item, including iCloud optimized items" = "Photos library item, including iCloud optimized items";
-"Immich display confirmed; no verified Photos association" = "Immich display confirmed; no verified Photos association";
+"Unimich display confirmed; no verified Photos association" = "Unimich display confirmed; no verified Photos association";
 "Photo source has not been confirmed" = "Photo source has not been confirmed";
 
 "Photo source" = "Photo source";
@@ -1875,7 +1875,7 @@
 
 "Browse your Photos library before uploading. This page never starts a backup." = "Browse your Photos library before uploading. This page never starts a backup.";
 
-"Photos available to Remmich will appear here." = "Photos available to Remmich will appear here.";
+"Photos available to Unimich will appear here." = "Photos available to Unimich will appear here.";
 
 "Syncing local search index…" = "Syncing local search index…";
 
@@ -1903,11 +1903,11 @@
 
 "Checking storage presence…" = "Checking storage presence…";
 
-"In Photos and Immich" = "In Photos and Immich";
+"In Photos and Unimich" = "In Photos and Unimich";
 
 "In Photos; no identical original in this account" = "In Photos; no identical original in this account";
 
-"In Immich; Photos association not confirmed" = "In Immich; Photos association not confirmed";
+"In Unimich; Photos association not confirmed" = "In Unimich; Photos association not confirmed";
 
 "Storage presence not confirmed" = "Storage presence not confirmed";
 

@@ -180,7 +180,7 @@ struct AssetMetadataView: View {
                 TextField("Longitude (-180 to 180)", text: $longitude).keyboardType(.numbersAndPunctuation)
             }
         } header: { Text("Location") } footer: {
-            Text("Use decimal degrees with a period. Coordinates go only to your Immich server. Clearing coordinates is not supported by this server.")
+            Text("Use decimal degrees with a period. Coordinates go only to your Unimich server. Clearing coordinates is not supported by this server.")
             Text("A single zero coordinate is valid. This server discards (0, 0), called Null Island, during metadata processing.")
         }
     }

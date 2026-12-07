@@ -1,0 +1,7086 @@
+{
+  "image": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "package": "append-field@1.0.0",
+  "sources": [
+    {
+      "name": "index.js",
+      "sha256": "7936bb3a4f3ddd2777cdd9c8a66262d13b8666654e76ea49a005442466d0a341"
+    },
+    {
+      "name": "lib/parse-path.js",
+      "sha256": "2ecbacf8bb8141a9de8e2d206fe061395bfa340134165847d536c1e4e13450ad"
+    },
+    {
+      "name": "lib/set-value.js",
+      "sha256": "1b2beb3a462895e8c206caf209d0d323a4c4d97b67313c8b2dd4ee8d977ea793"
+    }
+  ],
+  "cases": [
+    {
+      "label": "editor-single-0",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-0",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-0",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-0",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-0",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-1",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-1",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-1",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-1",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-1",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-2",
+      "fields": [
+        [
+          "editor[0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-2",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-2",
+      "fields": [
+        [
+          "editor[0]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-2",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-2",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-3",
+      "fields": [
+        [
+          "editor[01]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-3",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-3",
+      "fields": [
+        [
+          "editor[01]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-3",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-3",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-4",
+      "fields": [
+        [
+          "editor[4294967295]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-4",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-4",
+      "fields": [
+        [
+          "editor[4294967295]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-4",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-4",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-5",
+      "fields": [
+        [
+          "editor[999999999999999999999999999]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-5",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-5",
+      "fields": [
+        [
+          "editor[999999999999999999999999999]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-5",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-5",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-6",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-6",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-6",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-6",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-6",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-7",
+      "fields": [
+        [
+          "editor[x][]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-7",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-7",
+      "fields": [
+        [
+          "editor[x][]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-7",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-7",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-8",
+      "fields": [
+        [
+          "editor[0][]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-8",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-8",
+      "fields": [
+        [
+          "editor[0][]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-8",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-8",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-9",
+      "fields": [
+        [
+          "editor[0][x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-9",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-9",
+      "fields": [
+        [
+          "editor[0][x]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-9",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-9",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-10",
+      "fields": [
+        [
+          "editor[x][0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-10",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-10",
+      "fields": [
+        [
+          "editor[x][0]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-10",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-10",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-11",
+      "fields": [
+        [
+          "editor[][0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-11",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-11",
+      "fields": [
+        [
+          "editor[][0]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-11",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-11",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-12",
+      "fields": [
+        [
+          "editor[",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-12",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-12",
+      "fields": [
+        [
+          "editor[",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-12",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-12",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-13",
+      "fields": [
+        [
+          "editor[x",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-13",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-13",
+      "fields": [
+        [
+          "editor[x",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-13",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-13",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-14",
+      "fields": [
+        [
+          "editor[x]tail",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-14",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-14",
+      "fields": [
+        [
+          "editor[x]tail",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-14",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-14",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-15",
+      "fields": [
+        [
+          "editor[x][",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-15",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-15",
+      "fields": [
+        [
+          "editor[x][",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-15",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-15",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-16",
+      "fields": [
+        [
+          "editor[x]]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-16",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-16",
+      "fields": [
+        [
+          "editor[x]]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-16",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-16",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-17",
+      "fields": [
+        [
+          "editor[x][y]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-17",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-17",
+      "fields": [
+        [
+          "editor[x][y]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-17",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-17",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-18",
+      "fields": [
+        [
+          "editor[[x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-18",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-18",
+      "fields": [
+        [
+          "editor[[x]",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-18",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-18",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-single-19",
+      "fields": [
+        [
+          "editor[]tail",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-first-19",
+      "fields": [
+        [
+          "editor",
+          "first"
+        ],
+        [
+          "editor[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "first"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-scalar-last-19",
+      "fields": [
+        [
+          "editor[]tail",
+          "first"
+        ],
+        [
+          "editor",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "second"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-array-first-19",
+      "fields": [
+        [
+          "editor[]",
+          "first"
+        ],
+        [
+          "editor[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "array"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "editor-object-first-19",
+      "fields": [
+        [
+          "editor[x]",
+          "first"
+        ],
+        [
+          "editor[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "object"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-0",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-0",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-0",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-0",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-0",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-1",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-1",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-1",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-1",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-1",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-2",
+      "fields": [
+        [
+          "parentId[0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-2",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-2",
+      "fields": [
+        [
+          "parentId[0]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-2",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-2",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-3",
+      "fields": [
+        [
+          "parentId[01]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-3",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-3",
+      "fields": [
+        [
+          "parentId[01]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-3",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-3",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-4",
+      "fields": [
+        [
+          "parentId[4294967295]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-4",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-4",
+      "fields": [
+        [
+          "parentId[4294967295]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-4",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-4",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-5",
+      "fields": [
+        [
+          "parentId[999999999999999999999999999]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-5",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-5",
+      "fields": [
+        [
+          "parentId[999999999999999999999999999]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-5",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-5",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-6",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-6",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-6",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-6",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-6",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-7",
+      "fields": [
+        [
+          "parentId[x][]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-7",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-7",
+      "fields": [
+        [
+          "parentId[x][]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-7",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-7",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-8",
+      "fields": [
+        [
+          "parentId[0][]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-8",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-8",
+      "fields": [
+        [
+          "parentId[0][]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-8",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-8",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-9",
+      "fields": [
+        [
+          "parentId[0][x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-9",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-9",
+      "fields": [
+        [
+          "parentId[0][x]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-9",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-9",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-10",
+      "fields": [
+        [
+          "parentId[x][0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-10",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-10",
+      "fields": [
+        [
+          "parentId[x][0]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-10",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-10",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-11",
+      "fields": [
+        [
+          "parentId[][0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-11",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-11",
+      "fields": [
+        [
+          "parentId[][0]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-11",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-11",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-12",
+      "fields": [
+        [
+          "parentId[",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-12",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-12",
+      "fields": [
+        [
+          "parentId[",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-12",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-12",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-13",
+      "fields": [
+        [
+          "parentId[x",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-13",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-13",
+      "fields": [
+        [
+          "parentId[x",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-13",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-13",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-14",
+      "fields": [
+        [
+          "parentId[x]tail",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-14",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-14",
+      "fields": [
+        [
+          "parentId[x]tail",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-14",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-14",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-15",
+      "fields": [
+        [
+          "parentId[x][",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-15",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-15",
+      "fields": [
+        [
+          "parentId[x][",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-15",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-15",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-16",
+      "fields": [
+        [
+          "parentId[x]]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-16",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-16",
+      "fields": [
+        [
+          "parentId[x]]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-16",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-16",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-17",
+      "fields": [
+        [
+          "parentId[x][y]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-17",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-17",
+      "fields": [
+        [
+          "parentId[x][y]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-17",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-17",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-18",
+      "fields": [
+        [
+          "parentId[[x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-18",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-18",
+      "fields": [
+        [
+          "parentId[[x]",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-18",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-18",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-single-19",
+      "fields": [
+        [
+          "parentId[]tail",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-first-19",
+      "fields": [
+        [
+          "parentId",
+          "first"
+        ],
+        [
+          "parentId[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "first"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-scalar-last-19",
+      "fields": [
+        [
+          "parentId[]tail",
+          "first"
+        ],
+        [
+          "parentId",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "second"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-array-first-19",
+      "fields": [
+        [
+          "parentId[]",
+          "first"
+        ],
+        [
+          "parentId[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "array"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "parentId-object-first-19",
+      "fields": [
+        [
+          "parentId[x]",
+          "first"
+        ],
+        [
+          "parentId[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "object"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-single-0",
+      "fields": [
+        [
+          "note",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-0",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-0",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-0",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-0",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-1",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-1",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-1",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-1",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-1",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-2",
+      "fields": [
+        [
+          "note[0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-2",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-2",
+      "fields": [
+        [
+          "note[0]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-2",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-2",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-3",
+      "fields": [
+        [
+          "note[01]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-3",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-3",
+      "fields": [
+        [
+          "note[01]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-3",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-3",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[01]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-4",
+      "fields": [
+        [
+          "note[4294967295]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-4",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-4",
+      "fields": [
+        [
+          "note[4294967295]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-4",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-4",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[4294967295]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-5",
+      "fields": [
+        [
+          "note[999999999999999999999999999]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-5",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-5",
+      "fields": [
+        [
+          "note[999999999999999999999999999]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-5",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-5",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[999999999999999999999999999]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-6",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-6",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-6",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-6",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-6",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-7",
+      "fields": [
+        [
+          "note[x][]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-7",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-7",
+      "fields": [
+        [
+          "note[x][]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-7",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-7",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-8",
+      "fields": [
+        [
+          "note[0][]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-8",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-8",
+      "fields": [
+        [
+          "note[0][]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-8",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-8",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[0][]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-9",
+      "fields": [
+        [
+          "note[0][x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-9",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-9",
+      "fields": [
+        [
+          "note[0][x]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-9",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-9",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[0][x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-10",
+      "fields": [
+        [
+          "note[x][0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-10",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-10",
+      "fields": [
+        [
+          "note[x][0]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-10",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-10",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-11",
+      "fields": [
+        [
+          "note[][0]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-11",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-11",
+      "fields": [
+        [
+          "note[][0]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-11",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-11",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[][0]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-12",
+      "fields": [
+        [
+          "note[",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-12",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-12",
+      "fields": [
+        [
+          "note[",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-12",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-12",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-13",
+      "fields": [
+        [
+          "note[x",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-13",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-13",
+      "fields": [
+        [
+          "note[x",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-13",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-13",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-14",
+      "fields": [
+        [
+          "note[x]tail",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-14",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-14",
+      "fields": [
+        [
+          "note[x]tail",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-14",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-14",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-15",
+      "fields": [
+        [
+          "note[x][",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-15",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-15",
+      "fields": [
+        [
+          "note[x][",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-15",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-15",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x][",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-16",
+      "fields": [
+        [
+          "note[x]]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-16",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-16",
+      "fields": [
+        [
+          "note[x]]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-16",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-16",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x]]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-17",
+      "fields": [
+        [
+          "note[x][y]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-17",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-17",
+      "fields": [
+        [
+          "note[x][y]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-17",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-17",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[x][y]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-18",
+      "fields": [
+        [
+          "note[[x]",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-18",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-18",
+      "fields": [
+        [
+          "note[[x]",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-18",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-18",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[[x]",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "note-single-19",
+      "fields": [
+        [
+          "note[]tail",
+          "first"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "undefined"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-first-19",
+      "fields": [
+        [
+          "note",
+          "first"
+        ],
+        [
+          "note[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "first"
+        }
+      }
+    },
+    {
+      "label": "note-scalar-last-19",
+      "fields": [
+        [
+          "note[]tail",
+          "first"
+        ],
+        [
+          "note",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": "second"
+        }
+      }
+    },
+    {
+      "label": "note-array-first-19",
+      "fields": [
+        [
+          "note[]",
+          "first"
+        ],
+        [
+          "note[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "label": "note-object-first-19",
+      "fields": [
+        [
+          "note[x]",
+          "first"
+        ],
+        [
+          "note[]tail",
+          "second"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "undefined"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "label": "separate-known-fields",
+      "fields": [
+        [
+          "editor",
+          "other"
+        ],
+        [
+          "parentId",
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        [
+          "note",
+          "Synthetic"
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "other"
+        },
+        "parentId": {
+          "type": "string",
+          "text": "00000000-0000-4000-8000-000000000001"
+        },
+        "note": {
+          "type": "string",
+          "text": "Synthetic"
+        }
+      }
+    },
+    {
+      "label": "unrelated-bracket-fields",
+      "fields": [
+        [
+          "editor",
+          "other"
+        ],
+        [
+          "unused[0]",
+          "value"
+        ],
+        [
+          "note",
+          ""
+        ]
+      ],
+      "expected": {
+        "editor": {
+          "type": "string",
+          "text": "other"
+        },
+        "parentId": {
+          "type": "undefined"
+        },
+        "note": {
+          "type": "string",
+          "text": ""
+        }
+      }
+    }
+  ]
+}

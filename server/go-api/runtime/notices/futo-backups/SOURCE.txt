@@ -1,0 +1,88 @@
+FUTO Holdings, Inc. — @futo-org/backups-orchestrator-api 1.18.1
+Source: https://github.com/futo-org/backups
+License: Source First License 1.1 (included unchanged in LICENSE).
+
+Modified implementation: Unimich implements configuration, discovery and
+connections arithmetic, PostgreSQL migrations and installation identity
+initialization, backend storage/provider checks, creation events and opt-in
+creation telemetry, repository initialization/list/update and metadata
+handling, integration status and selected-path refresh in native Go, based
+on the original behavior.
+The original installation identifiers, configuration keys and protocol names
+are preserved. This is not an unmodified FUTO release.
+
+Original package sources inspected from the frozen isolated TypeScript API:
+dist/services/config.service.js
+dist/repositories/config.repository.js
+dist/dto/config.dto.js
+dist/wellKnown.js
+dist/utils/connectionsMath.js
+dist/services/bootstrap.service.js
+dist/repositories/database.repository.js
+dist/schema/migrations/1793295581871-InitialMigration.js
+dist/schema/migrations/1794492929949-InstallationId.js
+dist/schema/migrations/1794502867591-MarkDefaultSchedules.js
+dist/schema/migrations/1794844179560-RepositoryName.js
+dist/services/backend.service.js
+dist/services/telemetry.service.js
+dist/backends/local.backend.js
+dist/backends/yucca.backend.js
+dist/events/events.gateway.js
+@futo-org/backups-api-client 1.18.1 dist/fetch-client.js (HTTP contract)
+dist/controllers/integrations.controller.js
+dist/services/integrations.service.js
+dist/repositories/repositoryIntegrationImmich.repository.js
+dist/dto/integrations.dto.js
+dist/controllers/repository.controller.js
+dist/services/repository.service.js
+dist/repositories/repository.repository.js
+dist/repositories/repositoryPath.repository.js
+dist/repositories/repositoryLocalMetrics.repository.js
+dist/repositories/restic.repository.js
+dist/dto/repository.dto.js
+dist/backends/createBackend.js
+dist/backends/local.metadata.js
+dist/backends/s3.backend.js
+@futo-org/restic-wrapper 1.9.0 dist/index.mjs (CLI/JSON protocol)
+dist/repositories/schedule.repository.js
+dist/repositories/job.repository.js
+dist/services/yucca.service.js
+dist/utils/immich.js
+dist/const.js
+dist/controllers/schedule.controller.js
+dist/services/schedule.service.js
+dist/dto/schedule.dto.js
+Schedule timezone names derived from the frozen Node 24.22.1 ICU process TZ behavior (public IANA names).
+dist/controllers/filesystem.controller.js
+dist/services/filesystem.service.js
+dist/repositories/storage.repository.js
+dist/dto/filesystem.dto.js
+dist/controllers/onboarding.controller.js
+dist/services/onboarding.service.js
+dist/dto/onboarding.dto.js
+dist/controllers/job.controller.js
+dist/dto/job.dto.js
+dist/jobs/repositoryBackup.job.js
+dist/jobs/repositorySyncMetrics.job.js
+dist/jobs/jobContext.js
+dist/utils/errors.js
+dist/utils/restic.js
+
+Support-mode changes: native Go implements the original settings endpoints,
+transactional run consumption, per-job verbose stdout/stderr recording,
+bounded local buffering, optional gzip NDJSON shipping with token refresh,
+and per-session path redaction. These files are modified implementations,
+not unmodified copies of the original package:
+internal/application/futo_support.go
+internal/adapters/postgres/futo_support.go
+internal/adapters/futobackend/support.go
+internal/adapters/futobackend/support_redaction.go
+internal/adapters/storage/futo_support_logs.go
+Original behavior and algorithms inspected:
+dist/controllers/supportMode.controller.js
+dist/services/supportMode.service.js
+dist/dto/supportMode.dto.js
+dist/repositories/supportContext.repository.js
+dist/utils/supportSession.js
+dist/utils/supportLogShipper.js
+dist/utils/supportRedaction.js

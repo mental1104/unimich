@@ -1,0 +1,297 @@
+-- Code generated from frozen original SyncRepository SELECT references. DO NOT EDIT.
+-- 仅供sqlc分析/原生只读查询，不是数据库迁移。
+
+-- name: SyncReadAlbumGetCreatedAfterAll :many
+select "albumId" as "id", "createId" from "album_user" where "userId" = sqlc.arg('user_id')::uuid and "createId" < sqlc.arg('now_id')::uuid order by "createId" asc;
+
+-- name: SyncReadAlbumGetCreatedAfterAfter :many
+select "albumId" as "id", "createId" from "album_user" where "userId" = sqlc.arg('user_id')::uuid and "createId" >= sqlc.arg('after_id')::uuid and "createId" < sqlc.arg('now_id')::uuid order by "createId" asc;
+
+-- name: SyncReadAlbumGetDeletesAll :many
+select "id", "albumId" from "album_audit" as "album_audit" where "album_audit"."id" < sqlc.arg('now_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "album_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAlbumGetDeletesAfter :many
+select "id", "albumId" from "album_audit" as "album_audit" where "album_audit"."id" < sqlc.arg('now_id')::uuid and "album_audit"."id" > sqlc.arg('after_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "album_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAlbumGetUpsertsAll :many
+select distinct on ("album"."id", "album"."updateId") "album"."id", "album"."albumName" as "name", "album"."description", "album"."createdAt", "album"."updatedAt", "album"."albumThumbnailAssetId" as "thumbnailAssetId", "album"."isActivityEnabled", "album"."order", "album"."updateId" from "album" as "album" left join "album_user" as "album_users" on "album"."id" = "album_users"."albumId" where "album"."updateId" < sqlc.arg('now_id')::uuid and "album_users"."userId" = sqlc.arg('user_id')::uuid order by "album"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumGetUpsertsAfter :many
+select distinct on ("album"."id", "album"."updateId") "album"."id", "album"."albumName" as "name", "album"."description", "album"."createdAt", "album"."updatedAt", "album"."albumThumbnailAssetId" as "thumbnailAssetId", "album"."isActivityEnabled", "album"."order", "album"."updateId" from "album" as "album" left join "album_user" as "album_users" on "album"."id" = "album_users"."albumId" where "album"."updateId" < sqlc.arg('now_id')::uuid and "album"."updateId" > sqlc.arg('after_id')::uuid and "album_users"."userId" = sqlc.arg('user_id')::uuid order by "album"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumGetAlbumUsersAll :many
+select "userId", "role" from "album_user" where "albumId" = sqlc.arg('origin_id')::uuid;
+
+-- name: SyncReadAlbumGetAlbumUsersAfter :many
+select "userId", "role" from "album_user" where "albumId" = sqlc.arg('origin_id')::uuid;
+
+-- name: SyncReadAlbumAssetGetBackfillAll :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite", "album_asset"."updateId" from "album_asset" as "album_asset" inner join "asset" on "asset"."id" = "album_asset"."assetId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_asset"."albumId" = sqlc.arg('origin_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetGetBackfillAfter :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite", "album_asset"."updateId" from "album_asset" as "album_asset" inner join "asset" on "asset"."id" = "album_asset"."assetId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_asset"."updateId" > sqlc.arg('after_id')::uuid and "album_asset"."albumId" = sqlc.arg('origin_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetGetUpdatesAll :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite", "asset"."updateId", "album_asset"."albumId" as "_syncAlbumId" from "asset" as "asset" inner join "album_asset" on "album_asset"."assetId" = "asset"."id" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "asset"."updateId" asc, "album_asset"."albumId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetGetUpdatesAfter :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite", "asset"."updateId", "album_asset"."albumId" as "_syncAlbumId" from "asset" as "asset" inner join "album_asset" on "album_asset"."assetId" = "asset"."id" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "asset"."updateId" < sqlc.arg('now_id')::uuid and "asset"."updateId" > sqlc.arg('after_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "asset"."updateId" asc, "album_asset"."albumId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetGetUpdatesResume :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite", "asset"."updateId", "album_asset"."albumId" as "_syncAlbumId" from "asset" as "asset" inner join "album_asset" on "album_asset"."assetId" = "asset"."id" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "asset"."updateId" < sqlc.arg('now_id')::uuid and ("asset"."updateId", "album_asset"."albumId") > (sqlc.arg('after_id')::uuid, sqlc.arg('after_tie_id')::uuid) and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "asset"."updateId" asc, "album_asset"."albumId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetGetCreatesAll :many
+select "album_asset"."updateId", "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite" from "album_asset" as "album_asset" inner join "asset" on "asset"."id" = "album_asset"."assetId" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetGetCreatesAfter :many
+select "album_asset"."updateId", "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."createdAt", "asset"."localDateTime", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", case when "asset"."ownerId" = sqlc.arg('user_id')::uuid then "asset"."isFavorite" else false end as "isFavorite" from "album_asset" as "album_asset" inner join "asset" on "asset"."id" = "album_asset"."assetId" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" > sqlc.arg('after_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetBackfillAll :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "album_asset"."updateId" from "album_asset" as "album_asset" inner join "asset_exif" on "asset_exif"."assetId" = "album_asset"."assetId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_asset"."albumId" = sqlc.arg('origin_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetBackfillAfter :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "album_asset"."updateId" from "album_asset" as "album_asset" inner join "asset_exif" on "asset_exif"."assetId" = "album_asset"."assetId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_asset"."updateId" > sqlc.arg('after_id')::uuid and "album_asset"."albumId" = sqlc.arg('origin_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetUpdatesAll :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId", "album_asset"."albumId" as "_syncAlbumId" from "asset_exif" as "asset_exif" inner join "album_asset" on "album_asset"."assetId" = "asset_exif"."assetId" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "asset_exif"."updateId" asc, "album_asset"."albumId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetUpdatesAfter :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId", "album_asset"."albumId" as "_syncAlbumId" from "asset_exif" as "asset_exif" inner join "album_asset" on "album_asset"."assetId" = "asset_exif"."assetId" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and "asset_exif"."updateId" > sqlc.arg('after_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "asset_exif"."updateId" asc, "album_asset"."albumId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetUpdatesResume :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId", "album_asset"."albumId" as "_syncAlbumId" from "asset_exif" as "asset_exif" inner join "album_asset" on "album_asset"."assetId" = "asset_exif"."assetId" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and ("asset_exif"."updateId", "album_asset"."albumId") > (sqlc.arg('after_id')::uuid, sqlc.arg('after_tie_id')::uuid) and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "asset_exif"."updateId" asc, "album_asset"."albumId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetCreatesAll :many
+select "album_asset"."updateId", "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps" from "album_asset" as "album_asset" inner join "asset_exif" on "asset_exif"."assetId" = "album_asset"."assetId" inner join "album" on "album"."id" = "album_asset"."albumId" left join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumAssetExifGetCreatesAfter :many
+select "album_asset"."updateId", "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps" from "album_asset" as "album_asset" inner join "asset_exif" on "asset_exif"."assetId" = "album_asset"."assetId" inner join "album" on "album"."id" = "album_asset"."albumId" left join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" > sqlc.arg('after_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumToAssetGetBackfillAll :many
+select "album_asset"."assetId" as "assetId", "album_asset"."albumId" as "albumId", "album_asset"."updateId" from "album_asset" as "album_asset" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_asset"."albumId" = sqlc.arg('origin_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumToAssetGetBackfillAfter :many
+select "album_asset"."assetId" as "assetId", "album_asset"."albumId" as "albumId", "album_asset"."updateId" from "album_asset" as "album_asset" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" <= sqlc.arg('before_id')::uuid and "album_asset"."updateId" > sqlc.arg('after_id')::uuid and "album_asset"."albumId" = sqlc.arg('origin_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumToAssetGetDeletesAll :many
+select "id", "assetId", "albumId" from "album_asset_audit" as "album_asset_audit" where "album_asset_audit"."id" < sqlc.arg('now_id')::uuid and "albumId" in (select "album_user"."albumId" as "id" from "album_user" where "album_user"."userId" = sqlc.arg('user_id')::uuid) order by "album_asset_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAlbumToAssetGetDeletesAfter :many
+select "id", "assetId", "albumId" from "album_asset_audit" as "album_asset_audit" where "album_asset_audit"."id" < sqlc.arg('now_id')::uuid and "album_asset_audit"."id" > sqlc.arg('after_id')::uuid and "albumId" in (select "album_user"."albumId" as "id" from "album_user" where "album_user"."userId" = sqlc.arg('user_id')::uuid) order by "album_asset_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAlbumToAssetGetUpsertsAll :many
+select "album_asset"."assetId" as "assetId", "album_asset"."albumId" as "albumId", "album_asset"."updateId" from "album_asset" as "album_asset" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumToAssetGetUpsertsAfter :many
+select "album_asset"."assetId" as "assetId", "album_asset"."albumId" as "albumId", "album_asset"."updateId" from "album_asset" as "album_asset" inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId" where "album_asset"."updateId" < sqlc.arg('now_id')::uuid and "album_asset"."updateId" > sqlc.arg('after_id')::uuid and "album_user"."userId" = sqlc.arg('user_id')::uuid order by "album_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumUserGetBackfillAll :many
+select "album_user"."albumId" as "albumId", "album_user"."userId" as "userId", "album_user"."role", "album_user"."updateId" from "album_user" as "album_user" where "album_user"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."updateId" <= sqlc.arg('before_id')::uuid and "albumId" = sqlc.arg('origin_id')::uuid order by "album_user"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumUserGetBackfillAfter :many
+select "album_user"."albumId" as "albumId", "album_user"."userId" as "userId", "album_user"."role", "album_user"."updateId" from "album_user" as "album_user" where "album_user"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."updateId" <= sqlc.arg('before_id')::uuid and "album_user"."updateId" > sqlc.arg('after_id')::uuid and "albumId" = sqlc.arg('origin_id')::uuid order by "album_user"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumUserGetDeletesAll :many
+select "id", "userId", "albumId" from "album_user_audit" as "album_user_audit" where "album_user_audit"."id" < sqlc.arg('now_id')::uuid and "albumId" in (select "album_user"."albumId" as "id" from "album_user" where "album_user"."userId" = sqlc.arg('user_id')::uuid) order by "album_user_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAlbumUserGetDeletesAfter :many
+select "id", "userId", "albumId" from "album_user_audit" as "album_user_audit" where "album_user_audit"."id" < sqlc.arg('now_id')::uuid and "album_user_audit"."id" > sqlc.arg('after_id')::uuid and "albumId" in (select "album_user"."albumId" as "id" from "album_user" where "album_user"."userId" = sqlc.arg('user_id')::uuid) order by "album_user_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAlbumUserGetUpsertsAll :many
+select "album_user"."albumId" as "albumId", "album_user"."userId" as "userId", "album_user"."role", "album_user"."updateId" from "album_user" as "album_user" where "album_user"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."albumId" in (select "albumUsers"."albumId" as "id" from "album_user" as "albumUsers" where "albumUsers"."userId" = sqlc.arg('user_id')::uuid) order by "album_user"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAlbumUserGetUpsertsAfter :many
+select "album_user"."albumId" as "albumId", "album_user"."userId" as "userId", "album_user"."role", "album_user"."updateId" from "album_user" as "album_user" where "album_user"."updateId" < sqlc.arg('now_id')::uuid and "album_user"."updateId" > sqlc.arg('after_id')::uuid and "album_user"."albumId" in (select "albumUsers"."albumId" as "id" from "album_user" as "albumUsers" where "albumUsers"."userId" = sqlc.arg('user_id')::uuid) order by "album_user"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetEditGetDeletesAll :many
+select "asset_edit_audit"."id", "editId" from "asset_edit_audit" as "asset_edit_audit" inner join "asset" on "asset"."id" = "asset_edit_audit"."assetId" where "asset_edit_audit"."id" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_edit_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetEditGetDeletesAfter :many
+select "asset_edit_audit"."id", "editId" from "asset_edit_audit" as "asset_edit_audit" inner join "asset" on "asset"."id" = "asset_edit_audit"."assetId" where "asset_edit_audit"."id" < sqlc.arg('now_id')::uuid and "asset_edit_audit"."id" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_edit_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetEditGetUpsertsAll :many
+select "asset_edit"."id", "asset_edit"."assetId", "asset_edit"."sequence", "asset_edit"."action", "asset_edit"."parameters", "asset_edit"."updateId" from "asset_edit" as "asset_edit" inner join "asset" on "asset"."id" = "asset_edit"."assetId" where "asset_edit"."updateId" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_edit"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetEditGetUpsertsAfter :many
+select "asset_edit"."id", "asset_edit"."assetId", "asset_edit"."sequence", "asset_edit"."action", "asset_edit"."parameters", "asset_edit"."updateId" from "asset_edit" as "asset_edit" inner join "asset" on "asset"."id" = "asset_edit"."assetId" where "asset_edit"."updateId" < sqlc.arg('now_id')::uuid and "asset_edit"."updateId" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_edit"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetDeletesV2All :many
+select "asset_face_audit"."id", "assetFaceId" from "asset_face_audit" as "asset_face_audit" left join "asset" on "asset"."id" = "asset_face_audit"."assetId" where "asset_face_audit"."id" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_face_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetDeletesV2After :many
+select "asset_face_audit"."id", "assetFaceId" from "asset_face_audit" as "asset_face_audit" left join "asset" on "asset"."id" = "asset_face_audit"."assetId" where "asset_face_audit"."id" < sqlc.arg('now_id')::uuid and "asset_face_audit"."id" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_face_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetDeletesV3All :many
+select "asset_face_audit"."id", "assetFaceId" from "asset_face_audit" as "asset_face_audit" inner join "asset" on "asset"."id" = "asset_face_audit"."assetId" inner join "user" as "owner" on "owner"."id" = "asset"."ownerId" where "asset_face_audit"."id" < sqlc.arg('now_id')::uuid and "owner"."clusterGroupId" = (select "user"."clusterGroupId" from "user" where "user"."id" = sqlc.arg('user_id')::uuid) order by "asset_face_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetDeletesV3After :many
+select "asset_face_audit"."id", "assetFaceId" from "asset_face_audit" as "asset_face_audit" inner join "asset" on "asset"."id" = "asset_face_audit"."assetId" inner join "user" as "owner" on "owner"."id" = "asset"."ownerId" where "asset_face_audit"."id" < sqlc.arg('now_id')::uuid and "asset_face_audit"."id" > sqlc.arg('after_id')::uuid and "owner"."clusterGroupId" = (select "user"."clusterGroupId" from "user" where "user"."id" = sqlc.arg('user_id')::uuid) order by "asset_face_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetUpsertsV2All :many
+select "asset_face"."id", "asset_face"."assetId", "asset_face"."personGroupId" as "personId", "asset_face"."imageWidth", "asset_face"."imageHeight", "asset_face"."boundingBoxX1", "asset_face"."boundingBoxY1", "asset_face"."boundingBoxX2", "asset_face"."boundingBoxY2", "asset_face"."sourceType", "asset_face"."isVisible", "asset_face"."deletedAt", "asset_face"."updateId" from "asset_face" as "asset_face" left join "asset" on "asset"."id" = "asset_face"."assetId" where "asset_face"."updateId" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_face"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetUpsertsV2After :many
+select "asset_face"."id", "asset_face"."assetId", "asset_face"."personGroupId" as "personId", "asset_face"."imageWidth", "asset_face"."imageHeight", "asset_face"."boundingBoxX1", "asset_face"."boundingBoxY1", "asset_face"."boundingBoxX2", "asset_face"."boundingBoxY2", "asset_face"."sourceType", "asset_face"."isVisible", "asset_face"."deletedAt", "asset_face"."updateId" from "asset_face" as "asset_face" left join "asset" on "asset"."id" = "asset_face"."assetId" where "asset_face"."updateId" < sqlc.arg('now_id')::uuid and "asset_face"."updateId" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_face"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetUpsertsV3All :many
+select "asset_face"."id", "asset_face"."assetId", "asset_face"."personGroupId" as "personId", "asset_face"."imageWidth", "asset_face"."imageHeight", "asset_face"."boundingBoxX1", "asset_face"."boundingBoxY1", "asset_face"."boundingBoxX2", "asset_face"."boundingBoxY2", "asset_face"."sourceType", "asset_face"."isVisible", "asset_face"."deletedAt", "asset_face"."updateId" from "asset_face" as "asset_face" inner join "asset" on "asset"."id" = "asset_face"."assetId" inner join "user" as "owner" on "owner"."id" = "asset"."ownerId" where "asset_face"."updateId" < sqlc.arg('now_id')::uuid and "owner"."clusterGroupId" = (select "user"."clusterGroupId" from "user" where "user"."id" = sqlc.arg('user_id')::uuid) order by "asset_face"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetFaceGetUpsertsV3After :many
+select "asset_face"."id", "asset_face"."assetId", "asset_face"."personGroupId" as "personId", "asset_face"."imageWidth", "asset_face"."imageHeight", "asset_face"."boundingBoxX1", "asset_face"."boundingBoxY1", "asset_face"."boundingBoxX2", "asset_face"."boundingBoxY2", "asset_face"."sourceType", "asset_face"."isVisible", "asset_face"."deletedAt", "asset_face"."updateId" from "asset_face" as "asset_face" inner join "asset" on "asset"."id" = "asset_face"."assetId" inner join "user" as "owner" on "owner"."id" = "asset"."ownerId" where "asset_face"."updateId" < sqlc.arg('now_id')::uuid and "asset_face"."updateId" > sqlc.arg('after_id')::uuid and "owner"."clusterGroupId" = (select "user"."clusterGroupId" from "user" where "user"."id" = sqlc.arg('user_id')::uuid) order by "asset_face"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetMetadataGetDeletesAll :many
+select "asset_metadata_audit"."id", "assetId", "key" from "asset_metadata_audit" as "asset_metadata_audit" left join "asset" on "asset"."id" = "asset_metadata_audit"."assetId" where "asset_metadata_audit"."id" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_metadata_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetMetadataGetDeletesAfter :many
+select "asset_metadata_audit"."id", "assetId", "key" from "asset_metadata_audit" as "asset_metadata_audit" left join "asset" on "asset"."id" = "asset_metadata_audit"."assetId" where "asset_metadata_audit"."id" < sqlc.arg('now_id')::uuid and "asset_metadata_audit"."id" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_metadata_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetMetadataGetUpsertsAll :many
+select "assetId", "key", "value", "asset_metadata"."updateId" from "asset_metadata" as "asset_metadata" inner join "asset" on "asset"."id" = "asset_metadata"."assetId" where "asset_metadata"."updateId" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_metadata"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetMetadataGetUpsertsAfter :many
+select "assetId", "key", "value", "asset_metadata"."updateId" from "asset_metadata" as "asset_metadata" inner join "asset" on "asset"."id" = "asset_metadata"."assetId" where "asset_metadata"."updateId" < sqlc.arg('now_id')::uuid and "asset_metadata"."updateId" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_metadata"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetOcrGetDeletesAll :many
+select "asset_ocr_audit"."id", "asset_ocr_audit"."assetId", "asset_ocr_audit"."deletedAt" from "asset_ocr_audit" as "asset_ocr_audit" left join "asset" on "asset"."id" = "asset_ocr_audit"."assetId" where "asset_ocr_audit"."id" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_ocr_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetOcrGetDeletesAfter :many
+select "asset_ocr_audit"."id", "asset_ocr_audit"."assetId", "asset_ocr_audit"."deletedAt" from "asset_ocr_audit" as "asset_ocr_audit" left join "asset" on "asset"."id" = "asset_ocr_audit"."assetId" where "asset_ocr_audit"."id" < sqlc.arg('now_id')::uuid and "asset_ocr_audit"."id" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_ocr_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadAssetOcrGetUpsertsAll :many
+select "asset_ocr"."id", "asset_ocr"."assetId", "asset_ocr"."x1", "asset_ocr"."y1", "asset_ocr"."x2", "asset_ocr"."y2", "asset_ocr"."x3", "asset_ocr"."y3", "asset_ocr"."x4", "asset_ocr"."y4", "asset_ocr"."text", "asset_ocr"."boxScore", "asset_ocr"."textScore", "asset_ocr"."updateId", "asset_ocr"."isVisible" from "asset_ocr" as "asset_ocr" inner join "asset" on "asset"."id" = "asset_ocr"."assetId" where "asset_ocr"."updateId" < sqlc.arg('now_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_ocr"."updateId" asc LIMIT 256;
+
+-- name: SyncReadAssetOcrGetUpsertsAfter :many
+select "asset_ocr"."id", "asset_ocr"."assetId", "asset_ocr"."x1", "asset_ocr"."y1", "asset_ocr"."x2", "asset_ocr"."y2", "asset_ocr"."x3", "asset_ocr"."y3", "asset_ocr"."x4", "asset_ocr"."y4", "asset_ocr"."text", "asset_ocr"."boxScore", "asset_ocr"."textScore", "asset_ocr"."updateId", "asset_ocr"."isVisible" from "asset_ocr" as "asset_ocr" inner join "asset" on "asset"."id" = "asset_ocr"."assetId" where "asset_ocr"."updateId" < sqlc.arg('now_id')::uuid and "asset_ocr"."updateId" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('user_id')::uuid order by "asset_ocr"."updateId" asc LIMIT 256;
+
+-- name: SyncReadMemoryGetDeletesAll :many
+select "id", "memoryId" from "memory_audit" as "memory_audit" where "memory_audit"."id" < sqlc.arg('now_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "memory_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadMemoryGetDeletesAfter :many
+select "id", "memoryId" from "memory_audit" as "memory_audit" where "memory_audit"."id" < sqlc.arg('now_id')::uuid and "memory_audit"."id" > sqlc.arg('after_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "memory_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadMemoryGetUpsertsAll :many
+select "id", "createdAt", "updatedAt", "deletedAt", "ownerId", "type", "data", "isSaved", "memoryAt", "seenAt", "showAt", "hideAt", "updateId" from "memory" as "memory" where "memory"."updateId" < sqlc.arg('now_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "memory"."updateId" asc LIMIT 256;
+
+-- name: SyncReadMemoryGetUpsertsAfter :many
+select "id", "createdAt", "updatedAt", "deletedAt", "ownerId", "type", "data", "isSaved", "memoryAt", "seenAt", "showAt", "hideAt", "updateId" from "memory" as "memory" where "memory"."updateId" < sqlc.arg('now_id')::uuid and "memory"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "memory"."updateId" asc LIMIT 256;
+
+-- name: SyncReadMemoryToAssetGetDeletesAll :many
+select "id", "memoryId", "assetId" from "memory_asset_audit" as "memory_asset_audit" where "memory_asset_audit"."id" < sqlc.arg('now_id')::uuid and "memoryId" in (select "id" from "memory" where "ownerId" = sqlc.arg('user_id')::uuid) order by "memory_asset_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadMemoryToAssetGetDeletesAfter :many
+select "id", "memoryId", "assetId" from "memory_asset_audit" as "memory_asset_audit" where "memory_asset_audit"."id" < sqlc.arg('now_id')::uuid and "memory_asset_audit"."id" > sqlc.arg('after_id')::uuid and "memoryId" in (select "id" from "memory" where "ownerId" = sqlc.arg('user_id')::uuid) order by "memory_asset_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadMemoryToAssetGetUpsertsV1All :many
+select "memoriesId" as "memoryId", "assetId" as "assetId", "updateId" from "memory_asset" as "memory_asset" where "memory_asset"."updateId" < sqlc.arg('now_id')::uuid and "memoriesId" in (select "id" from "memory" where "ownerId" = sqlc.arg('user_id')::uuid and "type" = 'on_this_day') order by "memory_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadMemoryToAssetGetUpsertsV1After :many
+select "memoriesId" as "memoryId", "assetId" as "assetId", "updateId" from "memory_asset" as "memory_asset" where "memory_asset"."updateId" < sqlc.arg('now_id')::uuid and "memory_asset"."updateId" > sqlc.arg('after_id')::uuid and "memoriesId" in (select "id" from "memory" where "ownerId" = sqlc.arg('user_id')::uuid and "type" = 'on_this_day') order by "memory_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadMemoryToAssetGetUpsertsAll :many
+select "memoriesId" as "memoryId", "assetId" as "assetId", "updateId" from "memory_asset" as "memory_asset" where "memory_asset"."updateId" < sqlc.arg('now_id')::uuid and "memoriesId" in (select "id" from "memory" where "ownerId" = sqlc.arg('user_id')::uuid) order by "memory_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadMemoryToAssetGetUpsertsAfter :many
+select "memoriesId" as "memoryId", "assetId" as "assetId", "updateId" from "memory_asset" as "memory_asset" where "memory_asset"."updateId" < sqlc.arg('now_id')::uuid and "memory_asset"."updateId" > sqlc.arg('after_id')::uuid and "memoriesId" in (select "id" from "memory" where "ownerId" = sqlc.arg('user_id')::uuid) order by "memory_asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerGetCreatedAfterAll :many
+select "sharedById", "createId" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid and "createId" < sqlc.arg('now_id')::uuid order by "partner"."createId" asc;
+
+-- name: SyncReadPartnerGetCreatedAfterAfter :many
+select "sharedById", "createId" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid and "createId" >= sqlc.arg('after_id')::uuid and "createId" < sqlc.arg('now_id')::uuid order by "partner"."createId" asc;
+
+-- name: SyncReadPartnerGetDeletesAll :many
+select "id", "sharedById", "sharedWithId" from "partner_audit" as "partner_audit" where "partner_audit"."id" < sqlc.arg('now_id')::uuid and ("sharedById" = sqlc.arg('user_id')::uuid or "sharedWithId" = sqlc.arg('user_id')::uuid) order by "partner_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPartnerGetDeletesAfter :many
+select "id", "sharedById", "sharedWithId" from "partner_audit" as "partner_audit" where "partner_audit"."id" < sqlc.arg('now_id')::uuid and "partner_audit"."id" > sqlc.arg('after_id')::uuid and ("sharedById" = sqlc.arg('user_id')::uuid or "sharedWithId" = sqlc.arg('user_id')::uuid) order by "partner_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPartnerGetUpsertsAll :many
+select "sharedById", "sharedWithId", "inTimeline", "updateId" from "partner" as "partner" where "partner"."updateId" < sqlc.arg('now_id')::uuid and ("sharedById" = sqlc.arg('user_id')::uuid or "sharedWithId" = sqlc.arg('user_id')::uuid) order by "partner"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerGetUpsertsAfter :many
+select "sharedById", "sharedWithId", "inTimeline", "updateId" from "partner" as "partner" where "partner"."updateId" < sqlc.arg('now_id')::uuid and "partner"."updateId" > sqlc.arg('after_id')::uuid and ("sharedById" = sqlc.arg('user_id')::uuid or "sharedWithId" = sqlc.arg('user_id')::uuid) order by "partner"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetGetBackfillAll :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."localDateTime", "asset"."createdAt", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", false as "isFavorite", "asset"."updateId" from "asset" as "asset" where "asset"."updateId" < sqlc.arg('now_id')::uuid and "asset"."updateId" <= sqlc.arg('before_id')::uuid and "ownerId" = sqlc.arg('origin_id')::uuid order by "asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetGetBackfillAfter :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."localDateTime", "asset"."createdAt", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", false as "isFavorite", "asset"."updateId" from "asset" as "asset" where "asset"."updateId" < sqlc.arg('now_id')::uuid and "asset"."updateId" <= sqlc.arg('before_id')::uuid and "asset"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" = sqlc.arg('origin_id')::uuid order by "asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetGetDeletesAll :many
+select "id", "assetId" from "asset_audit" as "asset_audit" where "asset_audit"."id" < sqlc.arg('now_id')::uuid and "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "asset_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetGetDeletesAfter :many
+select "id", "assetId" from "asset_audit" as "asset_audit" where "asset_audit"."id" < sqlc.arg('now_id')::uuid and "asset_audit"."id" > sqlc.arg('after_id')::uuid and "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "asset_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetGetUpsertsAll :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."localDateTime", "asset"."createdAt", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", false as "isFavorite", "asset"."updateId" from "asset" as "asset" where "asset"."updateId" < sqlc.arg('now_id')::uuid and "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetGetUpsertsAfter :many
+select "asset"."id", "asset"."ownerId", "asset"."originalFileName", "asset"."thumbhash", case when "asset"."isOffline" then "asset"."checksum" else coalesce("asset"."clientChecksum", "asset"."checksum") end as "checksum", "asset"."fileCreatedAt", "asset"."fileModifiedAt", "asset"."localDateTime", "asset"."createdAt", "asset"."type", "asset"."deletedAt", "asset"."visibility", "asset"."duration", "asset"."livePhotoVideoId", "asset"."stackId", "asset"."libraryId", "asset"."width", "asset"."height", "asset"."isEdited", false as "isFavorite", "asset"."updateId" from "asset" as "asset" where "asset"."updateId" < sqlc.arg('now_id')::uuid and "asset"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "asset"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetExifGetBackfillAll :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId" from "asset_exif" as "asset_exif" inner join "asset" on "asset"."id" = "asset_exif"."assetId" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and "asset_exif"."updateId" <= sqlc.arg('before_id')::uuid and "asset"."ownerId" = sqlc.arg('origin_id')::uuid order by "asset_exif"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetExifGetBackfillAfter :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId" from "asset_exif" as "asset_exif" inner join "asset" on "asset"."id" = "asset_exif"."assetId" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and "asset_exif"."updateId" <= sqlc.arg('before_id')::uuid and "asset_exif"."updateId" > sqlc.arg('after_id')::uuid and "asset"."ownerId" = sqlc.arg('origin_id')::uuid order by "asset_exif"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetExifGetUpsertsAll :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId" from "asset_exif" as "asset_exif" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and "assetId" in (select "id" from "asset" where "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid)) order by "asset_exif"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerAssetExifGetUpsertsAfter :many
+select "asset_exif"."assetId", "asset_exif"."description", "asset_exif"."exifImageWidth", "asset_exif"."exifImageHeight", "asset_exif"."fileSizeInByte", "asset_exif"."orientation", "asset_exif"."dateTimeOriginal", "asset_exif"."modifyDate", "asset_exif"."timeZone", "asset_exif"."latitude", "asset_exif"."longitude", "asset_exif"."projectionType", "asset_exif"."city", "asset_exif"."state", "asset_exif"."country", "asset_exif"."make", "asset_exif"."model", "asset_exif"."lensModel", "asset_exif"."fNumber", "asset_exif"."focalLength", "asset_exif"."iso", "asset_exif"."exposureTime", "asset_exif"."profileDescription", "asset_exif"."rating", "asset_exif"."fps", "asset_exif"."updateId" from "asset_exif" as "asset_exif" where "asset_exif"."updateId" < sqlc.arg('now_id')::uuid and "asset_exif"."updateId" > sqlc.arg('after_id')::uuid and "assetId" in (select "id" from "asset" where "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid)) order by "asset_exif"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerStackGetDeletesAll :many
+select "id", "stackId" from "stack_audit" as "stack_audit" where "stack_audit"."id" < sqlc.arg('now_id')::uuid and "userId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "stack_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPartnerStackGetDeletesAfter :many
+select "id", "stackId" from "stack_audit" as "stack_audit" where "stack_audit"."id" < sqlc.arg('now_id')::uuid and "stack_audit"."id" > sqlc.arg('after_id')::uuid and "userId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "stack_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPartnerStackGetBackfillAll :many
+select "stack"."id", "stack"."createdAt", "stack"."updatedAt", "stack"."primaryAssetId", "stack"."ownerId", "updateId" from "stack" as "stack" where "stack"."updateId" < sqlc.arg('now_id')::uuid and "stack"."updateId" <= sqlc.arg('before_id')::uuid and "ownerId" = sqlc.arg('origin_id')::uuid order by "stack"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerStackGetBackfillAfter :many
+select "stack"."id", "stack"."createdAt", "stack"."updatedAt", "stack"."primaryAssetId", "stack"."ownerId", "updateId" from "stack" as "stack" where "stack"."updateId" < sqlc.arg('now_id')::uuid and "stack"."updateId" <= sqlc.arg('before_id')::uuid and "stack"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" = sqlc.arg('origin_id')::uuid order by "stack"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerStackGetUpsertsAll :many
+select "stack"."id", "stack"."createdAt", "stack"."updatedAt", "stack"."primaryAssetId", "stack"."ownerId", "updateId" from "stack" as "stack" where "stack"."updateId" < sqlc.arg('now_id')::uuid and "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "stack"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPartnerStackGetUpsertsAfter :many
+select "stack"."id", "stack"."createdAt", "stack"."updatedAt", "stack"."primaryAssetId", "stack"."ownerId", "updateId" from "stack" as "stack" where "stack"."updateId" < sqlc.arg('now_id')::uuid and "stack"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" in (select "sharedById" from "partner" where "sharedWithId" = sqlc.arg('user_id')::uuid) order by "stack"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPersonGetDeletesAll :many
+select "id", "personGroupId" as "personId" from "person_audit" as "person_audit" where "person_audit"."id" < sqlc.arg('now_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "person_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPersonGetDeletesAfter :many
+select "id", "personGroupId" as "personId" from "person_audit" as "person_audit" where "person_audit"."id" < sqlc.arg('now_id')::uuid and "person_audit"."id" > sqlc.arg('after_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "person_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadPersonGetUpsertsAll :many
+select "personGroupId" as "id", "createdAt", "updatedAt", "ownerId", "name", "birthDate", "isHidden", "isFavorite", "color", "updateId", "faceAssetId" from "person" as "person" where "person"."updateId" < sqlc.arg('now_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "person"."updateId" asc LIMIT 256;
+
+-- name: SyncReadPersonGetUpsertsAfter :many
+select "personGroupId" as "id", "createdAt", "updatedAt", "ownerId", "name", "birthDate", "isHidden", "isFavorite", "color", "updateId", "faceAssetId" from "person" as "person" where "person"."updateId" < sqlc.arg('now_id')::uuid and "person"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "person"."updateId" asc LIMIT 256;
+
+-- name: SyncReadStackGetDeletesAll :many
+select "id", "stackId" from "stack_audit" as "stack_audit" where "stack_audit"."id" < sqlc.arg('now_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "stack_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadStackGetDeletesAfter :many
+select "id", "stackId" from "stack_audit" as "stack_audit" where "stack_audit"."id" < sqlc.arg('now_id')::uuid and "stack_audit"."id" > sqlc.arg('after_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "stack_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadStackGetUpsertsAll :many
+select "stack"."id", "stack"."createdAt", "stack"."updatedAt", "stack"."primaryAssetId", "stack"."ownerId", "updateId" from "stack" as "stack" where "stack"."updateId" < sqlc.arg('now_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "stack"."updateId" asc LIMIT 256;
+
+-- name: SyncReadStackGetUpsertsAfter :many
+select "stack"."id", "stack"."createdAt", "stack"."updatedAt", "stack"."primaryAssetId", "stack"."ownerId", "updateId" from "stack" as "stack" where "stack"."updateId" < sqlc.arg('now_id')::uuid and "stack"."updateId" > sqlc.arg('after_id')::uuid and "ownerId" = sqlc.arg('user_id')::uuid order by "stack"."updateId" asc LIMIT 256;
+
+-- name: SyncReadUserMetadataGetDeletesAll :many
+select "id", "userId", "key" from "user_metadata_audit" as "user_metadata_audit" where "user_metadata_audit"."id" < sqlc.arg('now_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "user_metadata_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadUserMetadataGetDeletesAfter :many
+select "id", "userId", "key" from "user_metadata_audit" as "user_metadata_audit" where "user_metadata_audit"."id" < sqlc.arg('now_id')::uuid and "user_metadata_audit"."id" > sqlc.arg('after_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "user_metadata_audit"."id" asc LIMIT 256;
+
+-- name: SyncReadUserMetadataGetUpsertsAll :many
+select "userId", "key", "value", "updateId" from "user_metadata" as "user_metadata" where "user_metadata"."updateId" < sqlc.arg('now_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "user_metadata"."updateId" asc LIMIT 256;
+
+-- name: SyncReadUserMetadataGetUpsertsAfter :many
+select "userId", "key", "value", "updateId" from "user_metadata" as "user_metadata" where "user_metadata"."updateId" < sqlc.arg('now_id')::uuid and "user_metadata"."updateId" > sqlc.arg('after_id')::uuid and "userId" = sqlc.arg('user_id')::uuid order by "user_metadata"."updateId" asc LIMIT 256;
+

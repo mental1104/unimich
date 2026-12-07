@@ -1,0 +1,12 @@
+/** 对照实际六接口认证、原 Cookie 属性、JSON 事件名和 HTTPS 提供方协议；不归一化错误或事件。 */
+import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{resolve}from'node:path';
+const paths=process.argv.slice(2);assert.equal(paths.length,2);for(const path of paths)assert(path.startsWith('/'));
+/** load 读取 directory 的脱敏收据并确认测试行、证书和环境已恢复，不读取私有控制配置或令牌。 */
+function load(directory){const read=file=>JSON.parse(readFileSync(resolve(directory,file),'utf8')),summary=read('summary.json');assert(summary.assertionsPassed);for(const key of['remainingBackends','remainingRepositories','remainingUsers'])assert.equal(summary.cleanup[key],0);for(const key of['configurationUnchanged','tlsEnvironmentRestored','providerStopped','privateFilesRemoved'])assert(summary.cleanup[key]);return{summary,http:read('http.json'),cookies:read('cookies.json'),events:read('events.json'),calls:read('provider-calls.json'),fixtures:read('fixtures.json')};}
+const[left,right]=paths.map(load);let compared=0;
+for(const row of left.http.filter(r=>r.label.startsWith('auth-'))){const other=right.http.find(r=>r.label===row.label);assert(other,row.label);assert.equal(row.status,other.status,row.label);assert.deepEqual(row.response,other.response,row.label+' response');assert.equal(row.contentType,other.contentType,row.label+' MIME');if(row.contentType===null||row.contentType?.startsWith('text/'))assert.equal(row.bytes,other.bytes,row.label+' scalar bytes');compared++;}
+assert.deepEqual(left.cookies,right.cookies,'Verified original cookie attributes');assert.deepEqual(left.events,right.events,'Exact JSON event names and zero data arguments');
+/** normalize 只映射已通过本地索引验证的 remoteId，其他提供方请求字段与凭据匹配结果保持原值。 */
+function normalize(calls,result){const aliases=new Map(result.fixtures.repos.map((r,i)=>[r.remote,'remote-'+i]));return calls.filter(c=>c.path.startsWith('/api/auth/oidc/device/')||c.path.endsWith('/adopt')||c.path==='/api/auth/ticket').map(call=>({...call,...(call.repositoryId?{repositoryId:aliases.get(call.repositoryId)??call.repositoryId}:{}),...(call.repositoryIds?{repositoryIds:call.repositoryIds.map(id=>aliases.get(id)??id)}:{})}));}
+assert.deepEqual(normalize(left.calls,left),normalize(right.calls,right),'Actual HTTPS provider protocol');
+console.log(JSON.stringify({kind:'futo_auth_http_https_comparison',passed:true,compared,cookiesEach:left.cookies.length,rawEventsEach:left.events.length,providerProtocolMatched:true,normalization:'Only independently verified fixture remoteId aliases; device codes and tokens never logged; no error/HTTP MIME/event-name normalization'}));

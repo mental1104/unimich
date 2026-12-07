@@ -1,10 +1,10 @@
-<img src=".github/assets/remmich-logo-credit.svg" alt="Remmich" width="128" align="left" />
+<img src=".github/assets/remmich-logo-credit.svg" alt="Unimich" width="128" align="left" />
 
-<b><font>Remmich</font></b>
+<b><font>Unimich</font></b>
 
- Personal Immich client for iPhone and iPad: browsing, backup, editing and management.
+ Unimich client for iPhone and iPad: browsing, backup, editing and management.
 
-This client is maintained in [mental1104/immich](https://github.com/mental1104/immich/tree/dev/ios) under `ios/` on `dev`, with history imported from [mental1104/Remmich](https://github.com/mental1104/Remmich) and [Ender-Wang/Remmich](https://github.com/Ender-Wang/Remmich). Backend `main` remains the Immich stable baseline. Run client commands from `ios/`. See [client/server contracts and current limitations](docs/fork-compatibility.md).
+This client is maintained in [mental1104/immix](https://github.com/mental1104/immix/tree/dev/ios) under `ios/` on `dev`, with history imported from [mental1104/Remmich](https://github.com/mental1104/Remmich) and [Ender-Wang/Remmich](https://github.com/Ender-Wang/Remmich). Backend `main` remains the Immich stable baseline. Run client commands from `ios/`. See [client/server contracts and current limitations](docs/fork-compatibility.md).
 
 <br clear="all" />
 
@@ -12,18 +12,18 @@ This client is maintained in [mental1104/immich](https://github.com/mental1104/i
   <a href="https://github.com/Ender-Wang/Remmich/releases/latest"><img src="https://img.shields.io/github/v/release/Ender-Wang/Remmich?label=version&amp;color=blue" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Swift-6-orange?logo=swift" alt="Swift 6" />
   <img src="https://img.shields.io/badge/iOS-26.6%2B-black?logo=apple" alt="iOS 26.6+" />
-  <a href="https://github.com/mental1104/immich/actions/workflows/ios-build.yml"><img src="https://github.com/mental1104/immich/actions/workflows/ios-build.yml/badge.svg" alt="Build" /></a>
-  <a href="https://github.com/mental1104/immich/actions/workflows/ios-test.yml"><img src="https://github.com/mental1104/immich/actions/workflows/ios-test.yml/badge.svg" alt="Tests" /></a>
+  <a href="https://github.com/mental1104/immix/actions/workflows/ios-build.yml"><img src="https://github.com/mental1104/immix/actions/workflows/ios-build.yml/badge.svg" alt="Build" /></a>
+  <a href="https://github.com/mental1104/immix/actions/workflows/ios-test.yml"><img src="https://github.com/mental1104/immix/actions/workflows/ios-test.yml/badge.svg" alt="Tests" /></a>
 </p>
 
-Remmich is a SwiftUI, UIKit, and AVKit client for your self-hosted Immich library. Browse photos, watch videos, revisit memories, and keep thumbnails and asset information available offline with explicit backup, non-destructive editing and management actions.
+Unimich is a SwiftUI, UIKit, and AVKit client for your self-hosted Immich library. Browse photos, watch videos, revisit memories, and keep thumbnails and asset information available offline with explicit backup, non-destructive editing and management actions.
 
 Browse Photos, Videos, Albums, and Library collections from your Immich account, with offline indexing, interactive album layouts, Sharing and Save to Photos. Search reads real account-scoped results with native filters and saved searches.
 
 See the **[Roadmap](#roadmap)** for current and planned work.
 
 <p align="center">
-  <img src=".github/assets/screenshots/gallery-desktop.svg" alt="Remmich onboarding, timeline, asset viewer, Info, map, date cards, Profile, Albums, and Library collections" width="100%" />
+  <img src=".github/assets/screenshots/gallery-desktop.svg" alt="Unimich onboarding, timeline, asset viewer, Info, map, date cards, Profile, Albums, and Library collections" width="100%" />
 </p>
 
 ## Install
@@ -81,7 +81,7 @@ You can also follow [Build and run](CONTRIBUTING.md#build-and-run) to build from
 
 The timeline places upcoming milestones above **Now** and completed work below it. Future milestones have no promised delivery dates.
 
-![Remmich roadmap showing M8 Search and Filters in progress, M7 Library collections completed on November 23, and earlier milestones.](.github/assets/roadmap-timeline.svg)
+![Unimich roadmap showing M8 Search and Filters in progress, M7 Library collections completed on November 23, and earlier milestones.](.github/assets/roadmap-timeline.svg)
 
 ### Now and next
 
@@ -107,7 +107,7 @@ Sharing, Download and Save to Photos operate on local copies without changing th
 
 ## Dependencies
 
-Remmich connects to [Immich](https://github.com/immich-app/immich) through the local [ImmichAPI package](Packages/ImmichAPI), generated from Immich's OpenAPI schema.
+Unimich connects to [Immich](https://github.com/immich-app/immich) through the local [ImmichAPI package](Packages/ImmichAPI), generated from Immich's OpenAPI schema.
 
 | Library | Resolved version | Purpose |
 | --- | --- | --- |

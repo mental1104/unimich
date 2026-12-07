@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "verdict": {
+      "type": "string"
+    },
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "diagnosis": {
+      "type": "string"
+    },
+    "style": {
+      "type": "string"
+    },
+    "mask": {
+      "type": "string"
+    },
+    "curve": {
+      "type": "string"
+    },
+    "recoverable": {
+      "type": "string"
+    },
+    "limits": {
+      "type": "string"
+    },
+    "lightroom": {
+      "minItems": 1,
+      "maxItems": 9,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "change",
+          "check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "snapseed": {
+      "minItems": 1,
+      "maxItems": 9,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "change",
+          "check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "photomator": {
+      "minItems": 1,
+      "maxItems": 9,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "change",
+          "check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "crop": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30
+            },
+            "top": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30
+            },
+            "right": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30
+            },
+            "bottom": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "left",
+            "top",
+            "right",
+            "bottom"
+          ],
+          "additionalProperties": false
+        },
+        "exposure": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "warmth": {
+          "type": "number",
+          "minimum": -0.15,
+          "maximum": 0.15
+        },
+        "contrast": {
+          "type": "number",
+          "minimum": -0.3,
+          "maximum": 0.3
+        },
+        "saturation": {
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 1.4
+        },
+        "regions": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "mask",
+                  "light"
+                ]
+              },
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "ellipse",
+                  "rectangle"
+                ]
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 97
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 97
+              },
+              "width": {
+                "type": "number",
+                "minimum": 3,
+                "maximum": 100
+              },
+              "height": {
+                "type": "number",
+                "minimum": 3,
+                "maximum": 100
+              },
+              "exposure": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "shape",
+              "target",
+              "x",
+              "y",
+              "width",
+              "height",
+              "exposure"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "crop",
+        "exposure",
+        "warmth",
+        "contrast",
+        "saturation",
+        "regions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "verdict",
+    "score",
+    "diagnosis",
+    "style",
+    "mask",
+    "curve",
+    "recoverable",
+    "limits",
+    "lightroom",
+    "snapseed",
+    "photomator",
+    "render"
+  ],
+  "additionalProperties": false
+}

@@ -160,10 +160,10 @@
           : snapshot?.image === 'embedded-preview'
             ? 'RAW embedded preview'
             : snapshot?.image === 'preview'
-              ? 'Immich preview'
+              ? 'Unimich preview'
               : 'not attached'}</small
     >
-    <p>Chats are saved in Immich. Images and context are sent to the server's Codex model provider.</p>
+    <p>Chats are saved in Unimich. Images and context are sent to the server's Codex model provider.</p>
     {#if snapshot}
       <details>
         <summary>Photo context</summary>

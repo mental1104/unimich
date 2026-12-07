@@ -1,14 +1,16 @@
-# Remmich 在 ios/ 中维护
+> 当前产品为 Unimich，统一构建与保留标识见 [单仓维护说明](unimich-monorepo.md)。
 
-2026-12-02 起，个人 iPhone / iPad 客户端直接维护在 `mental1104/immich` 的 `dev` 分支，目录为 `ios/`。服务端在 `server/`、网页在 `web/`；官方 Flutter 客户端仍在 `mobile/`。`main` 保持官方 Immich 稳定基线。
+# Unimich iOS 在 ios/ 中维护
+
+2026-12-02 起，个人 iPhone / iPad 客户端直接维护在 `mental1104/unimich` 的 `dev` 分支，目录为 `ios/`。服务端在 `server/`、网页在 `web/`；官方 Flutter 客户端仍在 `mobile/`。2026-12-07 起，`main` 和 `dev` 统一维护包含 Go API、Web、iOS 的 Unimich；原 TypeScript 基线保留在 `unimich-typescript-maintenance-20261207`。
 
 ## 历史与目录
 
 从 Remmich `664e8487dc7d1b598b4a70b7fe8a2e45e1745eaa` 导入完整源码，并以普通双亲合并保留全部原提交。原 `clients/remmich` gitlink 及其 .gitmodules 配置已移除；`e2e/test-assets` 子模块继续保留。旧 Remmich 仓库不删除，历史分支/暂停草稿不因此启用。产品 Swift、资源、Xcode 配置及 API 包锁文件保持原样；本轮只调整维护入口和路径。
 
 ```sh
-git clone --branch dev https://github.com/mental1104/immich.git
-cd immich/ios
+git clone --branch dev https://github.com/mental1104/unimich.git
+cd unimich/ios
 open Remmich.xcodeproj
 # 单独运行 API 包测试
 swift test --jobs 1 --package-path Packages/ImmichAPI

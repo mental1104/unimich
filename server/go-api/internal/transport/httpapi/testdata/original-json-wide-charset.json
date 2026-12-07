@@ -1,0 +1,1486 @@
+{
+  "sourceImage": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+  "node": "v24.22.1",
+  "iconv": "0.7.3",
+  "bodyParser": "2.4.0",
+  "pairedUnicodeOnly": true,
+  "cases": [
+    {
+      "label": "16-le-fixed-no-bom-0",
+      "charset": "utf-16le",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-no-bom-1",
+      "charset": "utf-16le",
+      "dataBase64": "ewB9AA==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-no-bom-2",
+      "charset": "utf-16le",
+      "dataBase64": "ewAiAHQAZQB4AHQAIgA6ACIASWw92ADeIgB9AA==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-no-bom-3",
+      "charset": "utf-16le",
+      "dataBase64": "ewAiAHQAZQB4AHQAIgA6AH0A",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-fixed-no-bom-4",
+      "charset": "utf-16le",
+      "dataBase64": "WwAxACwA",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-fixed-no-bom-5",
+      "charset": "utf-16le",
+      "dataBase64": "WwAiAElsPdgA3iIALABYAF0A",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-fixed-no-bom-6",
+      "charset": "utf-16le",
+      "dataBase64": "//57AH0A",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-bom-0",
+      "charset": "utf-16le",
+      "dataBase64": "//4=",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-bom-1",
+      "charset": "utf-16le",
+      "dataBase64": "//57AH0A",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-bom-2",
+      "charset": "utf-16le",
+      "dataBase64": "//57ACIAdABlAHgAdAAiADoAIgBJbD3YAN4iAH0A",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-fixed-bom-3",
+      "charset": "utf-16le",
+      "dataBase64": "//57ACIAdABlAHgAdAAiADoAfQA=",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-fixed-bom-4",
+      "charset": "utf-16le",
+      "dataBase64": "//5bADEALAA=",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-fixed-bom-5",
+      "charset": "utf-16le",
+      "dataBase64": "//5bACIASWw92ADeIgAsAFgAXQA=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-fixed-bom-6",
+      "charset": "utf-16le",
+      "dataBase64": "//7//nsAfQA=",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-no-bom-0",
+      "charset": "utf-16",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-no-bom-1",
+      "charset": "utf-16",
+      "dataBase64": "ewB9AA==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-no-bom-2",
+      "charset": "utf-16",
+      "dataBase64": "ewAiAHQAZQB4AHQAIgA6ACIASWw92ADeIgB9AA==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-no-bom-3",
+      "charset": "utf-16",
+      "dataBase64": "ewAiAHQAZQB4AHQAIgA6AH0A",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-no-bom-4",
+      "charset": "utf-16",
+      "dataBase64": "WwAxACwA",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-no-bom-5",
+      "charset": "utf-16",
+      "dataBase64": "WwAiAElsPdgA3iIALABYAF0A",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-no-bom-6",
+      "charset": "utf-16",
+      "dataBase64": "//57AH0A",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-bom-0",
+      "charset": "utf-16",
+      "dataBase64": "//4=",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-bom-1",
+      "charset": "utf-16",
+      "dataBase64": "//57AH0A",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-bom-2",
+      "charset": "utf-16",
+      "dataBase64": "//57ACIAdABlAHgAdAAiADoAIgBJbD3YAN4iAH0A",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-le-auto-bom-3",
+      "charset": "utf-16",
+      "dataBase64": "//57ACIAdABlAHgAdAAiADoAfQA=",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-bom-4",
+      "charset": "utf-16",
+      "dataBase64": "//5bADEALAA=",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-bom-5",
+      "charset": "utf-16",
+      "dataBase64": "//5bACIASWw92ADeIgAsAFgAXQA=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-le-auto-bom-6",
+      "charset": "utf-16",
+      "dataBase64": "//7//nsAfQA=",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-no-bom-0",
+      "charset": "utf-16be",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-no-bom-1",
+      "charset": "utf-16be",
+      "dataBase64": "AHsAfQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-no-bom-2",
+      "charset": "utf-16be",
+      "dataBase64": "AHsAIgB0AGUAeAB0ACIAOgAibEnYPd4AACIAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-no-bom-3",
+      "charset": "utf-16be",
+      "dataBase64": "AHsAIgB0AGUAeAB0ACIAOgB9",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-no-bom-4",
+      "charset": "utf-16be",
+      "dataBase64": "AFsAMQAs",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-no-bom-5",
+      "charset": "utf-16be",
+      "dataBase64": "AFsAImxJ2D3eAAAiACwAWABd",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-no-bom-6",
+      "charset": "utf-16be",
+      "dataBase64": "/v8AewB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-bom-0",
+      "charset": "utf-16be",
+      "dataBase64": "/v8=",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-bom-1",
+      "charset": "utf-16be",
+      "dataBase64": "/v8AewB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-bom-2",
+      "charset": "utf-16be",
+      "dataBase64": "/v8AewAiAHQAZQB4AHQAIgA6ACJsSdg93gAAIgB9",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-fixed-bom-3",
+      "charset": "utf-16be",
+      "dataBase64": "/v8AewAiAHQAZQB4AHQAIgA6AH0=",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-bom-4",
+      "charset": "utf-16be",
+      "dataBase64": "/v8AWwAxACw=",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-bom-5",
+      "charset": "utf-16be",
+      "dataBase64": "/v8AWwAibEnYPd4AACIALABYAF0=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-fixed-bom-6",
+      "charset": "utf-16be",
+      "dataBase64": "/v/+/wB7AH0=",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-no-bom-0",
+      "charset": "utf-16",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-no-bom-1",
+      "charset": "utf-16",
+      "dataBase64": "AHsAfQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-no-bom-2",
+      "charset": "utf-16",
+      "dataBase64": "AHsAIgB0AGUAeAB0ACIAOgAibEnYPd4AACIAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-no-bom-3",
+      "charset": "utf-16",
+      "dataBase64": "AHsAIgB0AGUAeAB0ACIAOgB9",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-no-bom-4",
+      "charset": "utf-16",
+      "dataBase64": "AFsAMQAs",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-no-bom-5",
+      "charset": "utf-16",
+      "dataBase64": "AFsAImxJ2D3eAAAiACwAWABd",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-no-bom-6",
+      "charset": "utf-16",
+      "dataBase64": "/v8AewB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-bom-0",
+      "charset": "utf-16",
+      "dataBase64": "/v8=",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-bom-1",
+      "charset": "utf-16",
+      "dataBase64": "/v8AewB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-bom-2",
+      "charset": "utf-16",
+      "dataBase64": "/v8AewAiAHQAZQB4AHQAIgA6ACJsSdg93gAAIgB9",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "16-be-auto-bom-3",
+      "charset": "utf-16",
+      "dataBase64": "/v8AewAiAHQAZQB4AHQAIgA6AH0=",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-bom-4",
+      "charset": "utf-16",
+      "dataBase64": "/v8AWwAxACw=",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-bom-5",
+      "charset": "utf-16",
+      "dataBase64": "/v8AWwAibEnYPd4AACIALABYAF0=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "16-be-auto-bom-6",
+      "charset": "utf-16",
+      "dataBase64": "/v/+/wB7AH0=",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-no-bom-0",
+      "charset": "utf-32le",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-no-bom-1",
+      "charset": "utf-32le",
+      "dataBase64": "ewAAAH0AAAA=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-no-bom-2",
+      "charset": "utf-32le",
+      "dataBase64": "ewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAAiAAAASWwAAAD2AQAiAAAAfQAAAA==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-no-bom-3",
+      "charset": "utf-32le",
+      "dataBase64": "ewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAB9AAAA",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-no-bom-4",
+      "charset": "utf-32le",
+      "dataBase64": "WwAAADEAAAAsAAAA",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-no-bom-5",
+      "charset": "utf-32le",
+      "dataBase64": "WwAAACIAAABJbAAAAPYBACIAAAAsAAAAWAAAAF0AAAA=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-no-bom-6",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAHsAAAB9AAAA",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-bom-0",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAA==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-bom-1",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAHsAAAB9AAAA",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-bom-2",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAIgAAAElsAAAA9gEAIgAAAH0AAAA=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-fixed-bom-3",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAfQAAAA==",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-bom-4",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAFsAAAAxAAAALAAAAA==",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-bom-5",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAFsAAAAiAAAASWwAAAD2AQAiAAAALAAAAFgAAABdAAAA",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-fixed-bom-6",
+      "charset": "utf-32le",
+      "dataBase64": "//4AAP/+AAB7AAAAfQAAAA==",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-no-bom-0",
+      "charset": "utf-32",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-no-bom-1",
+      "charset": "utf-32",
+      "dataBase64": "ewAAAH0AAAA=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-no-bom-2",
+      "charset": "utf-32",
+      "dataBase64": "ewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAAiAAAASWwAAAD2AQAiAAAAfQAAAA==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-no-bom-3",
+      "charset": "utf-32",
+      "dataBase64": "ewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAB9AAAA",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-no-bom-4",
+      "charset": "utf-32",
+      "dataBase64": "WwAAADEAAAAsAAAA",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-no-bom-5",
+      "charset": "utf-32",
+      "dataBase64": "WwAAACIAAABJbAAAAPYBACIAAAAsAAAAWAAAAF0AAAA=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-no-bom-6",
+      "charset": "utf-32",
+      "dataBase64": "//4AAHsAAAB9AAAA",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-bom-0",
+      "charset": "utf-32",
+      "dataBase64": "//4AAA==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-bom-1",
+      "charset": "utf-32",
+      "dataBase64": "//4AAHsAAAB9AAAA",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-bom-2",
+      "charset": "utf-32",
+      "dataBase64": "//4AAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAIgAAAElsAAAA9gEAIgAAAH0AAAA=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-le-auto-bom-3",
+      "charset": "utf-32",
+      "dataBase64": "//4AAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAfQAAAA==",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-bom-4",
+      "charset": "utf-32",
+      "dataBase64": "//4AAFsAAAAxAAAALAAAAA==",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-bom-5",
+      "charset": "utf-32",
+      "dataBase64": "//4AAFsAAAAiAAAASWwAAAD2AQAiAAAALAAAAFgAAABdAAAA",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-le-auto-bom-6",
+      "charset": "utf-32",
+      "dataBase64": "//4AAP/+AAB7AAAAfQAAAA==",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-no-bom-0",
+      "charset": "utf-32be",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-no-bom-1",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAewAAAH0=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-no-bom-2",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAAiAABsSQAB9gAAAAAiAAAAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-no-bom-3",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAB9",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-no-bom-4",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAWwAAADEAAAAs",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-no-bom-5",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAWwAAACIAAGxJAAH2AAAAACIAAAAsAAAAWAAAAF0=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-no-bom-6",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAAAHsAAAB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-bom-0",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/w==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-bom-1",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAAAHsAAAB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-bom-2",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAAAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAIgAAbEkAAfYAAAAAIgAAAH0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-fixed-bom-3",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAAAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-bom-4",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAAAFsAAAAxAAAALA==",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-bom-5",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAAAFsAAAAiAABsSQAB9gAAAAAiAAAALAAAAFgAAABd",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-fixed-bom-6",
+      "charset": "utf-32be",
+      "dataBase64": "AAD+/wAA/v8AAAB7AAAAfQ==",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-no-bom-0",
+      "charset": "utf-32",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-no-bom-1",
+      "charset": "utf-32",
+      "dataBase64": "AAAAewAAAH0=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-no-bom-2",
+      "charset": "utf-32",
+      "dataBase64": "AAAAewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAAiAABsSQAB9gAAAAAiAAAAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-no-bom-3",
+      "charset": "utf-32",
+      "dataBase64": "AAAAewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAB9",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-no-bom-4",
+      "charset": "utf-32",
+      "dataBase64": "AAAAWwAAADEAAAAs",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-no-bom-5",
+      "charset": "utf-32",
+      "dataBase64": "AAAAWwAAACIAAGxJAAH2AAAAACIAAAAsAAAAWAAAAF0=",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-no-bom-6",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAAAHsAAAB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-bom-0",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/w==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-bom-1",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAAAHsAAAB9",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-bom-2",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAAAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAIgAAbEkAAfYAAAAAIgAAAH0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "32-be-auto-bom-3",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAAAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-bom-4",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAAAFsAAAAxAAAALA==",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-bom-5",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAAAFsAAAAiAABsSQAB9gAAAAAiAAAALAAAAFgAAABd",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "32-be-auto-bom-6",
+      "charset": "utf-32",
+      "dataBase64": "AAD+/wAA/v8AAAB7AAAAfQ==",
+      "decodedBase64": "77u/e30=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-16le-1",
+      "charset": "utf-16le",
+      "dataBase64": "ewB9AP8=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "trailing-16le-2",
+      "charset": "utf-16le",
+      "dataBase64": "ewB9AP//",
+      "decodedBase64": "e33vv78=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-16le-3",
+      "charset": "utf-16le",
+      "dataBase64": "ewB9AP///w==",
+      "decodedBase64": "e33vv78=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-16be-1",
+      "charset": "utf-16be",
+      "dataBase64": "AHsAff8=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "trailing-16be-2",
+      "charset": "utf-16be",
+      "dataBase64": "AHsAff//",
+      "decodedBase64": "e33vv78=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-16be-3",
+      "charset": "utf-16be",
+      "dataBase64": "AHsAff///w==",
+      "decodedBase64": "e33vv78=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-32le-1",
+      "charset": "utf-32le",
+      "dataBase64": "ewAAAH0AAAD/",
+      "decodedBase64": "e33vv70=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-32le-2",
+      "charset": "utf-32le",
+      "dataBase64": "ewAAAH0AAAD//w==",
+      "decodedBase64": "e33vv70=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-32le-3",
+      "charset": "utf-32le",
+      "dataBase64": "ewAAAH0AAAD///8=",
+      "decodedBase64": "e33vv70=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-32be-1",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAewAAAH3/",
+      "decodedBase64": "e33vv70=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-32be-2",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAewAAAH3//w==",
+      "decodedBase64": "e33vv70=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "trailing-32be-3",
+      "charset": "utf-32be",
+      "dataBase64": "AAAAewAAAH3///8=",
+      "decodedBase64": "e33vv70=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "alias-utf-16-le",
+      "charset": "utf-16-le",
+      "dataBase64": "ewAiAHQAZQB4AHQAIgA6ACIASWw92ADeIgB9AA==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-16-be",
+      "charset": "utf-16-be",
+      "dataBase64": "AHsAIgB0AGUAeAB0ACIAOgAibEnYPd4AACIAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-32-le",
+      "charset": "utf-32-le",
+      "dataBase64": "ewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAAiAAAASWwAAAD2AQAiAAAAfQAAAA==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-32-be",
+      "charset": "utf-32-be",
+      "dataBase64": "AAAAewAAACIAAAB0AAAAZQAAAHgAAAB0AAAAIgAAADoAAAAiAABsSQAB9gAAAAAiAAAAfQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-16:2005",
+      "charset": "utf-16:2005",
+      "dataBase64": "//57ACIAdABlAHgAdAAiADoAIgBJbD3YAN4iAH0A",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-32:2026",
+      "charset": "utf-32:2026",
+      "dataBase64": "//4AAHsAAAAiAAAAdAAAAGUAAAB4AAAAdAAAACIAAAA6AAAAIgAAAElsAAAA9gEAIgAAAH0AAAA=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-8-",
+      "charset": "utf-8-",
+      "dataBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-0-false",
+      "charset": "utf-7",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-0-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OC0=",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-1-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FIc0FmUS0=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-1-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFld0I5LQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-2-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FIc0FJZy10ZXh0K0FDSS06K0FDSnNTZGc5M2dBQUlnQjkt",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-2-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFld0FpLXRleHQrQUNJLTorQUNKc1NkZzkzZ0FBSWdCOS0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-3-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FIc0FJZy10ZXh0K0FDSS06K0FIMC0=",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-encoded-3-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFld0FpLXRleHQrQUNJLTorQUgwLQ==",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-encoded-4-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FGcy0xLA==",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-encoded-4-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFXdy0xLA==",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-encoded-5-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FGc0FJbXhKMkQzZUFBQWktLFgrQUYwLQ==",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-encoded-5-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFXd0FpYkVuWVBkNEFBQ0ktLFgrQUYwLQ==",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-encoded-6-false",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFld0I5LQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-6-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92Lysvd0I3QUgwLQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-7-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FIc0FJZy10ZXh0K0FDSS06K0FDSnNTZGc5M2dBQUt3QW1BQ0lBZlEt",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCsmIn0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-7-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFld0FpLXRleHQrQUNJLTorQUNKc1NkZzkzZ0FBS3dBbUFDSUFmUS0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCsmIn0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-8-false",
+      "charset": "utf-7",
+      "dataBase64": "K0FIc0FJZy10ZXh0K0FDSS06K0FDTCsvdy14K0FDSUFmUS0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi77u/eCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-encoded-8-true",
+      "charset": "utf-7",
+      "dataBase64": "Ky92OEFld0FpLXRleHQrQUNJLTorQUNMKy93LXgrQUNJQWZRLQ==",
+      "decodedBase64": "eyJ0ZXh0Ijoi77u/eCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-0",
+      "charset": "utf-7",
+      "dataBase64": "e30=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-1",
+      "charset": "utf-7",
+      "dataBase64": "eyJhIjoiKy0mLSJ9",
+      "decodedBase64": "eyJhIjoiKyYtIn0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-2",
+      "charset": "utf-7",
+      "dataBase64": "Kw==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-3",
+      "charset": "utf-7",
+      "dataBase64": "Ky0=",
+      "decodedBase64": "Kw==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-4",
+      "charset": "utf-7",
+      "dataBase64": "Kyst",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-5",
+      "charset": "utf-7",
+      "dataBase64": "K0Et",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-6",
+      "charset": "utf-7",
+      "dataBase64": "K0FBLQ==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-7",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQS0=",
+      "decodedBase64": "AA==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-8",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQUEt",
+      "decodedBase64": "AA==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-9",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQUFBQUE=",
+      "decodedBase64": "AAA=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-10",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQUFBQUFB",
+      "decodedBase64": "AAAA",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-11",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQUFBQUFBQUE=",
+      "decodedBase64": "AAAA",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-12",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQUFBQSw=",
+      "decodedBase64": "AAAs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-13",
+      "charset": "utf-7",
+      "dataBase64": "K0FBQUFBQT0=",
+      "decodedBase64": "AAA9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-14",
+      "charset": "utf-7",
+      "dataBase64": "Jg==",
+      "decodedBase64": "Jg==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-15",
+      "charset": "utf-7",
+      "dataBase64": "Ji0=",
+      "decodedBase64": "Ji0=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-16",
+      "charset": "utf-7",
+      "dataBase64": "JiYt",
+      "decodedBase64": "JiYt",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-17",
+      "charset": "utf-7",
+      "dataBase64": "JkFBQSxBQS0=",
+      "decodedBase64": "JkFBQSxBQS0=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-raw-18",
+      "charset": "utf-7",
+      "dataBase64": "WyIrMkQzZUFBLSJd",
+      "decodedBase64": "WyLwn5iAIl0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-raw-19",
+      "charset": "utf-7",
+      "dataBase64": "WyImMkQzZUFBLSJd",
+      "decodedBase64": "WyImMkQzZUFBLSJd",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-high-bytes",
+      "charset": "utf-7",
+      "dataBase64": "WyKA/yJd",
+      "decodedBase64": "WyLvv73vv70iXQ==",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-0-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-0-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC0=",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-1-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "e30=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-1-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC17fQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-2-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "eyJ0ZXh0IjoiJmJFbllQZDRBLSJ9",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-2-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC17InRleHQiOiImYkVuWVBkNEEtIn0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-3-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "eyJ0ZXh0Ijp9",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-encoded-3-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC17InRleHQiOn0=",
+      "decodedBase64": "eyJ0ZXh0Ijp9",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-encoded-4-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "WzEs",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-encoded-4-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC1bMSw=",
+      "decodedBase64": "WzEs",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-encoded-5-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "WyImYkVuWVBkNEEtIixYXQ==",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-encoded-5-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC1bIiZiRW5ZUGQ0QS0iLFhd",
+      "decodedBase64": "WyLmsYnwn5iAIixYXQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-encoded-6-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC17fQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-6-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2LCssdy17fQ==",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-7-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "eyJ0ZXh0IjoiJmJFbllQZDRBLSsmLSJ9",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCsmIn0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-7-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC17InRleHQiOiImYkVuWVBkNEEtKyYtIn0=",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCsmIn0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-8-false",
+      "charset": "utf-7-imap",
+      "dataBase64": "eyJ0ZXh0IjoiJix2OC14In0=",
+      "decodedBase64": "eyJ0ZXh0IjoieCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-encoded-8-true",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jix2OC17InRleHQiOiImLHY4LXgifQ==",
+      "decodedBase64": "eyJ0ZXh0IjoieCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-raw-0",
+      "charset": "utf-7-imap",
+      "dataBase64": "e30=",
+      "decodedBase64": "e30=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-raw-1",
+      "charset": "utf-7-imap",
+      "dataBase64": "eyJhIjoiKy0mLSJ9",
+      "decodedBase64": "eyJhIjoiKy0mIn0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-raw-2",
+      "charset": "utf-7-imap",
+      "dataBase64": "Kw==",
+      "decodedBase64": "Kw==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-3",
+      "charset": "utf-7-imap",
+      "dataBase64": "Ky0=",
+      "decodedBase64": "Ky0=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-4",
+      "charset": "utf-7-imap",
+      "dataBase64": "Kyst",
+      "decodedBase64": "Kyst",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-5",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0Et",
+      "decodedBase64": "K0Et",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-6",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBLQ==",
+      "decodedBase64": "K0FBLQ==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-7",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQS0=",
+      "decodedBase64": "K0FBQS0=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-8",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQUEt",
+      "decodedBase64": "K0FBQUEt",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-9",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQUFBQUE=",
+      "decodedBase64": "K0FBQUFBQUE=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-10",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQUFBQUFB",
+      "decodedBase64": "K0FBQUFBQUFB",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-11",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQUFBQUFBQUE=",
+      "decodedBase64": "K0FBQUFBQUFBQUE=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-12",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQUFBQSw=",
+      "decodedBase64": "K0FBQUFBQSw=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-13",
+      "charset": "utf-7-imap",
+      "dataBase64": "K0FBQUFBQT0=",
+      "decodedBase64": "K0FBQUFBQT0=",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-14",
+      "charset": "utf-7-imap",
+      "dataBase64": "Jg==",
+      "decodedBase64": "",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-raw-15",
+      "charset": "utf-7-imap",
+      "dataBase64": "Ji0=",
+      "decodedBase64": "Jg==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-16",
+      "charset": "utf-7-imap",
+      "dataBase64": "JiYt",
+      "decodedBase64": "Jg==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-17",
+      "charset": "utf-7-imap",
+      "dataBase64": "JkFBQSxBQS0=",
+      "decodedBase64": "AOO8gA==",
+      "expectedStatus": 400
+    },
+    {
+      "label": "utf-7-imap-raw-18",
+      "charset": "utf-7-imap",
+      "dataBase64": "WyIrMkQzZUFBLSJd",
+      "decodedBase64": "WyIrMkQzZUFBLSJd",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-raw-19",
+      "charset": "utf-7-imap",
+      "dataBase64": "WyImMkQzZUFBLSJd",
+      "decodedBase64": "WyLwn5iAIl0=",
+      "expectedStatus": 200
+    },
+    {
+      "label": "utf-7-imap-high-bytes",
+      "charset": "utf-7-imap",
+      "dataBase64": "WyKA/yJd",
+      "decodedBase64": "WyLvv73vv70iXQ==",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-7:2005",
+      "charset": "utf-7:2005",
+      "dataBase64": "K0FIc0FJZy10ZXh0K0FDSS06K0FDSnNTZGc5M2dBQUlnQjkt",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    },
+    {
+      "label": "alias-utf-7-imap:2005",
+      "charset": "utf-7-imap:2005",
+      "dataBase64": "eyJ0ZXh0IjoiJmJFbllQZDRBLSJ9",
+      "decodedBase64": "eyJ0ZXh0Ijoi5rGJ8J+YgCJ9",
+      "expectedStatus": 200
+    }
+  ]
+}

@@ -626,7 +626,7 @@ struct PhotosView: View {
                     EmptyStateView(
                         title: "No \(contentName)",
                         message: media.canDownloadAssets
-                            ? "\(contentName) from your Immich library will appear here."
+                            ? "\(contentName) from your Unimich library will appear here."
                             : "Saved \(contentName.lowercased()) in the Remmich album will appear here.",
                         systemImage: contentName == "Videos" ? "video" : "photo.on.rectangle"
                     )

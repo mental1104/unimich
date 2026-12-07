@@ -1,0 +1,2244 @@
+{
+  "hls": {
+    "variants": [
+      {
+        "resolution": 480,
+        "codec": "av1",
+        "bitrate": 1000000
+      },
+      {
+        "resolution": 480,
+        "codec": "hevc",
+        "bitrate": 1200000
+      },
+      {
+        "resolution": 480,
+        "codec": "h264",
+        "bitrate": 800000
+      },
+      {
+        "resolution": 720,
+        "codec": "av1",
+        "bitrate": 2000000
+      },
+      {
+        "resolution": 720,
+        "codec": "hevc",
+        "bitrate": 2500000
+      },
+      {
+        "resolution": 720,
+        "codec": "h264",
+        "bitrate": 5000000
+      },
+      {
+        "resolution": 1080,
+        "codec": "av1",
+        "bitrate": 4000000
+      },
+      {
+        "resolution": 1080,
+        "codec": "hevc",
+        "bitrate": 4500000
+      },
+      {
+        "resolution": 1080,
+        "codec": "h264",
+        "bitrate": 8000000
+      },
+      {
+        "resolution": 1440,
+        "codec": "av1",
+        "bitrate": 7000000
+      },
+      {
+        "resolution": 1440,
+        "codec": "hevc",
+        "bitrate": 8000000
+      },
+      {
+        "resolution": 1440,
+        "codec": "h264",
+        "bitrate": 14000000
+      },
+      {
+        "resolution": 2160,
+        "codec": "av1",
+        "bitrate": 12000000
+      },
+      {
+        "resolution": 2160,
+        "codec": "hevc",
+        "bitrate": 14000000
+      },
+      {
+        "resolution": 2160,
+        "codec": "h264",
+        "bitrate": 25000000
+      },
+      {
+        "resolution": 240,
+        "codec": "av1",
+        "bitrate": 150000
+      },
+      {
+        "resolution": 240,
+        "codec": "hevc",
+        "bitrate": 200000
+      },
+      {
+        "resolution": 240,
+        "codec": "h264",
+        "bitrate": 250000
+      }
+    ],
+    "h264": [
+      {
+        "maxFrame": 1620,
+        "maxRate": 40500,
+        "token": "1e"
+      },
+      {
+        "maxFrame": 3600,
+        "maxRate": 108000,
+        "token": "1f"
+      },
+      {
+        "maxFrame": 5120,
+        "maxRate": 216000,
+        "token": "20"
+      },
+      {
+        "maxFrame": 8192,
+        "maxRate": 245760,
+        "token": "28"
+      },
+      {
+        "maxFrame": 8704,
+        "maxRate": 522240,
+        "token": "2a"
+      },
+      {
+        "maxFrame": 22080,
+        "maxRate": 589824,
+        "token": "32"
+      },
+      {
+        "maxFrame": 36864,
+        "maxRate": 983040,
+        "token": "33"
+      },
+      {
+        "maxFrame": 36864,
+        "maxRate": 2073600,
+        "token": "34"
+      },
+      {
+        "maxFrame": 139264,
+        "maxRate": 4177920,
+        "token": "3c"
+      },
+      {
+        "maxFrame": 139264,
+        "maxRate": 8355840,
+        "token": "3d"
+      },
+      {
+        "maxFrame": 139264,
+        "maxRate": 16711680,
+        "token": "3e"
+      }
+    ],
+    "hevc": [
+      {
+        "maxFrame": 552960,
+        "maxRate": 16588800,
+        "token": "L90"
+      },
+      {
+        "maxFrame": 983040,
+        "maxRate": 33177600,
+        "token": "L93"
+      },
+      {
+        "maxFrame": 2228224,
+        "maxRate": 66846720,
+        "token": "L120"
+      },
+      {
+        "maxFrame": 2228224,
+        "maxRate": 133693440,
+        "token": "L123"
+      },
+      {
+        "maxFrame": 8912896,
+        "maxRate": 267386880,
+        "token": "L150"
+      },
+      {
+        "maxFrame": 8912896,
+        "maxRate": 534773760,
+        "token": "L153"
+      },
+      {
+        "maxFrame": 8912896,
+        "maxRate": 1069547520,
+        "token": "L156"
+      },
+      {
+        "maxFrame": 35651584,
+        "maxRate": 1069547520,
+        "token": "L180"
+      },
+      {
+        "maxFrame": 35651584,
+        "maxRate": 2139095040,
+        "token": "L183"
+      },
+      {
+        "maxFrame": 35651584,
+        "maxRate": 4278190080,
+        "token": "L186"
+      }
+    ],
+    "av1": [
+      {
+        "maxFrame": 665856,
+        "maxRate": 19975168,
+        "token": "04M"
+      },
+      {
+        "maxFrame": 1065024,
+        "maxRate": 31950336,
+        "token": "05M"
+      },
+      {
+        "maxFrame": 2359296,
+        "maxRate": 70778880,
+        "token": "08M"
+      },
+      {
+        "maxFrame": 2359296,
+        "maxRate": 141557760,
+        "token": "09M"
+      },
+      {
+        "maxFrame": 8912896,
+        "maxRate": 267386880,
+        "token": "12M"
+      },
+      {
+        "maxFrame": 8912896,
+        "maxRate": 534773760,
+        "token": "13M"
+      },
+      {
+        "maxFrame": 8912896,
+        "maxRate": 1069547520,
+        "token": "14M"
+      },
+      {
+        "maxFrame": 35651584,
+        "maxRate": 1069547520,
+        "token": "16M"
+      },
+      {
+        "maxFrame": 35651584,
+        "maxRate": 2139095040,
+        "token": "17M"
+      },
+      {
+        "maxFrame": 35651584,
+        "maxRate": 4278190080,
+        "token": "18M"
+      }
+    ],
+    "segmentDuration": 1,
+    "previewResolution": 240,
+    "version": 7
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "backup": {
+        "$ref": "#/$defs/AdminConfigBackupsDto"
+      },
+      "ffmpeg": {
+        "$ref": "#/$defs/AdminConfigFFmpegDto"
+      },
+      "integrityChecks": {
+        "$ref": "#/$defs/AdminConfigIntegrityChecksDto"
+      },
+      "job": {
+        "$ref": "#/$defs/AdminConfigJobDto"
+      },
+      "logging": {
+        "$ref": "#/$defs/AdminConfigLoggingDto"
+      },
+      "machineLearning": {
+        "$ref": "#/$defs/AdminConfigMachineLearningDto"
+      },
+      "map": {
+        "$ref": "#/$defs/AdminConfigMapDto"
+      },
+      "reverseGeocoding": {
+        "$ref": "#/$defs/AdminConfigReverseGeocodingDto"
+      },
+      "metadata": {
+        "$ref": "#/$defs/AdminConfigMetadataDto"
+      },
+      "oauth": {
+        "$ref": "#/$defs/AdminConfigOAuthDto"
+      },
+      "passkey": {
+        "$ref": "#/$defs/AdminConfigPasskeyDto"
+      },
+      "passwordLogin": {
+        "$ref": "#/$defs/AdminConfigPasswordLoginDto"
+      },
+      "storageTemplate": {
+        "$ref": "#/$defs/AdminConfigStorageTemplateDto"
+      },
+      "image": {
+        "$ref": "#/$defs/AdminConfigImageDto"
+      },
+      "newVersionCheck": {
+        "$ref": "#/$defs/AdminConfigNewVersionCheckDto"
+      },
+      "nightlyTasks": {
+        "$ref": "#/$defs/AdminConfigNightlyTasksDto"
+      },
+      "trash": {
+        "$ref": "#/$defs/AdminConfigTrashDto"
+      },
+      "theme": {
+        "$ref": "#/$defs/AdminConfigThemeDto"
+      },
+      "library": {
+        "$ref": "#/$defs/AdminConfigLibraryDto"
+      },
+      "notifications": {
+        "$ref": "#/$defs/AdminConfigNotificationsDto"
+      },
+      "templates": {
+        "$ref": "#/$defs/AdminConfigTemplatesDto"
+      },
+      "server": {
+        "$ref": "#/$defs/AdminConfigServerDto"
+      },
+      "user": {
+        "$ref": "#/$defs/AdminConfigUserDto"
+      }
+    },
+    "required": [
+      "backup",
+      "ffmpeg",
+      "integrityChecks",
+      "job",
+      "logging",
+      "machineLearning",
+      "map",
+      "reverseGeocoding",
+      "metadata",
+      "oauth",
+      "passkey",
+      "passwordLogin",
+      "storageTemplate",
+      "image",
+      "newVersionCheck",
+      "nightlyTasks",
+      "trash",
+      "theme",
+      "library",
+      "notifications",
+      "templates",
+      "server",
+      "user"
+    ],
+    "description": "Configuration properties that are visible to the admin",
+    "$defs": {
+      "AdminConfigBackupsDto": {
+        "type": "object",
+        "properties": {
+          "beta": {
+            "description": "Whether the backups feature is enabled",
+            "type": "boolean"
+          },
+          "database": {
+            "$ref": "#/$defs/AdminConfigDatabaseBackupDto"
+          }
+        },
+        "required": [
+          "database"
+        ]
+      },
+      "AdminConfigDatabaseBackupDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "cronExpression": {
+            "type": "string",
+            "description": "Cron expression"
+          },
+          "keepLastAmount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Keep last amount"
+          }
+        },
+        "required": [
+          "enabled",
+          "cronExpression",
+          "keepLastAmount"
+        ]
+      },
+      "AdminConfigFFmpegDto": {
+        "type": "object",
+        "properties": {
+          "crf": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 51,
+            "description": "CRF"
+          },
+          "threads": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Threads"
+          },
+          "preset": {
+            "type": "string",
+            "description": "Preset"
+          },
+          "targetVideoCodec": {
+            "$ref": "#/$defs/VideoCodec"
+          },
+          "acceptedVideoCodecs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VideoCodec"
+            },
+            "description": "Accepted video codecs"
+          },
+          "targetAudioCodec": {
+            "$ref": "#/$defs/AudioCodec"
+          },
+          "acceptedAudioCodecs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AudioCodec"
+            },
+            "description": "Accepted audio codecs"
+          },
+          "acceptedContainers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VideoContainer"
+            },
+            "description": "Accepted containers"
+          },
+          "targetResolution": {
+            "type": "string",
+            "description": "Target resolution"
+          },
+          "maxBitrate": {
+            "type": "string",
+            "description": "Max bitrate"
+          },
+          "bframes": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 16,
+            "description": "B-frames"
+          },
+          "refs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "References"
+          },
+          "gopSize": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "GOP size"
+          },
+          "temporalAQ": {
+            "type": "boolean",
+            "description": "Temporal AQ"
+          },
+          "cqMode": {
+            "$ref": "#/$defs/CQMode"
+          },
+          "twoPass": {
+            "type": "boolean",
+            "description": "Two pass"
+          },
+          "preferredHwDevice": {
+            "type": "string",
+            "description": "Preferred hardware device"
+          },
+          "transcode": {
+            "$ref": "#/$defs/TranscodePolicy"
+          },
+          "accel": {
+            "$ref": "#/$defs/TranscodeHWAccel"
+          },
+          "accelDecode": {
+            "type": "boolean",
+            "description": "Accelerated decode"
+          },
+          "tonemap": {
+            "$ref": "#/$defs/ToneMapping"
+          },
+          "realtime": {
+            "$ref": "#/$defs/AdminConfigFFmpegRealtimeDto"
+          }
+        },
+        "required": [
+          "crf",
+          "threads",
+          "preset",
+          "targetVideoCodec",
+          "acceptedVideoCodecs",
+          "targetAudioCodec",
+          "acceptedAudioCodecs",
+          "acceptedContainers",
+          "targetResolution",
+          "maxBitrate",
+          "bframes",
+          "refs",
+          "gopSize",
+          "temporalAQ",
+          "cqMode",
+          "twoPass",
+          "preferredHwDevice",
+          "transcode",
+          "accel",
+          "accelDecode",
+          "tonemap",
+          "realtime"
+        ]
+      },
+      "VideoCodec": {
+        "type": "string",
+        "enum": [
+          "h264",
+          "hevc",
+          "vp9",
+          "av1"
+        ],
+        "description": "Target video codec"
+      },
+      "AudioCodec": {
+        "type": "string",
+        "enum": [
+          "mp3",
+          "aac",
+          "opus",
+          "pcm_s16le"
+        ],
+        "description": "Target audio codec"
+      },
+      "VideoContainer": {
+        "type": "string",
+        "enum": [
+          "mov",
+          "mp4",
+          "ogg",
+          "webm"
+        ],
+        "description": "Accepted video containers"
+      },
+      "CQMode": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "cqp",
+          "icq"
+        ],
+        "description": "CQ mode"
+      },
+      "TranscodePolicy": {
+        "type": "string",
+        "enum": [
+          "all",
+          "optimal",
+          "bitrate",
+          "required",
+          "disabled"
+        ],
+        "description": "Transcode policy"
+      },
+      "TranscodeHWAccel": {
+        "type": "string",
+        "enum": [
+          "nvenc",
+          "qsv",
+          "vaapi",
+          "rkmpp",
+          "disabled"
+        ],
+        "description": "Transcode hardware acceleration"
+      },
+      "ToneMapping": {
+        "type": "string",
+        "enum": [
+          "hable",
+          "mobius",
+          "reinhard",
+          "disabled"
+        ],
+        "description": "Tone mapping"
+      },
+      "AdminConfigFFmpegRealtimeDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable real-time HLS transcoding (alpha)"
+          },
+          "videoCodecs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VideoCodec"
+            },
+            "description": "Video codecs to use for real-time HLS transcoding"
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/HlsVideoResolution"
+            },
+            "description": "Resolutions to use for real-time HLS transcoding"
+          }
+        },
+        "required": [
+          "enabled",
+          "videoCodecs",
+          "resolutions"
+        ]
+      },
+      "HlsVideoResolution": {
+        "type": "integer",
+        "enum": [
+          480,
+          720,
+          1080,
+          1440,
+          2160
+        ],
+        "description": "HLS video resolution"
+      },
+      "AdminConfigIntegrityChecksDto": {
+        "type": "object",
+        "properties": {
+          "missingFiles": {
+            "$ref": "#/$defs/AdminConfigIntegrityJobDto"
+          },
+          "untrackedFiles": {
+            "$ref": "#/$defs/AdminConfigIntegrityJobDto"
+          },
+          "checksumFiles": {
+            "$ref": "#/$defs/AdminConfigIntegrityChecksumJobDto"
+          }
+        },
+        "required": [
+          "missingFiles",
+          "untrackedFiles",
+          "checksumFiles"
+        ],
+        "description": "Integrity checks config"
+      },
+      "AdminConfigIntegrityJobDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "cronExpression": {
+            "type": "string",
+            "description": "Cron expression for when the integrity check should run"
+          }
+        },
+        "required": [
+          "enabled",
+          "cronExpression"
+        ],
+        "description": "Integrity job config"
+      },
+      "AdminConfigIntegrityChecksumJobDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "cronExpression": {
+            "type": "string",
+            "description": "Cron expression for when the integrity check should run"
+          },
+          "timeLimit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How long the integrity checksum job may run for"
+          },
+          "percentageLimit": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Percentage limit of the integrity checksum job",
+            "format": "double"
+          }
+        },
+        "required": [
+          "enabled",
+          "cronExpression",
+          "timeLimit",
+          "percentageLimit"
+        ],
+        "description": "Integrity checksum job config"
+      },
+      "AdminConfigJobDto": {
+        "type": "object",
+        "properties": {
+          "thumbnailGeneration": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "metadataExtraction": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "videoConversion": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "faceDetection": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "smartSearch": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "backgroundTask": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "migration": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "search": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "sidecar": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "library": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "notifications": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "ocr": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "workflow": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "editor": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          },
+          "integrityCheck": {
+            "$ref": "#/$defs/AdminConfigJobSettingsDto"
+          }
+        },
+        "required": [
+          "thumbnailGeneration",
+          "metadataExtraction",
+          "videoConversion",
+          "faceDetection",
+          "smartSearch",
+          "backgroundTask",
+          "migration",
+          "search",
+          "sidecar",
+          "library",
+          "notifications",
+          "ocr",
+          "workflow",
+          "editor",
+          "integrityCheck"
+        ]
+      },
+      "AdminConfigJobSettingsDto": {
+        "type": "object",
+        "properties": {
+          "concurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Concurrency"
+          }
+        },
+        "required": [
+          "concurrency"
+        ]
+      },
+      "AdminConfigLoggingDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "level": {
+            "$ref": "#/$defs/LogLevel"
+          }
+        },
+        "required": [
+          "enabled",
+          "level"
+        ]
+      },
+      "LogLevel": {
+        "type": "string",
+        "enum": [
+          "verbose",
+          "debug",
+          "log",
+          "warn",
+          "error",
+          "fatal"
+        ],
+        "description": "Log level"
+      },
+      "AdminConfigMachineLearningDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "urls": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ML service URLs"
+          },
+          "availabilityChecks": {
+            "$ref": "#/$defs/AdminConfigMachineLearningAvailabilityChecksDto"
+          },
+          "clip": {
+            "$ref": "#/$defs/AdminConfigClipDto"
+          },
+          "duplicateDetection": {
+            "$ref": "#/$defs/AdminConfigDuplicateDetectionDto"
+          },
+          "facialRecognition": {
+            "$ref": "#/$defs/AdminConfigFacialRecognitionDto"
+          },
+          "ocr": {
+            "$ref": "#/$defs/AdminConfigOcrDto"
+          }
+        },
+        "required": [
+          "enabled",
+          "urls",
+          "availabilityChecks",
+          "clip",
+          "duplicateDetection",
+          "facialRecognition",
+          "ocr"
+        ]
+      },
+      "AdminConfigMachineLearningAvailabilityChecksDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "enabled",
+          "timeout",
+          "interval"
+        ]
+      },
+      "AdminConfigClipDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the task is enabled"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "Name of the model to use"
+          }
+        },
+        "required": [
+          "enabled",
+          "modelName"
+        ]
+      },
+      "AdminConfigDuplicateDetectionDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the task is enabled"
+          },
+          "maxDistance": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 0.1,
+            "description": "Maximum distance threshold for duplicate detection",
+            "format": "double"
+          }
+        },
+        "required": [
+          "enabled",
+          "maxDistance"
+        ]
+      },
+      "AdminConfigFacialRecognitionDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the task is enabled"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "Name of the model to use"
+          },
+          "minScore": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "description": "Minimum confidence score for face detection",
+            "format": "double"
+          },
+          "maxDistance": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 2,
+            "description": "Maximum distance threshold for face recognition",
+            "format": "double"
+          },
+          "minFaces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Minimum number of faces required for recognition"
+          }
+        },
+        "required": [
+          "enabled",
+          "modelName",
+          "minScore",
+          "maxDistance",
+          "minFaces"
+        ]
+      },
+      "AdminConfigOcrDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the task is enabled"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "Name of the model to use"
+          },
+          "maxResolution": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Maximum resolution for OCR processing"
+          },
+          "minDetectionScore": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "description": "Minimum confidence score for text detection",
+            "format": "double"
+          },
+          "minRecognitionScore": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "description": "Minimum confidence score for text recognition",
+            "format": "double"
+          }
+        },
+        "required": [
+          "enabled",
+          "modelName",
+          "maxResolution",
+          "minDetectionScore",
+          "minRecognitionScore"
+        ]
+      },
+      "AdminConfigMapDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "lightStyle": {
+            "type": "string",
+            "format": "uri",
+            "description": "Light map style URL"
+          },
+          "darkStyle": {
+            "type": "string",
+            "format": "uri",
+            "description": "Dark map style URL"
+          }
+        },
+        "required": [
+          "enabled",
+          "lightStyle",
+          "darkStyle"
+        ]
+      },
+      "AdminConfigReverseGeocodingDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "AdminConfigMetadataDto": {
+        "type": "object",
+        "properties": {
+          "faces": {
+            "$ref": "#/$defs/AdminConfigFacesDto"
+          }
+        },
+        "required": [
+          "faces"
+        ]
+      },
+      "AdminConfigFacesDto": {
+        "type": "object",
+        "properties": {
+          "import": {
+            "type": "boolean",
+            "description": "Import"
+          }
+        },
+        "required": [
+          "import"
+        ]
+      },
+      "AdminConfigOAuthDto": {
+        "type": "object",
+        "properties": {
+          "autoLaunch": {
+            "type": "boolean",
+            "description": "Auto launch"
+          },
+          "autoRegister": {
+            "type": "boolean",
+            "description": "Auto register"
+          },
+          "buttonText": {
+            "type": "string",
+            "description": "Button text"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Client ID"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Client secret"
+          },
+          "tokenEndpointAuthMethod": {
+            "$ref": "#/$defs/OAuthTokenEndpointAuthMethod"
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Timeout"
+          },
+          "allowInsecureRequests": {
+            "type": "boolean",
+            "description": "Allow insecure requests"
+          },
+          "defaultStorageQuota": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Default storage quota"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "issuerUrl": {
+            "type": "string",
+            "description": "Issuer URL"
+          },
+          "accountManagementUrl": {
+            "default": "",
+            "type": "string",
+            "description": "Account management URL"
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "OAuth prompt parameter (e.g. select_account, login, consent)"
+          },
+          "endSessionEndpoint": {
+            "type": "string",
+            "description": "End session endpoint"
+          },
+          "signingAlgorithm": {
+            "type": "string",
+            "description": "Signing algorithm"
+          },
+          "profileSigningAlgorithm": {
+            "type": "string",
+            "description": "Profile signing algorithm"
+          },
+          "storageLabelClaim": {
+            "type": "string",
+            "description": "Storage label claim"
+          },
+          "storageQuotaClaim": {
+            "type": "string",
+            "description": "Storage quota claim"
+          },
+          "roleClaim": {
+            "type": "string",
+            "description": "Role claim"
+          },
+          "mobileOverrideEnabled": {
+            "type": "boolean",
+            "description": "Mobile override enabled"
+          },
+          "mobileRedirectUri": {
+            "type": "string",
+            "description": "Mobile redirect URI (set to empty string to disable)"
+          }
+        },
+        "required": [
+          "autoLaunch",
+          "autoRegister",
+          "buttonText",
+          "clientId",
+          "clientSecret",
+          "tokenEndpointAuthMethod",
+          "timeout",
+          "allowInsecureRequests",
+          "defaultStorageQuota",
+          "enabled",
+          "issuerUrl",
+          "scope",
+          "prompt",
+          "endSessionEndpoint",
+          "signingAlgorithm",
+          "profileSigningAlgorithm",
+          "storageLabelClaim",
+          "storageQuotaClaim",
+          "roleClaim",
+          "mobileOverrideEnabled",
+          "mobileRedirectUri"
+        ]
+      },
+      "OAuthTokenEndpointAuthMethod": {
+        "type": "string",
+        "enum": [
+          "client_secret_post",
+          "client_secret_basic"
+        ],
+        "description": "OAuth token endpoint auth method"
+      },
+      "AdminConfigPasskeyDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Passkey domain"
+          },
+          "additionalDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Additional domains"
+          }
+        },
+        "required": [
+          "enabled",
+          "domain",
+          "additionalDomains"
+        ]
+      },
+      "AdminConfigPasswordLoginDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "AdminConfigStorageTemplateDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "hashVerificationEnabled": {
+            "type": "boolean",
+            "description": "Hash verification enabled"
+          },
+          "template": {
+            "type": "string",
+            "description": "Template"
+          }
+        },
+        "required": [
+          "enabled",
+          "hashVerificationEnabled",
+          "template"
+        ]
+      },
+      "AdminConfigImageDto": {
+        "type": "object",
+        "properties": {
+          "thumbnail": {
+            "$ref": "#/$defs/AdminConfigGeneratedImageDto"
+          },
+          "preview": {
+            "$ref": "#/$defs/AdminConfigGeneratedImageDto"
+          },
+          "fullsize": {
+            "$ref": "#/$defs/AdminConfigGeneratedFullsizeImageDto"
+          },
+          "colorspace": {
+            "$ref": "#/$defs/Colorspace"
+          },
+          "extractEmbedded": {
+            "type": "boolean",
+            "description": "Extract embedded"
+          }
+        },
+        "required": [
+          "thumbnail",
+          "preview",
+          "fullsize",
+          "colorspace",
+          "extractEmbedded"
+        ]
+      },
+      "AdminConfigGeneratedImageDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "$ref": "#/$defs/ImageFormat"
+          },
+          "quality": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Quality"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Size"
+          },
+          "progressive": {
+            "description": "Progressive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format",
+          "quality",
+          "size"
+        ]
+      },
+      "ImageFormat": {
+        "type": "string",
+        "enum": [
+          "jpeg",
+          "jxl",
+          "webp"
+        ],
+        "description": "Image format"
+      },
+      "AdminConfigGeneratedFullsizeImageDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "format": {
+            "$ref": "#/$defs/ImageFormat"
+          },
+          "quality": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Quality"
+          },
+          "progressive": {
+            "description": "Progressive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "format",
+          "quality"
+        ]
+      },
+      "Colorspace": {
+        "type": "string",
+        "enum": [
+          "srgb",
+          "p3"
+        ],
+        "description": "Colorspace"
+      },
+      "AdminConfigNewVersionCheckDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "channel": {
+            "$ref": "#/$defs/ReleaseChannel"
+          }
+        },
+        "required": [
+          "enabled",
+          "channel"
+        ]
+      },
+      "ReleaseChannel": {
+        "type": "string",
+        "enum": [
+          "stable",
+          "releaseCandidate"
+        ],
+        "description": "Release channel"
+      },
+      "AdminConfigNightlyTasksDto": {
+        "type": "object",
+        "properties": {
+          "startTime": {
+            "type": "string",
+            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "Start time (HH:MM)"
+          },
+          "databaseCleanup": {
+            "type": "boolean",
+            "description": "Database cleanup"
+          },
+          "missingThumbnails": {
+            "type": "boolean",
+            "description": "Missing thumbnails"
+          },
+          "clusterNewFaces": {
+            "type": "boolean",
+            "description": "Cluster new faces"
+          },
+          "generateMemories": {
+            "type": "boolean",
+            "description": "Generate memories"
+          },
+          "syncQuotaUsage": {
+            "type": "boolean",
+            "description": "Sync quota usage"
+          }
+        },
+        "required": [
+          "startTime",
+          "databaseCleanup",
+          "missingThumbnails",
+          "clusterNewFaces",
+          "generateMemories",
+          "syncQuotaUsage"
+        ]
+      },
+      "AdminConfigTrashDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Days"
+          }
+        },
+        "required": [
+          "enabled",
+          "days"
+        ]
+      },
+      "AdminConfigThemeDto": {
+        "type": "object",
+        "properties": {
+          "customCss": {
+            "type": "string",
+            "description": "Custom CSS for theming"
+          }
+        },
+        "required": [
+          "customCss"
+        ]
+      },
+      "AdminConfigLibraryDto": {
+        "type": "object",
+        "properties": {
+          "scan": {
+            "$ref": "#/$defs/AdminConfigLibraryScanDto"
+          },
+          "watch": {
+            "$ref": "#/$defs/AdminConfigLibraryWatchDto"
+          }
+        },
+        "required": [
+          "scan",
+          "watch"
+        ]
+      },
+      "AdminConfigLibraryScanDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          },
+          "cronExpression": {
+            "type": "string",
+            "description": "Cron expression"
+          }
+        },
+        "required": [
+          "enabled",
+          "cronExpression"
+        ]
+      },
+      "AdminConfigLibraryWatchDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "AdminConfigNotificationsDto": {
+        "type": "object",
+        "properties": {
+          "smtp": {
+            "$ref": "#/$defs/AdminConfigSmtpDto"
+          }
+        },
+        "required": [
+          "smtp"
+        ]
+      },
+      "AdminConfigSmtpDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether SMTP email notifications are enabled"
+          },
+          "from": {
+            "type": "string",
+            "description": "Email address to send from"
+          },
+          "replyTo": {
+            "type": "string",
+            "description": "Email address for replies"
+          },
+          "transport": {
+            "$ref": "#/$defs/AdminConfigSmtpTransportDto"
+          }
+        },
+        "required": [
+          "enabled",
+          "from",
+          "replyTo",
+          "transport"
+        ]
+      },
+      "AdminConfigSmtpTransportDto": {
+        "type": "object",
+        "properties": {
+          "ignoreCert": {
+            "type": "boolean",
+            "description": "Whether to ignore SSL certificate errors"
+          },
+          "host": {
+            "type": "string",
+            "description": "SMTP server hostname"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "SMTP server port"
+          },
+          "secure": {
+            "type": "boolean",
+            "description": "Whether to use secure connection (TLS/SSL)"
+          },
+          "username": {
+            "type": "string",
+            "description": "SMTP username"
+          },
+          "password": {
+            "type": "string",
+            "description": "SMTP password"
+          }
+        },
+        "required": [
+          "ignoreCert",
+          "host",
+          "port",
+          "secure",
+          "username",
+          "password"
+        ]
+      },
+      "AdminConfigTemplatesDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "$ref": "#/$defs/AdminConfigTemplateEmailsDto"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "AdminConfigTemplateEmailsDto": {
+        "type": "object",
+        "properties": {
+          "welcomeTemplate": {
+            "type": "string",
+            "description": "Welcome template"
+          },
+          "albumInviteTemplate": {
+            "type": "string",
+            "description": "Album invite template"
+          },
+          "albumUpdateTemplate": {
+            "type": "string",
+            "description": "Album update template"
+          }
+        },
+        "required": [
+          "welcomeTemplate",
+          "albumInviteTemplate",
+          "albumUpdateTemplate"
+        ]
+      },
+      "AdminConfigServerDto": {
+        "type": "object",
+        "properties": {
+          "externalDomain": {
+            "type": "string",
+            "description": "External domain"
+          },
+          "loginPageMessage": {
+            "type": "string",
+            "description": "Login page message"
+          },
+          "publicUsers": {
+            "type": "boolean",
+            "description": "Public users"
+          }
+        },
+        "required": [
+          "externalDomain",
+          "loginPageMessage",
+          "publicUsers"
+        ]
+      },
+      "AdminConfigUserDto": {
+        "type": "object",
+        "properties": {
+          "deleteDelay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Delete delay"
+          }
+        },
+        "required": [
+          "deleteDelay"
+        ]
+      }
+    }
+  },
+  "models": [
+    "RN101__openai",
+    "RN101__yfcc15m",
+    "ViT-B-16__laion400m_e31",
+    "ViT-B-16__laion400m_e32",
+    "ViT-B-16__openai",
+    "ViT-B-32__laion2b-s34b-b79k",
+    "ViT-B-32__laion2b_e16",
+    "ViT-B-32__laion400m_e31",
+    "ViT-B-32__laion400m_e32",
+    "ViT-B-32__openai",
+    "XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k",
+    "XLM-Roberta-Large-Vit-B-32",
+    "RN50x4__openai",
+    "ViT-B-16-plus-240__laion400m_e31",
+    "ViT-B-16-plus-240__laion400m_e32",
+    "XLM-Roberta-Large-Vit-B-16Plus",
+    "LABSE-Vit-L-14",
+    "RN50x16__openai",
+    "ViT-B-16-SigLIP-256__webli",
+    "ViT-B-16-SigLIP-384__webli",
+    "ViT-B-16-SigLIP-512__webli",
+    "ViT-B-16-SigLIP-i18n-256__webli",
+    "ViT-B-16-SigLIP__webli",
+    "ViT-L-14-336__openai",
+    "ViT-L-14-quickgelu__dfn2b",
+    "ViT-L-14__laion2b-s32b-b82k",
+    "ViT-L-14__laion400m_e31",
+    "ViT-L-14__laion400m_e32",
+    "ViT-L-14__openai",
+    "XLM-Roberta-Large-Vit-L-14",
+    "nllb-clip-base-siglip__mrl",
+    "nllb-clip-base-siglip__v1",
+    "RN50__cc12m",
+    "RN50__openai",
+    "RN50__yfcc15m",
+    "RN50x64__openai",
+    "ViT-H-14-378-quickgelu__dfn5b",
+    "ViT-H-14-quickgelu__dfn5b",
+    "ViT-H-14__laion2b-s32b-b79k",
+    "ViT-L-16-SigLIP-256__webli",
+    "ViT-L-16-SigLIP-384__webli",
+    "ViT-g-14__laion2b-s12b-b42k",
+    "XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k",
+    "ViT-SO400M-14-SigLIP-384__webli",
+    "nllb-clip-large-siglip__mrl",
+    "nllb-clip-large-siglip__v1",
+    "ViT-B-16-SigLIP2__webli",
+    "ViT-B-32-SigLIP2-256__webli",
+    "ViT-L-16-SigLIP2-256__webli",
+    "ViT-L-16-SigLIP2-384__webli",
+    "ViT-L-16-SigLIP2-512__webli",
+    "ViT-SO400M-14-SigLIP2__webli",
+    "ViT-SO400M-14-SigLIP2-378__webli",
+    "ViT-SO400M-16-SigLIP2-256__webli",
+    "ViT-SO400M-16-SigLIP2-384__webli",
+    "ViT-SO400M-16-SigLIP2-512__webli",
+    "ViT-gopt-16-SigLIP2-256__webli",
+    "ViT-gopt-16-SigLIP2-384__webli"
+  ],
+  "storageOptions": {
+    "secondOptions": [
+      "s",
+      "ss",
+      "SSS"
+    ],
+    "minuteOptions": [
+      "m",
+      "mm"
+    ],
+    "dayOptions": [
+      "d",
+      "dd"
+    ],
+    "weekOptions": [
+      "W",
+      "WW"
+    ],
+    "hourOptions": [
+      "h",
+      "hh",
+      "H",
+      "HH"
+    ],
+    "yearOptions": [
+      "y",
+      "yy"
+    ],
+    "monthOptions": [
+      "M",
+      "MM",
+      "MMM",
+      "MMMM"
+    ],
+    "presetOptions": [
+      "{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}",
+      "{{y}}/{{MM}}-{{dd}}/{{filename}}",
+      "{{y}}/{{MMMM}}-{{dd}}/{{filename}}",
+      "{{y}}/{{MM}}/{{filename}}",
+      "{{y}}/{{#if album}}{{album}}{{else}}Other/{{MM}}{{/if}}/{{filename}}",
+      "{{#if album}}{{album-startDate-y}}/{{album}}{{else}}{{y}}/Other/{{MM}}{{/if}}/{{filename}}",
+      "{{y}}/{{MMM}}/{{filename}}",
+      "{{y}}/{{MMMM}}/{{filename}}",
+      "{{y}}/{{MM}}/{{dd}}/{{filename}}",
+      "{{y}}/{{MMMM}}/{{dd}}/{{filename}}",
+      "{{y}}/{{y}}-{{MM}}/{{y}}-{{MM}}-{{dd}}/{{filename}}",
+      "{{y}}-{{MM}}-{{dd}}/{{filename}}",
+      "{{y}}-{{MMM}}-{{dd}}/{{filename}}",
+      "{{y}}-{{MMMM}}-{{dd}}/{{filename}}",
+      "{{y}}/{{y}}-{{MM}}/{{filename}}",
+      "{{y}}/{{y}}-{{WW}}/{{filename}}",
+      "{{y}}/{{y}}-{{MM}}-{{dd}}/{{assetId}}",
+      "{{y}}/{{y}}-{{MM}}/{{assetId}}",
+      "{{y}}/{{y}}-{{WW}}/{{assetId}}",
+      "{{album}}/{{filename}}",
+      "{{make}}/{{model}}/{{lensModel}}/{{filename}}"
+    ]
+  },
+  "defaults": {
+    "backup": {
+      "beta": false,
+      "database": {
+        "enabled": true,
+        "cronExpression": "0 02 * * *",
+        "keepLastAmount": 14
+      }
+    },
+    "ffmpeg": {
+      "crf": 23,
+      "threads": 0,
+      "preset": "ultrafast",
+      "targetVideoCodec": "h264",
+      "acceptedVideoCodecs": [
+        "h264"
+      ],
+      "targetAudioCodec": "aac",
+      "acceptedAudioCodecs": [
+        "aac",
+        "mp3",
+        "opus"
+      ],
+      "acceptedContainers": [
+        "mov",
+        "ogg",
+        "webm"
+      ],
+      "targetResolution": "720",
+      "maxBitrate": "0",
+      "bframes": -1,
+      "refs": 0,
+      "gopSize": 0,
+      "temporalAQ": false,
+      "cqMode": "auto",
+      "twoPass": false,
+      "preferredHwDevice": "auto",
+      "transcode": "required",
+      "tonemap": "hable",
+      "accel": "disabled",
+      "accelDecode": true,
+      "realtime": {
+        "enabled": false,
+        "videoCodecs": [
+          "h264",
+          "hevc"
+        ],
+        "resolutions": [
+          480,
+          720,
+          1080
+        ]
+      }
+    },
+    "integrityChecks": {
+      "missingFiles": {
+        "enabled": true,
+        "cronExpression": "0 03 * * *"
+      },
+      "untrackedFiles": {
+        "enabled": true,
+        "cronExpression": "0 03 * * *"
+      },
+      "checksumFiles": {
+        "enabled": true,
+        "cronExpression": "0 03 * * *",
+        "timeLimit": 3600000,
+        "percentageLimit": 1
+      }
+    },
+    "job": {
+      "thumbnailGeneration": {
+        "concurrency": 3
+      },
+      "metadataExtraction": {
+        "concurrency": 5
+      },
+      "videoConversion": {
+        "concurrency": 1
+      },
+      "faceDetection": {
+        "concurrency": 2
+      },
+      "smartSearch": {
+        "concurrency": 2
+      },
+      "backgroundTask": {
+        "concurrency": 5
+      },
+      "migration": {
+        "concurrency": 5
+      },
+      "search": {
+        "concurrency": 5
+      },
+      "sidecar": {
+        "concurrency": 5
+      },
+      "library": {
+        "concurrency": 5
+      },
+      "notifications": {
+        "concurrency": 5
+      },
+      "ocr": {
+        "concurrency": 1
+      },
+      "workflow": {
+        "concurrency": 5
+      },
+      "editor": {
+        "concurrency": 2
+      },
+      "integrityCheck": {
+        "concurrency": 1
+      }
+    },
+    "logging": {
+      "enabled": true,
+      "level": "log"
+    },
+    "machineLearning": {
+      "enabled": true,
+      "urls": [
+        "http://immich-machine-learning:3003"
+      ],
+      "availabilityChecks": {
+        "enabled": true,
+        "timeout": 2000,
+        "interval": 30000
+      },
+      "clip": {
+        "enabled": true,
+        "modelName": "ViT-B-32__openai"
+      },
+      "duplicateDetection": {
+        "enabled": true,
+        "maxDistance": 0.01
+      },
+      "facialRecognition": {
+        "enabled": true,
+        "modelName": "buffalo_l",
+        "minScore": 0.7,
+        "maxDistance": 0.5,
+        "minFaces": 3
+      },
+      "ocr": {
+        "enabled": true,
+        "modelName": "PP-OCRv5_mobile",
+        "minDetectionScore": 0.5,
+        "minRecognitionScore": 0.8,
+        "maxResolution": 736
+      }
+    },
+    "map": {
+      "enabled": true,
+      "lightStyle": "https://tiles.immich.cloud/v1/style/light.json",
+      "darkStyle": "https://tiles.immich.cloud/v1/style/dark.json"
+    },
+    "reverseGeocoding": {
+      "enabled": true
+    },
+    "metadata": {
+      "faces": {
+        "import": false
+      }
+    },
+    "oauth": {
+      "autoLaunch": false,
+      "autoRegister": true,
+      "buttonText": "Login with OAuth",
+      "clientId": "",
+      "clientSecret": "",
+      "defaultStorageQuota": null,
+      "enabled": false,
+      "issuerUrl": "",
+      "accountManagementUrl": "",
+      "endSessionEndpoint": "",
+      "mobileOverrideEnabled": false,
+      "mobileRedirectUri": "",
+      "prompt": "",
+      "scope": "openid email profile",
+      "signingAlgorithm": "RS256",
+      "profileSigningAlgorithm": "none",
+      "storageLabelClaim": "preferred_username",
+      "storageQuotaClaim": "immich_quota",
+      "roleClaim": "immich_role",
+      "tokenEndpointAuthMethod": "client_secret_post",
+      "timeout": 30000,
+      "allowInsecureRequests": false
+    },
+    "passkey": {
+      "enabled": false,
+      "domain": null,
+      "additionalDomains": []
+    },
+    "passwordLogin": {
+      "enabled": true
+    },
+    "storageTemplate": {
+      "enabled": false,
+      "hashVerificationEnabled": true,
+      "template": "{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}"
+    },
+    "image": {
+      "thumbnail": {
+        "format": "webp",
+        "size": 250,
+        "quality": 80,
+        "progressive": false
+      },
+      "preview": {
+        "format": "jpeg",
+        "size": 1440,
+        "quality": 80,
+        "progressive": false
+      },
+      "colorspace": "p3",
+      "extractEmbedded": false,
+      "fullsize": {
+        "enabled": false,
+        "format": "jpeg",
+        "quality": 80,
+        "progressive": false
+      }
+    },
+    "newVersionCheck": {
+      "enabled": true,
+      "channel": "stable"
+    },
+    "nightlyTasks": {
+      "startTime": "00:00",
+      "databaseCleanup": true,
+      "generateMemories": true,
+      "syncQuotaUsage": true,
+      "missingThumbnails": true,
+      "clusterNewFaces": true
+    },
+    "trash": {
+      "enabled": true,
+      "days": 30
+    },
+    "theme": {
+      "customCss": ""
+    },
+    "library": {
+      "scan": {
+        "enabled": true,
+        "cronExpression": "0 0 * * *"
+      },
+      "watch": {
+        "enabled": false
+      }
+    },
+    "server": {
+      "externalDomain": "",
+      "loginPageMessage": "",
+      "publicUsers": true
+    },
+    "notifications": {
+      "smtp": {
+        "enabled": false,
+        "from": "",
+        "replyTo": "",
+        "transport": {
+          "ignoreCert": false,
+          "host": "",
+          "port": 587,
+          "secure": false,
+          "username": "",
+          "password": ""
+        }
+      }
+    },
+    "templates": {
+      "email": {
+        "welcomeTemplate": "",
+        "albumInviteTemplate": "",
+        "albumUpdateTemplate": ""
+      }
+    },
+    "user": {
+      "deleteDelay": 7
+    }
+  },
+  "public": {
+    "ffmpeg": {
+      "realtime": {
+        "enabled": false
+      }
+    },
+    "map": {
+      "enabled": true,
+      "lightStyle": "https://tiles.immich.cloud/v1/style/light.json",
+      "darkStyle": "https://tiles.immich.cloud/v1/style/dark.json"
+    },
+    "oauth": {
+      "autoLaunch": false,
+      "buttonText": "Login with OAuth",
+      "enabled": false
+    },
+    "passkey": {
+      "enabled": false
+    },
+    "passwordLogin": {
+      "enabled": true
+    },
+    "server": {
+      "loginPageMessage": ""
+    }
+  },
+  "user": {
+    "ffmpeg": {
+      "realtime": {
+        "enabled": false,
+        "videoCodecs": [
+          "h264",
+          "hevc"
+        ],
+        "resolutions": [
+          480,
+          720,
+          1080
+        ]
+      }
+    },
+    "machineLearning": {
+      "enabled": true,
+      "clip": {
+        "enabled": true
+      },
+      "duplicateDetection": {
+        "enabled": true
+      },
+      "facialRecognition": {
+        "enabled": true,
+        "minFaces": 3
+      },
+      "ocr": {
+        "enabled": true
+      }
+    },
+    "map": {
+      "enabled": true,
+      "lightStyle": "https://tiles.immich.cloud/v1/style/light.json",
+      "darkStyle": "https://tiles.immich.cloud/v1/style/dark.json"
+    },
+    "reverseGeocoding": {
+      "enabled": true
+    },
+    "oauth": {
+      "autoLaunch": false,
+      "buttonText": "Login with OAuth",
+      "enabled": false,
+      "accountManagementUrl": ""
+    },
+    "passkey": {
+      "enabled": false
+    },
+    "passwordLogin": {
+      "enabled": true
+    },
+    "image": {
+      "thumbnail": {
+        "size": 250
+      },
+      "preview": {
+        "size": 1440
+      },
+      "fullsize": {
+        "enabled": false
+      }
+    },
+    "trash": {
+      "enabled": true,
+      "days": 30
+    },
+    "notifications": {
+      "smtp": {
+        "enabled": false
+      }
+    },
+    "server": {
+      "externalDomain": "",
+      "loginPageMessage": "",
+      "publicUsers": true
+    },
+    "user": {
+      "deleteDelay": 7
+    }
+  },
+  "media": {
+    "video": [
+      ".3gp",
+      ".3gpp",
+      ".avi",
+      ".flv",
+      ".insv",
+      ".m2t",
+      ".m2ts",
+      ".m4v",
+      ".mkv",
+      ".mov",
+      ".mp4",
+      ".mpe",
+      ".mpeg",
+      ".mpg",
+      ".mts",
+      ".mxf",
+      ".ts",
+      ".vob",
+      ".webm",
+      ".wmv"
+    ],
+    "image": [
+      ".avif",
+      ".bmp",
+      ".gif",
+      ".jfif",
+      ".jpeg",
+      ".jpg",
+      ".png",
+      ".webp",
+      ".3fr",
+      ".ari",
+      ".arw",
+      ".cap",
+      ".cin",
+      ".cr2",
+      ".cr3",
+      ".crw",
+      ".dcr",
+      ".dng",
+      ".erf",
+      ".fff",
+      ".iiq",
+      ".k25",
+      ".kdc",
+      ".mrw",
+      ".nef",
+      ".nrw",
+      ".orf",
+      ".ori",
+      ".pef",
+      ".psd",
+      ".raf",
+      ".raw",
+      ".rw2",
+      ".rwl",
+      ".sr2",
+      ".srf",
+      ".srw",
+      ".x3f",
+      ".heic",
+      ".heif",
+      ".hif",
+      ".insp",
+      ".jp2",
+      ".jpe",
+      ".jxl",
+      ".mpo",
+      ".svg",
+      ".tif",
+      ".tiff"
+    ],
+    "sidecar": [
+      ".xmp"
+    ]
+  },
+  "provenance": {
+    "referenceImage": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+    "sources": {
+      "src/dtos/config.dto.ts": "09263fad174b35856b2bf7d2cd54f5628118b3588d32027b58813d201e14bdba",
+      "src/utils/mime-types.ts": "253569672e1d69d6aa528226615da091e2a63d2b927fee515c439894b2092083",
+      "src/constants.ts": "45f320726be2abef7faf68d14e55eb78dce92b05dd16ed808761ed6084422658",
+      "src/services/storage-template.service.ts": "d6228717414405aa0d900001ee92d5e3513743054ec7b7d821d332d4321264b3"
+    }
+  }
+}

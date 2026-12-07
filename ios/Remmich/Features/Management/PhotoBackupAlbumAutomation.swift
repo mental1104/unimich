@@ -168,7 +168,7 @@ import Photos
         enabled = saved.automaticEnabled && !suppressedScopes.contains(scope.cacheNamespace)
         guard enabled else { monitor?.stop(); monitor = nil; return true }
         let access = authorization()
-        guard access == .authorized || access == .limited else { statusMessage = "自动相簿等待已有照片授权；不主动弹框，不从iCloud或Immich下载原片。"; return false }
+        guard access == .authorized || access == .limited else { statusMessage = "自动相簿等待已有照片授权；不主动弹框，不从iCloud或Unimich下载原片。"; return false }
         if active, observePhotos, monitor == nil {
             monitor = LocalPhotoChangeMonitor { [weak self] in self?.contentsChanged() }
         }

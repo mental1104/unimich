@@ -54,7 +54,7 @@ actor ImmichServiceAdapter: ServerReading, SessionManaging, RouteValidating {
         do {
             guard try await candidate.authenticatedUserID() == session.userID else {
                 return .failed(
-                    message: "This endpoint belongs to a different Immich account.",
+                    message: "This endpoint belongs to a different Unimich account.",
                     kind: .endpointRejected
                 )
             }

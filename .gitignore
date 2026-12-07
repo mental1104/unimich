@@ -38,3 +38,6 @@ misc/release/notes.md
 .hls-atomic-release/
 .hover-preview-release/
 .playback-release/
+
+# Unified local Go build output
+/build/

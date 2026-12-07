@@ -32,7 +32,7 @@ struct PhotoBackupAlbumSyncSection: View {
             Text("默认关闭。开启后在前台，或已开启系统后台备份的有效租约内，将安全新项目补入已映射目标。使用保存包含/排除，不创建相簿，不重放未知/失败/取消项，不为组织上传或下载原片。")
                 .font(.footnote).foregroundStyle(.secondary)
             Text(sync.status)
-            Text("将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Immich下载原片，不改名、不删除相簿/照片，也不自动移除成员。")
+            Text("将当前包含且未排除的本地相簿，明确选择自有或具有编辑权限的共享相簿，或单独确认新建空相簿。只补入已确认照片的缺失成员关系；不上传、不从iCloud或Unimich下载原片，不改名、不删除相簿/照片，也不自动移除成员。")
                 .font(.footnote).foregroundStyle(.secondary)
             Text("普通照片、视频及Live主体可用当前匹配，或同源完整备份记录的原片摘要；RAW+JPEG可用双回执，或本机可用且未编辑的双原图摘要分别核对已有服务器原图。未完整证明项目跳过，不转为上传，不为组织下载iCloud。")
                 .font(.footnote).foregroundStyle(.secondary)

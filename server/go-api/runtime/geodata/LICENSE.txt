@@ -1,0 +1,9 @@
+Country names and ISO codes are from GeoNames countryInfo.txt.
+Source: https://www.geonames.org/ and https://download.geonames.org/export/dump/countryInfo.txt
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+This unmodified resource was copied from the frozen upstream-compatible worker
+sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754.
+The Go API uses the original ISO alpha-2 and alpha-3 to country-name mapping.
+The upstream copyright and licenses remain in the repository.

@@ -329,11 +329,11 @@ export const useSwagger = (
   { write, scope = 'public' }: { write: boolean; scope?: 'public' | 'full' },
 ) => {
   const builder = new DocumentBuilder()
-    .setTitle('Immich')
+    .setTitle('Unimich')
     .setDescription(
       scope === 'full'
-        ? 'Immich server source capabilities, including authenticated Fork extensions. Availability depends on runtime configuration.'
-        : 'Immich API',
+        ? 'Unimich server source capabilities, including authenticated Fork extensions. Availability depends on runtime configuration.'
+        : 'Unimich API',
     )
     .setVersion(serverVersion.toString())
     .addBearerAuth({
@@ -373,7 +373,7 @@ export const useSwagger = (
     },
     jsonDocumentUrl: '/api/spec.json',
     yamlDocumentUrl: '/api/spec.yaml',
-    customSiteTitle: 'Immich API Documentation',
+    customSiteTitle: 'Unimich API Documentation',
   };
 
   SwaggerModule.setup('doc', app, openApiDoc, customOptions);

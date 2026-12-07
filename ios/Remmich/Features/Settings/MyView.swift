@@ -43,7 +43,7 @@ struct MyView: View {
                     AccountAvatarView(size: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(session.userEmail).font(.headline).textSelection(.enabled)
-                        Label("Immich account", systemImage: "person.crop.circle.badge.checkmark")
+                        Label("Unimich account", systemImage: "person.crop.circle.badge.checkmark")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }

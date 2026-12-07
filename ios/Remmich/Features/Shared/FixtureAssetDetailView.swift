@@ -15,7 +15,7 @@ struct FixtureAssetDetailView: View {
                         .font(.title2.bold())
                     Label(asset.location, systemImage: "location")
                     Label(asset.capturedAt.formatted(date: .long, time: .shortened), systemImage: "calendar")
-                    Label("Immich library · Read only", systemImage: "lock")
+                    Label("Unimich library · Read only", systemImage: "lock")
                 }
                 .foregroundStyle(.secondary)
             }

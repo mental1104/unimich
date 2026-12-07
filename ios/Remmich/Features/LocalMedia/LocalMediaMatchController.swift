@@ -68,7 +68,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         L10n.text(statusMessage) + (statusSuffix.map { L10n.text($0) } ?? "")
     }
 
-    private(set) var statusMessage: String.LocalizationValue = "点击扫描，关联本机与Immich已有照片；不会上传或删除照片。" {
+    private(set) var statusMessage: String.LocalizationValue = "点击扫描，关联本机与Unimich已有照片；不会上传或删除照片。" {
         didSet { statusSuffix = nil }
     }
 
@@ -240,7 +240,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             automaticGeneration = nil; monitor?.stop(); monitor = nil
         }
         permission = inventory.authorization
-        statusMessage = nextScope == nil ? "请先连接Immich服务器。" : "启用后自动关联本机已有照片，优先本机显示和播放。"
+        statusMessage = nextScope == nil ? "请先连接Unimich服务器。" : "启用后自动关联本机已有照片，优先本机显示和播放。"
     }
 
     /// 同账号及授权下复用已确认Photos身份；Immich显示版本不作身份门禁，媒体读取仍重核Photos当前源。
@@ -833,7 +833,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
                     statusMessage = "读取本机元数据 \(min(start + 64, ids.count))/\(total)…"
                     await Task.yield(); try validateContext()
                 }
-                statusMessage = "只读匹配Immich元数据…"
+                statusMessage = "只读匹配Unimich元数据…"
                 var candidates: [String: [LocalMediaRemoteCandidate]] = [:]
                 if !cloudIDs.isEmpty {
                     do {
@@ -859,7 +859,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
                             throw error
                         }
                         metadataFailures += 1
-                        statusMessage = "Immich元数据暂不可用，继续仅用本机校验和匹配。"
+                        statusMessage = "Unimich元数据暂不可用，继续仅用本机校验和匹配。"
                     }
                 }
                 var confirmedRemoteIDs = Set<UUID>()

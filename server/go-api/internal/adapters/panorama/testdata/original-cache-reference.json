@@ -1,0 +1,482 @@
+{
+  "kind": "original_panorama_cache_component_reference",
+  "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "cases": [
+    {
+      "name": "empty",
+      "files": [],
+      "expectedPreview": "idle",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": false
+      }
+    },
+    {
+      "name": "empty-mp4",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4",
+          ""
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": false
+      }
+    },
+    {
+      "name": "mp4-nonempty",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4",
+          "synthetic-mp4"
+        ]
+      ],
+      "expectedPreview": "ready",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": false
+      }
+    },
+    {
+      "name": "previous-failed",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"failed\"}"
+        ]
+      ],
+      "expectedPreview": "failed",
+      "expectedStream": "failed",
+      "expectedStatus": {
+        "state": "failed",
+        "complete": false
+      }
+    },
+    {
+      "name": "previous-ready-without-file",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"ready\"}"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": false
+      }
+    },
+    {
+      "name": "stale-processing",
+      "files": [
+        [
+          "active.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"processing\"}"
+        ]
+      ],
+      "expectedPreview": "failed",
+      "expectedStream": "failed",
+      "expectedStatus": {
+        "state": "failed",
+        "complete": false
+      }
+    },
+    {
+      "name": "live-processing",
+      "files": [
+        [
+          "active.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"processing\"}"
+        ]
+      ],
+      "holdLock": true,
+      "expectedPreview": "processing",
+      "expectedStream": "processing",
+      "expectedStatus": {
+        "state": "processing",
+        "complete": false
+      }
+    },
+    {
+      "name": "different-active-key",
+      "files": [
+        [
+          "active.json",
+          "{\"key\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"state\":\"processing\"}"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"failed\"}"
+        ]
+      ],
+      "holdLock": true,
+      "expectedPreview": "failed",
+      "expectedStream": "failed",
+      "expectedStatus": {
+        "state": "failed",
+        "complete": false
+      }
+    },
+    {
+      "name": "half-written-state",
+      "files": [
+        [
+          "active.json",
+          "{\"key\":"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+          "{broken"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": false
+      }
+    },
+    {
+      "name": "stream-failed",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"failed\",\"complete\":false,\"startedAt\":0}"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "failed",
+      "expectedStatus": {
+        "state": "failed",
+        "complete": false
+      }
+    },
+    {
+      "name": "complete-missing-files",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"ready\",\"complete\":true,\"startedAt\":0,\"durationSeconds\":12.5}"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": true,
+        "durationSeconds": 12.5
+      }
+    },
+    {
+      "name": "legacy-complete",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"ready\",\"complete\":true,\"startedAt\":0,\"durationSeconds\":12.5}"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/master.m3u8",
+          "#EXTM3U\nlow.m3u8\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low.m3u8",
+          "#EXTM3U\nlow-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium.m3u8",
+          "#EXTM3U\nmedium-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high.m3u8",
+          "#EXTM3U\nhigh-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high-000000.ts",
+          "synthetic-ts"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "ready",
+      "expectedStatus": {
+        "state": "ready",
+        "complete": true,
+        "durationSeconds": 12.5
+      },
+      "expectedPlaylist": "#EXTM3U\nlow.m3u8\n"
+    },
+    {
+      "name": "committed-partial",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"ready\",\"complete\":false,\"startedAt\":0,\"manifest\":1,\"durationSeconds\":24}"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/master.m3u8",
+          "#EXTM3U\nlow.m3u8\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/low.m3u8",
+          "#EXTM3U\nlow-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/medium.m3u8",
+          "#EXTM3U\nmedium-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/high.m3u8",
+          "#EXTM3U\nhigh-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high-000000.ts",
+          "synthetic-ts"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "ready",
+      "expectedStatus": {
+        "state": "ready",
+        "complete": false,
+        "durationSeconds": 24
+      }
+    },
+    {
+      "name": "failed-after-commit-still-playable",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"failed\",\"complete\":false,\"startedAt\":0,\"manifest\":1}"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/master.m3u8",
+          "#EXTM3U\nlow.m3u8\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/low.m3u8",
+          "#EXTM3U\nlow-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/medium.m3u8",
+          "#EXTM3U\nmedium-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/high.m3u8",
+          "#EXTM3U\nhigh-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high-000000.ts",
+          "synthetic-ts"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "ready",
+      "expectedStatus": {
+        "state": "ready",
+        "complete": false
+      }
+    },
+    {
+      "name": "unpublished-batch",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.batch/master.m3u8",
+          "#EXTM3U"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "idle",
+      "expectedStatus": {
+        "state": "idle",
+        "complete": false
+      }
+    },
+    {
+      "name": "active-initial-ready",
+      "files": [
+        [
+          "active.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"processing\"}"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/master.m3u8",
+          "#EXTM3U\nlow.m3u8\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low.m3u8",
+          "#EXTM3U\nlow-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium.m3u8",
+          "#EXTM3U\nmedium-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high.m3u8",
+          "#EXTM3U\nhigh-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high-000000.ts",
+          "synthetic-ts"
+        ]
+      ],
+      "holdLock": true,
+      "expectedPreview": "processing",
+      "expectedStream": "ready",
+      "expectedStatus": {
+        "state": "ready",
+        "complete": false
+      }
+    },
+    {
+      "name": "null-duration",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"failed\",\"complete\":false,\"startedAt\":0,\"durationSeconds\":null}"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "failed",
+      "expectedStatus": {
+        "state": "failed",
+        "complete": false,
+        "durationSeconds": null
+      }
+    },
+    {
+      "name": "committed-manifest-wins",
+      "files": [
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stream.json",
+          "{\"key\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"ready\",\"complete\":false,\"startedAt\":0,\"manifest\":1}"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/master.m3u8",
+          "#EXTM3U\nlow.m3u8\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/low.m3u8",
+          "#EXTM3U\nlow-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/medium.m3u8",
+          "#EXTM3U\nmedium-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/.manifest-1/high.m3u8",
+          "#EXTM3U\nhigh-000000.ts\n"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/low-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/medium-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/high-000000.ts",
+          "synthetic-ts"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.hls/master.m3u8",
+          "UNCOMMITTED"
+        ]
+      ],
+      "expectedPreview": "idle",
+      "expectedStream": "ready",
+      "expectedStatus": {
+        "state": "ready",
+        "complete": false
+      },
+      "expectedPlaylist": "#EXTM3U\nlow.m3u8\n"
+    }
+  ],
+  "fingerprints": [
+    {
+      "input": [
+        "00000000-0000-4000-8000-000000000001",
+        "/data/1970.insv",
+        0,
+        0,
+        "template-v1-1920x960"
+      ],
+      "key": "b4ee74c3a8d29eac6e5d7112d82e0847b11649f98a68dd64c8c17a98b641d1ed"
+    },
+    {
+      "input": [
+        "00000000-0000-4000-8000-000000000001",
+        "/data/1970.insv",
+        32,
+        86400000.123456,
+        "template-v2-qsv-vulkan-hls"
+      ],
+      "key": "0b8a4f959cf4a8d29624e7f7e27cfc3f00313a9984808571531f8d80261a154c"
+    },
+    {
+      "input": [
+        "id1970",
+        "/data/合成\"\\.INSV",
+        2147483648,
+        1796470000000.123,
+        "template-v1-1920x960"
+      ],
+      "key": "f23104f51573824a16a86f7496386f16b9b5a4983102bb27bb2e14842c53ca59"
+    },
+    {
+      "input": [
+        "id1970",
+        "/data/a b.insv",
+        9007199254740992,
+        1.23456789,
+        "template-v1-1920x960"
+      ],
+      "key": "985f68102e03affe9b4262e255027dcf511880bb0af36747474555c77872e0fa"
+    }
+  ],
+  "touch": {
+    "mtimeBeforeMs": 86400123.456,
+    "mtimeAfterMs": 86400123,
+    "atimeChanged": true
+  },
+  "cleanupOwnedRoot": true,
+  "sourceImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "runID": "panoramacache1970-1796471354094-213b74"
+}

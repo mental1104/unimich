@@ -105,7 +105,7 @@ import Photos
     private(set) var configuringAutomatic = false
     /// 当前列表可恢复上限与跳过原因；实际继续前仍重新读取SQLite和完整保存相簿规则。
     private(set) var unattemptedSummary = PhotoBackupUnattemptedSummary(jobs: [])
-    private var continuityMessage: String.LocalizationValue = "先核对 Immich 已有项目；旧备份记录可选导入，无需下载原片来匹配。"
+    private var continuityMessage: String.LocalizationValue = "先核对 Unimich 已有项目；旧备份记录可选导入，无需下载原片来匹配。"
 
     /// 只暴露当前已加载、无草稿且没有备份/配置写入的门禁，不向组织页面传递账号凭据或私有存储。
     func hasCurrentSavedSelection(using manager: LibraryManagementController) -> Bool {
@@ -772,7 +772,7 @@ import Photos
         case "inactive": statusMessage = "Keep Remmich in the foreground to start backup. Saved progress is retained."
         case "busy", "configuring": statusMessage = "Another operation is finishing. Start backup again when it finishes. Saved progress is retained."
         case "alreadyRunning": statusMessage = "Backup is already running. Saved progress is retained."
-        case "connectionRequired": statusMessage = "Connect to Immich before starting backup. Saved progress is retained."
+        case "connectionRequired": statusMessage = "Connect to Unimich before starting backup. Saved progress is retained."
         case "photosPermission": statusMessage = "Photos permission is required to start a native-library backup."
         case "nativeSourceRequired", "scanRequired": statusMessage = "Prepare the full Photos library queue before starting backup. Saved progress is retained."
         default: statusMessage = "The backup account or settings changed. Reload the queue and start again. Saved progress is retained."

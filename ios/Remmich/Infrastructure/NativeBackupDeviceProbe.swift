@@ -34,7 +34,7 @@
                 }
                 let image = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256)).image { context in
                     UIColor.systemIndigo.setFill(); context.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
-                    ("Remmich backup check\n\(run.uuidString)" as NSString).draw(in: CGRect(x: 12, y: 24, width: 232, height: 208),
+                    ("Unimich backup check\n\(run.uuidString)" as NSString).draw(in: CGRect(x: 12, y: 24, width: 232, height: 208),
                                                                                  withAttributes: [.font: UIFont.systemFont(ofSize: 16), .foregroundColor: UIColor.white])
                 }
                 guard let bytes = image.pngData() else { throw LibraryWriteError.malformedResponse }

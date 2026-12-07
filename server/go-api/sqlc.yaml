@@ -1,0 +1,43 @@
+version: '2'
+sql:
+  - engine: postgresql
+    queries: db/queries
+    schema: db/schema
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/adapters/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        overrides:
+          # 相似度在 PostgreSQL 内计算，本模块不把面孔向量传出数据库，也不引入第二套向量运行时。
+          - db_type: vector
+            go_type: string
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: pg_catalog.timestamptz
+            go_type:
+              import: time
+              type: Time
+          - db_type: pg_catalog.timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true

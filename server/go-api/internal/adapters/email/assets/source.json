@@ -1,0 +1,46 @@
+{
+  "kind": "frozen_email_layout_assets",
+  "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",
+  "sources": {
+    "dist/repositories/email.repository.js": "bbfeb337d82187ddd8e7218a52355012e5bd0132e2a2619bbc0a32c3ed99d14c",
+    "dist/emails/welcome.email.js": "e022e726f08ecb6063d5eca47449e69f0d1a8a6b403c770a26259afbd046cf63",
+    "dist/emails/album-update.email.js": "c3f13e22e2b2f85bc0a1a88b665e336be2940052f7858d89b9921681eca5b66d",
+    "dist/emails/album-invite.email.js": "8519642078aa59551a0a0768ee1d0922d92931964120cf921c6955b1cf5916f9",
+    "dist/emails/test.email.js": "7e20f3a703cfd093c75fba9f8f09576c5a69fbcf75afb5c7af6cc3dfca243f90",
+    "dist/emails/components/immich.layout.js": "fa1c25d114a95e05f0f6200716a2cb2282851742ff1625281dff3d0a1085af15"
+  },
+  "assets": {
+    "welcome-default.html": {
+      "bytes": 8861,
+      "sha256": "f44da5feb93af29fa0a20c897e9d43c987e2f80ed8005c2aa02798c80f8abcc5"
+    },
+    "welcome-custom.html": {
+      "bytes": 6331,
+      "sha256": "270234af7258b33920427ba19b3be1268bc3503a310d42fbbdc1aa602939f396"
+    },
+    "album-update-default.html": {
+      "bytes": 8774,
+      "sha256": "408413c4cc15b84a35494f7e2509aaf770f7f3cba34f5a2ea90d340c8cbb3621"
+    },
+    "album-update-custom.html": {
+      "bytes": 6342,
+      "sha256": "1f3811722d02a3e84fbbeb91e83669f531f4a9af58723d9ec2030aee6a8c5295"
+    },
+    "album-invite-default.html": {
+      "bytes": 8841,
+      "sha256": "6aa4bbd3432f69e44e8c7920558d69199c7acaf29ffe4180ef5980da2febab20"
+    },
+    "album-invite-custom.html": {
+      "bytes": 6342,
+      "sha256": "1f3811722d02a3e84fbbeb91e83669f531f4a9af58723d9ec2030aee6a8c5295"
+    },
+    "test-default.html": {
+      "bytes": 7464,
+      "sha256": "483061d9bdb6bb7ccb52fd6fb7d276ad02b4c4ae92febe7c63b1253880828070"
+    },
+    "test-default.txt": {
+      "bytes": 318,
+      "sha256": "1acd692435de0048b0ebf7b5d83b3b331d97768c6ec78cdaf434df6212348d32"
+    }
+  }
+}

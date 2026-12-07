@@ -34,7 +34,7 @@ def update_source(source, release, ipa):
         "version": version,
         "buildVersion": str(info["CFBundleVersion"]),
         "date": release["published_at"],
-        "localizedDescription": release.get("body") or f"Remmich {version}",
+        "localizedDescription": release.get("body") or f"Unimich {version}",
         "downloadURL": asset["browser_download_url"],
         "size": asset["size"],
         "minOSVersion": info["MinimumOSVersion"],

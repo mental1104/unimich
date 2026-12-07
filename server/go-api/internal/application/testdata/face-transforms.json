@@ -1,0 +1,1723 @@
+{
+  "source": "Frozen TypeScript transformFaceBoundingBox and transformPoints",
+  "image": "sha256:ef5e7436f168ec59ea40a5d682bd57d4982b2398373bafacaa38280154870166",
+  "forward": [
+    {
+      "name": "forward-0-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": []
+      },
+      "expected": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      }
+    },
+    {
+      "name": "forward-0-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": []
+      },
+      "expected": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      }
+    },
+    {
+      "name": "forward-1-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 54,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 70,
+        "boundingBoxY2": 30,
+        "imageWidth": 80,
+        "imageHeight": 120
+      }
+    },
+    {
+      "name": "forward-1-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 108,
+        "boundingBoxY1": 20,
+        "boundingBoxX2": 140,
+        "boundingBoxY2": 60,
+        "imageWidth": 160,
+        "imageHeight": 240
+      }
+    },
+    {
+      "name": "forward-2-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 180
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 90,
+        "boundingBoxY1": 54,
+        "boundingBoxX2": 110,
+        "boundingBoxY2": 70,
+        "imageWidth": 120,
+        "imageHeight": 80
+      }
+    },
+    {
+      "name": "forward-2-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 180
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 180,
+        "boundingBoxY1": 108,
+        "boundingBoxX2": 220,
+        "boundingBoxY2": 140,
+        "imageWidth": 240,
+        "imageHeight": 160
+      }
+    },
+    {
+      "name": "forward-3-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 270
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 90,
+        "boundingBoxX2": 26,
+        "boundingBoxY2": 110,
+        "imageWidth": 80,
+        "imageHeight": 120
+      }
+    },
+    {
+      "name": "forward-3-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 270
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 20,
+        "boundingBoxY1": 180,
+        "boundingBoxX2": 52,
+        "boundingBoxY2": 220,
+        "imageWidth": 160,
+        "imageHeight": 240
+      }
+    },
+    {
+      "name": "forward-4-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "horizontal"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 90,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 110,
+        "boundingBoxY2": 26,
+        "imageWidth": 120,
+        "imageHeight": 80
+      }
+    },
+    {
+      "name": "forward-4-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "horizontal"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 180,
+        "boundingBoxY1": 20,
+        "boundingBoxX2": 220,
+        "boundingBoxY2": 52,
+        "imageWidth": 240,
+        "imageHeight": 160
+      }
+    },
+    {
+      "name": "forward-5-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "vertical"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 54,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 70,
+        "imageWidth": 120,
+        "imageHeight": 80
+      }
+    },
+    {
+      "name": "forward-5-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "vertical"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 20,
+        "boundingBoxY1": 108,
+        "boundingBoxX2": 60,
+        "boundingBoxY2": 140,
+        "imageWidth": 240,
+        "imageHeight": 160
+      }
+    },
+    {
+      "name": "forward-6-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": -1,
+        "boundingBoxY1": 3,
+        "boundingBoxX2": 19,
+        "boundingBoxY2": 19,
+        "imageWidth": 91,
+        "imageHeight": 51
+      }
+    },
+    {
+      "name": "forward-6-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 9,
+        "boundingBoxY1": 13,
+        "boundingBoxX2": 49,
+        "boundingBoxY2": 45,
+        "imageWidth": 91,
+        "imageHeight": 51
+      }
+    },
+    {
+      "name": "forward-7-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 32,
+        "boundingBoxY1": 0,
+        "boundingBoxX2": 48,
+        "boundingBoxY2": 19,
+        "imageWidth": 51,
+        "imageHeight": 91
+      }
+    },
+    {
+      "name": "forward-7-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 6,
+        "boundingBoxY1": 9,
+        "boundingBoxX2": 38,
+        "boundingBoxY2": 49,
+        "imageWidth": 51,
+        "imageHeight": 91
+      }
+    },
+    {
+      "name": "forward-8-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 270
+            }
+          },
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "horizontal"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 31,
+        "boundingBoxY1": 72,
+        "boundingBoxX2": 47,
+        "boundingBoxY2": 92,
+        "imageWidth": 51,
+        "imageHeight": 91
+      }
+    },
+    {
+      "name": "forward-8-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 270
+            }
+          },
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "horizontal"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 6,
+        "boundingBoxY1": 41,
+        "boundingBoxX2": 37,
+        "boundingBoxY2": 82,
+        "imageWidth": 51,
+        "imageHeight": 91
+      }
+    },
+    {
+      "name": "forward-9-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "vertical"
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 180
+            }
+          },
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 72,
+        "boundingBoxY1": 2,
+        "boundingBoxX2": 92,
+        "boundingBoxY2": 18,
+        "imageWidth": 91,
+        "imageHeight": 51
+      }
+    },
+    {
+      "name": "forward-9-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "vertical"
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 180
+            }
+          },
+          {
+            "action": "crop",
+            "parameters": {
+              "x": 11,
+              "y": 7,
+              "width": 91,
+              "height": 51
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 42,
+        "boundingBoxY1": 12,
+        "boundingBoxX2": 82,
+        "boundingBoxY2": 45,
+        "imageWidth": 91,
+        "imageHeight": 51
+      }
+    },
+    {
+      "name": "forward-10-scale-1",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          },
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "horizontal"
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 270
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 54,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 70,
+        "imageWidth": 120,
+        "imageHeight": 80
+      }
+    },
+    {
+      "name": "forward-10-scale-2",
+      "box": {
+        "imageWidth": 120,
+        "imageHeight": 80,
+        "boundingBoxX1": 10,
+        "boundingBoxY1": 10,
+        "boundingBoxX2": 30,
+        "boundingBoxY2": 26
+      },
+      "frame": {
+        "OriginalWidth": 240,
+        "OriginalHeight": 160,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          },
+          {
+            "action": "mirror",
+            "parameters": {
+              "axis": "horizontal"
+            }
+          },
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 270
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": 20,
+        "boundingBoxY1": 108,
+        "boundingBoxX2": 60,
+        "boundingBoxY2": 140,
+        "imageWidth": 240,
+        "imageHeight": 160
+      }
+    },
+    {
+      "name": "zero-input-dimensions",
+      "box": {
+        "imageWidth": 0,
+        "imageHeight": 0,
+        "boundingBoxX1": 0,
+        "boundingBoxY1": 0,
+        "boundingBoxX2": 0,
+        "boundingBoxY2": 0
+      },
+      "frame": {
+        "OriginalWidth": 120,
+        "OriginalHeight": 80,
+        "Edits": [
+          {
+            "action": "rotate",
+            "parameters": {
+              "angle": 90
+            }
+          }
+        ]
+      },
+      "expected": {
+        "boundingBoxX1": null,
+        "boundingBoxY1": null,
+        "boundingBoxX2": null,
+        "boundingBoxY2": null,
+        "imageWidth": 80,
+        "imageHeight": 120
+      }
+    }
+  ],
+  "inverse": [
+    {
+      "name": "inverse-0-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [],
+      "width": 120,
+      "height": 80,
+      "expected": {
+        "points": [
+          {
+            "x": 2.5,
+            "y": -0.5
+          },
+          {
+            "x": 25.5,
+            "y": 30.5
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-0-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [],
+      "width": 240,
+      "height": 160,
+      "expected": {
+        "points": [
+          {
+            "x": 2.5,
+            "y": -0.5
+          },
+          {
+            "x": 25.5,
+            "y": 30.5
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    },
+    {
+      "name": "inverse-1-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        }
+      ],
+      "width": 80,
+      "height": 120,
+      "expected": {
+        "points": [
+          {
+            "x": -0.49999999999999983,
+            "y": 77.5
+          },
+          {
+            "x": 30.5,
+            "y": 54.5
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-1-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        }
+      ],
+      "width": 160,
+      "height": 240,
+      "expected": {
+        "points": [
+          {
+            "x": -0.49999999999999983,
+            "y": 157.5
+          },
+          {
+            "x": 30.5,
+            "y": 134.5
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    },
+    {
+      "name": "inverse-2-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 180
+          }
+        }
+      ],
+      "width": 120,
+      "height": 80,
+      "expected": {
+        "points": [
+          {
+            "x": 117.5,
+            "y": 80.5
+          },
+          {
+            "x": 94.5,
+            "y": 49.5
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-2-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 180
+          }
+        }
+      ],
+      "width": 240,
+      "height": 160,
+      "expected": {
+        "points": [
+          {
+            "x": 237.5,
+            "y": 160.5
+          },
+          {
+            "x": 214.5,
+            "y": 129.5
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    },
+    {
+      "name": "inverse-3-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 270
+          }
+        }
+      ],
+      "width": 80,
+      "height": 120,
+      "expected": {
+        "points": [
+          {
+            "x": 120.5,
+            "y": 2.500000000000014
+          },
+          {
+            "x": 89.5,
+            "y": 25.500000000000007
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-3-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 270
+          }
+        }
+      ],
+      "width": 160,
+      "height": 240,
+      "expected": {
+        "points": [
+          {
+            "x": 240.5,
+            "y": 2.5000000000000284
+          },
+          {
+            "x": 209.5,
+            "y": 25.50000000000002
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    },
+    {
+      "name": "inverse-4-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        }
+      ],
+      "width": 120,
+      "height": 80,
+      "expected": {
+        "points": [
+          {
+            "x": 117.5,
+            "y": -0.5
+          },
+          {
+            "x": 94.5,
+            "y": 30.5
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-4-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        }
+      ],
+      "width": 240,
+      "height": 160,
+      "expected": {
+        "points": [
+          {
+            "x": 237.5,
+            "y": -0.5
+          },
+          {
+            "x": 214.5,
+            "y": 30.5
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    },
+    {
+      "name": "inverse-5-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "vertical"
+          }
+        }
+      ],
+      "width": 120,
+      "height": 80,
+      "expected": {
+        "points": [
+          {
+            "x": 2.5,
+            "y": 80.5
+          },
+          {
+            "x": 25.5,
+            "y": 49.5
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-5-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "vertical"
+          }
+        }
+      ],
+      "width": 240,
+      "height": 160,
+      "expected": {
+        "points": [
+          {
+            "x": 2.5,
+            "y": 160.5
+          },
+          {
+            "x": 25.5,
+            "y": 129.5
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    },
+    {
+      "name": "inverse-6-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        }
+      ],
+      "width": 91,
+      "height": 51,
+      "expected": {
+        "points": [
+          {
+            "x": 13.5,
+            "y": 6.5
+          },
+          {
+            "x": 36.5,
+            "y": 37.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-6-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        }
+      ],
+      "width": 91,
+      "height": 51,
+      "expected": {
+        "points": [
+          {
+            "x": 13.5,
+            "y": 6.5
+          },
+          {
+            "x": 36.5,
+            "y": 37.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-7-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        }
+      ],
+      "width": 51,
+      "height": 91,
+      "expected": {
+        "points": [
+          {
+            "x": 10.5,
+            "y": 55.5
+          },
+          {
+            "x": 41.5,
+            "y": 32.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-7-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        }
+      ],
+      "width": 51,
+      "height": 91,
+      "expected": {
+        "points": [
+          {
+            "x": 10.5,
+            "y": 55.5
+          },
+          {
+            "x": 41.5,
+            "y": 32.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-8-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 270
+          }
+        },
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        }
+      ],
+      "width": 51,
+      "height": 91,
+      "expected": {
+        "points": [
+          {
+            "x": 102.49999999999999,
+            "y": 55.50000000000001
+          },
+          {
+            "x": 71.5,
+            "y": 32.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-8-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 270
+          }
+        },
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        }
+      ],
+      "width": 51,
+      "height": 91,
+      "expected": {
+        "points": [
+          {
+            "x": 102.49999999999999,
+            "y": 55.50000000000001
+          },
+          {
+            "x": 71.5,
+            "y": 32.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-9-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "vertical"
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 180
+          }
+        },
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        }
+      ],
+      "width": 91,
+      "height": 51,
+      "expected": {
+        "points": [
+          {
+            "x": 99.5,
+            "y": 6.499999999999993
+          },
+          {
+            "x": 76.5,
+            "y": 37.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-9-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "vertical"
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 180
+          }
+        },
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 11,
+            "y": 7,
+            "width": 91,
+            "height": 51
+          }
+        }
+      ],
+      "width": 91,
+      "height": 51,
+      "expected": {
+        "points": [
+          {
+            "x": 99.5,
+            "y": 6.499999999999993
+          },
+          {
+            "x": 76.5,
+            "y": 37.5
+          }
+        ],
+        "currentWidth": 91,
+        "currentHeight": 51
+      }
+    },
+    {
+      "name": "inverse-10-scale-1",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        },
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 270
+          }
+        }
+      ],
+      "width": 120,
+      "height": 80,
+      "expected": {
+        "points": [
+          {
+            "x": 2.500000000000007,
+            "y": 80.50000000000001
+          },
+          {
+            "x": 25.500000000000004,
+            "y": 49.500000000000014
+          }
+        ],
+        "currentWidth": 120,
+        "currentHeight": 80
+      }
+    },
+    {
+      "name": "inverse-10-scale-2",
+      "points": [
+        {
+          "x": 2.5,
+          "y": -0.5
+        },
+        {
+          "x": 25.5,
+          "y": 30.5
+        }
+      ],
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        },
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 270
+          }
+        }
+      ],
+      "width": 240,
+      "height": 160,
+      "expected": {
+        "points": [
+          {
+            "x": 2.500000000000014,
+            "y": 160.50000000000003
+          },
+          {
+            "x": 25.50000000000001,
+            "y": 129.50000000000003
+          }
+        ],
+        "currentWidth": 240,
+        "currentHeight": 160
+      }
+    }
+  ]
+}
