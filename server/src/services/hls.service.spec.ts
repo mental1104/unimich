@@ -151,6 +151,28 @@ describe(HlsService.name, () => {
       ]);
     });
 
+    it.each([
+      { width: 96, height: 64, rotation: 0, expected: '96x64' },
+      { width: 64, height: 96, rotation: 0, expected: '64x96' },
+      { width: 96, height: 64, rotation: 90, expected: '64x96' },
+      { width: 97, height: 65, rotation: 0, expected: '716x480' },
+      { width: 960, height: 640, rotation: 0, expected: '720x480' },
+    ])(
+      'advertises actual encoded dimensions for $width x $height rotated $rotation',
+      async ({ width, height, rotation, expected }) => {
+        // 偶数小源不放大；奇数源仍按原转码规则缩放；旋转后的方向必须与真实输出相同。
+        setup(
+          { ...eiffelTower, videoStream: { ...eiffelTower.videoStream, width, height, rotation } },
+          [VideoCodec.H264],
+          [HlsVideoResolution.p480],
+        );
+        const playlist = await sut.getMainPlaylist(auth, assetId);
+        expect(playlist).toContain(`RESOLUTION=${expected}`);
+        // 仍提供最低档播放入口，不能通过移除所有档位掩盖尺寸声明错误。
+        expect(playlist).toContain(`${sessionId}/2/playlist.m3u8`);
+      },
+    );
+
     it('offers a silent 240p H.264 variant for hover previews without changing configured resolutions', async () => {
       setup(eiffelTower, [VideoCodec.H264], [HlsVideoResolution.p480]);
       const playlist = await sut.getMainPlaylist(auth, assetId, '', true);

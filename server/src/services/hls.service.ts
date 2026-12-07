@@ -1,9 +1,9 @@
 import {
   BadRequestException,
   GoneException,
-  ServiceUnavailableException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -311,7 +311,11 @@ export class HlsService extends BaseService {
       ) {
         continue;
       }
-      const { width, height } = getOutputSize(asset.videoStream, resolution);
+      // 与 BaseConfig.shouldScale 保持一致：偶数小源直接保留原尺寸，奇数源仍按档位缩放为偶数。
+      // 档位保留最低分辨率回退，但 RESOLUTION 和 codec level 必须描述实际分片，不能虚报放大。
+      const keepsSourceSize =
+        sourceResolution <= resolution && asset.videoStream.width % 2 === 0 && asset.videoStream.height % 2 === 0;
+      const { width, height } = getOutputSize(asset.videoStream, keepsSourceSize ? sourceResolution : resolution);
       // 静音预览的转码不包含音轨；手动播放保留原有音视频声明。
       const codecString = getCodecString(codec, width, height, fps);
       const codecs = includePreviewVariant ? codecString : `${codecString},mp4a.40.2`;
