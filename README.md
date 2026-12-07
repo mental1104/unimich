@@ -11,12 +11,14 @@
 | 模块 | 入口 |
 | --- | --- |
 | Go API（重构中） | [分层与构建](server/go-api/README.md) · [验收进度](server/docs/go-api/implementation-progress.md) |
-| TypeScript API / worker | [server/](server/) |
+| 旧 TypeScript 实现与现行后台 worker（迁移中） | [server/](server/) |
 | Web | [web/](web/README.md) |
 | iOS | [ios/](ios/README.md) |
 | API 契约 | [完整 OpenAPI](open-api/README.md) |
 
-从仓库根目录运行 `./unimich api build`、`./unimich web build` 或 `./unimich ios build`；对应检查使用 `check`。依赖准备、保留标识和部署边界见 [单仓维护与品牌兼容](docs/unimich-monorepo.md)。这些入口不会部署或迁移数据。
+后台 worker 将迁到 Go；队列、调度及媒体处理的隔离替代验收通过前，保留 `server/src/`，不以删除源码代替迁移。Web 和共享 SDK 仍使用 TypeScript，不属于旧后端删除范围。独立 Docusaurus 文档站已移除，运维与契约说明随对应组件维护。
+
+从仓库根目录运行 `./unimich api build`、`./unimich web build` 或 `./unimich ios build`；对应检查使用 `check`。依赖准备、保留标识和部署边界见 [单仓维护与品牌兼容](.agents/unimich-monorepo.md)。这些入口不会部署或迁移数据。
 
 原生 Go API 已上线，原版后台 worker 保留。范围内基础 HTTP 回归为 809/809；经用户同意暂时停用 8 个未迁移 AI 评审/Copilot 路由。详见[上线与回退记录](server/docs/go-api/spectrum-and-deployment-r316.md)。Bundle ID、数据库和存储路径、协议、SDK 及现有安装身份保持兼容。
 

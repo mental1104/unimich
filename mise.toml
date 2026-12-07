@@ -8,7 +8,6 @@ config_roots = [
   "deployment",
   "e2e",
   "web",
-  "docs",
   ".github",
   "machine-learning",
 ]

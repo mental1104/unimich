@@ -1,4 +1,4 @@
-> 当前产品为 Unimich，统一构建与保留标识见 [单仓维护说明](../docs/unimich-monorepo.md)。
+> 当前产品为 Unimich，统一构建与保留标识见 [单仓维护说明](../.agents/unimich-monorepo.md)。
 
 # Contributing to Unimich
 

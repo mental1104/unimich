@@ -71,4 +71,4 @@
 - 用户明确要求 TDD 或测试分阶段确认时应用 `tdd-workflow`；普通验证任务不额外引入阶段审批。
 
 执行流程参见 `.agents/skills/immich-fork-development/SKILL.md`。
-上游版本同步与稳定发布遵循 `docs/fork-upstream-upgrades.md`；保留官方及已发布 Fork 迁移原名，使用 `docker/verify-fork-migrations.mjs` 校验迁移。
+上游版本同步与稳定发布遵循 `.agents/fork-upstream-upgrades.md`；保留官方及已发布 Fork 迁移原名，使用 `docker/verify-fork-migrations.mjs` 校验迁移。

@@ -1,3 +1,10 @@
+2026-12-08 清理独立文档站并盘点 Go worker 迁移（codex/feature-go-background-worker）
+- 来源 origin/dev 0e6e6b976320abfe53d54cce2eaa8c0f42a5284c，无上游同步。用户要求后台 worker 也迁 Go，验证替代后再彻底删除旧 TS。本轮先完成文档站清理；未提前删除运行所需 TS，未声称 Go 消费者已实现或通过替代验收。
+- 移除根 docs/ Docusaurus、三个文档 CI 与两套专用 Cloudflare 模块；36份自有契约、运维及历史说明迁入server/docs、ios/docs、.agents，更新链接、工作区和发布脚本入口。无线上站点、NAS服务、HTTP协议、数据库、客户端功能或许可证变更。
+- 删除docs importer与903条不可达包版本记录；其余工作区版本、peer上下文和配置不变。冻结锁及1843项供应链政策检查、18项版本单测、格式/配置/引用/git diff检查通过；原Go API Linux/amd64 CGO=0交叉编译通过。Darwin全量Go测试因既有Linux syscall字段编译失败，未标为通过。
+- 核心worker盘点21队列、68个处理器；还需验证动态队列分流、锁续租/停滞/重试、定时与维护租约、FUTO及插件任务。原TS API和worker共享Nest模块、服务、DTO和数据库定义，不能直接删除server/src。
+- NAS SSH返回Host is down，MCP Tunnel离线，真实隔离基线无法建立。恢复连接后先建独立合成栈验证JS/Go BullMQ互操作，再逐队列迁移和验收副作用、重试、恢复与维护切换；全部替代证据通过后才删除TS。不清生产队列、不迁移真实图库、不自动部署。本次清理可用git revert回退，无数据回滚。
+
 2026-12-08 仅保留现有 Swift iOS 客户端，移除 Flutter/Android 产品链（codex/chore-native-ios-only）
 - 基于拉取后的 origin/dev 697fd0e9c03117e46acecc98db00c0454b3728be；无上游同步。按用户要求保留已有 ios/Remmich，不重写客户端、不增加功能，暂停 Android。
 - 移除旧 mobile/ Flutter/Dart 源码、专用 native/ Rust/Dart 桥接、Android fastlane/devcontainer、Dart OpenAPI 生成模板与补丁，以及 Flutter 构建/分析/测试/F-Droid 工作流；移除 draft-release 的旧 APK 构建/下载依赖。清理 mise 工具与锁、Renovate、标签/负责人、版本脚本中的失效入口；原生 iOS CI 和发布门禁保持。

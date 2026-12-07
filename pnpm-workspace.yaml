@@ -1,6 +1,5 @@
 packages:
   - packages/**
-  - docs
   - e2e
   - i18n
   - server
