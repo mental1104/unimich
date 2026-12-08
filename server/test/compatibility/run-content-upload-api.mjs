@@ -272,6 +272,22 @@ try {
     actors.push({ id: user.id, token: login.accessToken });
   }
   const [a, b, c] = actors;
+  if (mode === 'global') {
+    // 同一 HTTP 候选必须同时保留账号同步租约与内容协议；争用者不能续租或释放原持有者。
+    const holder = randomUUID(), contender = randomUUID();
+    const lease = async (label, actor, token, action, held) => {
+      const result = await request(label, 'POST', '/api/fork/backup-sync/lease', 200, actor.token, { token, action });
+      assert.deepEqual(result, { held, ttlSeconds: 180 });
+    };
+    await lease('lease-holder-acquire', a, holder, 'acquire', true);
+    await lease('lease-contender-denied', a, contender, 'acquire', false);
+    await lease('lease-foreign-release', a, contender, 'release', false);
+    await lease('lease-holder-renew', a, holder, 'renew', true);
+    await lease('lease-other-account', b, contender, 'acquire', true);
+    await lease('lease-other-account-release', b, contender, 'release', false);
+    await lease('lease-holder-release', a, holder, 'release', false);
+    await lease('lease-expired-renew-denied', a, holder, 'renew', false);
+  }
   const seeded = new Map();
   if (legacy) {
     assert.equal(sql('SELECT count(*)::integer FROM asset;'), 0, 'Empty owned media library required for legacy sample plan');

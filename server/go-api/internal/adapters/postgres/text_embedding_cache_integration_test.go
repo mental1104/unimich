@@ -58,7 +58,11 @@ func TestTextEmbeddingCacheDatabase(t *testing.T) {
 		keys = append(keys, key)
 		return domain.TextEmbeddingCacheEntry{CacheKey: key, CacheRevision: revision, ModelName: "fixture1970", Embedding: "[1,0]", LastUsedAt: time.UnixMilli(100000 + int64(n)).UTC()}
 	}
-	store := NewMediaStore(pool, config.IphoneBackup{})
+	store, storeErr := NewMediaStore(ctx, pool, config.IphoneBackup{})
+	if storeErr != nil {
+		t.Fatal(storeErr)
+	}
+	defer store.Close()
 	rows := make([]domain.TextEmbeddingCacheEntry, 101)
 	language := "zh"
 	for n := range rows {

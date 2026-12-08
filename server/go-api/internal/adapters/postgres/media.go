@@ -14,14 +14,30 @@ import (
 
 // MediaStore 使用原 schema 保存上传事务，不向上层泄漏 pgx 或 sqlc 类型。
 type MediaStore struct {
-	backup config.IphoneBackup
-	pool   *pgxpool.Pool
-	q      *sqlcgen.Queries
+	backup      config.IphoneBackup
+	pool        *pgxpool.Pool
+	backupLocks *pgxpool.Pool
+	q           *sqlcgen.Queries
 }
 
-// NewMediaStore 为 pool/backup 创建媒体持久化适配器；backup 只提供原判重配置，不执行 DDL。
-func NewMediaStore(pool *pgxpool.Pool, backup config.IphoneBackup) *MediaStore {
-	return &MediaStore{backup: backup, pool: pool, q: sqlcgen.New(pool)}
+// NewMediaStore 使用ctx、业务pool及backup配置构建适配器，不执行DDL；调用者负责Close。
+// 上传锁使用独立的单连接池，等待851锁的请求不能占满业务池并阻断持锁回调的SQL。
+// 配置或连接池初始化失败时返回错误，不把不可用锁静默降级为无锁发布。
+func NewMediaStore(ctx context.Context, pool *pgxpool.Pool, backup config.IphoneBackup) (*MediaStore, error) {
+	lockConfig := pool.Config()
+	lockConfig.MaxConns = 1
+	lockConfig.MinConns = 0
+	lockConfig.MinIdleConns = 0
+	locks, err := pgxpool.NewWithConfig(ctx, lockConfig)
+	if err != nil {
+		return nil, err
+	}
+	return &MediaStore{backup: backup, pool: pool, q: sqlcgen.New(pool), backupLocks: locks}, nil
+}
+
+// Close 关闭本适配器拥有的锁池；业务pool仍由装配层所有，不在这里关闭。
+func (s *MediaStore) Close() {
+	s.backupLocks.Close()
 }
 
 // UploadDuplicate 在 ctx 下查询 userID/hash，判重包括普通上传的已归档、锁定及回收站记录。
