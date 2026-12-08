@@ -11,6 +11,12 @@ import SwiftUI
 struct RemmichApp: App {
     @UIApplicationDelegateAdaptor(RemmichAppDelegate.self) private var appDelegate
 
+    init() {
+        #if DEBUG
+            StartupReadinessTrace.prepareLaunch()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

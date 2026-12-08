@@ -1,3 +1,11 @@
+## 2026-12-08：收回 MacBook 上尚未推送的 Swift 客户端修改
+
+- 来源：MacBook `codex/fix-ios-pinch-performance` 工作区，HEAD `3fa98baacaecbf18f65189dbc8e01e8b3853a2c6`（含两个尚未推送的本地提交）及其未提交修改；对比原 `origin/dev` 的 iOS 基线作三方合并。原工作区未修改，完整源码快照和差异另存外接开发盘。
+- 行为：导入本机优先照片图库、同步实时状态、上传队列展示与 Wi-Fi 设置、缩略图准备和保留、连续照片网格、最多十列的密度选择及启动过渡；相关既有测试与阶段验证记录一起保留。保留当前 Unimich 产品名称、Bundle ID、Swift 原生工程、Go/Web 产品改动及 Flutter/Android/根文档站精简结果。OSLog 捕获冲突采用来源工作区的局部常量修复，避免回退 Swift 6 编译修复。
+- 范围：只整合个人 `ios/` 客户端，不同步上游，不改服务端 API 定义、官方 SDK 或数据库迁移；没有构建/部署 NAS 镜像。既有账号和设备数据保留，未卸载或重置 App。
+- 验证：Xcode 27.2、iPadOS 27.3 Beta、物理 iPad arm64/jobs 1 签名测试构建通过；TimelinePhotoDensityTests 与 PhotoBackupQueuePresentationTests 两组共 13 项测试通过，0 失败、0 跳过。严格 codesign 校验及目标设备描述文件核对通过，最终整合包原位安装并恢复无诊断参数的普通启动，随后确认进程存活。两种语言各 1902 个资源键一致、plutil 校验及 git diff --check 通过。
+- 边界：本轮未操作 iPhone，未进行真实触摸性能、完整图库到达、真实新增上传或持续后台验收；来源文档中的历史数字不是本轮复测。既有全局独立契约脚本缺少显式编译输入的限制仍保留，不声称全套回归通过。回退可撤销本次 iOS 整合提交，勿清空设备数据库、备份队列或原片。
+
 2026-12-08 清理独立文档站并盘点 Go worker 迁移（codex/feature-go-background-worker）
 - 来源 origin/dev 0e6e6b976320abfe53d54cce2eaa8c0f42a5284c，无上游同步。用户要求后台 worker 也迁 Go，验证替代后再彻底删除旧 TS。本轮先完成文档站清理；未提前删除运行所需 TS，未声称 Go 消费者已实现或通过替代验收。
 - 移除根 docs/ Docusaurus、三个文档 CI 与两套专用 Cloudflare 模块；36份自有契约、运维及历史说明迁入server/docs、ios/docs、.agents，更新链接、工作区和发布脚本入口。无线上站点、NAS服务、HTTP协议、数据库、客户端功能或许可证变更。

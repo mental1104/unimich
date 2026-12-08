@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Nuke
 import Testing
@@ -7,12 +8,113 @@ import UIKit
 @Suite("Offline thumbnail cache", .serialized)
 @MainActor
 struct MediaOfflineThumbnailTests {
+    @Test func devicePhotoCacheSurvivesRestartButRejectsEditedAndRevokedSources() async throws {
+        let session = makeSession()
+        let scope = MediaAccountScope(session: session)
+        let identity = LocalPhotoIdentity(localIdentifier: "fixture-local", modificationDate: .now, mediaKind: .image)
+        let pixels = MediaPixelSize(width: 222, height: 222)
+        let reader = try DeviceThumbnailFixtureReader(image: #require(UIImage(data: jpeg())))
+        let media = MediaLibraryController(localPhotoReader: reader)
+        media.configure(session: session, activeEndpoint: nil)
+        defer { media.clearAll() }
+        let first = try #require(media.pipeline)
+        _ = try await DevicePhotoThumbnailCache.image(identity: identity, scope: scope, pixels: pixels,
+                                                      reader: reader, pipeline: first, validate: {})
+        #expect(reader.reads == 1 && reader.requestedPixels == .init(width: 256, height: 256))
+        let disk = try #require(first.configuration.dataCache as? MediaDiskCache)
+        disk.flush()
+        media.clearAll(preservingDiskCache: true)
+        media.configure(session: session, activeEndpoint: nil)
+        let cold = try #require(media.pipeline)
+        _ = try await DevicePhotoThumbnailCache.image(identity: identity, scope: scope, pixels: pixels,
+                                                      reader: reader, pipeline: cold, validate: {})
+        #expect(reader.reads == 1)
+        reader.version = "edited"
+        _ = try await DevicePhotoThumbnailCache.image(identity: identity, scope: scope, pixels: pixels,
+                                                      reader: reader, pipeline: cold, validate: {})
+        #expect(reader.reads == 2)
+        do {
+            _ = try await DevicePhotoThumbnailCache.image(identity: identity, scope: scope, pixels: pixels,
+                                                          reader: reader, pipeline: cold, validate: { throw CancellationError() })
+            Issue.record("Revoked photo access served cached pixels")
+        } catch is CancellationError {}
+        #expect(reader.reads == 2)
+    }
+
+    @Test func oldServerCacheMigratesAcrossZoomSizesWithoutFetching() throws {
+        let session = makeSession()
+        let scope = MediaAccountScope(session: session)
+        let legacy = try DataCache(name: "Remmich.ServerThumbnails.\(scope.cacheNamespace)")
+        let key = "server-edited-v1|remmich-v1|server|user|asset|thumbnail|date|128x128|123.125"
+        let larger = key.replacingOccurrences(of: "128x128", with: "512x512")
+        legacy.storeData(jpeg(), for: key)
+        legacy.flush()
+        let cache = try MediaDiskCache(scope: scope)
+        defer { cache.removeAll(); cache.flush() }
+        #expect(cache.containsData(for: larger))
+        #expect(cache.cachedData(for: larger) == jpeg())
+        cache.flush()
+        #expect(try cache.independentAfterFlush().cachedData(for: larger) == jpeg())
+        cache.removeData(for: larger)
+        #expect(cache.cachedData(for: key) == nil)
+        #expect(cache.cachedData(for: larger) == nil)
+    }
+
+    @Test func downloadedThumbnailSurvivesColdOfflineResizeAndRuntimeDetach() async throws {
+        let session = makeSession()
+        let descriptor = thumbnail()
+        let loader = OfflineThumbnailLoader(data: jpeg())
+        let media = serverCacheClient(loader: loader)
+        media.configure(session: session, activeEndpoint: session.apiURL)
+        let request = try #require(media.imageRequest(for: descriptor))
+        let pipeline = try #require(media.pipeline)
+        _ = try await pipeline.imageTask(with: request).response
+        #expect(loader.loadCount == 1)
+        let cache = try #require(pipeline.configuration.dataCache as? MediaDiskCache)
+        cache.flush()
+        #expect(!cache.serverThumbnails.isSweepEnabled)
+        #expect(cache.serverThumbnails.path.path.contains("Application Support"))
+        media.clearAll(preservingDiskCache: true)
+        media.configure(session: session, activeEndpoint: nil)
+        defer { media.clearAll() }
+        let cold = try #require(media.pipeline)
+        #expect(cold !== pipeline)
+        for width in [128, 256, 512, 1024] {
+            let resized = MediaRequestDescriptor(assetID: descriptor.assetID, updatedAt: descriptor.updatedAt,
+                                                 derivative: .thumbnail, targetPixels: .init(width: width, height: width))
+            let offline = try #require(media.imageRequest(for: resized))
+            let response = try await cold.imageTask(with: offline).response
+            #expect(response.cacheType == .disk)
+            #expect(response.image.size.width > 0)
+        }
+        #expect(loader.loadCount == 1)
+        let edited = MediaRequestDescriptor(assetID: descriptor.assetID, updatedAt: descriptor.updatedAt.addingTimeInterval(0.001),
+                                            derivative: .thumbnail, targetPixels: descriptor.targetPixels)
+        try await expectCacheMiss(#require(media.imageRequest(for: edited)), pipeline: cold)
+        #expect(loader.loadCount == 1)
+    }
+
+    @Test func thumbnailRetentionMigrationPreservesPauseAndDoesNotEnablePlaces() throws {
+        let suite = "thumbnail-retention-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let scope = MediaAccountScope(session: makeSession())
+        AccountCachePreferences(enabled: false, paused: true).save(to: defaults, scope: scope)
+        let adopted = AccountCachePreferences.adoptingThumbnailRetention(from: defaults, scope: scope)
+        #expect(adopted.enabled && adopted.paused)
+        #expect(!adopted.effectivePlacesEnabled)
+        var disabled = adopted
+        disabled.enabled = false
+        disabled.save(to: defaults, scope: scope)
+        #expect(!AccountCachePreferences.adoptingThumbnailRetention(from: defaults, scope: scope).enabled)
+    }
+
     @Test func coldPipelineReadsDiskBeforeAnyRouteIsValidated() async throws {
         let session = makeSession()
         let descriptor = thumbnail()
         let seeded = try seedDisk(session: session, descriptor: descriptor)
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let offline = MediaLibraryController(imageDataLoader: loader)
+        let offline = serverCacheClient(loader: loader)
         offline.configure(session: session, activeEndpoint: nil)
         defer { offline.clearAll(); seeded.clearAll() }
 
@@ -34,7 +136,7 @@ struct MediaOfflineThumbnailTests {
         let descriptor = thumbnail()
         let seeded = try seedDisk(session: session, descriptor: descriptor)
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let offline = MediaLibraryController(imageDataLoader: loader)
+        let offline = serverCacheClient(loader: loader)
         offline.configure(session: session, activeEndpoint: nil)
         defer { offline.clearAll(); seeded.clearAll() }
         let missing = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -52,7 +154,7 @@ struct MediaOfflineThumbnailTests {
         let session = makeSession()
         let descriptor = thumbnail()
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let media = MediaLibraryController(imageDataLoader: loader)
+        let media = serverCacheClient(loader: loader)
         media.configure(session: session, activeEndpoint: nil)
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -72,7 +174,7 @@ struct MediaOfflineThumbnailTests {
         let session = makeSession()
         let descriptor = thumbnail()
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let media = MediaLibraryController(imageDataLoader: loader)
+        let media = serverCacheClient(loader: loader)
         media.configure(session: session, activeEndpoint: nil)
         defer { media.clearAll() }
         let request = try #require(media.imageRequest(for: descriptor))
@@ -90,7 +192,7 @@ struct MediaOfflineThumbnailTests {
         let session = makeSession()
         let descriptor = thumbnail()
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let media = MediaLibraryController(imageDataLoader: loader)
+        let media = serverCacheClient(loader: loader)
         media.configure(session: session, activeEndpoint: nil)
         defer { media.clearAll() }
         let request = try #require(media.imageRequest(for: descriptor))
@@ -108,7 +210,7 @@ struct MediaOfflineThumbnailTests {
         let session = makeSession()
         let descriptor = thumbnail()
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let media = MediaLibraryController(imageDataLoader: loader)
+        let media = serverCacheClient(loader: loader)
         media.configure(session: session, activeEndpoint: nil)
         defer { media.clearAll() }
         let offline = try #require(media.imageRequest(for: descriptor))
@@ -134,7 +236,7 @@ struct MediaOfflineThumbnailTests {
         let descriptor = thumbnail()
         let seeded = try seedDisk(session: first, descriptor: descriptor)
         let loader = OfflineThumbnailLoader(data: jpeg())
-        let other = MediaLibraryController(imageDataLoader: loader)
+        let other = serverCacheClient(loader: loader)
         other.configure(session: second, activeEndpoint: nil)
         defer { other.clearAll(); seeded.clearAll() }
         let request = try #require(other.imageRequest(for: descriptor))
@@ -145,8 +247,13 @@ struct MediaOfflineThumbnailTests {
         #expect(loader.loadCount == 0)
     }
 
+    /// 本组隔离服务器缓存：合成资产不冒充已核查的 Photos 来源；严格来源门禁由读租约集成组验证。
+    private func serverCacheClient(loader: (any DataLoading)? = nil) -> MediaLibraryController {
+        MediaLibraryController(imageDataLoader: loader, localMediaMatches: LocalMediaMatchController(observeChanges: false))
+    }
+
     private func seedDisk(session: AccountSession, descriptor: MediaRequestDescriptor) throws -> MediaLibraryController {
-        let media = MediaLibraryController()
+        let media = serverCacheClient()
         media.configure(session: session, activeEndpoint: nil)
         let pipeline = try #require(media.pipeline)
         let request = try #require(media.imageRequest(for: descriptor))
@@ -187,6 +294,33 @@ struct MediaOfflineThumbnailTests {
             UIColor.systemBlue.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 12, height: 18))
         }.jpegData(compressionQuality: 0.8)!
+    }
+}
+
+@MainActor private final class DeviceThumbnailFixtureReader: LocalPhotoMediaReading {
+    let result: UIImage
+    var reads = 0
+    var version = "initial"
+    var requestedPixels: MediaPixelSize?
+
+    init(image: UIImage) {
+        result = image
+    }
+
+    func prepareThumbnailSourceVersion(for _: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) async throws -> String? {
+        try validateContext(); return version
+    }
+
+    func cachedThumbnailSourceVersion(for _: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) throws -> String? {
+        try validateContext(); return version
+    }
+
+    func image(for _: LocalPhotoIdentity, targetPixels: MediaPixelSize, validateContext: @MainActor () throws -> Void) async throws -> UIImage? {
+        try validateContext(); reads += 1; requestedPixels = targetPixels; return result
+    }
+
+    func playerItem(for _: LocalPhotoIdentity, validateContext: @MainActor () throws -> Void) async throws -> AVPlayerItem? {
+        try validateContext(); return nil
     }
 }
 

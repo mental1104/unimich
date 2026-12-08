@@ -3,6 +3,22 @@ import Testing
 @testable import Remmich
 
 struct LibraryCacheStatisticsTests {
+    @Test func newUploadsAndRecentCapturesPrecedeOldCacheWork() {
+        func asset(_ id: String, captured: Double, uploaded: Double) -> LibraryIndexAssetRecord {
+            .init(id: id, ownerID: "synthetic", kind: .image, livePhotoVideoID: nil,
+                  capturedAt: Date(timeIntervalSince1970: captured), uploadedAt: Date(timeIntervalSince1970: uploaded),
+                  updatedAt: .distantPast, checksum: nil, width: nil, height: nil, aspectRatio: 1, durationMilliseconds: nil,
+                  isFavorite: false, visibility: "timeline", isTrashed: false, isOffline: false,
+                  bucketKey: "2026-12", dayKey: "2026-12-01", weekKey: "2026-W49", monthKey: "2026-12", yearKey: "2026")
+        }
+        let old = asset("old", captured: 10, uploaded: 20)
+        let recent = asset("recent", captured: 200, uploaded: 100)
+        let newlyUploadedOldPhoto = asset("upload", captured: 1, uploaded: 300)
+        let input = [old, newlyUploadedOldPhoto, recent]
+        #expect(LibraryThumbnailCache.newestFirstForWarming(input).map(\.id) == ["upload", "recent", "old"])
+        #expect(input.map(\.id) == ["old", "upload", "recent"])
+    }
+
     @Test(arguments: [false, true])
     func lateMetadataRespectsCacheCancellation(cancel: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

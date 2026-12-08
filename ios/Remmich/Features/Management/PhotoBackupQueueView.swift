@@ -19,32 +19,55 @@ struct PhotoBackupQueueView: View {
         List {
             if let scope = backup.queue.accountScope, scope == controller.savedAccountScope {
                 Section {
-                    PhotoBackupQueueSummary(backup: backup)
+                    PhotoBackupQueueSummary(backup: backup, controller: controller)
                 }
-                if backup.queue.items.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Backup Tasks", systemImage: "checkmark.icloud")
-                    } description: {
-                        Text("Start backup to check the current Photos library and prepare tasks. Opening this page does not read or upload originals.")
-                    }
-                    .listRowBackground(Color.clear)
-                } else {
+                if !backup.queue.failedItems.isEmpty {
                     Section {
-                        ForEach(backup.queue.items) { item in
+                        NavigationLink {
+                            List(backup.queue.failedItems) { item in
+                                PhotoBackupQueueRow(item: item, scope: scope, controller: controller, backup: backup,
+                                                    thumbnails: thumbnails, retry: retry, cancel: cancel)
+                            }
+                            .navigationTitle("Failed uploads")
+                        } label: {
+                            Label("Failed uploads: \(backup.queue.failed)", systemImage: "exclamationmark.icloud")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+                if !backup.queue.activeItems.isEmpty {
+                    Section("Uploading now") {
+                        ForEach(backup.queue.activeItems) { item in
                             PhotoBackupQueueRow(item: item, scope: scope, controller: controller, backup: backup,
                                                 thumbnails: thumbnails, retry: retry, cancel: cancel)
                         }
-                    } header: {
-                        Text("Tasks")
-                    } footer: {
-                        Text("Originals are downloaded from Photos or iCloud only after backup starts. Checksums are checked on Unimich before upload; duplicates keep the existing server item.")
                     }
+                }
+                Section {
+                    ForEach(backup.queue.waitingItems) { item in
+                        PhotoBackupQueueRow(item: item, scope: scope, controller: controller, backup: backup,
+                                            thumbnails: thumbnails, retry: retry, cancel: cancel)
+                    }
+                    .onMove { from, destination in
+                        var ids = backup.queue.waitingIDsInOrder
+                        ids.move(fromOffsets: from, toOffset: destination)
+                        Task { await backup.reorderWaiting(ids, using: controller) }
+                    }
+                    if backup.queue.pending == 0 {
+                        Label("No waiting uploads", systemImage: "checkmark.icloud")
+                    }
+                } header: {
+                    Text("Waiting uploads")
+                } footer: {
+                    Text("Use Edit to drag waiting items into upload order. Files already uploading finish in place. Failed items require a separate retry and duplicate check.")
                 }
             } else {
                 ProgressView("Loading Backup Queue")
             }
         }
-        .navigationTitle("Backup Queue")
+        .navigationTitle("Upload queue")
+        .toolbar { EditButton() }
+        .task(id: backup.queue.accountScope) { await backup.loadQueueSizes() }
         .accessibilityIdentifier("photo-backup-queue")
     }
 }
@@ -52,6 +75,7 @@ struct PhotoBackupQueueView: View {
 /// Status changes invalidate this small section instead of rebuilding the queue's row hierarchy.
 private struct PhotoBackupQueueSummary: View {
     let backup: PhotoBackupController
+    let controller: LibraryManagementController
 
     var body: some View {
         @Bindable var settings = backup
@@ -61,6 +85,62 @@ private struct PhotoBackupQueueSummary: View {
             Toggle("iCloud Original Downloads", isOn: $settings.allowCloud)
                 .disabled(backup.running || backup.configuringAutomatic)
                 .accessibilityIdentifier("backup-queue-allow-icloud-originals")
+            Toggle("Upload using Wi-Fi only", isOn: Binding(
+                get: { backup.transferSettings.wifiOnly == true },
+                set: { value in
+                    var settings = backup.transferSettings; settings.wifiOnly = value
+                    Task { await backup.setTransferSettings(settings, using: controller) }
+                }
+            ))
+            .disabled(backup.savingTransferSettings)
+            .accessibilityIdentifier("backup-wifi-only")
+            if backup.waitingForUploadWiFi {
+                Label("Waiting for Wi-Fi", systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+            }
+            Text("Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled.")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("Concurrent uploads", selection: Binding(
+                get: { backup.transferSettings.concurrentUploads },
+                set: { value in
+                    var settings = backup.transferSettings; settings.concurrentUploads = value
+                    Task { await backup.setTransferSettings(settings, using: controller) }
+                }
+            )) {
+                ForEach(1 ... 4, id: \.self) { value in Text("\(value)").tag(value) }
+            }
+            .disabled(backup.savingTransferSettings)
+            Text("Concurrency changes apply to the next upload run.")
+                .font(.caption).foregroundStyle(.secondary)
+            if backup.usesNativeLibrarySource {
+                Toggle("Allow background photo sync", isOn: Binding(
+                    get: { backup.transferSettings.nativeBackgroundEnabled },
+                    set: { value in
+                        var settings = backup.transferSettings; settings.nativeBackgroundEnabled = value
+                        Task { await backup.setTransferSettings(settings, using: controller) }
+                    }
+                ))
+                .disabled(backup.savingTransferSettings || !backup.nativeForegroundBackupEnabled)
+                Text("iOS decides when background work runs. Automatic sync and Photos access must remain enabled. Opening the app resumes waiting work; force quitting can prevent background sync.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            let rows = backup.queue.activeItems + backup.queue.waitingItems
+            let known = rows.compactMap(\.originalBytes)
+            LabeledContent("Waiting originals size", value: ByteCountFormatter.string(fromByteCount: known.reduce(0, +), countStyle: .file))
+            if known.count < rows.count {
+                Text("Size unavailable for \(rows.count - known.count) items; originals are not downloaded to calculate size.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if backup.running || backup.automaticRunning {
+                Button("Pause uploads") { Task { await backup.stopManually(using: controller) } }
+            } else if backup.queue.pending > 0 {
+                Button("Resume waiting uploads") {
+                    if backup.usesNativeLibrarySource {
+                        Task { _ = await backup.startNativeForegroundBackup(using: controller) }
+                    } else {
+                        _ = backup.resumeUnattempted(using: controller)
+                    }
+                }.disabled(controller.client == nil || backup.configuringAutomatic)
+            }
             PhotoBackupQueueProgress(backup: backup)
             HStack(alignment: .top) {
                 count("Total", backup.queue.total)
@@ -141,12 +221,27 @@ private struct PhotoBackupQueueRow: View {
                     Text(job.stage == .completed && (job.primaryWasDuplicate || (job.rawReceipt?.duplicate == true && job.jpegReceipt?.duplicate == true)) ? L10n.string("Matched on Server") : photoBackupQueueStageTitle(job.stage)).font(.footnote)
                         .foregroundStyle(job.stage == .failed ? Color.orange : .secondary)
                 }
+                if let bytes = item.originalBytes {
+                    Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Size unavailable").font(.caption).foregroundStyle(.secondary)
+                }
+                if job.stage.isInFlight, let value = item.transfer, value.expected > 0 {
+                    ProgressView(value: Double(min(value.sent, value.expected)), total: Double(value.expected))
+                    Text("\(ByteCountFormatter.string(fromByteCount: value.sent, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: value.expected, countStyle: .file))")
+                        .font(.caption).monospacedDigit()
+                    Text("Current file transfer; server verification follows.").font(.caption2).foregroundStyle(.secondary)
+                }
                 if let failure = job.failure {
                     Text(L10n.string(failure.message)).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)
+            if job.stage == .failed, let retry {
+                Button("Retry") { retry(job.id) }.buttonStyle(.bordered).disabled(actionsDisabled)
+            }
             if job.stage == .completed || job.stage == .existing {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             }

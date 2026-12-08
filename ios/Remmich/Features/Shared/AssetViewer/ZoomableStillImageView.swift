@@ -457,6 +457,10 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
     }
 
     func updateUIView(_ scrollView: ViewerZoomScrollView, context: Context) {
+        #if DEBUG
+            let phaseStarted = CACurrentMediaTime()
+            defer { context.coordinator.zoomDiagnostics.recordWork("ViewerUpdate", seconds: CACurrentMediaTime() - phaseStarted) }
+        #endif
         context.coordinator.zoomChanged = zoomChanged
         context.coordinator.livePhotoPressChanged = livePhotoPressChanged
         context.coordinator.toggleChrome = toggleChrome
@@ -499,12 +503,18 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
 
     static func dismantleUIView(_ scrollView: ViewerZoomScrollView, coordinator: Coordinator) {
         coordinator.cancelLivePhotoPress()
+        #if DEBUG
+            coordinator.zoomDiagnostics.stop()
+        #endif
         scrollView.delegate = nil
         scrollView.viewportDidResize = nil
     }
 
     final class Coordinator: NSObject, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let canvas = ViewerZoomCanvasView()
+        #if DEBUG
+            let zoomDiagnostics = TimelineScrollPerformanceDiagnostics()
+        #endif
         weak var scrollView: ViewerZoomScrollView?
         weak var livePhotoPressRecognizer: UILongPressGestureRecognizer?
         var assetID: String?
@@ -541,9 +551,14 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
             canvas
         }
 
-        func scrollViewWillBeginZooming(_: UIScrollView, with _: UIView?) {
+        func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with _: UIView?) {
             guard !isResettingZoom else { return }
             isZoomTransitionActive = true
+            #if DEBUG
+                zoomDiagnostics.start(scrollView: scrollView, eligible: { true },
+                                      interaction: { [weak self] in self?.isZoomTransitionActive == true },
+                                      reportName: "pinch-viewer-performance-debug.json")
+            #endif
             reportZoom(true)
         }
 

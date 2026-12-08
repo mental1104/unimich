@@ -6,6 +6,84 @@
     /// Opt-in self-inspection of this App's own normal views and media session only.
     /// No UI-event injection, system automation, fixture account or HTTP control endpoint.
     @MainActor final class LiveDeviceAcceptanceProbe {
+        /// 静置诊断显式持有共享亮屏租约，并持续记录前台状态，避免把锁屏后的安静误判为稳定。
+        static func observeIdleRefreshIfRequested(session: AppSessionController) async {
+            guard ProcessInfo.processInfo.arguments.contains("-remmich-idle-refresh-observation") else { return }
+            ThumbnailStageDiagnostics.shared?.arm()
+            let activationDeadline = ContinuousClock.now.advanced(by: .seconds(10))
+            while UIApplication.shared.applicationState != .active {
+                guard ContinuousClock.now < activationDeadline else { return }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+            let lease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
+            lease.acquire()
+            ApplicationPhotoReconciliationIdleTimer.shared.isIdleTimerDisabled = true
+            defer { lease.release() }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(120))
+            var samples: [[String: Any]] = []
+            var tick = 0
+            let args = ProcessInfo.processInfo.arguments
+            let runIndex = args.firstIndex(of: "-remmich-live-run")
+            let run = runIndex.flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? "manual"
+            while ContinuousClock.now < deadline {
+                ThumbnailStageDiagnostics.context(UIApplication.shared.applicationState == .active
+                    ? "idle.foreground.active" : "idle.foreground.inactive")
+                if tick.isMultiple(of: 5) {
+                    let queue = await backupQueueObservation(session.media.photoBackups.jobs)
+                    var sample: [String: Any] = ["recordedAt": Date().timeIntervalSince1970,
+                                                 "active": UIApplication.shared.applicationState == .active,
+                                                 "idleTimerDisabled": UIApplication.shared.isIdleTimerDisabled,
+                                                 "photosGenerations": session.photos.diagnosticBootstrapGenerations,
+                                                 "indexed": session.libraryIndex.indexedAssetCount,
+                                                 "expected": session.libraryIndex.expectedAssetCount,
+                                                 "backupRunning": session.media.photoBackups.running,
+                                                 "backupAutomaticRunning": session.media.photoBackups.automaticRunning,
+                                                 "backupNativeEnabled": session.media.photoBackups.nativeForegroundBackupEnabled,
+                                                 "backupConfiguringAutomatic": session.media.photoBackups.configuringAutomatic,
+                                                 "backupConnected": session.media.management.client != nil,
+                                                 "gallerySyncCounts": session.media.gallerySyncCounts,
+                                                 "galleryHasActiveUpload": session.media.galleryActiveUploadID != nil,
+                                                 "backupPreparing": session.media.photoBackups.preparingNativeSources,
+                                                 "backupProcessed": session.media.photoBackups.processed,
+                                                 "backupTotal": session.media.photoBackups.total,
+                                                 "backupPhaseDone": session.media.photoBackups.phaseDone,
+                                                 "backupPhaseTotal": session.media.photoBackups.phaseTotal,
+                                                 "queue": queue]
+                    switch session.libraryIndex.status {
+                    case .idle: sample["indexState"] = "idle"
+                    case .indexing: sample["indexState"] = "indexing"
+                    case .paused: sample["indexState"] = "paused"
+                    case .upToDate: sample["indexState"] = "upToDate"
+                    case let .failed(message):
+                        sample["indexState"] = "failed"
+                        sample["indexError"] = String(message.prefix(2048))
+                            .replacingOccurrences(of: "https?://\\S+|(?i:Bearer|access.token|api.key)[^\\n]*", with: "<redacted>", options: .regularExpression)
+                    }
+                    samples.append(sample)
+                    if let data = try? JSONSerialization.data(withJSONObject: ["run": run, "samples": samples], options: [.sortedKeys]) {
+                        await writeSyncObservation(data, to: URL.documentsDirectory.appendingPathComponent("remmich-sync-status-observation.json"))
+                    }
+                }
+                tick += 1
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
+
+        @concurrent private static func backupQueueObservation(_ jobs: [PhotoBackupJob]) async -> [String: Int] {
+            var result: [String: Int] = [:]
+            for job in jobs {
+                result["stage." + job.stage.rawValue, default: 0] += 1
+                if let failure = job.failure {
+                    result["failure." + failure.rawValue, default: 0] += 1
+                }
+            }
+            return result
+        }
+
+        @concurrent private static func writeSyncObservation(_ data: Data, to url: URL) async {
+            try? data.write(to: url, options: .atomic)
+        }
+
         enum Scenario: String { case cache, home, day, video, details, cohort, metadata, arrivals }
         static let current: LiveDeviceAcceptanceProbe? = {
             let args = ProcessInfo.processInfo.arguments
@@ -27,6 +105,7 @@
         private let idleLease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
         private var cacheRestores: [String: Int] = [:]
         private var measurements: [String: CGRect] = [:]
+        private var visibleDateLabelFrame: CGRect?
         private var delivered: Set<String> = []
         private var memoryMounts = 0
         private var readyForVideoDisplay = false
@@ -40,7 +119,8 @@
             idleLease.acquire()
             write(state: "starting")
             timeout = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(120))
+                let duration = ProcessInfo.processInfo.arguments.contains("-remmich-arrivals-steady") ? 180 : 120
+                try? await Task.sleep(for: .seconds(duration))
                 guard !Task.isCancelled, let self, !finished else { return }
                 observations["failure"] = "viewOrMediaDidNotComplete"
                 finish(passed: false)
@@ -134,7 +214,9 @@
             }
         }
 
-        func startDetails(open: @escaping () -> Bool, preview: @escaping () -> Bool, closePreview: @escaping () -> Void) {
+        func startDetails(open: @escaping () -> Bool, preview: @escaping () -> Bool, closePreview: @escaping () -> Void,
+                          changeScale: ((Bool) -> Bool)? = nil, prepareGrid: (() -> Bool)? = nil)
+        {
             guard scenario == .details, detailTask == nil, claimNavigation(.details) else { return }
             observations["physicalGesturesExercised"] = false
             observations["detailMethod"] = "normalAppSelectionPreviewAndPanHandlers"
@@ -152,7 +234,26 @@
             detailTask = Task { [weak self] in
                 guard let self else { return }
                 do {
-                    try await Task.sleep(for: .seconds(2))
+                    let settleStartup = ProcessInfo.processInfo.arguments.contains("-remmich-grid-browse-steady")
+                    try await Task.sleep(for: .seconds(settleStartup ? 30 : 2))
+                    if ProcessInfo.processInfo.arguments.contains("-remmich-density-grid") {
+                        try await inspectPhotoDensities(changeScale: changeScale, prepareGrid: prepareGrid)
+                        heartbeatTask?.cancel()
+                        completeAfterLayout(passed: true)
+                        return
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("-remmich-grid-browse") {
+                        try await inspectGridBrowsing(prepareGrid: prepareGrid)
+                        heartbeatTask?.cancel()
+                        finish(passed: true)
+                        return
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("-remmich-detail-pinch") {
+                        try await inspectPinch(open: open, changeScale: changeScale, prepareGrid: prepareGrid)
+                        heartbeatTask?.cancel()
+                        finish(passed: true)
+                        return
+                    }
                     let fastReopen = ProcessInfo.processInfo.arguments.contains("-remmich-detail-fast-reopen")
                     let favoriteChecks = try await ViewerFavoriteSelfcheck.run()
                     observations["favoriteChecks"] = favoriteChecks
@@ -257,11 +358,303 @@
                     finish(passed: true)
                 } catch {
                     observations["detailEvents"] = detailEvents
-                    observations["failure"] = "detailActionOrViewDidNotComplete"
+                    if observations["failure"] == nil {
+                        observations["failure"] = "detailActionOrViewDidNotComplete"
+                    }
                     heartbeatTask?.cancel()
                     finish(passed: false)
                 }
             }
+        }
+
+        /// 复用正常密度切换处理器，逐档核对真实UIKit条目；不注入系统触摸。
+        private func inspectPhotoDensities(changeScale: ((Bool) -> Bool)?, prepareGrid: (() -> Bool)?) async throws {
+            guard let changeScale, let prepareGrid else { throw CancellationError() }
+            func controller(_ view: UIView) -> TimelineSemanticCollectionController? {
+                if let collection = view as? UICollectionView, collection.window != nil,
+                   let owner = collection.delegate as? TimelineSemanticCollectionController, owner.liveDensityColumns != nil, owner.prepareLivePinch()
+                {
+                    return owner
+                }
+                for child in view.subviews {
+                    if let owner = controller(child) {
+                        return owner
+                    }
+                }
+                return nil
+            }
+            var previousOwner: TimelineSemanticCollectionController?
+            var replacements = 0
+            // 开场窗口切换到完整目录时 SwiftUI 可替换控制器；始终观察当前挂载的对象。
+            func readyController() async throws -> TimelineSemanticCollectionController {
+                var result: TimelineSemanticCollectionController?
+                try await detailWait {
+                    guard prepareGrid(), let window = window(), let candidate = controller(window), candidate.liveDensityColumns != nil else { return false }
+                    result = candidate; return true
+                }
+                guard let result else { throw CancellationError() }
+                if let previousOwner, previousOwner !== result {
+                    replacements += 1
+                }
+                previousOwner = result
+                observations["densityControllerReplacements"] = replacements
+                return result
+            }
+            var owner = try await readyController()
+            while owner.liveDensityColumns != 1 {
+                try await detailWait { changeScale(false) }
+                owner = try await readyController()
+            }
+            var reports: [[String: Any]] = []
+            let densities = owner.liveDensityInspection()["availableBaseColumns"] as? [Int] ?? []
+            guard !densities.isEmpty else { throw CancellationError() }
+            for columns in densities {
+                owner = try await readyController()
+                if owner.liveDensityColumns != columns {
+                    try await detailWait { changeScale(true) }
+                    owner = try await readyController()
+                }
+                try await Task.sleep(for: .milliseconds(1200))
+                owner = try await readyController()
+                var report = owner.liveDensityInspection()
+                report["dateLabelRendered"] = visibleDateLabelFrame.map { window()?.bounds.intersects($0) == true } ?? false
+                if let frame = visibleDateLabelFrame {
+                    report["dateLabelY"] = frame.minY
+                }
+                guard report["baseColumns"] as? Int == columns,
+                      report["catalogCount"] as? Int == report["photoItemCount"] as? Int,
+                      report["headerCount"] as? Int == 0,
+                      report["usesNativeDataSource"] as? Bool == true,
+                      report["hasVisibleDateRange"] as? Bool == true else { throw CancellationError() }
+                reports.append(report)
+                observations["densityReports"] = reports
+                write(state: "measuringPhotoDensities")
+                if columns == densities.last, ProcessInfo.processInfo.arguments.contains("-remmich-density-long-settle") {
+                    var settling = [report]
+                    for _ in 0 ..< 10 {
+                        try await Task.sleep(for: .seconds(2))
+                        owner = try await readyController()
+                        var sample = owner.liveDensityInspection()
+                        sample["secondsAfterLastScale"] = Double(settling.count * 2) + 1.2
+                        settling.append(sample)
+                        observations["densitySettlingReports"] = settling
+                        write(state: "settlingPhotoDensity")
+                        if sample["decodedCells"] as? Int == sample["visibleCells"] as? Int {
+                            break
+                        }
+                    }
+                    // 流程完成不等于图片已显示；长等待验收不能把无任务的空格判为通过。
+                    let final = owner.liveDensityInspection()
+                    guard let visible = final["visibleCells"] as? Int, visible > 0,
+                          final["decodedCells"] as? Int == visible,
+                          final["retryCells"] as? Int == 0
+                    else {
+                        observations["failure"] = "photoDensityImagesIncomplete"
+                        throw CancellationError()
+                    }
+                }
+                if columns == densities.last, let window = window() {
+                    let format = UIGraphicsImageRendererFormat(); format.scale = 1
+                    let screenshot = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                    }
+                    try screenshot.pngData()?.write(to: URL.cachesDirectory.appendingPathComponent("remmich-density-max.png"), options: .atomic)
+                }
+            }
+            owner = try await readyController()
+            while owner.liveDensityColumns != TimelineSemanticScale.defaultPhotoDensity.photoColumns {
+                try await detailWait { changeScale(false) }
+                owner = try await readyController()
+            }
+            observations["restoredBaseColumns"] = owner.liveDensityColumns
+            observations["detailMethod"] = "normalPhotoDensityHandlersAndNativeUIKitCounts"
+            observations["touchDeliveryTested"] = false
+        }
+
+        /// 只读真实集合的 UIKit 程序滚动；计数来自当前可见像素，不注入系统触摸或改变图库。
+        private func inspectGridBrowsing(prepareGrid: (() -> Bool)?) async throws {
+            guard let prepareGrid else { throw CancellationError() }
+            observations["detailMethod"] = "UIKitProgrammaticGridScrolling"
+            observations["touchDeliveryTested"] = false
+            func grid(_ view: UIView) -> UICollectionView? {
+                if let collection = view as? UICollectionView, collection.window != nil,
+                   collection.visibleCells.contains(where: { $0 is TimelineSemanticCollectionCell })
+                {
+                    return collection
+                }
+                for child in view.subviews {
+                    if let result = grid(child) {
+                        return result
+                    }
+                }
+                return nil
+            }
+            var collection: UICollectionView?
+            try await detailWait {
+                guard prepareGrid(), let window = window(), let candidate = grid(window),
+                      candidate.contentSize.height > candidate.bounds.height * 3 else { return false }
+                collection = candidate
+                return true
+            }
+            guard let collection else { throw CancellationError() }
+            let arguments = ProcessInfo.processInfo.arguments
+            let minimumIndex = arguments.firstIndex(of: "-remmich-grid-browse-minimum-catalog")
+            let minimum = minimumIndex.flatMap { arguments.indices.contains($0 + 1) ? Int(arguments[$0 + 1]) : nil } ?? 0
+            let catalogOwner = collection.delegate as? TimelineSemanticCollectionController
+            func catalogCount() -> Int {
+                catalogOwner?.liveDensityInspection()["catalogCount"] as? Int ?? 0
+            }
+            if minimum > 0 {
+                let deadline = ContinuousClock.now.advanced(by: .seconds(70))
+                while catalogCount() < minimum {
+                    observations["minimumCatalogCount"] = minimum
+                    observations["waitingCatalogCount"] = catalogCount()
+                    write(state: "waitingForFullCatalog")
+                    guard !finished, !Task.isCancelled, ContinuousClock.now < deadline else { throw CancellationError() }
+                    try await Task.sleep(for: .seconds(1))
+                }
+            }
+            let density = catalogOwner?.liveDensityInspection() ?? [:]
+            observations["catalogCountAtProbeStart"] = density["catalogCount"] ?? 0
+            observations["gridDensityAtProbeStart"] = density
+            let original = collection.contentOffset
+            let cadence = TimelineScrollPerformanceDiagnostics()
+            var rows: [[String: Any]] = [], reports: [[String: Any]] = []
+            func sample(_ phase: String, leg: Int) {
+                let viewport = collection.bounds.inset(by: collection.adjustedContentInset)
+                var total = 0, ready = 0, retry = 0
+                var loadStates: [String: Int] = [:], sources: [String: Int] = [:]
+                var engineCounts: (running: Int, queued: Int, demand: Int)?
+                for case let cell as TimelineSemanticCollectionCell in collection.visibleCells {
+                    guard cell.frame.intersects(viewport), cell.usesNativePhotoContent,
+                          !cell.isHidden, !cell.contentView.isHidden, cell.alpha > 0,
+                          let thumbnail = cell.nativePhotoView?.thumbnail else { continue }
+                    total += 1
+                    loadStates[thumbnail.diagnosticLoadState, default: 0] += 1
+                    sources[thumbnail.diagnosticSource, default: 0] += 1
+                    engineCounts = thumbnail.diagnosticEngineCounts ?? engineCounts
+                    if thumbnail.diagnosticHasImage {
+                        ready += 1
+                    }
+                    if thumbnail.diagnosticShowsRetry {
+                        retry += 1
+                    }
+                }
+                rows.append(["leg": leg, "phase": phase, "milliseconds": Date().timeIntervalSince(startedAt) * 1000,
+                             "visible": total, "decoded": ready, "retry": retry, "loadStates": loadStates, "sources": sources,
+                             "engineRunning": engineCounts?.running ?? 0, "engineQueued": engineCounts?.queued ?? 0,
+                             "engineDemand": engineCounts?.demand ?? 0])
+            }
+            defer {
+                cadence.stop()
+                let maximum = max(-collection.adjustedContentInset.top, collection.contentSize.height - collection.bounds.height + collection.adjustedContentInset.bottom)
+                collection.setContentOffset(CGPoint(x: original.x, y: min(maximum, max(-collection.adjustedContentInset.top, original.y))), animated: false)
+            }
+            sample("opening", leg: -1)
+            for (leg, screens) in [-3.0, 3.0, -8.0, 8.0].enumerated() {
+                let start = Date()
+                cadence.start(scrollView: collection, eligible: { collection.window != nil }, interaction: { true },
+                              reportName: "browse-scroll-performance-debug.json")
+                let maximum = max(-collection.adjustedContentInset.top, collection.contentSize.height - collection.bounds.height + collection.adjustedContentInset.bottom)
+                let y = min(maximum, max(-collection.adjustedContentInset.top, collection.contentOffset.y + collection.bounds.height * screens))
+                collection.setContentOffset(CGPoint(x: collection.contentOffset.x, y: y), animated: true)
+                let ticks = ProcessInfo.processInfo.arguments.contains("-remmich-grid-browse-long-settle") ? 125 : 25
+                for tick in 0 ..< ticks {
+                    try Task.checkCancellation()
+                    try await Task.sleep(for: .milliseconds(40))
+                    sample(tick < 9 ? "moving" : "settling", leg: leg)
+                }
+                cadence.stop()
+                try await Task.sleep(for: .milliseconds(80))
+                let bytes = try Data(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("browse-scroll-performance-debug.json"))
+                guard let report = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                      let stamp = report["sampleRecordedAt"] as? String,
+                      let date = ISO8601DateFormatter().date(from: stamp), date.timeIntervalSince1970 >= floor(start.timeIntervalSince1970),
+                      (report["sampleCount"] as? Int ?? 0) > 0 else { throw CancellationError() }
+                reports.append(report)
+                if ProcessInfo.processInfo.arguments.contains("-remmich-main-thread-sampling"),
+                   let stack = try? Data(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("browse-scroll-main-thread-stalls-debug.json"))
+                {
+                    try? stack.write(to: URL.documentsDirectory.appendingPathComponent("browse-grid-stall-\(leg).json"), options: .atomic)
+                }
+                observations["gridBrowseSamples"] = rows
+                observations["gridBrowseReports"] = reports
+                write(state: "measuringGridBrowsing")
+            }
+            observations["programmaticScrollLegs"] = reports.count
+        }
+
+        /// 走现有真实图库/查看器，但只调用App处理器和UIKit缩放动画；不宣称验证了系统触摸交付。
+        private func inspectPinch(open: () -> Bool, changeScale: ((Bool) -> Bool)?, prepareGrid: (() -> Bool)?) async throws {
+            guard let changeScale, let prepareGrid else { throw CancellationError() }
+            observations["detailMethod"] = "appScaleHandlersAndUIKitZoomAnimation"
+            observations["touchDeliveryTested"] = false
+            write(state: "waitingForPinchGrid")
+            try await detailWait { prepareGrid() }
+            var gridReports: [[String: Any]] = [], viewerReports: [[String: Any]] = []
+            func report(_ name: String, since: Date) throws -> [String: Any] {
+                let bytes = try Data(contentsOf: URL.applicationSupportDirectory.appendingPathComponent(name))
+                guard let report = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                      let stamp = report["sampleRecordedAt"] as? String,
+                      let date = ISO8601DateFormatter().date(from: stamp),
+                      date.timeIntervalSince1970 >= floor(since.timeIntervalSince1970),
+                      (report["sampleCount"] as? Int ?? 0) > 0 else { throw CancellationError() }
+                return report
+            }
+            for _ in 0 ..< 3 {
+                for coarser in [true, false] {
+                    let start = Date()
+                    try await detailWait { changeScale(coarser) }
+                    try await Task.sleep(for: .seconds(1))
+                    try gridReports.append(report("pinch-grid-performance-debug.json", since: start))
+                    if ProcessInfo.processInfo.arguments.contains("-remmich-main-thread-sampling"),
+                       let stack = try? Data(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("pinch-grid-main-thread-stalls-debug.json"))
+                    {
+                        try? stack.write(to: URL.documentsDirectory.appendingPathComponent("pinch-grid-stall-\(gridReports.count).json"), options: .atomic)
+                    }
+                    observations["pinchGridReports"] = gridReports
+                    write(state: "measuringGridPinch")
+                }
+            }
+            try await detailWait { open() }
+            try await detailWait { detailOpeningDone && detailImageReady && detailActions != nil }
+            func zoomView(_ root: UIView) -> UIScrollView? {
+                if let scroll = root as? UIScrollView, scroll.accessibilityIdentifier?.hasPrefix("asset-viewer-zoom-") == true,
+                   let window = scroll.window, !scroll.isHidden
+                {
+                    let visible = scroll.convert(scroll.bounds, to: window).intersection(window.bounds)
+                    if visible.width > scroll.bounds.width * 0.5, visible.height > scroll.bounds.height * 0.5 {
+                        return scroll
+                    }
+                }
+                return root.subviews.lazy.compactMap { zoomView($0) }.first
+            }
+            guard let window = window(), let scroll = zoomView(window), let actions = detailActions,
+                  let canvas = scroll.delegate?.viewForZooming?(in: scroll) else { throw CancellationError() }
+            try await Task.sleep(for: .seconds(1))
+            for _ in 0 ..< 3 {
+                for scale in [CGFloat(2.5), CGFloat(1)] {
+                    let start = Date()
+                    scroll.delegate?.scrollViewWillBeginZooming?(scroll, with: canvas)
+                    scroll.setZoomScale(scale, animated: true)
+                    try await Task.sleep(for: .seconds(1))
+                    scroll.delegate?.scrollViewDidEndZooming?(scroll, with: canvas, atScale: scale)
+                    try viewerReports.append(report("pinch-viewer-performance-debug.json", since: start))
+                    if ProcessInfo.processInfo.arguments.contains("-remmich-main-thread-sampling"),
+                       let stack = try? Data(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("pinch-viewer-main-thread-stalls-debug.json"))
+                    {
+                        try? stack.write(to: URL.documentsDirectory.appendingPathComponent("pinch-viewer-stall-\(viewerReports.count).json"), options: .atomic)
+                    }
+                    observations["pinchViewerReports"] = viewerReports
+                    write(state: "measuringViewerPinch")
+                }
+                guard abs(scroll.zoomScale - 1) < 0.01 else { throw CancellationError() }
+            }
+            observations["completedPinchCycles"] = 3
+            observations["viewerReturnedToFit"] = true
+            observations["maximumMainActorHeartbeatGapMilliseconds"] = heartbeatGaps.max() ?? 0
+            actions.close()
+            try await detailWait { detailActions == nil }
         }
 
         func claimShellNavigation() -> Bool {
@@ -502,12 +895,44 @@
                     guard checks.values.allSatisfy(\.self) else {
                         observations["failure"] = "isolatedArrivalPublicationFailed"; finish(passed: false); return
                     }
+                    if ProcessInfo.processInfo.arguments.contains("-remmich-arrivals-steady") {
+                        let deadline = ContinuousClock.now.advanced(by: .seconds(65))
+                        while await session.photos.semanticAssetsSnapshotAsync().count < 200_000 {
+                            guard ContinuousClock.now < deadline else { throw CancellationError() }
+                            write(state: "waitingForFullArrivalCatalog")
+                            try await Task.sleep(for: .seconds(1))
+                        }
+                    }
                     let scope = session.media.scope
-                    let reader = try await session.timeline.managementTimelineReader()
+                    observations["arrivalReadStage"] = "readerContext"
+                    var readyReader: (any TimelineReading)?
+                    let routeDeadline = ContinuousClock.now.advanced(by: .seconds(10))
+                    // 开场允许先浏览缓存；探针只等当前账号路由就绪，不重试 HTTP 或放宽响应验证。
+                    while readyReader == nil {
+                        guard !finished, !Task.isCancelled, session.media.scope == scope else { throw CancellationError() }
+                        do {
+                            readyReader = try await session.timeline.managementTimelineReader()
+                        } catch TimelineReadError.routeUnavailable {
+                            guard ContinuousClock.now < routeDeadline else { throw TimelineReadError.routeUnavailable }
+                            observations["waitedForCurrentEndpoint"] = true
+                            write(state: "waitingForCurrentEndpoint")
+                            try await Task.sleep(for: .milliseconds(200))
+                        }
+                    }
+                    guard let reader = readyReader else { throw TimelineReadError.routeUnavailable }
+                    observations["arrivalReadStage"] = "bucketSummaries"
                     let summaries = try await reader.bucketSummaries(query: .init()).sorted { $0.id.rawValue > $1.id.rawValue }
                     guard let newest = summaries.first else { throw CancellationError() }
+                    observations["arrivalReadStage"] = "newestBucketAssets"
                     let remote = try await reader.assets(in: newest.id, query: .init())
+                    observations["arrivalReadStage"] = "cohortInput"
                     let expected = Set(remote.sorted { $0.timelineLocalDate > $1.timelineLocalDate }.prefix(32).map(\.id))
+                    if let scope, let cached = try await SQLiteLibraryIndexStore().openingTimelineWindow(scope: scope, limit: 240) {
+                        guard session.media.scope == scope else { throw CancellationError() }
+                        let acceptedIDs = Set(cached.assets.map(\.id))
+                        observations["acceptedOpeningGeneration"] = cached.generation
+                        observations["recentSampleInAcceptedOpening"] = expected.intersection(acceptedIDs).count
+                    }
                     let inputURL = URL.documentsDirectory.appendingPathComponent("remmich-cohort-" + run.uuidString + ".json")
                     let inputBytes = try Data(contentsOf: inputURL)
                     guard inputBytes.count <= 32768 else { throw CancellationError() }
@@ -519,6 +944,7 @@
                     observations["serverLatestMonthExpected"] = newest.assetCount
                     observations["serverLatestMonthReturned"] = remote.count
                     observations["recentServerSample"] = expected.count
+                    observations["arrivalReadStage"] = "pageAndDecodedImages"
                     let originalBefore = session.media.probeGridOriginalReadCount
                     var decodedIDs = Set<String>(), deferredIDs = Set<String>()
                     var target: String?, targetStarted = Date.distantPast
@@ -531,6 +957,23 @@
                             await session.libraryIndex.discoverServerUpdates(visibleSummaries: session.photos.bucketSummaries)
                         }
                         let visible = Set(session.photos.semanticAssetsSnapshot().map(\.id))
+                        let missing = remote.filter { expected.contains($0.id) && !visible.contains($0.id) }
+                        let motions = Set(remote.compactMap(\.livePhotoVideoID))
+                        observations["missingRecentSampleKinds"] = Dictionary(grouping: missing, by: { $0.mediaKind == .video ? "video" : "nonVideo" }).mapValues(\.count)
+                        observations["missingRecentSampleVisibility"] = Dictionary(grouping: missing, by: { asset -> String in
+                            switch asset.visibility {
+                            case .timeline: "timeline"
+                            case .archive: "archive"
+                            case .hidden: "hidden"
+                            case .locked: "locked"
+                            case .unknown: "unknown"
+                            }
+                        }).mapValues(\.count)
+                        observations["missingRecentSampleOtherOwners"] = missing.count { $0.ownerID.lowercased() != scope?.userID.lowercased() }
+                        observations["missingRecentSampleMotionMembers"] = missing.count { motions.contains($0.id) }
+                        observations["arrivalIndexedCount"] = session.libraryIndex.indexedAssetCount
+                        observations["arrivalExpectedCount"] = session.libraryIndex.expectedAssetCount
+                        observations["photosGenerations"] = session.photos.diagnosticBootstrapGenerations
                         observations["recentSampleInCurrentPhotosPage"] = expected.intersection(visible).count
                         observations["currentPhotosPageCount"] = visible.count
                         observations["exactCohortInCurrentPhotosPage"] = cohort.intersection(Set(visible.map { $0.lowercased() })).count
@@ -570,6 +1013,13 @@
                     finish(passed: false)
                 } catch {
                     observations["failure"] = "arrivalReadOrPublicationFailed"
+                    if let error = error as? TimelineReadError {
+                        observations["timelineReadFailure"] = switch error {
+                        case .routeUnavailable: "routeUnavailable"
+                        case .staleGeneration: "staleGeneration"
+                        case .invalidResponse: "invalidResponse"
+                        }
+                    }
                     observations["errorDomain"] = (error as NSError).domain
                     observations["errorCode"] = (error as NSError).code
                     finish(passed: false)
@@ -658,6 +1108,11 @@
                   let window = window(), frame.intersects(window.bounds), measurements.count < 20 || measurements[id] != nil else { return }
             measurements[id] = frame
             evaluateDay()
+        }
+
+        func visibleDateLabel(frame: CGRect) {
+            guard !finished, frame.width > 0, frame.height > 0 else { return }
+            visibleDateLabelFrame = frame
         }
 
         func scopedImageDelivered(id: String) {

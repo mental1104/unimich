@@ -62,16 +62,25 @@ import Photos
 }
 
 /// 仅包装真实客户端：每次上传重试重新执行完整checksum查重，不直接重放媒体POST。
-@MainActor struct PhotoSyncRetryingUploader: PhotoBackupUploading {
+@MainActor struct PhotoSyncRetryingUploader: PhotoBackupProgressUploading {
     let base: LibraryMutationClient
     let retry: PhotoSyncRetry
+    var wifiOnly = false
 
     @MainActor func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
                            hidden: Bool, livePhotoVideoID: String?) async throws -> LibraryMutationClient.UploadResult
     {
+        try await upload(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
+                         hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: { _ in })
+    }
+
+    @MainActor func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                           hidden: Bool, livePhotoVideoID: String?, progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) async throws -> LibraryMutationClient.UploadResult
+    {
         try await retry.call {
-            try await base.upload(file: file, filename: filename, created: created, modified: modified,
-                                  favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID)
+            try await base.uploadWithNetworkPolicy(file: file, filename: filename, created: created, modified: modified,
+                                                   favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
+                                                   progress: progress, allowsCellularAccess: !wifiOnly)
         }
     }
 

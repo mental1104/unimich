@@ -30,6 +30,19 @@ nonisolated struct AccountCachePreferences: Codable, Equatable, Sendable {
         return value
     }
 
+    /// 一次性启用离线缩略图补齐；保留暂停和地点选择，之后尊重用户手动关闭。
+    static func adoptingThumbnailRetention(from defaults: UserDefaults, scope: MediaAccountScope) -> Self {
+        let marker = "library-thumbnail-retention-v1-\(scope.cacheNamespace)"
+        var value = load(from: defaults, scope: scope)
+        guard !defaults.bool(forKey: marker) else { return value }
+        value.placesEnabled = value.effectivePlacesEnabled
+        value.placesPaused = value.effectivePlacesPaused
+        value.enabled = true
+        value.save(to: defaults, scope: scope)
+        defaults.set(true, forKey: marker)
+        return value
+    }
+
     func save(to defaults: UserDefaults, scope: MediaAccountScope) {
         guard let data = try? JSONEncoder().encode(self) else { return }
         defaults.set(data, forKey: Self.key(scope.cacheNamespace))
@@ -37,6 +50,7 @@ nonisolated struct AccountCachePreferences: Codable, Equatable, Sendable {
 
     static func remove(from defaults: UserDefaults, namespace: String) {
         defaults.removeObject(forKey: key(namespace))
+        defaults.removeObject(forKey: "library-thumbnail-retention-v1-\(namespace)")
     }
 
     private static func key(_ namespace: String) -> String {

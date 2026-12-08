@@ -1942,3 +1942,76 @@
 "The first local index is not ready. Search currently uses the server." = "The first local index is not ready. Search currently uses the server.";
 
 "Check again" = "Check again";
+
+"Sync status" = "Sync status";
+"Waiting to sync" = "Waiting to sync";
+"Preparing upload" = "Preparing upload";
+"Verifying backup" = "Verifying backup";
+"Syncing" = "Syncing";
+"Synced" = "Synced";
+"Sync paused" = "Sync paused";
+"Sync failed" = "Sync failed";
+"Only in Immich" = "Only in Immich";
+"In Photos" = "In Photos";
+"In Immich; backup not confirmed" = "In Immich; backup not confirmed";
+"Retry sync" = "Retry sync";
+"Library sync" = "Library sync";
+"Connect device photos" = "Connect device photos";
+"Allow Photos access" = "Allow Photos access";
+"Automatically sync device photos" = "Automatically sync device photos";
+"Enable automatic sync in Library sync to upload new photos." = "Enable automatic sync in Library sync to upload new photos.";
+"New device photos appear immediately. Automatic uploads run while Remmich is in the foreground." = "New device photos appear immediately. Automatic uploads run while Remmich is in the foreground.";
+"%lld waiting · %lld syncing · %lld failed" = "%lld waiting · %lld syncing · %lld failed";
+
+"Preparing device sync" = "Preparing device sync";
+"Server unavailable. Saved automatic sync waits for a connection." = "Server unavailable. Saved automatic sync waits for a connection.";
+"Connect to the server to prepare the first device sync." = "Connect to the server to prepare the first device sync.";
+
+"The switch is saved first. Initial Photos preparation continues asynchronously while Remmich is in the foreground." = "The switch is saved first. Initial Photos preparation continues asynchronously while Remmich is in the foreground.";
+"Checking existing backup records: %lld / %lld. No original upload has started." = "Checking existing backup records: %lld / %lld. No original upload has started.";
+
+"Upload queue" = "Upload queue";
+
+"Concurrent uploads" = "Concurrent uploads";
+
+"Concurrency changes apply to the next upload run." = "Concurrency changes apply to the next upload run.";
+
+"Allow background photo sync" = "Allow background photo sync";
+
+"iOS decides when background work runs. Automatic sync and Photos access must remain enabled. Opening the app resumes waiting work; force quitting can prevent background sync." = "iOS decides when background work runs. Automatic sync and Photos access must remain enabled. Opening the app resumes waiting work; force quitting can prevent background sync.";
+
+"Failed uploads" = "Failed uploads";
+
+"Failed uploads: %lld" = "Failed uploads: %lld";
+
+"Uploading now" = "Uploading now";
+
+"Waiting uploads" = "Waiting uploads";
+
+"No waiting uploads" = "No waiting uploads";
+
+"Use Edit to drag waiting items into upload order. Files already uploading finish in place. Failed items require a separate retry and duplicate check." = "Use Edit to drag waiting items into upload order. Files already uploading finish in place. Failed items require a separate retry and duplicate check.";
+
+"Waiting originals size" = "Waiting originals size";
+
+"Size unavailable for %lld items; originals are not downloaded to calculate size." = "Size unavailable for %lld items; originals are not downloaded to calculate size.";
+
+"Size unavailable" = "Size unavailable";
+
+"Current file transfer; server verification follows." = "Current file transfer; server verification follows.";
+
+"Pause uploads" = "Pause uploads";
+
+"Resume waiting uploads" = "Resume waiting uploads";
+
+"Upload settings could not be saved. The previous settings are retained." = "Upload settings could not be saved. The previous settings are retained.";
+
+"The queue changed while reordering. Please try again." = "The queue changed while reordering. Please try again.";
+
+"Upload using Wi-Fi only" = "Upload using Wi-Fi only";
+
+"Waiting for Wi-Fi" = "Waiting for Wi-Fi";
+
+"Waiting for Wi-Fi. Upload tasks and receipts are retained." = "Waiting for Wi-Fi. Upload tasks and receipts are retained.";
+
+"Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled." = "Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled.";

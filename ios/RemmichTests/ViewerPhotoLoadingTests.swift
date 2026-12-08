@@ -8,6 +8,39 @@ import UIKit
 @Suite("Viewer photo loading", .serialized)
 @MainActor
 struct ViewerPhotoLoadingTests {
+    /// 走真实查看器与UIScrollView缩放布局；记录处理耗时并检查反复缩放后仍能回到适配状态。
+    @Test func repeatedZoomLayoutMeasurements() async throws {
+        let fixture = try await makeFixture()
+        defer { fixture.close() }
+        try await waitUntil { fixture.state.metadata.last?.source == .preview }
+        func findScroll(_ view: UIView) -> UIScrollView? {
+            if let scroll = view as? UIScrollView, scroll.accessibilityIdentifier?.hasPrefix("asset-viewer-zoom-") == true {
+                return scroll
+            }
+            return view.subviews.lazy.compactMap { findScroll($0) }.first
+        }
+        let scroll = try #require(findScroll(fixture.window))
+        let canvas = try #require(scroll.delegate?.viewForZooming?(in: scroll))
+        var times: [Double] = []
+        let requestCount = fixture.loader.urls.count
+        for _ in 0 ..< 4 {
+            scroll.delegate?.scrollViewWillBeginZooming?(scroll, with: canvas)
+            for value in stride(from: 1.0, through: 3.0, by: 0.1) {
+                let start = CACurrentMediaTime()
+                scroll.setZoomScale(value, animated: false); scroll.layoutIfNeeded()
+                times.append((CACurrentMediaTime() - start) * 1000)
+                await Task.yield()
+            }
+            scroll.setZoomScale(1, animated: false)
+            scroll.delegate?.scrollViewDidEndZooming?(scroll, with: canvas, atScale: 1)
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(scroll.zoomScale == 1)
+        }
+        #expect(fixture.loader.urls.count == requestCount)
+        let sorted = times.sorted()
+        print("VIEWER_ZOOM_LAYOUT maxMs=\(sorted.last ?? 0) p95Ms=\(sorted[Int(Double(sorted.count - 1) * 0.95)])")
+    }
+
     /// selected覆盖当前页和相邻预载页；普通查看只读取明确edited=true的预览，不能隐式拉原片。
     @Test(arguments: [true, false])
     func ordinaryViewingRequestsPreviewOnly(selected: Bool) async throws {

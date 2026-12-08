@@ -63,9 +63,16 @@ nonisolated enum AppLanguage: String, CaseIterable, Sendable {
     }
 
     /// language限定受支持的本地资源；缺失资源保留主Bundle，构建测试会核对语言文件齐全。
+    private static var bundlesByCode: [String: Bundle] = [:]
+
     private static func bundle(for language: AppLanguage) -> Bundle {
-        guard let path = Bundle.main.path(forResource: language.resolvedCode(), ofType: "lproj"),
-              let bundle = Bundle(path: path) else { return .main }
-        return bundle
+        let code = language.resolvedCode()
+        if let cached = bundlesByCode[code] {
+            return cached
+        }
+        let resolved = Bundle.main.path(forResource: code, ofType: "lproj").flatMap { Bundle(path: $0) } ?? .main
+        // 资源包在进程内不变；缓存按解析语言隔离，切换语言仍即时读取对应文案。
+        bundlesByCode[code] = resolved
+        return resolved
     }
 }

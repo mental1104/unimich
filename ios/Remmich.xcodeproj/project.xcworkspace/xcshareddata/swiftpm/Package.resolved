@@ -1,5 +1,5 @@
 {
-  "originHash" : "519fe4ae307a64dc6f840926aea8f52efb0c9893f849f31f10653a6ccd01a558",
+  "originHash" : "179cd5a7d6acdb8a864d4b061ec6fdee402bb2a6bcc398b6c03d53489c112615",
   "pins" : [
     {
       "identity" : "maplibre-gl-native-distribution",
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections",
       "state" : {
-        "revision" : "f96b909e1a9e469620bc5037c1e24e00153f376f",
-        "version" : "1.7.5"
+        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
+        "version" : "1.7.7"
       }
     },
     {
@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/jpsim/Yams",
       "state" : {
-        "revision" : "a27b21e0c81c5bf42049b897a62aaf387e80f279",
-        "version" : "6.2.2"
+        "revision" : "a2bfbce1e81b25c497111762e8082d1062c9cee0",
+        "version" : "6.3.0"
       }
     }
   ],

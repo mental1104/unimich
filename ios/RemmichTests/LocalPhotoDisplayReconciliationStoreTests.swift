@@ -5,6 +5,55 @@ import Testing
 
 @Suite("Display reconciliation SQLite isolation")
 @MainActor struct LocalPhotoDisplayReconciliationStoreTests {
+    @Test func visibleReadsUseCommittedProofWhileWriterIsBlockedAndSeeLaterRevocation() async throws {
+        try await withReconciliationStore { store, scope, directory in
+            let id = UUID(), other = UUID(), unlinked = UUID(), permit = LocalMediaSavePermit()
+            _ = try await acceptDisplaySnapshot(store, scope, [displayStage(id, "local"), displayStage(other, "other")])
+            let original = displayLink(id, "local"), fact = displaySourceFact(unlinked)
+            #expect(try await store.mergeLink(original, scope: scope, access: .full, permit: permit))
+            #expect(try await store.saveSourceFact(fact, scope: scope, permit: permit))
+            let persistence = LocalPhotoDisplayAssociationStore(reconciliationStore: store)
+            #expect(try await persistence.lookup(remoteIDs: [id], scope: scope, access: .full) == [original])
+            let file = directory.appendingPathComponent(scope.cacheNamespace).appendingPathExtension("sqlite")
+            var handle: OpaquePointer?
+            guard sqlite3_open_v2(file.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
+                sqlite3_close(handle); throw LocalPhotoDisplayReconciliationError.invalidDatabase
+            }
+            defer { sqlite3_exec(handle, "ROLLBACK", nil, nil, nil); sqlite3_close(handle) }
+            // 未提交撤权不得污染读者；实际写入 actor 此时被 SQLite 写锁挡住。
+            let deletion = "DELETE FROM display_links WHERE remote_id='\(id.uuidString)'; DELETE FROM source_facts WHERE remote_id='\(unlinked.uuidString)'"
+            guard sqlite3_exec(handle, "BEGIN IMMEDIATE; " + deletion, nil, nil, nil) == SQLITE_OK else {
+                throw LocalPhotoDisplayReconciliationError.invalidDatabase
+            }
+            let writer = Task { try await store.mergeLink(displayLink(other, "other"), scope: scope, access: .full, permit: permit) }
+            try await Task.sleep(for: .milliseconds(50))
+            let readBeforeRelease = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    do {
+                        let links = try await persistence.lookup(remoteIDs: [id], scope: scope, access: .full)
+                        let facts = try await persistence.lookupSourceFacts(assetIDs: [unlinked], scope: scope, access: .full)
+                        return links == [original] && facts == [fact]
+                    } catch { return false }
+                }
+                group.addTask { try? await Task.sleep(for: .milliseconds(300)); return false }
+                let result = await group.next() ?? false
+                sqlite3_exec(handle, "ROLLBACK", nil, nil, nil)
+                group.cancelAll()
+                return result
+            }
+            #expect(readBeforeRelease)
+            #expect(try await writer.value)
+            // 每次新读取均看当前已提交状态，不沿用旧连接快照或内存负向事实。
+            try aliasFixtureSQL(file, deletion)
+            #expect(try await persistence.lookup(remoteIDs: [id], scope: scope, access: .full).isEmpty)
+            #expect(try await persistence.lookupSourceFacts(assetIDs: [unlinked], scope: scope, access: .full).isEmpty)
+            #expect(try await persistence.lookup(remoteIDs: [other], scope: scope, access: .limited).isEmpty)
+            let foreign = displayTestScope(user: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+            #expect(try await persistence.lookup(remoteIDs: [id], scope: foreign, access: .full).isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent(foreign.cacheNamespace).appendingPathExtension("sqlite").path))
+        }
+    }
+
     @Test func displayAliasEvidenceRequiresOneCurrentMatchedTupleAndScope() async throws {
         try await withReconciliationStore { store, scope, _ in
             let matchedID = UUID(), pendingID = UUID(), visibleID = UUID(), permit = LocalMediaSavePermit()

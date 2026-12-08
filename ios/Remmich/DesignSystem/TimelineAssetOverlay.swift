@@ -21,13 +21,26 @@ struct TimelineAssetOverlay: View {
     var hiddenLivePhotoBadgeAssetID: String?
     var savedToPhotos = false
     var isDownloading = false
+    var syncState: GallerySyncState?
 
-    static func isVisible(for asset: TimelineAssetSummary, savedToPhotos: Bool = false, isDownloading: Bool = false) -> Bool {
-        savedToPhotos || isDownloading || asset.isFavorite || TimelineAssetBadgeOverlay.isVisible(for: asset) || asset.mediaKind == .video
+    static func isVisible(for asset: TimelineAssetSummary, savedToPhotos: Bool = false, isDownloading: Bool = false,
+                          syncState: GallerySyncState? = nil) -> Bool
+    {
+        syncState?.showsBadge == true || savedToPhotos || isDownloading || asset.isFavorite || TimelineAssetBadgeOverlay.isVisible(for: asset) || asset.mediaKind == .video
     }
 
     var body: some View {
         ZStack {
+            if let syncState, syncState.showsBadge {
+                Image(systemName: syncState.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(5)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .padding(4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .accessibilityLabel(L10n.string(syncState.title))
+            }
             TimelineAssetBadgeOverlay(asset: asset, hiddenLivePhotoBadgeAssetID: hiddenLivePhotoBadgeAssetID)
             if asset.isFavorite {
                 Image(systemName: "heart.fill")

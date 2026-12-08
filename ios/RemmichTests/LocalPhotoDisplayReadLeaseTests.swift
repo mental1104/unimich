@@ -6,6 +6,161 @@ import Testing
 /// Real namespace SQLite and controller; no private Photos, originals, or external network.
 @Suite("Display read leases survive bounded cache eviction")
 @MainActor struct LocalPhotoDisplayReadLeaseTests {
+    @Test(arguments: ["stable", "deleted", "permission", "account"])
+    func acceptedIndexReloadKeepsValidatedReadsButRetiresOldAuthority(_ mode: String) async throws {
+        let gate = DisplayLeaseRestoreGate()
+        defer { gate.release() }
+        try await withDisplayLease(count: 1, indexGate: gate) { f in
+            let link = try #require(f.links.first)
+            let old = try f.matches.beginDisplayRead(association: link, using: f.manager)
+            let epoch = f.matches.displayReadGeneration
+            gate.armed = true
+            let reload = Task {
+                try await f.matches.restoreFullLibraryDisplayIndex(using: f.manager, scope: f.scope,
+                                                                   owner: f.manager.generation, run: f.matches.albumOrganizationGeneration, access: .full)
+            }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !gate.entered, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(gate.entered)
+            #expect(f.matches.sourcePolicyReady)
+            #expect(f.matches.displayReadGeneration != epoch)
+            #expect(!f.matches.isDisplayReadCurrent(old))
+            if mode == "permission" || mode == "account" {
+                if mode == "permission" {
+                    f.inventory.authorization = .denied
+                } else {
+                    let account = displayLeaseAccount(endpoint: f.endpoint)
+                    f.manager.configure(session: account, endpoint: f.endpoint)
+                    f.matches.configure(using: f.manager, scope: .init(session: account))
+                }
+                #expect(throws: LocalPhotoDisplayEvidencePending.self) { try f.matches.beginDisplayRead(association: link, using: f.manager) }
+                gate.release()
+                do { try await reload.value; Issue.record("Retired index reload must fail") } catch {}
+            } else {
+                let fresh = try f.matches.beginDisplayRead(association: link, using: f.manager)
+                if mode == "deleted" {
+                    _ = try await f.store.removeLink(link.remoteID, scope: f.scope, permit: LocalMediaSavePermit())
+                    await #expect(throws: LocalPhotoDisplayEvidencePending.self) { try await f.matches.verifyDisplayRead(fresh) }
+                } else {
+                    try await f.matches.verifyDisplayRead(fresh)
+                }
+                gate.release()
+                try await reload.value
+                if mode == "deleted" {
+                    #expect(f.matches.association(assetID: link.remoteID.uuidString, revision: .distantPast) == nil)
+                }
+            }
+            #expect(f.http.counts == [0, 0, 0, 0, 0])
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func cancelledColdLookupReturnsBeforePersistenceAndPreservesOtherConsumer(joined: Bool) async throws {
+        let gate = DisplayLeaseRestoreGate()
+        defer { gate.release() }
+        try await withDisplayLease(count: 513, lookupGate: gate) { f in
+            let link = try #require(f.links.last)
+            #expect(f.matches.association(assetID: link.remoteID.uuidString, revision: .distantPast) == nil)
+            let first = Task { try await f.matches.resolveDisplayAssociation(assetID: link.remoteID.uuidString, revision: .distantPast, using: f.manager) }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !gate.entered, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(gate.entered)
+            var second: Task<LocalMediaAssociation?, Error>?
+            if joined {
+                second = Task { try await f.matches.resolveDisplayAssociation(assetID: link.remoteID.uuidString, revision: .distantPast, using: f.manager) }
+                while f.matches.displayLookupDiagnostics["joinedStoredInFlight", default: 0] == 0, ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                try #require(f.matches.displayLookupDiagnostics["joinedStoredInFlight", default: 0] == 1)
+            }
+            var cancelledReturned = false
+            let watcher = Task { _ = await first.result; cancelledReturned = true }
+            first.cancel()
+            let cancellationDeadline = ContinuousClock.now.advanced(by: .milliseconds(300))
+            while !cancelledReturned, ContinuousClock.now < cancellationDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let returnedBeforeRelease = cancelledReturned
+            gate.release()
+            await watcher.value
+            await #expect(throws: CancellationError.self) { try await first.value }
+            if let second {
+                #expect(try await second.value == link)
+            }
+            #expect(returnedBeforeRelease)
+            #expect(f.http.counts == [0, 0, 0, 0, 0])
+        }
+    }
+
+    /// 统一图库必须读取完整 SQLite 关联，不能因 512 项缩略图热缓存而展示数百张重复照片。
+    @Test func galleryCatalogIncludesColdBindingsWithoutWarmingThumbnailCache() async throws {
+        try await withDisplayLease(count: 641) { f in
+            let last = try #require(f.links.last)
+            #expect(f.matches.association(assetID: last.remoteID.uuidString, revision: .distantPast) == nil)
+            let catalog = try await f.matches.galleryAssociations()
+            #expect(Set(catalog.map(\.remoteID)) == Set(f.links.map(\.remoteID)))
+            #expect(f.matches.association(assetID: last.remoteID.uuidString, revision: .distantPast) == nil)
+            let cached = try await f.matches.galleryAssociations()
+            #expect(Set(cached.map(\.remoteID)) == Set(catalog.map(\.remoteID)))
+            #expect(f.http.counts == [0, 0, 0, 0, 0] && f.inventory.enumerations == 0)
+        }
+    }
+
+    /// 完整目录即使已经缓存，授权撤销或账号退役也不能再次导出旧设备关联。
+    @Test func galleryCatalogNeverOutlivesPhotosAccessOrAccount() async throws {
+        try await withDisplayLease(count: 641) { f in
+            let catalog = try await f.matches.galleryAssociations()
+            #expect(catalog.count == 641)
+            f.inventory.authorization = .denied
+            #expect(try await f.matches.galleryAssociations().isEmpty)
+            f.inventory.authorization = .full
+            f.matches.configure(using: f.manager, scope: nil)
+            #expect(try await f.matches.galleryAssociations().isEmpty)
+        }
+    }
+
+    @Test func sameAccountTransportRetiresOldLeaseWithoutWithdrawingAcceptedIndex() async throws {
+        try await withDisplayLease(count: 1) { f in
+            let link = try #require(f.links.first)
+            let oldLease = try f.matches.beginDisplayRead(association: link, using: f.manager)
+            f.manager.configure(session: f.account, endpoint: f.endpoint)
+            f.matches.configure(using: f.manager, scope: f.scope)
+            #expect(f.matches.sourcePolicyReady)
+            #expect(f.matches.association(assetID: link.remoteID.uuidString, revision: .distantPast) == link)
+            #expect(!f.matches.isDisplayReadCurrent(oldLease))
+            let current = try f.matches.beginDisplayRead(association: link, using: f.manager)
+            try await f.matches.verifyDisplayRead(current)
+            #expect(f.matches.isDisplayReadCurrent(current))
+            #expect(f.inventory.enumerations == 0 && f.http.counts == [0, 0, 0, 0, 0])
+        }
+    }
+
+    @Test(arguments: ["permission", "limited", "account", "manager"])
+    func indexContinuityStillRejectsChangedAuthority(_ reason: String) async throws {
+        try await withDisplayLease(count: 1) { f in
+            let link = try #require(f.links.first)
+            let old = try f.matches.beginDisplayRead(association: link, using: f.manager)
+            let replacement = LibraryManagementController()
+            if reason == "permission" {
+                f.inventory.authorization = .denied
+            }
+            if reason == "limited" {
+                f.inventory.authorization = .limited
+            }
+            let account = reason == "account" ? displayLeaseAccount(endpoint: f.endpoint) : f.account
+            let manager = reason == "manager" ? replacement : f.manager
+            manager.configure(session: account, endpoint: f.endpoint)
+            f.matches.configure(using: manager, scope: .init(session: account))
+            #expect(!f.matches.sourcePolicyReady)
+            #expect(!f.matches.isDisplayReadCurrent(old))
+            #expect(f.matches.association(assetID: link.remoteID.uuidString, revision: .distantPast) == nil)
+        }
+    }
+
     @Test func viewportWarmSelectionStaysStableWithOverlappingLargeWindows() {
         let assets = (0 ..< 200).map { index in
             TimelineAssetSummary(id: String(index), ownerID: "synthetic", capturedAt: .distantPast, uploadedAt: .distantPast,
@@ -19,6 +174,12 @@ import Testing
             #expect(MediaLibraryController.sourceWarmupAssets(in: plan).map(\.id) == (0 ..< 128).map(String.init))
         }
         #expect(MediaLibraryController.sourceWarmupAssets(in: .empty).isEmpty)
+        let priorityPlan = TimelineResidencyPlan(newestAssets: Array(assets.suffix(80)), viewportAssets: Array(assets.prefix(20)),
+                                                 prefetchAssets: Array(assets.dropFirst(20)))
+        let scheduled = MediaLibraryController.preloadAssets(in: priorityPlan).map(\.id)
+        #expect(Array(scheduled.prefix(20)) == (0 ..< 20).map(String.init))
+        #expect(Array(scheduled.dropFirst(20).prefix(48)) == (120 ..< 168).map(String.init))
+        #expect(scheduled.count == 144 && Set(scheduled).count == scheduled.count)
     }
 
     @Test func viewportWarmRestoresAtMost128IdentitiesOfflineIn64ItemBatches() async throws {
@@ -78,6 +239,55 @@ import Testing
             #expect(f.matches.association(assetID: value.remoteID.uuidString, revision: .distantPast) == nil)
             let restored = try await f.matches.resolveDisplayAssociation(assetID: value.remoteID.uuidString, revision: .distantFuture, using: f.manager)
             #expect(restored == value && f.matches.revision == before)
+            #expect(f.http.counts == [0, 0, 0, 0, 0] && f.inventory.enumerations == 0)
+        }
+    }
+
+    /// 不可用于强证明恢复的展示关联不能产生额外 revision；来源仍由同账号 SQLite 完整恢复。
+    @Test func unchangedBackupProofsDoNotPublishExtraColdRestoreRevisions() async throws {
+        try await withDisplayLease(count: 641) { f in
+            let reference = f.makeController(store: f.store)
+            let duplicates = f.makeController(store: f.store)
+            duplicates.backupAssociationLoader = { _ in f.links }
+            await reference.restoreAndRefresh(using: f.manager, scope: f.scope)?.value
+            await duplicates.restoreAndRefresh(using: f.manager, scope: f.scope)?.value
+            #expect(duplicates.sourcePolicyReady && reference.sourcePolicyReady)
+            #expect(duplicates.revision == reference.revision)
+        }
+    }
+
+    /// 真实SQLite展示租约先于被门闩阻塞的备份恢复可用；后续撤权/换号仍拒绝旧租约。
+    @Test(arguments: ["none", "permission", "account"])
+    func acceptedDisplayIndexDoesNotWaitForBackupProofRestoration(_ retirement: String) async throws {
+        try await withDisplayLease(count: 1) { f in
+            let cold = f.makeController(store: f.store), gate = DisplayLeaseRestoreGate()
+            cold.backupAssociationLoader = { _ in await gate.wait(); return [] }
+            let operation = cold.restoreAndRefresh(using: f.manager, scope: f.scope)
+            defer { gate.release() }
+            for _ in 0 ..< 400 where !gate.entered {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            #expect(gate.entered)
+            #expect(cold.sourcePolicyReady, "Accepted display reads must not wait for the backup proof gate")
+            if cold.sourcePolicyReady {
+                let link = try #require(f.links.first)
+                let lease = try cold.beginDisplayRead(association: link, using: f.manager)
+                try await cold.verifyDisplayRead(lease)
+                #expect(cold.isDisplayReadCurrent(lease))
+                if retirement == "permission" {
+                    f.inventory.authorization = .denied
+                }
+                if retirement == "account" {
+                    cold.configure(using: f.manager, scope: nil)
+                }
+                gate.release(); await operation?.value
+                #expect(cold.isDisplayReadCurrent(lease) == (retirement == "none"))
+                if retirement == "account" {
+                    #expect(cold.association(assetID: link.remoteID.uuidString, revision: .distantPast) == nil)
+                }
+            } else {
+                gate.release(); await operation?.value
+            }
             #expect(f.http.counts == [0, 0, 0, 0, 0] && f.inventory.enumerations == 0)
         }
     }
@@ -175,7 +385,7 @@ import Testing
             catch { /* An explicit pending error is also a refusal, never a negative capability. */ }
             #expect(!f.matches.permitsImmichFallback(assetID: displayLeaseServerOnlyID.uuidString, revision: requested))
             let facts = try await f.store.lookupSourceFacts(assetIDs: [displayLeaseServerOnlyID], scope: f.scope, access: .full)
-            #expect(facts.isEmpty && f.http.counts[4] == 0)
+            #expect(facts.isEmpty && f.http.counts[4] == 0, "Unexpected fixture requests: \(f.http.unexpectedRequests)")
         }
     }
 }
@@ -183,12 +393,64 @@ import Testing
 private nonisolated let displayLeaseServerOnlyID = UUID(uuidString: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")!
 private nonisolated let displayLeaseChecksum = Data(repeating: 1, count: 20).base64EncodedString()
 
-@MainActor private func withDisplayLease(count: Int, online: Bool = false, mode: String = "empty",
+@MainActor private func withDisplayLease(count: Int, online: Bool = false, mode: String = "empty", lookupGate: DisplayLeaseRestoreGate? = nil, indexGate: DisplayLeaseRestoreGate? = nil,
                                          _ body: @MainActor (DisplayLeaseFixture) async throws -> Void) async throws
 {
-    let f = try await DisplayLeaseFixture(count: count, online: online, mode: mode)
+    let f = try await DisplayLeaseFixture(count: count, online: online, mode: mode, lookupGate: lookupGate, indexGate: indexGate)
     do { try await body(f); await f.close() }
     catch { await f.close(); throw error }
+}
+
+@MainActor private final class DisplayLeaseRestoreGate {
+    var armed = false
+    private(set) var entered = false
+    private var opened = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func wait() async {
+        entered = true
+        if !opened {
+            await withCheckedContinuation { continuation = $0 }
+        }
+    }
+
+    func release() {
+        opened = true; continuation?.resume(); continuation = nil
+    }
+}
+
+private nonisolated struct DisplayLeaseHeldPersistence: LocalPhotoDisplayAssociationPersisting {
+    let base: LocalPhotoDisplayAssociationStore
+    let gate: DisplayLeaseRestoreGate?
+    let indexGate: DisplayLeaseRestoreGate?
+
+    func load(scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation] {
+        try await base.load(scope: scope, access: access)
+    }
+
+    func merge(_ value: LocalMediaAssociation, scope: MediaAccountScope, access: LocalPhotoLibraryAccess, permit: LocalMediaSavePermit) async throws -> Bool {
+        try await base.merge(value, scope: scope, access: access, permit: permit)
+    }
+
+    func remove(_ id: UUID, scope: MediaAccountScope, permit: LocalMediaSavePermit) async throws -> Bool {
+        try await base.remove(id, scope: scope, permit: permit)
+    }
+
+    func lookup(remoteIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation] {
+        await gate?.wait()
+        return try await base.lookup(remoteIDs: remoteIDs, scope: scope, access: access)
+    }
+
+    func loadPage(after id: UUID?, limit: Int, scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation] {
+        try await base.loadPage(after: id, limit: limit, scope: scope, access: access)
+    }
+
+    func knownRemoteIDs(scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> Set<UUID> {
+        if let indexGate, await indexGate.armed {
+            await indexGate.wait()
+        }
+        return try await base.knownRemoteIDs(scope: scope, access: access)
+    }
 }
 
 @MainActor private final class DisplayLeaseInventory: LocalPhotoInventoryReading {
@@ -231,7 +493,7 @@ private nonisolated let displayLeaseChecksum = Data(repeating: 1, count: 20).bas
     let links: [LocalMediaAssociation]
     private var controllers: [LocalMediaMatchController]
 
-    init(count: Int, online: Bool, mode: String) async throws {
+    init(count: Int, online: Bool, mode: String, lookupGate: DisplayLeaseRestoreGate? = nil, indexGate: DisplayLeaseRestoreGate? = nil) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "DisplayReadLease-" + UUID().uuidString, directoryHint: .isDirectory)
         self.root = root
         let displayDirectory = root.appending(path: "display", directoryHint: .isDirectory)
@@ -249,7 +511,7 @@ private nonisolated let displayLeaseChecksum = Data(repeating: 1, count: 20).bas
             let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [DisplayLeaseProtocol.self]; return configuration
         })
         self.manager = manager
-        let matches = Self.controller(store: store, inventory: inventory, settings: root.appending(path: "settings"))
+        let matches = Self.controller(store: store, inventory: inventory, settings: root.appending(path: "settings"), lookupGate: lookupGate, indexGate: indexGate)
         self.matches = matches; controllers = [matches]
         var seeded: [LocalMediaAssociation] = []
         for index in 0 ..< count {
@@ -265,10 +527,16 @@ private nonisolated let displayLeaseChecksum = Data(repeating: 1, count: 20).bas
         #expect(matches.enabled && matches.sourcePolicyReady)
     }
 
-    private static func controller(store: LocalPhotoDisplayReconciliationStore, inventory: DisplayLeaseInventory, settings: URL) -> LocalMediaMatchController {
-        .init(inventory: inventory, metadata: DisplayLeaseNoMetadata(), checksum: DisplayLeaseNoChecksum(),
-              persistence: LocalMediaAssociationStore(directory: settings), displayPersistence: LocalPhotoDisplayAssociationStore(reconciliationStore: store),
-              observeChanges: false, strictPhotoSourcePolicy: true, reconciliationStore: store, reconciliationDiagnosticsURL: nil)
+    private static func controller(store: LocalPhotoDisplayReconciliationStore, inventory: DisplayLeaseInventory, settings: URL, lookupGate: DisplayLeaseRestoreGate? = nil, indexGate: DisplayLeaseRestoreGate? = nil) -> LocalMediaMatchController {
+        let base = LocalPhotoDisplayAssociationStore(reconciliationStore: store)
+        let persistence: any LocalPhotoDisplayAssociationPersisting = if lookupGate != nil || indexGate != nil {
+            DisplayLeaseHeldPersistence(base: base, gate: lookupGate, indexGate: indexGate)
+        } else {
+            base
+        }
+        return .init(inventory: inventory, metadata: DisplayLeaseNoMetadata(), checksum: DisplayLeaseNoChecksum(),
+                     persistence: LocalMediaAssociationStore(directory: settings), displayPersistence: persistence,
+                     observeChanges: false, strictPhotoSourcePolicy: true, reconciliationStore: store, reconciliationDiagnosticsURL: nil)
     }
 
     func makeController(store: LocalPhotoDisplayReconciliationStore) -> LocalMediaMatchController {
@@ -327,6 +595,11 @@ private final nonisolated class DisplayLeaseHTTP: Sendable {
     let ownerID: String
     let mode: String
     private let requests = Mutex([0, 0, 0, 0, 0])
+    private let unexpected = Mutex<[String]>([])
+    var unexpectedRequests: [String] {
+        unexpected.withLock { $0 }
+    }
+
     var counts: [Int] {
         requests.withLock { $0 }
     }
@@ -339,6 +612,26 @@ private final nonisolated class DisplayLeaseHTTP: Sendable {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer display-lease-fixture", let path = request.url?.path else { throw URLError(.userAuthenticationRequired) }
         if request.httpMethod == "GET", path == "/api/sync/ack" {
             requests.withLock { $0[0] += 1 }; return (200, "application/json", Data("[]".utf8))
+        }
+        // 恢复合成快照必须排空其持久化完成 ACK；只接受一个形状正确的确认，其他写入仍拒绝。
+        if request.httpMethod == "POST", path == "/api/sync/ack" {
+            var body = request.httpBody ?? Data()
+            if body.isEmpty, let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var buffer = [UInt8](repeating: 0, count: 1024)
+                while stream.hasBytesAvailable, body.count < 4096 {
+                    let count = stream.read(&buffer, maxLength: buffer.count)
+                    guard count > 0 else { break }
+                    body.append(contentsOf: buffer.prefix(count))
+                }
+            }
+            let object = try JSONSerialization.jsonObject(with: body) as? [String: [String]]
+            let acks = object?["acks"] ?? []
+            if object?.count == 1, acks.count == 1,
+               acks[0].hasPrefix("SyncCompleteV1|"), UUID(uuidString: String(acks[0].dropFirst("SyncCompleteV1|".count))) != nil
+            {
+                return (204, "application/json", Data())
+            }
         }
         if request.httpMethod == "POST", path == "/api/sync/stream" {
             requests.withLock { $0[1] += 1 }
@@ -366,6 +659,7 @@ private final nonisolated class DisplayLeaseHTTP: Sendable {
             }
             return (200, "application/json", Data(body.utf8))
         }
+        unexpected.withLock { $0.append((request.httpMethod ?? "unknown") + " " + path) }
         requests.withLock { $0[4] += 1 }; throw URLError(.unsupportedURL)
     }
 }

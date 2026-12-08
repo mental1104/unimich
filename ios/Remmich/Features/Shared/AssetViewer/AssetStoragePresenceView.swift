@@ -11,12 +11,13 @@ struct AssetStoragePresenceView: View {
     @State private var retry = 0
 
     private enum Presence: String {
-        case checking, both, phoneOnly, remoteUnlinked, unknown
+        case checking, both, phoneOnly, deviceLocal, remoteUnlinked, unknown
         var title: String {
             switch self {
             case .checking: "Checking storage presence…"
             case .both: "In Photos and Unimich"
             case .phoneOnly: "In Photos; no identical original in this account"
+            case .deviceLocal: "In Photos"
             case .remoteUnlinked: "In Unimich; Photos association not confirmed"
             case .unknown: "Storage presence not confirmed"
             }
@@ -26,7 +27,7 @@ struct AssetStoragePresenceView: View {
             switch self {
             case .checking: "ellipsis"
             case .both: "checkmark.circle"
-            case .phoneOnly: "photo"
+            case .phoneOnly, .deviceLocal: "photo"
             case .remoteUnlinked: "cloud"
             case .unknown: "questionmark.circle"
             }
@@ -39,6 +40,7 @@ struct AssetStoragePresenceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            GallerySyncStatusView(media: remote, asset: asset)
             Text("Storage presence").font(.headline).accessibilityAddTraits(.isHeader)
             Label(L10n.string(result.title), systemImage: result.symbol)
             if stillOnly {
@@ -59,6 +61,10 @@ struct AssetStoragePresenceView: View {
     }
 
     @MainActor private func check() async {
+        if asset.isDeviceOnly {
+            result = asset.deviceIdentity?.remoteID != nil ? .both : .deviceLocal
+            return
+        }
         result = .checking
         stillOnly = false
         let remote = remote

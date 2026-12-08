@@ -989,6 +989,7 @@ private final nonisolated class AutomaticBackupHTTPServer: Sendable {
     let endpoint: URL
     private let failing: Mutex<Bool>
     private let requests = Mutex<[Int]>([0, 0])
+    private let metadataAcknowledged = Mutex(false)
     var counts: [Int] {
         requests.withLock { $0 }
     }
@@ -1006,6 +1007,20 @@ private final nonisolated class AutomaticBackupHTTPServer: Sendable {
     /// request为URLSession真实请求；仅接受官方查重与fresh GET，未知方法/路径/认证/校验和均失败。
     func reply(_ request: URLRequest) throws -> (Int, Data) {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer foreground-fixture", let url = request.url else { throw URLError(.userAuthenticationRequired) }
+        // 与生产已有下载来源核查一致，提供完整同步终止帧及真实 ACK 往返；未知路由仍失败。
+        if request.httpMethod == "GET", url == endpoint.appending(path: "sync/ack") {
+            let rows = metadataAcknowledged.withLock { $0 } ? [["type": "SyncCompleteV1", "ack": "SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] : []
+            return try (200, JSONSerialization.data(withJSONObject: rows))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "sync/stream") {
+            return (200, Data((#"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n").utf8))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "sync/ack") {
+            let body = try JSONSerialization.jsonObject(with: Self.body(request)) as? [String: [String]]
+            guard body == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] else { throw URLError(.cannotDecodeContentData) }
+            metadataAcknowledged.withLock { $0 = true }
+            return (204, Data())
+        }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets/bulk-upload-check") {
             let body = try Self.body(request)
             // 官方查重请求的有限JSON结构；nonce与校验和必须来自实际客户端正文。
@@ -1023,7 +1038,7 @@ private final nonisolated class AutomaticBackupHTTPServer: Sendable {
         }
         if request.httpMethod == "GET", url == endpoint.appending(path: "assets/22222222-2222-4222-8222-222222222222") {
             requests.withLock { $0[1] += 1 }
-            return (200, Data(#"{"id":"22222222-2222-4222-8222-222222222222","ownerId":"99999999-9999-4999-8999-999999999999","isFavorite":false,"visibility":"timeline","isTrashed":false,"type":"IMAGE","originalFileName":"synthetic.jpg","livePhotoVideoId":null,"exifInfo":null}"#.utf8))
+            return (200, Data(#"{"id":"22222222-2222-4222-8222-222222222222","ownerId":"99999999-9999-4999-8999-999999999999","isFavorite":false,"visibility":"timeline","isTrashed":false,"type":"IMAGE","originalFileName":"synthetic.jpg","livePhotoVideoId":null,"exifInfo":null,"isOffline":false,"checksum":"8N/Daing8DmBblTdtZ4Mf8ICwRw="}"#.utf8))
         }
         throw URLError(.unsupportedURL)
     }
@@ -1079,7 +1094,7 @@ private final nonisolated class AutomaticBackupURLProtocol: URLProtocol, @unchec
             guard let url = request.url, let server = Self.servers.withLock({ $0[url.host ?? ""] }) else { throw URLError(.badURL) }
             let (status, data) = try server.reply(request)
             guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
-                                                                            headerFields: ["Content-Type": "application/json"]) else { return }
+                                                                            headerFields: ["Content-Type": url.path.hasSuffix("/sync/stream") ? "application/jsonlines+json" : "application/json"]) else { return }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)

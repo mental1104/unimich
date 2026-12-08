@@ -1,6 +1,6 @@
 import Foundation
 
-/// Display-only compatibility boundary; production bounded reads use the same namespace SQLite actor.
+/// Display-only compatibility boundary; production bounded reads use a read-only connection to the same namespace SQLite WAL.
 nonisolated protocol LocalPhotoDisplayAssociationPersisting: Sendable {
     func load(scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation]
     func merge(_ value: LocalMediaAssociation, scope: MediaAccountScope, access: LocalPhotoLibraryAccess, permit: LocalMediaSavePermit) async throws -> Bool
@@ -59,7 +59,7 @@ actor LocalPhotoDisplayAssociationStore: LocalPhotoDisplayAssociationPersisting 
     }
 
     func lookupSourceFacts(assetIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalPhotoDisplaySourceFact] {
-        try await reconciliationStore.lookupSourceFacts(assetIDs: assetIDs, scope: scope, access: access)
+        try await reconciliationStore.displaySourceFacts(assetIDs: assetIDs, scope: scope, access: access)
     }
 
     func saveSourceFact(_ fact: LocalPhotoDisplaySourceFact, scope: MediaAccountScope, permit: LocalMediaSavePermit) async throws -> Bool {
@@ -92,7 +92,7 @@ actor LocalPhotoDisplayAssociationStore: LocalPhotoDisplayAssociationPersisting 
     }
 
     func lookup(remoteIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation] {
-        try await reconciliationStore.links(remoteIDs: remoteIDs, scope: scope, access: access)
+        try await reconciliationStore.displayLinks(remoteIDs: remoteIDs, scope: scope, access: access)
     }
 
     func loadPage(after remoteID: UUID?, limit: Int, scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation] {

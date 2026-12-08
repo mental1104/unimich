@@ -28,6 +28,8 @@
             let preheatPlansEvaluated: Int
             let maximumPrefetchCount: Int
             let maximumLookaheadScreens: Double
+            let headerMaterialPairsCreated: Int
+            let nativeThumbnailViewsCreated: Int
             let frameIntervalUnit = "seconds"
         }
 
@@ -55,6 +57,8 @@
         private static let writer = DispatchQueue(label: "Remmich.ScrollPerformanceDiagnostics", qos: .utility)
         private weak var scrollView: UIScrollView?
         private var eligible: (@MainActor () -> Bool)?
+        private var interaction: (@MainActor () -> Bool)?
+        private var reportName = "scroll-performance-debug.json"
         private var displayLink: CADisplayLink?
         private var intervals: [Double] = []
         private var work: [String: Work] = [:]
@@ -65,15 +69,25 @@
         private var maximumPrefetchCount = 0
         private var maximumLookaheadScreens = 0.0
         private let limit = 2048
+        private var stallSampler: GridMainThreadStallSampler?
 
         isolated deinit { displayLink?.invalidate() }
 
-        func start(scrollView: UIScrollView, eligible: @escaping @MainActor () -> Bool) {
+        func start(scrollView: UIScrollView, eligible: @escaping @MainActor () -> Bool,
+                   interaction: (@MainActor () -> Bool)? = nil, reportName: String = "scroll-performance-debug.json")
+        {
             stop()
             guard eligible() else { return }
             self.scrollView = scrollView
             self.eligible = eligible
+            self.interaction = interaction
+            self.reportName = reportName
             intervals.reserveCapacity(limit)
+            let stallName = reportName == "scroll-performance-debug.json"
+                ? "grid-main-thread-stalls-debug.json" : reportName.replacingOccurrences(of: "performance", with: "main-thread-stalls")
+            stallSampler = GridMainThreadStallSampler(outputURL: URL.applicationSupportDirectory.appendingPathComponent(stallName))
+            stallSampler?.beginWindow()
+            ThumbnailStageDiagnostics.shared?.arm()
             let target = Target()
             target.owner = self
             let link = CADisplayLink(target: target, selector: #selector(Target.tick(_:)))
@@ -101,8 +115,9 @@
         }
 
         private func sample(_ link: CADisplayLink) {
+            stallSampler?.heartbeat()
             guard eligible?() == true, let scrollView, scrollView.window != nil,
-                  scrollView.isDragging || scrollView.isDecelerating else { stop(); return }
+                  (interaction?() ?? (scrollView.isDragging || scrollView.isDecelerating)) else { stop(); return }
             let timestamp = link.timestamp
             guard timestamp.isFinite else { return }
             if firstTimestamp == nil {
@@ -124,10 +139,13 @@
         }
 
         func stop() {
+            stallSampler?.endWindow()
             displayLink?.invalidate()
             displayLink = nil
             scrollView = nil
             eligible = nil
+            interaction = nil
+            let reportName = reportName
             defer {
                 intervals.removeAll(keepingCapacity: true)
                 work.removeAll(keepingCapacity: true)
@@ -144,14 +162,16 @@
                                 intervalsOver2ExpectedFrames: overTwoFrames, duration: max(0, lastTimestamp - firstTimestamp),
                                 sampleRecordedAt: Date(), sampleLimitReached: sorted.count == limit,
                                 preheatPlansEvaluated: preheatPlansEvaluated, maximumPrefetchCount: maximumPrefetchCount,
-                                maximumLookaheadScreens: maximumLookaheadScreens)
+                                maximumLookaheadScreens: maximumLookaheadScreens,
+                                headerMaterialPairsCreated: TimelineSemanticCollectionCell.headerMaterialPairsCreated,
+                                nativeThumbnailViewsCreated: GridThumbnailReuseDiagnostics.viewsCreated)
             Self.writer.async {
                 do {
                     let directory = URL.applicationSupportDirectory
                     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                     let encoder = JSONEncoder()
                     encoder.dateEncodingStrategy = .iso8601
-                    try encoder.encode(report).write(to: directory.appendingPathComponent("scroll-performance-debug.json"), options: .atomic)
+                    try encoder.encode(report).write(to: directory.appendingPathComponent(reportName), options: .atomic)
                 } catch { /* Diagnostics must never interrupt scrolling or expose private errors. */ }
             }
         }

@@ -538,13 +538,23 @@ final class LibraryIndexController {
                 scope: nextScope
             )
             async let bootstrapTask = Task.detached(priority: completesOpeningWindow ? .utility : .userInitiated) {
-                LibraryTimelineBootstrapBuilder.buildInitial(from: snapshot)
+                // 大目录的统计和投影一起准备，不能在恢复后的滚动期间占用主线程扫描。
+                var photos = 0, videos = 0
+                for asset in snapshot.assets {
+                    if asset.kind == .image {
+                        photos += 1
+                    } else if asset.kind == .video {
+                        videos += 1
+                    }
+                }
+                return (timeline: LibraryTimelineBootstrapBuilder.buildInitial(from: snapshot), photos: photos, videos: videos)
             }.value
-            let (restoredStorageReport, thumbnails, bootstrap) = try await (
+            let (restoredStorageReport, thumbnails, preparedBootstrap) = try await (
                 storageReportTask,
                 thumbnailsTask,
                 bootstrapTask
             )
+            let bootstrap = preparedBootstrap.timeline
             guard !Task.isCancelled, scope == nextScope, sessionRevision == revision else {
                 Self.logger.info("Library bootstrap discarded reason=scope-changed")
                 return nil
@@ -561,8 +571,8 @@ final class LibraryIndexController {
             lastSuccessfulSyncAt = preferences.object(forKey: successKey(nextScope)) as? Date
             if !hasActiveSyncWork {
                 indexedAssetCount = snapshot.syncState.indexedAssetCount
-                indexedPhotoCount = snapshot.assets.count { $0.kind == .image }
-                indexedVideoCount = snapshot.assets.count { $0.kind == .video }
+                indexedPhotoCount = preparedBootstrap.photos
+                indexedVideoCount = preparedBootstrap.videos
                 expectedAssetCount = snapshot.syncState.expectedAssetCount ?? snapshot.assets.count
                 lastUpdatedAt = snapshot.syncState.lastIndexSyncAt
                 thumbnailWarmingLastUpdatedAt = snapshot.syncState.lastCacheSyncAt
@@ -1232,7 +1242,9 @@ final class LibraryIndexController {
         }
         albumIndex.configure(scope: nextScope)
         collections.configure(scope: nextScope)
-        let settings = AccountCachePreferences.load(from: preferences, scope: nextScope)
+        // 删除本地账户数据后的运行时复位不能立即重新启用缓存或重建迁移偏好。
+        let settings = reset ? AccountCachePreferences.load(from: preferences, scope: nextScope)
+            : AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: nextScope)
         thumbnailWarmingEnabled = settings.enabled
         thumbnailWarmingPaused = settings.paused
         placeCachingEnabled = settings.effectivePlacesEnabled
@@ -1715,7 +1727,7 @@ final class LibraryIndexController {
         let runStartedAt = thumbnailWarmingStartedAt ?? Date()
         let cache = thumbnailCache
         let store = store
-        warmingTask = Task { [weak self] in
+        warmingTask = Task(priority: .utility) { [weak self] in
             guard let self, currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
             let startedAt = runStartedAt
             do {

@@ -136,7 +136,7 @@ final class LibraryBackgroundSyncCoordinator {
     private func isEnabled(_ kind: LibraryBackgroundSyncKind) -> Bool {
         // processing授权继续由同一会话owner持有；独立备份同意也可申请，refresh仍只做原索引工作。
         kind == .refresh ? controller.libraryIndex.hasAutomaticIndexWork
-            : controller.libraryIndex.hasAutomaticSyncWork || controller.media.photoBackups.backgroundAutomaticEnabled
+            : controller.libraryIndex.hasAutomaticSyncWork || controller.media.photoBackups.hasBackgroundBackupConsent
     }
 
     private func cancelRequests() {
@@ -410,7 +410,7 @@ final class LibraryBackgroundSyncCoordinator {
         } else {
             Self.logger.info("Background library sync finished kind=\(kind.rawValue, privacy: .public) success=\(success) reason=\(reason, privacy: .public)")
         }
-        if !wasTransfer, kind == .processing, controller.media.photoBackups.backgroundAutomaticEnabled {
+        if !wasTransfer, kind == .processing, controller.media.photoBackups.hasBackgroundBackupConsent {
             // 冷启动时同意可能在初次排程后才从SQLite确认；保留或补排下一系统请求，不依赖前台页面出现。
             scheduleNextSync()
         }

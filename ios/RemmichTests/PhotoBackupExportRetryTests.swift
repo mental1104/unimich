@@ -85,7 +85,9 @@ import Testing
             }
         }
         #expect(base.sources.count == (revokeDuringBackoff ? 1 : 0))
-        #expect(base.cloudChoices.allSatisfy(\.self))
+        // Swift Testing 宏展开后不能推断 Bool 的根 key path，显式闭包保留原断言语义。
+        // swiftformat:disable:next preferKeyPath
+        #expect(base.cloudChoices.allSatisfy { $0 })
     }
 
     private func syntheticSource() -> PhotoBackupSource {

@@ -10,7 +10,23 @@ import UniformTypeIdentifiers
 @MainActor
 @Observable
 final class MediaExportController: NSObject {
-    private(set) var journal = MediaExportJournal()
+    private(set) var journal = MediaExportJournal() {
+        didSet {
+            let active = Set(journal.jobs.lazy.filter(\.stage.isActive).map {
+                DownloadingAssetRevision(assetID: $0.assetID, revision: $0.revision)
+            })
+            if active != downloadingAssetRevisions {
+                downloadingAssetRevisions = active
+            }
+        }
+    }
+
+    private nonisolated struct DownloadingAssetRevision: Hashable {
+        let assetID: String
+        let revision: Date
+    }
+
+    private var downloadingAssetRevisions = Set<DownloadingAssetRevision>()
     private(set) var ready = false
     private(set) var message: String?
     private(set) var verifiedReceiptKeys = Set<String>()
@@ -379,7 +395,7 @@ final class MediaExportController: NSObject {
     }
 
     func isDownloading(_ asset: TimelineAssetSummary) -> Bool {
-        journal.jobs.contains { $0.assetID == asset.id && $0.revision == asset.thumbnailRevision && $0.stage.isActive }
+        downloadingAssetRevisions.contains(.init(assetID: asset.id, revision: asset.thumbnailRevision))
     }
 
     func activeJob(assetID: String) -> MediaExportJob? {

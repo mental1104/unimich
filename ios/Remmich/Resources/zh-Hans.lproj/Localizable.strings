@@ -1942,3 +1942,76 @@
 "The first local index is not ready. Search currently uses the server." = "首次本地索引尚未完成，当前使用服务器搜索。";
 
 "Check again" = "重新核验";
+
+"Sync status" = "同步状态";
+"Waiting to sync" = "待同步";
+"Preparing upload" = "正在准备上传";
+"Verifying backup" = "正在核验备份";
+"Syncing" = "同步中";
+"Synced" = "已同步";
+"Sync paused" = "同步暂停";
+"Sync failed" = "同步失败";
+"Only in Immich" = "仅云端";
+"In Photos" = "在本机照片库中";
+"In Immich; backup not confirmed" = "云端已有关联，完整备份待核验";
+"Retry sync" = "重试同步";
+"Library sync" = "图库同步";
+"Connect device photos" = "接入本机照片";
+"Allow Photos access" = "允许访问照片";
+"Automatically sync device photos" = "自动同步本机照片";
+"Enable automatic sync in Library sync to upload new photos." = "在“图库同步”中开启自动同步，即可上传新照片。";
+"New device photos appear immediately. Automatic uploads run while Remmich is in the foreground." = "本机新照片会直接进入图库。Remmich 在前台运行时会自动上传。";
+"%lld waiting · %lld syncing · %lld failed" = "%lld 待同步 · %lld 同步中 · %lld 失败";
+
+"Preparing device sync" = "正在准备本机同步";
+"Server unavailable. Saved automatic sync waits for a connection." = "服务端不可用。自动同步设置会保留，等待连接后继续。";
+"Connect to the server to prepare the first device sync." = "请先连接服务端，完成首次本机同步准备。";
+
+"The switch is saved first. Initial Photos preparation continues asynchronously while Remmich is in the foreground." = "先保存开关设置；首次照片准备会在 Remmich 保持前台时异步继续。";
+"Checking existing backup records: %lld / %lld. No original upload has started." = "正在核对已有备份记录：%lld / %lld。尚未开始上传原片。";
+
+"Upload queue" = "上传队列";
+
+"Concurrent uploads" = "同时上传上限";
+
+"Concurrency changes apply to the next upload run." = "并发设置将在下一轮上传生效。";
+
+"Allow background photo sync" = "允许后台同步照片";
+
+"iOS decides when background work runs. Automatic sync and Photos access must remain enabled. Opening the app resumes waiting work; force quitting can prevent background sync." = "后台运行时间由 iOS 安排，需保持自动同步和照片访问权限开启。打开应用可继续等待中的任务；强制退出可能阻止后台同步。";
+
+"Failed uploads" = "上传失败";
+
+"Failed uploads: %lld" = "上传失败：%lld 项";
+
+"Uploading now" = "正在上传";
+
+"Waiting uploads" = "等待上传";
+
+"No waiting uploads" = "没有等待上传的项目";
+
+"Use Edit to drag waiting items into upload order. Files already uploading finish in place. Failed items require a separate retry and duplicate check." = "点击“编辑”可拖动调整等待项顺序。正在上传的文件保持执行；失败项需单独重试，并重新检查重复。";
+
+"Waiting originals size" = "待传原片总大小（已知）";
+
+"Size unavailable for %lld items; originals are not downloaded to calculate size." = "另有 %lld 项大小未知；不会为计算大小而下载原片。";
+
+"Size unavailable" = "大小未知";
+
+"Current file transfer; server verification follows." = "当前文件传输进度，传完后仍需服务器验证。";
+
+"Pause uploads" = "暂停上传";
+
+"Resume waiting uploads" = "继续等待中的上传";
+
+"Upload settings could not be saved. The previous settings are retained." = "上传设置保存失败，已保留此前设置。";
+
+"The queue changed while reordering. Please try again." = "调整顺序时队列已变化，请重试。";
+
+"Upload using Wi-Fi only" = "仅通过 Wi-Fi 上传";
+
+"Waiting for Wi-Fi" = "等待 Wi-Fi";
+
+"Waiting for Wi-Fi. Upload tasks and receipts are retained." = "正在等待 Wi-Fi，上传任务与回执已保留。";
+
+"Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled." = "开启后禁止通过蜂窝网络上传。保持自动同步开启，连接 Wi-Fi 后会继续等待中的任务。";

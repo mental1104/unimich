@@ -151,7 +151,7 @@ final class AppSessionController {
         assetDetails = if let previewReader {
             previewReader
         } else {
-            persistentAssetDetails
+            DeviceGalleryDetailReader(gallery: media.deviceGallery, remote: persistentAssetDetails)
         }
         albums = if previewReader != nil {
             PreviewAlbumReader()
@@ -194,6 +194,12 @@ final class AppSessionController {
         }
         // 真正接受索引与AppShell revision桥接均存在后，才允许元数据页发出日期定向刷新需求。
         media.management.metadataDateRefreshAvailable = true
+        // 本机目录独立进入照片/视频时间线；不等待远端索引完整或服务器可达。
+        media.deviceGallery.didChange = { [weak self] assets in
+            guard let self else { return }
+            photos.updateDeviceAssets(assets)
+            videos.updateDeviceAssets(assets.filter { $0.mediaKind == .video })
+        }
     }
 
     func start() async {
@@ -520,7 +526,7 @@ final class AppSessionController {
         backupNetworkPathEventScope = nil
         libraryIndex.suspend()
         locations.reset()
-        media.clearAll()
+        media.clearAll(preservingDiskCache: !deleteLocalData)
         photos.reset()
         videos.reset()
         await libraryTransfers?.invalidate()
@@ -847,6 +853,7 @@ final class AppSessionController {
         lastNetworkPathSignature = signature
         hasReceivedNetworkPath = true
         media.exports.networkAvailabilityChanged(available: signature.status == "satisfied")
+        media.photoBackups.uploadNetworkChanged(wifiAvailable: signature.status == "satisfied" && signature.usesWiFi)
         media.videoNetworkPathChanged(unmeteredWiFi: signature.status == "satisfied" && signature.usesWiFi
             && !signature.usesOther && !signature.isExpensive && !signature.isConstrained)
         // NWPathMonitor always delivers one callback immediately on `.start()`, whether or not
@@ -1091,7 +1098,7 @@ final class AppSessionController {
         let endpoint = route.endpoint, routeEpoch = routeGeneration, path = validatedNetworkPathSignature
         // headless恢复刻意不创建Media pipeline；仅给原管理通道绑定刚验证的账号/路由，不能依赖前台configure曾运行。
         manager.configure(session: session, endpoint: endpoint)
-        guard !backup.running, !manager.busy else { return !backup.backgroundAutomaticEnabled }
+        guard !backup.running, !manager.busy else { return !backup.hasBackgroundBackupConsent }
         guard let scope = manager.backupScope else { return false }
         let generation = manager.generation
         // 闭包固定本次已验证路由及processing owner；同地址重验证、换号或新网络路径也不能沿用旧租约。
@@ -1105,7 +1112,7 @@ final class AppSessionController {
         }
         let validateLease: @MainActor () throws -> Void = {
             try validateContext()
-            guard backup.backgroundAutomaticEnabled else { throw CancellationError() }
+            guard backup.hasBackgroundBackupConsent else { throw CancellationError() }
         }
         do {
             try validateContext()
@@ -1123,6 +1130,9 @@ final class AppSessionController {
             try validateLease()
             guard backup.backgroundLastResult == true, try await backup.refreshBackgroundConsent(using: manager) else { return false }
             try validateLease()
+            if backup.usesNativeLibrarySource {
+                return true
+            }
             return try await PhotoBackupAlbumAutomation.performBackground(backup: backup, using: manager, scope: scope,
                                                                           validateLease: validateLease)
         } catch { return false }

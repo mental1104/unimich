@@ -93,6 +93,26 @@ nonisolated struct PhotoBackupExportError: Error, Sendable {
         }
     #endif
 
+    /// 只读公开资源大小，不为显示大小下载 iCloud 原片；未知/旧系统保留 nil。
+    @concurrent static func originalSizes(_ jobs: [PhotoBackupJob]) async -> [UUID: Int64] {
+        guard #available(iOS 27, *) else { return [:] }
+        let permission = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard permission == .authorized || permission == .limited else { return [:] }
+        var result: [UUID: Int64] = [:]
+        for job in jobs {
+            guard !Task.isCancelled else { return [:] }
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [job.source.localID], options: LocalPhotoExplicitAssetQuery.options()).firstObject,
+                  source(for: asset) == job.source else { continue }
+            let members = PHAssetResource.assetResources(for: asset).filter { [.photo, .video, .pairedVideo, .alternatePhoto].contains($0.type) }
+            guard !members.isEmpty else { continue }
+            let sizes = members.compactMap(\.dataSize)
+            guard sizes.count == members.count, sizes.allSatisfy({ $0 > 0 }) else { continue }
+            result[job.id] = sizes.reduce(Int64(0)) { $0 + Int64($1) }
+        }
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == permission else { return [:] }
+        return result
+    }
+
     /// 默认真实公开PhotoKit；隔离测试仅注入系统观察/读取端口，不替换资源选择、导出或Worker。
     init(rawJPEGReader: any PhotoBackupRawJPEGResourceReading = PhotoKitBackupRawJPEGResourceReader()) {
         self.rawJPEGReader = rawJPEGReader

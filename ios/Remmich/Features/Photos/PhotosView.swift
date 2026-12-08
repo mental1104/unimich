@@ -397,6 +397,8 @@ struct PhotosView: View {
     @State private var hiddenLivePhotoBadgeAssetID: String?
     @State private var hiddenReturningThumbnailAssetID: String?
     @State private var libraryRange: TimelineLibraryRange = .all
+    @AppStorage(TimelineSemanticScale.photoDensityPreferenceKey) private var photoDensityRaw = TimelineSemanticScale.defaultPhotoDensity.rawValue
+    @State private var visiblePhotoDates: TimelineVisiblePhotoDates?
     @State private var viewerRoute: AssetViewerRoute?
     @State private var viewerPresentationID: UUID?
     @State private var viewerPresentationOwnerID = UUID()
@@ -508,6 +510,8 @@ struct PhotosView: View {
         showAccount: (() -> Void)? = nil,
         sidebarNavigation: ((LibrarySidebarAction, UUID) -> Void)? = nil
     ) {
+        _photoDensityRaw = AppStorage(wrappedValue: TimelineSemanticScale.restorePhotoDensity(in: .standard).rawValue,
+                                      TimelineSemanticScale.photoDensityPreferenceKey)
         self.store = store
         self.presentation = presentation
         self.media = media
@@ -551,12 +555,12 @@ struct PhotosView: View {
     }
 
     private var showsSceneControl: Bool {
-        isSceneRoot && navigationPath.isEmpty && libraryRange == .all && isTabContentActivated && viewerRoute == nil && !hasInteractivePreview
+        isSceneRoot && !semanticScale.isPhotoDensity && navigationPath.isEmpty && libraryRange == .all && isTabContentActivated && viewerRoute == nil && !hasInteractivePreview
     }
 
     /// Viewer遮住主页面时仍预留同一高度，防止关闭后标题栏重新出现使照片跳位。
     private var sceneHeaderClearance: CGFloat {
-        isSceneRoot && navigationPath.isEmpty && libraryRange == .all ? 52 : 0
+        isSceneRoot && !semanticScale.isPhotoDensity && navigationPath.isEmpty && libraryRange == .all ? 52 : 0
     }
 
     private var isSceneActive: Bool {
@@ -871,7 +875,9 @@ struct PhotosView: View {
                     } else if probe.scenario == .details, tabDestination == .photos {
                         probe.startDetails(open: { semanticRuntime.controller?.liveDetailSelection(preview: false) == true },
                                            preview: { semanticRuntime.controller?.liveDetailSelection(preview: true) == true },
-                                           closePreview: { dismissPreview() })
+                                           closePreview: { dismissPreview() },
+                                           changeScale: { semanticRuntime.controller?.livePinchChangeScale(coarser: $0) == true },
+                                           prepareGrid: { semanticRuntime.controller?.prepareLivePinch() == true })
                     } else if probe.scenario == .day, tabDestination == .photos {
                         let groups = Dictionary(grouping: assets, by: { TimelineCaptureDay(capturedAt: $0.timelineLocalDate) })
                         if let asset = assets.first(where: { (groups[TimelineCaptureDay(capturedAt: $0.timelineLocalDate)]?.count ?? 0) >= 4 }), probe.claimNavigation(.day) {
@@ -903,7 +909,7 @@ struct PhotosView: View {
                     await presentPreloadedVideoWindow(revision: revision)
                     guard !Task.isCancelled, revision == store.semanticContentRevision else { return }
                 }
-                let assets = store.semanticAssetsSnapshot()
+                let assets = await store.semanticAssetsSnapshotAsync()
                 let build = Task.detached(priority: .userInitiated) {
                     TimelineSemanticCatalog(assets: assets)
                 }
@@ -949,12 +955,12 @@ struct PhotosView: View {
                     defer { store.completeJump(); semanticLatestTask = nil }
                     guard let newest = store.bucketSummaries.first?.id,
                           await store.prepareJump(to: newest), !Task.isCancelled else { return }
-                    if store.semanticAssetsSnapshot().isEmpty {
+                    if store.newestSemanticAssets(limit: 1).isEmpty {
                         await store.loadOlderSemanticPage()
                     }
                     let revision = store.semanticContentRevision
                     let openingWindow = store.isOpeningWindow
-                    let assets = store.semanticAssetsSnapshot()
+                    let assets = await store.semanticAssetsSnapshotAsync()
                     let build = Task.detached(priority: .userInitiated) { TimelineSemanticCatalog(assets: assets) }
                     let catalog = await withTaskCancellationHandler { await build.value } onCancel: { build.cancel() }
                     guard !Task.isCancelled else { return }
@@ -989,6 +995,7 @@ struct PhotosView: View {
                 }
             }
             .onChange(of: media.scope?.cacheNamespace) {
+                visiblePhotoDates = nil
                 assetPreview?.close()
                 assetPreview = nil
             }
@@ -1138,11 +1145,13 @@ struct PhotosView: View {
 
     private var semanticScale: TimelineSemanticScale {
         switch libraryRange {
-        case .all: presentation.preferences.assetLayout == .square ? .square : .natural
-        case .day: .day
-        case .week: .week
-        case .month: .month
-        case .year: .year
+        case .all:
+            let density = TimelineSemanticScale(rawValue: photoDensityRaw) ?? .defaultPhotoDensity
+            return density.constrainedPhotoDensity
+        case .day: return .day
+        case .week: return .week
+        case .month: return .month
+        case .year: return .year
         }
     }
 
@@ -1192,7 +1201,11 @@ struct PhotosView: View {
                 if let semanticCatalog {
                     TimelineSemanticCollectionView(
                         catalog: semanticCatalog, revision: semanticCatalogRevision,
-                        scale: semanticScale, media: media, presenceRevision: isSelectingAssets ? media.localMediaMatches.revision : 0, namespace: viewerNamespace,
+                        scale: semanticScale, media: media,
+                        presenceRevision: media.photoBackups.queue.revision &+ media.deviceGallery.revision &+ media.localMediaMatches.revision
+                            &+ (media.galleryIsActive ? 1 : 0) &+ (media.photoBackups.nativeForegroundBackupEnabled ? 2 : 0)
+                            &+ (media.activeAPIURL != nil ? 4 : 0),
+                        namespace: viewerNamespace,
                         bottomClearance: bottomClearance, topClearance: topClearance,
                         pinnedHeaderTopClearance: pinnedHeaderTopClearance,
                         runtime: semanticRuntime,
@@ -1226,6 +1239,11 @@ struct PhotosView: View {
                             selectRoute(semanticRoute(route, coverID: coverID), representativeAssetID: coverID)
                         },
                         scaleChanged: semanticScaleChanged,
+                        visibleDatesChanged: { dates in
+                            if visiblePhotoDates != dates {
+                                visiblePhotoDates = dates
+                            }
+                        },
                         transitionScaleChanged: semanticTransitionScaleChanged,
                         scrolled: { delta, gap, userScrolling in
                             if delta != 0 {
@@ -1310,12 +1328,25 @@ struct PhotosView: View {
         }
         .ignoresSafeArea(.container, edges: libraryTimelineClearance == nil ? .all : [])
         .safeAreaInset(edge: .top, spacing: 0) {
-            if case let .failed(message) = store.refreshState {
-                TimelineRefreshError(message: message) {
-                    Task { await store.refresh() }
+            VStack(spacing: 0) {
+                if collectionTitle == nil, libraryMemories == nil, libraryRange == .all, tabDestination == .photos {
+                    GallerySyncSummaryView(media: media)
                 }
-            } else if case let .failed(message) = store.semanticHistoryState {
-                TimelineRefreshError(message: message) { Task { await store.loadOlderSemanticPage() } }
+                if semanticScale.isPhotoDensity, let visiblePhotoDates {
+                    HStack {
+                        TimelineVisiblePhotoDateLabel(dates: visiblePhotoDates)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                }
+                if case let .failed(message) = store.refreshState {
+                    TimelineRefreshError(message: message) {
+                        Task { await store.refresh() }
+                    }
+                } else if case let .failed(message) = store.semanticHistoryState {
+                    TimelineRefreshError(message: message) { Task { await store.loadOlderSemanticPage() } }
+                }
             }
         }
     }
@@ -1421,6 +1452,9 @@ struct PhotosView: View {
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             switch scale {
+            case .photo1, .photo3, .photo5, .photo10, .photo15, .photo30:
+                photoDensityRaw = scale.constrainedPhotoDensity.rawValue
+                libraryRange = .all
             case .square, .natural:
                 do { try presentation.setAssetLayout(scale == .square ? .square : .naturalAspect) }
                 catch { Self.logger.error("Failed to persist semantic layout: \(error.localizedDescription, privacy: .public)") }

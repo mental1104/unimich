@@ -1297,8 +1297,10 @@ final nonisolated class LibraryMutationClient: Sendable {
     }
 
     /// 流式计算校验和、先查重、再从磁盘上传；绝不把大视频整体读入内存。
-    @concurrent func upload(file: URL, filename: String, created: Date, modified: Date,
-                            favorite: Bool, hidden: Bool = false, livePhotoVideoID: String? = nil) async throws -> UploadResult
+    @concurrent func uploadWithNetworkPolicy(file: URL, filename: String, created: Date, modified: Date,
+                                             favorite: Bool, hidden: Bool = false, livePhotoVideoID: String? = nil,
+                                             progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void = { _ in },
+                                             allowsCellularAccess: Bool) async throws -> UploadResult
     {
         let digests = try Self.checksumValues(file)
         let checksum = digests.hex
@@ -1353,9 +1355,10 @@ final nonisolated class LibraryMutationClient: Sendable {
         // wait, not a new total-duration cap on the complete resource transfer.
         // The backup retry wrapper always repeats checksum admission first.
         request.timeoutInterval = 120
+        request.allowsCellularAccess = allowsCellularAccess
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.setValue(checksum, forHTTPHeaderField: "x-immich-checksum")
-        let (data, response) = try await session.upload(for: request, fromFile: bodyFile)
+        let (data, response) = try await session.upload(for: request, fromFile: bodyFile, delegate: PhotoBackupUploadProgressDelegate(progress: progress))
         let uploaded = try JSONDecoder().decode(UploadResult.self, from: checked(data, response))
         _ = try validID(uploaded.id)
         guard ["created", "duplicate"].contains(uploaded.status) else { throw LibraryWriteError.malformedResponse }
@@ -1541,5 +1544,39 @@ private final nonisolated class LocalSearchTransferTrace: NSObject, URLSessionTa
                 try? data.write(to: URL.documentsDirectory.appendingPathComponent("remmich-local-search-transfer-diagnostics.json"), options: .atomic)
             }
         #endif
+    }
+}
+
+/// 每个上传独立报告进度；继续拒绝重定向，不能因增加 delegate 绕过原鉴权边界。
+private final class PhotoBackupUploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    let progress: @Sendable (PhotoBackupTransferProgress) -> Void
+    init(progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) {
+        self.progress = progress
+    }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, didSendBodyData _: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        progress(.init(sent: totalBytesSent, expected: totalBytesExpectedToSend))
+    }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+                    newRequest _: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void)
+    {
+        completionHandler(nil)
+    }
+}
+
+extension LibraryMutationClient: PhotoBackupProgressUploading {
+    @concurrent func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                            hidden: Bool, livePhotoVideoID: String?, progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) async throws -> UploadResult
+    {
+        try await uploadWithNetworkPolicy(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
+                                          hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: progress, allowsCellularAccess: true)
+    }
+
+    @concurrent func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                            hidden: Bool = false, livePhotoVideoID: String? = nil) async throws -> UploadResult
+    {
+        try await upload(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
+                         hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: { _ in })
     }
 }

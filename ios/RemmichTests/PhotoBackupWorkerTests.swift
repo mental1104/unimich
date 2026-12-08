@@ -346,3 +346,56 @@ private actor BackupWorkerTransport: PhotoBackupUploading {
         gate?.resume(); gate = nil
     }
 }
+
+@Suite("Bounded concurrent upload execution")
+@MainActor struct ConcurrentPhotoBackupWorkerTests {
+    @Test(.timeLimit(.minutes(1))) func respectsLimitAndClaimsEverySourceExactlyOnce() async throws {
+        let root = URL.temporaryDirectory.appending(path: "ConcurrentUploads-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try AccountSession(apiURL: #require(URL(string: "https://concurrent.invalid/api")), accessToken: "synthetic", userID: "owner", userEmail: "synthetic@example.invalid", name: "Synthetic", isAdmin: false, serverVersion: .init(major: 3, minor: 4, patch: 2, prerelease: nil))
+        let scope = MediaAccountScope(session: session), store = SQLiteLibraryIndexStore(databaseURL: root.appending(path: "index.sqlite"))
+        try await store.prepare(scope: scope)
+        var journal = PhotoBackupJournal(namespace: scope.cacheNamespace)
+        try journal.enqueue((0 ..< 12).map { .init(localID: "concurrent-\($0)", modifiedAt: .distantPast, kind: .photo) })
+        try await store.savePhotoBackups(journal, scope: scope)
+        let transport = ConcurrentBackupTransport()
+        let worker = PhotoBackupWorker(store: store, exporter: ConcurrentBackupExporter(root: root))
+        let result = try await worker.run(scope: scope, userID: "owner", allowCloud: false, client: transport, concurrency: 3, validateContext: {}, progress: { _, _ in })
+        let saved = try await store.loadPhotoBackups(scope: scope)
+        #expect(result.completed == 12 && result.failed == 0 && !result.stopped)
+        #expect(saved.jobs.allSatisfy { $0.stage == .completed && $0.attempts == 1 })
+        let peak = await transport.peak, count = await transport.count
+        #expect(peak == 3 && count == 12)
+        #expect(Set(saved.jobs.compactMap(\.primaryAssetID)).count == 12)
+    }
+}
+
+@MainActor private struct ConcurrentBackupExporter: PhotoBackupResourceExporting {
+    let root: URL
+    func export(_ source: PhotoBackupSource, allowCloud _: Bool) async throws -> PhotoBackupResources {
+        let directory = root.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "synthetic.jpg")
+        try Data(source.localID.utf8).write(to: file)
+        return .init(directory: directory, primary: .init(file: file, name: "synthetic.jpg"), motion: nil, created: .distantPast, modified: .distantPast, favorite: false)
+    }
+}
+
+private actor ConcurrentBackupTransport: PhotoBackupUploading {
+    private(set) var peak = 0
+    private(set) var count = 0
+    private var active = 0
+    private var digests: [String: String] = [:]
+    func upload(file: URL, filename _: String, created _: Date, modified _: Date, favorite _: Bool, hidden _: Bool, livePhotoVideoID _: String?) async throws -> LibraryMutationClient.UploadResult {
+        let id = UUID().uuidString
+        digests[id] = try Data(Insecure.SHA1.hash(data: Data(contentsOf: file))).base64EncodedString()
+        active += 1; count += 1; peak = max(peak, active)
+        defer { active -= 1 }
+        try await Task.sleep(for: .milliseconds(30))
+        return .init(id: id, status: "created", checksum: digests[id])
+    }
+
+    func asset(_ id: String) async throws -> ManagedAsset {
+        .init(id: id, ownerId: "owner", isFavorite: false, visibility: "timeline", isTrashed: false, type: "IMAGE", originalFileName: "synthetic.jpg", livePhotoVideoId: nil, exifInfo: nil, checksum: digests[id], isOffline: false)
+    }
+}
