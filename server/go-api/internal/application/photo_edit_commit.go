@@ -169,10 +169,26 @@ func (c *PhotoEditCommitter) importMedia(ctx context.Context, actor domain.Actor
 			return e
 		}
 		input := domain.MediaCreate{File: file, CreatedAt: capturedAt, ModifiedAt: modified, Visibility: "hidden"}
+		if c.media.content != nil {
+			binding, release, cause := c.media.content.Prepare(ctx, file)
+			if cause != nil {
+				return cause
+			}
+			defer release()
+			input.Content = binding
+		}
 		if e = c.store.CreatePhotoEditMedia(ctx, actor.User.ID, row.ID, input); e != nil {
 			return e
 		}
 		created = true
+		if input.Content != nil {
+			if e = c.media.content.Complete(ctx, *input.Content); e != nil {
+				return e
+			}
+			if e = c.media.Discard(file); e != nil {
+				return e
+			}
+		}
 		if _, e = c.media.jobs.ExtractMetadata(ctx, row.ID, "IMAGE"); e != nil {
 			return e
 		}

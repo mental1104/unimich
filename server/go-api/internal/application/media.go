@@ -12,12 +12,16 @@ import (
 
 // Media 组合流式文件、上传事务及原 worker 的元数据任务；不运行 TypeScript API。
 type Media struct {
+	content   ports.ContentUploadGate
 	events    ports.MediaEvents
 	workflows ports.WorkflowEvents
 	store     ports.MediaStore
 	files     ports.UploadFiles
 	jobs      ports.MetadataJobs
 }
+
+// UseContentGate 为明确启用的新上传接入同步内容门禁；读取能力独立保留，不能随写入开关关闭。
+func (s *Media) UseContentGate(gate ports.ContentUploadGate) { s.content = gate }
 
 // NewMedia 为store/files/jobs/workflows/events构造媒体用例，不创建文件、不发起后台请求。
 // workflows接收真实新建事件；events只通知关联前隐藏及分享相簿刷新。
@@ -67,6 +71,9 @@ func (s *Media) Upload(ctx context.Context, actor domain.Actor, input domain.Med
 	if err := s.CheckUploadAccess(ctx, actor, input.File.Name); err != nil {
 		return domain.MediaResult{}, false, err
 	}
+	if s.content != nil {
+		return s.uploadOrdinary(ctx, actor, input)
+	}
 	if actor.SharedLink == nil {
 		target, err := s.store.BackupUploadTarget(ctx, actor.User.ID)
 		if err != nil {
@@ -107,6 +114,14 @@ func (s *Media) uploadOrdinary(ctx context.Context, actor domain.Actor, input do
 			return domain.MediaResult{}, false, e
 		}
 	}
+	if s.content != nil {
+		binding, release, err := s.content.Prepare(ctx, input.File)
+		if err != nil {
+			return domain.MediaResult{}, false, err
+		}
+		defer release()
+		input.Content = binding
+	}
 	id, e := s.store.CreateMedia(ctx, actor.User.ID, input)
 	if errors.Is(e, ports.ErrMediaDuplicate) {
 		result, e := s.Duplicate(ctx, actor, input.File.Hash)
@@ -124,20 +139,30 @@ func (s *Media) uploadOrdinary(ctx context.Context, actor domain.Actor, input do
 	if e != nil {
 		return domain.MediaResult{}, false, e
 	}
+	// 内容版本已经与资产原子提交，上传暂存文件可在响应或失败时回收；后续任务读取版本引用。
+	retained := true
+	if input.Content != nil {
+		if err := s.content.Complete(ctx, *input.Content); err != nil {
+			return domain.MediaResult{}, true, err
+		}
+		if err := s.Discard(input.File); err != nil {
+			return domain.MediaResult{}, true, err
+		}
+	}
 	if _, e = s.jobs.ExtractMetadata(ctx, id, input.File.Type); e != nil {
 		recovery, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = s.store.FailMediaDispatch(recovery, id)
-		return domain.MediaResult{}, true, e
+		return domain.MediaResult{}, retained, e
 	}
 	if e = s.attachSharedUpload(ctx, actor, id); e != nil {
-		return domain.MediaResult{}, true, e
+		return domain.MediaResult{}, retained, e
 	}
 	// 与源 AssetCreate 一样发生在元数据入队之后；重复上传不产生新建事件，失败保留已持久化的资产引用。
 	if e = s.workflows.Trigger(ctx, actor.User.ID, id, "AssetCreate"); e != nil {
-		return domain.MediaResult{}, true, e
+		return domain.MediaResult{}, retained, e
 	}
-	return domain.MediaResult{ID: id, Status: "created"}, true, nil
+	return domain.MediaResult{ID: id, Status: "created"}, retained, nil
 }
 
 // CheckUploadAccess 在ctx下保留原iPhone准备/照片模式门禁；filename为空时仅检查全部上传暂停。

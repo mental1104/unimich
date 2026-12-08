@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { collectGlobalContent } from 'src/utils/global-content.js';
 import {
   sql,
   type ExpressionBuilder,
@@ -1478,6 +1479,17 @@ export class AssetRepository {
           .as('originalPath'),
       );
   }
+
+  /** @param id 内部已选定资产 ID。@returns 独立当前内容版本，旧资产返回 undefined，不扩大任何访问权限。 */
+  getGlobalContentOriginal(id: string) {
+    return this.db.selectFrom('fork_asset_version as version')
+      .innerJoin('fork_content_object as content', 'content.id', 'version.contentId')
+      .select(['content.path', 'content.state', 'content.kind', 'content.fileSHA256 as objectSHA256', 'version.fileSHA256 as versionSHA256', 'version.recovery'])
+      .where('version.assetId', '=', id).where('version.current', '=', true).executeTakeFirst();
+  }
+
+  /** @returns 完成本轮无引用对象回收；上传中的对象受同一指纹锁保护，崩溃留下的 deleting 可恢复。 */
+  collectGlobalContent(root: string) { return collectGlobalContent(this.db, root); }
 
   @GenerateSql({ params: [DummyValue.UUID, true] })
   getForOriginal(id: string, isEdited: boolean) {

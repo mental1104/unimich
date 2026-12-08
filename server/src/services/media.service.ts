@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withGlobalContentOriginal } from 'src/utils/global-content.js';
 import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
 import { ImagePathOptions, StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { AssetFile } from 'src/database.js';
@@ -227,6 +228,8 @@ export class MediaService extends BaseService {
     asset: ThumbnailAsset,
     action: (current: ThumbnailAsset) => Promise<T>,
   ): Promise<T> {
+    const content = await this.assetRepository.getGlobalContentOriginal(asset.id);
+    if (content) return withGlobalContentOriginal(content, (path) => action({ ...asset, originalPath: path }));
     if (!asset.backupChecksum) return action(asset);
     const original = await this.assetRepository.getForOriginal(asset.id, false);
     if (!original.backupMetadata) throw new Error('Missing backup metadata recovery');
@@ -642,7 +645,9 @@ export class MediaService extends BaseService {
       return JobStatus.Failed;
     }
 
-    const input = asset.originalPath;
+    const content = await this.assetRepository.getGlobalContentOriginal(asset.id);
+    if (content && (content.state !== 'ready' || content.kind !== 'whole-file' || !content.objectSHA256.equals(content.versionSHA256))) throw new Error('Invalid video content version');
+    const input = content?.path ?? asset.originalPath;
     const output = StorageCore.getEncodedVideoPath(asset);
     this.storageCore.ensureFolders(output);
 

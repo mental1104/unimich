@@ -302,11 +302,13 @@ export class TranscodingService extends BaseService {
       await this.failSession(session, `Failed to start transcode: ${error?.message ?? 'unknown error'}`);
       return;
     }
+    const content = await this.assetRepository.getGlobalContentOriginal(session.assetId);
+    if (content && (content.state !== 'ready' || content.kind !== 'whole-file')) throw new Error('Video content unavailable');
     const args = config.getHlsCommand(
       {
         // 每代写独立暂存头部；被码率切换中断的零字节文件永不暴露给播放器。
         initFilename: `init-${revision}.mp4.tmp`,
-        inputPath: asset.originalPath,
+        inputPath: content?.path ?? asset.originalPath,
         packetCount: asset.packets.packetCount,
         playlistFilename: join(variantDir, 'playlist.m3u8'),
         seekSeconds,

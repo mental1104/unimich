@@ -10,6 +10,8 @@ type TimelineQuery struct {
 	Trashed, Stacked, Partners, Coordinates, MetadataHidden                            bool
 	Box                                                                                *TimelineBox
 	ScopeUsers                                                                         []string
+	// SharedAlbums 仅由已鉴权的本人主时间线用例开启；不从公开查询参数读取，也不授予修改权限。
+	SharedAlbums bool
 }
 
 // TimelineBucketCount 是原月桶标识及实际计数，桶内无 EXIF 的资源仍可能计入此处。

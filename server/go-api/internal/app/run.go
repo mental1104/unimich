@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/go-api/internal/adapters/backup"
 	"github.com/mental1104/immich/server/go-api/internal/adapters/buildinfo"
+	contentstorage "github.com/mental1104/immich/server/go-api/internal/adapters/content"
 	"github.com/mental1104/immich/server/go-api/internal/adapters/email"
 	"github.com/mental1104/immich/server/go-api/internal/adapters/events"
 	"github.com/mental1104/immich/server/go-api/internal/adapters/futobackend"
@@ -115,6 +116,43 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		return errors.New("media root unavailable")
 	}
 	defer files.Close()
+	contentCatalog := postgres.NewContentCatalog(pool)
+	var contentSchema bool
+	if err = pool.QueryRow(ctx, `SELECT to_regclass('public.fork_content_object') IS NOT NULL`).Scan(&contentSchema); err != nil {
+		return errors.New("Content schema check failed")
+	}
+	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" && !contentSchema {
+		deadline := time.NewTimer(30 * time.Second)
+		defer deadline.Stop()
+		for !contentSchema {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-deadline.C:
+				return errors.New("Content migration required")
+			case <-time.After(250 * time.Millisecond):
+			}
+			if err = pool.QueryRow(ctx, `SELECT to_regclass('public.fork_content_object') IS NOT NULL`).Scan(&contentSchema); err != nil {
+				return errors.New("Content schema unavailable")
+			}
+		}
+	}
+	var contentObjects *storage.ContentFiles
+	if contentSchema {
+		location := filepath.Join(cfg.MediaLocation, "fork-content")
+		if err = os.MkdirAll(location, 0750); err != nil {
+			return errors.New("Content root unavailable")
+		}
+		contentObjects, err = storage.NewContentFiles(location)
+		if err != nil {
+			return err
+		}
+		defer contentObjects.Close()
+		files.UseContentReader(contentCatalog, contentObjects)
+	}
+	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" && !contentSchema {
+		return errors.New("Content migration required")
+	}
 	configBus, err := events.NewConfigBus(cfg.RedisAddress, cfg.RedisUsername, cfg.RedisPassword, cfg.RedisDB)
 	if err != nil {
 		return errors.New("configuration event bus setup failed")
@@ -291,6 +329,9 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	}
 	defer realtime.Close()
 	media := application.NewMedia(postgres.NewMediaStore(pool, cfg.IphoneBackup), files, metadata, workflows, realtime)
+	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {
+		media.UseContentGate(contentstorage.NewUploads(contentCatalog, contentObjects))
+	}
 	// 相簿刷新使用现有房间适配器；跨进程发布失败不应覆盖已提交写入或丢掉本地客户端通知。
 	albums := application.NewAlbums(postgres.NewAlbumStore(pool), mediaStore, realtime, manualProducer)
 	realtime.OnRestart(requestRestart)
@@ -448,8 +489,14 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	defer photoEditWriter.Close()
 	photoEditCommitter := application.NewPhotoEditCommitter(ctx, photoEditService, media, assetUpdate, mediaStore, files, jobs, realtime, mediaStore)
 	defer photoEditCommitter.Close()
-	apiHandler := httpapi.New(photoEditWriter, photoEditCommitter, photoEditService, panoramaService, smartSearch, iphonePreparation, timelineDates, application.NewSceneStacks(os.Getenv("IMMICH_FORK_SCENE_STACK_DIR") != "", &storage.SceneEvidenceFiles{Root: os.Getenv("IMMICH_FORK_SCENE_STACK_DIR")}, mediaStore), futoJobs, onboarding, application.NewFutoFilesystem(&storage.FutoFilesystemFiles{}), futoSchedules, futoRepositories, futoIntegrations, futoBackends, futoConfig, application.NewPasskeys(store, info), application.NewOAuth(store, store, oidcprovider.New(cfg.OAuthExtraCA), info, realtime, application.NewUserImages(store, files, jobs, info)), application.NewGeodata(mediaStore, geodatafiles.NewCountryNames(cfg.BuildData)), application.NewLicenses(store, store, licenseVerifier), application.NewAssetCopy(mediaStore, files, assetOperations), assetOperations, application.NewAssetFiles(mediaStore, assetRead, files, jobs), identity, albums, media, assetRead, download, application.NewAssetLifecycle(mediaStore, jobs, realtime), search, application.NewSync(postgres.NewSyncStore(pool)), assetUpdate, application.NewAssetMetadata(mediaStore, assetRead, assetUpdate), application.NewTags(mediaStore, mediaStore, sidecar, workflows), application.NewStacks(mediaStore, assetUpdate, realtime), sharedLinks, info, hls, application.NewActivities(mediaStore, albums), application.NewPartners(mediaStore), application.NewMemories(mediaStore), application.NewTimeline(mediaStore, albums, application.NewTags(mediaStore, mediaStore, sidecar, workflows)), application.NewNotifications(mediaStore), application.NewSearchPresets(mediaStore), application.NewAlbumCategories(mediaStore), application.NewDuplicates(mediaStore, sidecar, jobs, info, realtime), application.NewFolders(mediaStore), application.NewLibraries(mediaStore, files, libraryJobs, configBus), application.NewManualJobs(manualProducer, mediaStore, cfg.ExternalContentHashIndex, pauses), people, application.NewFaces(mediaStore, people, assetRead, assetUpdate), application.NewPeopleRelations(mediaStore, people, mediaStore, configBus, manualProducer), application.NewAssetEdits(mediaStore, assetRead, assetUpdate, manualProducer), workflows, application.NewOCR(mediaStore, assetRead), application.NewPlugins(mediaStore), application.NewDatabaseBackups(files), maintenance, application.NewUserImages(store, files, jobs, info), application.NewIntegrity(mediaStore, files, realtime), application.NewEmailPreviews(info, &email.Templates{}), application.NewTestEmails(store, info, &email.Templates{}, &email.SMTP{}), application.NewFutoAuth(store, futoProvider, info, futoRealtime, futoProvider, &futosession.Verifier{}), cfg.ExperimentalHLS)
+	var contentProofs *application.ContentProofs
+	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {
+		contentProofs = application.NewContentProofs(ctx, media, contentstorage.NewUploads(contentCatalog, contentObjects))
+		defer contentProofs.Close()
+	}
+	apiHandler := httpapi.New(photoEditWriter, photoEditCommitter, photoEditService, panoramaService, smartSearch, iphonePreparation, timelineDates, application.NewSceneStacks(os.Getenv("IMMICH_FORK_SCENE_STACK_DIR") != "", &storage.SceneEvidenceFiles{Root: os.Getenv("IMMICH_FORK_SCENE_STACK_DIR")}, mediaStore), futoJobs, onboarding, application.NewFutoFilesystem(&storage.FutoFilesystemFiles{}), futoSchedules, futoRepositories, futoIntegrations, futoBackends, futoConfig, application.NewPasskeys(store, info), application.NewOAuth(store, store, oidcprovider.New(cfg.OAuthExtraCA), info, realtime, application.NewUserImages(store, files, jobs, info)), application.NewGeodata(mediaStore, geodatafiles.NewCountryNames(cfg.BuildData)), application.NewLicenses(store, store, licenseVerifier), application.NewAssetCopy(mediaStore, files, assetOperations), assetOperations, application.NewAssetFiles(mediaStore, assetRead, files, jobs), identity, albums, media, assetRead, download, application.NewAssetLifecycle(mediaStore, jobs, realtime), search, application.NewSync(postgres.NewSyncStore(pool)), assetUpdate, application.NewAssetMetadata(mediaStore, assetRead, assetUpdate), application.NewTags(mediaStore, mediaStore, sidecar, workflows), application.NewStacks(mediaStore, assetUpdate, realtime), sharedLinks, info, hls, application.NewActivities(mediaStore, albums), application.NewPartners(mediaStore), application.NewMemories(mediaStore), application.NewTimeline(mediaStore, albums, application.NewTags(mediaStore, mediaStore, sidecar, workflows)), application.NewNotifications(mediaStore), application.NewSearchPresets(mediaStore), application.NewAlbumCategories(mediaStore), application.NewDuplicates(mediaStore, sidecar, jobs, info, realtime), application.NewFolders(mediaStore), application.NewLibraries(mediaStore, files, libraryJobs, configBus), application.NewManualJobs(manualProducer, mediaStore, cfg.ExternalContentHashIndex, pauses), people, application.NewFaces(mediaStore, people, assetRead, assetUpdate), application.NewPeopleRelations(mediaStore, people, mediaStore, configBus, manualProducer), application.NewAssetEdits(mediaStore, assetRead, assetUpdate, manualProducer), workflows, application.NewOCR(mediaStore, assetRead), application.NewPlugins(mediaStore), application.NewDatabaseBackups(files), maintenance, application.NewUserImages(store, files, jobs, info), application.NewIntegrity(mediaStore, files, realtime), application.NewEmailPreviews(info, &email.Templates{}), application.NewTestEmails(store, info, &email.Templates{}, &email.SMTP{}), application.NewFutoAuth(store, futoProvider, info, futoRealtime, futoProvider, &futosession.Verifier{}), cfg.ExperimentalHLS, contentProofs)
 	// Engine.IO 独立处理协议路径，其余仍走原 chi 路由；不把握手当普通 API 鉴权失败。
+
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/futo-backups/socket.io" || strings.HasPrefix(r.URL.Path, "/api/futo-backups/socket.io/") {
 			futoRealtime.ServeHTTP(w, r)

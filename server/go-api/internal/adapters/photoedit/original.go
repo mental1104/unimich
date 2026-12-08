@@ -40,8 +40,18 @@ func (s *Original) PhotoEditOriginal(ctx context.Context, actor domain.Actor, as
 	extension := strings.ToLower(filepath.Ext(asset.OriginalName))
 	switch extension {
 	case ".jpg", ".jpeg", ".png", ".webp", ".gif":
-		if s.regularPath(ctx, asset.OriginalPath) {
-			return "original", asset.OriginalPath, func() {}, nil
+		stream, info, err := s.Reader.OpenMedia(ctx, asset.OriginalPath)
+		if err == nil {
+			var native *os.File
+			if file, ok := stream.(*os.File); ok {
+				native = file
+			} else if file, ok := stream.(interface{ NativeFile() *os.File }); ok {
+				native = file.NativeFile()
+			}
+			if native != nil && info.Size <= 20*1024*1024 {
+				return "original", native.Name(), func() { _ = stream.Close() }, nil
+			}
+			_ = stream.Close()
 		}
 	}
 	if extension == ".nef" || extension == ".heic" || extension == ".heif" {
@@ -116,6 +126,11 @@ func (s *Original) convert(ctx context.Context, path string, nef bool) (string, 
 	}
 	defer stream.Close()
 	input, ok := stream.(*os.File)
+	if !ok {
+		if native, available := stream.(interface{ NativeFile() *os.File }); available {
+			input, ok = native.NativeFile(), true
+		}
+	}
 	if !ok {
 		return "", errors.New("native photo input unavailable")
 	}

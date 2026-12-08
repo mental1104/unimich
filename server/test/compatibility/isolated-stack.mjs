@@ -62,6 +62,7 @@ if (!existsSync(file)) {
     IMMICH_ENV: 'production',
     IMMICH_IGNORE_MOUNT_CHECK_ERRORS: 'true',
     IMMICH_LOG_LEVEL: 'warn',
+    ...(process.env.CONTRACT_CONTENT_STORAGE === 'true' ? { IMMICH_FORK_CONTENT_STORAGE_ENABLED: 'true' } : {}),
     TZ: 'UTC',
   };
   // API 与原有 worker 使用相同冻结镜像和独立角色；重构时只替换 API 镜像。

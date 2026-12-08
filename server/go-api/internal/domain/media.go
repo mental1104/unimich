@@ -11,6 +11,8 @@ type StagedMedia struct {
 
 // MediaCreate 保存通过边界校验的上传属性，文件来自本请求，时间保留客户端提供的瞬间。
 type MediaCreate struct {
+	// Content 由同步内容验证流程填写，asset 与版本引用必须在同一事务提交。
+	Content               *ContentBinding
 	File                  StagedMedia
 	Sidecar               *StagedMedia
 	CreatedAt, ModifiedAt time.Time

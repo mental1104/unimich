@@ -1343,3 +1343,9 @@ The current iPad package 317e30f2f10e9ff8 was built successfully with the existi
 当前工作区增加实时上传队列、1–4 并发、等待项持久排序、独立失败页以及原生 BGProcessing 同意；复用原官方上传/查重/回读与 NoRedirect 边界，不更改服务端 API 或官方 mobile/SDK。原子领取只在同账号单一运行 owner 内展开；保存回执后才能执行后续副作用。Wi-Fi 限制同时用于现有路径门禁与 URLRequest.allowsCellularAccess，旧设置缺字段维持原行为。
 
 9977FB46 普通交付包已按先 iPhone 后 iPad 的顺序安装并启动。追加 141F Wi-Fi 包已安装 iPad，锁屏阻止启动；手机 unavailable 未能追加安装。定向模拟器回归 145/145 通过（318 参数运行，0 跳过），原工程配置已恢复。未实测系统自动授予后台时间、真实蜂窝切换或手指拖动。全局 check-fork-contracts.sh 仍因独立 swiftc 输入缺失而失败，本轮不可记录为全局通过。详见 [验证记录](upload-queue-and-progress-20261206.md)。
+
+## Optional global content upload proof, 2026-12-08
+
+The personal client can negotiate the authenticated `/api/fork/content` protocol before multipart upload. It streams the complete file to calculate SHA-256 and a fresh nonce-keyed HMAC, keeps account/network/cancellation checks, and falls back to the existing upload when the server lacks the capability or requests upload. The cache stores server capability only. Official mobile clients and SDKs are unchanged.
+
+The candidate server passed real HTTP proof checks for JPEG, PNG, HEIC, MP4 and NEF, including hash-only rejection, replay fallback, independent ownership and exact original downloads. Swift 6.2 syntax parsing passed on Linux. This is not a Swift type-check, Xcode build or device test; those remain unverified for this client change. Existing global contract checks were not bypassed or reported as passing. No client or production deployment occurred.

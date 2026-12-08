@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// TestNativeRestoreMigrationsOwnedDatabase 在harness提供的全新专用数据库执行130份实际迁移并验证重入账本。
+// TestNativeRestoreMigrationsOwnedDatabase 在harness提供的全新专用数据库执行133份实际迁移并验证重入账本。
 // 不提供专用配置时跳过；不使用主测试库、媒体或任何生产数据库。
 func TestNativeRestoreMigrationsOwnedDatabase(t *testing.T) {
 	database := os.Getenv("UNIMICH_RESTORE_MIGRATIONS_DATABASE")
@@ -53,7 +53,7 @@ func TestNativeRestoreMigrationsOwnedDatabase(t *testing.T) {
 	}
 	var count int
 	var before, after string
-	if err = conn.QueryRow(ctx, `SELECT count(*),md5(json_agg(t ORDER BY name)::text)FROM kysely_migrations t`).Scan(&count, &before); err != nil || count != 130 {
+	if err = conn.QueryRow(ctx, `SELECT count(*),md5(json_agg(t ORDER BY name)::text)FROM kysely_migrations t`).Scan(&count, &before); err != nil || count != 133 {
 		t.Fatal("Original migration ledger incomplete")
 	}
 	if err = runNativeMigrations(ctx, conn); err != nil {
@@ -62,7 +62,7 @@ func TestNativeRestoreMigrationsOwnedDatabase(t *testing.T) {
 	if err = conn.QueryRow(ctx, `SELECT md5(json_agg(t ORDER BY name)::text)FROM kysely_migrations t`).Scan(&after); err != nil || before != after {
 		t.Fatal("Repeated migration rewrote executed ledger")
 	}
-	t.Log("All 130 original migrations applied; repeated migration preserves ledger")
+	t.Log("All 133 migrations applied; repeated migration preserves ledger")
 	// 恢复锁既兼容原目标库621，也在目标连接关闭期间由目录库锁阻止第二个恢复。
 	restorer := NewPostgresRestore(config, nil, "")
 	operation, acquired, err := restorer.AcquireRestore(ctx)

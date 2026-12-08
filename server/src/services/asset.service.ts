@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { StorageCore } from 'src/cores/storage.core.js';
+import { join as joinContentPath } from 'node:path';
 import { isUndefined, omitBy } from 'lodash-es';
 import { DateTime, Duration } from 'luxon';
 import type { AssetFile } from 'src/database.js';
@@ -384,6 +386,8 @@ export class AssetService extends BaseService {
     }
 
     await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: files.filter(Boolean) } });
+	// 资产删除的级联已经解除所有版本引用；回收失败保留可恢复状态，不取消原删除任务的后续工作。
+    try { await this.assetRepository.collectGlobalContent(joinContentPath(StorageCore.getMediaLocation(), 'fork-content')); } catch { this.logger.warn('Content collection requires retry'); }
 
     return JobStatus.Success;
   }

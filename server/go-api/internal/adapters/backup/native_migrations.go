@@ -40,7 +40,7 @@ type nativeSchemaManifest struct {
 // 全部pending迁移同事务；未知未来名字先拒绝，不靠补账本伪造schema成功。
 func runNativeMigrations(ctx context.Context, conn *pgx.Conn) error {
 	var manifest nativeSchemaManifest
-	if json.Unmarshal(nativeMigrationManifest, &manifest) != nil || len(manifest.Migrations) != 130 {
+	if json.Unmarshal(nativeMigrationManifest, &manifest) != nil || len(manifest.Migrations) != 133 {
 		return errors.New("Restore migration resources invalid")
 	}
 	var expected struct {

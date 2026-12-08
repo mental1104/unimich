@@ -192,7 +192,8 @@ func (p *heifParser) ftyp(box heifBox) {
 	}
 }
 
-// handler 只接受box中的静态pict处理器及已知保留字段。
+// handler 只接受box中的静态pict处理器及已知保留字段；名称后的额外字节必须全零。
+// 整个 hdlr 仍进入结构摘要，允许零填充不意味着忽略处理器或解码属性变化。
 func (p *heifParser) handler(box heifBox) {
 	r, _, _ := p.full(box, nil, nil)
 	heifEnsure(r.uint(4) == 0 && string(r.take(4)) == "pict")
@@ -201,6 +202,10 @@ func (p *heifParser) handler(box heifBox) {
 	}
 	if r.pos < r.end {
 		r.text()
+		// 真实 HEIC 可在终止符之后再保留零填充；非零尾部仍拒绝，不能跳过未知字段。
+		for _, value := range r.take(r.end - r.pos) {
+			heifEnsure(value == 0)
+		}
 		r.finish()
 	}
 }

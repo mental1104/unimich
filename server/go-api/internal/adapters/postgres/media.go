@@ -78,6 +78,9 @@ func (s *MediaStore) CreateMedia(ctx context.Context, userID string, input domai
 			return "", e
 		}
 	}
+	if e = commitMediaContent(ctx, q, id, input); e != nil {
+		return "", e
+	}
 	if e = tx.Commit(ctx); e != nil {
 		return "", e
 	}

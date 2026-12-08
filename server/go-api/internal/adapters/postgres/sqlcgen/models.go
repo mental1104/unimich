@@ -804,6 +804,53 @@ type ForkAssetTaskStatus struct {
 	UpdatedAt    time.Time
 }
 
+type ForkAssetVersion struct {
+	ID         string
+	AssetId    string
+	ContentId  string
+	Revision   int64
+	Current    bool
+	FileSHA1   []byte
+	FileSHA256 []byte
+	FileSize   int64
+	Recovery   []byte
+	CreatedAt  time.Time
+}
+
+type ForkContentCatalog struct {
+	FingerprintVersion int32
+	Ready              bool
+	Generation         int64
+	VerifiedAt         *time.Time
+}
+
+type ForkContentIndex struct {
+	AssetId            string
+	FingerprintVersion int32
+	Status             string
+	Signature          *string
+	Kind               *string
+	Format             *string
+	Fingerprint        *string
+	FileSHA1           []byte
+	FileSHA256         []byte
+	ErrorCode          *string
+	CheckedAt          *time.Time
+}
+
+type ForkContentObject struct {
+	ID                 string
+	FingerprintVersion int32
+	Kind               string
+	Format             string
+	Fingerprint        string
+	Path               string
+	FileSHA256         []byte
+	ByteSize           int64
+	State              string
+	CreatedAt          time.Time
+}
+
 type ForkGeodataName struct {
 	GeonameId     int32
 	Kind          string
