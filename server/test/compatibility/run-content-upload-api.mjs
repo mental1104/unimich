@@ -275,6 +275,7 @@ try {
   if (mode === 'global') {
     // 同一 HTTP 候选必须同时保留账号同步租约与内容协议；争用者不能续租或释放原持有者。
     const holder = randomUUID(), contender = randomUUID();
+    /** lease 使用 actor 的 token 执行 action，断言 held；label 只写脱敏证据，失败立即终止本轮。 */
     const lease = async (label, actor, token, action, held) => {
       const result = await request(label, 'POST', '/api/fork/backup-sync/lease', 200, actor.token, { token, action });
       assert.deepEqual(result, { held, ttlSeconds: 180 });
