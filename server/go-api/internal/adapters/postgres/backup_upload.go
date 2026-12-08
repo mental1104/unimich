@@ -34,9 +34,10 @@ func (s *MediaStore) BackupUploadTarget(ctx context.Context, userID string) (*do
 	return &domain.BackupUploadTarget{LibraryID: *library, Root: s.backup.Root, HistoricalRoot: s.backup.HistoricalRoot, TimeZone: zone, MinMonth: s.backup.MinMonth, SnapshotRoot: s.backup.SnapshotRoot, ImportPaths: row.ImportPaths, ExclusionPatterns: row.ExclusionPatterns}, nil
 }
 
-// WithBackupUploadLock 在ctx下持有原会话851锁执行action；取消后仍限时释放，连接不返回带锁池。
+// WithBackupUploadLock 在独立锁池持有原会话851锁执行action；业务SQL继续使用业务池。
+// ctx取消后仍限时释放，连接不返回带锁池；等锁请求只占锁池队列，不占业务连接。
 func (s *MediaStore) WithBackupUploadLock(ctx context.Context, action func() error) error {
-	conn, err := s.pool.Acquire(ctx)
+	conn, err := s.backupLocks.Acquire(ctx)
 	if err != nil {
 		return err
 	}
