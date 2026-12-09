@@ -6,6 +6,13 @@
 - 已运行 Go vet/test/构建、独占 PostgreSQL 目录事务及 Valkey 队列回归；Web TypeScript/Svelte 检查、SDK/Web 构建通过。管理员鉴权、完整异步回填/故障重试/自动启用链路及浏览器验收正在隔离环境进行，本记录不宣称已部署或生产回填完成。客户端不在本次范围。
 - 回退需停止专门消费者并保留索引、内容版本和队列证据；已经产生内容引用后必须保留兼容读实现。最终生产开关、任务启动、验收结果及实际镜像另行记录，不把候选构建当作上线。
 
+2026-12-09 运行诊断修复部署核验
+- 按本会话授权部署API 911c708b3及worker 347327b3f；官方基线仍v3.4.2，无上游同步。API镜像sha256:7fbfef59d4c767acee969f3474ce7279133b649888bc79e0e4557a7284e944f8，worker镜像sha256:bb1debe800ff1412aadf22e83f6dc72f41180adaa07fa7e27fec99e274095e94。worker沿用原TypeScript业务程序，未切换未完成的Go worker。
+- 通过Homelab统一入口仅替换两个image；完整Compose除image外一致，两容器各42项挂载、环境、端口及网络成员保持一致，内容门禁仍按原配置。数据库、Redis、机器学习容器ID未变；未主动调用资产写入接口、启动重处理或执行迁移DDL。原启动逻辑仅导入公开中文地名辅助表，未回写照片EXIF或用户地点。
+- 两容器健康且重启计数0；四个公开接口的状态码及完整JSON与部署前一致，外部HTTPS ping返回pong。真实数据库只读schema比较warnings为空，底库版本一致，中文辅助表44437行；worker启动日志确认No schema drift detected及Imported 44437 offline Chinese geodata names。
+- 首次发布因部署脚本将No schema drift detected误判为告警而自动恢复原镜像；修正脚本后重部署通过。首次旧worker退出时后台线程已结束但残留一条空闲PG连接，经确认队列无执行任务、数据库无该任务活动后正常关闭该连接，未SIGKILL；随后正常退出/重建通过。该关闭现象未完成根因修复，不作为本轮已解决项。
+- 私有恢复配置及部署收据位于Backup/immich/deployments/runtime-fixes-release-1796798561413，不入Git。回退API/worker原镜像3f560bf1f69f及5f73a0bffcef并恢复两份原Compose覆盖文件；公开中文辅助表无需删除。133份历史迁移再次校验通过；Go vet/test、9项schema边界测试、相关TypeScript类型检查及中文目录生成测试通过。完整客户端验收和长期负载观察未执行，不新增性能结论。
+
 2026-12-09 schema只读比较边界与共享构建适配
 - 预部署只读核验发现：原SQL迁移没有登记migration_overrides，单纯registerFunction仍因服务器格式化及缺少override记录误报。新增严格比较投影：只接受原无参trigger/PLPGSQL签名，完整正文除首尾空白外必须相等；匹配后仅在内存补比较元信息，不写migration_overrides，不更新数据库函数。正文/字面量/返回类型/安全属性/命名空间变化、函数缺失和已有冲突override仍保留漂移。
 - 九项比较边界测试及新增声明/比较模块TypeScript类型检查通过。不可变worker修复上下文现覆盖四个小模块，不更换业务处理程序。历史迁移保持原名及原内容。
