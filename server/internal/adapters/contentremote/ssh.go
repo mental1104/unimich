@@ -18,16 +18,37 @@ import (
 // Config 固定受信计算机、专用密钥与主机指纹文件；Executable是已部署的绝对程序路径。
 type Config struct {
 	Address, User, KeyFile, KnownHosts, Executable string
+	// Platform为空时沿用darwin；windows使用原生cmd直接传递二进制标准流。
+	Platform string
 }
 
 // Validate 检查c的固定端点与凭据可用性；不发起连接，不打印私钥或具体端点。
 func (c Config) Validate() error {
 	_, _, err := net.SplitHostPort(c.Address)
-	if err != nil || c.User == "" || !regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(c.Executable) {
+	if err != nil || c.User == "" {
 		return errors.New("Invalid remote inventory configuration")
+	}
+	if _, err = c.command(); err != nil {
+		return err
 	}
 	_, _, err = c.authentication()
 	return err
+}
+
+// command 按c.Platform生成固定平台启动命令；路径仅接受安全字符，不允许任意shell片段。
+// Windows直接经cmd继承二进制流，避免PowerShell文本管道改写回执。
+func (c Config) command() (string, error) {
+	switch c.Platform {
+	case "", "darwin":
+		if regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`).MatchString(c.Executable) {
+			return "exec /usr/bin/caffeinate -i " + c.Executable + " --stdio", nil
+		}
+	case "windows":
+		if regexp.MustCompile(`^[A-Za-z]:/[A-Za-z0-9_./-]+\.exe$`).MatchString(c.Executable) {
+			return "cmd.exe /d /c " + c.Executable + " --stdio", nil
+		}
+	}
+	return "", errors.New("Invalid remote inventory platform or executable")
 }
 
 // authentication 只读取c指定的专用凭据，返回签名器与严格主机校验；失败不暴露凭据内容。
@@ -60,7 +81,7 @@ type Computer struct {
 	stop    func() bool
 }
 
-// NewComputer 借用ctx与已验证cfg创建惰性连接；无需计算的已完成批次不连接Mac。
+// NewComputer 借用ctx与已验证cfg创建惰性连接；无需计算的已完成批次不连接计算主机。
 func NewComputer(ctx context.Context, cfg Config) *Computer {
 	return &Computer{ctx: ctx, config: cfg}
 }
@@ -109,8 +130,12 @@ func (c *Computer) connect() error {
 		return err
 	}
 	c.session.Stderr = io.Discard
-	// 程序路径只允许固定安全字符；caffeinate随会话退出，不改系统休眠设置。
-	if err = c.session.Start("exec /usr/bin/caffeinate -i " + c.config.Executable + " --stdio"); err != nil {
+	// 程序路径只允许固定安全字符；平台启动器不改变系统级休眠配置。
+	command, err := c.config.command()
+	if err != nil {
+		return err
+	}
+	if err = c.session.Start(command); err != nil {
 		return errors.New("Remote inventory program unavailable")
 	}
 	return nil

@@ -114,7 +114,7 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 		readConcurrency := 1
 		remoteEnabled := os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS") != ""
 		if remoteEnabled {
-			remote = contentremote.Config{Address: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS"), User: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_USER"), KeyFile: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KEY"), KnownHosts: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS"), Executable: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE")}
+			remote = contentremote.Config{Address: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS"), User: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_USER"), KeyFile: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KEY"), KnownHosts: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS"), Executable: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE"), Platform: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_PLATFORM")}
 			if err = remote.Validate(); err != nil {
 				return err
 			}
@@ -126,7 +126,11 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(os.Stderr, "Content inventory remote computation enabled; local computation disabled; concurrency=%d read_concurrency=%d\n", concurrency, readConcurrency)
+			platform := remote.Platform
+			if platform == "" {
+				platform = "darwin"
+			}
+			fmt.Fprintf(os.Stderr, "Content inventory remote computation enabled; local computation disabled; platform=%s concurrency=%d read_concurrency=%d\n", platform, concurrency, readConcurrency)
 		}
 		reads := make(chan struct{}, readConcurrency)
 		err = q.RunWithConcurrency(ctx, concurrency, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {

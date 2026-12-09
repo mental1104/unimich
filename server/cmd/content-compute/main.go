@@ -1,4 +1,4 @@
-// content-compute 是Mac上的只读字节流计算程序；只接受标准输入，不连接数据库或存储路径。
+// content-compute 是受信Mac/Windows上的只读字节流计算程序；不连接数据库或存储路径。
 package main
 
 import (
@@ -21,9 +21,15 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
-	// 每个批次独占一个进程；限制并行度和软内存，不更改Mac系统级资源或休眠配置。
+	// 每个批次独占一个进程；限制并行度和软内存，不更改系统级资源或休眠配置。
 	runtime.GOMAXPROCS(2)
 	debug.SetMemoryLimit(512 * 1024 * 1024)
+	releaseSleep, err := preventComputeSleep()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Cannot hold remote compute awake")
+		os.Exit(1)
+	}
+	defer releaseSleep()
 	if err := contentremote.Serve(ctx, os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "Remote content computation stopped")
 		os.Exit(1)

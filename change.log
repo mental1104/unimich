@@ -1,3 +1,8 @@
+2026-12-09 千兆Windows优先接管远端指纹计算
+- 来源codex/feature-windows-content-compute，基于dev b6f8acfcb，官方基线v3.4.2，无上游同步。新增受限windows平台启动命令和原生Go计算程序，使用同一v1算法，二进制流直接经cmd传递，不经过PowerShell文本转换。临时防休眠只作用于计算线程/进程，不改电源计划；无CUDA依赖，不把4070Ti显卡存在写成已启用GPU加速。
+- Windows现场核验有线1Gbps、无线断开、20逻辑线程；原SSH公钥与主机指纹认证有效。真实Windows的20份匿名原片/恢复版本与NAS结果一致，断连、主机校验拒绝和取消检查通过；原Mac程序同样20份回归通过。平台命令8项安全边界、相关vet/测试、Linux静态消费者与Windows/amd64构建通过。256MiB合成流在当前负载下传输及校验3.427秒、74.7MiB/s，不含磁盘读取，不能外推为全库吞吐或GPU收益。
+- 生产接管、容器内校验与回退另记；维持8批计算、2路NAS读取、单核Go转发、低CPU/IO优先级和原内存/只读边界。无HTTP/数据库迁移/客户端契约变化，不新建全库任务、不清队列或改原片；旧Mac配置保留供回退，传输故障沿用有界重试，不回落NAS本地计算。
+
 2026-12-09 Mac八批计算与NAS双路读取
 - 来源codex/perf-mac-inventory-eight，基于dev 5fa38ee82，官方基线v3.4.2，无上游同步。按用户更激进要求将生产目标从4批/单路读取调为Mac8批/NAS双路读取；新增IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY，默认1、边界1至4，仅远端模式生效。NAS Go并行度1、低CPU/IO优先级、内存与原片/密钥只读边界不变。指纹算法、Mac程序、HTTP/数据库契约均不变。
 - 计算/读取配置11项默认值和非法边界检查通过，消费者/storage/jobqueue vet及静态构建通过；独占network=none Valkey的2/4/8三档双消费者全局限额、额外批次等待、暂停、三次重试及父依赖阻塞检查通过。没有新建全库计划、清队列或更改原片。

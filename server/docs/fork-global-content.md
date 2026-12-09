@@ -42,9 +42,9 @@ flowchart LR
 
 全库覆盖核验检查实际文件签名；缺失、离线、解析失败、摘要变化和并发资产变化都不能算成功。已绑定不可变版本的资产以版本引用为依据。核验不改原片。样本通过不能说明生产全库已经覆盖，也不能据此打开全局门禁。
 
-## Mac 远端计算
+## 远端指纹计算
 
-独立消费者可保留在 NAS，将原片字节经严格校验主机密钥的 SSH 会话发送给 Mac 上的 Go 程序。Mac 运行 `cmd/content-compute --stdio`，复用同一 v1 算法；旧恢复版本先在 Mac 内存中还原，再生成完整逻辑文件摘要。程序不接受文件路径，不访问数据库，也不保存原片。每批复用一条连接，批次结束或取消时关闭；`caffeinate -i` 只在会话期间阻止空闲休眠。
+独立消费者可保留在 NAS，将原片字节经严格校验主机密钥的 SSH 会话发送给受信 Mac 或 Windows 上的原生 Go 程序。计算端运行 `cmd/content-compute --stdio`，复用同一 v1 算法；旧恢复版本先在计算端内存中还原，再生成完整逻辑文件摘要。程序不接受文件路径，不访问数据库，也不保存原片。每批复用一条连接，批次结束或取消时关闭；Mac 的 `caffeinate -i` 和 Windows 的线程级执行状态请求仅在计算期间防止空闲休眠，不改系统电源计划。Windows 通过原生 cmd 传递二进制标准流，避免 PowerShell 文本管道转换。
 
 配置以下环境变量即启用远端模式；缺失凭据或远端故障会失败并沿用三次批次重试，不回落 NAS 本地计算。
 
@@ -53,14 +53,17 @@ flowchart LR
 | `IMMICH_FORK_CONTENT_COMPUTE_ADDRESS` | 已授权 SSH 主机与端口 |
 | `IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY` | 远端批次并发，默认 2，允许 1–8；生产设为 8 |
 | `IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY` | 单个 NAS 消费者原片读取并发，默认 1，允许 1–4；生产设为 2 |
-| `IMMICH_FORK_CONTENT_COMPUTE_USER` | Mac SSH 用户 |
+| `IMMICH_FORK_CONTENT_COMPUTE_PLATFORM` | 默认 darwin；Windows 设为 windows |
+| `IMMICH_FORK_CONTENT_COMPUTE_USER` | 受信计算机的 SSH 用户 |
 | `IMMICH_FORK_CONTENT_COMPUTE_KEY` | 容器内专用私钥的只读路径 |
 | `IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS` | 已核验主机密钥文件的只读路径；不自动接受新密钥 |
-| `IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE` | Mac 原生计算程序的绝对路径，仅允许固定安全字符 |
+| `IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE` | 计算端原生程序的绝对路径（Windows 使用无空格的 C:/...exe 路径），仅允许固定安全字符 |
 
-远端计算并发按配置运行；生产同时允许八批，单个 NAS 消费者内最多两份原片流读取。Mac 进程不固定绑定核心，由 macOS 调度；读取速度不足时不保证多个核心持续满载。NAS 固定文件句柄，计算前后检查本地文件签名，核对既有完整 SHA-1 与回传证据的版本、大小和摘要长度；数据库仍仅在资产版本未变时提交。Mac 的 inode 不参与 NAS 索引签名。传输截断、断连、取消和主机校验失败均不得提交成功索引。
+远端计算并发按配置运行；生产同时允许八批，单个 NAS 消费者内最多两份原片流读取。计算进程不固定绑定核心，由所在操作系统调度；读取速度不足时不保证多个核心持续满载。NAS 固定文件句柄，计算前后检查本地文件签名，核对既有完整 SHA-1 与回传证据的版本、大小和摘要长度；数据库仍仅在资产版本未变时提交。远端的 inode 不参与 NAS 索引签名。传输截断、断连、取消和主机校验失败均不得提交成功索引。
 
-生产模式将 NAS 转发进程的 Go 并行度限制为 1，保留低 CPU/I/O 优先级和原内存上限。当前 NAS 内核不支持容器 CFS 硬限额，不能宣称限制到半个 CPU 核。Mac 每个计算进程并行度 2、软内存上限 512 MiB。NAS 仍需读取完整原片，磁盘发热不会因计算迁移消失；降温幅度和全库吞吐需要同条件实测。
+生产模式将 NAS 转发进程的 Go 并行度限制为 1，保留低 CPU/I/O 优先级和原内存上限。当前 NAS 内核不支持容器 CFS 硬限额，不能宣称限制到半个 CPU 核。每个远端计算进程并行度 2、软内存上限 512 MiB。NAS 仍需读取完整原片，磁盘发热不会因计算迁移消失；降温幅度和全库吞吐需要同条件实测。
+
+生产优先使用已核验的千兆有线 Windows，Mac 保留为手动回退目标；不同时分配同一运行给两个端点，也不自动回落到 NAS 本地计算。现有实现使用 CPU，不调用 CUDA 或 GPU。
 
 回退时先结束远端批次，再恢复旧消费者镜像及部署配置；已有索引、原运行和失败记录继续保留。不得通过清队列或强制封存回退。
 

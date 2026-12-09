@@ -110,13 +110,13 @@ func TestComputeFrames(t *testing.T) {
 	}
 }
 
-// TestOwnedMacSSH 在显式受信测试配置下走真实Mac连接，核对原片及旧恢复版本和取消；默认跳过。
-func TestOwnedMacSSH(t *testing.T) {
-	address := os.Getenv("UNIMICH_CONTENT_MAC_TEST_ADDRESS")
+// TestOwnedComputeSSH 在显式受信测试配置下走真实Mac/Windows连接，核对原片及旧恢复版本和取消；默认跳过。
+func TestOwnedComputeSSH(t *testing.T) {
+	address := os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_ADDRESS")
 	if address == "" {
-		t.Skip("Owned Mac SSH configuration required")
+		t.Skip("Owned remote SSH configuration required")
 	}
-	cfg := Config{Address: address, User: os.Getenv("UNIMICH_CONTENT_MAC_TEST_USER"), KeyFile: os.Getenv("UNIMICH_CONTENT_MAC_TEST_KEY"), KnownHosts: os.Getenv("UNIMICH_CONTENT_MAC_TEST_HOSTS"), Executable: os.Getenv("UNIMICH_CONTENT_MAC_TEST_EXECUTABLE")}
+	cfg := Config{Address: address, User: os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_USER"), KeyFile: os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_KEY"), KnownHosts: os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_HOSTS"), Executable: os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_EXECUTABLE"), Platform: os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_PLATFORM")}
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestOwnedMacSSH(t *testing.T) {
 			got, failure, err := c.InspectContent(ctx, bytes.NewReader(data), int64(len(data)), nil)
 			want.Recovery = nil
 			if err != nil || failure != "" || !reflect.DeepEqual(got, want) {
-				t.Fatalf("Mac fingerprint differs: %v %s", err, failure)
+				t.Fatalf("Remote fingerprint differs: %v %s", err, failure)
 			}
 			count++
 		}
@@ -146,7 +146,7 @@ func TestOwnedMacSSH(t *testing.T) {
 			got, failure, err := c.InspectContent(ctx, bytes.NewReader(pair[0]), int64(len(pair[0])), want.Recovery)
 			want.Recovery = nil
 			if err != nil || failure != "" || !reflect.DeepEqual(got, want) {
-				t.Fatalf("Mac recovery differs: %v %s", err, failure)
+				t.Fatalf("Remote recovery differs: %v %s", err, failure)
 			}
 			count++
 		}
@@ -177,7 +177,7 @@ func TestOwnedMacSSH(t *testing.T) {
 	if _, _, err := c.InspectContent(ctx, bytes.NewReader([]byte("canceled")), 8, nil); err == nil {
 		t.Fatal("Canceled remote accepted")
 	}
-	t.Logf("Mac verified %d original/recovery computations, disconnect, host rejection and cancellation", count)
+	t.Logf("Remote verified %d original/recovery computations, disconnect, host rejection and cancellation", count)
 }
 
 // TestComputeFailedInput 验证原片流读失败不会生成成功回执，及回执长度上限保护。
