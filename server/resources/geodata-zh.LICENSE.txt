@@ -8,3 +8,6 @@ Modifications: filtered to Chinese language variants and Immich's country,
 first-level administrative division and cities500 identifiers; historical and
 expired names excluded; preferred names and ambiguity scopes derived locally.
 GeoNames does not guarantee accuracy or completeness.
+
+Rebuilt: 2026-12-09, using the same alternate-name source snapshot above
+and the worker's GeoNames base snapshot dated 2026-10-29T14:18:17+00:00.
