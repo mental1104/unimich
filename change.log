@@ -1,7 +1,8 @@
 2026-12-09 Mac回填计算提升至四并发
 - 来源codex/perf-mac-inventory-parallelism，基于dev a684a6b1f，官方基线v3.4.2，无上游同步。新增仅远端模式使用的IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY，默认2、边界1至8，生产目标4；队列本地与Redis全局使用同一值。本地模式仍2，NAS读取并发1、Go并行度1、低CPU/IO优先级及内存边界保留。不绑核，交给macOS调度；Mac现有计算程序和指纹v1协议不变。
 - jobqueue/消费者vet、ContentIndex定向测试和静态构建通过；network=none独占Valkey验证2/4两档、双消费者共享全局上限、额外批次等待、暂停、三次失败、父依赖阻塞及指定重试通过；无效并发在访问Redis前拒绝。无HTTP/数据库/客户端契约变化，不改原片、不新建全库计划或清理原任务。
-- 实际部署结果另记；吞吐受单路NAS读取和文件格式限制，不能把并发翻倍当速度翻倍或保证四核满载。回退恢复前一远端消费者镜像和配置，并发回到2，保留既有任务与索引。
+- 已部署unimich-content-index:mac-parallel4-20261209-10b394606，sha256:4ea87701fdc88cf2f416f12be4378f4852aac0d39d79e4ad6c51c029cd40237d。Redis全局并发4、active=4，启动日志确认远端并发4；Mac实际观察到四个计算进程，消费者healthy/重启0。18:15通过索引31469、失败235，较部署前31438继续推进。未重启API/普通worker，公开HTTPS ping正常；对照备份确认除镜像和远端并发变量外，媒体/SSH挂载、权限、内存及其他环境均不变。私有回退配置与容器前后快照位于Backup/immich/deployments/content-mac-parallel4-20261209。
+- 吞吐受单路NAS读取和文件格式限制，不能把并发翻倍当速度翻倍或保证四核满载。回退恢复前一远端消费者镜像和配置，并发回到2，保留既有任务与索引。
 
 2026-12-09 Mac远端内容指纹计算
 - 来源codex/feature-mac-content-inventory，基于dev f0e446b84，官方基线v3.4.2，无上游同步。NAS消费者经受信SSH把原片流交给Mac原生Go程序，复用v1算法及旧恢复配方，不传资产路径或数据库凭据；NAS保留前后文件签名、已有SHA-1及资产版本提交核验。两个计算批次复用各自连接，单进程读取并发1；断连/截断/取消使用原三次批次重试，不回落本地计算、不跳过失败开门。
