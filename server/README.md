@@ -14,7 +14,7 @@
 
 从仓库根目录执行 `./unimich api build`、`./unimich worker build` 或 `./unimich api check`，可用 `GO` 指定工具链；二进制输出到 `build/`。worker 默认接管完整角色，原来停用的三个队列继续停用；`UNIMICH_WORKER_QUEUES=nikonPairing` 仅用于 RAW 隔离验证。
 
-镜像使用仓库外的公开工具上下文：`./unimich api image unimich-api:TAG /absolute/api-context` 和 `./unimich worker image unimich-worker:TAG /absolute/worker-context`。worker 上下文通过 `server/tools/prepare-go-worker.mjs` 准备，输入为冻结来源镜像、已验证工具上下文、原生像素工具及全新外部输出目录。媒体工具、PG 工具和库排在前面，公开地理/时区/插件资源其次，业务二进制最后。构建与部署分开执行。
+镜像使用仓库外的公开工具上下文：`./unimich api image unimich-api:TAG /absolute/api-context` 和 `./unimich worker image unimich-worker:TAG /absolute/worker-context`。worker 上下文通过 `server/tools/prepare-go-worker.mjs` 准备，输入为冻结来源镜像、已验证工具上下文、原生像素工具、ICU 排序工具及全新外部输出目录。媒体工具、PG 工具和库排在前面，公开地理/时区/插件资源其次，业务二进制最后。构建与部署分开执行。
 
 本次运行入口用于接管已经初始化的安装：保持 API、队列、数据库身份与媒体路径，不自动升级扩展、执行历史迁移或重建向量索引。媒体位置不一致直接拒绝启动。历史迁移/恢复仍由独立维护工具保留兼容语义，见 `db/history/README.md`；不把它视为运行中的 TypeScript 后端。
 

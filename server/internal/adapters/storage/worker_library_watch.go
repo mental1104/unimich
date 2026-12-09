@@ -168,6 +168,9 @@ func (s WorkerLibraryWatchFiles) workerLibraryWatch(parent context.Context, root
 	var enroll func(string, map[string]bool) error
 	// enroll 在枚举子项前注册目录inode；目录试点拒绝链接，普通模式按祖先realpath阻止链接环。
 	enroll = func(path string, ancestors map[string]bool) error {
+		if e := ctx.Err(); e != nil {
+			return e
+		}
 		stat, e := os.Lstat(path)
 		if e != nil {
 			return e
@@ -209,6 +212,14 @@ func (s WorkerLibraryWatchFiles) workerLibraryWatch(parent context.Context, root
 			return e
 		}
 		for _, entry := range entries {
+			if e := ctx.Err(); e != nil {
+				return e
+			}
+			// 目录试点只注册目录inode；普通文件仍由父目录事件识别，不在启动时逐张匹配/Stat照片。
+			// IsDir使用ReadDir提供的类型（未知类型由Go解析），不漏目录，也不跟随被原策略排除的链接。
+			if directory && !entry.IsDir() {
+				continue
+			}
 			candidate := filepath.Join(path, entry.Name())
 			allowed, e := s.workerLibraryWatchAllowed(ctx, path, candidate, patterns, directory)
 			if e != nil {

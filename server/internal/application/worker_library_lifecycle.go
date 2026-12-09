@@ -83,6 +83,9 @@ func (s *WorkerLibraryLifecycle) Initialize(ctx context.Context, snapshot map[st
 	if s.initialized {
 		return nil
 	}
+	// 初始化ctx必须覆盖整个角色；把监听/枚举绑定到它，退出时无需等持锁初始化完成才取消。
+	s.cancel()
+	s.root, s.cancel = context.WithCancel(ctx)
 	policy, err := workerLibraryLifecycleSnapshot(snapshot)
 	if err != nil {
 		return err

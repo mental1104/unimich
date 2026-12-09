@@ -1,4 +1,4 @@
-/** 从已准备的仓库外工具上下文构建worker镜像，稳定工具层在前，Web和静态Go程序在后。
+/** 从已准备的仓库外工具上下文构建worker镜像，稳定工具层在前，公开资源及静态Go程序在后。
  * 参数为unimich-worker标签及绝对上下文目录；只构建本地镜像，不运行容器、部署或读取业务卷。
  */
 import assert from 'node:assert/strict';
