@@ -15,14 +15,14 @@ import (
 // TestContentIndexConcurrencyBounds 验证无效并发在连接Redis前拒绝；t核对边界，不产生队列副作用。
 func TestContentIndexConcurrencyBounds(t *testing.T) {
 	queue := &ContentIndexQueue{}
-	for _, concurrency := range []int{-1, 0, 9} {
+	for _, concurrency := range []int{-1, 0, 17} {
 		if err := queue.RunWithConcurrency(context.Background(), concurrency, nil); err == nil {
 			t.Fatal("Invalid inventory concurrency accepted")
 		}
 	}
 }
 
-// TestContentIndexParallelOwnedRedis 用独占Redis验证两个副本合计不超过2、4或8批，额外批次等待。
+// TestContentIndexParallelOwnedRedis 用独占Redis验证两个副本合计不超过2、4、8或16批，额外批次等待。
 // t 接收超时和并发上限断言；所有任务均为合成数据，不访问生产队列或照片。
 func TestContentIndexParallelOwnedRedis(t *testing.T) {
 	addr := os.Getenv("UNIMICH_CONTENT_QUEUE_TEST_ADDR")
@@ -32,7 +32,7 @@ func TestContentIndexParallelOwnedRedis(t *testing.T) {
 	if addr != "127.0.0.1:6379" {
 		t.Fatal("Owned loopback Redis required")
 	}
-	for _, concurrency := range []int{2, 4, 8} {
+	for _, concurrency := range []int{2, 4, 8, 16} {
 		t.Run(fmt.Sprint(concurrency), func(t *testing.T) { checkContentIndexParallel(t, addr, concurrency) })
 	}
 }

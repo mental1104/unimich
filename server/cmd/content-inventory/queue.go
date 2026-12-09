@@ -118,7 +118,7 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 			if err = remote.Validate(); err != nil {
 				return err
 			}
-			concurrency, err = remoteInventoryParallelism(os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY"), 2, 8)
+			concurrency, err = remoteInventoryParallelism(os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY"), 2, 16)
 			if err != nil {
 				return err
 			}

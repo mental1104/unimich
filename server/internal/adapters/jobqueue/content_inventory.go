@@ -225,11 +225,11 @@ func (s *ContentIndexQueue) Run(ctx context.Context, process ContentIndexProcess
 	return s.RunWithConcurrency(ctx, contentInventoryConcurrency, process)
 }
 
-// RunWithConcurrency 在ctx下以1到8批并发运行process，同时设置Redis全局上限。
+// RunWithConcurrency 在ctx下以1到16批并发运行process，同时设置Redis全局上限。
 // process的批次状态必须独立；取消沿用stalled恢复，不清理原任务或吞掉失败。
 func (s *ContentIndexQueue) RunWithConcurrency(ctx context.Context, concurrency int, process ContentIndexProcessor) error {
-	if concurrency < 1 || concurrency > 8 {
-		return errors.New("Inventory concurrency must be between 1 and 8")
+	if concurrency < 1 || concurrency > 16 {
+		return errors.New("Inventory concurrency must be between 1 and 16")
 	}
 	if err := s.q.SetGlobalConcurrency(ctx, int64(concurrency)); err != nil {
 		return err

@@ -10,8 +10,8 @@ func TestRemoteInventoryParallelism(t *testing.T) {
 		fallback, maximum, want int
 		invalid                 bool
 	}{
-		{"", 2, 8, 2, false}, {"8", 2, 8, 8, false}, {"1", 2, 8, 1, false},
-		{"0", 2, 8, 0, true}, {"9", 2, 8, 0, true}, {"invalid", 2, 8, 0, true},
+		{"", 2, 16, 2, false}, {"8", 2, 16, 8, false}, {"16", 2, 16, 16, false}, {"1", 2, 16, 1, false},
+		{"0", 2, 16, 0, true}, {"17", 2, 16, 0, true}, {"invalid", 2, 16, 0, true},
 		{"", 1, 4, 1, false}, {"2", 1, 4, 2, false}, {"4", 1, 4, 4, false},
 		{"5", 1, 4, 0, true}, {"-1", 1, 4, 0, true},
 	} {

@@ -51,15 +51,15 @@ flowchart LR
 | 变量 | 含义 |
 | --- | --- |
 | `IMMICH_FORK_CONTENT_COMPUTE_ADDRESS` | 已授权 SSH 主机与端口 |
-| `IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY` | 远端批次并发，默认 2，允许 1–8；生产设为 8 |
-| `IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY` | 单个 NAS 消费者原片读取并发，默认 1，允许 1–4；生产设为 2 |
+| `IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY` | 远端批次并发，默认 2，允许 1–16；生产设为 16 |
+| `IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY` | 单个 NAS 消费者原片读取并发，默认 1，允许 1–4；生产先设为 4，按吞吐与热负载观察可降档 |
 | `IMMICH_FORK_CONTENT_COMPUTE_PLATFORM` | 默认 darwin；Windows 设为 windows |
 | `IMMICH_FORK_CONTENT_COMPUTE_USER` | 受信计算机的 SSH 用户 |
 | `IMMICH_FORK_CONTENT_COMPUTE_KEY` | 容器内专用私钥的只读路径 |
 | `IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS` | 已核验主机密钥文件的只读路径；不自动接受新密钥 |
 | `IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE` | 计算端原生程序的绝对路径（Windows 使用无空格的 C:/...exe 路径），仅允许固定安全字符 |
 
-远端计算并发按配置运行；生产同时允许八批，单个 NAS 消费者内最多两份原片流读取。计算进程不固定绑定核心，由所在操作系统调度；读取速度不足时不保证多个核心持续满载。NAS 固定文件句柄，计算前后检查本地文件签名，核对既有完整 SHA-1 与回传证据的版本、大小和摘要长度；数据库仍仅在资产版本未变时提交。远端的 inode 不参与 NAS 索引签名。传输截断、断连、取消和主机校验失败均不得提交成功索引。
+远端计算并发按配置运行；生产同时允许十六批，单个 NAS 消费者内最多四份原片流读取；若磁盘争用或热负载抵消收益，可单独降低读取并发。计算进程不固定绑定核心，由所在操作系统调度；读取速度不足时不保证多个核心持续满载。NAS 固定文件句柄，计算前后检查本地文件签名，核对既有完整 SHA-1 与回传证据的版本、大小和摘要长度；数据库仍仅在资产版本未变时提交。远端的 inode 不参与 NAS 索引签名。传输截断、断连、取消和主机校验失败均不得提交成功索引。
 
 生产模式将 NAS 转发进程的 Go 并行度限制为 1，保留低 CPU/I/O 优先级和原内存上限。当前 NAS 内核不支持容器 CFS 硬限额，不能宣称限制到半个 CPU 核。每个远端计算进程并行度 2、软内存上限 512 MiB。NAS 仍需读取完整原片，磁盘发热不会因计算迁移消失；降温幅度和全库吞吐需要同条件实测。
 
