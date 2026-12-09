@@ -81,6 +81,13 @@
     {#if progress.failed || (progress.queue.counts.failed ?? 0)}<p class="text-sm text-amber-700 dark:text-amber-300">
         {$t('content_inventory.blocked')}
       </p>{/if}
+    {#if progress.failures.length}
+      <ul class="space-y-1 text-sm text-amber-700 dark:text-amber-300">
+        {#each progress.failures as failure (failure.assetId)}
+          <li><code>{failure.assetId}</code> · {failure.code}</li>
+        {/each}
+      </ul>
+    {/if}
     <div class="flex flex-wrap gap-3">
       <button
         type="button"

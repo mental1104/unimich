@@ -44,7 +44,23 @@ func (s *ContentCatalog) ContentIndexCounts(ctx context.Context) (domain.Content
 ) SELECT count(*),count(*) FILTER(WHERE ready),count(*) FILTER(WHERE status='failed' AND NOT coalesce(ready,false)),
  count(*) FILTER(WHERE NOT coalesce(ready,false)),count(*) FILTER(WHERE "isOffline"),
  coalesce((SELECT ready FROM fork_content_catalog WHERE "fingerprintVersion"=1),false) FROM coverage`).Scan(&out.Total, &out.Ready, &out.Failed, &out.Pending, &out.Offline, &out.Sealed)
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	out.Failures = []domain.ContentIndexFailure{}
+	rows, err := s.pool.Query(ctx, `SELECT "assetId"::text,coalesce("errorCode",'verification-failed') FROM fork_content_index WHERE "fingerprintVersion"=1 AND status='failed' ORDER BY "checkedAt" DESC LIMIT 20`)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var failure domain.ContentIndexFailure
+		if err = rows.Scan(&failure.AssetID, &failure.Code); err != nil {
+			return out, err
+		}
+		out.Failures = append(out.Failures, failure)
+	}
+	return out, rows.Err()
 }
 
 // ContentIndexSignature 在 ctx 下同时核对源版本、完整摘要和真实文件签名；不可变版本可直接复用。

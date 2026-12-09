@@ -10,12 +10,19 @@ type ContentIndexRange struct {
 
 // ContentIndexCounts 描述实际数据库覆盖，失败和离线不能当作已完成；不携带路径或 EXIF。
 type ContentIndexCounts struct {
-	Total   int64 `json:"total"`
-	Ready   int64 `json:"ready"`
-	Failed  int64 `json:"failed"`
-	Pending int64 `json:"pending"`
-	Offline int64 `json:"offline"`
-	Sealed  bool  `json:"sealed"`
+	Total    int64                 `json:"total"`
+	Ready    int64                 `json:"ready"`
+	Failed   int64                 `json:"failed"`
+	Pending  int64                 `json:"pending"`
+	Offline  int64                 `json:"offline"`
+	Sealed   bool                  `json:"sealed"`
+	Failures []ContentIndexFailure `json:"failures"`
+}
+
+// ContentIndexFailure 仅向管理员定位未通过的资产和通用失败码，不返回来源路径、指纹或 EXIF。
+type ContentIndexFailure struct {
+	AssetID string `json:"assetId"`
+	Code    string `json:"code"`
 }
 
 // ContentIndexJob 是管理员可见的有界作业摘要；Progress 来自持久化检查点，错误仅使用通用码。

@@ -10,6 +10,7 @@ export interface ContentInventoryProgress {
   pending: number;
   offline: number;
   sealed: boolean;
+  failures: { assetId: string; code: string }[];
   gateRequested: boolean;
   gateReady: boolean;
   queue: {
