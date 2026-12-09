@@ -23,6 +23,7 @@ import { DatabaseExtension, DatabaseLock, VectorIndex } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { immich_uuid_v7 } from 'src/schema/functions.js';
+import { alignContentInventoryFunction } from 'src/schema/migrated-functions.js';
 // eslint-disable-next-line import-x/no-duplicates
 import 'src/schema/index.js'; // make sure all schema definitions are imported for schemaFromCode
 
@@ -281,6 +282,9 @@ export class DatabaseRepository {
     });
     const { database } = this.configRepository.getEnv();
     const target = await schemaFromDatabase({ connection: database.config });
+
+    // 原内容迁移没有写框架override；严格核对函数正文后只补内存投影，保留真实漂移检测。
+    alignContentInventoryFunction(source, target);
 
     const drift = schemaDiff(source, target, {
       tables: { ignoreExtra: true },

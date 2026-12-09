@@ -23,6 +23,8 @@ python3 docker/geodata/update-geodata-zh.py --geodata /volume2/workflow/immich-n
 
 针对现有不可变 worker 镜像准备修复上下文可使用 `server/tools/prepare-runtime-fixes-worker.mjs`。它在构建前核对三个底库摘要，保留来源镜像的业务程序，仅覆盖中文目录及本次 schema 声明补丁；生成上下文本身不启动后台或执行数据库操作。
 
+独立共享 BuildKit 不能直接读取 Docker daemon 的本地镜像标签时，可用 `server/tools/export-image-oci.mjs` 导出校验过的本地 OCI 布局，再传入 `--build-arg UNIMICH_WORKER_BASE=workerbase --build-context workerbase=oci-layout:///absolute/layout:worker-base`。这使用 [Buildx 的本地 OCI 命名上下文](https://docs.docker.com/reference/cli/docker/buildx/build/#use-an-oci-layout-directory-as-build-context)，不会将镜像推送到 registry。
+
 Web 从鉴权的 `/api/map/fork/localized-names` 读取辅助索引，国家、省州、城市的原始筛选值及既有 API 保持原有语义。地点下拉框用中文显示、用中文/繁体别名或原名检索，提交原始值；地点编辑对话框另用 `/api/map/fork/search-places` 搜索带语言标签的城市别名，并合并原有搜索结果。地图库文件不会改写照片 EXIF 或用户的手工地点。
 
 ## 验证和回退
