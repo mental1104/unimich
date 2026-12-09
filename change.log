@@ -1,4 +1,6 @@
 2026-12-09 worker退出时有界回收监督器连接（codex/fix-worker-shutdown）
+- 已部署源码7c2a1d3b5，worker镜像unimich-worker:shutdown-20261209-7c2a1d3b5 / sha256:bda571d3612f09f849d659158c8bccd619ae71abf2dfbeff2d5182d50202964c。原六层业务镜像不变，既有中文资源与四个schema模块逐字节及权限一致，仅更新监督器；构建上下文时间戳导致小COPY层摘要变化，不将其误认作业务文件改变。
+- 生产只更新worker镜像字段，完整Compose除该字段外一致，42项挂载/环境/端口/网络保留。确认此worker负责的队列无active作业；独立Go内容索引队列仍由原消费者运行，不等待或打断其任务。旧worker正常停止4.25秒；新worker实际停止3.922秒、code=0，随后启动健康、重启0，日志确认连接关闭及supervisor stopped。API、PG、Redis、ML、独立内容索引容器ID均未变；公开HTTPS ping正常，schema warnings为空，中文表44437行。私有回退配置及收据保存在Backup/immich/deployments/worker-shutdown-1796800117356，回退原bb1debe800ff镜像即可，无数据迁移。已整合origin/dev 47cae8ce7，保留另一会话上线的API与索引功能。
 - 来源dev e15309a0f，官方基线v3.4.2，无上游同步。旧监督器经Kysely调用postgres.end()时没有等待上限；本次让监督器直接持有同一SQL工厂创建的客户端。业务线程退出、共享租约释放后，先end({timeout:5})再销毁Kysely；正常关闭立即完成，只有本进程残留连接超过5秒时回收，不强杀进程或其他数据库会话。增加关闭阶段日志，不改队列、任务、媒体或API。
 - 独立无外部网络的临时PG验证SIGTERM/SIGINT、退出时维护查询尚未完成、故意未归还的空闲池连接。旧版本普通四场景通过，但残留连接场景10秒超时；修复版五场景均code=0退出，普通2.5–2.7秒，残留连接7.5秒，真实连接清零且共享租约可重新独占。故障是显式注入的同类残留连接，不声称已经复现生产中最初遗留该连接的全部时序。
 - 原等待生命周期两项测试、Node语法和diff检查通过。worker业务仍为原TypeScript实现；完整Go worker接管尚缺生产入口的全队列装配，不把已有任务代码或测试通过称作已迁移上线。生产镜像部署核验另记；回退原worker镜像，不涉及数据库迁移、清空队列或媒体回写。
