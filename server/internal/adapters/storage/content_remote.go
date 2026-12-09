@@ -45,7 +45,7 @@ func (s *RemoteInventoryFiles) InspectInventory(ctx context.Context, source doma
 		result.Failure = "missing-file-checksum"
 		return result, nil
 	}
-	// 只序列化原片读取，已读完的小图像可在Mac解析时与下一份传输重叠。
+	// 读取名额限制NAS并行I/O，已读完的小图像可在Mac解析时与下一份传输重叠。
 	select {
 	case s.reads <- struct{}{}:
 	case <-ctx.Done():

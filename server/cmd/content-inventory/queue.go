@@ -111,21 +111,24 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 		catalog := postgres.NewContentCatalog(pool)
 		var remote contentremote.Config
 		concurrency := 2
+		readConcurrency := 1
 		remoteEnabled := os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS") != ""
 		if remoteEnabled {
 			remote = contentremote.Config{Address: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS"), User: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_USER"), KeyFile: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KEY"), KnownHosts: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS"), Executable: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE")}
 			if err = remote.Validate(); err != nil {
 				return err
 			}
-			if value := os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY"); value != "" {
-				concurrency, err = strconv.Atoi(value)
-				if err != nil || concurrency < 1 || concurrency > 8 {
-					return errors.New("Remote inventory concurrency must be between 1 and 8")
-				}
+			concurrency, err = remoteInventoryParallelism(os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY"), 2, 8)
+			if err != nil {
+				return err
 			}
-			fmt.Fprintf(os.Stderr, "Content inventory remote computation enabled; local computation disabled; concurrency=%d\n", concurrency)
+			readConcurrency, err = remoteInventoryParallelism(os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY"), 1, 4)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "Content inventory remote computation enabled; local computation disabled; concurrency=%d read_concurrency=%d\n", concurrency, readConcurrency)
 		}
-		reads := make(chan struct{}, 1)
+		reads := make(chan struct{}, readConcurrency)
 		err = q.RunWithConcurrency(ctx, concurrency, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
 			// 每批惰性复用一个SSH会话；coverage补算也走远端，不恢复NAS本地解析。
 			if remoteEnabled {
@@ -145,6 +148,19 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 		result = struct{ Accepted bool }{true}
 	}
 	return json.NewEncoder(os.Stdout).Encode(result)
+}
+
+// remoteInventoryParallelism 将显式raw解析为1到maximum之间的批次/读取并发，空值沿用fallback。
+// fallback与maximum由调用方固定提供；返回错误时拒绝启动，不静默放大资源使用。
+func remoteInventoryParallelism(raw string, fallback, maximum int) (int, error) {
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 1 || value > maximum {
+		return 0, errors.New("Invalid remote inventory parallelism")
+	}
+	return value, nil
 }
 
 // verifyInventoryCoverage 检查每条未绑定资产的真实文件签名与索引；遇到失败就阻止父节点完成。

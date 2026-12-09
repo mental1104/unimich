@@ -1,3 +1,8 @@
+2026-12-09 Mac八批计算与NAS双路读取
+- 来源codex/perf-mac-inventory-eight，基于dev 5fa38ee82，官方基线v3.4.2，无上游同步。按用户更激进要求将生产目标从4批/单路读取调为Mac8批/NAS双路读取；新增IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY，默认1、边界1至4，仅远端模式生效。NAS Go并行度1、低CPU/IO优先级、内存与原片/密钥只读边界不变。指纹算法、Mac程序、HTTP/数据库契约均不变。
+- 计算/读取配置11项默认值和非法边界检查通过，消费者/storage/jobqueue vet及静态构建通过；独占network=none Valkey的2/4/8三档双消费者全局限额、额外批次等待、暂停、三次重试及父依赖阻塞检查通过。没有新建全库计划、清队列或更改原片。
+- 实际部署与热负载观察另记；不能保证八核满载或吞吐倍增。回退可恢复上一镜像与4批/单路配置，保留任务、索引与失败记录；升温时可先只降低读取并发。
+
 2026-12-09 Mac回填计算提升至四并发
 - 来源codex/perf-mac-inventory-parallelism，基于dev a684a6b1f，官方基线v3.4.2，无上游同步。新增仅远端模式使用的IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY，默认2、边界1至8，生产目标4；队列本地与Redis全局使用同一值。本地模式仍2，NAS读取并发1、Go并行度1、低CPU/IO优先级及内存边界保留。不绑核，交给macOS调度；Mac现有计算程序和指纹v1协议不变。
 - jobqueue/消费者vet、ContentIndex定向测试和静态构建通过；network=none独占Valkey验证2/4两档、双消费者共享全局上限、额外批次等待、暂停、三次失败、父依赖阻塞及指定重试通过；无效并发在访问Redis前拒绝。无HTTP/数据库/客户端契约变化，不改原片、不新建全库计划或清理原任务。
