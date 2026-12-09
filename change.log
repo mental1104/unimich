@@ -1,3 +1,10 @@
+2026-12-09 server目录整理版本部署与推送
+- 按用户授权部署API源码提交8d89a98246a01f8eb9b2ab6fc3f3d5a66a2ec656，已整合当前dev47b176ab5，未回退全局内容存储、共享时间线、独立上传锁池或账号同步租约。特性分支codex/feature-go-worker已推送Fork；随后按既有流程快进汇入dev并推送，不改main或上游历史。
+- 使用Homelab的nas-manage共享nas-shared构建器生成unimich-api:server-layout-20261209-8d89a982，镜像sha256:3f560bf1f69fe30606649ab92e9a592f7692562a4638e37974c0a98326bdff52；来源提交标签在业务层后。保留当前公开工具/Web字节及content-inventory维护程序，不将旧r318 worker镜像或未完成接管的Go worker部署到生产。
+- 仅修改Homelab的unimich-go.override.yml镜像字段，先备份原配置/完整运行设置，再以45秒退出窗口重建immich-server。部署前后Compose除API image外完全一致，42项挂载、端口、环境和网络成员一致；原内容门禁保持false。worker与Redis容器ID未变，数据库未重启或执行迁移；无主动资产写入API调用。
+- 09:57（Asia/Shanghai）新API健康、重启计数0。部署前后GET /api/server/ping、/api/server/version、/api/server/features、/api/public/config共四项状态码及完整JSON一致；外部HTTPS /api/server/ping返回pong，启动日志未见panic/fatal。合并后的Go vet/test及API构建通过，Go worker构建另行核验；依赖专用环境的集成测试按原条件跳过，未将这些检查当完整客户端或业务验收。
+- 回退镜像仍为sha256:10a3090ac511d23641954b16649e2c9b2335dec839c1aa40d86f28cf1624c054。私有配置/日志/回退收据保存在NAS Backup/immich/deployments/server-layout-20261209-1796781455780，未进入Git；仅恢复原API镜像字段并重建API即可回退，本轮无需数据回退。Homelab其他未提交工作保留，不纳入本产品推送。
+
 2026-12-09 部署前整合最新dev与现有生产功能（codex/feature-go-worker）
 - 用户授权推送与部署。部署前确认线上API为global-sync-20261208-1d99c564c、worker为content-storage-20261208-39e06ecd4，而工作分支仍基于697fd0e9c，故先保存目录/worker实现提交013590fe3，再合入origin/dev 47b176ab5，避免回退全局内容存储、账号同步租约和独立上传锁池。官方基线仍v3.4.2，无上游同步。
 - 保留dev对Flutter/Android及旧文档站的退出、iOS变化、共享时间线与三条已上线内容迁移；保留本分支Go模块提升及未接管worker。解决README/单仓说明/change.log冲突；run.go保留新增内容装配并使用新模块导入；Git未推断的全新content适配器及content-inventory命令显式提升到server。更新新增文件的旧路径。
