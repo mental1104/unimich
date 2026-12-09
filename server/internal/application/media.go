@@ -71,7 +71,16 @@ func (s *Media) Upload(ctx context.Context, actor domain.Actor, input domain.Med
 	if err := s.CheckUploadAccess(ctx, actor, input.File.Name); err != nil {
 		return domain.MediaResult{}, false, err
 	}
-	if s.content != nil {
+	useContent := s.content != nil
+	if readiness, ok := s.content.(ports.ContentUploadReadiness); ok {
+		var err error
+		useContent, err = readiness.Ready(ctx)
+		if err != nil {
+			return domain.MediaResult{}, false, err
+		}
+	}
+	// 首次核验前只在管理员明确选择延迟启用时保留原备份目标；就绪后自动走同步内容门禁。
+	if useContent {
 		return s.uploadOrdinary(ctx, actor, input)
 	}
 	if actor.SharedLink == nil {

@@ -16,6 +16,14 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 )
 
+// Enabled 检查可选的首次封存门禁；不查询任何文件存在性，读取失败传播给请求。
+func (s *ContentProofs) Enabled(ctx context.Context) (bool, error) {
+	if ready, ok := s.sources.(ports.ContentUploadReadiness); ok {
+		return ready.Ready(ctx)
+	}
+	return true, nil
+}
+
 // ContentProofMaxBytes 限制可选免传验证的单次读取；更大文件继续使用兼容的原上传 API。
 const ContentProofMaxBytes int64 = 64 * 1024 * 1024
 

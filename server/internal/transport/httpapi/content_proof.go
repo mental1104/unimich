@@ -24,11 +24,19 @@ func (s *Server) contentCapabilities(w http.ResponseWriter, r *http.Request, act
 	if actor.SharedLink != nil {
 		return &domain.Fault{Kind: domain.Unauthenticated, Message: "Login required"}
 	}
+	enabled := s.contentProofs != nil
+	if enabled {
+		var err error
+		enabled, err = s.contentProofs.Enabled(r.Context())
+		if err != nil {
+			return err
+		}
+	}
 	writeJSON(w, 200, struct {
 		Enabled  bool  `json:"enabled"`
 		Protocol int   `json:"protocol"`
 		MaxBytes int64 `json:"maxBytes"`
-	}{s.contentProofs != nil, 1, application.ContentProofMaxBytes})
+	}{enabled, 1, application.ContentProofMaxBytes})
 	return nil
 }
 
@@ -36,6 +44,11 @@ func (s *Server) contentCapabilities(w http.ResponseWriter, r *http.Request, act
 func (s *Server) contentChallenge(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	if s.contentProofs == nil {
 		return &domain.Fault{Kind: domain.Unavailable, Message: "Content verification unavailable"}
+	}
+	if enabled, err := s.contentProofs.Enabled(r.Context()); err != nil {
+		return err
+	} else if !enabled {
+		return &domain.Fault{Kind: domain.Unavailable, Message: "Content verification is awaiting inventory"}
 	}
 	var input struct {
 		SHA256   string `json:"sha256"`

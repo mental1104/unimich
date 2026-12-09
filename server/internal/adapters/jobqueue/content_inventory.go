@@ -2,9 +2,13 @@ package jobqueue
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/redis/go-redis/v9"
 	"time"
 
 	bullmq "github.com/taskforcesh/bullmq-go"
@@ -15,10 +19,7 @@ const contentInventoryQueue = "fork-content-inventory-v1"
 
 // ContentIndexBatch 是固定 UUID 范围；Sample 限定本轮只交验样本，禁止封存全库。
 // 范围、策略和任务 ID 入队后不变；不携带原片路径、用户信息或恢复配方。
-type ContentIndexBatch struct {
-	After, Through string
-	Sample         bool
-}
+type ContentIndexBatch = domain.ContentIndexRange
 
 // ContentIndexProcessor 由用例层执行单个节点；ctx 取消必须停止 I/O。
 // checkpoint 在每个文件提交后持久化进度并响应暂停，返回错误时由 BullMQ 有界重试。
@@ -30,6 +31,7 @@ type ContentIndexQueue struct {
 	q       *bullmq.Queue
 	flows   *bullmq.FlowProducer
 	backend bullmq.BackendFactory
+	control *redis.Client
 }
 
 // NewContentIndexQueue 仅建立 addr 的队列句柄；认证值不进入日志，db 与原服务配置一致。
@@ -44,15 +46,15 @@ func NewContentIndexQueue(addr, username, password string, db int) (*ContentInde
 		_ = q.Close()
 		return nil, err
 	}
-	return &ContentIndexQueue{q: q, flows: f, backend: b}, nil
+	return &ContentIndexQueue{q: q, flows: f, backend: b, control: redis.NewClient(&redis.Options{Addr: addr, Username: username, Password: password, DB: db, PoolSize: 2})}, nil
 }
 
 // Close 释放本实例连接；不移除、重试或取消任何任务。
-func (s *ContentIndexQueue) Close() { _ = s.flows.Close(); _ = s.q.Close() }
+func (s *ContentIndexQueue) Close() { _ = s.flows.Close(); _ = s.q.Close(); _ = s.control.Close() }
 
 // Add 原子创建 scan 范围 → coverage → finish 的依赖树；失败子节点阻止父节点执行。
 // runID 由调用者随机生成并保留；相同 ID 只用于观察/重试原计划，不能改变范围重投。
-func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []ContentIndexBatch, sample bool) (string, error) {
+func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []ContentIndexBatch, sample bool, seal ...bool) (string, error) {
 	if len(runID) != 32 || len(batches) > 5000 {
 		return "", errors.New("Invalid inventory plan")
 	}
@@ -71,6 +73,11 @@ func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []Con
 	}
 	root := node("finish", runID, ContentIndexBatch{Sample: sample})
 	verify := node("coverage", runID+"-coverage", ContentIndexBatch{Sample: sample})
+	// 管理面完整回填显式携带 Seal，旧 CLI 和样本计划保持不自动封存。
+	if len(seal) > 0 && seal[0] {
+		root.Data = ContentIndexBatch{Sample: sample, Seal: true}
+		verify.Data = ContentIndexBatch{Sample: sample, Seal: true}
+	}
 	for i, b := range batches {
 		b.Sample = sample
 		verify.Children = append(verify.Children, node("scan", fmt.Sprintf("%s-%d", runID, i), b))
@@ -78,6 +85,97 @@ func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []Con
 	root.Children = []bullmq.FlowJob{verify}
 	_, err := s.flows.Add(ctx, root, nil)
 	return runID, err
+}
+
+// WithControl 用短期 Redis 锁串行管理命令；ctx 取消停止等待，释放时比较 token，不能删别人的锁。
+func (s *ContentIndexQueue) WithControl(ctx context.Context, run func(context.Context) error) error {
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return err
+	}
+	token := hex.EncodeToString(nonce[:])
+	key := "immich_bull:" + contentInventoryQueue + ":control-lock"
+	ok, err := s.control.SetNX(ctx, key, token, 30*time.Second).Result()
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return &domain.Fault{Kind: domain.Conflict, Message: "Inventory command in progress"}
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = s.control.Eval(cleanup, `if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0`, []string{key}, token).Err()
+	}()
+	bounded, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if err = bounded.Err(); err != nil {
+		return err
+	}
+	return run(bounded)
+}
+
+// Start 只投递给定 ranges，完整覆盖通过后允许封存；当前运行身份用于 Web 观察，不伪造完成。
+func (s *ContentIndexQueue) Start(ctx context.Context, ranges []domain.ContentIndexRange) error {
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return err
+	}
+	id := hex.EncodeToString(nonce[:])
+	for i := range ranges {
+		ranges[i].Seal = true
+	}
+	if _, err := s.Add(ctx, id, ranges, false, true); err != nil {
+		return err
+	}
+	return s.control.HSet(ctx, "immich_bull:"+contentInventoryQueue+":meta", "contentRunId", id).Err()
+}
+
+// Overview 返回真实 BullMQ 计数、暂停标志及最多二十条失败/执行中作业；不读取或泄露照片路径。
+func (s *ContentIndexQueue) Overview(ctx context.Context) (domain.ContentIndexQueueState, error) {
+	var out domain.ContentIndexQueueState
+	counts, err := s.q.JobCounts(ctx, bullmq.StateActive, bullmq.StateWaiting, bullmq.StatePaused, bullmq.StateWaitingChildren, bullmq.StateFailed, bullmq.StateCompleted, bullmq.StateDelayed)
+	if err != nil {
+		return out, err
+	}
+	out.Counts = map[string]int64{}
+	for k, v := range counts {
+		out.Counts[string(k)] = v
+	}
+	out.Paused, err = s.q.IsPaused(ctx)
+	if err != nil {
+		return out, err
+	}
+	alive, cause := s.control.Exists(ctx, "immich_bull:"+contentInventoryQueue+":consumer").Result()
+	if cause != nil {
+		return out, cause
+	}
+	out.WorkerOnline = alive > 0
+	out.RunID, err = s.control.HGet(ctx, "immich_bull:"+contentInventoryQueue+":meta", "contentRunId").Result()
+	if err != nil && err != redis.Nil {
+		return out, err
+	}
+	out.Jobs = []domain.ContentIndexJob{}
+	for _, state := range []bullmq.JobState{bullmq.StateFailed, bullmq.StateActive, bullmq.StateWaitingChildren} {
+		jobs, e := s.q.Jobs(ctx, 0, 19, false, state)
+		if e != nil {
+			return out, e
+		}
+		for _, j := range jobs {
+			raw := j.Progress.Raw()
+			if !json.Valid([]byte(raw)) {
+				raw = "null"
+			}
+			out.Jobs = append(out.Jobs, domain.ContentIndexJob{ID: j.ID, Phase: j.Name, State: string(state), Progress: json.RawMessage(raw), Failure: j.FailedReason, Attempts: j.AttemptsMade, QueuedAt: j.Timestamp, StartedAt: j.ProcessedOn, FinishedAt: j.FinishedOn})
+			if len(out.Jobs) >= 20 {
+				break
+			}
+		}
+		if len(out.Jobs) >= 20 {
+			break
+		}
+	}
+	return out, nil
 }
 
 // Pause 阻止领取新作业；本原生消费者在下一文件边界等待，不强制中断文件读取。
@@ -123,6 +221,25 @@ func (s *ContentIndexQueue) Run(ctx context.Context, process ContentIndexProcess
 	if err := s.q.SetGlobalConcurrency(ctx, 1); err != nil {
 		return err
 	}
+	// 心跳只由真实消费者写入，暂停不等于离线；崩溃后 30 秒自动失效，不把队列非空当作 worker 存活。
+	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
+	heartbeatDone := make(chan struct{})
+	go func() {
+		defer close(heartbeatDone)
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			write, cancel := context.WithTimeout(heartbeatCtx, 2*time.Second)
+			_ = s.control.Set(write, "immich_bull:"+contentInventoryQueue+":consumer", time.Now().UnixMilli(), 30*time.Second).Err()
+			cancel()
+			select {
+			case <-heartbeatCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+	defer func() { stopHeartbeat(); <-heartbeatDone }()
 	w, err := bullmq.NewWorker(contentInventoryQueue, func(ctx context.Context, j *bullmq.Job) (any, error) {
 		var batch ContentIndexBatch
 		if err := json.Unmarshal(j.Data, &batch); err != nil {

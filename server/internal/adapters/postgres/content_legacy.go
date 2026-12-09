@@ -9,6 +9,11 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 )
 
+// InventorySealed 仅查询首次完整核验的封存标志；不扫描照片、不把数据库错误当作尚未就绪。
+func (s *ContentCatalog) InventorySealed(ctx context.Context) (bool, error) {
+	return sqlcgen.New(s.pool).ContentFeatureSealed(ctx, domain.ContentFingerprintVersion)
+}
+
 // LegacyInventory 在 ctx 下要求全库旧资产有可用证据，返回待逐文件核验的内部源，不暴露给客户端。
 // metadata 更新的 updateId 不改变文件身份；实际路径、完整摘要和 inode 签名仍必须匹配。
 func (s *ContentCatalog) LegacyInventory(ctx context.Context) ([]domain.LegacyContentEvidence, error) {

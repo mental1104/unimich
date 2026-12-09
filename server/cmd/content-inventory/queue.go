@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"strconv"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/adapters/jobqueue"
@@ -17,6 +16,7 @@ import (
 	"github.com/mental1104/immich/server/internal/adapters/storage"
 	"github.com/mental1104/immich/server/internal/application"
 	"github.com/mental1104/immich/server/internal/config"
+	"github.com/mental1104/immich/server/internal/domain"
 )
 
 // queueCommand 在显式 --enqueue/--worker 等运维命令下访问独立队列；不挂在上传调用链。
@@ -29,6 +29,15 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 	defer q.Close()
 	var result any
 	switch os.Args[1] {
+	case "--start":
+		result, err = application.NewContentIndexAdmin(postgres.NewContentCatalog(pool), q, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true").Command(ctx, "start", "")
+	case "--healthcheck":
+		var status domain.ContentIndexQueueState
+		status, err = q.Overview(ctx)
+		if err == nil && !status.WorkerOnline {
+			err = errors.New("Content index consumer unavailable")
+		}
+		return err
 	case "--pause":
 		err = q.Pause(ctx)
 	case "--resume":
@@ -88,78 +97,19 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 			Sample          bool
 		}{id, count, len(batches), limit > 0}
 	case "--worker":
+		if os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_LOW_PRIORITY") == "true" {
+			if err = lowerInventoryPriority(); err != nil {
+				return err
+			}
+		}
 		files, e := storage.NewContentFiles(cfg.MediaLocation)
 		if e != nil {
 			return e
 		}
 		defer files.Close()
 		catalog := postgres.NewContentCatalog(pool)
-		err = q.Run(ctx, func(ctx context.Context, phase string, b jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
-			started := time.Now()
-			var summary application.ContentInventorySummary
-			switch phase {
-			case "scan":
-				if b.After == "" || b.Through <= b.After {
-					return nil, errors.New("Invalid inventory range")
-				}
-				after := b.After
-				for after < b.Through {
-					page, e := catalog.InventorySources(ctx, after, 100)
-					if e != nil {
-						return nil, e
-					}
-					if len(page) == 0 {
-						break
-					}
-					for _, source := range page {
-						if source.ID > b.Through {
-							break
-						}
-						record, e := files.InspectInventory(ctx, source)
-						if e != nil {
-							return nil, e
-						}
-						stored, e := catalog.RecordInventory(ctx, record)
-						if e != nil {
-							return nil, e
-						}
-						summary.Scanned++
-						if !stored {
-							summary.Changed++
-						} else if record.Failure != "" {
-							summary.Failed++
-						} else {
-							summary.Verified++
-						}
-						after = source.ID
-						if e = checkpoint(struct {
-							Summary   application.ContentInventorySummary
-							ElapsedMS int64
-						}{summary, time.Since(started).Milliseconds()}); e != nil {
-							return nil, e
-						}
-					}
-					if page[len(page)-1].ID > b.Through {
-						break
-					}
-				}
-				if summary.Failed+summary.Changed > 0 {
-					return summary, errors.New("Inventory batch has unresolved files")
-				}
-			case "coverage":
-				// 样本依赖树只证明各样本批次成功，绝不运行全库验证或封存。
-				if !b.Sample {
-					if e := verifyInventoryCoverage(ctx, pool, catalog, files, checkpoint); e != nil {
-						return nil, e
-					}
-				}
-			case "finish":
-				// 完成证据不自动 --seal，更不修改 API 的全局存储启用配置。
-				return struct{ Sample, Verified, RequiresExplicitSeal bool }{b.Sample, true, !b.Sample}, nil
-			default:
-				return nil, errors.New("Unknown inventory phase")
-			}
-			return summary, nil
+		err = q.Run(ctx, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
+			return application.RunContentIndexNode(ctx, catalog, files, phase, batch, checkpoint)
 		})
 	default:
 		return errors.New("Unknown inventory queue command")

@@ -12,7 +12,8 @@ import { setTimeout } from 'node:timers/promises';
 
 const [state, sampleFolder, requestedMode = 'global'] = process.argv.slice(2);
 const legacy = requestedMode === 'legacy';
-const mode = legacy ? 'global' : requestedMode;
+const backfill = requestedMode === 'backfill';
+const mode = legacy || backfill ? 'global' : requestedMode;
 assert(isAbsolute(state ?? '') && isAbsolute(sampleFolder ?? ''), 'Absolute private stack and sample directories required');
 assert(['baseline', 'global'].includes(mode), 'Unknown content acceptance mode');
 const identity = JSON.parse(readFileSync(resolve(state, 'identity.json')));
@@ -88,6 +89,67 @@ function stopInventory() {
   docker(['exec', identity.project + '-worker-1', 'node', '-e',
     "const fs=require('fs');for(const p of fs.readdirSync('/proc')){if(!/^\\d+$/.test(p))continue;try{const a=fs.readFileSync('/proc/'+p+'/cmdline','utf8').split('\\0');if(a[0]==='/usr/local/bin/content-inventory'&&a[1]==='--worker'&&a[2]==='')process.kill(Number(p),'SIGTERM')}catch{}}"]);
   inventoryWorker = undefined;
+}
+
+/** backfillLifecycle 只通过管理员接口调度真实 DAG；故障样本阻止开门，旧上传继续，处理后重试才自动封存。
+ * actor 是本轮普通账号；消费者只在所属隔离栈启动，不访问生产或其他任务的卷。
+ */
+async function backfillLifecycle(actor) {
+  const path = '/api/admin/fork/content-inventory';
+  assert.equal(sql('SELECT count(*)::integer FROM asset;'), 0, 'Empty owned library required');
+  await request('inventory-anonymous-denied', 'GET', path, 401, undefined, undefined, true);
+  await request('inventory-user-denied', 'GET', path, 403, actor.token, undefined, true);
+  await request('inventory-user-control-denied', 'PUT', path, 403, actor.token, { command: 'start' }, true);
+  await request('inventory-invalid-command', 'PUT', path, 400, admin, { command: 'skip-errors' }, true);
+  await request('inventory-unknown-field', 'PUT', path, 400, admin, { command: 'start', force: true }, true);
+  const initial = await request('inventory-initial', 'GET', path, 200, admin);
+  assert.equal(initial.sealed, false); assert.equal(initial.gateRequested, true); assert.equal(initial.gateReady, false);
+  assert.equal((await request('pending-proof-disabled', 'GET', '/api/fork/content/capabilities', 200, actor.token)).enabled, false);
+  const jpeg = manifest.samples.find(value => value.format === 'jpeg');
+  const png = manifest.samples.find(value => value.format === 'png');
+  const first = await upload('pending-old-upload', actor, readFileSync(resolve(sampleFolder, jpeg.file)), jpeg.file);
+  await waitForWorker(first.id);
+  const bad = await upload('pending-invalid-image', actor, Buffer.from([255, 216, 255, 225, 0, 15, 0]), 'invalid.jpg');
+  assert.equal(sql('SELECT count(*)::integer FROM fork_asset_version;'), 0, 'Pending upload bypassed legacy storage');
+  const started = await request('inventory-start', 'PUT', path, 200, admin, { command: 'start' });
+  assert.match(started.queue.runId, /^[a-f0-9]{32}$/);
+  await request('inventory-duplicate-start', 'PUT', path, 409, admin, { command: 'start' }, true);
+  await request('inventory-pause', 'PUT', path, 200, admin, { command: 'pause' });
+  const composeArgs = ['compose', '-p', identity.project, '-f', resolve(state, 'compose.json')];
+  docker([...composeArgs, 'up', '-d', '--no-deps', 'content-index']);
+  await setTimeout(400);
+  const paused = await request('inventory-paused-progress', 'GET', path, 200, admin);
+  assert.equal(paused.queue.paused, true); assert.equal(paused.ready, 0); assert.equal(paused.gateReady, false);
+  await request('inventory-resume', 'PUT', path, 200, admin, { command: 'resume' });
+  let progress, end = Date.now() + 60000;
+  while (true) {
+    progress = await request('inventory-await-failure', 'GET', path, 200, admin);
+    if (progress.queue.counts.failed > 0) break;
+    assert(Date.now() < end, 'Failed scan did not become observable'); await setTimeout(250);
+  }
+  assert.equal(progress.sealed, false); assert.equal(progress.gateReady, false); assert.equal(progress.failed, 1);
+  const failed = progress.queue.jobs.find(job => job.state === 'failed'); assert(failed);
+  assert.equal(failed.attempts, 3, 'Failed batch retries were unbounded or missing');
+  const late = await upload('pending-late-upload', actor, readFileSync(resolve(sampleFolder, png.file)), png.file);
+  await waitForWorker(late.id);
+  await request('remove-owned-invalid-image', 'DELETE', '/api/assets', 204, actor.token, { ids: [bad.id], force: true });
+  end = Date.now() + 60000;
+  while (sql(`SELECT count(*)::integer FROM asset WHERE id=${uuid(bad.id)};`)) { assert(Date.now() < end); await setTimeout(200); }
+  await request('inventory-retry-original-batch', 'PUT', path, 200, admin, { command: 'retry', jobId: failed.id });
+  end = Date.now() + 60000;
+  while (true) {
+    progress = await request('inventory-await-seal', 'GET', path, 200, admin);
+    if (progress.gateReady) break;
+    assert(Date.now() < end, 'Verified DAG did not automatically enable gate'); await setTimeout(250);
+  }
+  assert.equal(progress.pending, 0); assert.equal(progress.failed, 0); assert.equal(progress.ready, 2);
+  assert.equal((await request('proof-auto-enabled', 'GET', '/api/fork/content/capabilities', 200, actor.token)).enabled, true);
+  await download('backfill-kept-old-original', actor, first.id, readFileSync(resolve(sampleFolder, jpeg.file)));
+  await request('remove-owned-backfill-seeds', 'DELETE', '/api/assets', 204, actor.token, { ids: [first.id, late.id], force: true });
+  end = Date.now() + 60000;
+  while (sql('SELECT count(*)::integer FROM asset;')) { assert(Date.now() < end); await setTimeout(200); }
+  docker([...composeArgs, 'stop', 'content-index']);
+  checks.push({ label: 'admin-backfill-lifecycle', pendingUploadsPreserved: true, pausedBeforeRead: true, failedBatchBlockedGate: true, retriesBounded: 3, automaticActivationWithoutRestart: true });
 }
 
 /** save 把当前脱敏 HTTP 观察写入本轮私人目录，失败或中断后仍可复核已完成请求。 */
@@ -272,6 +334,7 @@ try {
     actors.push({ id: user.id, token: login.accessToken });
   }
   const [a, b, c] = actors;
+  if (backfill) await backfillLifecycle(a);
   if (mode === 'global') {
     // 同一 HTTP 候选必须同时保留账号同步租约与内容协议；争用者不能续租或释放原持有者。
     const holder = randomUUID(), contender = randomUUID();
@@ -396,7 +459,7 @@ finally {
     docker(['exec', identity.project + '-worker-1', 'node', '-e', "const p=process.argv[1];if(!/^\\/tmp\\/content-api-[a-z0-9-]+$/.test(p))throw Error('Invalid owned path');require('fs').rmSync(p,{recursive:true,force:true})", '/tmp/' + runID]);
     cleanup = { remainingTestUsers: 0, remainingTestAssets: 0, remainingCapturedOriginals: 0, sourceAccountMutations: 0 };
   } catch (error) { cleanup = { failed: true }; failure ??= { message: error.message }; }
-  const summary = { kind: 'content_real_samples_http', mode, legacySeeded: legacy, apiImage: identity.api, workerImage: identity.worker,
+  const summary = { kind: 'content_real_samples_http', mode, legacySeeded: legacy, backfillLifecycle: backfill, apiImage: identity.api, workerImage: identity.worker,
     passed: !failure, globalDeduplicationVerified: mode === 'global' && !failure, requests: records.length,
     formats: manifest.samples.map(value => value.format), checks, failure, cleanup,
     scope: 'Upload/retry/precheck/possession proof/download/Range/permissions/EXIF/pixel variant/AssetV2 synchronization/trash/restore/delete; no delta-ack or in-place editor revision acceptance', evidence: output };
