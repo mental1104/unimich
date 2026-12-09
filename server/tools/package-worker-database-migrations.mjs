@@ -15,6 +15,7 @@ import {fileURLToPath} from 'node:url';
  */
 export function packageWorkerDatabaseMigrations(serverRoot, output) {
   serverRoot = resolve(serverRoot);
+  if (existsSync(join(serverRoot, 'db/history/package.json'))) serverRoot = join(serverRoot, 'db/history');
   output = resolve(output);
   assert(!existsSync(output), 'Database migration output must be new');
   const require = createRequire(join(serverRoot, 'package.json'));

@@ -44,7 +44,7 @@ func WorkerHealthAddress() (string, error) {
 	return net.JoinHostPort("127.0.0.1", strconv.FormatUint(port, 10)), nil
 }
 
-// LoadWorker 读取独立 worker 角色；当前仅允许显式 nikonPairing，拒绝默认全队列和未迁移 telemetry。
+// LoadWorker 默认读取完整后台角色；显式nikonPairing仅保留隔离RAW验证，未知部分范围拒绝启动。
 // 新进程不提供 API；配置解析不触发 I/O，不输出环境中的连接凭据。
 func LoadWorker() (Worker, error) {
 	queues := workerSet(os.Getenv("UNIMICH_WORKER_QUEUES"))

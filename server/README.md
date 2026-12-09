@@ -1,46 +1,21 @@
 # Unimich 后端
 
-`server/` 是 API 和 Go worker 共用的 Go Module，模块路径为 `github.com/mental1104/immich/server`。两个程序共用领域模型、数据库访问和基础设施实现。
+`server/` 是 Go API 与 Go worker 共用的 Go Module。产品运行不再启动 Nest 或 TypeScript 后台。
 
-| 目录或文件 | 职责 |
+| 目录 | 职责 |
 | --- | --- |
-| `cmd/api/`、`cmd/worker/` | 两个独立程序入口 |
-| `internal/` | 应用装配、业务、端口、适配器、传输、配置和日志 |
-| `db/`、`sqlc.yaml` | SQL 源定义与数据库访问代码生成 |
-| `runtime/` | 运行资源、冻结规则及第三方来源说明 |
-| `tools/` | 构建、打包、代码生成及兼容性工具 |
-| `test/compatibility/` | 跨实现兼容性检查和参照夹具 |
-| `docs/` | 后端设计、迁移记录和历史验收证据 |
-| `Dockerfile.api` | Go API 镜像，使用已准备的工具上下文 |
-| `Dockerfile.worker` | 当前 worker 镜像，使用不可变的原运行镜像作为来源 |
+| `cmd/api/`、`cmd/worker/` | 独立的 Go 程序入口 |
+| `internal/` | 应用装配、业务、端口、适配器、传输、配置及日志 |
+| `db/queries/`、`db/schema/` | SQL 源定义 |
+| `db/history/` | 不可变历史迁移、schema 兼容声明及一次性维护资料 |
+| `runtime/`、`resources/` | 公开运行资源、来源与许可证 |
+| `tools/` | 构建、打包、生成及兼容性工具 |
+| `test/compatibility/` | 独立客户端和冻结版本对照夹具 |
 
-TypeScript 后端的 `src/`、`bin/`、`package.json`、配置和测试暂时保留在原位置。当前 worker 镜像及历史迁移工具仍依赖它们；目录提升不代表 Go worker 已完成接管。上游 `Dockerfile`、`Dockerfile.dev` 和现有 CI 路径也保留。本轮不移除 TS 后端或改动 workflow。
+从仓库根目录执行 `./unimich api build`、`./unimich worker build` 或 `./unimich api check`，可用 `GO` 指定工具链；二进制输出到 `build/`。worker 默认接管完整角色，原来停用的三个队列继续停用；`UNIMICH_WORKER_QUEUES=nikonPairing` 仅用于 RAW 隔离验证。
 
-## 构建入口
+镜像使用仓库外的公开工具上下文：`./unimich api image unimich-api:TAG /absolute/api-context` 和 `./unimich worker image unimich-worker:TAG /absolute/worker-context`。worker 上下文通过 `server/tools/prepare-go-worker.mjs` 准备，输入为冻结来源镜像、已验证工具上下文、原生像素工具及全新外部输出目录。媒体工具、PG 工具和库排在前面，公开地理/时区/插件资源其次，业务二进制最后。构建与部署分开执行。
 
-在仓库根目录执行：
+本次运行入口用于接管已经初始化的安装：保持 API、队列、数据库身份与媒体路径，不自动升级扩展、执行历史迁移或重建向量索引。媒体位置不一致直接拒绝启动。历史迁移/恢复仍由独立维护工具保留兼容语义，见 `db/history/README.md`；不把它视为运行中的 TypeScript 后端。
 
-```sh
-./unimich api build
-./unimich worker build
-./unimich api check
-```
-
-需要满足 `go.mod` 的 Go 版本；可以用 `GO` 指定工具链。二进制输出到仓库根目录 `build/unimich-api` 和 `build/unimich-worker`。`check` 执行 vet 和测试；它不部署、启动生产任务或执行数据库迁移。
-
-镜像构建也从根入口执行：
-
-```sh
-./unimich api image unimich-api:TAG /absolute/prepared-api-context
-./unimich worker image sha256:SOURCE unimich-worker:TAG /absolute/new-worker-context
-```
-
-API 上下文须在仓库外，包含目标版本的 `binary`、Web 和各个运行工具目录。构建器会检查这些输入，使用本仓库的 `Dockerfile.api`，不修改来源上下文。worker 构建器要求完整的来源镜像 ID，并创建全新的仓库外上下文；它保留当前 worker 实现，不会自动改用 Go 二进制。
-
-稳定的工具和依赖层排在前面；公开资源随后；Web、业务程序和二进制排在最后。构建不以提交号或当前时间修改工具层。推送和部署均不属于这些命令的行为。
-
-## 迁移与兼容边界
-
-原 `server/go-api/` 内容已提升到 `server/`，不保留旧目录入口。历史报告仍使用生成时的路径和摘要；查阅其中的 Go 文件时，将 `server/go-api/` 映射为 `server/`。此次路径变化不构成重新验收的证据。
-
-HTTP 协议、数据库名、历史迁移名称和内容、存储路径、安装身份及上游版权不因目录整理而改变。实现和历史验证记录见 [Go 后端实现记录](docs/go-backend.md)。
+`test/compatibility/reference/` 中的旧监督器仅供冻结镜像的隔离对照；不会进入 Go worker 镜像。历史报告使用当时路径和实现，不代表当前验收结论。现有 GitHub workflow 的发布门禁另行维护，本次没有改动 workflow。

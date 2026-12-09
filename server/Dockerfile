@@ -1,134 +1,34 @@
-FROM ghcr.io/immich-app/base-server-dev:202610291416@sha256:5f4f9f77059e1cd0182994419a19f4ee045c3fd48e611f5e77623ed63f7aa1e4 AS builder
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-  npm_config_registry=https://registry.npmmirror.com \
-  CI=1 \
-  COREPACK_HOME=/tmp \
-  PNPM_HOME=/buildcache/pnpm-store \
-  PATH="/buildcache/pnpm-store:$PATH"
-
-RUN npm install --global corepack@latest && \
-  corepack enable pnpm && \
-  pnpm config set store-dir "$PNPM_HOME"
-
+# 构建上下文为仓库外的冻结工具目录与静态 Go 二进制；不在运行镜像安装或编译依赖。
+# 稳定原生依赖在前，公开资源/版本清单随后，Web 与业务程序最后复制。
+FROM scratch
 WORKDIR /usr/src/app
-
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
-
-FROM builder AS sdk
-
-COPY ./packages/sdk/package.json ./packages/sdk/package.json
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/sdk install --frozen-lockfile
-
-COPY ./packages/sdk ./packages/sdk/
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/sdk build
-
-FROM sdk AS plugin-sdk
-
-COPY ./packages/plugin-sdk/package.json ./packages/plugin-sdk/package.json
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/plugin-sdk install --frozen-lockfile
-
-COPY ./packages/plugin-sdk ./packages/plugin-sdk/
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/plugin-sdk build
-
-FROM plugin-sdk AS server
-
-COPY ./server/package.json ./server/package.json
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter immich install --frozen-lockfile
-
-COPY ./server ./server/
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
-  pnpm --filter immich build && \
-  pnpm --filter immich --prod --no-optional deploy /output/server-pruned
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
-  SHARP_FORCE_GLOBAL_LIBVIPS=true pnpm --config.verify-deps-before-run=false --dir /output/server-pruned/node_modules/sharp exec npm run build
-
-FROM sdk AS web
-
-COPY ./web/package.json ./web/package.json
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter immich-web install --frozen-lockfile
-
-COPY ./i18n ./i18n/
-COPY ./web ./web/
-
-ARG BUILD_ID
-ENV IMMICH_BUILD=${BUILD_ID}
-
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter immich-web build
-
-FROM sdk AS cli
-
-COPY ./packages/cli/package.json ./packages/cli/package.json
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/cli install --frozen-lockfile
-
-COPY ./packages/cli ./packages/cli/
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
-  pnpm --filter @immich/cli build && \
-  pnpm --filter @immich/cli --prod --no-optional deploy /output/cli-pruned
-
-FROM plugin-sdk AS plugins
-
-ARG TARGETPLATFORM
-
-COPY --from=ghcr.io/jdx/mise:2026.10.20@sha256:a3023a390ce9d79343741039d35a36aa41e4fe8198464bf8cc9ffd23ae081a24 /usr/local/bin/mise /usr/local/bin/mise
-
-COPY ./mise.toml ./mise.toml
-COPY ./mise.lock ./mise.lock
-COPY ./.mise ./.mise
-COPY ./packages/plugin-core/mise.toml ./packages/plugin-core/
-ENV MISE_TRUSTED_CONFIG_PATHS=/usr/src/app/mise.toml
-ENV MISE_DATA_DIR=/buildcache/mise
-ENV MISE_DISABLE_TOOLS=flutter
-RUN --mount=type=cache,id=mise-tools-${TARGETPLATFORM},target=/buildcache/mise \
-  mise install --locked
-COPY ./packages/plugin-core ./packages/plugin-core/
-
-# Build plugins
-RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
-  --mount=type=cache,id=mise-tools-${TARGETPLATFORM},target=/buildcache/mise \
-  mise //:plugins
-
-FROM ghcr.io/immich-app/base-server-prod:202610291416@sha256:6211bec52cbccc19076889b0c39ef473a1a1d02ceb635ccd2e0ecb4683e5fd4d
-
-WORKDIR /usr/src/app
-ENV NODE_ENV=production \
-  NVIDIA_DRIVER_CAPABILITIES=all \
-  NVIDIA_VISIBLE_DEVICES=all
-
-COPY --from=server /output/server-pruned ./server
-COPY --from=web /usr/src/app/web/build /build/www
-COPY ./server/resources/geodata-zh.json.gz /build/geodata/localized-zh.json.gz
-COPY ./server/resources/geodata-zh.LICENSE.txt /licenses/geodata-zh.txt
-COPY --from=cli /output/cli-pruned ./cli
-COPY --from=plugins /usr/src/app/packages/plugin-core/dist /build/plugins/immich-plugin-core/dist
-COPY --from=plugins /usr/src/app/packages/plugin-core/manifest.json /build/plugins/immich-plugin-core/manifest.json
-RUN ln -s ../../cli/bin/immich server/bin/immich
-COPY LICENSE /licenses/LICENSE.txt
-COPY LICENSE /LICENSE
-
-ENV PATH="${PATH}:/usr/src/app/server/bin"
-
-ARG BUILD_ID
-ARG BUILD_IMAGE
-ARG BUILD_REPOSITORY=immich-app/immich
-ARG BUILD_SOURCE_REF
-ARG BUILD_SOURCE_COMMIT
-
-ENV IMMICH_BUILD=${BUILD_ID}
-ENV IMMICH_BUILD_URL=https://github.com/${BUILD_REPOSITORY}/actions/runs/${BUILD_ID}
-ENV IMMICH_BUILD_IMAGE=${BUILD_IMAGE}
-ENV IMMICH_BUILD_IMAGE_URL=https://github.com/${BUILD_REPOSITORY}/pkgs/container/immich-server
-ENV IMMICH_REPOSITORY=${BUILD_REPOSITORY}
-ENV IMMICH_REPOSITORY_URL=https://github.com/${BUILD_REPOSITORY}
-ENV IMMICH_SOURCE_REF=${BUILD_SOURCE_REF}
-ENV IMMICH_SOURCE_COMMIT=${BUILD_SOURCE_COMMIT}
-ENV IMMICH_SOURCE_URL=https://github.com/${BUILD_REPOSITORY}/commit/${BUILD_SOURCE_COMMIT}
-
-COPY --from=ghcr.io/futo-org/backups/restic-proxy:v1.11.2@sha256:a88252d884d22a55749f45dd39a2458c6391ca3e4d3b0d9e0c2246786cf923be /usr/local/bin/restic-proxy /usr/local/bin/restic-proxy
-COPY --from=ghcr.io/futo-org/restic:0.19.1-futo.2@sha256:72a88670ee0bbb5485c74bd9a7fb3f36d46bf3f8e29c6d0886cd6039077a3184 /usr/bin/restic /usr/local/bin/restic
-
-VOLUME /data
-EXPOSE 2283
-ENTRYPOINT ["tini", "--", "/bin/bash", "-c"]
-CMD ["start.sh"]
-
-HEALTHCHECK CMD immich-healthcheck
+# 稳定工具层：只有实际工具或依赖升级才重新打包，不随提交号、分支名或当前时间改变。
+COPY postgres-runtime/ /
+COPY compression-runtime/ /
+COPY profile-image-runtime/ /
+COPY panorama-runtime/ /
+COPY search-unicode-runtime/ /
+COPY photo-edit-metadata-runtime/ /
+COPY photo-edit-image-runtime/ /
+COPY restic-runtime/ /
+COPY restic-proxy-runtime/ /
+# 保留当前生产镜像已有的内容索引维护工具；它不随API进程自动执行。
+COPY content-inventory /content-inventory
+# 保留安装身份、GeoNames、CA、版权与真实工具版本；放在大工具层之后避免证书/通知更新使其失效。
+COPY geodata/ /build/geodata/
+COPY identity/ /
+COPY certs/ /etc/ssl/certs/
+COPY notices/ /usr/share/doc/unimich/
+COPY build-versions/ /build/
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    MAGICK_CONFIGURE_PATH=/etc/ImageMagick \
+    IMMICH_FORK_INSTA360_ENABLED=true \
+    VK_DRIVER_FILES=/usr/lib/jellyfin-ffmpeg/share/vulkan/icd.d/intel_icd.x86_64.json \
+    LD_LIBRARY_PATH=/usr/lib/wsl/lib
+# 经常变化的静态页面和 API 二进制独立放在最后；不使用 COPY . . 引入无关源码或状态。
+COPY web-runtime/ /build/www/
+COPY binary /immich-api
+# 来源提交放在业务层之后，不因版本标记变化使稳定工具层失效。
+ARG UNIMICH_SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision="${UNIMICH_SOURCE_REVISION}"
+ENTRYPOINT ["/immich-api"]

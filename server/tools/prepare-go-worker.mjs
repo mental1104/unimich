@@ -12,7 +12,7 @@ const root=path.resolve(import.meta.dirname,'../..');assert(!output.startsWith(r
 assert.equal(JSON.parse(execFileSync('docker',['image','inspect',source]))[0].Id,source);
 fs.mkdirSync(output,{recursive:true,mode:0o700});fs.chmodSync(output,0o700);
 const layers=['postgres-runtime','compression-runtime','profile-image-runtime','panorama-runtime','search-unicode-runtime','photo-edit-metadata-runtime','photo-edit-image-runtime','restic-runtime','restic-proxy-runtime','identity','certs','notices','build-versions'];
-for(const layer of layers)fs.cpSync(path.join(tools,layer),path.join(output,layer),{recursive:true});
+for(const layer of layers)fs.cpSync(path.join(tools,layer),path.join(output,layer),{recursive:true,verbatimSymlinks:true});
 const imageBinary=path.join(output,'profile-image-runtime/usr/local/bin/unimich-profile-image');fs.unlinkSync(imageBinary);fs.copyFileSync(native,imageBinary);
 const name='unimich-worker-tools-'+randomBytes(6).toString('hex');
 /** cp 仅读取固定公开资源到dest；容器不启动、不挂载业务目录。 */
@@ -20,6 +20,10 @@ function cp(from,dest){execFileSync('docker',['cp',name+':'+from,dest],{stdio:'p
 try {
  execFileSync('docker',['create','--name',name,'--network','none','--entrypoint','node',source]);
  cp('/build/geodata',output+'/geodata');cp('/build/plugins',output+'/plugins');fs.mkdirSync(output+'/geotz');
+ // 固定辅助工具及实际ELF依赖来自同一冻结镜像；不安装包、不复制Node或原应用。
+ const dependencies=execFileSync('docker',['run','--rm','--network','none','--read-only','--entrypoint','/bin/sh',source,'-c','ldd /usr/bin/cp /usr/bin/nice'],{encoding:'utf8'});
+ const utilities=new Set(['/usr/bin/cp','/usr/bin/nice','/usr/share/doc/coreutils/copyright',...dependencies.matchAll(/(?:=>\s+|^\s*)(\/[^\s]+)/gm)].map(item=>typeof item==='string'?item:item[1].replace(/:$/,'')));
+ for(const file of utilities){const destination=path.join(output,'worker-system-runtime',file);fs.mkdirSync(path.dirname(destination),{recursive:true});execFileSync('docker',['cp','-L',name+':'+file,destination],{stdio:'pipe'});}
  const temporary=output+'/geo-source';cp('/usr/src/app/server/node_modules/geo-tz',temporary);
  if(fs.lstatSync(temporary).isSymbolicLink()){
   const target=path.posix.resolve('/usr/src/app/server/node_modules',fs.readlinkSync(temporary));fs.unlinkSync(temporary);cp(target,temporary);

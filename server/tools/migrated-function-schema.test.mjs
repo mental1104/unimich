@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 
 const require=createRequire(new URL('../package.json',import.meta.url));
 const ts=require('typescript');
-const compiled=ts.transpileModule(fs.readFileSync(new URL('../src/schema/migrated-functions.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;
+const compiled=ts.transpileModule(fs.readFileSync(new URL('../db/history/src/schema/migrated-functions.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;
 const {alignContentInventoryFunction}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
 const name='fork_content_inventory_generation';
 const body="BEGIN\n  RAISE NOTICE 'two  spaces';\n  RETURN NULL;\nEND;";

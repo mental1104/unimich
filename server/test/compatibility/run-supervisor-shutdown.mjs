@@ -17,7 +17,7 @@ try {
  const env={DB_HOSTNAME:'127.0.0.1',DB_PORT:'5432',DB_USERNAME:'postgres',DB_PASSWORD:'fixture-only',DB_DATABASE_NAME:'unimich_shutdown_test_fixture',DB_URL:'',DB_APPLICATION_NAME:'unimich-shutdown-fixture',IMMICH_WORKERS_INCLUDE:'microservices',IMMICH_WORKERS_EXCLUDE:''};
  create(node,['--network','container:'+pg,'--memory','512m',...Object.entries(env).flatMap(([k,v])=>['-e',k+'='+v]),'--entrypoint','node',image,'/tmp/supervisor-shutdown-fixture.cjs']);
  // 测试仅使用合成配置，展开原顶层catch的错误，帮助识别夹具装配失败；退出逻辑保持原样。
- let source=readFileSync(process.env.SHUTDOWN_SUPERVISOR_SOURCE||resolve(root,'server/runtime/microservices-supervisor.mjs'),'utf8').replace('main().catch(() => {','main().catch((error) => { console.error(error);');
+ let source=readFileSync(process.env.SHUTDOWN_SUPERVISOR_SOURCE||resolve(root,'server/test/compatibility/reference/typescript-worker-supervisor.mjs'),'utf8').replace('main().catch(() => {','main().catch((error) => { console.error(error);');
  // 故障注入仅借用同一池的一条空闲连接后故意不归还；所有正式退出/释放代码保留原样。
  source=source.replace('const runtime = await loadRuntime();',"const runtime = await loadRuntime(); if(process.env.FIXTURE_STALE==='true')await (runtime.postgres||globalThis.fixturePostgres).reserve();");
  writeFileSync(resolve(build,'supervisor-fixture-source.mjs'),source);

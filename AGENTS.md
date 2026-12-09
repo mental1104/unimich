@@ -32,6 +32,8 @@
 
 ## 修改边界
 
+- **Go 服务端唯一实现**：按用户 2026-12-09 要求，`dev` 的 API 与 worker 均使用 Go；不恢复 Nest/TypeScript 后端源码、产品启动器或常驻服务。`server/db/history/` 仅保留不可变历史迁移、schema 兼容资料与一次性维护输入，冻结 TypeScript 镜像只供回退和隔离对照。Web、SDK 与构建工具使用 TypeScript/Node 不属于旧后端。
+
 - **Upstream First**：修改前定位上游实现和已有配置、API、插件机制，优先复用；不得为假设中的需求提前设计通用框架。
 - **Server First**：默认只修改 `server/`。有明确展示或管理需求时可以修改 `web/`，但改动应局限在必要页面与组件。
 - **个人 iOS 客户端**：用户授权的 Remmich 在 `ios/` 普通目录维护，随本仓库 `dev` 提交；构建与测试从 `ios/` 执行。`ios/AGENTS.md` 约束其 Swift 开发，CI 位于根目录 `.github/workflows/ios-*.yml`。这不改变下述官方客户端边界。

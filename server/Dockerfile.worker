@@ -10,6 +10,7 @@ COPY photo-edit-metadata-runtime/ /
 COPY photo-edit-image-runtime/ /
 COPY restic-runtime/ /
 COPY restic-proxy-runtime/ /
+COPY worker-system-runtime/ /
 COPY geodata/ /build/geodata/
 COPY geotz/ /build/geotz/
 COPY plugins/ /build/plugins/
@@ -17,7 +18,7 @@ COPY identity/ /
 COPY certs/ /etc/ssl/certs/
 COPY notices/ /usr/share/doc/unimich/
 COPY build-versions/ /build/
-ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LD_LIBRARY_PATH=/usr/lib/wsl/lib XDG_DATA_DIRS=/usr/lib/jellyfin-ffmpeg/share:/usr/local/share:/usr/share MAGICK_CONFIGURE_PATH=/etc/ImageMagick IMMICH_WORKERS_INCLUDE=microservices UNIMICH_WORKER_QUEUES=all IMMICH_FORK_INSTA360_ENABLED=true VK_DRIVER_FILES=/usr/lib/jellyfin-ffmpeg/share/vulkan/icd.d/intel_icd.x86_64.json
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LD_LIBRARY_PATH=/usr/local/lib:/usr/lib/jellyfin-ffmpeg/lib:/usr/lib/wsl/lib:/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu XDG_DATA_DIRS=/usr/lib/jellyfin-ffmpeg/share:/usr/local/share:/usr/share MAGICK_CONFIGURE_PATH=/etc/ImageMagick IMMICH_WORKERS_INCLUDE=microservices UNIMICH_WORKER_QUEUES=all IMMICH_FORK_INSTA360_ENABLED=true VK_DRIVER_FILES=/usr/lib/jellyfin-ffmpeg/share/vulkan/icd.d/intel_icd.x86_64.json
 COPY binary /usr/local/bin/unimich-worker
 ARG UNIMICH_SOURCE_REVISION=unknown
 LABEL org.opencontainers.image.title="Unimich Go worker" org.opencontainers.image.licenses="AGPL-3.0" org.opencontainers.image.revision="${UNIMICH_SOURCE_REVISION}"

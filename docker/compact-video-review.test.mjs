@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { compactReview } from "./screen-video-cleanup.mjs";
 const require = createRequire(
-  new URL("../server/package.json", import.meta.url),
+  new URL("../server/db/history/package.json", import.meta.url),
 );
 const z = require("zod").default;
 

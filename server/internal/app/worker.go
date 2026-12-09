@@ -83,7 +83,7 @@ func workerDelay(ctx context.Context) bool {
 	}
 }
 
-// RunWorker 装配独立 Go RAW worker 角色；不启动 API、cron、迁移或未实现队列。
+// RunWorker 装配完整Go后台角色或显式RAW隔离角色；不启动API，不自动执行数据库迁移。
 // 生命周期复用共享后台租约与 621 恢复门禁；全部消费者实际退出后才释放租约。
 func RunWorker(ctx context.Context, cfg config.Config, options config.Worker) error {
 	if !options.Full && (len(options.Queues) != 1 || options.Queues[0] != "nikonPairing") {

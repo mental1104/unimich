@@ -44,7 +44,7 @@ if (!existsSync(file)) {
     throw new Error('Microservices-only supervisor requires the native Go API image');
   }
   const workerSource = workerSupervisor
-    ? readFileSync(resolve(repository, 'server/runtime/microservices-supervisor.mjs'), 'utf8')
+    ? readFileSync(resolve(repository, 'server/test/compatibility/reference/typescript-worker-supervisor.mjs'), 'utf8')
     : undefined;
   const postgres = imageId(process.env.CONTRACT_DB_IMAGE || 'homelab-postgres:17.11-vchord0.4.3-vector0.8.1-20261110');
   const redis = imageId(process.env.CONTRACT_REDIS_IMAGE || 'valkey/valkey:9');

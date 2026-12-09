@@ -1,0 +1,19 @@
+{
+  "name": "@unimich/database-history",
+  "version": "3.4.2",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0",
+  "dependencies": {
+    "@immich/sql-tools": "^0.7.0",
+    "async-lock": "^1.4.0",
+    "kysely": "^0.29.5",
+    "kysely-postgres-js": "^5.0.0",
+    "postgres": "3.4.9",
+    "semver": "^7.8.1",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}

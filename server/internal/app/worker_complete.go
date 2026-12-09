@@ -38,7 +38,7 @@ func completeWorkerOptions(vectors *postgres.WorkerVectorState, extension string
 			Library:  ports.WorkerLibraryOptions{FingerprintScanDisabled: os.Getenv("IMMICH_FORK_IPHONE_BACKUP_FINGERPRINT_SCAN") == "false", ContentHashIndex: os.Getenv("IMMICH_EXTERNAL_CONTENT_HASH_INDEX") == "true", ContentHashPublish: os.Getenv("IMMICH_EXTERNAL_CONTENT_HASH_SYNC") == "true", ManualScanOnly: os.Getenv("IMMICH_FORK_LIBRARY_SCAN_MODE") == "manual", DirectoryRoot: os.Getenv("IMMICH_FORK_LIBRARY_WATCH_ROOT"), DirectoryRootsSetting: os.Getenv("IMMICH_FORK_LIBRARY_WATCH_ROOTS"), DirectoryStateRoot: os.Getenv("IMMICH_FORK_LIBRARY_WATCH_STATE_DIR")},
 		},
 		TimelineEnabled: os.Getenv("IMMICH_FORK_TIMELINE_DATE_FREEZE_ENABLED") != "false", TimelineBackupRoot: workerEnvironment("IMMICH_FORK_TIMELINE_DATE_BACKUP_ROOT", "/data/backups/timeline-date-freeze"),
-		References: WorkerIphoneReferencesOptions{ExifTool: exif, Role: "microservices", Enabled: true},
+		References: WorkerIphoneReferencesOptions{ExifTool: exif, Role: "microservices", Enabled: os.Getenv("IMMICH_FORK_IPHONE_BACKUP_AUTO_REFERENCES") == "true", SessionID: os.Getenv("IMMICH_FORK_IPHONE_BACKUP_REFERENCE_SESSION_ID")},
 		PluginCore: workerEnvironment("UNIMICH_WORKER_PLUGIN_CORE", "/build/plugins/immich-plugin-core"), PluginExternal: os.Getenv("IMMICH_PLUGINS_INSTALL_FOLDER"), PluginDevelopment: os.Getenv("IMMICH_ENV") == "development", PluginExternalAllowed: os.Getenv("IMMICH_ALLOW_EXTERNAL_PLUGINS") == "true",
 	}
 	if v, ok := os.LookupEnv("IMMICH_FORK_IPHONE_BACKUP_CONCURRENCY"); ok {

@@ -33,7 +33,7 @@ if(supervisedWorker){
  assert.equal(worker.HostConfig.Init,true);
  assert.equal(worker.Config.Cmd.length,1);
  assert.equal(createHash('sha256').update(worker.Config.Cmd[0]).digest('hex'),identity.workerSupervisorSHA256);
- assert.equal(identity.workerSupervisorSHA256,createHash('sha256').update(readFileSync(resolve(repository,'server/runtime/microservices-supervisor.mjs'))).digest('hex'));
+ assert.equal(identity.workerSupervisorSHA256,createHash('sha256').update(readFileSync(resolve(repository,'server/test/compatibility/reference/typescript-worker-supervisor.mjs'))).digest('hex'));
 }
 let base=`http://${network.IPAddress}:2283`;
 const runID=`maintenancerollback1970-${Date.now()}-${randomBytes(3).toString('hex')}`;

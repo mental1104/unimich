@@ -2,7 +2,7 @@ packages:
   - packages/**
   - e2e
   - i18n
-  - server
+  - server/db/history
   - plugins
   - web
   - .github

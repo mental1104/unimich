@@ -1,5 +1,5 @@
 {
-  "source": "server/src/schema/migrations/*.ts",
+  "source": "server/db/history/src/schema/migrations/*.ts",
   "baseline": "v3.4.2 plus retained fork migrations",
   "policy": "Validate exact current migration set. Applying pending migrations is not implemented.",
   "sha256": "6338147844d0041f3c377a6cd08f9480c3bd8f27c674acd4d5622964eb1696f4",

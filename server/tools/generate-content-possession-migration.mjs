@@ -11,7 +11,7 @@ if (process.argv.length > 4 || process.argv[2] && !coordination || process.argv[
 const name = coordination ? '1796688000002-ForkContentInventoryCoordination' : '1796688000001-ForkContentPossessionIndexes';
 const ddl = readFileSync(resolve(root, coordination ? 'db/schema/content_coordination.sql' : 'db/schema/content_possession.sql'), 'utf8');
 if (/[`]|\$\{/.test(ddl)) throw new Error('Unsafe migration template input');
-const target = resolve(root, '../src/schema/migrations', name + '.ts');
+const target = resolve(root, 'db/history/src/schema/migrations', name + '.ts');
 if (refresh) {
   // 只允许本任务尚未提交的新迁移修改生成源；已进入 Git 历史的迁移必须另追加文件。
   let tracked = true;
@@ -30,7 +30,7 @@ const existing = native.migrations.find(value => value.name === name);
 if (existing && JSON.stringify(existing) !== JSON.stringify(entry)) { if (!refresh) throw new Error('Existing native migration differs'); Object.assign(existing, entry); }
 if (!existing) native.migrations.push(entry);
 writeFileSync(target, output);
-const folder = resolve(root, '../src/schema/migrations');
+const folder = resolve(root, 'db/history/src/schema/migrations');
 writeFileSync(resolve(folder, 'ORDER'), readdirSync(folder).filter(value => value.endsWith('.ts')).map(value => value.slice(0, -3)).sort().join('\n') + '\n');
 writeFileSync(nativePath, JSON.stringify(native, null, 2) + '\n');
 console.log(JSON.stringify({ migration: name, databaseWrites: 0 }));

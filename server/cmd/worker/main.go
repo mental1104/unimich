@@ -21,8 +21,12 @@ import (
 
 // main 将配置/依赖失败映射为非零退出；探针先分流，不创建连接池或第二个消费者。
 func main() {
-	if len(os.Args) == 2 && os.Args[1] == "--healthcheck" {
-		if workerHealthCheck() != nil {
+	if len(os.Args) == 2 && (os.Args[1] == "--healthcheck" || os.Args[1] == "--readycheck") {
+		path := "/healthz"
+		if os.Args[1] == "--readycheck" {
+			path = "/readyz"
+		}
+		if workerHealthCheck(path) != nil {
 			os.Exit(1)
 		}
 		return
@@ -57,14 +61,14 @@ func run() error {
 }
 
 // workerHealthCheck 只对本容器内部监督器发出有界 HTTP 请求，校验角色标记而不是只看端口存活。
-func workerHealthCheck() error {
+func workerHealthCheck(path string) error {
 	address, err := config.WorkerHealthAddress()
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+address+"/healthz", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+address+path, nil)
 	if err != nil {
 		return err
 	}

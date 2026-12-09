@@ -1,3 +1,8 @@
+2026-12-09 dev退出TypeScript后端与接管准备
+- 按用户要求移除server/src、bin、Nest启动/构建配置、旧后台依赖和服务测试，移除产品TS监督器及旧worker覆盖构建器。历史133份迁移与schema/维护所需228份最小输入归入server/db/history；迁移名称和每个字节均对照2c6da5749通过。该目录不包含HTTP/队列服务，仅显式打包的一次性维护继续使用原SQL工具与Node，不作为运行后端。
+- server默认Dockerfile/API与worker入口均为Go，worker镜像不复制TS应用；准备器保留冻结资源的原符号链接，补齐cp/nice及实际动态库。保留原自动引用与session开关；增加仅探测现有进程的readycheck，便于切换时核对完整角色就绪。根构建命令、文档、生成器和迁移校验同步改路径；Web/SDK工作区及lock snapshots语义不变，仅替换旧server importer为数据库历史维护的8个依赖。
+- 全轮Go vet/test、worker/config入口检查、9项历史schema边界测试、视频运维脚本的无网络协议测试通过；一次性历史维护归档前后均成功打包133迁移/228输入。仅保留冻结TS镜像的隔离对照监督器与必要合成媒体夹具，不进入产品镜像。未改GitHub workflow、未宣称完整客户端/后台业务验收；实际接管结果另记。
+
 2026-12-09 完整Go worker接管入口（codex/feature-go-worker-takeover）
 - 来源dev 2c6da5749，官方基线v3.4.2，无上游同步。按用户先部署、运行中修复的要求，默认装配完整workerRole：18个允许消费的标准队列、68个标准任务路由、三个自定义队列、配置/事件订阅、目录监听、定时任务及视频负载门。原videoConversion/storageTemplateMigration/migration停用边界保留，不新增业务开关或主动重处理。
 - 运行入口不再限于RAW；全角色共享32连接数据库池及原维护租约，正常退出排空，失去维护/数据库门时取消并等待全部实际退出。接管现有安装时只读选择已安装向量扩展，不自动升级扩展、执行历史DDL或重建索引；媒体位置不一致直接拒绝启动。新镜像仅包含Go程序、冻结原生工具及公开时区/地理/插件资源，不复制TS后台应用；稳定工具层在前。
