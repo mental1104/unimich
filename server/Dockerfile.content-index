@@ -1,0 +1,9 @@
+# 专用原生内容回填消费者，不接管现有 TS worker，不携带 Web、媒体工具或 Node 依赖。
+FROM scratch
+COPY identity/ /
+COPY content-inventory /content-inventory
+ENV GOMAXPROCS=1 GOMEMLIMIT=256MiB IMMICH_FORK_CONTENT_INVENTORY_LOW_PRIORITY=true
+ARG UNIMICH_SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision="${UNIMICH_SOURCE_REVISION}"
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD ["/content-inventory", "--healthcheck"]
+ENTRYPOINT ["/content-inventory", "--worker"]

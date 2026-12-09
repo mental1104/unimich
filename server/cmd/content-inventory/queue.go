@@ -97,6 +97,11 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 			Sample          bool
 		}{id, count, len(batches), limit > 0}
 	case "--worker":
+		if os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_LOW_PRIORITY") == "true" {
+			if err = lowerInventoryPriority(); err != nil {
+				return err
+			}
+		}
 		files, e := storage.NewContentFiles(cfg.MediaLocation)
 		if e != nil {
 			return e
