@@ -6,6 +6,18 @@
 - 已运行 Go vet/test/构建、独占 PostgreSQL 目录事务及 Valkey 队列回归；Web TypeScript/Svelte 检查、SDK/Web 构建通过。管理员鉴权、完整异步回填/故障重试/自动启用链路及浏览器验收正在隔离环境进行，本记录不宣称已部署或生产回填完成。客户端不在本次范围。
 - 回退需停止专门消费者并保留索引、内容版本和队列证据；已经产生内容引用后必须保留兼容读实现。最终生产开关、任务启动、验收结果及实际镜像另行记录，不把候选构建当作上线。
 
+2026-12-09 schema只读比较边界与共享构建适配
+- 预部署只读核验发现：原SQL迁移没有登记migration_overrides，单纯registerFunction仍因服务器格式化及缺少override记录误报。新增严格比较投影：只接受原无参trigger/PLPGSQL签名，完整正文除首尾空白外必须相等；匹配后仅在内存补比较元信息，不写migration_overrides，不更新数据库函数。正文/字面量/返回类型/安全属性/命名空间变化、函数缺失和已有冲突override仍保留漂移。
+- 九项比较边界测试及新增声明/比较模块TypeScript类型检查通过。不可变worker修复上下文现覆盖四个小模块，不更换业务处理程序。历史迁移保持原名及原内容。
+- 共享nas-shared BuildKit无法读取Docker daemon本地镜像标签，改用本地OCI命名上下文传递同一来源镜像；新增export-image-oci.mjs，流式核对原config ID和六层diff_id，不推送registry，成功后回收本任务重复tar中间文件，不清理共享缓存或其他任务镜像。后续实际部署与schema零漂移结果另记。
+
+2026-12-09 请求取消日志、中文地理目录与schema声明修正（codex/fix-runtime-diagnostics）
+- 来源dev d2112c1c7，官方基线v3.4.2，无上游同步。HTTP观测同时确认请求context已取消及取消类错误后，将其分类为INFO/request_canceled；只有实际请求体读取出现unexpected EOF才分类WARN/incomplete_request_body。保留尝试写出的HTTP状态码及原响应封套，不伪造499、不改变既有API协议；内部文件截断、内部取消、真实PG错误和panic仍按ERROR处理。
+- 新增六项错误边界及真实TCP断连测试，observability/httpapi测试及整轮Go vet/test通过。请求体包装仅读取时记录错误，不缓冲或提前读取，不改变暂存/上传清理。CLIP原失败任务已自动重试完成且向量存在，本次不改推理重试或重处理资产。
+- 使用现存GeoNames 2026-10-19别名包（原SHA256不变）与线上worker的2026-10-29底库完整重新生成中文目录；44437条记录，三个底库SHA256匹配。修订来源说明及维护文档，明确完整底库来自worker而非精简Go API镜像；Python既有生成测试通过，未下载或提交原始大包。
+- 从现有content_coordination.sql生成fork_content_inventory_generation的registerFunction声明，并登记到预期schema；SQL体与已发布迁移完全一致，133份历史迁移校验通过，不改历史迁移、触发器或数据库函数。新增不可变worker镜像修复上下文构建器，覆盖中文资源/许可及必要schema模块，构建前校验底库指纹，不启动进程或执行数据库操作。
+- 单agent执行。生产部署与实际导入核验尚待本次镜像构建后完成；不会以源码检查替代线上验证。回退使用原API/worker镜像；中文辅助目录可保留或按原版本校验重新加载，不回写照片EXIF或用户地点。
+
 2026-12-09 server目录整理版本部署与推送
 - 按用户授权部署API源码提交8d89a98246a01f8eb9b2ab6fc3f3d5a66a2ec656，已整合当前dev47b176ab5，未回退全局内容存储、共享时间线、独立上传锁池或账号同步租约。特性分支codex/feature-go-worker已推送Fork；随后按既有流程快进汇入dev并推送，不改main或上游历史。
 - 使用Homelab的nas-manage共享nas-shared构建器生成unimich-api:server-layout-20261209-8d89a982，镜像sha256:3f560bf1f69fe30606649ab92e9a592f7692562a4638e37974c0a98326bdff52；来源提交标签在业务层后。保留当前公开工具/Web字节及content-inventory维护程序，不将旧r318 worker镜像或未完成接管的Go worker部署到生产。

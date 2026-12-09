@@ -33,6 +33,7 @@ import {
   fork_iphone_promote_checksum,
   fork_iphone_reference_state,
 } from 'src/schema/functions/fork-iphone-checksum.js';
+import { fork_content_inventory_generation } from 'src/schema/functions/fork-content-inventory.js';
 import { ActivityTable } from 'src/schema/tables/activity.table.js';
 import { AlbumAssetAuditTable } from 'src/schema/tables/album-asset-audit.table.js';
 import { AlbumAssetTable } from 'src/schema/tables/album-asset.table.js';
@@ -228,6 +229,7 @@ export class ImmichDatabase {
   ];
 
   functions = [
+    fork_content_inventory_generation,
     fork_iphone_client_checksum,
     fork_iphone_promote_checksum,
     fork_iphone_reference_state,

@@ -28,10 +28,31 @@ type requestKey struct{}
 
 // requestState 拥有一次 HTTP 请求的关联 ID、固定路由和首个原始错误；不保存用户输入。
 type requestState struct {
-	id    string
-	mutex sync.Mutex
-	route string
-	err   error
+	id      string
+	mutex   sync.Mutex
+	route   string
+	err     error
+	bodyErr error
+}
+
+// requestBody 透传原请求体，只记录底层读取失败；关闭责任仍由net/http及原处理器持有。
+// 独立标记请求流错误，避免把内部文件/上游服务的unexpected EOF误判为客户端上传中断。
+type requestBody struct {
+	io.ReadCloser
+	state *requestState
+}
+
+// Read 透传字节数和错误，不预读或缓冲；正常EOF不是失败，不改变流式上传及其清理路径。
+func (b *requestBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.state.mutex.Lock()
+		if b.state.bodyErr == nil {
+			b.state.bodyErr = err
+		}
+		b.state.mutex.Unlock()
+	}
+	return n, err
 }
 
 var requestSequence atomic.Uint64
@@ -151,6 +172,7 @@ func ErrorAttrs(err error) []slog.Attr {
 
 // HTTP 为所有入口关联请求与响应，健康 ping 成功静默、静态资源 DEBUG，正常 API INFO、慢请求 WARN、5xx ERROR。
 // 慢阈值为一秒；流式/升级连接不按持续时间误判。panic 记录后交给原 net/http 恢复，不改变原响应协议。
+// 已确认请求取消记INFO，请求体提前结束记WARN；保留尝试写入的真实状态码，不能伪造499或掩盖其他内部错误。
 func HTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-ID")
@@ -163,6 +185,9 @@ func HTTP(next http.Handler) http.Handler {
 			}
 		}
 		state := &requestState{id: id, route: "unmatched"}
+		if r.Body != nil && r.Body != http.NoBody {
+			r.Body = &requestBody{ReadCloser: r.Body, state: state}
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/socket.io") {
 			state.route = "/api/socket.io"
 		}
@@ -191,7 +216,7 @@ func HTTP(next http.Handler) http.Handler {
 				return
 			}
 			state.mutex.Lock()
-			route, err := state.route, state.err
+			route, err, bodyErr := state.route, state.err, state.bodyErr
 			state.mutex.Unlock()
 			elapsed := time.Since(start)
 			level := slog.LevelInfo
@@ -206,11 +231,21 @@ func HTTP(next http.Handler) http.Handler {
 			if status >= 500 {
 				level = slog.LevelError
 			}
+			message, outcome := "HTTP request completed", ""
+			// 同时确认请求已取消和错误属于取消链；真实SQL故障、服务内部取消及panic仍按故障记录。
+			if panicValue == nil && errors.Is(r.Context().Err(), context.Canceled) && (errors.Is(err, context.Canceled) || errors.Is(err, io.ErrUnexpectedEOF)) {
+				level, message, outcome = slog.LevelInfo, "HTTP request canceled", "request_canceled"
+			} else if panicValue == nil && errors.Is(err, io.ErrUnexpectedEOF) && errors.Is(bodyErr, io.ErrUnexpectedEOF) {
+				level, message, outcome = slog.LevelWarn, "HTTP request body interrupted", "incomplete_request_body"
+			}
 			attrs := []slog.Attr{slog.String("method", r.Method), slog.String("route", route), slog.Int("status", status), slog.Int64("duration_ms", elapsed.Milliseconds()), slog.Int("bytes", wrapped.BytesWritten())}
+			if outcome != "" {
+				attrs = append(attrs, slog.String("outcome", outcome))
+			}
 			if status >= 500 {
 				attrs = append(attrs, ErrorAttrs(err)...)
 			}
-			slog.LogAttrs(ctx, level, "HTTP request completed", attrs...)
+			slog.LogAttrs(ctx, level, message, attrs...)
 			if panicValue != nil {
 				panic(panicValue)
 			}
