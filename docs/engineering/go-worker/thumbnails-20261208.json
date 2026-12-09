@@ -1,0 +1,510 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_thumbnails_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "upstream": "v3.4.2",
+  "businessHandlers": [
+    {
+      "name": "AssetGenerateThumbnailsQueueAll",
+      "cases": 11
+    },
+    {
+      "name": "PersonGenerateThumbnail",
+      "cases": 16
+    },
+    {
+      "name": "AssetGenerateThumbnails",
+      "cases": 26
+    },
+    {
+      "name": "AssetEditThumbnailGeneration",
+      "cases": 10
+    }
+  ],
+  "cases": 63,
+  "typescriptBusinessCalls": 63,
+  "goBusinessCalls": 63,
+  "totalBusinessCalls": 126,
+  "nativePrimitiveCases": 47,
+  "oldProfileImageRegressionCases": 36,
+  "goHashCases": 47,
+  "goRendererBridgeCases": 47,
+  "videoCommandPolicyCases": 8,
+  "currentMigrationCountAssetAndEditor": 130,
+  "currentMigrationTables": 93,
+  "fullMigrationSchemaQueueAllAndPerson": false,
+  "productionAccess": false,
+  "productionDeployed": false,
+  "fullQueueAcceptance": false,
+  "realFiles": true,
+  "mediaTouched": "synthetic-only",
+  "realSharp": true,
+  "realLibvips": true,
+  "realFFmpeg": true,
+  "realExifTool": true,
+  "actualCameraRawSamples": false,
+  "actualHDRRender": false,
+  "queueDeletePhysicallyExecuted": false,
+  "assetAndEditorScenarios": [
+    {
+      "name": "image-default",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "transparent-png",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "display-p3",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "orientation-from-original",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "progressive-jpeg",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "jxl-images",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "fullsize-unsupported",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "panorama",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "raw-nef-fallback",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "embedded-nef-small-preview",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "embedded-nef-orientation",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "embedded-nef-fullsize-format-flags",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "edited-crop-rotate-mirror",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "editor-crop",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "editor-rotate",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "editor-remove-edits",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "editor-no-prior-files",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "editor-hidden",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "hidden",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "skipped",
+      "error": ""
+    },
+    {
+      "name": "missing",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "failed",
+      "error": ""
+    },
+    {
+      "name": "missing-exif",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "failed",
+      "error": ""
+    },
+    {
+      "name": "unknown-type",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "skipped",
+      "error": ""
+    },
+    {
+      "name": "video",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "video-jxl-fallback",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "gif",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "video-missing-metadata",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "",
+      "error": "Missing video metadata for asset 50000000-0000-4000-8000-000000000001"
+    },
+    {
+      "name": "backup-restored",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "backup-source-snapshot",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "backup-editor",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "backup-invalid-recipe",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "",
+      "error": "incorrect header check"
+    },
+    {
+      "name": "no-search-row",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "success",
+      "error": ""
+    },
+    {
+      "name": "ocr-failure-retains-face-commit",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "",
+      "error": "thumbnail fixture ocr failure"
+    },
+    {
+      "name": "file-failure-retains-visibility",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "",
+      "error": "thumbnail fixture file failure"
+    },
+    {
+      "name": "hash-failure-retains-file-commit",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "",
+      "error": "thumbnail fixture hash failure"
+    },
+    {
+      "name": "dimensions-failure-retains-hash",
+      "job": "AssetEditThumbnailGeneration",
+      "outcome": "",
+      "error": "thumbnail fixture dimensions failure"
+    },
+    {
+      "name": "invalid-original",
+      "job": "AssetGenerateThumbnails",
+      "outcome": "",
+      "error": "Input file contains unsupported image format"
+    }
+  ],
+  "receipts": [
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-thumbnails-queue.log",
+      "sha256": "1882c9551bd94a6adbd00c2b89245a28633e49b9232461dd2994dca7722a8769",
+      "receipt": {
+        "kind": "worker_thumbnails_differential",
+        "images": {
+          "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "cases": 11,
+        "typescriptBusinessCalls": 11,
+        "goBusinessCalls": 11,
+        "totalBusinessCalls": 22,
+        "independentNodeChecks": 11,
+        "realPostgreSQL": true,
+        "realFiles": false,
+        "realHTTP": false,
+        "actualModelInference": false,
+        "realBullMQ": true,
+        "cleanup": "verified",
+        "productionMediaTouched": false,
+        "fullQueueAcceptance": false
+      }
+    },
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-thumbnails-person.log",
+      "sha256": "3a677fa974e313977e00bd3ad65cb941696b1a1c25a0c203c80b5d4314d7609b",
+      "receipt": {
+        "kind": "worker_person_thumbnail_differential",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "native": {
+          "binary": "/volume2/codex-home/mental1104/worktrees/go-worker/unimich/build/unimich-worker-thumbnails-native-3b4629e7d4ed/unimich-profile-image",
+          "builder": "sha256:bbb0b4ab8de165b1e11c4c04ef423e9054e6a34cff3f214de7ce38c83e42dfaa",
+          "sha256": "6904d055daa228e4df79eee1c8543f650a8ebf27263d72b600776198f3560b75"
+        },
+        "cases": 16,
+        "typescriptBusinessCalls": 16,
+        "goBusinessCalls": 16,
+        "totalBusinessCalls": 32,
+        "independentNodeChecks": 16,
+        "realPostgreSQL": true,
+        "realFiles": true,
+        "realLibvips": true,
+        "realSharpReference": true,
+        "realExifTool": true,
+        "cleanup": "verified",
+        "productionMediaTouched": false,
+        "fullQueueAcceptance": false
+      }
+    },
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-thumbnails-asset.log",
+      "sha256": "889b65401660979ffc40889de21d440e1bfb74089c70724fa4d597cbb49137ed",
+      "receipt": {
+        "kind": "worker_asset_thumbnails_differential",
+        "images": {
+          "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "native": {
+          "binary": "/volume2/codex-home/mental1104/worktrees/go-worker/unimich/build/unimich-worker-thumbnails-native-3b4629e7d4ed/unimich-profile-image",
+          "sha256": "6904d055daa228e4df79eee1c8543f650a8ebf27263d72b600776198f3560b75",
+          "reusedPriorArtifact": true
+        },
+        "currentMigrations": 130,
+        "cases": 36,
+        "typescriptBusinessCalls": 36,
+        "goBusinessCalls": 36,
+        "totalBusinessCalls": 72,
+        "independentNodeChecks": 36,
+        "fullMigrationSchema": true,
+        "realPostgreSQL": true,
+        "realFiles": true,
+        "realLibvips": true,
+        "realSharpReference": true,
+        "realExifTool": true,
+        "realFFmpeg": true,
+        "realBullMQ": true,
+        "cleanup": "verified",
+        "mediaTouched": "synthetic-only",
+        "fullQueueAcceptance": false
+      }
+    },
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-thumbnails-native.log",
+      "sha256": "2c6af5dc2919db9fb82cde9fcc8c89713cb135e1637b57ae9511c714b137796c",
+      "receipt": {
+        "kind": "worker_thumbnails_native_isolated",
+        "native": {
+          "binary": "/volume2/codex-home/mental1104/worktrees/go-worker/unimich/build/unimich-worker-thumbnails-native-965b3aec4774/unimich-profile-image",
+          "builder": "sha256:bbb0b4ab8de165b1e11c4c04ef423e9054e6a34cff3f214de7ce38c83e42dfaa",
+          "sha256": "6904d055daa228e4df79eee1c8543f650a8ebf27263d72b600776198f3560b75"
+        },
+        "image": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "cleanup": "verified",
+        "productionMediaTouched": false,
+        "fullBusinessHandlerAcceptance": false
+      }
+    }
+  ],
+  "sourceHashes": [
+    {
+      "path": "server/go-api/db/queries/worker_thumbnails.sql",
+      "sha256": "b4a537f58efb33c49d29a2eba23c6625cb5d0f5d5de47285f05a34386fe3759d"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_thumbnails_asset.sql",
+      "sha256": "f34dfea9003debb0dcd5ffa95df117e7b20de66a734a00f8c759805808f5618d"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/worker_thumbnails.go",
+      "sha256": "f3e0d2641ec5c373495da4335b068511b600c33c659a58fd5b9097a7d80bc841"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_thumbnails.sql.go",
+      "sha256": "1635b34a16cdb747448f046a11b1c634d1f859cdfad837acaa28812364b640e7"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_thumbnails_asset.sql.go",
+      "sha256": "f42d4a5727d8fd61c87a7f38d2cb47b9ddeeb500a8c459a8c396093a41241d5b"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_thumbnails.go",
+      "sha256": "a8e0951a99f97006adc21792645691db7d1657256fd16dea1761416f6f2b192f"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_thumbnails_asset.go",
+      "sha256": "c28555a157c28c65a58941648646b4512d72a7985ca7bcb45afe33ed2de49848"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_thumbnails_asset_differential_test.go",
+      "sha256": "5fddedef8db8a63da1293cd41a100cf9554737094a8da6b66d80237b29417bc9"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_thumbnails_differential_test.go",
+      "sha256": "6f13cdeb4a921f6b9a36cae695c49c8c3d8192b9b43a5defd21d5aac39a390c7"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_thumbnails_person_differential_test.go",
+      "sha256": "fc808734a595b233428fc9680d368947b96cfd8c58cc60fd3a8c478ac5ce807a"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_thumbnails_original.go",
+      "sha256": "3a0dcec8f8173ef408beaa4ad5d9941beb742e333db6f181af541f0fd8d96992"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails.go",
+      "sha256": "7c909d35d40501110e62e73f245531dcff51f19bd4828b8beb90a482f77f2a7f"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails_bridge_test.go",
+      "sha256": "b79b4197cfc14631ea80ec13d3166cb095f91e91c96d60ff401da3933cd30619"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails_hash.go",
+      "sha256": "47eed7b805a18c7e4863f07fbc486777d325576647c949c53a6481270716a6a2"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails_hash_test.go",
+      "sha256": "2f0612979ef35f0e26b3e01d6bf86052d5ba47bfa4f129718112a43dba60d944"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails_video.go",
+      "sha256": "0c820e3ae752ff408640bcc7261befffee83ea36e23767fb64bdcfa877201fae"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_thumbnails.go",
+      "sha256": "2b294a1511ad860849adea735cfd5a8cf1965f4104793d1fc4d3a83df8409a24"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_thumbnails_asset.go",
+      "sha256": "4103a8cdcb4d61680d67f1f65f0a64706db0f9f50f7d483a95c712c1d5e6008c"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_thumbnails_person.go",
+      "sha256": "0bb392e141d819a4a1e419942b19e25122ea7ff7372ed66df1d0937f1e667f6d"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_thumbnails.go",
+      "sha256": "b9a2091657c3863f43d42a6aea5affcd21b352147319f18db35895ebda6a38a3"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_thumbnails_asset.go",
+      "sha256": "280d8d6ac2a5f9a57f0a1c32ef58b6c4da6a1212603a549a0e53adb91631e740"
+    },
+    {
+      "path": "server/go-api/runtime/notices/worker-thumbnails/THUMBHASH-LICENSE",
+      "sha256": "cb617674a539bd988a3008e0741c7050dc44cccc5ba57f1755e3598f821d801a"
+    },
+    {
+      "path": "server/go-api/tools/profile-image/main.cpp",
+      "sha256": "70aa555e1aa988a52f04287efd56e9b0b09562ee11895d1eafd9148bf06a3ac3"
+    },
+    {
+      "path": "server/go-api/tools/profile-image/worker_thumbnails.hpp",
+      "sha256": "8ca474f24a7b63806bae8fd3ae6c806d0476c043087fff85656258ea5439cf60"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-thumbnails-asset.mjs",
+      "sha256": "e7c848e72744f32dd50ba6fb770cd4670c5d9fe7406391d9e768c41648417750"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-thumbnails-native.mjs",
+      "sha256": "e766aadb211701007bb297480f7fadc20f3b7da09f39d33aa400ff5ac268ca55"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-thumbnails-person.mjs",
+      "sha256": "62012ca5c77de314e8eff3a93980996a123fb99244a887e3777a8809cb129d69"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-thumbnails-queue.mjs",
+      "sha256": "9724375f2f56c2354a87a05317e128526f72f169276a517a0ab57bc6d8c6a6d6"
+    },
+    {
+      "path": "server/test/compatibility/worker-thumbnails-asset-fixture.cjs",
+      "sha256": "07a01e93a87df30500212da767215006e2c2b36ce74158cc665e0d56cdeab947"
+    },
+    {
+      "path": "server/test/compatibility/worker-thumbnails-embedded-fixture.cjs",
+      "sha256": "0d3045f5715c9d0627eb22b04b010a4a01b02db03b4e23ed5a41281c8e4697bb"
+    },
+    {
+      "path": "server/test/compatibility/worker-thumbnails-native-build.mjs",
+      "sha256": "d3d2518092e7f9db5f85ac164e280e33ad2d6a6a56879993bb4c1cc00c26d1a1"
+    },
+    {
+      "path": "server/test/compatibility/worker-thumbnails-native-fixture.cjs",
+      "sha256": "7ce969b0ec880956add2eb626aec349a369344eb2484f9b1603693d142261789"
+    },
+    {
+      "path": "server/test/compatibility/worker-thumbnails-person-fixture.cjs",
+      "sha256": "61af1f9134d8ba9c5a0c86eb0124a191d124e6b2ea0bb0961527a539508f8335"
+    },
+    {
+      "path": "server/test/compatibility/worker-thumbnails-queue-fixture.cjs",
+      "sha256": "a4853badb61d2ca71e7fddc078116afb608b2c7db30ef42487a9977ee713d2e3"
+    }
+  ]
+}

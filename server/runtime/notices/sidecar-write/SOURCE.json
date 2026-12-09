@@ -1,0 +1,11 @@
+{
+  "package": "exiftool-vendored",
+  "version": "39.0.1",
+  "image": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+  "sources": {
+    "WriteTask.js": "ba40418a463fbea2930f3309e09eb84368a92499b775e67caeb6e614b509a866",
+    "ExifToolTask.js": "20953ada9790a2139eec3e11354510476c16f8a35ae21aac7951463ac3061c20",
+    "FilenameCharsetArgs.js": "037fd9ff6916492b7d7d24eca5b191f06d205756df4fe848c0d4372f8dfb40ae"
+  },
+  "usage": "Native fixed SidecarWrite argument compatibility; no JavaScript runtime package shipped"
+}

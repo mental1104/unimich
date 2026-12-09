@@ -1,0 +1,948 @@
+{
+  "date": "2026-12-08",
+  "kind": "raw_pair_native_queue_components",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "receipts": [
+    {
+      "phase": "original",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "unicode": "sha256:1f07221285b552480ca19bef0b7384635a13f7688d66e5f826b57b0f346500e4"
+      },
+      "cases": 35,
+      "unicodeNames": 34,
+      "locale": {
+        "locale": "en-US",
+        "usage": "sort",
+        "sensitivity": "variant",
+        "ignorePunctuation": false,
+        "collation": "default",
+        "numeric": false,
+        "caseFirst": "false"
+      }
+    },
+    {
+      "phase": "raw-pair-protocol",
+      "notifications": [
+        {
+          "event": [
+            "on_asset_stack_update"
+          ],
+          "rooms": [
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "ledger": {
+        "status": "completed",
+        "attempts": 2,
+        "generation": 2
+      },
+      "sameStack": true,
+      "jobRemoved": true
+    },
+    {
+      "kind": "raw_pair_repository_sql_only",
+      "cleanup": "verified",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "unicode": "sha256:1f07221285b552480ca19bef0b7384635a13f7688d66e5f826b57b0f346500e4"
+      },
+      "mediaTouched": false,
+      "fullWorkerAcceptance": false
+    }
+  ],
+  "original": {
+    "kind": "raw_pair_repository_sql_only",
+    "icu": "78.3",
+    "locale": {
+      "locale": "en-US",
+      "usage": "sort",
+      "sensitivity": "variant",
+      "ignorePunctuation": false,
+      "collation": "default",
+      "numeric": false,
+      "caseFirst": "false"
+    },
+    "unicode": {
+      "names": [
+        "",
+        "a",
+        "A",
+        "a2",
+        "a10",
+        "é",
+        "é",
+        "É",
+        "İ",
+        "i̇",
+        "I",
+        "ß",
+        "ss",
+        "中",
+        "重",
+        "重庆",
+        "东京",
+        "東京",
+        "Ω",
+        "ΟΣ",
+        "ος",
+        "οσ",
+        "😀",
+        "🦄",
+        "a-b",
+        "a_b",
+        "a b",
+        "a.b",
+        "\n",
+        "a\nb",
+        "File.NEF",
+        "file.JPG",
+        "/Synthetic/1970/001.JPG",
+        "/Synthetic/1970/1.JPG"
+      ],
+      "lower": [
+        "",
+        "a",
+        "a",
+        "a2",
+        "a10",
+        "é",
+        "é",
+        "é",
+        "i̇",
+        "i̇",
+        "i",
+        "ß",
+        "ss",
+        "中",
+        "重",
+        "重庆",
+        "东京",
+        "東京",
+        "ω",
+        "ος",
+        "ος",
+        "οσ",
+        "😀",
+        "🦄",
+        "a-b",
+        "a_b",
+        "a b",
+        "a.b",
+        "\n",
+        "a\nb",
+        "file.nef",
+        "file.jpg",
+        "/synthetic/1970/001.jpg",
+        "/synthetic/1970/1.jpg"
+      ],
+      "indices": [
+        0,
+        28,
+        32,
+        33,
+        23,
+        22,
+        1,
+        2,
+        29,
+        26,
+        25,
+        24,
+        27,
+        4,
+        3,
+        5,
+        6,
+        7,
+        31,
+        30,
+        10,
+        9,
+        8,
+        12,
+        11,
+        21,
+        20,
+        19,
+        18,
+        16,
+        13,
+        17,
+        14,
+        15
+      ]
+    },
+    "cases": [
+      {
+        "id": "same-name-case-fold",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "rendered-anchor",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "missing-anchor",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "wrong-owner",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "video-anchor",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "deleted-anchor",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "anchor-hidden",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "anchor-locked",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "unsupported-png-anchor",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "single-asset",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "different-directory",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "camera-match",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000003",
+            "stackId": null
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "camera-model-case-diff",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "camera-missing-date",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "fractional-date-js-milliseconds",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "candidate-different-library",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "candidate-different-external",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "candidate-different-visibility",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "candidate-different-owner",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "archive-pair",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "external-library-pair",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "edited-anchor-excluded",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "edited-candidate-excluded",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "rendered-cover-locale-order",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000003",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000003"
+          }
+        ]
+      },
+      {
+        "id": "all-raw-cover-order",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "unicode-case-fold",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      },
+      {
+        "id": "canonical-collation-tie",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000003",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "existing-unchanged",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "50000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      {
+        "id": "append-existing",
+        "changed": [
+          "50000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "50000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      {
+        "id": "merge-existing-all-members",
+        "changed": [
+          "50000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000003",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "50000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      {
+        "id": "foreign-stack-owner-no-merge",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": [
+          {
+            "id": "50000000-0000-4000-8000-000000000001",
+            "ownerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      {
+        "id": "reuse-primary-reference",
+        "changed": [
+          "50000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "50000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "50000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "concurrent-anchors",
+        "changed": [
+          "",
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "uppercase-owner-identity",
+        "changed": [
+          "90000000-0000-4000-8000-000000000001"
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": "90000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "stacks": [
+          {
+            "id": "90000000-0000-4000-8000-000000000001",
+            "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+          }
+        ]
+      },
+      {
+        "id": "filename-path-mismatch",
+        "changed": [
+          ""
+        ],
+        "repeat": "",
+        "assets": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "stackId": null
+          },
+          {
+            "id": "20000000-0000-4000-8000-000000000002",
+            "stackId": null
+          }
+        ],
+        "stacks": []
+      }
+    ]
+  },
+  "passed": [
+    "TestNativeUnicodeFrozenReference",
+    "TestRawPairingAgainstTypeScript",
+    "TestRawPairingRollback",
+    "TestRawPairingQueueProtocol"
+  ],
+  "sources": {
+    "server/go-api/internal/adapters/postgres/raw_pairing.go": "ee5fdd44ee5e88af88317a846e816fdb115a36241144862f9ca28bc3f9395a29",
+    "server/go-api/internal/adapters/postgres/raw_pairing_differential_test.go": "fa0b25095e2b6e78dbf86256007e7b17728cea1e2e1318cb187aa249a6714b01",
+    "server/go-api/internal/adapters/postgres/raw_pairing_protocol_test.go": "718de1e74acadf43d7aa7a29b5692c7ac2fec9891d949d669892b33758f3c390",
+    "server/go-api/internal/adapters/postgres/sqlcgen/raw_pairing.sql.go": "d1a7944b23b0257d4f22c68e41064def06df91b3d05ebf49e4134964d7709408",
+    "server/go-api/db/queries/raw_pairing.sql": "6dcb919e4cafd02ec8e19296a7c534e1d6cf6f42dd8c9c7274fbd792953b2d51",
+    "server/go-api/internal/application/raw_pairing.go": "42b25b64dd02b011c267a1be504876fb24bdeb7b2a6bd7d76fc3e5b17cde24ea",
+    "server/go-api/internal/ports/raw_pairing.go": "3877275f5988348ea5d525e827c86a0f413823e87f1e08455cc6dccb54b61800",
+    "server/go-api/internal/adapters/events/stacks.go": "f1a9771fbc68652c7b27f437660efd243b724444059bb75aad325a274bd57434",
+    "server/go-api/internal/adapters/searchunicode/unicode.go": "26249c77003b6afdf3bd718458a372da7e016f45d7bf8c19a5c8bb4ebae042c2",
+    "server/go-api/tools/search-unicode/main.cpp": "6988c88f698e056c2ef257a04cced29c82d1d55bb1a335625e337940f97d5adb",
+    "server/test/compatibility/raw-pairing-cases.json": "94c2bf58da386cebffb16d78ce87560812e40e8ac458ea4595fa749f201ea391",
+    "server/test/compatibility/raw-pairing-schema.sql": "c8a47b52309c4cfd749c784298a8ed62319d2ff83d5bb0121030702b930085ba",
+    "server/test/compatibility/raw-pairing-fixture.cjs": "0ab9e9d53bfdb9a3d1c71d120efe2a9cf27e6c8b9a5c45a3281e46d11935502a",
+    "server/test/compatibility/raw-pairing-protocol.cjs": "34a06752d2abf6094b43813189cf8438472b878b16282fb37b0c33827ceb9cf4",
+    "server/test/compatibility/run-worker-raw-pairing.mjs": "075cdc3b28efd16adc876b101d5fcab2172be4110d0e6753f07478fafd802a26"
+  },
+  "fullWorkerAcceptance": false,
+  "revalidated": "2026-12-08"
+}

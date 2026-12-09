@@ -1,0 +1,654 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_execution_components_only",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "original": {
+    "kind": "worker_execution_control_flow_only",
+    "bullmq": "6.4.0",
+    "originalMethodSHA256": "2c6199d88eb6b8d79ed3a66e11e17330e20439785ea0e4acc96cecfd95b0b6c8",
+    "cases": [
+      {
+        "id": "pipeline-success",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|ocr|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "pipeline-skipped",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|skipped",
+          "ledger:finish|asset-fixture|ocr|skipped",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "pipeline-no-result",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|<unset>",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "pipeline-retry",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "pipeline-final-failure",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:fail|asset-fixture|ocr",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "pipeline-explicit-failure",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:fail|asset-fixture|ocr",
+          "event:error|Job handler returned failed: Ocr",
+          "event:complete"
+        ],
+        "error": "Job handler returned failed: Ocr",
+        "permanent": true
+      },
+      {
+        "id": "background-error-swallowed",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "background-explicit-failed",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:success|failed",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "background-undefined",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:success|<unset>",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "metadata-success",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|metadata-extraction",
+          "handler",
+          "event:success|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "metadata-failure-no-retry-state",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|metadata-extraction",
+          "handler",
+          "ledger:fail|asset-fixture|metadata-extraction",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "failure-at-event:start",
+        "trace": [
+          "event:start",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected event:start",
+          "event:complete"
+        ],
+        "error": "injected event:start",
+        "permanent": false
+      },
+      {
+        "id": "failure-at-ledger:start",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected ledger:start",
+          "event:complete"
+        ],
+        "error": "injected ledger:start",
+        "permanent": false
+      },
+      {
+        "id": "failure-at-event:success",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|success",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected event:success",
+          "event:complete"
+        ],
+        "error": "injected event:success",
+        "permanent": false
+      },
+      {
+        "id": "failure-at-ledger:finish",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|ocr|success",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected ledger:finish",
+          "event:complete"
+        ],
+        "error": "injected ledger:finish",
+        "permanent": false
+      },
+      {
+        "id": "failure-at-followup",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|ocr|success",
+          "followup",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected followup",
+          "event:complete"
+        ],
+        "error": "injected followup",
+        "permanent": false
+      },
+      {
+        "id": "failure-at-event:complete",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|ocr|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "injected event:complete",
+        "permanent": false
+      },
+      {
+        "id": "failure-record-error-keeps-original",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "error-listener-failure-overrides",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected event:error",
+        "permanent": false
+      },
+      {
+        "id": "complete-listener-failure-overrides",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:retry|asset-fixture|ocr",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected event:complete",
+        "permanent": false
+      },
+      {
+        "id": "asset-id-fallback",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fallback|ocr",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fallback|ocr|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "empty-id-does-not-fallback",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:success|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-library",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-metadataExtraction",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-videoMetadataExtraction",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-thumbnailGeneration",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-nikonPairing",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-sidecar",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-smartSearch",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-faceDetection",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-facialRecognition",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-duplicateDetection",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-ocr",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-editor",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-backgroundTask",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-backupDatabase",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-notifications",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-workflow",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-storageTemplateMigration",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-migration",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-videoConversion",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "queue-error-search",
+        "trace": [
+          "event:start",
+          "handler",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "stage-AssetGenerateThumbnails",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|thumbnail-generation",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|thumbnail-generation|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "stage-AssetDetectFaces",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|face-detection",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|face-detection|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "stage-SmartSearch",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|smart-search",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|smart-search|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "stage-AssetDetectDuplicates",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|duplicate-detection",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|duplicate-detection|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "stage-AssetStackNikonPair",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|raw-pairing",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|raw-pairing|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "stage-AssetEncodeVideo",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|video-encoding",
+          "handler",
+          "event:success|success",
+          "ledger:finish|asset-fixture|video-encoding|success",
+          "followup",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      },
+      {
+        "id": "handler-permanent-pipeline",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|ocr",
+          "handler",
+          "ledger:fail|asset-fixture|ocr",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "injected handler",
+        "permanent": true
+      },
+      {
+        "id": "handler-permanent-background",
+        "trace": [
+          "event:start",
+          "ledger:start|asset-fixture|video-encoding",
+          "handler",
+          "ledger:fail|asset-fixture|video-encoding",
+          "event:error|injected handler",
+          "event:complete"
+        ],
+        "error": "",
+        "permanent": false
+      }
+    ]
+  },
+  "goDifferentialCasesPassed": 50,
+  "sqlTestsPassed": [
+    "TestSessionCleanupPostgres",
+    "TestWorkerTaskLedgerPostgres"
+  ],
+  "sqlReceipt": [
+    {
+      "kind": "worker_session_cleanup_and_ledger_sql_only",
+      "postgresImage": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+      "network": "none",
+      "cleanup": "verified",
+      "bullmqAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/go-api/internal/application/worker_execution.go": "dbfd0deaba793ad4d14270ae4c41ed427359f7e402802268bfacab1116d6849c",
+    "server/go-api/internal/application/worker_execution_differential_test.go": "0b7892e67535fdd25e8cbd1f991d33bf46d09025fd91293eda9a3f684e1bb73d",
+    "server/go-api/internal/domain/worker_execution.go": "6e5fef76418048481aa527aae2b79b57d15ba81a3795dea6ddf52f8d060090e5",
+    "server/go-api/internal/ports/worker_execution.go": "a58bcb0a64985fa476f8d59d40fed46a0f1e9893753235d012a0f0c486348787",
+    "server/go-api/internal/adapters/postgres/worker_tasks.go": "bad30377ec2db1176a5636e3bf8efd47fb1304750fd95c3b03f5d75c0514b55b",
+    "server/go-api/internal/adapters/postgres/worker_tasks_integration_test.go": "d759cf116b26ebdda048ea73dcf687a765455552d88bf8c7f68673f3a425b5b4",
+    "server/go-api/db/queries/worker_tasks.sql": "c85f30f699cea1580c6561f2294c4a9b72e8f296fbfa9d00f8071c2c281b5774",
+    "server/test/compatibility/worker-execution-cases.json": "4b5978d171786ad2c30ff7202080bc7b06fc4ec733fa6e110c64c61554d58d9f",
+    "server/test/compatibility/worker-execution-fixture.cjs": "3e3f5dee2553ab225fd728ee6a6fe38392d3bc05151f5c748fdac2726f0d2277",
+    "server/test/compatibility/run-worker-execution.mjs": "91f1bf1a727177a76d5667034bf00012c1e51b4b00a53575744263ad7cf77127"
+  },
+  "revalidated": "2026-12-08"
+}

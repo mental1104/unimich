@@ -1,0 +1,240 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_background_composition_isolated",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "scope": "real composition of all 17 backgroundTask business handlers and downstream queue processing",
+  "businessHandlerCount": 18,
+  "backgroundBusinessHandlerCount": 17,
+  "businessStubs": false,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "receipts": [
+    {
+      "kind": "worker_background_composition_independent_check",
+      "initialTasks": 17,
+      "totalTasks": 24,
+      "syntheticAssetsDeleted": 3,
+      "syntheticUsersDeleted": 2,
+      "notifications": 5,
+      "keptFiles": 4,
+      "allRealBusinessHandlers": true,
+      "fullQueueAcceptance": false
+    },
+    {
+      "borrowedResourcesAlive": true,
+      "businessStubs": false,
+      "failedMetrics": false,
+      "fullQueueAcceptance": false,
+      "initialTasks": 17,
+      "kind": "worker_background_real_composition",
+      "rootDescriptorsAfterClose": 0,
+      "taskCounts": {
+        "AssetDelete": 3,
+        "AssetDeleteCheck": 1,
+        "AssetEmptyTrash": 1,
+        "AuditTableCleanup": 1,
+        "AuthChallengeCleanup": 1,
+        "FileDelete": 4,
+        "HlsSessionCleanup": 1,
+        "MemoryCleanup": 1,
+        "MemoryGenerate": 1,
+        "NotificationsCleanup": 1,
+        "PersonCleanup": 1,
+        "SessionCleanup": 1,
+        "TagCleanup": 1,
+        "UserDelete": 3,
+        "UserDeleteCheck": 1,
+        "UserSyncUsage": 1,
+        "VersionCheck": 1
+      },
+      "totalTasks": 24
+    },
+    {
+      "kind": "worker_background_composition_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+      },
+      "initialTasks": 17,
+      "totalTasks": 24,
+      "businessStubs": false,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "coverage": {
+    "syntheticSchemaOnly": true,
+    "realDatabase": true,
+    "realFiles": true,
+    "realBullMQ": true,
+    "independentNodeVerification": true,
+    "clientNotifications": 5,
+    "unchangedFileHashes": 4,
+    "versionCheck": "production with configured disabled switch; no external HTTP"
+  },
+  "remainingCompatibility": [
+    "Production runtime remains RAW-only",
+    "Configuration init/update subscriptions, scheduler and startup hooks not yet wired",
+    "Full original migrations/triggers and full failure/abort/reconnect matrix not proven by this single composition case",
+    "Other queues and three custom queues remain"
+  ],
+  "configurationSourceFinding": "Remote server events skip listeners without server=true; VersionService.onConfigUpdate is skipped remotely, SystemConfigService also performs logging/ML setup before cache clear",
+  "sources": {
+    "server/go-api/internal/app/worker_background.go": "482dc3e7685550e06199b7c7be1e166a54c6f752b8b7f32e51edf2378bbda5a2",
+    "server/go-api/internal/app/worker_background_integration_test.go": "d927c94a2601a77123cbef4b0391c89fc46b61b9cda953bb565ecde82cc7c01f",
+    "server/test/compatibility/run-worker-background-composition.mjs": "021b22b37ae5db403f2d2e841e3d2081e6ecd2c6595ad51314aead370f743fb2",
+    "server/test/compatibility/worker-background-composition.cjs": "86aca30b9378502a8e5b631981cbb0b91d398375b5776a595b82e575e01942f8",
+    "server/go-api/internal/application/worker_background_tasks.go": "dcf3ee50eb8583b1e4c2a250619652868a7165d6a36a7f109ba896aa5a28777f",
+    "server/go-api/internal/application/background_maintenance.go": "5d94fa6202f5cd8f282e871319ace5e442462f67e0c08feac12bf17a4cc4690b",
+    "server/go-api/internal/application/person_cleanup.go": "5b821e09d026d6e1d01da92e9c909ea4ecc910464bbb0811df77d71bb40b6f76",
+    "server/go-api/internal/application/audit_cleanup.go": "97310ffae663df0a7ddb78e402e2eb0771fbb7eba2dd300454dfa88edd7d5dff",
+    "server/go-api/internal/application/worker_trash.go": "97173fba7fbcf7892fc126c01f4a5e8be18c13271c85b1e228e65e7e9e8880e1",
+    "server/go-api/internal/application/worker_asset_delete.go": "42b2cc57181546a26019f84bab7126944c9005074989ecbd13c146b2a7757a57",
+    "server/go-api/internal/application/worker_file_delete.go": "5260e304a8686a634bd64c7e64de7eaba083e4e7c8eb421697beffc305c56d7f",
+    "server/go-api/internal/application/worker_user_check.go": "b5c4361abdb6848ce57222af3638667c6c9fa62840a4a786cd30855f96f63fb8",
+    "server/go-api/internal/application/worker_user_delete.go": "495e90b7ba75dffbf975a25250a311972e49dc8cd3ff252b77445dd956b87055",
+    "server/go-api/internal/application/worker_hls_cleanup.go": "0561ffa0273945f0f151dff58c9ee8001ebedb6be9c681ff8748ceba66228088",
+    "server/go-api/internal/application/worker_memory_generate.go": "98ba5961115207438570989ecf48f225daf2f9028f85a5daf12766479e413aa5",
+    "server/go-api/internal/application/worker_version_check.go": "3b541ae7b07b106f07121f9f85fc5a1497f354958033411dd93d41e5a0dff66c",
+    "server/go-api/internal/application/worker_configuration.go": "4a0c414a75f8f422e64c3d4b108fc65a7a8e1b8112c9399789efd4295aedffcc",
+    "server/go-api/internal/application/worker_execution.go": "dbfd0deaba793ad4d14270ae4c41ed427359f7e402802268bfacab1116d6849c",
+    "server/go-api/internal/adapters/jobqueue/background.go": "80ce881e728f478d68bf994903d1715d8edcf7fb17555afa704d8e0535218b91",
+    "server/go-api/internal/adapters/events/worker_asset_delete.go": "b0967fd1f9b68bbf39cd1b906fdaefc1772ee7be849d5d20cf06b86ac9f887f6",
+    "server/go-api/internal/adapters/events/worker_user_delete.go": "5fc76a5672c4270e5f535fb47fa05cd0ee4a21417660857545db70573d95f031",
+    "server/go-api/internal/adapters/storage/worker_people_unix.go": "3a083e679e08b57e3e66767dced73028a38ffd6731d3508648f9e130010e89dd",
+    "server/go-api/internal/adapters/storage/worker_unlink_unix.go": "4de31c0e63d8ebc25c28ff9197cd5a54aa742042214597af4e8dca4a5baf40f6",
+    "server/go-api/internal/adapters/storage/worker_user_directories.go": "05dfdb13f416a1def1e67fbf5eec145d089559b2cc9708ee4d293869fca68647",
+    "server/go-api/internal/adapters/storage/worker_hls_directories.go": "e943a1fc3f1e2791dc4fea413f9ecf9c1f0af0dacccfa2bf729e9aec57163e8d",
+    "server/src/services/system-config.service.ts": "d0987de113b0ef4505b93f09126c28285e8ab69c305eb1651bb232f38e8c6bc9",
+    "server/src/services/version.service.ts": "990f390c121e7b726bf52c891ce9ba640be4cb7a0e86624328251a3cc30ebd15",
+    "server/src/repositories/event.repository.ts": "ddc6eb16598e11a918af0034825afbf25fb0431a386538e74211cc0674fdb2bf",
+    "server/src/repositories/websocket.repository.ts": "fc48f862f5d1d5fc822b2cb4d6167812fbcb4a8a85426069c0185b452ad63092",
+    "server/src/repositories/machine-learning.repository.ts": "c9145d417e2d34f370770430c201fe82927d2fbfc87560c569b7716eeed0aadf",
+    "server/go-api/internal/app/worker.go": "040eea2407fc38d39224bc9df940b85a961983fdb637d4e2a007593afd6833fc",
+    "server/go-api/internal/config/worker.go": "b8bd66b1d5e9614ee390b11999df540f1c8ac82ecffcf9ceb42e6691fbe89194"
+  },
+  "versionBootstrapRevalidation": {
+    "date": "2026-12-08",
+    "baseComposition": [
+      {
+        "kind": "worker_background_composition_independent_check",
+        "initialTasks": 17,
+        "totalTasks": 24,
+        "versionStartup": false,
+        "syntheticAssetsDeleted": 3,
+        "syntheticUsersDeleted": 2,
+        "notifications": 5,
+        "keptFiles": 4,
+        "allRealBusinessHandlers": true,
+        "fullQueueAcceptance": false
+      },
+      {
+        "borrowedResourcesAlive": true,
+        "businessStubs": false,
+        "failedMetrics": false,
+        "fullQueueAcceptance": false,
+        "initialTasks": 17,
+        "kind": "worker_background_real_composition",
+        "rootDescriptorsAfterClose": 0,
+        "taskCounts": {
+          "AssetDelete": 3,
+          "AssetDeleteCheck": 1,
+          "AssetEmptyTrash": 1,
+          "AuditTableCleanup": 1,
+          "AuthChallengeCleanup": 1,
+          "FileDelete": 4,
+          "HlsSessionCleanup": 1,
+          "MemoryCleanup": 1,
+          "MemoryGenerate": 1,
+          "NotificationsCleanup": 1,
+          "PersonCleanup": 1,
+          "SessionCleanup": 1,
+          "TagCleanup": 1,
+          "UserDelete": 3,
+          "UserDeleteCheck": 1,
+          "UserSyncUsage": 1,
+          "VersionCheck": 1
+        },
+        "totalTasks": 24,
+        "versionStartup": false
+      },
+      {
+        "kind": "worker_background_composition_isolated",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+          "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+        },
+        "initialTasks": 17,
+        "totalTasks": 24,
+        "versionStartup": false,
+        "businessStubs": false,
+        "cleanup": "verified",
+        "mediaTouched": "synthetic-only",
+        "fullQueueAcceptance": false
+      }
+    ],
+    "withStartup": [
+      {
+        "kind": "worker_background_composition_independent_check",
+        "initialTasks": 17,
+        "totalTasks": 25,
+        "versionStartup": true,
+        "syntheticAssetsDeleted": 3,
+        "syntheticUsersDeleted": 2,
+        "notifications": 5,
+        "keptFiles": 4,
+        "allRealBusinessHandlers": true,
+        "fullQueueAcceptance": false
+      },
+      {
+        "borrowedResourcesAlive": true,
+        "businessStubs": false,
+        "failedMetrics": false,
+        "fullQueueAcceptance": false,
+        "initialTasks": 17,
+        "kind": "worker_background_real_composition",
+        "rootDescriptorsAfterClose": 0,
+        "taskCounts": {
+          "AssetDelete": 3,
+          "AssetDeleteCheck": 1,
+          "AssetEmptyTrash": 1,
+          "AuditTableCleanup": 1,
+          "AuthChallengeCleanup": 1,
+          "FileDelete": 4,
+          "HlsSessionCleanup": 1,
+          "MemoryCleanup": 1,
+          "MemoryGenerate": 2,
+          "NotificationsCleanup": 1,
+          "PersonCleanup": 1,
+          "SessionCleanup": 1,
+          "TagCleanup": 1,
+          "UserDelete": 3,
+          "UserDeleteCheck": 1,
+          "UserSyncUsage": 1,
+          "VersionCheck": 1
+        },
+        "totalTasks": 25,
+        "versionStartup": true
+      },
+      {
+        "kind": "worker_background_composition_isolated",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+          "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+        },
+        "initialTasks": 17,
+        "totalTasks": 25,
+        "versionStartup": true,
+        "businessStubs": false,
+        "cleanup": "verified",
+        "mediaTouched": "synthetic-only",
+        "fullQueueAcceptance": false
+      }
+    ],
+    "report": "version-bootstrap-20261208.json"
+  }
+}

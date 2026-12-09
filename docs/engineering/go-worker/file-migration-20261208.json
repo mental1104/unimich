@@ -1,0 +1,212 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_file_migration_body_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "cases": 37,
+  "typescriptBusinessCalls": 74,
+  "goBusinessCalls": 74,
+  "totalBusinessCalls": 148,
+  "disabledQueuePreserved": true,
+  "isolatedUnderlyingBodiesActivated": true,
+  "productionRoleEnabled": false,
+  "productionDeployed": false,
+  "fullWorkerAcceptance": false,
+  "receipts": [
+    {
+      "kind": "original_worker_file_migration",
+      "cases": 37,
+      "steps": 74,
+      "realEXDEV": true,
+      "disabledDefaultVerified": true
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-normal"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-no-files"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-missing"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-deleted"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-edited-only"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-identical"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-old-missing"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-target-parent-file"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-overwrite-target"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "resume-old"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "resume-new-only"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "resume-neither"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "resume-both"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "resume-same-record-path"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "record-create-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "record-update-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "path-save-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "record-delete-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "cross-device"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "cross-device-target"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "cross-device-directory"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "cross-device-corrupt-copy"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "cross-device-unlink-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "asset-config-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "person-normal"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "person-missing"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "person-empty"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "person-save-failure"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-default-disabled"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-activated"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-single-active"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-other-waiting"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-two-active"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-missing-root"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-symlink-root"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-1001"
+    },
+    {
+      "phase": "independent-file-migration-check",
+      "name": "queue-second-batch-failure"
+    },
+    {
+      "kind": "worker_file_migration_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "realPostgreSQL": true,
+      "realFiles": true,
+      "realEXDEV": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/go-api/internal/ports/worker_file_migration.go": "3280099562377c09a485780b4a50796526227573970ab1af30787e4024bb49e0",
+    "server/go-api/internal/application/worker_file_migration.go": "a3fc201fa63bac031610a9e3bb4e3839511d18dbc946c5058bd2ba151e6695d3",
+    "server/go-api/internal/adapters/postgres/worker_file_migration.go": "b4488159aef186f10d48d78278b11a19ecbda374a5c6d94a164086946be13c38",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_file_migration.sql.go": "0a62496dd7650bdde5c40d91b0902504e677cce6acdf7ceb02c6cd60350f4826",
+    "server/go-api/db/queries/worker_file_migration.sql": "f4aa23bd7ef5b1ab55968536f9b179382effb7bafd94cda363b58124effc741a",
+    "server/go-api/internal/adapters/jobqueue/worker_file_migration.go": "fcf3de4c599ceda1b372f84ddf5bc2549852fa749024db7a2ec1529e28e71970",
+    "server/go-api/internal/adapters/storage/worker_media_paths.go": "8b2aefff0655df600496e728cc83d4fccc64ea1f9695d5da18fde724fe87aab6",
+    "server/go-api/internal/adapters/storage/worker_file_migration.go": "9b17f32d601bcca199d1a3add5fce9da51caa022fd45edfe3aec2d5e7eba39db",
+    "server/go-api/internal/adapters/storage/worker_file_migration_linux.go": "a9459b21bcab8536cff0bc8c7bc79d0968879e428480d1143bf5653c25d5b7a5",
+    "server/go-api/internal/adapters/storage/worker_file_migration_darwin.go": "3d3a7b651e088c75c39aafbc41a6c821b1957d052f7b17bedbb9c1d10ba37cb3",
+    "server/go-api/internal/adapters/storage/worker_file_migration_other.go": "e71de9dabc76422c784c338846c23187cd5d9927edddbb8dcf934a590e7c4eb4",
+    "server/go-api/internal/adapters/postgres/worker_file_migration_differential_test.go": "75683d2fd01199061452db7fd5440feb424974e589bf8cf0caa7d8c4c2e64967",
+    "server/test/compatibility/worker-file-migration-fixture.cjs": "90bd27aebab413e65ceb5d6086ac4dde24fd74df7975b8e037f643acc4b37453",
+    "server/test/compatibility/run-worker-file-migration.mjs": "679fdb7a10d02c6a16c88f1b60644dceb0b751cd1c0dc9356ecc1676a7c96761",
+    "server/src/cores/storage.core.ts": "956822c76bb863490f8573abca63c28801a83f83138dfd456af0b65f7e08c0a1",
+    "server/src/services/media.service.ts": "2b8c0bbe06a2663d49f76ffa2949b9901bd790fe689543e8ab104e29e851e533",
+    "server/src/services/person.service.ts": "fc87b61e126cbff570082d5d0de4c4e05695cbde1e7db13d579b9fe9f3a22c42",
+    "server/src/repositories/move.repository.ts": "dcd3167b5f278f429454423193f18a8800c5aee5e3872a80160839250e165c0f",
+    "server/src/repositories/storage.repository.ts": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/person.repository.ts": "f16d0b465517b9ab6a355b7257446899802194d2b9282dd9e502d43aa10dc2f4",
+    "server/src/repositories/asset.repository.ts": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/constants.ts": "45f320726be2abef7faf68d14e55eb78dce92b05dd16ed808761ed6084422658"
+  }
+}

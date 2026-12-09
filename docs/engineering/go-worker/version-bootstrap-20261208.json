@@ -1,0 +1,1908 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_version_bootstrap_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "scope": "microservices version startup, history and hourly scheduler",
+  "businessHandlerCount": 18,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "stagedRuntimeQueues": [
+    "nikonPairing"
+  ],
+  "receipts": [
+    {
+      "kind": "original_worker_version_bootstrap",
+      "cases": 30,
+      "cronCases": 51
+    },
+    {
+      "kind": "worker_version_bootstrap_independent_queue_check",
+      "cases": 30
+    },
+    {
+      "kind": "worker_version_bootstrap_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+      },
+      "cases": 30,
+      "cronCases": 51,
+      "historyLockScenarios": 3,
+      "leadershipLifecycle": true,
+      "independentQueueChecks": 30,
+      "realPostgreSQL": true,
+      "boundaryRecorders": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "realComposition": [
+    {
+      "kind": "worker_background_composition_independent_check",
+      "initialTasks": 17,
+      "totalTasks": 25,
+      "versionStartup": true,
+      "syntheticAssetsDeleted": 3,
+      "syntheticUsersDeleted": 2,
+      "notifications": 5,
+      "keptFiles": 4,
+      "allRealBusinessHandlers": true,
+      "fullQueueAcceptance": false
+    },
+    {
+      "borrowedResourcesAlive": true,
+      "businessStubs": false,
+      "failedMetrics": false,
+      "fullQueueAcceptance": false,
+      "initialTasks": 17,
+      "kind": "worker_background_real_composition",
+      "rootDescriptorsAfterClose": 0,
+      "taskCounts": {
+        "AssetDelete": 3,
+        "AssetDeleteCheck": 1,
+        "AssetEmptyTrash": 1,
+        "AuditTableCleanup": 1,
+        "AuthChallengeCleanup": 1,
+        "FileDelete": 4,
+        "HlsSessionCleanup": 1,
+        "MemoryCleanup": 1,
+        "MemoryGenerate": 2,
+        "NotificationsCleanup": 1,
+        "PersonCleanup": 1,
+        "SessionCleanup": 1,
+        "TagCleanup": 1,
+        "UserDelete": 3,
+        "UserDeleteCheck": 1,
+        "UserSyncUsage": 1,
+        "VersionCheck": 1
+      },
+      "totalTasks": 25,
+      "versionStartup": true
+    },
+    {
+      "kind": "worker_background_composition_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+      },
+      "initialTasks": 17,
+      "totalTasks": 25,
+      "versionStartup": true,
+      "businessStubs": false,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "baseCompositionRevalidation": [
+    {
+      "kind": "worker_background_composition_independent_check",
+      "initialTasks": 17,
+      "totalTasks": 24,
+      "versionStartup": false,
+      "syntheticAssetsDeleted": 3,
+      "syntheticUsersDeleted": 2,
+      "notifications": 5,
+      "keptFiles": 4,
+      "allRealBusinessHandlers": true,
+      "fullQueueAcceptance": false
+    },
+    {
+      "borrowedResourcesAlive": true,
+      "businessStubs": false,
+      "failedMetrics": false,
+      "fullQueueAcceptance": false,
+      "initialTasks": 17,
+      "kind": "worker_background_real_composition",
+      "rootDescriptorsAfterClose": 0,
+      "taskCounts": {
+        "AssetDelete": 3,
+        "AssetDeleteCheck": 1,
+        "AssetEmptyTrash": 1,
+        "AuditTableCleanup": 1,
+        "AuthChallengeCleanup": 1,
+        "FileDelete": 4,
+        "HlsSessionCleanup": 1,
+        "MemoryCleanup": 1,
+        "MemoryGenerate": 1,
+        "NotificationsCleanup": 1,
+        "PersonCleanup": 1,
+        "SessionCleanup": 1,
+        "TagCleanup": 1,
+        "UserDelete": 3,
+        "UserDeleteCheck": 1,
+        "UserSyncUsage": 1,
+        "VersionCheck": 1
+      },
+      "totalTasks": 24,
+      "versionStartup": false
+    },
+    {
+      "kind": "worker_background_composition_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+      },
+      "initialTasks": 17,
+      "totalTasks": 24,
+      "versionStartup": false,
+      "businessStubs": false,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "releaseCheckRevalidation": [
+    {
+      "kind": "original_worker_version_check",
+      "cases": 47,
+      "steps": 94,
+      "realHTTP": true,
+      "realConfigurationCache": true
+    },
+    {
+      "kind": "worker_version_check_business_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 47,
+      "steps": 94,
+      "realHTTP": true,
+      "realConfigurationCache": true,
+      "boundaryRecorders": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    },
+    {
+      "kind": "worker_version_check_real_transport",
+      "httpRequests": [
+        {
+          "method": "GET",
+          "path": "/version",
+          "query": {
+            "channel": [
+              "stable"
+            ],
+            "existing": [
+              "1"
+            ]
+          }
+        }
+      ],
+      "notifications": [
+        {
+          "event": "on_new_release",
+          "data": [
+            {
+              "type": "patch",
+              "isAvailable": true,
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "serverVersion": {
+                "minor": 4,
+                "patch": 2,
+                "prerelease": null,
+                "featureLevel": 2,
+                "major": 3
+              },
+              "releaseVersion": {
+                "major": 3,
+                "minor": 4,
+                "patch": 3,
+                "prerelease": null,
+                "featureLevel": 2
+              }
+            }
+          ]
+        }
+      ],
+      "independentDatabaseState": true
+    },
+    {
+      "kind": "worker_version_check_transport_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4"
+      },
+      "cases": 1,
+      "independentNodeChecks": 1,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "originalReferenceSha256": "9ff950ec925676df2d020aa72dc2c57048ec47a99bb54ff72f91beaa157267a6",
+  "cases": [
+    {
+      "name": "first-install",
+      "index": 0,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "current",
+      "previous": "3.4.2",
+      "index": 1,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "old-memory-threshold",
+      "previous": "1.128.9",
+      "index": 2,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "1.128.9"
+      ],
+      "jobs": [
+        {
+          "name": "MemoryGenerate",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        },
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "threshold",
+      "previous": "1.129.0",
+      "index": 3,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "1.129.0"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "threshold-prerelease",
+      "previous": "1.129.0-rc.1",
+      "index": 4,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "1.129.0-rc.1"
+      ],
+      "jobs": [
+        {
+          "name": "MemoryGenerate",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        },
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "newer",
+      "previous": "2.0.0",
+      "index": 5,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "2.0.0"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "downgrade-record",
+      "previous": "4.0.0",
+      "index": 6,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "4.0.0"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "v-prefix",
+      "previous": "v1.128.9",
+      "index": 7,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "v1.128.9"
+      ],
+      "jobs": [
+        {
+          "name": "MemoryGenerate",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        },
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "whitespace",
+      "previous": " 1.128.9 ",
+      "index": 8,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        " 1.128.9 "
+      ],
+      "jobs": [
+        {
+          "name": "MemoryGenerate",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        },
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "build",
+      "previous": "1.128.9+build.2",
+      "index": 9,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "1.128.9+build.2"
+      ],
+      "jobs": [
+        {
+          "name": "MemoryGenerate",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        },
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "invalid",
+      "previous": "broken",
+      "index": 10,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "Invalid Version: broken",
+      "versions": [
+        "broken"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "range",
+      "previous": ">1.2.0",
+      "index": 11,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "Invalid Version: >1.2.0",
+      "versions": [
+        ">1.2.0"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "leading-zero",
+      "previous": "01.2.3",
+      "index": 12,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "Invalid Version: 01.2.3",
+      "versions": [
+        "01.2.3"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "short",
+      "previous": "1.2",
+      "index": 13,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "Invalid Version: 1.2",
+      "versions": [
+        "1.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "large-major",
+      "previous": "9007199254740992.1.0",
+      "index": 14,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "Invalid major version",
+      "versions": [
+        "9007199254740992.1.0"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "prerelease-zero",
+      "previous": "1.2.3-01",
+      "index": 15,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "Invalid Version: 1.2.3-01",
+      "versions": [
+        "1.2.3-01"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "same-semver-different-string",
+      "previous": "v3.4.2",
+      "index": 16,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "v3.4.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "no-leader-first",
+      "noLeader": true,
+      "index": 17,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": []
+    },
+    {
+      "name": "no-leader-current",
+      "previous": "3.4.2",
+      "noLeader": true,
+      "index": 18,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": []
+    },
+    {
+      "name": "no-leader-old",
+      "previous": "1.128.9",
+      "noLeader": true,
+      "index": 19,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "1.128.9"
+      ],
+      "jobs": [
+        {
+          "name": "MemoryGenerate",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "leader-error",
+      "leaderError": true,
+      "index": 20,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ]
+      ],
+      "error": "version bootstrap leadership failure",
+      "versions": [],
+      "jobs": []
+    },
+    {
+      "name": "check-throws",
+      "checkError": true,
+      "index": 21,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ]
+      ],
+      "error": "version bootstrap check failure",
+      "versions": [],
+      "jobs": []
+    },
+    {
+      "name": "check-failed-result",
+      "checkOutcome": "failed",
+      "index": 22,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "cron-error",
+      "cronError": true,
+      "index": 23,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ]
+      ],
+      "error": "version bootstrap cron failure",
+      "versions": [],
+      "jobs": []
+    },
+    {
+      "name": "read-error",
+      "readError": true,
+      "index": 24,
+      "table": "version_history_hidden",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "version bootstrap read failure",
+      "versions": [],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "write-error",
+      "writeError": true,
+      "index": 25,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "version bootstrap write failure",
+      "versions": [],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "memory-enqueue-error",
+      "previous": "1.128.9",
+      "memoryError": true,
+      "index": 26,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "MemoryGenerate"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "version bootstrap memory enqueue failure",
+      "versions": [
+        "3.4.2",
+        "1.128.9"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "latest-row-current",
+      "rows": [
+        [
+          "3.4.2",
+          "2021-01-01"
+        ],
+        [
+          "1.128.9",
+          "2020-01-01"
+        ]
+      ],
+      "index": 27,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "15 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2",
+        "1.128.9"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "random-zero",
+      "random": 0,
+      "index": 28,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "0 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    },
+    {
+      "name": "random-last-minute",
+      "random": 0.999999,
+      "index": 29,
+      "table": "version_history",
+      "trace": [
+        [
+          "leader"
+        ],
+        [
+          "check"
+        ],
+        [
+          "schedule",
+          "59 * * * *"
+        ],
+        [
+          "history-lock"
+        ],
+        [
+          "read"
+        ],
+        [
+          "append",
+          "3.4.2"
+        ],
+        [
+          "queue",
+          "VersionCheck"
+        ]
+      ],
+      "error": "",
+      "versions": [
+        "3.4.2"
+      ],
+      "jobs": [
+        {
+          "name": "VersionCheck",
+          "data": {},
+          "attempts": 1,
+          "removeOnComplete": true,
+          "delay": 0,
+          "priority": 0
+        }
+      ]
+    }
+  ],
+  "cronCases": [
+    {
+      "zone": "UTC",
+      "minute": 0,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T13:00:00.000Z"
+    },
+    {
+      "zone": "UTC",
+      "minute": 15,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T12:15:00.000Z"
+    },
+    {
+      "zone": "UTC",
+      "minute": 42,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T12:42:00.000Z"
+    },
+    {
+      "zone": "UTC",
+      "minute": 59,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T12:59:00.000Z"
+    },
+    {
+      "zone": "Asia/Shanghai",
+      "minute": 0,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T21:00:00.000+08:00"
+    },
+    {
+      "zone": "Asia/Shanghai",
+      "minute": 15,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T20:15:00.000+08:00"
+    },
+    {
+      "zone": "Asia/Shanghai",
+      "minute": 42,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T20:42:00.000+08:00"
+    },
+    {
+      "zone": "Asia/Shanghai",
+      "minute": 59,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T20:59:00.000+08:00"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "minute": 0,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T18:00:00.000+05:45"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "minute": 15,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T18:15:00.000+05:45"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "minute": 42,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T18:42:00.000+05:45"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "minute": 59,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-08T18:59:00.000+05:45"
+    },
+    {
+      "zone": "Pacific/Chatham",
+      "minute": 0,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-09T02:00:00.000+13:45"
+    },
+    {
+      "zone": "Pacific/Chatham",
+      "minute": 15,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-09T02:15:00.000+13:45"
+    },
+    {
+      "zone": "Pacific/Chatham",
+      "minute": 42,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-09T02:42:00.000+13:45"
+    },
+    {
+      "zone": "Pacific/Chatham",
+      "minute": 59,
+      "after": "2026-12-08T12:14:59.999Z",
+      "next": "2026-12-09T02:59:00.000+13:45"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 0,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 15,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 30,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 42,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 44,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 45,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 59,
+      "after": "2026-03-08T06:59:59Z",
+      "next": "2026-03-08T03:00:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 0,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:00:00.000-05:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 15,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:15:00.000-05:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 30,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:30:00.000-05:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 42,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:42:00.000-05:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 44,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:44:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 45,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:45:00.000-04:00"
+    },
+    {
+      "zone": "America/New_York",
+      "minute": 59,
+      "after": "2026-11-01T05:43:00Z",
+      "next": "2026-11-01T01:59:00.000-04:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 0,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:30:00.000+11:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 15,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:45:00.000+11:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 30,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:30:00.000+11:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 42,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:42:00.000+11:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 44,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:44:00.000+11:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 45,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:45:00.000+11:00"
+    },
+    {
+      "zone": "Australia/Lord_Howe",
+      "minute": 59,
+      "after": "2026-10-03T15:29:59Z",
+      "next": "2026-10-04T02:59:00.000+11:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 0,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:00:00.000+14:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 15,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:15:00.000+14:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 30,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:30:00.000+14:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 42,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:42:00.000+14:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 44,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:44:00.000+14:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 45,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:45:00.000+14:00"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "minute": 59,
+      "after": "2011-12-30T09:59:59Z",
+      "next": "2011-12-31T00:59:00.000+14:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 0,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:44:30.000+00:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 15,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:44:30.000+00:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 30,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:44:30.000+00:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 42,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:44:30.000+00:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 44,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:44:30.000+00:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 45,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:45:00.000+00:00"
+    },
+    {
+      "zone": "Africa/Monrovia",
+      "minute": 59,
+      "after": "1972-01-07T00:44:29Z",
+      "next": "1972-01-07T00:59:00.000+00:00"
+    }
+  ],
+  "cronSource": {
+    "image": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+    "package": "cron",
+    "version": "4.4.0",
+    "repository": {
+      "type": "git",
+      "url": "https://github.com/kelektiv/node-cron.git"
+    },
+    "reference": "dist/time.js:getNextDateFrom",
+    "referenceSha256": "76fae45457d4930a0a98895519e2ec46ab397dcd00c0ec3d66c4239d6797524e",
+    "nativePort": "internal/adapters/schedule/worker_version.go",
+    "scope": "fixed hourly version-check expression; no Node runtime dependency"
+  },
+  "cancellationScenarios": [
+    "leader",
+    "check",
+    "schedule",
+    "history-lock",
+    "read",
+    "rules",
+    "append",
+    "memory"
+  ],
+  "remainingCompatibility": [
+    "Full configuration/ML/logging/concurrency and other startup hooks remain",
+    "Leadership socket loss must be connected to runtime/scheduler shutdown before production use",
+    "Full original migration schema, all mixed failure/abort/restore cases, capacity and clients unverified",
+    "API-owned nightly production scheduling is not proven by worker bootstrap",
+    "Other queues and three custom queues remain"
+  ],
+  "sources": {
+    "server/go-api/internal/ports/worker_version_bootstrap.go": "fb5bc521645d1178a37afa3301fbe27b33caa62f5cc179e58ca48d0f46b78d4b",
+    "server/go-api/internal/application/worker_version_bootstrap.go": "0eb398c6811b45f632cbb6b08632c938b9bcceb02357e61d44ca75eb1626b0a9",
+    "server/go-api/internal/application/worker_version_bootstrap_test.go": "af104c428236760d22cd5a61ce85f10337619e56bfb9b242f4a7252123b33f05",
+    "server/go-api/internal/adapters/postgres/worker_version_bootstrap.go": "0ef7ed5a6ddf356f8e9726d51e684d7509548bd48accafcdfd0c425449763d20",
+    "server/go-api/db/queries/worker_version_bootstrap.sql": "f533ea987032a806e11f35753789b9f1b26ded098f2167fcf810c57e9d0e1a7c",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_version_bootstrap.sql.go": "5f668fffc8cdcb2aa99784a26082ec8ea23289867cd76a52390203c91b5f0159",
+    "server/go-api/internal/adapters/postgres/worker_version_bootstrap_differential_test.go": "7fc6feafce65a9a8d515fef18288fa1e607958a66dca73e1e30c82bb0b914103",
+    "server/go-api/internal/adapters/postgres/worker_version_history_lock_test.go": "8dd4507c6984ec5fb8a0008a30db3fa55cc2668e64fc4cb830be9e457c268c75",
+    "server/go-api/internal/adapters/postgres/worker_version_leadership_test.go": "7294ba6390c55c29f7e5ddb056feee979cc809f9f8c1f9eb5258b8974ef84129",
+    "server/go-api/internal/adapters/schedule/worker_version.go": "302cf134c4187e33cadaaf8ac27411abf102a8fcf9ced86bece05db84b3de1bd",
+    "server/go-api/internal/adapters/schedule/worker_version_test.go": "efa7c2b15aa9d9de3fc5c433e8939d84b438c9fbbc2eae58aa047353b103cc4f",
+    "server/go-api/internal/adapters/versioncheck/rules.go": "6b0d157846c90d64c54d84b262014989abc7a821b1b16f2e363bd534991591a1",
+    "server/go-api/internal/adapters/versioncheck/history_test.go": "7bcbe59a26a47691b3e81f300b347b16f0fbb146cbe8c2a36b5441e338e404c6",
+    "server/go-api/internal/adapters/jobqueue/worker_version_bootstrap.go": "6c10da9dc926c5c0ffce2cd2f4dffccf5dbdef5635692e82d904226c0b920680",
+    "server/go-api/internal/app/worker_background.go": "482dc3e7685550e06199b7c7be1e166a54c6f752b8b7f32e51edf2378bbda5a2",
+    "server/go-api/internal/app/worker_background_integration_test.go": "d927c94a2601a77123cbef4b0391c89fc46b61b9cda953bb565ecde82cc7c01f",
+    "server/test/compatibility/worker-version-bootstrap-fixture.cjs": "cdccc9a58cf7d57fc64f32f011a122fafed9633f7bdc89f9a7ad0dedbe91ecfb",
+    "server/test/compatibility/run-worker-version-bootstrap.mjs": "e8586a4f6a9024719ae47a6df2aff03df90655cf3e6f81611c79d2d6820727b4",
+    "server/test/compatibility/worker-background-composition.cjs": "86aca30b9378502a8e5b631981cbb0b91d398375b5776a595b82e575e01942f8",
+    "server/test/compatibility/run-worker-background-composition.mjs": "021b22b37ae5db403f2d2e841e3d2081e6ecd2c6595ad51314aead370f743fb2",
+    "server/go-api/tools/package-worker-cron.mjs": "c5611a53f9df1af2edaa0e73fa7227d1f78904db4f8a00a6df5a890546388eb6",
+    "server/go-api/runtime/notices/cron/LICENSE": "9eae0ed8b744dbc5e0077b6854b53cb8d037ccc02156a92a61854043a1b89eaa",
+    "server/go-api/runtime/notices/cron/SOURCE.json": "ddb5ab1058220f8a5ccf3b49f1b051ed89c67852eef997d253b4cfd064d1ab86",
+    "server/src/services/version.service.ts": "990f390c121e7b726bf52c891ce9ba640be4cb7a0e86624328251a3cc30ebd15",
+    "server/src/repositories/version-history.repository.ts": "18f6e3527fa79b3d8c1d69f62eb12f246344b5a2f9649430532c58417a7a5b1a",
+    "server/src/repositories/database.repository.ts": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade",
+    "server/src/repositories/cron.repository.ts": "1ea6fc95c54caf5461fd0a61e719a591d11a96789f9c8b574470c704413c2512",
+    "server/src/services/queue.service.ts": "21f73cf3d31ccf89dee6ab4eb3adf1a7ee1ad518470f20dcc40aade56dc93bee",
+    "server/src/services/system-config.service.ts": "d0987de113b0ef4505b93f09126c28285e8ab69c305eb1651bb232f38e8c6bc9",
+    "server/src/repositories/event.repository.ts": "ddc6eb16598e11a918af0034825afbf25fb0431a386538e74211cc0674fdb2bf",
+    "server/src/repositories/websocket.repository.ts": "fc48f862f5d1d5fc822b2cb4d6167812fbcb4a8a85426069c0185b452ad63092",
+    "server/src/utils/config.ts": "3f2bcc1754d5b919476359d689eada25a04db68d5c8fa01df5358e01fa60ed1f",
+    "server/src/utils/misc.ts": "a87ef332e35301a71995003d6f64e37c7a613ed3e37cacfc8aaf9499d2a2f9a4",
+    "server/go-api/internal/app/worker.go": "040eea2407fc38d39224bc9df940b85a961983fdb637d4e2a007593afd6833fc",
+    "server/go-api/internal/config/worker.go": "b8bd66b1d5e9614ee390b11999df540f1c8ac82ecffcf9ceb42e6691fbe89194"
+  }
+}

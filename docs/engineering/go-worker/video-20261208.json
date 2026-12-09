@@ -1,0 +1,380 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_video_business_and_command_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "upstream": "v3.4.2",
+  "businessHandlers": [
+    {
+      "name": "AssetEncodeVideoQueueAll",
+      "cases": 5
+    },
+    {
+      "name": "AssetEncodeVideo",
+      "cases": 26
+    }
+  ],
+  "cases": 31,
+  "typescriptBusinessCalls": 31,
+  "goBusinessCalls": 31,
+  "totalBusinessCalls": 62,
+  "typescriptTranscodeMethodCalls": 20,
+  "goTranscodeMethodCalls": 20,
+  "commandCases": 71,
+  "decisionCases": 12,
+  "actualLoopCancellationCases": 1,
+  "independentProcessLeakChecks": 31,
+  "actualStartupDeviceProbeCases": 1,
+  "fullMigrationSchema": true,
+  "currentMigrationCount": 130,
+  "originalTableCount": 93,
+  "defaultDisabledQueuePreserved": true,
+  "queueEnabledOnlyInDedicatedFixture": true,
+  "actualHardwareEncoding": false,
+  "actualHDRRendering": false,
+  "partialHardwareFallbackSuccessVerified": false,
+  "productionAccess": false,
+  "productionDeployed": false,
+  "fullQueueAcceptance": false,
+  "realFiles": true,
+  "realFFmpeg": true,
+  "realPostgreSQL": true,
+  "realBullMQ": true,
+  "mediaTouched": "synthetic-only",
+  "scenarios": [
+    {
+      "name": "default-queue-disabled",
+      "job": "AssetEncodeVideoQueueAll",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "enabled-queue",
+      "job": "AssetEncodeVideoQueueAll",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "enabled-force",
+      "job": "AssetEncodeVideoQueueAll",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "batch-1001-second-ledger-failure",
+      "job": "AssetEncodeVideoQueueAll",
+      "outcome": "",
+      "error": "video fixture second-batch failure",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "hls-batch-guard",
+      "job": "AssetEncodeVideoQueueAll",
+      "outcome": "skipped",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "hls-single-guard",
+      "job": "AssetEncodeVideo",
+      "outcome": "skipped",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "missing",
+      "job": "AssetEncodeVideo",
+      "outcome": "failed",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "wrong-type",
+      "job": "AssetEncodeVideo",
+      "outcome": "failed",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "no-exif",
+      "job": "AssetEncodeVideo",
+      "outcome": "failed",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "no-video",
+      "job": "AssetEncodeVideo",
+      "outcome": "failed",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "no-dimensions",
+      "job": "AssetEncodeVideo",
+      "outcome": "failed",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "encode-h264",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "reencode-preserves-file-identity",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "encode-hevc",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "encode-vp9",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "encode-av1",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "h264-two-pass",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "audio-only",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "video-only-no-audio",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "remux-matroska",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "skip-no-required-encoding",
+      "job": "AssetEncodeVideo",
+      "outcome": "skipped",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "disabled-deletes-old-register",
+      "job": "AssetEncodeVideo",
+      "outcome": "skipped",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "disabled-keeps-edited-register",
+      "job": "AssetEncodeVideo",
+      "outcome": "skipped",
+      "error": "",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "delete-error-retains-dispatch",
+      "job": "AssetEncodeVideo",
+      "outcome": "",
+      "error": "video fixture delete failure",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "upsert-error-retains-file",
+      "job": "AssetEncodeVideo",
+      "outcome": "",
+      "error": "video fixture upsert failure",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "software-invalid-input",
+      "job": "AssetEncodeVideo",
+      "outcome": "failed",
+      "error": "",
+      "transcodeCalls": 1
+    },
+    {
+      "name": "nvenc-actual-three-step-fallback",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 3
+    },
+    {
+      "name": "nvenc-software-fallback-also-fails",
+      "job": "AssetEncodeVideo",
+      "outcome": "",
+      "error": "ffmpeg exited with code 183: Error opening input file /tmp/unimich-worker-video-fixture/media/upload/source.mp4.\nError opening input files: Invalid data found when processing input\n",
+      "transcodeCalls": 3
+    },
+    {
+      "name": "nvenc-actual-two-step-fallback",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 2
+    },
+    {
+      "name": "qsv-no-device-before-try",
+      "job": "AssetEncodeVideo",
+      "outcome": "",
+      "error": "No /dev/dri devices found. If using Docker, make sure at least one /dev/dri device is mounted",
+      "transcodeCalls": 0
+    },
+    {
+      "name": "hidden-softdeleted-explicit",
+      "job": "AssetEncodeVideo",
+      "outcome": "success",
+      "error": "",
+      "transcodeCalls": 1
+    }
+  ],
+  "receipts": [
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-video.log",
+      "sha256": "e73b932705ea1b8e1ffb4cc30de731d2924346b0aa31cbf88aa2dec2a15af511",
+      "receipt": {
+        "kind": "worker_video_business_differential",
+        "images": {
+          "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "currentMigrations": 130,
+        "cases": 31,
+        "typescriptBusinessCalls": 31,
+        "goBusinessCalls": 31,
+        "totalBusinessCalls": 62,
+        "fullMigrationSchema": true,
+        "realPostgreSQL": true,
+        "realFFmpeg": true,
+        "realFiles": true,
+        "realBullMQ": true,
+        "actualHardwareEncoding": false,
+        "actualLoopCancellationCases": 1,
+        "independentProcessLeakChecks": 31,
+        "mediaTouched": "synthetic-only",
+        "productionAccess": false,
+        "defaultDisabledQueuePreserved": true,
+        "fullQueueAcceptance": false,
+        "cleanup": "verified"
+      }
+    },
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-video-command.log",
+      "sha256": "b88161ab7c1a0b16d6d845d0a8c1ebbc463308d6d3ff545da4d92dbd42cf5781",
+      "receipt": {
+        "kind": "worker_video_command_differential",
+        "image": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "cases": 71,
+        "decisionCases": 12,
+        "realOriginalGetCommandCalls": 71,
+        "goCommandCalls": 71,
+        "businessCalls": 0,
+        "actualHardwareEncoding": false,
+        "productionAccess": false,
+        "cleanup": "verified"
+      }
+    }
+  ],
+  "sourceHashes": [
+    {
+      "path": "server/go-api/db/queries/worker_video.sql",
+      "sha256": "f4acaea087f26439137186e75b49a9789de4680172c231ca322f08727d82c4a7"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/worker_video.go",
+      "sha256": "4f9a502f976df287f9c668e76da5442369313e8414000f47aab0741b1f853c21"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_video.sql.go",
+      "sha256": "bc259ef1e5378c25fe0acb6d9218e0c2f45ce07b32822d5c9af4c8fc2f0a1138"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_video.go",
+      "sha256": "0fdc65b3ca3417b5b6f84c10a38d3c63c043f431433f6d6f2c33393af07e3aa1"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_video_differential_test.go",
+      "sha256": "4bb63eecb575bb22b744e458587f2df55f3ebe31e27bfc0c0622c02ca8ef03a3"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_video.go",
+      "sha256": "d74477d573c8f6e9b82ddd7bd24e23a2fbfc2409fb73578ea257239d3e584792"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails.go",
+      "sha256": "7c909d35d40501110e62e73f245531dcff51f19bd4828b8beb90a482f77f2a7f"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_thumbnails_video.go",
+      "sha256": "0c820e3ae752ff408640bcc7261befffee83ea36e23767fb64bdcfa877201fae"
+    },
+    {
+      "path": "server/go-api/internal/adapters/workerthumbnails/worker_video.go",
+      "sha256": "5d95ca95864b919405e584fcc2e7f37dd6cd12ab5edc05f9c44aa4e41dbd3d1d"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_video.go",
+      "sha256": "826fae43a8a3864bb2827b05290047f2a49eddb7c9cb41b4fb939fe4edafe148"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_video_command.go",
+      "sha256": "698dcd5ff96cc1dfd3c5e7ec51c3d0ea14ed491c476794051aacdbdee5cf182d"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_video_command_differential_test.go",
+      "sha256": "b6ea97903c44a647aed75ab2097e72bc7660fa2a1770f87337f8fae643ee8273"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_video.go",
+      "sha256": "c337d941e4251d7c11486202861478bda061be2677bf08cc0bd53f2961eee226"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-video-command.mjs",
+      "sha256": "88c4668f4d71bc3406960e6e84d2b8369a168871cb7445e5430ca16e44798e42"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-video.mjs",
+      "sha256": "2cfea927ee82e43466f4304873e6b0562772374cabe8f08a5abd323d5e14abdb"
+    },
+    {
+      "path": "server/test/compatibility/worker-video-command-fixture.cjs",
+      "sha256": "bd3c58e4e7e02188760993c421868fe5b9eeab8f148c7ce45457191819875ad6"
+    },
+    {
+      "path": "server/test/compatibility/worker-video-fixture.cjs",
+      "sha256": "71184babdbb2301b921a85a0eca172d23195b13cbc66182834c7f5495f4d0548"
+    }
+  ]
+}

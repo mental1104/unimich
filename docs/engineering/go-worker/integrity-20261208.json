@@ -1,0 +1,1185 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_integrity_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "upstream": "v3.4.2",
+  "cases": [
+    {
+      "name": "untracked-asset",
+      "job": "IntegrityUntrackedFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 2,
+      "jobs": 0
+    },
+    {
+      "name": "untracked-files",
+      "job": "IntegrityUntrackedFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 3,
+      "jobs": 0
+    },
+    {
+      "name": "untracked-unicode",
+      "job": "IntegrityUntrackedFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "untracked-empty",
+      "job": "IntegrityUntrackedFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "syntax error at or near \")\""
+        },
+        {
+          "outcome": "",
+          "error": "syntax error at or near \")\""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-untracked",
+      "job": "IntegrityUntrackedRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 2,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-untracked-empty",
+      "job": "IntegrityUntrackedRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 4,
+      "jobs": 0
+    },
+    {
+      "name": "missing",
+      "job": "IntegrityMissingFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 2,
+      "jobs": 0
+    },
+    {
+      "name": "missing-empty",
+      "job": "IntegrityMissingFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 3,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-missing",
+      "job": "IntegrityMissingFilesRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-missing-empty",
+      "job": "IntegrityMissingFilesRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 3,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-checksum",
+      "job": "IntegrityChecksumFilesRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-checksum-empty",
+      "job": "IntegrityChecksumFilesRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 5,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-checksum-partial-read",
+      "job": "IntegrityChecksumFilesRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "queue-untracked",
+      "job": "IntegrityUntrackedFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 6
+    },
+    {
+      "name": "queue-untracked-refresh",
+      "job": "IntegrityUntrackedFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 2
+    },
+    {
+      "name": "queue-untracked-truthy",
+      "job": "IntegrityUntrackedFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 2
+    },
+    {
+      "name": "queue-missing",
+      "job": "IntegrityMissingFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 2,
+      "jobs": 2
+    },
+    {
+      "name": "queue-missing-refresh",
+      "job": "IntegrityMissingFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 2,
+      "jobs": 2
+    },
+    {
+      "name": "checksum-correct",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-mismatch",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-old-report-recovered",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-missing-report-removed",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-algorithm-remains-sha1",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-percentage-zero",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-exact-percentage",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-external-in-denominator",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-millisecond-time-stop",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-checkpoint-inclusive",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-empty-after-checkpoint",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-invalid-checkpoint",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "Invalid time value"
+        },
+        {
+          "outcome": "",
+          "error": "Invalid time value"
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-refresh-queue",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 2
+    },
+    {
+      "name": "delete-mixed-and-reenter",
+      "job": "IntegrityDeleteReports",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "delete-empty",
+      "job": "IntegrityDeleteReports",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 0
+    },
+    {
+      "name": "walk-all-supported-suffixes",
+      "job": "IntegrityUntrackedFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 6
+    },
+    {
+      "name": "checksum-deleted-skipped",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-external-skipped",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "untracked-empty-file-kind",
+      "job": "IntegrityUntrackedFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "queue-delete-undefined",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 6
+    },
+    {
+      "name": "queue-delete-null",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 0
+    },
+    {
+      "name": "queue-delete-checksum_mismatch",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 2
+    },
+    {
+      "name": "queue-delete-missing_file",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 4
+    },
+    {
+      "name": "queue-delete-untracked_file",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 2
+    },
+    {
+      "name": "queue-delete-unknown",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 0
+    },
+    {
+      "name": "queue-delete-",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 8,
+      "jobs": 0
+    },
+    {
+      "name": "queue-untracked-10001",
+      "job": "IntegrityUntrackedFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 10001,
+      "jobs": 4
+    },
+    {
+      "name": "queue-missing-10001",
+      "job": "IntegrityMissingFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 10001,
+      "jobs": 4
+    },
+    {
+      "name": "checksum-10001",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 10001,
+      "jobs": 4
+    },
+    {
+      "name": "queue-delete-10001",
+      "job": "IntegrityDeleteReportType",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 10001,
+      "jobs": 4
+    },
+    {
+      "name": "walk-10001",
+      "job": "IntegrityUntrackedFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 6
+    },
+    {
+      "name": "queue-second-batch-fault",
+      "job": "IntegrityMissingFilesQueueAll",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity queue failure"
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 10001,
+      "jobs": 3
+    },
+    {
+      "name": "untracked-sql-integrity_report-INSERT-50",
+      "job": "IntegrityUntrackedFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "missing-sql-integrity_report-INSERT-51",
+      "job": "IntegrityMissingFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "missing-sql-integrity_report-DELETE-52",
+      "job": "IntegrityMissingFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 3,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-untracked-sql-integrity_report-DELETE-53",
+      "job": "IntegrityUntrackedRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 4,
+      "jobs": 0
+    },
+    {
+      "name": "refresh-missing-sql-integrity_report-DELETE-54",
+      "job": "IntegrityMissingFilesRefresh",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 3,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-sql-integrity_report-DELETE-55",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "success",
+          "error": ""
+        },
+        {
+          "outcome": "success",
+          "error": ""
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-sql-integrity_report-DELETE-56",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 1,
+      "jobs": 0
+    },
+    {
+      "name": "checksum-sql-system_metadata-INSERT-57",
+      "job": "IntegrityChecksumFiles",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 0,
+      "jobs": 0
+    },
+    {
+      "name": "delete-sql-asset-UPDATE-58",
+      "job": "IntegrityDeleteReports",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 8,
+      "jobs": 0
+    },
+    {
+      "name": "delete-sql-integrity_report-DELETE-59",
+      "job": "IntegrityDeleteReports",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 8,
+      "jobs": 0
+    },
+    {
+      "name": "delete-sql-asset_file-DELETE-60",
+      "job": "IntegrityDeleteReports",
+      "steps": 2,
+      "outcomes": [
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        },
+        {
+          "outcome": "",
+          "error": "synthetic integrity SQL failure"
+        }
+      ],
+      "reports": 6,
+      "jobs": 0
+    }
+  ],
+  "sourceCalls": 122,
+  "goCalls": 122,
+  "handlerCount": 10,
+  "migrations": 130,
+  "realPostgreSQL": true,
+  "realFiles": true,
+  "realBullMQ": true,
+  "realSocketIORedis": true,
+  "registeredTrashListenersChecked": true,
+  "registeredHandlersChecked": true,
+  "independentSemanticAssertions": true,
+  "migrationLedgerUnchanged": true,
+  "productionTouched": false,
+  "fullWorkerAcceptance": false,
+  "totalBusinessCalls": 244,
+  "businessHandlers": [
+    "IntegrityUntrackedFiles",
+    "IntegrityUntrackedRefresh",
+    "IntegrityMissingFiles",
+    "IntegrityMissingFilesRefresh",
+    "IntegrityChecksumFilesRefresh",
+    "IntegrityUntrackedFilesQueueAll",
+    "IntegrityMissingFilesQueueAll",
+    "IntegrityChecksumFiles",
+    "IntegrityDeleteReports",
+    "IntegrityDeleteReportType"
+  ],
+  "images": {
+    "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+    "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+    "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+  },
+  "fileMedia": "synthetic-only",
+  "physicalUnlink": "synthetic-unreferenced-only",
+  "productionDeployed": false,
+  "fullQueueAcceptance": false,
+  "log": "/volume2/workflow/code/scratch/unimich-worker-integrity-differential.log",
+  "logSha256": "965fb4f71e736f149d66ece139ade848534ebe88aa2622241b867decd12d3f90",
+  "sources": [
+    {
+      "path": "server/go-api/internal/ports/worker_integrity.go",
+      "sha256": "905b7d9ec4a3d1201e2a57a6236ab00ebaf62611a1b64aeeeacab3a628911089"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_integrity.go",
+      "sha256": "948d2eff304b161d98998776805836da6063021ba5c3c73f8cfeebbd8ac350b9"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_integrity.go",
+      "sha256": "46648d8981f91da39d853a032121abe4f5b1525e62a3655ab03baf5e8178ec9a"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_integrity_differential_test.go",
+      "sha256": "90dadc1973f3077c91efb0bf03c6ffbc7ecedd5c69798eff2f88445d133c8bc4"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_integrity.go",
+      "sha256": "3d5e967eee45652ac171ee270c1b33a6274440f3bca3d7176e93263e1779e327"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/worker_integrity.go",
+      "sha256": "894418334a6f0b832429e23e0889320016b0d9d1d4b62d9ac61adf7df940697f"
+    },
+    {
+      "path": "server/go-api/internal/adapters/events/worker_integrity.go",
+      "sha256": "96bfa03994321ec06598f64e440db493c78d95a8ed507cac3e47b70371f479ff"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_integrity.sql",
+      "sha256": "6c5643e0a0225157da6fe9eba801267236c3f197234a6ae0b8be234b23a5a478"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_integrity.sql.go",
+      "sha256": "2bf4eda9b7db3cbb673a1b6fa6e9925aadbbdb6d0351f9f2b170cb1d37400fc4"
+    },
+    {
+      "path": "server/test/compatibility/worker-integrity-fixture.cjs",
+      "sha256": "4fd24ac98e556635a46993684fd5500ac16cccfdd76b2e332fb68f4ade50d893"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-integrity.mjs",
+      "sha256": "fcdcbd857e72e94063133961e75cbcdd63d98544a573d43327ac8b644a3f529a"
+    },
+    {
+      "path": "server/test/compatibility/worker-current-migrations.mjs",
+      "sha256": "890125cba27ff59c79f3a9d4e07141938d6226459e3602dfb4bd23f79daaeeb2"
+    },
+    {
+      "path": "server/test/compatibility/worker-schema-bootstrap.cjs",
+      "sha256": "88e261e23af44b70bde8502a538144f5a805c6b9696de1655b601b4f52813ca1"
+    },
+    {
+      "path": "server/go-api/internal/domain/media_types.go",
+      "sha256": "82ea1ef09673694c2c4ebb886a8a70b26220bbae7762d32e77ee54a8c3d4973d"
+    },
+    {
+      "path": "server/src/services/integrity.service.ts",
+      "sha256": "b50c3a54da440a267e7df0a01c6113cc67ba191e757838a41daa395b4ff8b5a4"
+    },
+    {
+      "path": "server/src/repositories/integrity.repository.ts",
+      "sha256": "d42b8b1b5150334502fbdf7528bbeca4bf08b7408913d7d55475c3fed83fc5cb"
+    },
+    {
+      "path": "server/src/repositories/storage.repository.ts",
+      "sha256": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d"
+    },
+    {
+      "path": "server/src/repositories/job.repository.ts",
+      "sha256": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9"
+    },
+    {
+      "path": "server/src/repositories/asset.repository.ts",
+      "sha256": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661"
+    },
+    {
+      "path": "server/src/services/notification.service.ts",
+      "sha256": "32b360947bea5a182540028a96cad47470f76687441604b8e572ce8d33ecf316"
+    },
+    {
+      "path": "server/src/repositories/websocket.repository.ts",
+      "sha256": "fc48f862f5d1d5fc822b2cb4d6167812fbcb4a8a85426069c0185b452ad63092"
+    },
+    {
+      "path": "server/src/repositories/event.repository.ts",
+      "sha256": "ddc6eb16598e11a918af0034825afbf25fb0431a386538e74211cc0674fdb2bf"
+    },
+    {
+      "path": "server/src/services/index.ts",
+      "sha256": "730a5670145fd20f4cf3541512c0e019a89e2284d5a45d84913a58155a5ddc59"
+    },
+    {
+      "path": "server/src/utils/mime-types.ts",
+      "sha256": "253569672e1d69d6aa528226615da091e2a63d2b927fee515c439894b2092083"
+    },
+    {
+      "path": "server/src/constants.ts",
+      "sha256": "45f320726be2abef7faf68d14e55eb78dce92b05dd16ed808761ed6084422658"
+    }
+  ]
+}

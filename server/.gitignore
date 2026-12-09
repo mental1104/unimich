@@ -44,3 +44,6 @@ core
 .reverse-geocoding-dump/
 
 **/node_modules/**
+
+# Go build artifact
+/binary

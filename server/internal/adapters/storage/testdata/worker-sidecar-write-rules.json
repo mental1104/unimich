@@ -1,0 +1,259 @@
+[
+  {
+    "tags": {
+      "Description": "plain",
+      "ImageDescription": "plain"
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-Description^=plain",
+      "-ImageDescription^=plain",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "Description": ""
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-Description^=",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "Description": "雪\r\n &amp; 😀\t<plain>"
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-Description^=&#38634;&#13;&#10; &amp; &#128512;&#9;<plain>",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "GPSLatitude": null,
+      "GPSLongitude": null
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-GPSLatitude^=",
+      "-GPSLongitude^=",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "Rating": 0
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-Rating^=0",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "TagsList": []
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-TagsList^=",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "TagsList": null
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-TagsList^=",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "TagsList": [
+        "雪",
+        "a,b",
+        "<tag>"
+      ]
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-TagsList^=&#38634;\u001fa,b\u001f<tag>",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "Description": " leading space"
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-Description^= leading space",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "Description": "\u0000\u001f﻿"
+    },
+    "rejected": true
+  },
+  {
+    "tags": {
+      "Description": "\u001f﻿"
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-Description^=&#31;&#127;&#65279;",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "DateTimeOriginal": "2020-01-02T11:04:05.123+08:00"
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-DateTimeOriginal^=2020-01-02T11:04:05.123+08:00",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  },
+  {
+    "tags": {
+      "TagsList": [
+        null,
+        "tag-a"
+      ]
+    },
+    "args": [
+      "-sep",
+      "\u001f",
+      "-E",
+      "-api",
+      "struct=1",
+      "-TagsList^=[,tag-a]",
+      "-api",
+      "largefilesupport=1",
+      "-overwrite_original",
+      "/tmp/1970.xmp",
+      "-ignoreMinorErrors",
+      "-use",
+      "MWG"
+    ]
+  }
+]

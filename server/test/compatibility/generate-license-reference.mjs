@@ -10,4 +10,4 @@ for(const mode of ['production','staging']){
  const block=source.match(new RegExp(`const ${mode}Keys = \\{([\\s\\S]*?)\\n\\};`))?.[1];assert(block);
  result[mode]=Object.fromEntries(['client','server'].map(kind=>{const value=block.match(new RegExp(`${kind}:\\s*'([^']+)'`))?.[1];assert(value);return [kind,value];}));
 }
-writeFileSync(resolve(root,'server/go-api/internal/adapters/license/public-keys.json'),JSON.stringify(result,null,2)+'\n');
+writeFileSync(resolve(root,'server/internal/adapters/license/public-keys.json'),JSON.stringify(result,null,2)+'\n');

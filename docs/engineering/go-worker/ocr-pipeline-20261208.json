@@ -1,0 +1,882 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_ocr_pipeline_and_independent_current_schema",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "fullWorkerAcceptance": false,
+  "ocrCompositionUsesFullMigrationSchema": false,
+  "ocrReceipts": [
+    {
+      "actualSQLFailureRetried": true,
+      "borrowedResourcesAlive": true,
+      "businessStubs": false,
+      "failedOutcomeAttempts": 1,
+      "initialTasks": 3,
+      "kind": "worker_ocr_real_composition",
+      "metrics": true,
+      "tasks": {
+        "Ocr": 5,
+        "OcrQueueAll": 1
+      },
+      "totalExecutions": 6
+    },
+    {
+      "kind": "worker_ocr_composition_independent_check",
+      "initialTasks": 3,
+      "totalExecutions": 6,
+      "generatedJobs": 2,
+      "realOneShotSQLFailure": true,
+      "permanentFailureAttempts": 1,
+      "retryAttempts": 2,
+      "stageAttempts": [
+        3,
+        1,
+        1
+      ],
+      "workflowJobs": 6,
+      "modelHTTPRequests": 4,
+      "syntheticFilesUnchanged": true,
+      "actualModelInference": false,
+      "businessStubs": false
+    },
+    {
+      "kind": "worker_ocr_composition_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "initialTasks": 3,
+      "totalExecutions": 6,
+      "businessStubs": false,
+      "realPostgreSQL": true,
+      "realHTTP": true,
+      "realFiles": true,
+      "actualModelInference": false,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "schemaReceipts": [
+    {
+      "kind": "worker_original_schema_bootstrap",
+      "migrations": 130,
+      "secondRunMigrations": 0,
+      "migrationLedgerUnchanged": true,
+      "originalTables": 93,
+      "currentSourceManifest": [
+        {
+          "name": "1744910873969-InitialMigration",
+          "source": "server/src/schema/migrations/1744910873969-InitialMigration.ts",
+          "sha256": "50ce30798f40f1b77e8ac6e0792ce035e1027a8e3af3e8166c7791a1bd9c1567"
+        },
+        {
+          "name": "1744991379464-AddNotificationsTable",
+          "source": "server/src/schema/migrations/1744991379464-AddNotificationsTable.ts",
+          "sha256": "48d178661ff1faf6571d153b8462b5f0abbd37e9a0112999773fe891e9a445ec"
+        },
+        {
+          "name": "1745244781846-AddUserAvatarColorColumn",
+          "source": "server/src/schema/migrations/1745244781846-AddUserAvatarColorColumn.ts",
+          "sha256": "1a2e9df86c7ec4212ebb8d72b520f435ac4586a6078c24775da7ae1f7efd2ec9"
+        },
+        {
+          "name": "1745902563899-AddAssetVisibilityColumn",
+          "source": "server/src/schema/migrations/1745902563899-AddAssetVisibilityColumn.ts",
+          "sha256": "b8a4cb1d77eee3b147f0e244c6740ec71d9876c62ca93e5f21d9630aea656055"
+        },
+        {
+          "name": "1746636476623-DropExtraIndexes",
+          "source": "server/src/schema/migrations/1746636476623-DropExtraIndexes.ts",
+          "sha256": "b044bfa3c47078d64880b0a5efea0cbbd9b5bf90a33859ea9f56f9a91fb09bef"
+        },
+        {
+          "name": "1746768490606-AddUserPincode",
+          "source": "server/src/schema/migrations/1746768490606-AddUserPincode.ts",
+          "sha256": "2c8ca8a44e6036ddf3700bd218da3e5db8f5d866f5c4137f8ccdd06ac9e40477"
+        },
+        {
+          "name": "1746844028242-AddLockedVisibilityEnum",
+          "source": "server/src/schema/migrations/1746844028242-AddLockedVisibilityEnum.ts",
+          "sha256": "54beddf820146021c238ee33e8cf49820e974e9966292f99f4f6ae99bb6f544e"
+        },
+        {
+          "name": "1746987967923-AddPinExpiresAtColumn",
+          "source": "server/src/schema/migrations/1746987967923-AddPinExpiresAtColumn.ts",
+          "sha256": "67b454c8013bf77d36b45cadfa1daca0f8cbf61d1fdbc5094944e0170fa77deb"
+        },
+        {
+          "name": "1747329504572-AddNewSessionColumns",
+          "source": "server/src/schema/migrations/1747329504572-AddNewSessionColumns.ts",
+          "sha256": "98b94f1425b6f88eeecb6a3d395eb1ab4c0a6d4dee9d4d82309e4241f46858e1"
+        },
+        {
+          "name": "1747338664832-SessionRename",
+          "source": "server/src/schema/migrations/1747338664832-SessionRename.ts",
+          "sha256": "348a88a2c1d28ef8c9df7c9e6929c3b21f3532bb5c5cad721bda43c70e3e6c77"
+        },
+        {
+          "name": "1747664684909-AddAlbumAuditTables",
+          "source": "server/src/schema/migrations/1747664684909-AddAlbumAuditTables.ts",
+          "sha256": "f9777518f8896b0c76efe3d622e934606cc29f5412424be0d3ed4182510f4458"
+        },
+        {
+          "name": "1749067526135-UserOnboardingDefault",
+          "source": "server/src/schema/migrations/1749067526135-UserOnboardingDefault.ts",
+          "sha256": "7185937b0beebc1dcba0f0562d43e8394931861716508b643b007d800a160d8a"
+        },
+        {
+          "name": "1750107668827-PartnerCreateId",
+          "source": "server/src/schema/migrations/1750107668827-PartnerCreateId.ts",
+          "sha256": "80034a38101cbbf8df2fc9fba489a676b39290f421d3e7dfc96b9d0a1174ccdd"
+        },
+        {
+          "name": "1750189909087-AddAlbumUserCreateFields",
+          "source": "server/src/schema/migrations/1750189909087-AddAlbumUserCreateFields.ts",
+          "sha256": "9e9b74fa9bcdbf78ebb03d5596af45d1ea4f25f61d2ad716acdd3f6c8771f8dc"
+        },
+        {
+          "name": "1750323941566-UnsetPrewarmDimParameter",
+          "source": "server/src/schema/migrations/1750323941566-UnsetPrewarmDimParameter.ts",
+          "sha256": "79611f3e92995480b365bf9245582410bc915d0c01a431b8bd4e1318acefaffa"
+        },
+        {
+          "name": "1750676477029-AlbumAssetUpdateId",
+          "source": "server/src/schema/migrations/1750676477029-AlbumAssetUpdateId.ts",
+          "sha256": "e31e473c841185934f42937cfe06c246a74de6e25d8535a06c88c3f472a33d71"
+        },
+        {
+          "name": "1750694237564-AlbumAssetAuditTable",
+          "source": "server/src/schema/migrations/1750694237564-AlbumAssetAuditTable.ts",
+          "sha256": "49c048c84cf3029119213e1d03ffd57ba554532e6f7ef16eed494010034d0eb2"
+        },
+        {
+          "name": "1750780093818-AddAlbumToAssetDeleteTrigger",
+          "source": "server/src/schema/migrations/1750780093818-AddAlbumToAssetDeleteTrigger.ts",
+          "sha256": "a333ffb95b56d2f679ed1c6e2ea1b8ea4ab0e682ab5fd563e8280407cb38b774"
+        },
+        {
+          "name": "1751035357937-MemorySyncChanges",
+          "source": "server/src/schema/migrations/1751035357937-MemorySyncChanges.ts",
+          "sha256": "31342b5796eb5cd966cbb75e5c868ac0e60bc28b9133bec8cc1123759bd7a5d7"
+        },
+        {
+          "name": "1751304834247-StackSyncChanges",
+          "source": "server/src/schema/migrations/1751304834247-StackSyncChanges.ts",
+          "sha256": "2fd07e88fa02368b6ca9e19d3387e8db472e99e7c244e8723f3cecca0a436d23"
+        },
+        {
+          "name": "1751924596408-AddOverrides",
+          "source": "server/src/schema/migrations/1751924596408-AddOverrides.ts",
+          "sha256": "8f13795a654f3c901d03e5e32e8ae23b9863c5d5fdf32bd7c3b2d0f005fc2e94"
+        },
+        {
+          "name": "1752004072340-UpdateIndexOverrides",
+          "source": "server/src/schema/migrations/1752004072340-UpdateIndexOverrides.ts",
+          "sha256": "2510c1c3dba23082b978d1b5845e0866a400a6896c5abf67beb67e366f0282ab"
+        },
+        {
+          "name": "1752152941084-PeopleAuditTable",
+          "source": "server/src/schema/migrations/1752152941084-PeopleAuditTable.ts",
+          "sha256": "d1c69c85705f9ba3437a9e9d380f07ea960edd5ef9710410f597b97c48b5e264"
+        },
+        {
+          "name": "1752161055253-RenameGeodataPKConstraint",
+          "source": "server/src/schema/migrations/1752161055253-RenameGeodataPKConstraint.ts",
+          "sha256": "f8b6101ee5df0732a10bfda46fd3de1dec1d424ce1bb4ec804578f28ebc05dc8"
+        },
+        {
+          "name": "1752161055254-AddActivityAssetFk",
+          "source": "server/src/schema/migrations/1752161055254-AddActivityAssetFk.ts",
+          "sha256": "8f2d70343fcd639b1d1c04741e3b504a8303f7ca51a2daf35acf0ef14a497a01"
+        },
+        {
+          "name": "1752169992364-AddIsPendingSyncReset",
+          "source": "server/src/schema/migrations/1752169992364-AddIsPendingSyncReset.ts",
+          "sha256": "e21bd82b9eb7e6ce0d0143553badac091495b4e49e88e9858a3b8e8a2626638d"
+        },
+        {
+          "name": "1752250924342-UserMetadataSync",
+          "source": "server/src/schema/migrations/1752250924342-UserMetadataSync.ts",
+          "sha256": "0a1a4588cbe5d0c7cf79e192dea435d7f89164c4980631dc2e63b24cd93c154e"
+        },
+        {
+          "name": "1752267649968-StandardizeNames",
+          "source": "server/src/schema/migrations/1752267649968-StandardizeNames.ts",
+          "sha256": "3004c7815d9652391cb53ce88fb87f8ae478a168842dfb5d76bd7677713b7021"
+        },
+        {
+          "name": "1752759108283-ConvertToAbsolutePaths",
+          "source": "server/src/schema/migrations/1752759108283-ConvertToAbsolutePaths.ts",
+          "sha256": "7bbd7add4189a75e6e4d952da8634ffc750604c1ed5ed323a881ae07402d0313"
+        },
+        {
+          "name": "1753104909784-AssetFaceUpdateIdAndAuditTable",
+          "source": "server/src/schema/migrations/1753104909784-AssetFaceUpdateIdAndAuditTable.ts",
+          "sha256": "e22083a1857923e950dc2229f454b623e0ac93040ce35782bc943adf02a64bd5"
+        },
+        {
+          "name": "1753464178233-RenameApiKeyPermissions",
+          "source": "server/src/schema/migrations/1753464178233-RenameApiKeyPermissions.ts",
+          "sha256": "e0e8ca2ee4a6e9b27a851dba33fccd5456424ded7008affa48bccde461c1ce26"
+        },
+        {
+          "name": "1753471866748-AddSharedLinkSlug",
+          "source": "server/src/schema/migrations/1753471866748-AddSharedLinkSlug.ts",
+          "sha256": "b1b7242e5b9f83b1175b2d3b758c77c309ee54092d1eab048949e5b73886621f"
+        },
+        {
+          "name": "1753800911775-ProfileImageCheckpointRemoval",
+          "source": "server/src/schema/migrations/1753800911775-ProfileImageCheckpointRemoval.ts",
+          "sha256": "9e32fa94fa41bb4ee3fa77311f40562faa4d40997e07685e8b5db7c7d897f934"
+        },
+        {
+          "name": "1754389095885-ResetAlbumAssetSync",
+          "source": "server/src/schema/migrations/1754389095885-ResetAlbumAssetSync.ts",
+          "sha256": "13cffa233445c09efcad1039cdf97d1315ac4f32f87d99b34767b8e545b89e93"
+        },
+        {
+          "name": "1756318797207-AssetMetadataTables",
+          "source": "server/src/schema/migrations/1756318797207-AssetMetadataTables.ts",
+          "sha256": "9cb69a1df6df485d00f0b0133b5f279716da127b04a655e3feb5dfae1688c8d7"
+        },
+        {
+          "name": "1758705774125-CreateAssetOCRTable",
+          "source": "server/src/schema/migrations/1758705774125-CreateAssetOCRTable.ts",
+          "sha256": "d6f3f558ebe18d20c3f613946c77374b4f4fd6df5cfa8e458b80326326d4d6a5"
+        },
+        {
+          "name": "1758705789125-CreateOCRSearchTable",
+          "source": "server/src/schema/migrations/1758705789125-CreateOCRSearchTable.ts",
+          "sha256": "1c6fb2b87da5ca83cf86c5c8c1427a3d5d320672f15131dedfbae907feb9f945"
+        },
+        {
+          "name": "1758705804128-UpsertOcrAssetJobStatus",
+          "source": "server/src/schema/migrations/1758705804128-UpsertOcrAssetJobStatus.ts",
+          "sha256": "49de6198d9a18cb2955d55ae26214dfecce9ed164e6da6c6f838b554de051fd0"
+        },
+        {
+          "name": "1761078763279-AddAppVersionColumnToSession",
+          "source": "server/src/schema/migrations/1761078763279-AddAppVersionColumnToSession.ts",
+          "sha256": "1a039dc4c8889f6ec018043f2e4914d1daf7ead70f43e4f98d370cbaf1bf340c"
+        },
+        {
+          "name": "1761755618862-FixColumnNames",
+          "source": "server/src/schema/migrations/1761755618862-FixColumnNames.ts",
+          "sha256": "7fbe68cfb8453e462da866bb08695491665fc567f300796e1e56a684621c863c"
+        },
+        {
+          "name": "1762297277677-AddPluginAndWorkflowTables",
+          "source": "server/src/schema/migrations/1762297277677-AddPluginAndWorkflowTables.ts",
+          "sha256": "601e9f4bb9fc85ebf0757886897e1a2c23df0528c24e9b0c0cf09165c7e9a6a5"
+        },
+        {
+          "name": "1764483051488-OCRBigramsForCJK",
+          "source": "server/src/schema/migrations/1764483051488-OCRBigramsForCJK.ts",
+          "sha256": "c0865b47b74638fd41a65b5b28faf2bbda9104d9133786cf642670f194656e7c"
+        },
+        {
+          "name": "1764698859174-SidecarInAssetFile",
+          "source": "server/src/schema/migrations/1764698859174-SidecarInAssetFile.ts",
+          "sha256": "871e0dfb93eb2bf580c239f20fafa8ecd8b2a48bab8162151d03c8874b9def78"
+        },
+        {
+          "name": "1764705680041-ChangeWorkflowTableColumnsName",
+          "source": "server/src/schema/migrations/1764705680041-ChangeWorkflowTableColumnsName.ts",
+          "sha256": "e768367459bae3cb8c9b72ded6fa9d8caf0204676b2b9649e6c31845da5f06ea"
+        },
+        {
+          "name": "1764957138636-AddLockedPropertiesToAssetExif",
+          "source": "server/src/schema/migrations/1764957138636-AddLockedPropertiesToAssetExif.ts",
+          "sha256": "e14b6206225aad853deb8af993b499ddb1fba42226e9f88dcbd5973eebc4a44c"
+        },
+        {
+          "name": "1768336661963-AddAssetWidthHeight",
+          "source": "server/src/schema/migrations/1768336661963-AddAssetWidthHeight.ts",
+          "sha256": "d8e521499964a30bd1855bd93e4d0599af72b38d7935f5beffdce2a8a261d1d7"
+        },
+        {
+          "name": "1768336671610-CreateAssetEditTable",
+          "source": "server/src/schema/migrations/1768336671610-CreateAssetEditTable.ts",
+          "sha256": "89f19347d749e705918393fd2676e5d945ac4154549e689751eb30e8128931e5"
+        },
+        {
+          "name": "1768336694315-CreateIsVisibleColumns",
+          "source": "server/src/schema/migrations/1768336694315-CreateIsVisibleColumns.ts",
+          "sha256": "1aeb98a91a0b087515df54c8ed7fc1ade445137f40afb9d7d332e050722357aa"
+        },
+        {
+          "name": "1768587436457-AddEditCountToAsset",
+          "source": "server/src/schema/migrations/1768587436457-AddEditCountToAsset.ts",
+          "sha256": "cf12b7205358a8e560aba93c7e6bc89f6edf8981c1199aa9c38bc3ca2eacd1ee"
+        },
+        {
+          "name": "1768757482271-SwitchToIsEdited",
+          "source": "server/src/schema/migrations/1768757482271-SwitchToIsEdited.ts",
+          "sha256": "effcfa9387a1842798d4873e16c19a5aea9e80f5be6202e8032f43a0a27fbff3"
+        },
+        {
+          "name": "1768828334807-AddIsEditedToAssetFile",
+          "source": "server/src/schema/migrations/1768828334807-AddIsEditedToAssetFile.ts",
+          "sha256": "4bf414c1962ade94ea5ecca293a85468da176a721feda12fd1b9f48944b4cc7d"
+        },
+        {
+          "name": "1768847456553-AddTagsToExif",
+          "source": "server/src/schema/migrations/1768847456553-AddTagsToExif.ts",
+          "sha256": "31776021cb6e39ff94ae89974effafe0fcd36b2fc494e92f4e4690c76c336eb1"
+        },
+        {
+          "name": "1769105700133-AddAssetEditSequence",
+          "source": "server/src/schema/migrations/1769105700133-AddAssetEditSequence.ts",
+          "sha256": "a6723114d50d96c6b7b2e6e7569c10fcbdb7b313f36eb7f3e07b7a1387d44514"
+        },
+        {
+          "name": "1769441657564-AddIsProgressiveColumn",
+          "source": "server/src/schema/migrations/1769441657564-AddIsProgressiveColumn.ts",
+          "sha256": "9f3d70ef795f8f8a758b35f0e6171ea8453252f87d3f15a85766ca90010eb939"
+        },
+        {
+          "name": "1769635093204-DropThumbnailJobStatusColumns",
+          "source": "server/src/schema/migrations/1769635093204-DropThumbnailJobStatusColumns.ts",
+          "sha256": "2551ea09d8918fdd96438248434601f4a73c16e4819e383362dea4c1580ca0a5"
+        },
+        {
+          "name": "1771478781948-PeopleSearchIndex",
+          "source": "server/src/schema/migrations/1771478781948-PeopleSearchIndex.ts",
+          "sha256": "0b629924a2bb0de7e8375ee46b990166ba94dccf5c8b8b93d5eea0cf04ad4fc0"
+        },
+        {
+          "name": "1771535611395-ConvertRating0ToNull",
+          "source": "server/src/schema/migrations/1771535611395-ConvertRating0ToNull.ts",
+          "sha256": "80ea5525c7b771c21545169f990016d67373a127a4f8ff8d1df317e722148a49"
+        },
+        {
+          "name": "1771639515206-AddIsTransparentColumn",
+          "source": "server/src/schema/migrations/1771639515206-AddIsTransparentColumn.ts",
+          "sha256": "6bbac1aebc5b662eec81f1cc49654a7274e954c406a28250638a12467879dda2"
+        },
+        {
+          "name": "1771873044511-ChangesTokensToBuffers",
+          "source": "server/src/schema/migrations/1771873044511-ChangesTokensToBuffers.ts",
+          "sha256": "8c47456f2e26d4520f79e97aa5eb13481d8964f782529f7d648285c5bb0dfe30"
+        },
+        {
+          "name": "1771873813973-AssetEditSync",
+          "source": "server/src/schema/migrations/1771873813973-AssetEditSync.ts",
+          "sha256": "7bc4f47bf73b2775e7f4eedda45dac60e8fb2b30c38e7a7a010d219f8163b3eb"
+        },
+        {
+          "name": "1772121424533-AddAssetExifGistEarthcoord",
+          "source": "server/src/schema/migrations/1772121424533-AddAssetExifGistEarthcoord.ts",
+          "sha256": "2be147cc62ad76853deb322e223d4ea2d421843ae9841cab1704421212e63d07"
+        },
+        {
+          "name": "1772129818245-FixStupidWhiteSpace",
+          "source": "server/src/schema/migrations/1772129818245-FixStupidWhiteSpace.ts",
+          "sha256": "58c22f8ab25922afa8c4c6126fc427761c46f0b0de032eafe47af661cebfb0d5"
+        },
+        {
+          "name": "1772609167000-UpdateOpusCodecName",
+          "source": "server/src/schema/migrations/1772609167000-UpdateOpusCodecName.ts",
+          "sha256": "258a71f597c43c18e7f33cd5f0c3b1bb09910179466df0829ffc34e9b4e914e7"
+        },
+        {
+          "name": "1773242919341-EncodedVideoAssetFiles",
+          "source": "server/src/schema/migrations/1773242919341-EncodedVideoAssetFiles.ts",
+          "sha256": "fa67457e93a53aaba5e8d3a296118d4d28c56f4703792e85ad18be9efb0c1f47"
+        },
+        {
+          "name": "1773956345315-DuplicateSharedLinkAssets",
+          "source": "server/src/schema/migrations/1773956345315-DuplicateSharedLinkAssets.ts",
+          "sha256": "9f2e196738b2fbe0a7ba0ba4c6af0b6df06891a4444f799f1719d612c8730c8b"
+        },
+        {
+          "name": "1774393726320-AssetFaceSyncReset",
+          "source": "server/src/schema/migrations/1774393726320-AssetFaceSyncReset.ts",
+          "sha256": "198d81c4eea4ac9515a697b57da4e9bf8271578d7df2c731dc20232fa678f415"
+        },
+        {
+          "name": "1774548649115-AddChecksumAlgorithm.ts",
+          "source": "server/src/schema/migrations/1774548649115-AddChecksumAlgorithm.ts.ts",
+          "sha256": "64f3e4c147deb4d57d92dbc5e556ef081110923f08953865bb0bba36312944af"
+        },
+        {
+          "name": "1775165531374-AddPersonNameTrigramIndex",
+          "source": "server/src/schema/migrations/1775165531374-AddPersonNameTrigramIndex.ts",
+          "sha256": "f0b3a2178d6f515216a0bd15b1cc565303642937d0d843a289da0ab37212ade1"
+        },
+        {
+          "name": "1776217577402-DropAuditTable",
+          "source": "server/src/schema/migrations/1776217577402-DropAuditTable.ts",
+          "sha256": "86a157201822183e10322261a22ca8f03b7d6fdab86627149cdfb6ac611d74d3"
+        },
+        {
+          "name": "1776263790468-DropDeviceIdAndDeviceAssetId",
+          "source": "server/src/schema/migrations/1776263790468-DropDeviceIdAndDeviceAssetId.ts",
+          "sha256": "7525badb9487dfc0e383a519924740a09e9c03d920b928973d29a8000f475a31"
+        },
+        {
+          "name": "1776332807985-SetOAuthAllowInsecureRequests",
+          "source": "server/src/schema/migrations/1776332807985-SetOAuthAllowInsecureRequests.ts",
+          "sha256": "9e6b689d3f11b854bb8c653748d49347eb01a3c94bbc82d692bc99b72a62bdee"
+        },
+        {
+          "name": "1776442031775-AddOauthSidToSession",
+          "source": "server/src/schema/migrations/1776442031775-AddOauthSidToSession.ts",
+          "sha256": "e24a73e7b7acba983fa685b3116774c731daf91c372e8601999dae17b92715e2"
+        },
+        {
+          "name": "1776792304485-ReconcileSqlToolsUpgradeChanges",
+          "source": "server/src/schema/migrations/1776792304485-ReconcileSqlToolsUpgradeChanges.ts",
+          "sha256": "093c2c54382fcbf2cde854a8571073e883551749a594562dc292b6d13f94a677"
+        },
+        {
+          "name": "1776848612954-MigrateAlbumOwnerIdToAlbumUser",
+          "source": "server/src/schema/migrations/1776848612954-MigrateAlbumOwnerIdToAlbumUser.ts",
+          "sha256": "eb0ea59096f80aa4b1794e3dc57dffe5f4ca0ee0ac0414792222c4c9ce02629a"
+        },
+        {
+          "name": "1777415973792-AddVideoStreamTables",
+          "source": "server/src/schema/migrations/1777415973792-AddVideoStreamTables.ts",
+          "sha256": "d8ed74f719f42e2eaddec929b32aa9920fd66ab9b107fdfb7e2ef2542176da4c"
+        },
+        {
+          "name": "1777654048096-CreateAudioVideoTables",
+          "source": "server/src/schema/migrations/1777654048096-CreateAudioVideoTables.ts",
+          "sha256": "c26464c52c7c06dc31b2d019923281b76a16de67066d5cda96c07003ae61c14c"
+        },
+        {
+          "name": "1777667825574-ChangeDurationToInteger",
+          "source": "server/src/schema/migrations/1777667825574-ChangeDurationToInteger.ts",
+          "sha256": "bd2db153e91801c41c6eb10dbcbaf12cb3df1fb1df461836a4bfa2e88039ea53"
+        },
+        {
+          "name": "1777897107000-PartnerAssetSyncReset",
+          "source": "server/src/schema/migrations/1777897107000-PartnerAssetSyncReset.ts",
+          "sha256": "2d42db3141ead6ed0514f2ca1c05df1fff9826d1c9793df2a5a47e76afb89f23"
+        },
+        {
+          "name": "1778614946174-UpdateWorkflowTables",
+          "source": "server/src/schema/migrations/1778614946174-UpdateWorkflowTables.ts",
+          "sha256": "7c5e9de76b747deede0833665e0a8eef9d7528dca80c44f8d08aab059a10c2a7"
+        },
+        {
+          "name": "1779806699547-AddPluginTemplates",
+          "source": "server/src/schema/migrations/1779806699547-AddPluginTemplates.ts",
+          "sha256": "64e91d5d3be2fbf7ee4a1e991147fe09c1797ef92ddb080b249af1cf620a8833"
+        },
+        {
+          "name": "1780435471692-DeleteMismatchedAssetFaces",
+          "source": "server/src/schema/migrations/1780435471692-DeleteMismatchedAssetFaces.ts",
+          "sha256": "7b8772ade7042b6320c7b0b29e4ddcb46f4081116cc6d72ba3adc08347841e4d"
+        },
+        {
+          "name": "1780592070031-ConvertNegativeRatingToNull",
+          "source": "server/src/schema/migrations/1780592070031-ConvertNegativeRatingToNull.ts",
+          "sha256": "733a1b39a9dc0829b1ab0a14acb0eca4cb7c988bb4c1f74c23fc5d2091243be7"
+        },
+        {
+          "name": "1780592071031-AssetOcrSync",
+          "source": "server/src/schema/migrations/1780592071031-AssetOcrSync.ts",
+          "sha256": "02a2f748aa05c8e2e87591dbc7d271e3c3ded52199280c916b9da4d1772e037d"
+        },
+        {
+          "name": "1781089983296-CreateIntegrityReportTable",
+          "source": "server/src/schema/migrations/1781089983296-CreateIntegrityReportTable.ts",
+          "sha256": "8c0b3f13849cf12161fbd3b149ada7f8349d598abcc915f6ced0c898a688c91b"
+        },
+        {
+          "name": "1782414436633-AddPluginMethodAllowedHosts",
+          "source": "server/src/schema/migrations/1782414436633-AddPluginMethodAllowedHosts.ts",
+          "sha256": "448b52d82403c27d88cff66bf4e18c12d255e7f9e9c908684d244ce068d2d771"
+        },
+        {
+          "name": "1782500000000-RestoreLivePhotoStillVisibility",
+          "source": "server/src/schema/migrations/1782500000000-RestoreLivePhotoStillVisibility.ts",
+          "sha256": "f708c2604abc20eb83314695efac30391ea582fa3d39ec724038111d4012ce82"
+        },
+        {
+          "name": "1784647658615-AddOAuthBearerTokenToSession",
+          "source": "server/src/schema/migrations/1784647658615-AddOAuthBearerTokenToSession.ts",
+          "sha256": "d54d778e0913f7db59c70cb67dcfa37aa745d203525a40ba3e4c3ff4904717a7"
+        },
+        {
+          "name": "1784836013770-MinFacePreferenceMigration",
+          "source": "server/src/schema/migrations/1784836013770-MinFacePreferenceMigration.ts",
+          "sha256": "85815ff04edcaf8f449793b013903a3e4f365eedcdf7a73f5996682c3380aaca"
+        },
+        {
+          "name": "1784986754473-ConvertUserPasswordEmptyStringToNull",
+          "source": "server/src/schema/migrations/1784986754473-ConvertUserPasswordEmptyStringToNull.ts",
+          "sha256": "b2cbe89166b7eb6d035a5ea9b4efa938ed9b82ad2ee453d20f88e69386bab048"
+        },
+        {
+          "name": "1784986754474-AlbumDescriptionNullable",
+          "source": "server/src/schema/migrations/1784986754474-AlbumDescriptionNullable.ts",
+          "sha256": "c26d4d1df283363f74e5b8589dc5bf7bb6c620119f922f3ba4558af6091d4b21"
+        },
+        {
+          "name": "1786385711807-AlbumOwnerDeleteTrigger",
+          "source": "server/src/schema/migrations/1786385711807-AlbumOwnerDeleteTrigger.ts",
+          "sha256": "4e6d9ceaf6e77e02935894ba187ef64e22752d483ae2a87fa49b55693c99d800"
+        },
+        {
+          "name": "1786741078327-AddWorkflowLogsTable",
+          "source": "server/src/schema/migrations/1786741078327-AddWorkflowLogsTable.ts",
+          "sha256": "55e0a7eb51fd7706c9ea209144b45990e7ed391559faa63a7b428a44c73e32d7"
+        },
+        {
+          "name": "1786972746371-AssetOcrUpdatedAtTrigger",
+          "source": "server/src/schema/migrations/1786972746371-AssetOcrUpdatedAtTrigger.ts",
+          "sha256": "6c34aea347bfecb3b93720c4b1c41efd210edf89f884ef812016286ad9e91ca7"
+        },
+        {
+          "name": "1786972746372-AssetOcrSyncReset",
+          "source": "server/src/schema/migrations/1786972746372-AssetOcrSyncReset.ts",
+          "sha256": "6e0e808ee4440adca3f5a1635832e0996f7c239b8adb85251687ea927a05d1dc"
+        },
+        {
+          "name": "1787148183729-ClusterGroups",
+          "source": "server/src/schema/migrations/1787148183729-ClusterGroups.ts",
+          "sha256": "3c36d0d9a3e7d58e3f475cc9a26d09f546048a606b1e2f1d47363a53d52b80be"
+        },
+        {
+          "name": "1787148183730-DeleteMismatchedMemoryAssets",
+          "source": "server/src/schema/migrations/1787148183730-DeleteMismatchedMemoryAssets.ts",
+          "sha256": "517dc932dd1492f887afbd1576cbdf2a532dd2598ccbffb915631e126edf8987"
+        },
+        {
+          "name": "1789419229196-ConvertUserOAuthIdEmptyStringToNull",
+          "source": "server/src/schema/migrations/1789419229196-ConvertUserOAuthIdEmptyStringToNull.ts",
+          "sha256": "47e5fec9dbd51557dffcb433c6fc45fc71d84bcfd272a3616fb356087e4d167a"
+        },
+        {
+          "name": "1790587508209-RenameGeoNamesCountries",
+          "source": "server/src/schema/migrations/1790587508209-RenameGeoNamesCountries.ts",
+          "sha256": "7beb1fb482582dbfeadf8ff43c08a893230c6f94576ae1a2cea5ffc15194c949"
+        },
+        {
+          "name": "1790616293884-PersonSharing",
+          "source": "server/src/schema/migrations/1790616293884-PersonSharing.ts",
+          "sha256": "cf00e5ec8e2a9c5b8ca977190369009abbbf0576545f541ba1cccaebadaa11be"
+        },
+        {
+          "name": "1790693088454-AddPersonUserTableSharedBySharedWithConstraint",
+          "source": "server/src/schema/migrations/1790693088454-AddPersonUserTableSharedBySharedWithConstraint.ts",
+          "sha256": "074b5d02c3c0c28102f0b6d5bc346fffba2ba17fc9dca4fd61a377229356b6ef"
+        },
+        {
+          "name": "1792213725597-AddAssetFaceAssetState",
+          "source": "server/src/schema/migrations/1792213725597-AddAssetFaceAssetState.ts",
+          "sha256": "0aff11913b13d63829e59d322481ce84e24dcc7a64bd031233e6d8305efe0e9a"
+        },
+        {
+          "name": "1792329600000-ForkAssetTaskStatus",
+          "source": "server/src/schema/migrations/1792329600000-ForkAssetTaskStatus.ts",
+          "sha256": "9d9798f88eea583f7ea500a2e8f0acda48e0c4138ca1fbbd1ba6f22b766ce2da"
+        },
+        {
+          "name": "1792333200000-ForkAssetTaskStatusSchema",
+          "source": "server/src/schema/migrations/1792333200000-ForkAssetTaskStatusSchema.ts",
+          "sha256": "07a48d45479d61d2ecbb22938d04b6d720ee57c8e94b066336f84acb2acf4cce"
+        },
+        {
+          "name": "1792405997335-AssetRawPairing",
+          "source": "server/src/schema/migrations/1792405997335-AssetRawPairing.ts",
+          "sha256": "b379f7f2bf5f00161928af104f6d2af9a43760ca3c936e43451b0b1c29a9ea78"
+        },
+        {
+          "name": "1792410000000-CustomAlbumGroups",
+          "source": "server/src/schema/migrations/1792410000000-CustomAlbumGroups.ts",
+          "sha256": "eca2ed958be52ccf2aa91c508f7b82dc4825dbc0ed54850a706394c68e76ac13"
+        },
+        {
+          "name": "1792420000000-ForkGeodataNames",
+          "source": "server/src/schema/migrations/1792420000000-ForkGeodataNames.ts",
+          "sha256": "6c33c3ecb80783ae6249b459f273f017fcaa3d17a54f4f70f059ff02476e61af"
+        },
+        {
+          "name": "1792430000000-AlbumTags",
+          "source": "server/src/schema/migrations/1792430000000-AlbumTags.ts",
+          "sha256": "bd384da1633d7dbd5e1d403fec3d9a901615443ae9c081cece778770a189dc12"
+        },
+        {
+          "name": "1792511451454-AddPasskeyTable",
+          "source": "server/src/schema/migrations/1792511451454-AddPasskeyTable.ts",
+          "sha256": "dc0fd0784c78abb5517728c0752b190814e1e796b355a58b17a6ac60a332d430"
+        },
+        {
+          "name": "1792517020180-AddUpdateIdIndexes",
+          "source": "server/src/schema/migrations/1792517020180-AddUpdateIdIndexes.ts",
+          "sha256": "ea8b69afeabd5284e203635b96e310397fd9e15f025e7373e021c472efcae4c2"
+        },
+        {
+          "name": "1792568637987-AddAssetOwnerIdUpdateIdIndex",
+          "source": "server/src/schema/migrations/1792568637987-AddAssetOwnerIdUpdateIdIndex.ts",
+          "sha256": "7c28bb224ce37977aeb1a4e7d738fd9f6fe090f1e58583003aad88b2b5cf20a8"
+        },
+        {
+          "name": "1793664000000-ForkIphoneBackupChecksum",
+          "source": "server/src/schema/migrations/1793664000000-ForkIphoneBackupChecksum.ts",
+          "sha256": "88b8bac52d7bc294c73cea8df45acaa1d488ac36915141b3daff630e1a2b178f"
+        },
+        {
+          "name": "1793664000001-ForkIphoneBackupIndexOverride",
+          "source": "server/src/schema/migrations/1793664000001-ForkIphoneBackupIndexOverride.ts",
+          "sha256": "c330a5b1226c7e9f848c6ecab7d5e7bda40035af224ab04e45f16fe49304a199"
+        },
+        {
+          "name": "1793718000000-ForkIphoneClientChecksum",
+          "source": "server/src/schema/migrations/1793718000000-ForkIphoneClientChecksum.ts",
+          "sha256": "9e86385594db35a1dbb461b7bcc3bca9a32be4d6fa492f5db9d2ea48e5861be6"
+        },
+        {
+          "name": "1793898000000-ForkIphoneBackupReferences",
+          "source": "server/src/schema/migrations/1793898000000-ForkIphoneBackupReferences.ts",
+          "sha256": "f78a904c837101cdf6958805ab94d07a63deb783778edd5924a08c514c86f318"
+        },
+        {
+          "name": "1793952000000-ForkIphoneImageFingerprints",
+          "source": "server/src/schema/migrations/1793952000000-ForkIphoneImageFingerprints.ts",
+          "sha256": "84d575adc78d1dbadb45ea908f2a6ada7dd284814243ca173e345bdefef17720"
+        },
+        {
+          "name": "1793952000001-ForkIphoneSnapshotReferences",
+          "source": "server/src/schema/migrations/1793952000001-ForkIphoneSnapshotReferences.ts",
+          "sha256": "5164445769b422388a465a17f8706f5fd26e0ed91a82518b9c84c25ddb8bdf38"
+        },
+        {
+          "name": "1794381302009-ForkPhotoCopilotHistory",
+          "source": "server/src/schema/migrations/1794381302009-ForkPhotoCopilotHistory.ts",
+          "sha256": "63b9d34a6bb8b5bde94ac6ba777b73b951af47d5eb737be5e680faf66deeeff7"
+        },
+        {
+          "name": "1794385000000-ForkPhotoEditWorkbench",
+          "source": "server/src/schema/migrations/1794385000000-ForkPhotoEditWorkbench.ts",
+          "sha256": "429b7855103a4d502b6babf1c34624a3cc8b8125a1c712dbc3939bb9e2904c5a"
+        },
+        {
+          "name": "1794648000000-ForkAssetAiAnalysis",
+          "source": "server/src/schema/migrations/1794648000000-ForkAssetAiAnalysis.ts",
+          "sha256": "48278c19326bba68c6feee08182e50d3ac00311d8cae73bc52aee5f7f1502dbe"
+        },
+        {
+          "name": "1794648000001-ForkAssetAiModelCalls",
+          "source": "server/src/schema/migrations/1794648000001-ForkAssetAiModelCalls.ts",
+          "sha256": "d7e0509df7ea3966382ffd0e016ce35ed62cc3cb8ea42a44c93d88b2bcb4b37a"
+        },
+        {
+          "name": "1794648000002-ForkAssetAiInputFingerprint",
+          "source": "server/src/schema/migrations/1794648000002-ForkAssetAiInputFingerprint.ts",
+          "sha256": "60bb0347cb72460b3975ab8f1a96d5d304e36e8d869ec90fb3ccde521335c0f5"
+        },
+        {
+          "name": "1794648000003-ForkAssetAiScan",
+          "source": "server/src/schema/migrations/1794648000003-ForkAssetAiScan.ts",
+          "sha256": "5222474e82c7e692caab09ca3692a800f58400f123e24db5584fb569f1d74571"
+        },
+        {
+          "name": "1794648000004-ForkAssetAiPhotoGenres",
+          "source": "server/src/schema/migrations/1794648000004-ForkAssetAiPhotoGenres.ts",
+          "sha256": "37a5b4c6bed1d40788a76d52c90b2324586a3e9aafa64ad8532e27da256bc9db"
+        },
+        {
+          "name": "1794648000005-ForkAssetAiLowFocus",
+          "source": "server/src/schema/migrations/1794648000005-ForkAssetAiLowFocus.ts",
+          "sha256": "ce3d41067f68d12bcbb0a94734e05f47fa9069caa68472048afc83fe1be008b7"
+        },
+        {
+          "name": "1794648000006-ForkAssetAiCallAttempt",
+          "source": "server/src/schema/migrations/1794648000006-ForkAssetAiCallAttempt.ts",
+          "sha256": "6e026866fa9e8bd90415de8532caf3e90f5f050f48beadaedac97bcb84f46ac8"
+        },
+        {
+          "name": "1795435739466-ForkAlbumCategories",
+          "source": "server/src/schema/migrations/1795435739466-ForkAlbumCategories.ts",
+          "sha256": "9e128c7e137e55e0cefbfd8691ae0f96fe5dc887f6b3e7a85c2a1a694d1bfe90"
+        },
+        {
+          "name": "1795437667358-ForkSearchPresets",
+          "source": "server/src/schema/migrations/1795437667358-ForkSearchPresets.ts",
+          "sha256": "44098b9b34df525438257aa38f98adc03de4ad5c57982b14ddfc7e22edafc2f5"
+        },
+        {
+          "name": "1795684800000-ForkQueryEmbeddingCache",
+          "source": "server/src/schema/migrations/1795684800000-ForkQueryEmbeddingCache.ts",
+          "sha256": "83c8716e691dffea97084ae4216a0c82684a53e49fc659856fda4a8d623d0894"
+        },
+        {
+          "name": "1795795200000-ForkSearchPresetFolders",
+          "source": "server/src/schema/migrations/1795795200000-ForkSearchPresetFolders.ts",
+          "sha256": "dd96fbfd3a9d2eda8a43f9807c9fd9cc535b6c17dff3d1126b6e12411eb2a81c"
+        },
+        {
+          "name": "1795795200001-ForkSearchPresetOrder",
+          "source": "server/src/schema/migrations/1795795200001-ForkSearchPresetOrder.ts",
+          "sha256": "98f3b108438e685085c404a838d1c83752ce37e21190e2eee8d742653790250d"
+        }
+      ],
+      "mediaTouched": false,
+      "fullWorkerAcceptance": false
+    },
+    {
+      "kind": "worker_schema_bootstrap_isolated",
+      "images": {
+        "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "currentSourceMigrations": 130,
+      "originalMigrations": true,
+      "realPostgreSQL": true,
+      "realVectors": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/go-api/internal/application/worker_ocr_tasks.go": "8a2fc1d55d6eb60e96e05775d0357c8d0a200f084b85eb621c757ae80234cf6c",
+    "server/go-api/internal/application/worker_ocr_tasks_test.go": "967b4186735fa71087347b28f14e461722a4b653f3ac217629ba14f72a988a6e",
+    "server/go-api/internal/app/worker_ocr.go": "1096348a10c17c85d60df4b2ea068edc817b28659652ac92d00ecf9fe6d3cf77",
+    "server/go-api/internal/app/worker_ocr_integration_test.go": "6e003adc6227e38db2d43ceab8d55b01b105a0685d4635e69d9d22a257531f90",
+    "server/test/compatibility/worker-ocr-composition.cjs": "68e7298c607193cd5eb9e453b4abf3ab3a9a914433b42cc9f3619980e1ae0c69",
+    "server/test/compatibility/run-worker-ocr-composition.mjs": "3ef591ac9c2219d6a76e204796304a413ed1c82312e602195cd24827be9061b2",
+    "server/test/compatibility/worker-schema-bootstrap.cjs": "88e261e23af44b70bde8502a538144f5a805c6b9696de1655b601b4f52813ca1",
+    "server/test/compatibility/run-worker-schema-bootstrap.mjs": "ff0d8ab994210f009e967f3cc9c71d0ea71121492662828942ba8931495b8b63",
+    "server/src/schema/migrations/1744910873969-InitialMigration.ts": "50ce30798f40f1b77e8ac6e0792ce035e1027a8e3af3e8166c7791a1bd9c1567",
+    "server/src/schema/migrations/1744991379464-AddNotificationsTable.ts": "48d178661ff1faf6571d153b8462b5f0abbd37e9a0112999773fe891e9a445ec",
+    "server/src/schema/migrations/1745244781846-AddUserAvatarColorColumn.ts": "1a2e9df86c7ec4212ebb8d72b520f435ac4586a6078c24775da7ae1f7efd2ec9",
+    "server/src/schema/migrations/1745902563899-AddAssetVisibilityColumn.ts": "b8a4cb1d77eee3b147f0e244c6740ec71d9876c62ca93e5f21d9630aea656055",
+    "server/src/schema/migrations/1746636476623-DropExtraIndexes.ts": "b044bfa3c47078d64880b0a5efea0cbbd9b5bf90a33859ea9f56f9a91fb09bef",
+    "server/src/schema/migrations/1746768490606-AddUserPincode.ts": "2c8ca8a44e6036ddf3700bd218da3e5db8f5d866f5c4137f8ccdd06ac9e40477",
+    "server/src/schema/migrations/1746844028242-AddLockedVisibilityEnum.ts": "54beddf820146021c238ee33e8cf49820e974e9966292f99f4f6ae99bb6f544e",
+    "server/src/schema/migrations/1746987967923-AddPinExpiresAtColumn.ts": "67b454c8013bf77d36b45cadfa1daca0f8cbf61d1fdbc5094944e0170fa77deb",
+    "server/src/schema/migrations/1747329504572-AddNewSessionColumns.ts": "98b94f1425b6f88eeecb6a3d395eb1ab4c0a6d4dee9d4d82309e4241f46858e1",
+    "server/src/schema/migrations/1747338664832-SessionRename.ts": "348a88a2c1d28ef8c9df7c9e6929c3b21f3532bb5c5cad721bda43c70e3e6c77",
+    "server/src/schema/migrations/1747664684909-AddAlbumAuditTables.ts": "f9777518f8896b0c76efe3d622e934606cc29f5412424be0d3ed4182510f4458",
+    "server/src/schema/migrations/1749067526135-UserOnboardingDefault.ts": "7185937b0beebc1dcba0f0562d43e8394931861716508b643b007d800a160d8a",
+    "server/src/schema/migrations/1750107668827-PartnerCreateId.ts": "80034a38101cbbf8df2fc9fba489a676b39290f421d3e7dfc96b9d0a1174ccdd",
+    "server/src/schema/migrations/1750189909087-AddAlbumUserCreateFields.ts": "9e9b74fa9bcdbf78ebb03d5596af45d1ea4f25f61d2ad716acdd3f6c8771f8dc",
+    "server/src/schema/migrations/1750323941566-UnsetPrewarmDimParameter.ts": "79611f3e92995480b365bf9245582410bc915d0c01a431b8bd4e1318acefaffa",
+    "server/src/schema/migrations/1750676477029-AlbumAssetUpdateId.ts": "e31e473c841185934f42937cfe06c246a74de6e25d8535a06c88c3f472a33d71",
+    "server/src/schema/migrations/1750694237564-AlbumAssetAuditTable.ts": "49c048c84cf3029119213e1d03ffd57ba554532e6f7ef16eed494010034d0eb2",
+    "server/src/schema/migrations/1750780093818-AddAlbumToAssetDeleteTrigger.ts": "a333ffb95b56d2f679ed1c6e2ea1b8ea4ab0e682ab5fd563e8280407cb38b774",
+    "server/src/schema/migrations/1751035357937-MemorySyncChanges.ts": "31342b5796eb5cd966cbb75e5c868ac0e60bc28b9133bec8cc1123759bd7a5d7",
+    "server/src/schema/migrations/1751304834247-StackSyncChanges.ts": "2fd07e88fa02368b6ca9e19d3387e8db472e99e7c244e8723f3cecca0a436d23",
+    "server/src/schema/migrations/1751924596408-AddOverrides.ts": "8f13795a654f3c901d03e5e32e8ae23b9863c5d5fdf32bd7c3b2d0f005fc2e94",
+    "server/src/schema/migrations/1752004072340-UpdateIndexOverrides.ts": "2510c1c3dba23082b978d1b5845e0866a400a6896c5abf67beb67e366f0282ab",
+    "server/src/schema/migrations/1752152941084-PeopleAuditTable.ts": "d1c69c85705f9ba3437a9e9d380f07ea960edd5ef9710410f597b97c48b5e264",
+    "server/src/schema/migrations/1752161055253-RenameGeodataPKConstraint.ts": "f8b6101ee5df0732a10bfda46fd3de1dec1d424ce1bb4ec804578f28ebc05dc8",
+    "server/src/schema/migrations/1752161055254-AddActivityAssetFk.ts": "8f2d70343fcd639b1d1c04741e3b504a8303f7ca51a2daf35acf0ef14a497a01",
+    "server/src/schema/migrations/1752169992364-AddIsPendingSyncReset.ts": "e21bd82b9eb7e6ce0d0143553badac091495b4e49e88e9858a3b8e8a2626638d",
+    "server/src/schema/migrations/1752250924342-UserMetadataSync.ts": "0a1a4588cbe5d0c7cf79e192dea435d7f89164c4980631dc2e63b24cd93c154e",
+    "server/src/schema/migrations/1752267649968-StandardizeNames.ts": "3004c7815d9652391cb53ce88fb87f8ae478a168842dfb5d76bd7677713b7021",
+    "server/src/schema/migrations/1752759108283-ConvertToAbsolutePaths.ts": "7bbd7add4189a75e6e4d952da8634ffc750604c1ed5ed323a881ae07402d0313",
+    "server/src/schema/migrations/1753104909784-AssetFaceUpdateIdAndAuditTable.ts": "e22083a1857923e950dc2229f454b623e0ac93040ce35782bc943adf02a64bd5",
+    "server/src/schema/migrations/1753464178233-RenameApiKeyPermissions.ts": "e0e8ca2ee4a6e9b27a851dba33fccd5456424ded7008affa48bccde461c1ce26",
+    "server/src/schema/migrations/1753471866748-AddSharedLinkSlug.ts": "b1b7242e5b9f83b1175b2d3b758c77c309ee54092d1eab048949e5b73886621f",
+    "server/src/schema/migrations/1753800911775-ProfileImageCheckpointRemoval.ts": "9e32fa94fa41bb4ee3fa77311f40562faa4d40997e07685e8b5db7c7d897f934",
+    "server/src/schema/migrations/1754389095885-ResetAlbumAssetSync.ts": "13cffa233445c09efcad1039cdf97d1315ac4f32f87d99b34767b8e545b89e93",
+    "server/src/schema/migrations/1756318797207-AssetMetadataTables.ts": "9cb69a1df6df485d00f0b0133b5f279716da127b04a655e3feb5dfae1688c8d7",
+    "server/src/schema/migrations/1758705774125-CreateAssetOCRTable.ts": "d6f3f558ebe18d20c3f613946c77374b4f4fd6df5cfa8e458b80326326d4d6a5",
+    "server/src/schema/migrations/1758705789125-CreateOCRSearchTable.ts": "1c6fb2b87da5ca83cf86c5c8c1427a3d5d320672f15131dedfbae907feb9f945",
+    "server/src/schema/migrations/1758705804128-UpsertOcrAssetJobStatus.ts": "49de6198d9a18cb2955d55ae26214dfecce9ed164e6da6c6f838b554de051fd0",
+    "server/src/schema/migrations/1761078763279-AddAppVersionColumnToSession.ts": "1a039dc4c8889f6ec018043f2e4914d1daf7ead70f43e4f98d370cbaf1bf340c",
+    "server/src/schema/migrations/1761755618862-FixColumnNames.ts": "7fbe68cfb8453e462da866bb08695491665fc567f300796e1e56a684621c863c",
+    "server/src/schema/migrations/1762297277677-AddPluginAndWorkflowTables.ts": "601e9f4bb9fc85ebf0757886897e1a2c23df0528c24e9b0c0cf09165c7e9a6a5",
+    "server/src/schema/migrations/1764483051488-OCRBigramsForCJK.ts": "c0865b47b74638fd41a65b5b28faf2bbda9104d9133786cf642670f194656e7c",
+    "server/src/schema/migrations/1764698859174-SidecarInAssetFile.ts": "871e0dfb93eb2bf580c239f20fafa8ecd8b2a48bab8162151d03c8874b9def78",
+    "server/src/schema/migrations/1764705680041-ChangeWorkflowTableColumnsName.ts": "e768367459bae3cb8c9b72ded6fa9d8caf0204676b2b9649e6c31845da5f06ea",
+    "server/src/schema/migrations/1764957138636-AddLockedPropertiesToAssetExif.ts": "e14b6206225aad853deb8af993b499ddb1fba42226e9f88dcbd5973eebc4a44c",
+    "server/src/schema/migrations/1768336661963-AddAssetWidthHeight.ts": "d8e521499964a30bd1855bd93e4d0599af72b38d7935f5beffdce2a8a261d1d7",
+    "server/src/schema/migrations/1768336671610-CreateAssetEditTable.ts": "89f19347d749e705918393fd2676e5d945ac4154549e689751eb30e8128931e5",
+    "server/src/schema/migrations/1768336694315-CreateIsVisibleColumns.ts": "1aeb98a91a0b087515df54c8ed7fc1ade445137f40afb9d7d332e050722357aa",
+    "server/src/schema/migrations/1768587436457-AddEditCountToAsset.ts": "cf12b7205358a8e560aba93c7e6bc89f6edf8981c1199aa9c38bc3ca2eacd1ee",
+    "server/src/schema/migrations/1768757482271-SwitchToIsEdited.ts": "effcfa9387a1842798d4873e16c19a5aea9e80f5be6202e8032f43a0a27fbff3",
+    "server/src/schema/migrations/1768828334807-AddIsEditedToAssetFile.ts": "4bf414c1962ade94ea5ecca293a85468da176a721feda12fd1b9f48944b4cc7d",
+    "server/src/schema/migrations/1768847456553-AddTagsToExif.ts": "31776021cb6e39ff94ae89974effafe0fcd36b2fc494e92f4e4690c76c336eb1",
+    "server/src/schema/migrations/1769105700133-AddAssetEditSequence.ts": "a6723114d50d96c6b7b2e6e7569c10fcbdb7b313f36eb7f3e07b7a1387d44514",
+    "server/src/schema/migrations/1769441657564-AddIsProgressiveColumn.ts": "9f3d70ef795f8f8a758b35f0e6171ea8453252f87d3f15a85766ca90010eb939",
+    "server/src/schema/migrations/1769635093204-DropThumbnailJobStatusColumns.ts": "2551ea09d8918fdd96438248434601f4a73c16e4819e383362dea4c1580ca0a5",
+    "server/src/schema/migrations/1771478781948-PeopleSearchIndex.ts": "0b629924a2bb0de7e8375ee46b990166ba94dccf5c8b8b93d5eea0cf04ad4fc0",
+    "server/src/schema/migrations/1771535611395-ConvertRating0ToNull.ts": "80ea5525c7b771c21545169f990016d67373a127a4f8ff8d1df317e722148a49",
+    "server/src/schema/migrations/1771639515206-AddIsTransparentColumn.ts": "6bbac1aebc5b662eec81f1cc49654a7274e954c406a28250638a12467879dda2",
+    "server/src/schema/migrations/1771873044511-ChangesTokensToBuffers.ts": "8c47456f2e26d4520f79e97aa5eb13481d8964f782529f7d648285c5bb0dfe30",
+    "server/src/schema/migrations/1771873813973-AssetEditSync.ts": "7bc4f47bf73b2775e7f4eedda45dac60e8fb2b30c38e7a7a010d219f8163b3eb",
+    "server/src/schema/migrations/1772121424533-AddAssetExifGistEarthcoord.ts": "2be147cc62ad76853deb322e223d4ea2d421843ae9841cab1704421212e63d07",
+    "server/src/schema/migrations/1772129818245-FixStupidWhiteSpace.ts": "58c22f8ab25922afa8c4c6126fc427761c46f0b0de032eafe47af661cebfb0d5",
+    "server/src/schema/migrations/1772609167000-UpdateOpusCodecName.ts": "258a71f597c43c18e7f33cd5f0c3b1bb09910179466df0829ffc34e9b4e914e7",
+    "server/src/schema/migrations/1773242919341-EncodedVideoAssetFiles.ts": "fa67457e93a53aaba5e8d3a296118d4d28c56f4703792e85ad18be9efb0c1f47",
+    "server/src/schema/migrations/1773956345315-DuplicateSharedLinkAssets.ts": "9f2e196738b2fbe0a7ba0ba4c6af0b6df06891a4444f799f1719d612c8730c8b",
+    "server/src/schema/migrations/1774393726320-AssetFaceSyncReset.ts": "198d81c4eea4ac9515a697b57da4e9bf8271578d7df2c731dc20232fa678f415",
+    "server/src/schema/migrations/1774548649115-AddChecksumAlgorithm.ts.ts": "64f3e4c147deb4d57d92dbc5e556ef081110923f08953865bb0bba36312944af",
+    "server/src/schema/migrations/1775165531374-AddPersonNameTrigramIndex.ts": "f0b3a2178d6f515216a0bd15b1cc565303642937d0d843a289da0ab37212ade1",
+    "server/src/schema/migrations/1776217577402-DropAuditTable.ts": "86a157201822183e10322261a22ca8f03b7d6fdab86627149cdfb6ac611d74d3",
+    "server/src/schema/migrations/1776263790468-DropDeviceIdAndDeviceAssetId.ts": "7525badb9487dfc0e383a519924740a09e9c03d920b928973d29a8000f475a31",
+    "server/src/schema/migrations/1776332807985-SetOAuthAllowInsecureRequests.ts": "9e6b689d3f11b854bb8c653748d49347eb01a3c94bbc82d692bc99b72a62bdee",
+    "server/src/schema/migrations/1776442031775-AddOauthSidToSession.ts": "e24a73e7b7acba983fa685b3116774c731daf91c372e8601999dae17b92715e2",
+    "server/src/schema/migrations/1776792304485-ReconcileSqlToolsUpgradeChanges.ts": "093c2c54382fcbf2cde854a8571073e883551749a594562dc292b6d13f94a677",
+    "server/src/schema/migrations/1776848612954-MigrateAlbumOwnerIdToAlbumUser.ts": "eb0ea59096f80aa4b1794e3dc57dffe5f4ca0ee0ac0414792222c4c9ce02629a",
+    "server/src/schema/migrations/1777415973792-AddVideoStreamTables.ts": "d8ed74f719f42e2eaddec929b32aa9920fd66ab9b107fdfb7e2ef2542176da4c",
+    "server/src/schema/migrations/1777654048096-CreateAudioVideoTables.ts": "c26464c52c7c06dc31b2d019923281b76a16de67066d5cda96c07003ae61c14c",
+    "server/src/schema/migrations/1777667825574-ChangeDurationToInteger.ts": "bd2db153e91801c41c6eb10dbcbaf12cb3df1fb1df461836a4bfa2e88039ea53",
+    "server/src/schema/migrations/1777897107000-PartnerAssetSyncReset.ts": "2d42db3141ead6ed0514f2ca1c05df1fff9826d1c9793df2a5a47e76afb89f23",
+    "server/src/schema/migrations/1778614946174-UpdateWorkflowTables.ts": "7c5e9de76b747deede0833665e0a8eef9d7528dca80c44f8d08aab059a10c2a7",
+    "server/src/schema/migrations/1779806699547-AddPluginTemplates.ts": "64e91d5d3be2fbf7ee4a1e991147fe09c1797ef92ddb080b249af1cf620a8833",
+    "server/src/schema/migrations/1780435471692-DeleteMismatchedAssetFaces.ts": "7b8772ade7042b6320c7b0b29e4ddcb46f4081116cc6d72ba3adc08347841e4d",
+    "server/src/schema/migrations/1780592070031-ConvertNegativeRatingToNull.ts": "733a1b39a9dc0829b1ab0a14acb0eca4cb7c988bb4c1f74c23fc5d2091243be7",
+    "server/src/schema/migrations/1780592071031-AssetOcrSync.ts": "02a2f748aa05c8e2e87591dbc7d271e3c3ded52199280c916b9da4d1772e037d",
+    "server/src/schema/migrations/1781089983296-CreateIntegrityReportTable.ts": "8c0b3f13849cf12161fbd3b149ada7f8349d598abcc915f6ced0c898a688c91b",
+    "server/src/schema/migrations/1782414436633-AddPluginMethodAllowedHosts.ts": "448b52d82403c27d88cff66bf4e18c12d255e7f9e9c908684d244ce068d2d771",
+    "server/src/schema/migrations/1782500000000-RestoreLivePhotoStillVisibility.ts": "f708c2604abc20eb83314695efac30391ea582fa3d39ec724038111d4012ce82",
+    "server/src/schema/migrations/1784647658615-AddOAuthBearerTokenToSession.ts": "d54d778e0913f7db59c70cb67dcfa37aa745d203525a40ba3e4c3ff4904717a7",
+    "server/src/schema/migrations/1784836013770-MinFacePreferenceMigration.ts": "85815ff04edcaf8f449793b013903a3e4f365eedcdf7a73f5996682c3380aaca",
+    "server/src/schema/migrations/1784986754473-ConvertUserPasswordEmptyStringToNull.ts": "b2cbe89166b7eb6d035a5ea9b4efa938ed9b82ad2ee453d20f88e69386bab048",
+    "server/src/schema/migrations/1784986754474-AlbumDescriptionNullable.ts": "c26d4d1df283363f74e5b8589dc5bf7bb6c620119f922f3ba4558af6091d4b21",
+    "server/src/schema/migrations/1786385711807-AlbumOwnerDeleteTrigger.ts": "4e6d9ceaf6e77e02935894ba187ef64e22752d483ae2a87fa49b55693c99d800",
+    "server/src/schema/migrations/1786741078327-AddWorkflowLogsTable.ts": "55e0a7eb51fd7706c9ea209144b45990e7ed391559faa63a7b428a44c73e32d7",
+    "server/src/schema/migrations/1786972746371-AssetOcrUpdatedAtTrigger.ts": "6c34aea347bfecb3b93720c4b1c41efd210edf89f884ef812016286ad9e91ca7",
+    "server/src/schema/migrations/1786972746372-AssetOcrSyncReset.ts": "6e0e808ee4440adca3f5a1635832e0996f7c239b8adb85251687ea927a05d1dc",
+    "server/src/schema/migrations/1787148183729-ClusterGroups.ts": "3c36d0d9a3e7d58e3f475cc9a26d09f546048a606b1e2f1d47363a53d52b80be",
+    "server/src/schema/migrations/1787148183730-DeleteMismatchedMemoryAssets.ts": "517dc932dd1492f887afbd1576cbdf2a532dd2598ccbffb915631e126edf8987",
+    "server/src/schema/migrations/1789419229196-ConvertUserOAuthIdEmptyStringToNull.ts": "47e5fec9dbd51557dffcb433c6fc45fc71d84bcfd272a3616fb356087e4d167a",
+    "server/src/schema/migrations/1790587508209-RenameGeoNamesCountries.ts": "7beb1fb482582dbfeadf8ff43c08a893230c6f94576ae1a2cea5ffc15194c949",
+    "server/src/schema/migrations/1790616293884-PersonSharing.ts": "cf00e5ec8e2a9c5b8ca977190369009abbbf0576545f541ba1cccaebadaa11be",
+    "server/src/schema/migrations/1790693088454-AddPersonUserTableSharedBySharedWithConstraint.ts": "074b5d02c3c0c28102f0b6d5bc346fffba2ba17fc9dca4fd61a377229356b6ef",
+    "server/src/schema/migrations/1792213725597-AddAssetFaceAssetState.ts": "0aff11913b13d63829e59d322481ce84e24dcc7a64bd031233e6d8305efe0e9a",
+    "server/src/schema/migrations/1792329600000-ForkAssetTaskStatus.ts": "9d9798f88eea583f7ea500a2e8f0acda48e0c4138ca1fbbd1ba6f22b766ce2da",
+    "server/src/schema/migrations/1792333200000-ForkAssetTaskStatusSchema.ts": "07a48d45479d61d2ecbb22938d04b6d720ee57c8e94b066336f84acb2acf4cce",
+    "server/src/schema/migrations/1792405997335-AssetRawPairing.ts": "b379f7f2bf5f00161928af104f6d2af9a43760ca3c936e43451b0b1c29a9ea78",
+    "server/src/schema/migrations/1792410000000-CustomAlbumGroups.ts": "eca2ed958be52ccf2aa91c508f7b82dc4825dbc0ed54850a706394c68e76ac13",
+    "server/src/schema/migrations/1792420000000-ForkGeodataNames.ts": "6c33c3ecb80783ae6249b459f273f017fcaa3d17a54f4f70f059ff02476e61af",
+    "server/src/schema/migrations/1792430000000-AlbumTags.ts": "bd384da1633d7dbd5e1d403fec3d9a901615443ae9c081cece778770a189dc12",
+    "server/src/schema/migrations/1792511451454-AddPasskeyTable.ts": "dc0fd0784c78abb5517728c0752b190814e1e796b355a58b17a6ac60a332d430",
+    "server/src/schema/migrations/1792517020180-AddUpdateIdIndexes.ts": "ea8b69afeabd5284e203635b96e310397fd9e15f025e7373e021c472efcae4c2",
+    "server/src/schema/migrations/1792568637987-AddAssetOwnerIdUpdateIdIndex.ts": "7c28bb224ce37977aeb1a4e7d738fd9f6fe090f1e58583003aad88b2b5cf20a8",
+    "server/src/schema/migrations/1793664000000-ForkIphoneBackupChecksum.ts": "88b8bac52d7bc294c73cea8df45acaa1d488ac36915141b3daff630e1a2b178f",
+    "server/src/schema/migrations/1793664000001-ForkIphoneBackupIndexOverride.ts": "c330a5b1226c7e9f848c6ecab7d5e7bda40035af224ab04e45f16fe49304a199",
+    "server/src/schema/migrations/1793718000000-ForkIphoneClientChecksum.ts": "9e86385594db35a1dbb461b7bcc3bca9a32be4d6fa492f5db9d2ea48e5861be6",
+    "server/src/schema/migrations/1793898000000-ForkIphoneBackupReferences.ts": "f78a904c837101cdf6958805ab94d07a63deb783778edd5924a08c514c86f318",
+    "server/src/schema/migrations/1793952000000-ForkIphoneImageFingerprints.ts": "84d575adc78d1dbadb45ea908f2a6ada7dd284814243ca173e345bdefef17720",
+    "server/src/schema/migrations/1793952000001-ForkIphoneSnapshotReferences.ts": "5164445769b422388a465a17f8706f5fd26e0ed91a82518b9c84c25ddb8bdf38",
+    "server/src/schema/migrations/1794381302009-ForkPhotoCopilotHistory.ts": "63b9d34a6bb8b5bde94ac6ba777b73b951af47d5eb737be5e680faf66deeeff7",
+    "server/src/schema/migrations/1794385000000-ForkPhotoEditWorkbench.ts": "429b7855103a4d502b6babf1c34624a3cc8b8125a1c712dbc3939bb9e2904c5a",
+    "server/src/schema/migrations/1794648000000-ForkAssetAiAnalysis.ts": "48278c19326bba68c6feee08182e50d3ac00311d8cae73bc52aee5f7f1502dbe",
+    "server/src/schema/migrations/1794648000001-ForkAssetAiModelCalls.ts": "d7e0509df7ea3966382ffd0e016ce35ed62cc3cb8ea42a44c93d88b2bcb4b37a",
+    "server/src/schema/migrations/1794648000002-ForkAssetAiInputFingerprint.ts": "60bb0347cb72460b3975ab8f1a96d5d304e36e8d869ec90fb3ccde521335c0f5",
+    "server/src/schema/migrations/1794648000003-ForkAssetAiScan.ts": "5222474e82c7e692caab09ca3692a800f58400f123e24db5584fb569f1d74571",
+    "server/src/schema/migrations/1794648000004-ForkAssetAiPhotoGenres.ts": "37a5b4c6bed1d40788a76d52c90b2324586a3e9aafa64ad8532e27da256bc9db",
+    "server/src/schema/migrations/1794648000005-ForkAssetAiLowFocus.ts": "ce3d41067f68d12bcbb0a94734e05f47fa9069caa68472048afc83fe1be008b7",
+    "server/src/schema/migrations/1794648000006-ForkAssetAiCallAttempt.ts": "6e026866fa9e8bd90415de8532caf3e90f5f050f48beadaedac97bcb84f46ac8",
+    "server/src/schema/migrations/1795435739466-ForkAlbumCategories.ts": "9e128c7e137e55e0cefbfd8691ae0f96fe5dc887f6b3e7a85c2a1a694d1bfe90",
+    "server/src/schema/migrations/1795437667358-ForkSearchPresets.ts": "44098b9b34df525438257aa38f98adc03de4ad5c57982b14ddfc7e22edafc2f5",
+    "server/src/schema/migrations/1795684800000-ForkQueryEmbeddingCache.ts": "83c8716e691dffea97084ae4216a0c82684a53e49fc659856fda4a8d623d0894",
+    "server/src/schema/migrations/1795795200000-ForkSearchPresetFolders.ts": "dd96fbfd3a9d2eda8a43f9807c9fd9cc535b6c17dff3d1126b6e12411eb2a81c",
+    "server/src/schema/migrations/1795795200001-ForkSearchPresetOrder.ts": "98f3b108438e685085c404a838d1c83752ce37e21190e2eee8d742653790250d",
+    "server/test/compatibility/worker-current-migrations.mjs": "890125cba27ff59c79f3a9d4e07141938d6226459e3602dfb4bd23f79daaeeb2"
+  },
+  "schemaCompilerRevision": "Shared current-migration compiler extracted and original bootstrap revalidated"
+}

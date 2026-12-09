@@ -123,7 +123,7 @@ try{
  for(const alg of ['HS256','HS384','HS512']){const claims={username:'1970-'+alg,exp:now+3600,custom:{value:1970}};assert.deepEqual((await request('jwt-'+alg,'POST',root+'/login',201,{token:jwt(secret,claims,alg)})).body,claims);}
  await request('jwt-crit-rejected','POST',root+'/login',401,{token:jwt(secret,{username:'1970'},'HS256',{crit:['unknown']})});
  await request('jwt-signature-rejected','POST',root+'/login',401,{token:jwt('wrong-'+secret,{username:'1970'})});
- const fixtures=JSON.parse(readFileSync(resolve(repository,'server/go-api/internal/application/testdata/maintenance-jwt.json'),'utf8'));
+ const fixtures=JSON.parse(readFileSync(resolve(repository,'server/internal/application/testdata/maintenance-jwt.json'),'utf8'));
  for(const fixture of fixtures.cases){const header=JSON.parse(Buffer.from(fixture.token.split('.')[0],'base64url'));const result=await request('jose-reference-'+fixture.label,'POST',root+'/login',fixture.valid?201:401,{token:jwt(fixture.label==='wrong-signature'?'wrong':secret,fixture.payload,header.alg,header)});if(fixture.valid)assert.deepEqual(result.body,fixture.payload);}
  const publicSocket=await openSocket('public'),privateSocket=await openSocket('private',{Cookie:cookie});assert(publicSocket.connected&&privateSocket.connected);
  await setAction('action-select','select_database_restore');assert.equal((await request('status-selected','GET',root+'/status',200)).body.action,'select_database_restore');assert.equal(mode().action.action,'start','Original setAction does not persist select/start actions');

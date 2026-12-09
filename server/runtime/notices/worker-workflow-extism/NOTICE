@@ -1,0 +1,14 @@
+Workflow runtime: github.com/extism/go-sdk v1.7.1 (BSD-3-Clause).
+Source: https://github.com/extism/go-sdk/tree/v1.7.1
+Go module sum: h1:lWJos6uY+tRFdlIHR+SJjwFDApY7OypS/2nMhiVQ9Sw=
+The SDK includes its upstream Extism runtime WASM v1.7.0.
+The project uses the SDK ABI and WASI support without a replacement runtime.
+
+Test fixture only: github.com/extism/go-pdk v1.1.3 (BSD-3-Clause).
+Source: https://github.com/extism/go-pdk/tree/v1.1.3
+Go module sum: h1:hfViMPWrqjN6u67cIYRALZTZLk/enSPpNKa+rZ9X2SQ=
+The PDK is confined to a temporary build module and a synthetic test WASM.
+It is not a dependency of the product module.
+
+Original core plugin names and attribution remain upstream identifiers.
+No proprietary plugin or user content is included in these notices.

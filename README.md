@@ -8,7 +8,7 @@
 
 | 模块 | 入口 |
 | --- | --- |
-| Go API（重构中） | [分层与构建](server/go-api/README.md) · [验收进度](server/docs/go-api/implementation-progress.md) |
+| Go API / worker | [分层与构建](server/README.md) · [验收进度](server/docs/go-api/implementation-progress.md) |
 | TypeScript API / worker | [server/](server/) |
 | Web | [web/](web/README.md) |
 | iOS | [ios/](ios/README.md) |

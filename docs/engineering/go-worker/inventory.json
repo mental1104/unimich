@@ -1,0 +1,1729 @@
+{
+  "kind": "worker_source_inventory_only",
+  "queueCount": 21,
+  "customQueues": [
+    {
+      "wireName": "fork-iphone-fingerprints",
+      "sites": [
+        {
+          "wireName": "fork-iphone-fingerprints",
+          "role": "producer",
+          "source": "server/src/services/iphone-backup.service.ts:68"
+        },
+        {
+          "wireName": "fork-iphone-fingerprints",
+          "role": "consumer",
+          "source": "server/src/services/iphone-backup.service.ts:78"
+        }
+      ]
+    },
+    {
+      "wireName": "fork-iphone-references",
+      "sites": [
+        {
+          "wireName": "fork-iphone-references",
+          "role": "producer",
+          "source": "server/src/services/iphone-backup-reconciliation.service.ts:102"
+        },
+        {
+          "wireName": "fork-iphone-references",
+          "role": "consumer",
+          "source": "server/src/services/iphone-backup-reconciliation.service.ts:125"
+        }
+      ]
+    },
+    {
+      "wireName": "fork-timeline-date-freeze",
+      "sites": [
+        {
+          "wireName": "fork-timeline-date-freeze",
+          "role": "producer",
+          "source": "server/src/services/timeline-date.service.ts:89"
+        },
+        {
+          "wireName": "fork-timeline-date-freeze",
+          "role": "consumer",
+          "source": "server/src/services/timeline-date.service.ts:109"
+        }
+      ]
+    }
+  ],
+  "handlerCount": 68,
+  "queues": [
+    {
+      "symbol": "ThumbnailGeneration",
+      "wireName": "thumbnailGeneration",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetGenerateThumbnails",
+          "queue": "thumbnailGeneration",
+          "service": "MediaService",
+          "method": "handleGenerateThumbnails",
+          "source": "server/src/services/media.service.ts:202",
+          "parameters": [
+            "{ id }: JobOf<JobName.AssetGenerateThumbnails>"
+          ]
+        },
+        {
+          "job": "AssetGenerateThumbnailsQueueAll",
+          "queue": "thumbnailGeneration",
+          "service": "MediaService",
+          "method": "handleQueueGenerateThumbnails",
+          "source": "server/src/services/media.service.ts:70",
+          "parameters": [
+            "{ force }: JobOf<JobName.AssetGenerateThumbnailsQueueAll>"
+          ]
+        },
+        {
+          "job": "PersonGenerateThumbnail",
+          "queue": "thumbnailGeneration",
+          "service": "MediaService",
+          "method": "handleGeneratePersonThumbnail",
+          "source": "server/src/services/media.service.ts:456",
+          "parameters": [
+            "{\n    ownerId,\n    personGroupId,\n  }: JobOf<JobName.PersonGenerateThumbnail>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "MetadataExtraction",
+      "wireName": "metadataExtraction",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetExtractMetadata",
+          "queue": "metadataExtraction",
+          "service": "MetadataService",
+          "method": "handleMetadataExtraction",
+          "source": "server/src/services/metadata.service.ts:239",
+          "parameters": [
+            "data: JobOf<JobName.AssetExtractMetadata>"
+          ]
+        },
+        {
+          "job": "AssetExtractMetadataQueueAll",
+          "queue": "metadataExtraction",
+          "service": "MetadataService",
+          "method": "handleQueueMetadataExtraction",
+          "source": "server/src/services/metadata.service.ts:223",
+          "parameters": [
+            "job: JobOf<JobName.AssetExtractMetadataQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "VideoMetadataExtraction",
+      "wireName": "videoMetadataExtraction",
+      "disabledByDefault": false,
+      "handlers": []
+    },
+    {
+      "symbol": "RawPairing",
+      "wireName": "nikonPairing",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetStackNikonPair",
+          "queue": "nikonPairing",
+          "service": "StackService",
+          "method": "handleAutoStackRawPair",
+          "source": "server/src/services/stack.service.ts:32",
+          "parameters": [
+            "{ assetId, ownerId }: JobOf<JobName.AssetStackRawPair>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "VideoConversion",
+      "wireName": "videoConversion",
+      "disabledByDefault": true,
+      "handlers": [
+        {
+          "job": "AssetEncodeVideo",
+          "queue": "videoConversion",
+          "service": "MediaService",
+          "method": "handleVideoConversion",
+          "source": "server/src/services/media.service.ts:634",
+          "parameters": [
+            "{ id }: JobOf<JobName.AssetEncodeVideo>"
+          ]
+        },
+        {
+          "job": "AssetEncodeVideoQueueAll",
+          "queue": "videoConversion",
+          "service": "MediaService",
+          "method": "handleQueueVideoConversion",
+          "source": "server/src/services/media.service.ts:612",
+          "parameters": [
+            "job: JobOf<JobName.AssetEncodeVideoQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "FaceDetection",
+      "wireName": "faceDetection",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetDetectFaces",
+          "queue": "faceDetection",
+          "service": "PersonService",
+          "method": "handleDetectFaces",
+          "source": "server/src/services/person.service.ts:384",
+          "parameters": [
+            "{ id }: JobOf<JobName.AssetDetectFaces>"
+          ]
+        },
+        {
+          "job": "AssetDetectFacesQueueAll",
+          "queue": "faceDetection",
+          "service": "PersonService",
+          "method": "handleQueueDetectFaces",
+          "source": "server/src/services/person.service.ts:358",
+          "parameters": [
+            "{ force }: JobOf<JobName.AssetDetectFacesQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "FacialRecognition",
+      "wireName": "facialRecognition",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "FacialRecognition",
+          "queue": "facialRecognition",
+          "service": "PersonService",
+          "method": "handleRecognizeFaces",
+          "source": "server/src/services/person.service.ts:585",
+          "parameters": [
+            "{ id, deferred }: JobOf<JobName.FacialRecognition>"
+          ]
+        },
+        {
+          "job": "FacialRecognitionQueueAll",
+          "queue": "facialRecognition",
+          "service": "PersonService",
+          "method": "handleQueueRecognizeFaces",
+          "source": "server/src/services/person.service.ts:525",
+          "parameters": [
+            "{\n    force,\n    nightly,\n    clusterGroupId,\n  }: JobOf<JobName.FacialRecognitionQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "SmartSearch",
+      "wireName": "smartSearch",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "SmartSearch",
+          "queue": "smartSearch",
+          "service": "SmartInfoService",
+          "method": "handleEncodeClip",
+          "source": "server/src/services/smart-info.service.ts:86",
+          "parameters": [
+            "{ id }: JobOf<JobName.SmartSearch>"
+          ]
+        },
+        {
+          "job": "SmartSearchQueueAll",
+          "queue": "smartSearch",
+          "service": "SmartInfoService",
+          "method": "handleQueueEncodeClip",
+          "source": "server/src/services/smart-info.service.ts:66",
+          "parameters": [
+            "{ force }: JobOf<JobName.SmartSearchQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "DuplicateDetection",
+      "wireName": "duplicateDetection",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetDetectDuplicates",
+          "queue": "duplicateDetection",
+          "service": "DuplicateService",
+          "method": "handleSearchDuplicates",
+          "source": "server/src/services/duplicate.service.ts:318",
+          "parameters": [
+            "{ id }: JobOf<JobName.AssetDetectDuplicates>"
+          ]
+        },
+        {
+          "job": "AssetDetectDuplicatesQueueAll",
+          "queue": "duplicateDetection",
+          "service": "DuplicateService",
+          "method": "handleQueueSearchDuplicates",
+          "source": "server/src/services/duplicate.service.ts:302",
+          "parameters": [
+            "{ force }: JobOf<JobName.AssetDetectDuplicatesQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "BackgroundTask",
+      "wireName": "backgroundTask",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetDelete",
+          "queue": "backgroundTask",
+          "service": "AssetService",
+          "method": "handleAssetDeletion",
+          "source": "server/src/services/asset.service.ts:317",
+          "parameters": [
+            "job: JobOf<JobName.AssetDelete>"
+          ]
+        },
+        {
+          "job": "AssetDeleteCheck",
+          "queue": "backgroundTask",
+          "service": "AssetService",
+          "method": "handleAssetDeletionCheck",
+          "source": "server/src/services/asset.service.ts:295",
+          "parameters": []
+        },
+        {
+          "job": "AssetEmptyTrash",
+          "queue": "backgroundTask",
+          "service": "TrashService",
+          "method": "handleEmptyTrash",
+          "source": "server/src/services/trash.service.ts:48",
+          "parameters": []
+        },
+        {
+          "job": "AuditTableCleanup",
+          "queue": "backgroundTask",
+          "service": "SyncService",
+          "method": "onAuditTableCleanup",
+          "source": "server/src/services/sync.service.ts:243",
+          "parameters": []
+        },
+        {
+          "job": "AuthChallengeCleanup",
+          "queue": "backgroundTask",
+          "service": "PasskeyService",
+          "method": "handleCleanup",
+          "source": "server/src/services/passkey.service.ts:254",
+          "parameters": []
+        },
+        {
+          "job": "FileDelete",
+          "queue": "backgroundTask",
+          "service": "StorageService",
+          "method": "handleDeleteFiles",
+          "source": "server/src/services/storage.service.ts:120",
+          "parameters": [
+            "job: JobOf<JobName.FileDelete>"
+          ]
+        },
+        {
+          "job": "HlsSessionCleanup",
+          "queue": "backgroundTask",
+          "service": "TranscodingService",
+          "method": "onHlsSessionCleanup",
+          "source": "server/src/services/transcoding.service.ts:71",
+          "parameters": []
+        },
+        {
+          "job": "MemoryCleanup",
+          "queue": "backgroundTask",
+          "service": "MemoryService",
+          "method": "onMemoriesCleanup",
+          "source": "server/src/services/memory.service.ts:149",
+          "parameters": []
+        },
+        {
+          "job": "MemoryGenerate",
+          "queue": "backgroundTask",
+          "service": "MemoryService",
+          "method": "onMemoriesCreate",
+          "source": "server/src/services/memory.service.ts:28",
+          "parameters": []
+        },
+        {
+          "job": "NotificationsCleanup",
+          "queue": "backgroundTask",
+          "service": "NotificationService",
+          "method": "onNotificationsCleanup",
+          "source": "server/src/services/notification.service.ts:76",
+          "parameters": []
+        },
+        {
+          "job": "PersonCleanup",
+          "queue": "backgroundTask",
+          "service": "PersonService",
+          "method": "handlePersonCleanup",
+          "source": "server/src/services/person.service.ts:344",
+          "parameters": []
+        },
+        {
+          "job": "SessionCleanup",
+          "queue": "backgroundTask",
+          "service": "SessionService",
+          "method": "handleCleanup",
+          "source": "server/src/services/session.service.ts:18",
+          "parameters": []
+        },
+        {
+          "job": "TagCleanup",
+          "queue": "backgroundTask",
+          "service": "TagService",
+          "method": "handleTagCleanup",
+          "source": "server/src/services/tag.service.ts:157",
+          "parameters": []
+        },
+        {
+          "job": "UserDelete",
+          "queue": "backgroundTask",
+          "service": "UserService",
+          "method": "handleUserDelete",
+          "source": "server/src/services/user.service.ts:262",
+          "parameters": [
+            "{ id, force }: JobOf<JobName.UserDelete>"
+          ]
+        },
+        {
+          "job": "UserDeleteCheck",
+          "queue": "backgroundTask",
+          "service": "UserService",
+          "method": "handleUserDeleteCheck",
+          "source": "server/src/services/user.service.ts:254",
+          "parameters": []
+        },
+        {
+          "job": "UserSyncUsage",
+          "queue": "backgroundTask",
+          "service": "UserService",
+          "method": "handleUserSyncUsage",
+          "source": "server/src/services/user.service.ts:248",
+          "parameters": []
+        },
+        {
+          "job": "VersionCheck",
+          "queue": "backgroundTask",
+          "service": "VersionService",
+          "method": "handleVersionCheck",
+          "source": "server/src/services/version.service.ts:100",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "symbol": "StorageTemplateMigration",
+      "wireName": "storageTemplateMigration",
+      "disabledByDefault": true,
+      "handlers": [
+        {
+          "job": "StorageTemplateMigration",
+          "queue": "storageTemplateMigration",
+          "service": "StorageTemplateService",
+          "method": "handleMigration",
+          "source": "server/src/services/storage-template.service.ts:180",
+          "parameters": []
+        },
+        {
+          "job": "StorageTemplateMigrationSingle",
+          "queue": "storageTemplateMigration",
+          "service": "StorageTemplateService",
+          "method": "handleMigrationSingle",
+          "source": "server/src/services/storage-template.service.ts:148",
+          "parameters": [
+            "{ id }: JobOf<JobName.StorageTemplateMigrationSingle>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "Migration",
+      "wireName": "migration",
+      "disabledByDefault": true,
+      "handlers": [
+        {
+          "job": "AssetFileMigration",
+          "queue": "migration",
+          "service": "MediaService",
+          "method": "handleAssetMigration",
+          "source": "server/src/services/media.service.ts:140",
+          "parameters": [
+            "{ id }: JobOf<JobName.AssetFileMigration>"
+          ]
+        },
+        {
+          "job": "FileMigrationQueueAll",
+          "queue": "migration",
+          "service": "MediaService",
+          "method": "handleQueueMigration",
+          "source": "server/src/services/media.service.ts:114",
+          "parameters": []
+        },
+        {
+          "job": "PersonFileMigration",
+          "queue": "migration",
+          "service": "PersonService",
+          "method": "handlePersonMigration",
+          "source": "server/src/services/person.service.ts:682",
+          "parameters": [
+            "{ ownerId, personGroupId }: JobOf<JobName.PersonFileMigration>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "Search",
+      "wireName": "search",
+      "disabledByDefault": false,
+      "handlers": []
+    },
+    {
+      "symbol": "Sidecar",
+      "wireName": "sidecar",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "SidecarCheck",
+          "queue": "sidecar",
+          "service": "MetadataService",
+          "method": "handleSidecarCheck",
+          "source": "server/src/services/metadata.service.ts:508",
+          "parameters": [
+            "{ id }: JobOf<JobName.SidecarCheck>"
+          ]
+        },
+        {
+          "job": "SidecarQueueAll",
+          "queue": "sidecar",
+          "service": "MetadataService",
+          "method": "handleQueueSidecar",
+          "source": "server/src/services/metadata.service.ts:497",
+          "parameters": [
+            "{ force }: JobOf<JobName.SidecarQueueAll>"
+          ]
+        },
+        {
+          "job": "SidecarWrite",
+          "queue": "sidecar",
+          "service": "MetadataService",
+          "method": "handleSidecarWrite",
+          "source": "server/src/services/metadata.service.ts:559",
+          "parameters": [
+            "job: JobOf<JobName.SidecarWrite>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "Library",
+      "wireName": "library",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "LibraryDelete",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleDeleteLibrary",
+          "source": "server/src/services/library.service.ts:716",
+          "parameters": [
+            "job: JobOf<JobName.LibraryDelete>"
+          ]
+        },
+        {
+          "job": "LibraryDeleteCheck",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleQueueCleanup",
+          "source": "server/src/services/library.service.ts:332",
+          "parameters": []
+        },
+        {
+          "job": "LibraryRemoveAsset",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleAssetRemoval",
+          "source": "server/src/services/library.service.ts:1171",
+          "parameters": [
+            "job: JobOf<JobName.LibraryRemoveAsset>"
+          ]
+        },
+        {
+          "job": "LibraryScanAssetsQueueAll",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleQueueSyncAssets",
+          "source": "server/src/services/library.service.ts:1185",
+          "parameters": [
+            "job: JobOf<JobName.LibrarySyncAssetsQueueAll>"
+          ]
+        },
+        {
+          "job": "LibraryScanQueueAll",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleQueueScanAll",
+          "source": "server/src/services/library.service.ts:843",
+          "parameters": []
+        },
+        {
+          "job": "LibrarySyncAssets",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleSyncAssets",
+          "source": "server/src/services/library.service.ts:871",
+          "parameters": [
+            "job: JobOf<JobName.LibrarySyncAssets>"
+          ]
+        },
+        {
+          "job": "LibrarySyncFiles",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleSyncFiles",
+          "source": "server/src/services/library.service.ts:367",
+          "parameters": [
+            "job: JobOf<JobName.LibrarySyncFiles>"
+          ]
+        },
+        {
+          "job": "LibrarySyncFilesQueueAll",
+          "queue": "library",
+          "service": "LibraryService",
+          "method": "handleQueueSyncFiles",
+          "source": "server/src/services/library.service.ts:1101",
+          "parameters": [
+            "job: JobOf<JobName.LibrarySyncFilesQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "Notification",
+      "wireName": "notifications",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "NotifyAlbumInvite",
+          "queue": "notifications",
+          "service": "NotificationService",
+          "method": "handleAlbumInvite",
+          "source": "server/src/services/notification.service.ts:340",
+          "parameters": [
+            "{ id, recipientId, senderName }: JobOf<JobName.NotifyAlbumInvite>"
+          ]
+        },
+        {
+          "job": "NotifyAlbumUpdate",
+          "queue": "notifications",
+          "service": "NotificationService",
+          "method": "handleAlbumUpdate",
+          "source": "server/src/services/notification.service.ts:390",
+          "parameters": [
+            "{ id, recipientId }: JobOf<JobName.NotifyAlbumUpdate>"
+          ]
+        },
+        {
+          "job": "NotifyUserSignup",
+          "queue": "notifications",
+          "service": "NotificationService",
+          "method": "handleUserSignup",
+          "source": "server/src/services/notification.service.ts:308",
+          "parameters": [
+            "{ id, password }: JobOf<JobName.NotifyUserSignup>"
+          ]
+        },
+        {
+          "job": "SendMail",
+          "queue": "notifications",
+          "service": "NotificationService",
+          "method": "handleSendEmail",
+          "source": "server/src/services/notification.service.ts:446",
+          "parameters": [
+            "data: JobOf<JobName.SendMail>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "BackupDatabase",
+      "wireName": "backupDatabase",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "DatabaseBackup",
+          "queue": "backupDatabase",
+          "service": "DatabaseBackupService",
+          "method": "handleBackupDatabase",
+          "source": "server/src/services/database-backup.service.ts:92",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "symbol": "Ocr",
+      "wireName": "ocr",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "Ocr",
+          "queue": "ocr",
+          "service": "OcrService",
+          "method": "handleOcr",
+          "source": "server/src/services/ocr.service.ts:30",
+          "parameters": [
+            "{ id }: JobOf<JobName.Ocr>"
+          ]
+        },
+        {
+          "job": "OcrQueueAll",
+          "queue": "ocr",
+          "service": "OcrService",
+          "method": "handleQueueOcr",
+          "source": "server/src/services/ocr.service.ts:12",
+          "parameters": [
+            "{ force }: JobOf<JobName.OcrQueueAll>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "Workflow",
+      "wireName": "workflow",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "WorkflowAssetTrigger",
+          "queue": "workflow",
+          "service": "WorkflowExecutionService",
+          "method": "handleAssetTrigger",
+          "source": "server/src/services/workflow-execution.service.ts:339",
+          "parameters": [
+            "{ workflowId, assetId, trigger }: JobOf<JobName.WorkflowAssetTrigger>"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "IntegrityCheck",
+      "wireName": "integrityCheck",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "IntegrityChecksumFiles",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleChecksumFiles",
+          "source": "server/src/services/integrity.service.ts:533",
+          "parameters": [
+            "{ refreshOnly }: IIntegrityJob = {}"
+          ]
+        },
+        {
+          "job": "IntegrityChecksumFilesRefresh",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleChecksumRefresh",
+          "source": "server/src/services/integrity.service.ts:605",
+          "parameters": [
+            "{ items: paths }: IIntegrityPathWithChecksumJob"
+          ]
+        },
+        {
+          "job": "IntegrityDeleteReports",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleDeleteIntegrityReports",
+          "source": "server/src/services/integrity.service.ts:690",
+          "parameters": [
+            "{ reports }: IIntegrityDeleteReportsJob"
+          ]
+        },
+        {
+          "job": "IntegrityDeleteReportType",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleDeleteAllIntegrityReports",
+          "source": "server/src/services/integrity.service.ts:649",
+          "parameters": [
+            "{ type }: IIntegrityDeleteReportTypeJob"
+          ]
+        },
+        {
+          "job": "IntegrityMissingFiles",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleMissingFiles",
+          "source": "server/src/services/integrity.service.ts:399",
+          "parameters": [
+            "{ items }: IIntegrityMissingFilesJob"
+          ]
+        },
+        {
+          "job": "IntegrityMissingFilesQueueAll",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleMissingFilesQueueAll",
+          "source": "server/src/services/integrity.service.ts:372",
+          "parameters": [
+            "{ refreshOnly }: IIntegrityJob = {}"
+          ]
+        },
+        {
+          "job": "IntegrityMissingFilesRefresh",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleMissingRefresh",
+          "source": "server/src/services/integrity.service.ts:438",
+          "parameters": [
+            "{ items: paths }: IIntegrityPathWithReportJob"
+          ]
+        },
+        {
+          "job": "IntegrityUntrackedFiles",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleUntrackedFiles",
+          "source": "server/src/services/integrity.service.ts:274",
+          "parameters": [
+            "{ type, paths }: IIntegrityUntrackedFilesJob"
+          ]
+        },
+        {
+          "job": "IntegrityUntrackedFilesQueueAll",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleUntrackedFilesQueueAll",
+          "source": "server/src/services/integrity.service.ts:220",
+          "parameters": [
+            "{ refreshOnly }: IIntegrityJob = {}"
+          ]
+        },
+        {
+          "job": "IntegrityUntrackedRefresh",
+          "queue": "integrityCheck",
+          "service": "IntegrityService",
+          "method": "handleUntrackedRefresh",
+          "source": "server/src/services/integrity.service.ts:317",
+          "parameters": [
+            "{ items }: IIntegrityPathWithReportJob"
+          ]
+        }
+      ]
+    },
+    {
+      "symbol": "Editor",
+      "wireName": "editor",
+      "disabledByDefault": false,
+      "handlers": [
+        {
+          "job": "AssetEditThumbnailGeneration",
+          "queue": "editor",
+          "service": "MediaService",
+          "method": "handleAssetEditThumbnailGeneration",
+          "source": "server/src/services/media.service.ts:156",
+          "parameters": [
+            "{ id }: JobOf<JobName.AssetEditThumbnailGeneration>"
+          ]
+        }
+      ]
+    }
+  ],
+  "serviceHooks": [
+    {
+      "event": "AlbumInvite",
+      "service": "NotificationService",
+      "method": "onAlbumInvite",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AlbumInvite' }"
+    },
+    {
+      "event": "AlbumUpdate",
+      "service": "NotificationService",
+      "method": "onAlbumUpdate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AlbumUpdate' }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "DatabaseService",
+      "method": "onBootstrap",
+      "source": "server/src/services/database.service.ts",
+      "metadata": "{ name: 'AppBootstrap', priority: BootstrapEventPriority.DatabaseService }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "IphoneBackupReconciliationService",
+      "method": "onBootstrap",
+      "source": "server/src/services/iphone-backup-reconciliation.service.ts",
+      "metadata": "{ name: 'AppBootstrap' }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "IphoneBackupService",
+      "method": "onBootstrap",
+      "source": "server/src/services/iphone-backup.service.ts",
+      "metadata": "{ name: 'AppBootstrap' }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "MediaService",
+      "method": "onBootstrap",
+      "source": "server/src/services/media.service.ts",
+      "metadata": "{ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "MetadataService",
+      "method": "onBootstrap",
+      "source": "server/src/services/metadata.service.ts",
+      "metadata": "{ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "QueueService",
+      "method": "onBootstrap",
+      "source": "server/src/services/queue.service.ts",
+      "metadata": "{ name: 'AppBootstrap', priority: BootstrapEventPriority.JobService }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "SearchService",
+      "method": "restoreEmbeddingCache",
+      "source": "server/src/services/search.service.ts",
+      "metadata": "{ name: 'AppBootstrap', workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "ServerService",
+      "method": "onBootstrap",
+      "source": "server/src/services/server.service.ts",
+      "metadata": "{ name: 'AppBootstrap' }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "StorageService",
+      "method": "onBootstrap",
+      "source": "server/src/services/storage.service.ts",
+      "metadata": "{ name: 'AppBootstrap', priority: BootstrapEventPriority.StorageService }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "SystemConfigService",
+      "method": "onBootstrap",
+      "source": "server/src/services/system-config.service.ts",
+      "metadata": "{ name: 'AppBootstrap', priority: BootstrapEventPriority.SystemConfig }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "TelemetryService",
+      "method": "onBootstrap",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'AppBootstrap', workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "TimelineDateService",
+      "method": "onBootstrap",
+      "source": "server/src/services/timeline-date.service.ts",
+      "metadata": "{ name: 'AppBootstrap' }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "TranscodingService",
+      "method": "onBootstrap",
+      "source": "server/src/services/transcoding.service.ts",
+      "metadata": "{ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "VersionService",
+      "method": "onBootstrap",
+      "source": "server/src/services/version.service.ts",
+      "metadata": "{ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "WorkflowExecutionService",
+      "method": "onPluginSync",
+      "source": "server/src/services/workflow-execution.service.ts",
+      "metadata": "{ name: 'AppBootstrap', priority: BootstrapEventPriority.PluginSync, workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AppBootstrap",
+      "service": "WorkflowExecutionService",
+      "method": "onPluginLoad",
+      "source": "server/src/services/workflow-execution.service.ts",
+      "metadata": "{ name: 'AppBootstrap', priority: BootstrapEventPriority.PluginLoad, workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AppRestart",
+      "service": "MaintenanceService",
+      "method": "onRestart",
+      "source": "server/src/services/maintenance.service.ts",
+      "metadata": "{ name: 'AppRestart', server: true }"
+    },
+    {
+      "event": "AppRestart",
+      "service": "NotificationService",
+      "method": "onAppRestart",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AppRestart' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "IphoneBackupReconciliationService",
+      "method": "onShutdown",
+      "source": "server/src/services/iphone-backup-reconciliation.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "IphoneBackupService",
+      "method": "onShutdown",
+      "source": "server/src/services/iphone-backup.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "LibraryService",
+      "method": "onShutdown",
+      "source": "server/src/services/library.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "MetadataService",
+      "method": "onShutdown",
+      "source": "server/src/services/metadata.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "QueueService",
+      "method": "onShutdown",
+      "source": "server/src/services/queue.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "SearchService",
+      "method": "stopEmbeddingCache",
+      "source": "server/src/services/search.service.ts",
+      "metadata": "{ name: 'AppShutdown', workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "SystemConfigService",
+      "method": "onShutdown",
+      "source": "server/src/services/system-config.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "TimelineDateService",
+      "method": "onShutdown",
+      "source": "server/src/services/timeline-date.service.ts",
+      "metadata": "{ name: 'AppShutdown' }"
+    },
+    {
+      "event": "AppShutdown",
+      "service": "TranscodingService",
+      "method": "onShutdown",
+      "source": "server/src/services/transcoding.service.ts",
+      "metadata": "{ name: 'AppShutdown', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AssetCreate",
+      "service": "UserService",
+      "method": "onAssetCreate",
+      "source": "server/src/services/user.service.ts",
+      "metadata": "{ name: 'AssetCreate' }"
+    },
+    {
+      "event": "AssetCreate",
+      "service": "WorkflowExecutionService",
+      "method": "onAssetCreate",
+      "source": "server/src/services/workflow-execution.service.ts",
+      "metadata": "{ name: 'AssetCreate' }"
+    },
+    {
+      "event": "AssetDelete",
+      "service": "NotificationService",
+      "method": "onAssetDelete",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetDelete' }"
+    },
+    {
+      "event": "AssetDelete",
+      "service": "StorageTemplateService",
+      "method": "handleMoveHistoryCleanup",
+      "source": "server/src/services/storage-template.service.ts",
+      "metadata": "{ name: 'AssetDelete' }"
+    },
+    {
+      "event": "AssetDeleteAll",
+      "service": "TrashService",
+      "method": "onAssetsDelete",
+      "source": "server/src/services/trash.service.ts",
+      "metadata": "{ name: 'AssetDeleteAll' }"
+    },
+    {
+      "event": "AssetHide",
+      "service": "NotificationService",
+      "method": "onAssetHide",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetHide' }"
+    },
+    {
+      "event": "AssetMetadataExtracted",
+      "service": "IphoneBackupReconciliationService",
+      "method": "onMetadataExtracted",
+      "source": "server/src/services/iphone-backup-reconciliation.service.ts",
+      "metadata": "{ name: 'AssetMetadataExtracted', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AssetMetadataExtracted",
+      "service": "NotificationService",
+      "method": "onAssetMetadataExtracted",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetMetadataExtracted' }"
+    },
+    {
+      "event": "AssetMetadataExtracted",
+      "service": "StackService",
+      "method": "onAssetMetadataExtracted",
+      "source": "server/src/services/stack.service.ts",
+      "metadata": "{ name: 'AssetMetadataExtracted' }"
+    },
+    {
+      "event": "AssetMetadataExtracted",
+      "service": "StorageTemplateService",
+      "method": "onAssetMetadataExtracted",
+      "source": "server/src/services/storage-template.service.ts",
+      "metadata": "{ name: 'AssetMetadataExtracted' }"
+    },
+    {
+      "event": "AssetMetadataExtracted",
+      "service": "TimelineDateService",
+      "method": "onMetadataExtracted",
+      "source": "server/src/services/timeline-date.service.ts",
+      "metadata": "{ name: 'AssetMetadataExtracted', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "AssetMetadataExtracted",
+      "service": "WorkflowExecutionService",
+      "method": "onAssetMetadataExtracted",
+      "source": "server/src/services/workflow-execution.service.ts",
+      "metadata": "{ name: 'AssetMetadataExtracted' }"
+    },
+    {
+      "event": "AssetOcrExtracted",
+      "service": "WorkflowExecutionService",
+      "method": "onAssetOcrExtracted",
+      "source": "server/src/services/workflow-execution.service.ts",
+      "metadata": "{ name: 'AssetOcrExtracted' }"
+    },
+    {
+      "event": "AssetRestoreAll",
+      "service": "NotificationService",
+      "method": "onAssetsRestore",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetRestoreAll' }"
+    },
+    {
+      "event": "AssetShow",
+      "service": "NotificationService",
+      "method": "onAssetShow",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetShow' }"
+    },
+    {
+      "event": "AssetTag",
+      "service": "MetadataService",
+      "method": "handleTagAsset",
+      "source": "server/src/services/metadata.service.ts",
+      "metadata": "{ name: 'AssetTag' }"
+    },
+    {
+      "event": "AssetTag",
+      "service": "WorkflowExecutionService",
+      "method": "onAssetTagged",
+      "source": "server/src/services/workflow-execution.service.ts",
+      "metadata": "{ name: 'AssetTag' }"
+    },
+    {
+      "event": "AssetTrash",
+      "service": "NotificationService",
+      "method": "onAssetTrash",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetTrash' }"
+    },
+    {
+      "event": "AssetTrashAll",
+      "service": "NotificationService",
+      "method": "onAssetsTrash",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'AssetTrashAll' }"
+    },
+    {
+      "event": "AssetUntag",
+      "service": "MetadataService",
+      "method": "handleUntagAsset",
+      "source": "server/src/services/metadata.service.ts",
+      "metadata": "{ name: 'AssetUntag' }"
+    },
+    {
+      "event": "AuthChangePassword",
+      "service": "SessionService",
+      "method": "onAuthChangePassword",
+      "source": "server/src/services/session.service.ts",
+      "metadata": "{ name: 'AuthChangePassword' }"
+    },
+    {
+      "event": "ClusterGroupRequest",
+      "service": "NotificationService",
+      "method": "onClusterGroupRequest",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'ClusterGroupRequest' }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "DatabaseBackupService",
+      "method": "onConfigInit",
+      "source": "server/src/services/database-backup.service.ts",
+      "metadata": "{ name: 'ConfigInit', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "FutoBackupsService",
+      "method": "onConfigInit",
+      "source": "server/src/services/futo-backups.service.ts",
+      "metadata": "{ name: 'ConfigInit', workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "IntegrityService",
+      "method": "onConfigInit",
+      "source": "server/src/services/integrity.service.ts",
+      "metadata": "{ name: 'ConfigInit', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "LibraryService",
+      "method": "onConfigInit",
+      "source": "server/src/services/library.service.ts",
+      "metadata": "{ name: 'ConfigInit', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "MetadataService",
+      "method": "onConfigInit",
+      "source": "server/src/services/metadata.service.ts",
+      "metadata": "{ name: 'ConfigInit', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "QueueService",
+      "method": "onConfigInit",
+      "source": "server/src/services/queue.service.ts",
+      "metadata": "{ name: 'ConfigInit' }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "SmartInfoService",
+      "method": "onConfigInit",
+      "source": "server/src/services/smart-info.service.ts",
+      "metadata": "{ name: 'ConfigInit', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "StorageTemplateService",
+      "method": "onConfigInit",
+      "source": "server/src/services/storage-template.service.ts",
+      "metadata": "{ name: 'ConfigInit' }"
+    },
+    {
+      "event": "ConfigInit",
+      "service": "SystemConfigService",
+      "method": "onConfigInit",
+      "source": "server/src/services/system-config.service.ts",
+      "metadata": "{ name: 'ConfigInit', priority: -100 }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "DatabaseBackupService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/database-backup.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "FutoBackupsService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/futo-backups.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', workers: [ImmichWorker.Api], server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "IntegrityService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/integrity.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "LibraryService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/library.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "MetadataService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/metadata.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', workers: [ImmichWorker.Microservices], server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "NotificationService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'ConfigUpdate' }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "QueueService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/queue.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "SmartInfoService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/smart-info.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', workers: [ImmichWorker.Microservices], server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "StorageTemplateService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/storage-template.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "SystemConfigService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/system-config.service.ts",
+      "metadata": "{ name: 'ConfigUpdate', server: true }"
+    },
+    {
+      "event": "ConfigUpdate",
+      "service": "VersionService",
+      "method": "onConfigUpdate",
+      "source": "server/src/services/version.service.ts",
+      "metadata": "{ name: 'ConfigUpdate' }"
+    },
+    {
+      "event": "ConfigValidate",
+      "service": "NotificationService",
+      "method": "onConfigValidate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'ConfigValidate', priority: -100 }"
+    },
+    {
+      "event": "ConfigValidate",
+      "service": "SmartInfoService",
+      "method": "onConfigValidate",
+      "source": "server/src/services/smart-info.service.ts",
+      "metadata": "{ name: 'ConfigValidate' }"
+    },
+    {
+      "event": "ConfigValidate",
+      "service": "StorageTemplateService",
+      "method": "onConfigValidate",
+      "source": "server/src/services/storage-template.service.ts",
+      "metadata": "{ name: 'ConfigValidate' }"
+    },
+    {
+      "event": "ConfigValidate",
+      "service": "SystemConfigService",
+      "method": "onConfigValidate",
+      "source": "server/src/services/system-config.service.ts",
+      "metadata": "{ name: 'ConfigValidate' }"
+    },
+    {
+      "event": "ForkIphoneBackupUpload",
+      "service": "IphoneBackupUploadService",
+      "method": "onBackupUpload",
+      "source": "server/src/services/iphone-backup-upload.service.ts",
+      "metadata": "{ name: 'ForkIphoneBackupUpload' }"
+    },
+    {
+      "event": "HlsHeartbeat",
+      "service": "TranscodingService",
+      "method": "onHeartbeat",
+      "source": "server/src/services/transcoding.service.ts",
+      "metadata": "{ name: 'HlsHeartbeat', server: true, workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "HlsInitResult",
+      "service": "HlsService",
+      "method": "onInitResult",
+      "source": "server/src/services/hls.service.ts",
+      "metadata": "{ name: 'HlsInitResult', server: true, workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "HlsSegmentRequest",
+      "service": "TranscodingService",
+      "method": "onSegmentRequest",
+      "source": "server/src/services/transcoding.service.ts",
+      "metadata": "{ name: 'HlsSegmentRequest', server: true, workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "HlsSegmentResult",
+      "service": "HlsService",
+      "method": "onSegmentResult",
+      "source": "server/src/services/hls.service.ts",
+      "metadata": "{ name: 'HlsSegmentResult', server: true, workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "HlsSessionEnd",
+      "service": "HlsService",
+      "method": "onSessionEnd",
+      "source": "server/src/services/hls.service.ts",
+      "metadata": "{ name: 'HlsSessionEnd', server: true, workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "HlsSessionEnd",
+      "service": "TranscodingService",
+      "method": "onSessionEnd",
+      "source": "server/src/services/transcoding.service.ts",
+      "metadata": "{ name: 'HlsSessionEnd', server: true, workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "HlsSessionRequest",
+      "service": "TranscodingService",
+      "method": "onSessionRequest",
+      "source": "server/src/services/transcoding.service.ts",
+      "metadata": "{ name: 'HlsSessionRequest', server: true, workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "HlsSessionResult",
+      "service": "HlsService",
+      "method": "onSessionResult",
+      "source": "server/src/services/hls.service.ts",
+      "metadata": "{ name: 'HlsSessionResult', server: true, workers: [ImmichWorker.Api] }"
+    },
+    {
+      "event": "JobComplete",
+      "service": "TelemetryService",
+      "method": "onJobComplete",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'JobComplete' }"
+    },
+    {
+      "event": "JobError",
+      "service": "NotificationService",
+      "method": "onJobError",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'JobError' }"
+    },
+    {
+      "event": "JobError",
+      "service": "TelemetryService",
+      "method": "onJobError",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'JobError' }"
+    },
+    {
+      "event": "JobRun",
+      "service": "JobService",
+      "method": "onJobRun",
+      "source": "server/src/services/job.service.ts",
+      "metadata": "{ name: 'JobRun' }"
+    },
+    {
+      "event": "JobStart",
+      "service": "TelemetryService",
+      "method": "onJobStart",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'JobStart' }"
+    },
+    {
+      "event": "JobSuccess",
+      "service": "IphoneBackupReconciliationService",
+      "method": "onJobSuccess",
+      "source": "server/src/services/iphone-backup-reconciliation.service.ts",
+      "metadata": "{ name: 'JobSuccess', workers: [ImmichWorker.Microservices] }"
+    },
+    {
+      "event": "JobSuccess",
+      "service": "TelemetryService",
+      "method": "onJobSuccess",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'JobSuccess' }"
+    },
+    {
+      "event": "LibraryCreate",
+      "service": "FutoBackupsService",
+      "method": "onLibraryCreate",
+      "source": "server/src/services/futo-backups.service.ts",
+      "metadata": "{ name: 'LibraryCreate', workers: [ImmichWorker.Api], server: true }"
+    },
+    {
+      "event": "LibraryCreate",
+      "service": "NotificationService",
+      "method": "onLibraryCreate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'LibraryCreate' }"
+    },
+    {
+      "event": "LibraryDelete",
+      "service": "FutoBackupsService",
+      "method": "onLibraryDelete",
+      "source": "server/src/services/futo-backups.service.ts",
+      "metadata": "{ name: 'LibraryDelete', workers: [ImmichWorker.Api], server: true }"
+    },
+    {
+      "event": "LibraryDelete",
+      "service": "NotificationService",
+      "method": "onLibraryDelete",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'LibraryDelete' }"
+    },
+    {
+      "event": "LibraryUpdate",
+      "service": "FutoBackupsService",
+      "method": "onLibraryUpdate",
+      "source": "server/src/services/futo-backups.service.ts",
+      "metadata": "{ name: 'LibraryUpdate', workers: [ImmichWorker.Api], server: true }"
+    },
+    {
+      "event": "LibraryUpdate",
+      "service": "NotificationService",
+      "method": "onLibraryUpdate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'LibraryUpdate' }"
+    },
+    {
+      "event": "QueueStart",
+      "service": "TelemetryService",
+      "method": "onQueueStart",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'QueueStart' }"
+    },
+    {
+      "event": "SessionDelete",
+      "service": "NotificationService",
+      "method": "onSessionDelete",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'SessionDelete' }"
+    },
+    {
+      "event": "StackCreate",
+      "service": "NotificationService",
+      "method": "onStackCreate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'StackCreate' }"
+    },
+    {
+      "event": "StackDelete",
+      "service": "NotificationService",
+      "method": "onStackDelete",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'StackDelete' }"
+    },
+    {
+      "event": "StackDeleteAll",
+      "service": "NotificationService",
+      "method": "onStacksDelete",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'StackDeleteAll' }"
+    },
+    {
+      "event": "StackUpdate",
+      "service": "NotificationService",
+      "method": "onStackUpdate",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'StackUpdate' }"
+    },
+    {
+      "event": "UserCreate",
+      "service": "TelemetryService",
+      "method": "onUserCreate",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'UserCreate' }"
+    },
+    {
+      "event": "UserDelete",
+      "service": "NotificationService",
+      "method": "onUserDelete",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'UserDelete' }"
+    },
+    {
+      "event": "UserRestore",
+      "service": "TelemetryService",
+      "method": "onUserRestore",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'UserRestore' }"
+    },
+    {
+      "event": "UserSignup",
+      "service": "NotificationService",
+      "method": "onUserSignup",
+      "source": "server/src/services/notification.service.ts",
+      "metadata": "{ name: 'UserSignup' }"
+    },
+    {
+      "event": "UserTrash",
+      "service": "TelemetryService",
+      "method": "onUserTrash",
+      "source": "server/src/services/telemetry.service.ts",
+      "metadata": "{ name: 'UserTrash' }"
+    },
+    {
+      "event": "WebsocketConnect",
+      "service": "VersionService",
+      "method": "onWebsocketConnection",
+      "source": "server/src/services/version.service.ts",
+      "metadata": "{ name: 'WebsocketConnect' }"
+    }
+  ],
+  "lifecycle": [
+    {
+      "event": "JobComplete",
+      "service": "TelemetryService",
+      "method": "onJobComplete",
+      "source": "server/src/services/telemetry.service.ts"
+    },
+    {
+      "event": "JobError",
+      "service": "NotificationService",
+      "method": "onJobError",
+      "source": "server/src/services/notification.service.ts"
+    },
+    {
+      "event": "JobError",
+      "service": "TelemetryService",
+      "method": "onJobError",
+      "source": "server/src/services/telemetry.service.ts"
+    },
+    {
+      "event": "JobRun",
+      "service": "JobService",
+      "method": "onJobRun",
+      "source": "server/src/services/job.service.ts"
+    },
+    {
+      "event": "JobStart",
+      "service": "TelemetryService",
+      "method": "onJobStart",
+      "source": "server/src/services/telemetry.service.ts"
+    },
+    {
+      "event": "JobSuccess",
+      "service": "IphoneBackupReconciliationService",
+      "method": "onJobSuccess",
+      "source": "server/src/services/iphone-backup-reconciliation.service.ts"
+    },
+    {
+      "event": "JobSuccess",
+      "service": "TelemetryService",
+      "method": "onJobSuccess",
+      "source": "server/src/services/telemetry.service.ts"
+    }
+  ],
+  "sources": {
+    "server/src/app.module.ts": "8b60432ab4385cdf8a746238094f112b37a156d93f3253e3b5b6508df61719b1",
+    "server/src/constants.ts": "45f320726be2abef7faf68d14e55eb78dce92b05dd16ed808761ed6084422658",
+    "server/src/enum.ts": "e9b1c7858349403f3639622b203f883dea131097e841f007e9689f311f1bd2e7",
+    "server/src/repositories/config.repository.ts": "b3f6d5f95d464926675a6087a56c882ac967024c83674445876a068829ff8154",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/repositories/queue-pause.repository.ts": "d910f16da1f74d81d51675a3a088eebcdd3485eff4a41e2acdb7d9b7a416c60d",
+    "server/src/services/activity.service.ts": "b5d4bbbaba8d44555c901d1bcd334692a1ed9e476419a8a56fcb23848867ca67",
+    "server/src/services/album-category.service.ts": "fd3a9d0b956c253e2bb8cbb7722303d13a27711b84a68cab2696f855d2407a72",
+    "server/src/services/album.service.ts": "ee42a5280b0257e8a8597ba78cea8a73f832fb721184767ae36cccff9a0f30ea",
+    "server/src/services/api-key.service.ts": "580cb4b1856d5fb2aad4cc5a8da0ecb11985cd9fbf34ed6a5476e0ec54179729",
+    "server/src/services/api.service.ts": "304742bcee8a91abfbac906425e5f6a3b00dfccca54c49feb43c313aaabecd3c",
+    "server/src/services/asset-file.service.ts": "2181574b9ff4e57c756ce1f2fabb2814805a71682f1def46ebb21c0aa32f9cb8",
+    "server/src/services/asset-media.service.ts": "ee4ec27f2dee166704a331aa5f77bbd0da0dbba53e082cfd5f539881c3b54450",
+    "server/src/services/asset.service.ts": "7d9f6a3b2fd45b3934b2089b51652f59136d39c03e74d9e7cae2261645fbac24",
+    "server/src/services/auth-admin.service.ts": "2e27114f50155cc53af686bb39877b2ef5613cd5129c0c80ae3c48d56fd569c3",
+    "server/src/services/auth.service.ts": "ea13e53e93003b0571d2de3008de1d213eb7abfa61a76134266386e749a5e81c",
+    "server/src/services/base.service.ts": "35fd3c6cc23fe634311f154f0fcc87528df6ed27b3384abe12193ada5f4fd271",
+    "server/src/services/cli.service.ts": "5981832b203e99fb4779cca54c086b67f21187c7af4ad9762c89f04bc11d0451",
+    "server/src/services/cluster-group.service.ts": "fe3bdd221fe514932ea7add53ba710c377130a86705940680f3a936772d3d722",
+    "server/src/services/database-backup.service.ts": "05630932cd24ea70179bd8ae59c15f71759322dff13c5777b5ae43664b6bd473",
+    "server/src/services/database.service.ts": "c310e372bf8045051119771553cf7583ae3571a603393425b34dfd1cc384776a",
+    "server/src/services/download.service.ts": "d929ba7944e5d1476d3055eef1dfa0932c6fb6b4bcd58a0849ac9e840315c76b",
+    "server/src/services/duplicate.service.ts": "33814cd3332ef08aa4506c0fa5bd152a80efa7e956d1536ab49175354df0961e",
+    "server/src/services/futo-backups.service.ts": "46d4ccf16a49121832d09f95292bd4d1e6e9e9977d846c5e53d13044ed00707d",
+    "server/src/services/hls.service.ts": "182ea79b1708c1a72154cec406d852652480782a91eefadbdf49c3c652e37c96",
+    "server/src/services/index.ts": "730a5670145fd20f4cf3541512c0e019a89e2284d5a45d84913a58155a5ddc59",
+    "server/src/services/insta360-preview.service.ts": "5aa240cc1cc9533b42b6b9c5fe669f8b7569f1dca1f6ea6c120bf62d1e21b179",
+    "server/src/services/integrity.service.ts": "b50c3a54da440a267e7df0a01c6113cc67ba191e757838a41daa395b4ff8b5a4",
+    "server/src/services/iphone-backup-reconciliation.service.ts": "13258743b2816f46776efb9e4f27e1f4f4c99f37f39cac2e434106af643441ae",
+    "server/src/services/iphone-backup-reference.service.ts": "bcd26e574381d38af09e46a3fdbe1d7dc9b7f80ff61098408b12c99dc65da6a5",
+    "server/src/services/iphone-backup-source.service.ts": "1f0b326451f95db90a044f91d5295e7e007ec7d02ae272f35c33f4f90957a415",
+    "server/src/services/iphone-backup-upload.service.ts": "b619c8dbd4f62983f61fc9971705b1fd8c0b4143036cd7ae6f7b1a9d05dd72fc",
+    "server/src/services/iphone-backup.service.ts": "ba80351a2d9cd8d92357f512b0f93a10d493c3d207796dde62e7cf53223d5b45",
+    "server/src/services/job.service.ts": "4be3a194c87dac236fae1e52bb1408971722751869dd5a518cf820628286e638",
+    "server/src/services/library.service.ts": "65982f5c38071fd88347c7e46638bb228f8c316dd26055a1f5ff70591f7fe94e",
+    "server/src/services/maintenance.service.ts": "917a57e226e25ddfb6d117b863a52825250ac980fce91e39bbb9b999831348dc",
+    "server/src/services/map.service.ts": "4346833a0c9342f150fbbddb3973c8e64689e6a0b580c1edb5f186a8e6853930",
+    "server/src/services/media.service.ts": "2b8c0bbe06a2663d49f76ffa2949b9901bd790fe689543e8ab104e29e851e533",
+    "server/src/services/memory.service.ts": "7b61e92f207fe9033c38faac44207ba3875727dda33cb19d169129741af262e1",
+    "server/src/services/metadata.service.ts": "18ebabed8efcc5d1c4e19e689f55ffbb0e9fe6db777ba7fb2c8b0b7c0719f813",
+    "server/src/services/notification-admin.service.ts": "71400cfced2f038313333b334cb4c08da37af878bc3a0b5c4dc91680f6cfe8fe",
+    "server/src/services/notification.service.ts": "32b360947bea5a182540028a96cad47470f76687441604b8e572ce8d33ecf316",
+    "server/src/services/ocr.service.ts": "7d2f43b4b2d5eadf570d1cb4ca91da44fb5759c749f82b2a1e970976297b9341",
+    "server/src/services/partner.service.ts": "dfa55325b648de66a3b5312a1248a3142a76fc7bb8a7edc041a0502171695e8e",
+    "server/src/services/passkey.service.ts": "907e3f4268b01d10e159fe8412753443816669c3fb65a9a0b4827e197cb3681b",
+    "server/src/services/person.service.ts": "fc87b61e126cbff570082d5d0de4c4e05695cbde1e7db13d579b9fe9f3a22c42",
+    "server/src/services/photo-copilot.service.ts": "ed7301872d36689ce2e34a5271a312b59faf518f8d24c2f8564155990f583efa",
+    "server/src/services/photo-edit-advice.service.ts": "df36ae356ce0388ff8bb5ec19cf606d1898861c8992a7c255b5ab6f818a3f5f6",
+    "server/src/services/plugin.service.ts": "c1db86b6205a4d95fae2b9fcea895072fd629ff6c372b044556e0457bb1a4def",
+    "server/src/services/queue.service.ts": "21f73cf3d31ccf89dee6ab4eb3adf1a7ee1ad518470f20dcc40aade56dc93bee",
+    "server/src/services/scene-stack.service.ts": "d144b4b2300550e8e5075f2f61d443fa641271ea28a796c263603dcbd403d23a",
+    "server/src/services/search-preset.service.ts": "023df6aa49e6ba3803fb8a946c8bc260d1190ac70b1e896f9e554228cc34327f",
+    "server/src/services/search.service.ts": "5086dd3ab8a16e776ed178d08eb30be704da83d113cfb5dbe8b8bf4756286666",
+    "server/src/services/server.service.ts": "99122d8d96cf77606a414bba780aa6f09897a62514601d18e761386ad8a98b2b",
+    "server/src/services/session.service.ts": "a5706fcd5503cafc73b7f0f949366bafe56f2a27035a055dda23ea314b351a38",
+    "server/src/services/shared-link.service.ts": "5f3db33789507973b1be87353a4324a2eee84c95df57d1fd9707ca369d6aee34",
+    "server/src/services/smart-info.service.ts": "709acd0ce72df5f2216933da5e6bf91f672a30e1371da089dc3eb4233ffed769",
+    "server/src/services/stack.service.ts": "5aeb5bdea7c807309de5c7c609374703154779d58e8ba5d40ce5e5562b51bfea",
+    "server/src/services/storage-template.service.ts": "d6228717414405aa0d900001ee92d5e3513743054ec7b7d821d332d4321264b3",
+    "server/src/services/storage.service.ts": "487fce2d16b879ab4497530e3199a84d353076db0a2a74b8147802e5c9e8e64e",
+    "server/src/services/sync.service.ts": "57ced7b5380c1b667b0b51493552baded1e7d62168f5a0b05f75f5abc1f7e796",
+    "server/src/services/system-config.service.ts": "d0987de113b0ef4505b93f09126c28285e8ab69c305eb1651bb232f38e8c6bc9",
+    "server/src/services/system-metadata.service.ts": "87f56956f7da2c693d736d2244229b5d46ea57fd37da44ce5e16489c34987a85",
+    "server/src/services/tag.service.ts": "e7c3d8b59aeec1d9eaed7b573ea513b0694f31b441ad2733834816a379e24f92",
+    "server/src/services/telemetry.service.ts": "63b9e24f7e459074cc78664bec3df44bac2ac68b6c93f7733d789c4c42018906",
+    "server/src/services/timeline-date.service.ts": "1514fe08b41ff8740447b0553800e4e44062e6472b07eb70a35cd152b17071ad",
+    "server/src/services/timeline.service.ts": "7b8f322129cfff46ba6513b35a5142550979938ff19cc1a939142f42b2ab7ec5",
+    "server/src/services/transcoding.service.ts": "6a43fc429ae5efda515e27c4a2e2a9e3451c6514fd551ef61230c8e7bc569238",
+    "server/src/services/trash.service.ts": "630e49089ffc0acc033799d99e3e3ef291f0c87dd7cbc8d0d4ab8f4e45d1c9df",
+    "server/src/services/user-admin.service.ts": "0eee64b10f6639c2702428e751765fe7fe314422334f4ce79a166bea3241dd14",
+    "server/src/services/user.service.ts": "7ee6fbbfa3c345e21a63d611317ccb227efc7dbd56b75d0fb247a6e764beec22",
+    "server/src/services/version.service.ts": "990f390c121e7b726bf52c891ce9ba640be4cb7a0e86624328251a3cc30ebd15",
+    "server/src/services/view.service.ts": "da6e4fd1fc96296f039683b1cfddb923186557516ebc06ba29df3449c9cac5ef",
+    "server/src/services/workflow-execution.service.ts": "f36140cadbc0a3fef94e8398181aa87828538b24a6b041d0dd99bb54f3b3259d",
+    "server/src/services/workflow.service.ts": "c3c1e05450ffcf5bc7c7dc6218e9ab894fc84370d35643c922c80b1a4858c37f",
+    "server/src/types.ts": "27d809e2e13d7d5f13ad54e4288e7c9cf176468dca72845c0c64158f089d391b",
+    "server/src/workers/microservices.ts": "718de3463c0cf9ec8fee025f06aeba0d950d8f86ab5a1e1db903cb2a766e3f4e"
+  }
+}

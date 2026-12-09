@@ -1,0 +1,19 @@
+Hey UNIMICH_DISPLAY_NAME_SLOT!
+
+A new account has been created for you.
+
+Username: UNIMICH_USERNAME_SLOT
+
+Login
+
+UNIMICH_BASE_URL_SLOT/auth/login
+
+If you cannot click the button use the link below to proceed with first login.
+UNIMICH_BASE_URL_SLOT
+
+----------------------------------------
+
+https://play.google.com/store/apps/details?id=app.alextran.immich
+https://apps.apple.com/sg/app/immich/id1613945652
+
+Immich https://immich.app project is available under GNU AGPL v3 license.

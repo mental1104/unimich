@@ -6,13 +6,14 @@
 
 | 目录 | 职责 | 根目录入口 |
 | --- | --- | --- |
-| `server/go-api/` | 正在迁移的原生 Go HTTP API，pgx + sqlc + chi | `./unimich api build`、`./unimich api check` |
+| `server/` | API / worker 共用 Go Module，pgx + sqlc + chi；结构见 [后端说明](../server/README.md) | `./unimich api build`、`./unimich worker build`、`./unimich api check` |
 | `server/src/` | TypeScript 参考 API、原 worker、已有数据库迁移 | 保留 `server/mise.toml` 的构建与检查任务 |
 | `web/` | Unimich Web，SvelteKit，使用本仓库 SDK | `./unimich web build`、`./unimich web check` |
 | `ios/` | Unimich iPhone/iPad 客户端，普通 Git 目录 | `./unimich ios build`、`./unimich ios check` |
 | `packages/sdk/`、`open-api/` | 共享 API 契约和 SDK | Web 入口先构建 SDK；生成链保持原路径 |
 | `server/test/compatibility/` | Go/TypeScript HTTP 对照及验收 | 沿用已有隔离栈和运行器 |
-| `mobile/` | 保留的上游 Flutter 客户端 | 不作为 Unimich 自有 iOS 客户端修改 |
+
+当前仅维护 `ios/` 原生客户端，旧 Flutter 工具链已移除。Go 模块已提升至 `server/`；原 TS worker 和迁移源码继续保留，镜像切换与移除 TS 后端不随本轮目录整理执行。
 
 不再增加 `clients/`、第二个 Go 服务目录或重复客户端仓库。2026-12-07 按用户要求，将现有 Go 重构整合到 `main` 和 `dev`。`main` 维护产品稳定版本，`dev` 集成后续开发；原 TypeScript `dev` 固定在维护标签 `unimich-typescript-maintenance-20261207`（`dae0ca73b0a2d6310fa7005c53cac697ff73d7d0`）。分支整合不触发本地生产部署，未上线的 worker 空闲 CPU 优化仍需独立部署。
 

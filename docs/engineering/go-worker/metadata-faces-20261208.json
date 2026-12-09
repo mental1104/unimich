@@ -1,0 +1,283 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_metadata_tagged_faces",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "cases": [
+    {
+      "name": "orientation-1",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-2",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-3",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-4",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-5",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-6",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-7",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-8",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "orientation-absent",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "existing-hidden",
+      "error": "",
+      "uuids": 1,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "unicode-sigma",
+      "error": "",
+      "uuids": 1,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "unicode-dotted-i",
+      "error": "",
+      "uuids": 1,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "duplicate-new-name",
+      "error": "",
+      "uuids": 4,
+      "faces": 3,
+      "jobs": 2
+    },
+    {
+      "name": "empty-regions",
+      "error": "",
+      "uuids": 0,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "nameless-removes-exif",
+      "error": "",
+      "uuids": 0,
+      "faces": 1,
+      "jobs": 0
+    },
+    {
+      "name": "no-region-info",
+      "error": "",
+      "uuids": 0,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "numeric-strings",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "unclamped-negative",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "arrays-as-coordinates",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "null-coordinate",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "space-name",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "non-face-region",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "non-normalized-unit",
+      "error": "",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "nan-coordinate",
+      "error": "invalid input syntax for type integer: \"NaN\"",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "infinite-coordinate",
+      "error": "invalid input syntax for type integer: \"Infinity\"",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "noninteger-dimension",
+      "error": "invalid input syntax for type integer: \"400.0\"",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "group-sql-fault",
+      "error": "synthetic metadata faces failure",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "person-sql-fault",
+      "error": "synthetic metadata faces failure",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 0
+    },
+    {
+      "name": "face-sql-fault",
+      "error": "synthetic metadata faces failure",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    },
+    {
+      "name": "reference-sql-fault",
+      "error": "synthetic metadata faces failure",
+      "uuids": 2,
+      "faces": 2,
+      "jobs": 1
+    }
+  ],
+  "migrations": 130,
+  "sourceCalls": 30,
+  "goCalls": 30,
+  "originalAuditTriggers": true,
+  "migrationLedgerUnchanged": true,
+  "assetIdentityUnchanged": true,
+  "realPostgreSQL": true,
+  "realBullMQ": true,
+  "fullMetadataHandler": false,
+  "productionDeployed": false,
+  "fullWorkerAcceptance": false,
+  "sources": [
+    {
+      "path": "server/go-api/internal/ports/worker_metadata_faces.go",
+      "sha256": "5c193a44d1d6403afe799db05a30ab316803907e70cc6c1bbcec1420adb05ff7"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_metadata_faces.go",
+      "sha256": "b5e8d8d9ddb1991f5ca48a95f4a456a6c2f36db6736b159fda6cb5846690a7c7"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_metadata_faces.go",
+      "sha256": "4c5b6b454c4fa44a422c00b2b2063bb98e81bb6de8ec418d8ebd220df5b5f791"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_metadata_faces_differential_test.go",
+      "sha256": "598a440baaa92543438acdccac27a31a03649c214360fdc3940ecb7781e6e972"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_metadata_faces.sql",
+      "sha256": "def8fb09428b9faebe41f73a07ba3c41c1ea214acccbac212b9209214d0050ee"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_metadata_faces.sql.go",
+      "sha256": "401c6017350727decfd06ece3e33dddac8e4bfd9956ba2e17e58d2929001100d"
+    },
+    {
+      "path": "server/test/compatibility/worker-metadata-faces-fixture.cjs",
+      "sha256": "6d9e2b9e4489ed843392d83591c01771c00f86ee9aae882d833523a8f7e23e8f"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-metadata-faces.mjs",
+      "sha256": "2eed9e529c144ad5317cd78f8f9d3fe96c4a42a95a80e66dc312834a5f003787"
+    },
+    {
+      "path": "server/test/compatibility/worker-current-migrations.mjs",
+      "sha256": "890125cba27ff59c79f3a9d4e07141938d6226459e3602dfb4bd23f79daaeeb2"
+    },
+    {
+      "path": "server/test/compatibility/worker-schema-bootstrap.cjs",
+      "sha256": "88e261e23af44b70bde8502a538144f5a805c6b9696de1655b601b4f52813ca1"
+    },
+    {
+      "path": "server/src/services/metadata.service.ts",
+      "sha256": "18ebabed8efcc5d1c4e19e689f55ffbb0e9fe6db777ba7fb2c8b0b7c0719f813"
+    },
+    {
+      "path": "server/src/repositories/person.repository.ts",
+      "sha256": "f16d0b465517b9ab6a355b7257446899802194d2b9282dd9e502d43aa10dc2f4"
+    }
+  ],
+  "images": {
+    "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+    "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+    "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+  }
+}

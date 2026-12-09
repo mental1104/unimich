@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-08",
+  "kind": "iphone_reference_service_implementation_handoff",
+  "implementedMethods": [
+    "Assess",
+    "AssessAsset",
+    "Prepare",
+    "Cleanup",
+    "Restore"
+  ],
+  "generatedQueries": 25,
+  "checks": {
+    "gofmt": true,
+    "sqlcGeneration": "parent-generated",
+    "compilePackages": [
+      "application",
+      "storage",
+      "postgres"
+    ],
+    "compileCommand": "go test -run '^$' ./internal/application ./internal/adapters/storage ./internal/adapters/postgres"
+  },
+  "realDifferentialExecuted": false,
+  "defaultRuntimeWired": false,
+  "productionAccess": false,
+  "validationDeferredByUser": true,
+  "sources": [
+    {
+      "path": "server/go-api/internal/ports/worker_iphone_reference_service.go",
+      "sha256": "232a932b1853a1810dfdadf580de4e27b2d6ca80c44793470272c37a55926abb"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_iphone_reference_service.go",
+      "sha256": "e065b4f3273976c6d1224dd4d8b489a0cd8f4cdc72e64d3df5b274be92171c24"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_iphone_reference_service_files.go",
+      "sha256": "199efbb41fd4c788fa81bbbe2499784bf22051b341ca9628637292984cc6b7b7"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_iphone_reference_service.go",
+      "sha256": "bad506fb7f4d24752473215eba833ee7cefa90a92eaa3c91c2053978888dad08"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_iphone_reference_service.sql",
+      "sha256": "479d7ea8018f3faf4d1c6b3180dc16feb28687d3639b253ad84a156386cb157b"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_iphone_reference_service.sql.go",
+      "sha256": "0ade50eb9634e9e468f1e4be662517df76a19a8dbfb85062a793c4b6ae40de87"
+    }
+  ]
+}

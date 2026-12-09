@@ -1,0 +1,3595 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_version_check_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "handler": "VersionCheck",
+  "businessImplementationComplete": true,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "receipts": [
+    {
+      "kind": "original_worker_version_check",
+      "cases": 47,
+      "steps": 94,
+      "realHTTP": true,
+      "realConfigurationCache": true
+    },
+    {
+      "kind": "worker_version_check_business_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 47,
+      "steps": 94,
+      "realHTTP": true,
+      "realConfigurationCache": true,
+      "boundaryRecorders": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "realTransport": [
+    {
+      "kind": "worker_version_check_real_transport",
+      "httpRequests": [
+        {
+          "method": "GET",
+          "path": "/version",
+          "query": {
+            "channel": [
+              "stable"
+            ],
+            "existing": [
+              "1"
+            ]
+          }
+        }
+      ],
+      "notifications": [
+        {
+          "event": "on_new_release",
+          "data": [
+            {
+              "isAvailable": true,
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "serverVersion": {
+                "prerelease": null,
+                "featureLevel": 2,
+                "major": 3,
+                "minor": 4,
+                "patch": 2
+              },
+              "releaseVersion": {
+                "major": 3,
+                "minor": 4,
+                "patch": 3,
+                "prerelease": null,
+                "featureLevel": 2
+              },
+              "type": "patch"
+            }
+          ]
+        }
+      ],
+      "independentDatabaseState": true
+    },
+    {
+      "kind": "worker_version_check_transport_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4"
+      },
+      "cases": 1,
+      "independentNodeChecks": 1,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "originalReferenceSha256": "27b7de95acd1f2ff01a2aa93a8fc4f20bf56cf41b3edf7dbb2c52e0d054614c2",
+  "cases": [
+    {
+      "name": "new-stable",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "non-production",
+      "production": false,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "disabled",
+      "disabled": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":false,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": false
+              }
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "equal",
+      "release": "3.4.2",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.2"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.2"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "older",
+      "release": "3.3.9",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.3.9"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.3.9"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.3.9"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "major",
+      "release": "4.0.0",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "4.0.0"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 4,
+                    "minor": 0,
+                    "patch": 0,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "major"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "4.0.0"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "4.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "minor",
+      "release": "3.5.0",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.5.0"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 5,
+                    "patch": 0,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "minor"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.5.0"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.5.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "stable-prerelease",
+      "release": "3.4.3-rc.1",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3-rc.1"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3-rc.1"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3-rc.1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "candidate-prerelease",
+      "channel": "releaseCandidate",
+      "release": "3.4.3-rc.1",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"releaseCandidate\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3-rc.1"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": 1,
+                    "featureLevel": 2
+                  },
+                  "type": "prepatch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "rc"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "releaseCandidate",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3-rc.1"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "releaseCandidate",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3-rc.1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "same-build",
+      "release": "3.4.2+build.123",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.2+build.123"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.2+build.123"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.2+build.123"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "future",
+      "previous": {
+        "checkedAt": "2026-12-08T13:00:00Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T13:00:00Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T13:00:00Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T13:00:00Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "under-50",
+      "previous": {
+        "checkedAt": "2026-12-08T11:59:10.124Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T11:59:10.124Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T11:59:10.124Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T11:59:10.124Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "exact-50",
+      "previous": {
+        "checkedAt": "2026-12-08T11:59:10.123Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T11:59:10.123Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid-date",
+      "previous": {
+        "checkedAt": "bad"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"bad\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "offset-date",
+      "previous": {
+        "checkedAt": "2026-12-08T20:00:00.123+08:00"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T20:00:00.123+08:00\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T20:00:00.123+08:00"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T20:00:00.123+08:00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "no-zone-date",
+      "previous": {
+        "checkedAt": "2026-12-08T12:00:00.123"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T12:00:00.123\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "null-state",
+      "previous": null,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','null'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "missing-version",
+      "body": {},
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "null-version",
+      "body": {
+        "version": null
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": null
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": null
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "numeric-version",
+      "body": {
+        "version": 123
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": 123
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": 123
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": 123
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid-version",
+      "release": "broken",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "broken"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "broken"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "broken"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "http-error",
+      "status": 500,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "invalid-json",
+      "badJSON": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "redirect",
+      "redirect": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/redirect",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            },
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "from": [
+                  "redirect"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "fetch-clock",
+      "advance": 1234,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:01.357Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:01.357Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:01.357Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:01.357Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "read-error",
+      "readError": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"1970-01-01T00:00:00.000Z\",\"releaseVersion\":\"3.4.2\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "1970-01-01T00:00:00.000Z",
+              "releaseVersion": "3.4.2"
+            }
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "1970-01-01T00:00:00.000Z",
+              "releaseVersion": "3.4.2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "write-error",
+      "writeError": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF true AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "notification-error",
+      "notifyError": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "cache-stale",
+      "disabled": true,
+      "change": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":false,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": false
+              }
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "cache-clear",
+      "disabled": true,
+      "change": true,
+      "clear": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":false,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": false
+              }
+            }
+          }
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "cache-uncached-refresh",
+      "disabled": true,
+      "change": true,
+      "refresh": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":false,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": false
+              }
+            }
+          }
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.3"
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_new_release",
+              "data": [
+                {
+                  "isAvailable": true,
+                  "checkedAt": "2026-12-08T12:00:00.123Z",
+                  "serverVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 2,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "releaseVersion": {
+                    "major": 3,
+                    "minor": 4,
+                    "patch": 3,
+                    "prerelease": null,
+                    "featureLevel": 2
+                  },
+                  "type": "patch"
+                }
+              ]
+            }
+          ],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "week-date",
+      "previous": {
+        "checkedAt": "2026-W50-2T12:00:00.123Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-W50-2T12:00:00.123Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-W50-2T12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-W50-2T12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ordinal-date",
+      "previous": {
+        "checkedAt": "2026-342T12:00:00.123Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-342T12:00:00.123Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-342T12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-342T12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "basic-date",
+      "previous": {
+        "checkedAt": "20261208T120000.123Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"20261208T120000.123Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "20261208T120000.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "20261208T120000.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "time-only",
+      "previous": {
+        "checkedAt": "12:00:00.123Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"12:00:00.123Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "iana-date",
+      "previous": {
+        "checkedAt": "2026-12-08T07:00:00.123[America/New_York]"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T07:00:00.123[America/New_York]\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T07:00:00.123[America/New_York]"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T07:00:00.123[America/New_York]"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "numeric-future-date",
+      "previous": {
+        "checkedAt": 2027
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":2027}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": 2027
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": 2027
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "array-future-date",
+      "previous": {
+        "checkedAt": [
+          2027
+        ]
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":[2027]}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": [
+                2027
+              ]
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": [
+                2027
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "midnight-24",
+      "previous": {
+        "checkedAt": "2026-12-08T24:00:00Z"
+      },
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb),('version-check-state','{\"checkedAt\":\"2026-12-08T24:00:00Z\"}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T24:00:00Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T24:00:00Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "lower-range",
+      "release": "<=3.4.2",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "<=3.4.2"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "<=3.4.2"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "<=3.4.2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "future-range",
+      "release": ">=3.5.0",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": ">=3.5.0"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": ">=3.5.0"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": ">=3.5.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "wildcard-range",
+      "release": "*",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "*"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "*"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "*"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "same-patch-candidate",
+      "channel": "releaseCandidate",
+      "release": "3.4.2-rc.9",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"releaseCandidate\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "releaseVersion": "3.4.2-rc.9"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "rc"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "releaseCandidate",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.2-rc.9"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "releaseCandidate",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z",
+              "releaseVersion": "3.4.2-rc.9"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "null-response",
+      "body": null,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "array-response",
+      "body": [],
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "scalar-response",
+      "body": "3.4.3",
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "boolean-response",
+      "body": true,
+      "setup": "DROP TABLE IF EXISTS system_metadata CASCADE;CREATE TABLE system_metadata(key text PRIMARY KEY,value jsonb NOT NULL);INSERT INTO system_metadata VALUES('system-config','{\"newVersionCheck\":{\"enabled\":true,\"channel\":\"stable\"}}'::jsonb);CREATE OR REPLACE FUNCTION fixture_version_write()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF false AND NEW.key='version-check-state' THEN RAISE EXCEPTION 'version fixture write failure';END IF;RETURN NEW;END$$;CREATE TRIGGER fixture_write BEFORE INSERT OR UPDATE ON system_metadata FOR EACH ROW EXECUTE FUNCTION fixture_version_write();",
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "reads": [
+            "system-config",
+            "version-check-state"
+          ],
+          "writes": [
+            {
+              "key": "version-check-state",
+              "value": {
+                "checkedAt": "2026-12-08T12:00:00.123Z"
+              }
+            }
+          ],
+          "notifications": [],
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/version",
+              "query": {
+                "channel": [
+                  "stable"
+                ],
+                "existing": [
+                  "1"
+                ]
+              }
+            }
+          ],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        },
+        {
+          "outcome": "skipped",
+          "error": "",
+          "reads": [
+            "version-check-state"
+          ],
+          "writes": [],
+          "notifications": [],
+          "requests": [],
+          "state": {
+            "system-config": {
+              "newVersionCheck": {
+                "channel": "stable",
+                "enabled": true
+              }
+            },
+            "version-check-state": {
+              "checkedAt": "2026-12-08T12:00:00.123Z"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "ruleSource": {
+    "image": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+    "node": "v24.22.1",
+    "package": "semver",
+    "version": "7.8.5",
+    "entry": "./ranges/intersects.js",
+    "hostCapabilities": false,
+    "files": {
+      "./ranges/intersects.js": "fe87ac5d3020010ad3ec00636dadbf0c669ff07d0f57e0a8165a8264f79a676f",
+      "./classes/range.js": "a6544485aa8575aa9854c67e2caa67726815de18a482d0ceb8a1003244de3bc1",
+      "./internal/lrucache.js": "14d087c87da87b6f5c36fc4cdd7d2d14077874b14a68e20fce5b6138fa2ca34f",
+      "./internal/parse-options.js": "fdf51d0de8d5442c35a997ef58cd530d239ce206f961d14c5121354451b01d01",
+      "./classes/comparator.js": "054202956430d63d5ff4599fae09760ce465b489e4f0b5ef5ce7cc7ac21157ac",
+      "./internal/re.js": "5833262888e2b5d843a69193f83c05e374818dbe55379b497819b5bf58e48cd8",
+      "./internal/constants.js": "38a112baf27ceca0260082ff26ac2fd7a9861cab1af12dd65e720277f68e6ce9",
+      "./internal/debug.js": "8a9f420572260f3cf944463b5090d62a60f0730589dc23a7ec4ca25e2ee41bb3",
+      "./functions/cmp.js": "a63d74e87b73788e78e9ce0a4892b5333d6b809c0de88b31e4ed76cbf17f94b3",
+      "./functions/eq.js": "b6e30a7168e52723216fc163d300e2bbabf92ec0251f9ac5438bb6ccf57c8936",
+      "./functions/compare.js": "d404b5aa48aaddc8a654c5da8fb7d4443404b7948589b21ac4b045d1cee4e34c",
+      "./classes/semver.js": "813b2c185512d30c9b931c2fed8140889d9d7490ceeeedc370da30337dc8ca57",
+      "./internal/identifiers.js": "b4916b09dc7869ae0eb05e71c855c942a3a7365f7e6e89185d59a9e45a2451d7",
+      "./functions/neq.js": "a662883751918822c162183b46b9e20d09489132f82686c92ab78bee67f3a127",
+      "./functions/gt.js": "135523704aa48cd98834dd170ee9f74f0e68043b379f32d021db11e6304c5c93",
+      "./functions/gte.js": "991c5bbe48ecb210a562646872f05862ad9fc0d42186d85aa60bdc6fa323eb9d",
+      "./functions/lt.js": "1c897a9bc849320e2e9dc0f6c09555c01ee3ddf30734515d717b88ad7740ea25",
+      "./functions/lte.js": "3a8d0b1d00423f60cc7cb810b36ab77b61330831ad237dbe73eb5cecfa412800"
+    }
+  },
+  "cancellationTest": "TestWorkerVersionCancellation",
+  "ruleIsolationTest": "TestRulesIsolationAndCancellation",
+  "remainingCompatibility": [
+    "Full worker ConfigUpdate/cache invalidation wiring and false-to-true queueing",
+    "VersionCheck singleton/bootstrap/cron/history and old-version memory generation hooks",
+    "Real external TLS, network recovery, full production schema and client acceptance"
+  ],
+  "sources": {
+    "server/go-api/internal/application/server_info.go": "8ddcaa0d14885bf1d1841b7b616c587bca912a8d6be878366e06e0d40b0bf7fb",
+    "server/go-api/internal/application/worker_configuration.go": "4a0c414a75f8f422e64c3d4b108fc65a7a8e1b8112c9399789efd4295aedffcc",
+    "server/go-api/internal/application/worker_version_check.go": "3b541ae7b07b106f07121f9f85fc5a1497f354958033411dd93d41e5a0dff66c",
+    "server/go-api/internal/application/worker_version_check_test.go": "5847fdfe18f4ce8d8f3a67e7530ada8058a904a23238854daf1b49df2e0951f6",
+    "server/go-api/internal/application/worker_version_iso.go": "239e346eb107704185f81cd2bb1d5811aa57e58e97f4156013bf398a0c653c94",
+    "server/go-api/internal/application/release.go": "74b5873ea47df0bc28b2a348c41f45083ef4094e3a5c5650f7a646c307763662",
+    "server/go-api/internal/ports/worker_version_check.go": "b50a7b993170a7fd3677a771340e5113b1aa7aef8a5813a4e2c3244937eed41b",
+    "server/go-api/internal/adapters/postgres/worker_version_check.go": "4bbd6f6334491bd00f11f409cb0933c02883c391c04deab5cd78f7e5765ade3d",
+    "server/go-api/db/queries/worker_version_check.sql": "d66dc2e749d0f33d468149ca9f1bfe79a3082e3e24ffcb48b967f1c78770fa60",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_version_check.sql.go": "c11a87611f6521c89a1e2314ce9f4f0b8dc3d0a2cfb55c0be578800d0d66b911",
+    "server/go-api/internal/adapters/postgres/worker_version_check_differential_test.go": "def4ef76d579e0bcd049ca3e91daf8312fe36e5431b7d2181b7d52936a61c7cd",
+    "server/go-api/internal/adapters/postgres/worker_version_check_transport_test.go": "ff03bffb5491311823619b05a0378d1923af701c535aa794bf0de9e0849c6260",
+    "server/go-api/internal/adapters/events/worker_version_check.go": "af390dfe984344b438fabad1a68999d42d72aa3eb3f6c2a3bb1286a9a366685c",
+    "server/go-api/internal/adapters/versioncheck/http.go": "6fc6ec86c12f148ecdd287bf1374e3b3cdf55dca8b8fd1c358bc2d462cfe5e63",
+    "server/go-api/internal/adapters/versioncheck/rules.go": "6b0d157846c90d64c54d84b262014989abc7a821b1b16f2e363bd534991591a1",
+    "server/go-api/internal/adapters/versioncheck/rules_test.go": "538efbd2e130b4fd4a6208e5c1d3e23a8378936bf63885b99b10a23b08a28da8",
+    "server/go-api/internal/adapters/versioncheck/vendor/modules.json": "50ad44e319b3e0ae48f7cdbcca722bef0f9ca20c5b34ede4134dc1c3dfeaf9e5",
+    "server/go-api/internal/adapters/versioncheck/vendor/LICENSE.semver": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b",
+    "server/go-api/internal/adapters/versioncheck/vendor/SOURCE.json": "444732de24cf3b970d6462e9924852326c120fbbd5c48a7df1eccf2b840ab46e",
+    "server/go-api/runtime/notices/semver/LICENSE": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b",
+    "server/go-api/runtime/notices/semver/SOURCE.json": "444732de24cf3b970d6462e9924852326c120fbbd5c48a7df1eccf2b840ab46e",
+    "server/go-api/tools/package-version-rules.mjs": "c8a790c08a886688e0006693bf9b40e637186ffbae05b8c1b11a0768e9014420",
+    "server/test/compatibility/worker-version-check-fixture.cjs": "e6d3b0ec5406ee64a506f0355b78f6375af1cdb54b045f61e4a0fcffe7f3afb2",
+    "server/test/compatibility/run-worker-version-check.mjs": "122de161c6df5ade4740710b567f5f9ecae9e3a8bc1f6a0e10e74ce2cc5e23b8",
+    "server/test/compatibility/worker-version-check-transport.cjs": "2886ec2ce57a50e99b0867af9abcd1bc22d6aae0fcd54f7cc3fd62d42dacf2cd",
+    "server/test/compatibility/run-worker-version-check-transport.mjs": "67121eb84cbb54c4c301e836d73002a4feeb3ece5d70b54abbffb25e8e57f02a"
+  },
+  "historyRulesRevalidation": {
+    "date": "2026-12-08",
+    "receipts": [
+      {
+        "kind": "original_worker_version_check",
+        "cases": 47,
+        "steps": 94,
+        "realHTTP": true,
+        "realConfigurationCache": true
+      },
+      {
+        "kind": "worker_version_check_business_differential",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "cases": 47,
+        "steps": 94,
+        "realHTTP": true,
+        "realConfigurationCache": true,
+        "boundaryRecorders": true,
+        "cleanup": "verified",
+        "mediaTouched": false,
+        "fullQueueAcceptance": false
+      },
+      {
+        "kind": "worker_version_check_real_transport",
+        "httpRequests": [
+          {
+            "method": "GET",
+            "path": "/version",
+            "query": {
+              "channel": [
+                "stable"
+              ],
+              "existing": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "notifications": [
+          {
+            "event": "on_new_release",
+            "data": [
+              {
+                "type": "patch",
+                "isAvailable": true,
+                "checkedAt": "2026-12-08T12:00:00.123Z",
+                "serverVersion": {
+                  "minor": 4,
+                  "patch": 2,
+                  "prerelease": null,
+                  "featureLevel": 2,
+                  "major": 3
+                },
+                "releaseVersion": {
+                  "major": 3,
+                  "minor": 4,
+                  "patch": 3,
+                  "prerelease": null,
+                  "featureLevel": 2
+                }
+              }
+            ]
+          }
+        ],
+        "independentDatabaseState": true
+      },
+      {
+        "kind": "worker_version_check_transport_isolated",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4"
+        },
+        "cases": 1,
+        "independentNodeChecks": 1,
+        "cleanup": "verified",
+        "mediaTouched": false,
+        "fullQueueAcceptance": false
+      }
+    ],
+    "newCapability": "Shared immutable semver modules also validate historical version and memory threshold",
+    "sourceHashes": {
+      "server/go-api/internal/adapters/versioncheck/rules.go": "6b0d157846c90d64c54d84b262014989abc7a821b1b16f2e363bd534991591a1",
+      "server/go-api/internal/adapters/versioncheck/history_test.go": "7bcbe59a26a47691b3e81f300b347b16f0fbb146cbe8c2a36b5441e338e404c6"
+    }
+  }
+}

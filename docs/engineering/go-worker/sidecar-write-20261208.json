@@ -1,0 +1,227 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_sidecar_write_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "SidecarWrite"
+  ],
+  "businessHandlerCount": 21,
+  "totalBusinessHandlerCount": 68,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "followUpMigrated": false,
+  "receipts": [
+    {
+      "kind": "original_worker_sidecar_write",
+      "cases": 38,
+      "steps": 76
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "missing-asset"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "missing-exif"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "no-locks"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "null-locks"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "timezone-only"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "null-date-only"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "description"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "empty-description"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "unicode-description"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "rating-null"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "rating-zero"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "null-gps"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "nan-gps"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "infinity-gps"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "all-fields"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "empty-tags"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "null-tags"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "null-list-element"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "existing-path"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "edited-only"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "empty-path"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "write-returns-false"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "actual-write-failure"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "upsert-failure"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "unlock-failure"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "date-local"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "date-shanghai"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "date-system-shanghai"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "date-offset"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "date-invalid-zone"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "steam-lock"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "switch-lock"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "gamebar-lock"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "desktop-lock"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "day-first-lock"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "camera-reject"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "nintendo-accept"
+    },
+    {
+      "phase": "independent-sidecar-write-check",
+      "name": "invalid-calendar"
+    },
+    {
+      "kind": "worker_sidecar_write_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 38,
+      "steps": 76,
+      "independentNodeChecks": 38,
+      "realPostgreSQL": true,
+      "realFiles": true,
+      "realExifTool": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "ruleCases": {
+    "writeArguments": 13,
+    "luxonDates": 11,
+    "screenshotLocks": 45,
+    "captureTimezone": "UTC"
+  },
+  "cancellationStages": 5,
+  "checks": {
+    "workerCheck": "pass",
+    "workerBuild": "pass",
+    "sqlc": "pass",
+    "inventory": "pass",
+    "preservedMigrations": 130,
+    "scriptSyntax": "pass"
+  },
+  "operationalDifferences": [
+    "One ExifTool process per Go task; original uses long-lived process pool; performance not yet accepted"
+  ],
+  "sources": {
+    "server/go-api/internal/ports/worker_sidecar_write.go": "07496601048a06a363342f1c02af2dc77ba4603a2673c534ab6e907659883654",
+    "server/go-api/internal/application/worker_sidecar_write.go": "e7560e96fb846bfd9d187e0e82589de3d7ff8aafc4b6f1c69f9d81f07b6f84f1",
+    "server/go-api/internal/application/worker_game_screenshot.go": "4a62c1d1ea2911c02f7cefcfd4c337e077696aa0f530a8615a3f536ed42f68bd",
+    "server/go-api/internal/application/worker_sidecar_write_test.go": "e4f01127741c9148e0f72ffdbd83d2375883e5ce9ba2cc83758f36d593e98c56",
+    "server/go-api/internal/application/testdata/worker-sidecar-write-rules.json": "f6677ec5558c7d155b18c6b5982a08940d0b80ba5c00e708379ed94c617506b8",
+    "server/go-api/db/queries/worker_sidecar.sql": "c637da9020c42310b3e88408a0f35b098add845981414b08a3d5587815d2e484",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_sidecar.sql.go": "8390219bde11fd955ce84eee3c3c26381e51f1c605c28186a7d52c79be9d6cba",
+    "server/go-api/internal/adapters/postgres/worker_sidecar_write.go": "6baef8441688b69bc8af620acffaebf589e5f3897c964573728c3fb5dc5a3b8c",
+    "server/go-api/internal/adapters/postgres/worker_sidecar_write_differential_test.go": "f02f87bf2505ba04fcd8c125a549f3832a46e0a9b35ab32924607b6dfe380426",
+    "server/go-api/internal/adapters/storage/worker_sidecar_write.go": "e412f97197bc6b229e04f0b957c9ff5e435a023e0a97b23942232039ce4a747c",
+    "server/go-api/internal/adapters/storage/worker_sidecar_write_test.go": "f0c0b916ac079ceb434dda358c563848fc7d2e6dfda43ef492dad6ae5a144a92",
+    "server/go-api/internal/adapters/storage/testdata/worker-sidecar-write-rules.json": "090f2b9987977b2997fbfff73aa4d1b3344d637bb1bb5acec6a7e48016338b8e",
+    "server/go-api/runtime/notices/sidecar-write/LICENSE": "f0afa3dd9b94e6b7041af75d574382f89367fdaf6d41fdff281e38dbacabbfcb",
+    "server/go-api/runtime/notices/sidecar-write/SOURCE.json": "4f97e743644f97190b7559351077546f8d68a1d4d687dd13a220b35633ea6466",
+    "server/test/compatibility/worker-sidecar-write-fixture.cjs": "eff092827c2fbff87105cd63a335673b1cb1aec3bc3e71a62f057f27a88d15bb",
+    "server/test/compatibility/run-worker-sidecar-write.mjs": "19726636883b6c527cc049db66241320debbfeb4ac356295c311d85cb954396d",
+    "server/src/services/metadata.service.ts": "18ebabed8efcc5d1c4e19e689f55ffbb0e9fe6db777ba7fb2c8b0b7c0719f813",
+    "server/src/utils/game-screenshot-date.ts": "1368b4a82d336cd185873d744cd37050abddd05d5a57677590aa118f8c610988",
+    "server/src/utils/date.ts": "166efa3685c0124712eebde369c2d84010d73aae0ad9b01baf8d9cf9bcc69ec2"
+  }
+}

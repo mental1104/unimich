@@ -1,0 +1,319 @@
+package application
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// WorkerTimelineDate 实现原独立叶子任务，不通过普通 OnJob 事件链追加元数据/缩略图或其他工作。
+type WorkerTimelineDate struct {
+	store      ports.WorkerTimelineStore
+	files      ports.WorkerTimelineFiles
+	control    ports.WorkerTimelineControl
+	backupRoot string
+}
+
+// NewWorkerTimelineDate 只借用依赖与原备份根；不扫描、开启队列或读取真实媒体。
+func NewWorkerTimelineDate(store ports.WorkerTimelineStore, files ports.WorkerTimelineFiles, control ports.WorkerTimelineControl, backupRoot string) *WorkerTimelineDate {
+	if backupRoot == "" {
+		backupRoot = "/data/backups/timeline-date-freeze"
+	}
+	return &WorkerTimelineDate{store, files, control, backupRoot}
+}
+
+var workerTimelineFixedError = regexp.MustCompile(`^[A-Z_]+$`)
+var workerTimelineChecksumPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
+var workerTimelineStagePattern = regexp.MustCompile(`(?i)\.immich-timeline-[a-f0-9-]+\.[a-z0-9]+$`)
+
+// HandleWorkerJob 保留原开始账本在 try 外、成功/跳过在 try 内及永久错误分类；失败账本错误覆盖原执行错误。
+func (s *WorkerTimelineDate) HandleWorkerJob(ctx context.Context, job ports.QueuedJob) (domain.WorkerJobOutcome, error) {
+	if job.Queue != "fork-timeline-date-freeze" {
+		return "", errors.New("unsupported timeline date job")
+	}
+	var data struct{ ID string }
+	if err := json.Unmarshal(job.Data, &data); err != nil {
+		return "", err
+	}
+	ref := domain.WorkerTaskRef{AssetID: data.ID, Stage: domain.TimelineDateTask}
+	if err := s.store.StartWorkerTask(ctx, ref); err != nil {
+		return "", err
+	}
+	outcome, err := s.FreezeWorkerTimelineDate(ctx, data.ID)
+	if err == nil {
+		err = s.store.FinishWorkerTask(ctx, ref, outcome)
+	}
+	if err == nil {
+		return outcome, nil
+	}
+	message := err.Error()
+	if errors.Is(err, syscall.EROFS) || errors.Is(err, syscall.EACCES) {
+		message = "TIMELINE_FILE_READ_ONLY"
+	} else if !workerTimelineFixedError.MatchString(message) {
+		message = "TIMELINE_PROCESSING_FAILED"
+	}
+	permanent := message == "TIMELINE_FILE_READ_ONLY" || message == "UNSUPPORTED_TIMELINE_FORMAT" || message == "TIMELINE_PROTECTED_IDENTITY" || message == "UNSAFE_TIMELINE_FILE"
+	failure := errors.New(message)
+	if e := s.store.FailWorkerTask(ctx, ref, failure, !permanent && job.Attempt < job.MaxAttempts); e != nil {
+		return "", e
+	}
+	if permanent {
+		return "", &domain.UnrecoverableJobError{Message: message}
+	}
+	return "", failure
+}
+
+// workerTimelineRecord 编码保留原扩展字段的协议文档，失败不能被视作已保存恢复证据。
+func workerTimelineRecord(record map[string]any) (json.RawMessage, error) {
+	return json.Marshal(record)
+}
+
+// workerTimelineWarnings 保留原只检查 errors/warnings 数组的原片规则，不把空数组或其他字段猜成错误。
+func workerTimelineWarnings(tags map[string]any) bool {
+	for _, key := range []string{"errors", "warnings"} {
+		if items, ok := tags[key].([]any); ok && len(items) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// FreezeWorkerTimelineDate 完整执行 locked/prepared/embedded 协议，文件替换只发生在资产/日期/引用二次验证后的事务回调。
+func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id string) (domain.WorkerJobOutcome, error) {
+	asset, err := s.store.WorkerTimelineAsset(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if asset == nil || asset.Type != "IMAGE" || asset.DeletedAt != nil || asset.IsOffline {
+		return domain.WorkerJobSkipped, nil
+	}
+	saved, err := s.store.WorkerTimelineSaved(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	var record, manual map[string]any
+	if len(saved.Record) > 0 {
+		if err = json.Unmarshal(saved.Record, &record); err != nil {
+			return "", err
+		}
+	}
+	if len(saved.Manual) > 0 {
+		if err = json.Unmarshal(saved.Manual, &manual); err != nil {
+			return "", err
+		}
+	}
+	var date ports.WorkerTimelineDate
+	var plan *ports.WorkerTimelinePlan
+	if record != nil {
+		version, _ := record["version"].(float64)
+		phase := workerTimelineText(record["phase"])
+		if version != 1 || (phase != "locked" && phase != "prepared" && phase != "embedded") {
+			return "", errors.New("INVALID_TIMELINE_RECORD")
+		}
+		raw, _ := json.Marshal(record["date"])
+		if err = json.Unmarshal(raw, &date); err != nil {
+			return "", err
+		}
+		if _, err = workerTimelineEmbedded(map[string]any{"XMP:XMP-dc:Identifier": workerTimelineIdentifier(date)}); err != nil {
+			return "", err
+		}
+		if record["plan"] != nil {
+			raw, _ = json.Marshal(record["plan"])
+			plan = &ports.WorkerTimelinePlan{}
+			if err = json.Unmarshal(raw, plan); err != nil {
+				return "", err
+			}
+			root, err := filepath.Abs(s.backupRoot)
+			if err != nil {
+				return "", err
+			}
+			if !workerTimelineChecksumPattern.MatchString(plan.BeforeChecksum) || !workerTimelineChecksumPattern.MatchString(plan.AfterChecksum) || plan.Backup != filepath.Join(root, id, plan.BeforeChecksum+filepath.Ext(asset.OriginalPath)) || filepath.Dir(plan.Stage) != filepath.Dir(asset.OriginalPath) || !workerTimelineStagePattern.MatchString(plan.Stage) {
+				return "", errors.New("INVALID_TIMELINE_RECORD")
+			}
+		}
+	}
+	path := asset.OriginalPath
+	cleanup := func() error { return nil }
+	if asset.BackupChecksum != nil {
+		if asset.BackupMetadata == nil {
+			return "", errors.New("TIMELINE_PROTECTED_IDENTITY")
+		}
+		path, cleanup, err = s.files.RestoreWorkerMetadataOriginal(ctx, path, asset.BackupMetadata)
+		if err != nil {
+			return "", err
+		}
+	}
+	tags, readErr := s.files.ReadWorkerTimelineTags(ctx, path, false)
+	cleanupErr := cleanup()
+	if cleanupErr != nil {
+		return "", cleanupErr
+	}
+	if readErr != nil {
+		return "", readErr
+	}
+	if workerTimelineWarnings(tags) {
+		return "", errors.New("TIMELINE_METADATA_WARNING")
+	}
+	embedded, err := workerTimelineEmbedded(tags)
+	if err != nil {
+		return "", err
+	}
+	if record != nil && record["phase"] == "embedded" {
+		checksum, err := s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
+		if err != nil {
+			return "", err
+		}
+		expected := workerTimelineText(record["embeddedChecksum"])
+		if plan != nil {
+			expected = plan.AfterChecksum
+		}
+		if embedded != nil && workerTimelineSame(embedded, date) && expected == checksum {
+			return domain.WorkerJobSuccess, nil
+		}
+		return "", errors.New("TIMELINE_EMBEDDED_FILE_CHANGED")
+	}
+	if record == nil && manual == nil && embedded == nil {
+		if workerTimelineHasDate(tags) {
+			return domain.WorkerJobSkipped, nil
+		}
+		sidecar, err := s.store.WorkerTimelineSidecar(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		if sidecar != nil {
+			sidecarTags, err := s.files.ReadWorkerTimelineTags(ctx, *sidecar, true)
+			if err != nil {
+				return "", err
+			}
+			if sidecarTags != nil && workerTimelineHasDate(sidecarTags) {
+				return domain.WorkerJobSkipped, nil
+			}
+		}
+	}
+	if record == nil {
+		control, err := s.control.Control(ctx)
+		if err != nil {
+			return "", err
+		}
+		historical := control.ActivatedAt == nil
+		if control.ActivatedAt != nil {
+			at, ok := workerTimelineParse(*control.ActivatedAt, "UTC")
+			historical = !ok || asset.CreatedAt.Before(at)
+		}
+		date, err = workerTimelineChoose(*asset, historical, manual, embedded)
+		if err != nil {
+			return "", err
+		}
+		checksum := any(nil)
+		if asset.ContentChecksum != nil {
+			checksum = workerTimelineHex(asset.ContentChecksum)
+		}
+		record = map[string]any{"version": 1, "phase": "locked", "date": date, "previous": map[string]any{"fileCreatedAt": workerTimelineJSDate(&asset.FileCreatedAt), "localDateTime": workerTimelineJSDate(&asset.LocalDateTime), "dateTimeOriginal": workerTimelineJSDate(asset.DateTimeOriginal), "timeZone": asset.TimeZone, "lockedProperties": asset.LockedProperties, "contentChecksum": checksum}}
+		raw, err := workerTimelineRecord(record)
+		if err != nil {
+			return "", err
+		}
+		if err = s.store.LockWorkerTimelineDate(ctx, *asset, date, raw); err != nil {
+			return "", err
+		}
+	}
+	if asset.BackupChecksum == nil && asset.BackupSourceID == nil && embedded != nil && record["phase"] == "locked" && workerTimelineSame(embedded, date) {
+		checksum, err := s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
+		if err != nil {
+			return "", err
+		}
+		record["phase"] = "embedded"
+		record["embeddedChecksum"] = checksum
+		record["adopted"] = true
+		raw, err := workerTimelineRecord(record)
+		if err != nil {
+			return "", err
+		}
+		if err = s.store.SaveWorkerTimelineRecord(ctx, id, raw); err != nil {
+			return "", err
+		}
+		return domain.WorkerJobSuccess, nil
+	}
+	protected, err := s.store.WorkerTimelineProtected(ctx, *asset)
+	if err != nil {
+		return "", err
+	}
+	if !asset.IsExternal || asset.ChecksumAlgorithm != "sha1-path" || asset.BackupChecksum != nil || asset.BackupSourceID != nil || protected {
+		return "", errors.New("TIMELINE_PROTECTED_IDENTITY")
+	}
+	if record["phase"] == "prepared" && plan != nil {
+		checksum, err := s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
+		if err != nil {
+			return "", err
+		}
+		if checksum == plan.AfterChecksum {
+			backup, err := s.files.WorkerTimelineChecksum(ctx, plan.Backup)
+			if err != nil {
+				return "", err
+			}
+			if backup != plan.BeforeChecksum {
+				return "", errors.New("TIMELINE_BACKUP_MISMATCH")
+			}
+			signature, err := s.files.WorkerTimelineSignature(ctx, asset.OriginalPath)
+			if err != nil {
+				return "", err
+			}
+			record["phase"] = "embedded"
+			raw, err := workerTimelineRecord(record)
+			if err != nil {
+				return "", err
+			}
+			return domain.WorkerJobSuccess, s.store.RecoverWorkerTimelineDate(ctx, id, *plan, signature, saved.Manual, raw)
+		}
+	}
+	prepared, err := s.files.PrepareWorkerTimelineFile(ctx, asset.OriginalPath, id, date, s.backupRoot)
+	if err != nil {
+		return "", err
+	}
+	record["phase"] = "prepared"
+	record["plan"] = prepared
+	raw, err := workerTimelineRecord(record)
+	if err != nil {
+		return "", err
+	}
+	if err = s.store.SaveWorkerTimelineRecord(ctx, id, raw); err != nil {
+		return "", err
+	}
+	record["phase"] = "embedded"
+	finished, err := workerTimelineRecord(record)
+	if err != nil {
+		return "", err
+	}
+	publishErr := s.store.PublishWorkerTimelineDate(ctx, *asset, date, prepared, saved.Manual, finished, func() error { return s.files.PublishWorkerTimelineFile(ctx, prepared.Stage, asset.OriginalPath) }, func() (string, error) { return s.files.WorkerTimelineSignature(ctx, asset.OriginalPath) })
+	removeErr := s.files.RemoveWorkerTimelineStage(ctx, prepared.Stage)
+	if removeErr != nil {
+		return "", removeErr
+	}
+	return domain.WorkerJobSuccess, publishErr
+}
+
+// workerTimelineHex 仅编码原 contentChecksum 的恢复证据，不更换上传 checksum。
+func workerTimelineHex(value []byte) string {
+	const alphabet = "0123456789abcdef"
+	var out strings.Builder
+	for _, b := range value {
+		out.WriteByte(alphabet[b>>4])
+		out.WriteByte(alphabet[b&15])
+	}
+	return out.String()
+}
+
+// workerTimelineJSDate 保留原 Date.toJSON 的毫秒及 UTC 字符串，NULL 不变。
+func workerTimelineJSDate(value *time.Time) any {
+	if value == nil {
+		return nil
+	}
+	return value.UTC().Format("2006-01-02T15:04:05.000Z")
+}

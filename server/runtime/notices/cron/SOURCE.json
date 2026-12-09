@@ -1,0 +1,13 @@
+{
+  "image": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+  "package": "cron",
+  "version": "4.4.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kelektiv/node-cron.git"
+  },
+  "reference": "dist/time.js:getNextDateFrom",
+  "referenceSha256": "76fae45457d4930a0a98895519e2ec46ab397dcd00c0ec3d66c4239d6797524e",
+  "nativePort": "internal/adapters/schedule/worker_version.go",
+  "scope": "fixed hourly version-check expression; no Node runtime dependency"
+}

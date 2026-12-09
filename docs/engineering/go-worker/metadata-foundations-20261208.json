@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-08",
+  "completedHandlers": [
+    "AssetExtractMetadataQueueAll"
+  ],
+  "incompleteHandlers": [
+    "AssetExtractMetadata"
+  ],
+  "runtimeWired": false,
+  "productionTouched": false,
+  "checks": {
+    "queue": {
+      "scenarios": 18,
+      "typescriptExecutions": 36,
+      "goExecutions": 36,
+      "independentNodeChecks": 18
+    },
+    "probe": {
+      "scenarios": 20,
+      "typescriptExecutions": 20,
+      "goExecutions": 20
+    },
+    "rawExif": {
+      "scenarios": 6,
+      "typescriptExecutions": 6,
+      "goExecutions": 6,
+      "parsedDatesValidated": false
+    },
+    "geotz": {
+      "coordinates": 3470,
+      "nodeQueries": 3470,
+      "goQueries": 3470
+    }
+  },
+  "logs": [
+    "/volume2/workflow/code/scratch/unimich-worker-metadata-queue-differential.log",
+    "/volume2/workflow/code/scratch/unimich-worker-metadata-probe-differential.log",
+    "/volume2/workflow/code/scratch/unimich-worker-metadata-exif-differential.log",
+    "/volume2/workflow/code/scratch/unimich-worker-metadata-geotz-differential.log",
+    "/volume2/workflow/code/scratch/unimich-worker-metadata-queue-differential-batch4.log"
+  ],
+  "hashes": {
+    "server/go-api/db/queries/worker_metadata.sql": "6de05400a1688141393343d43ca4a1c8b1acaa2c0fd52c5613987de20b906447",
+    "server/go-api/internal/adapters/jobqueue/worker_metadata.go": "49e80e868d73e21f43b83bf143d0eb9648885fb337ad9dfb267e1c9fee88ea20",
+    "server/go-api/internal/adapters/metadata/worker_metadata_exif.go": "c79d5136790abfc2227ec5b3f5975c407fb2dd6dbee7e76d6c06dcf80ad60567",
+    "server/go-api/internal/adapters/metadata/worker_metadata_exif_args.json": "02fe5a3b49b4167c6f780f21e75b5332f90167ddfac3472cceb715484f945761",
+    "server/go-api/internal/adapters/metadata/worker_metadata_exif_integration_test.go": "cf7c9ee23f1261b3b24cf6692a242a72eb00c2d2ec004282f8a38006df3fe4e6",
+    "server/go-api/internal/adapters/metadata/worker_metadata_geotz.go": "aa4e1404ad643a1c66e3aa431ebfb84f6d1621c9308083c6abee50dbb7d9a8aa",
+    "server/go-api/internal/adapters/metadata/worker_metadata_geotz_integration_test.go": "80f740d65b755b6a4d3f814a5d3feab96f0e9207a0fc8f4cd441b4326d2bf4b1",
+    "server/go-api/internal/adapters/metadata/worker_metadata_probe.go": "23eb81ff008f5a8f77f2f2e9ea9ecf9069811a7edf7d8590223bfbd4537a6be9",
+    "server/go-api/internal/adapters/metadata/worker_metadata_probe_integration_test.go": "0a6dfede4916744a44e6b7db3267e6ddc51dc8b83d9f72afcfc03717495e7764",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_metadata.sql.go": "fea65fd206935c0dca68a07d0cb666f4f0b8577940a2ca32a2aa40b581f984f4",
+    "server/go-api/internal/adapters/postgres/worker_metadata_queue.go": "f8e9aa39ae77a7772c901c6498541ad306f1193e42a2425d529ad00aad71e06d",
+    "server/go-api/internal/adapters/postgres/worker_metadata_queue_differential_test.go": "0a5263cc03d3e2a35d145beef2ffe710629d01a3eb3b2802b134d21cdba2048d",
+    "server/go-api/internal/application/worker_metadata_queue.go": "d91d6323ca90cb6f88be7f8d898cecf2d86e5124afdc3b518518ab89a3998e93",
+    "server/go-api/internal/ports/worker_metadata.go": "aef4e62e24d1f7e3845e2a290a25271dd9cf840f3020f57d915dda8ba47d2c29",
+    "server/go-api/runtime/notices/worker-metadata-exif/LICENSE": "f0afa3dd9b94e6b7041af75d574382f89367fdaf6d41fdff281e38dbacabbfcb",
+    "server/go-api/runtime/notices/worker-metadata-exif/SOURCE": "e04adafbe7a5dd33a7b0734c0c86d557944cfae355916be17bfe98ba0fba5c59",
+    "server/go-api/runtime/notices/worker-metadata-geotz/GEO-TZ-MIT-LICENSE": "8a1b9161f7e098069e1766e669a1f82053f3a4f78556e7289e03fb9e06b7d218",
+    "server/go-api/runtime/notices/worker-metadata-geotz/GEOBUF-ISC-LICENSE": "3df97b8380215edbad5e7f895dcf486993e8be854dc39b678980d65478163c14",
+    "server/go-api/runtime/notices/worker-metadata-geotz/SOURCE": "3741b966e473ed68827deacc5449b2bab5d382a6ee49042025258ab4acefd656",
+    "server/go-api/runtime/notices/worker-metadata-probe/LGPL-2.1-LICENSE": "eea173a556abac0370461e57e12aab266894ea6be3874c2be05fd87871f75449",
+    "server/go-api/runtime/notices/worker-metadata-probe/SOURCE": "d954fb212976e7628925c19a8a91c4c6224f7084f4165a8833fa6bc8d8e5051b",
+    "server/test/compatibility/run-worker-metadata-exif.mjs": "def84c4598a2f9a87ca17331e1674293638ba04b6bd8a7e9ecf16725195c417d",
+    "server/test/compatibility/run-worker-metadata-geotz.mjs": "cc4a2db45e56d0b906553110c16c2e0e552aa7a9b3db80fc9600810c08b2ebb6",
+    "server/test/compatibility/run-worker-metadata-probe.mjs": "327761968b6313e48b2420a7c0a3ab0c8a09295c0b4d9ccd2fbe103c7e03fb31",
+    "server/test/compatibility/run-worker-metadata-queue.mjs": "e5f97a490f6adaabd6e823d691d99399ff226832fdaafb6d526293dfdf39e04d",
+    "server/test/compatibility/worker-metadata-exif-args.cjs": "9fb1e4bf5061dd84f79808af1f8c7697c7709ef5bfcb298ff947aeb48366f552",
+    "server/test/compatibility/worker-metadata-exif-fixture.cjs": "7bbea49cc4ee5cc9dd8e8f131a5014c75c4a211e47dbfe9a782e3d1fd3d88799",
+    "server/test/compatibility/worker-metadata-geotz-fixture.cjs": "25f39f6b024dba86aeb3c491024fff0583ca4bf794d898f2df972111cc5dab91",
+    "server/test/compatibility/worker-metadata-probe-fixture.cjs": "a29b6c50067c976c576c4606e4d7a19c6ca5453b4d375c395a852c9a956b54d9",
+    "server/test/compatibility/worker-metadata-queue-fixture.cjs": "cd238900515d04f7eaa3474a7f4be0d554cf1ba8a99fed82f720b46474930812"
+  },
+  "queueRevalidation": {
+    "currentTree": true,
+    "scenarios": 18,
+    "typescriptExecutions": 36,
+    "goExecutions": 36,
+    "independentNodeChecks": 18,
+    "cleanup": "verified",
+    "log": "/volume2/workflow/code/scratch/unimich-worker-metadata-queue-differential-batch4.log",
+    "logSha256": "56789707155b5c8e00250e585100814dbdba10c16b4201a658ec16bbabed577f",
+    "sources": [
+      "server/go-api/db/queries/worker_metadata.sql",
+      "server/go-api/internal/adapters/jobqueue/worker_metadata.go",
+      "server/go-api/internal/adapters/postgres/sqlcgen/worker_metadata.sql.go",
+      "server/go-api/internal/adapters/postgres/worker_metadata_queue.go",
+      "server/go-api/internal/adapters/postgres/worker_metadata_queue_differential_test.go",
+      "server/go-api/internal/application/worker_metadata_queue.go",
+      "server/go-api/internal/ports/worker_metadata.go",
+      "server/test/compatibility/run-worker-metadata-queue.mjs",
+      "server/test/compatibility/worker-metadata-queue-fixture.cjs"
+    ]
+  }
+}

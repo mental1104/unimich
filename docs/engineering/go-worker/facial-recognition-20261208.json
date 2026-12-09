@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_facial_recognition_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "FacialRecognitionQueueAll",
+    "FacialRecognition"
+  ],
+  "cases": 33,
+  "typescriptBusinessCalls": 33,
+  "goBusinessCalls": 33,
+  "totalBusinessCalls": 66,
+  "realLockLifecycleCases": 3,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "actualModelInference": false,
+  "fullProductionSchemaVerified": false,
+  "annExecutionPlanVerified": false,
+  "receipts": [
+    {
+      "kind": "original_worker_facial_recognition",
+      "cases": 33,
+      "typescriptBusinessCalls": 33,
+      "realVectors": true,
+      "realVectorChordPrewarm": true
+    },
+    {
+      "kind": "worker_facial_recognition_differential",
+      "images": {
+        "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 33,
+      "typescriptBusinessCalls": 33,
+      "goBusinessCalls": 33,
+      "totalBusinessCalls": 66,
+      "independentNodeChecks": 33,
+      "realPostgreSQL": true,
+      "realFiles": false,
+      "realHTTP": false,
+      "realVectorChordPrewarm": true,
+      "actualModelInference": false,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "productionMediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/src/services/person.service.ts": "fc87b61e126cbff570082d5d0de4c4e05695cbde1e7db13d579b9fe9f3a22c42",
+    "server/src/repositories/person.repository.ts": "f16d0b465517b9ab6a355b7257446899802194d2b9282dd9e502d43aa10dc2f4",
+    "server/src/repositories/database.repository.ts": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade",
+    "server/src/repositories/search.repository.ts": "5a46214199a8e9e831eca01813add4f60f2483e39abadcf749cde28a2fb00822",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/repositories/system-metadata.repository.ts": "549d2be4bd1f9d86c5b8fb2251db74dc014809d7b0407a8f292fe56bfbaf75a9",
+    "server/src/utils/database.ts": "fb8ac6fae640bcfcbcb4f33fc4bf71ac6479e5fb46669c4dfdc8fc4c50770225",
+    "server/go-api/internal/ports/worker_facial_recognition.go": "fc40e8ba8266530ff42ff73a9c55fb2009c6eb2fc16e810d16e7055c1a564760",
+    "server/go-api/internal/application/worker_facial_recognition.go": "7ad4224729a5ef6975a01f1e25892f03d15ab6e9d38599bd83b8ab6f9bf9d468",
+    "server/go-api/internal/application/person_cleanup.go": "5b821e09d026d6e1d01da92e9c909ea4ecc910464bbb0811df77d71bb40b6f76",
+    "server/go-api/internal/adapters/postgres/worker_facial_recognition.go": "616ae1ff09dea05970526e8945297cf3ec8ec5e8581970541b661ddad7cfea7b",
+    "server/go-api/internal/adapters/postgres/worker_facial_recognition_differential_test.go": "69864495405599106e0be79de60ec4ab61af5ffd2ecf3f24b985cce62882df3c",
+    "server/go-api/internal/adapters/postgres/worker_facial_recognition_lock_test.go": "4d907d17a8f546e65740f4bbd1ded2361eb9f8e9fc3b6f7a4e73a40a7ac5d405",
+    "server/go-api/internal/adapters/jobqueue/worker_facial_recognition.go": "a6cdd11924af193ebb46adf5f7d546ccfe72609f68803fc4f53c17f198ca14c8",
+    "server/go-api/db/queries/worker_facial_recognition.sql": "69c5111bc9970c86057b86ea8fc6d0bb128384d4a3aa3ce99b72d2e3436c4914",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_facial_recognition.sql.go": "4b01ac50d381f19e7018623b2245c74002469f2669b20949948c0558bfdf4437",
+    "server/test/compatibility/worker-facial-recognition-fixture.cjs": "14abd30ade2061fe7af2d241ad8ec019f9dcf2554460eb2eba1f27ae5934f885",
+    "server/test/compatibility/run-worker-facial-recognition.mjs": "7416916365e023365991dfe1ac42a560d90956800e1fc1f13e8cd8dacfd7e444"
+  }
+}

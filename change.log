@@ -1,3 +1,306 @@
+2026-12-09 Go模块提升与镜像构建入口整理（codex/feature-go-worker）
+- 按用户最新要求，仅推进镜像/构建入口及server目录整理，停止并行，暂停继续补worker业务和完整启动逻辑。沿用dev697fd0e9c及官方v3.4.2，无上游同步；此前未提交的worker迁移实现和检查资料保留，未据此声称完整接管。
+- 将server/go-api的cmd/db/internal/runtime/tools、go.mod/go.sum/sqlc.yaml提升至server，模块及内部导入改为github.com/mental1104/immich/server。旧嵌套目录不保留兼容入口，本地缓存移入根build。更新可执行工具/测试/部署脚本中的模块路径及工具定位仓库根的相对层级，修复路由清单测试的目录层级；历史验收JSON、来源摘要和报告不机械改写。
+- API和worker镜像分别由server/Dockerfile.api、server/Dockerfile.worker维护；新增根unimich的api image/worker image入口并补可执行位。API使用仓库外已准备的工具上下文；worker继续使用明确不可变的现有TS运行镜像，不将未完成完整接管的Go worker当生产镜像。工具/Node依赖在前，资源随后，Web/业务/Go二进制在后；根TS构建上下文排除新Go目录，避免重复发送依赖与工具。
+- API与Go worker二进制从新入口构建成功；sqlc生成、Go全包编译、./unimich api check（vet及测试）、40份构建工具语法、运行库去重单测、diff检查通过。依赖专用环境的集成测试按原条件跳过，未新增完整业务验收。独立历史维护工具从新路径构建成功，保留130迁移/222份原源码摘要；未连接数据库或运行迁移。
+- 本地验证镜像：unimich-api:layout-check-20261209为sha256:312a134480b79d8bbdd8b2bbd784f321455ffe70f6469bdea9e15e9b42dbaaf4，802470164字节、17层，15个工具/资源COPY及Web层命中缓存，仅binary层更新。unimich-worker:layout-check-20261209为sha256:3cefe296fd41dcd8d10dd285c8ad4ed73cc7efa67f3a7af9b795c4b3e0d65d9b，1870370266字节、5层；全新上下文重复构建得到相同ID，工具/依赖/业务/监督器全部缓存命中。镜像仅用于本地构建验证，不是发布或完整兼容验收结论。
+- 新增server/README.md，原Go README归入server/docs/go-backend.md，更新根说明和单仓开发说明。TS src/bin/package及原Dockerfile/开发配置仍被当前worker、迁移和原CI依赖，故保留；不在本轮删除TS后端、修改workflow或部署。HTTP/API、数据库、历史迁移内容、存储与安装身份不变。
+- 无生产容器/真实资产操作、推送或部署。回退代码按本记录路径映射移回Go模块并还原构建入口即可；本轮未触发数据库变化，无数据回退事项。待Go worker完整启动及其验收完成后，再决定TS职责退出与CI迁移。
+
+2026-12-09 完整配置编排与共享ExifTool容量实现（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增worker_configuration_runtime.go，按原ConfigInit/远端ConfigUpdate的注册顺序组合日志/ML、备份、完整性、Library、Metadata、队列并发、CLIP维数和模板钩子；更新结束才清配置缓存，不用事件快照替换数据库配置。Library依赖为必需接口，仍需与完整角色启动入口连接。
+- 元数据读取/二进制标签读取与旁车写入共用角色ExifTool配额，配置降低容量不终止在途命令；取消等待不占名额，名额释放/配置变化才唤醒等待者，无定时轮询。独立原始标签备份工具保持原边界；本次未替换ExifTool解析器，也未据此宣称吞吐提升。
+- app/application/metadata/storage包编译通过（go test -run '^$'，未运行场景）；完整运行与性能验收后置。未完成RunWorker全角色入口、原地退出TS或Go目录提升。无生产访问、原片写入、部署、历史迁移/CI修改、Git提交或推送。撤回本次配置/容量文件及对应接线即可，无生产数据回退。
+
+2026-12-09 完整性检查配置生命周期与角色资源装配（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。迁移原IntegrityService的67会话领导锁和三个cron入口：IntegrityUntrackedFilesQueueAll、IntegrityMissingFilesQueueAll、IntegrityChecksumFiles；初始化不立即入队，非领导者不解析cron，配置更新不重新选举。定时器复用既有cron日期计算，不增加固定频率轮询。
+- 生产端允许原三个调度任务名，保留单次尝试和完成移除语义。角色装配持有备份与完整性配置资源，初始化前不抢锁或启动定时器；关闭先等定时入队，再释放会话锁和生产端。获取/释放锁结果不明确时关闭物理连接，避免会话锁泄漏到池中。
+- sqlc生成及app/postgres/jobqueue包编译通过（go test -run '^$'，未运行测试场景）；按用户要求完整验收后置。完整RunWorker入口、其他启动钩子、TS退出和目录提升仍未完成，不把资源装配或编译当完整角色运行通过。
+- 无生产访问、扫描或备份触发、部署、历史迁移/CI更改、Git提交或推送。撤回本次配置/锁文件、SQL及生成和角色装配即可，无生产数据回退。
+
+2026-12-09 备份配置生命周期装配实现（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增worker_backup_configuration.go，组合既有42领导权、backupDatabase定时器及原稳定去重生产端；初始化不立即备份，配置更新直接使用原事件快照而非额外重读数据库，非领导者不解析cron或重新抢锁。
+- 关闭先停止并等定时入队，再释放领导锁和自有生产端，保持共享数据库由外层管理。应用包编译及本次diff检查通过；按用户要求完整验收后置，未实际导出数据库或触发备份任务。
+- 完整角色入口、其余配置模块与目录迁移仍待收口，不将本次模块编译当完整运行通过。无生产访问/部署、原片/历史迁移/CI更改、Git提交或推送；撤回本次新增装配文件即可，无生产数据回退。
+
+2026-12-09 共享CLIP维数配置与512锁实现（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增WorkerVectorState与WorkerCLIPConfiguration，角色内共享本地512门、PG会话锁及CLIP/Face探针；推理等待与配置更新使用同一状态，取消等待不占数据库连接，获取/释放不明的锁连接脱池关闭。
+- 原启用CLIP配置才进锁；维数不同复用原两事务重置，同维模型名变化沿原TRUNCATE，初始化不误判为模型切换，不自动生成重建任务。系统目录维数查询保留原首列/512回退；不向业务schema伪造pg_catalog表。
+- sqlc生成、application/postgres/app编译及本次diff检查通过，按用户要求完整验收后置。尚需完整启动/远端配置链调用这些入口，未把本模块编译当完整worker完成。无生产访问/数据库迁移或向量重置、部署、历史迁移/CI更改、Git提交或推送；撤回本次配置模块及SQL/生成即可，无生产数据回退。
+
+2026-12-09 视频元数据负载门与停用队列策略实现（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增worker_video_load.go及worker_load.go，保留照片active/waiting/旧paused/delayed优先、CPU/PSI/iowait/磁盘相邻采样、原两组暂停恢复阈值和5秒观察；首轮保守暂停，基础指标不可用沿原规则恢复，避免永久搁置视频积压。
+- 新增三个默认停用队列全局pause入口，固定句柄不清空队列；视频门只操作本实例暂停，日志只在状态变化时产生。正常退出停止采样后才释放计数连接。
+- app/jobqueue相关包编译及本次diff检查通过；按用户要求未新增大矩阵或实际负载实验，不据此宣称性能提升。完整入口及启动钩子尚待接入，TS/server目录保持；无生产访问/部署、真实资源/历史迁移/CI变化、Git提交或推送。撤回本次两个新增文件即可，无生产数据回退。
+
+2026-12-09 标准队列统一消费者监督实现（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增worker_consumers.go，静态构造18个原允许消费队列，三个默认禁用队列不建消费者；构造先本地暂停，外层完成配置/bootstrap后才恢复，视频元数据继续等待负载门。
+- 全部队列共用完整执行器；正常取消等待在途，单队列意外退出使其余消费者Abort，并收齐退出结果再释放资源。应用包编译与本次diff检查通过，按用户要求未新增完整回放。
+- 尚未接入RunWorker/LoadWorker，启动钩子、默认停用队列全局暂停与视频负载门仍待组合，不能把此模块单独视为可运行完整角色。目录提升和旧TS退出未执行。无生产访问/部署、真实数据/历史迁移/CI变化、Git提交或推送；撤回本次新增文件即可，无生产数据回退。
+
+2026-12-09 Go完整角色装配与远端事件接收推进（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。按用户最新要求实现优先、完整验收后置。新增全部68任务的静态路由、processing/media/management/workflow/standard装配，共享ServerInfo、模型客户端与真实基础设施，组合完整WorkerExecution及已实现后续派发；不通过嵌套旧子队列执行器重复记账。
+- 补充消费者正常等待在途和故障Abort、本地暂停/恢复；新增原Socket.IO type6配置与库事件阻塞订阅，等待订阅确认、串行回调、取消等待关闭，断线才有界退避，健康时不空轮询。保留原队列/数据库/存储协议及三个默认停用队列。
+- 路由清单单测通过，新增装配/事件/jobqueue相关包编译通过；远端事件与完整角色真实运行尚未验收。本轮没有启动新的大矩阵。RunWorker/LoadWorker目前仍限RAW，数据库/配置/cron/bootstrap、完整消费者监督、Go目录提升和旧后端退出尚未完成，不能把主体68/68当成整轮代码完成。
+- 未访问或部署生产、操作真实媒体、改历史迁移或CI、提交或推送Git。撤回新增worker_routes/角色装配/worker_server及Consumer可选等待扩展即可；现有线上角色保持，无生产数据回退。
+
+2026-12-08 Go完整JobService后续派发与就绪通知完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增WorkerFollowUp及固定六下游生产端、单SQL上传/编辑快照、sync编辑投影与房间消息；当前TS依赖闭包/全部130迁移下27场景、TS54/Go54共108次onDone直接调用通过。真实PG/BullMQ/Socket.IO，保留完整Data、原重试/退避、原默认视频停用和HLS短路。
+- 覆盖success/skipped/void、timeline/archive/hidden、缺资产/EXIF、在线/离线/原触发器实际分配的空客户端指纹、原照片身份、两次重入、真实阶段SQL失败的独立部分提交、关闭Redis后的失败记账。发现并保留原旧上传消息无auth时收藏为false、V2仍携带实际收藏值；关闭驱动错误归一为原Connection is closed.，不向账本泄漏不同客户端文案。源Promise.all失败后先收束实际在途SQL再关闭测试池，未以提前关闭掩盖提交。
+- 27场完整回放退出0，容器及匿名卷清理核验通过；详见docs/engineering/go-worker/followup-20261208.md。此证据不替代JobRun及整角色验收，业务仍68/68、自定义队列1/3，TS/server目录保留。无生产访问/部署、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送；撤回worker_followup及查询/生成/测试报告即可，无生产数据回退。
+
+2026-12-08 Go iPhone指纹自定义队列完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。26场景（16直接批次、10角色/消费）两端各26次、共52次流程对照通过；持续模式包含多次runBatch，不把流程数当批次调用数。20源码/查询/依赖摘要核验一致，完整130迁移/93表、真实Valkey消费者与合成文件验证。
+- 保留852控制、固定ID接续、启动/5秒恢复、失败保留与显式retry、并发部分提交、null原分类、API/停用/非法配置；实际8GiB+1字节文件完整流式SHA1预算边界及关闭时当前256MiB文件完成已对照，消费者/容器均回收。入口app.NewWorkerIphoneFingerprintsRuntime，报告docs/engineering/go-worker/iphone-fingerprints-20261208.md。
+- 自定义队列累计1/3，标准主体仍68/68；默认RunWorker、全局配置/锁/cron和完整角色恢复尚未接管，TS和server目录保留。无生产访问/部署、真实媒体操作、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送。撤回worker_iphone_fingerprints及查询/生成、app装配、测试报告即可，无生产数据回退。
+
+2026-12-08 Go全部68标准任务主体对照完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。最后WorkflowAssetTrigger在当前TypeScript静态依赖闭包/完整130迁移下36场景、TS72/Go72共144次调用通过；实际原core及外部WASI插件、六宿主、JWT/权限/HTTP、资产重读/配置/日志/部分提交与通知均对照。24直接来源摘要核验一致。
+- 另33清单场景、15同步场景（TS30/Go30）及坏WASM独立装载检查通过。明确兼容差异：原generic-pool工厂在坏WASM上持续重建、5秒仍不返回，Go明确返回装载错误；未把原超时当正常通过。详见docs/engineering/go-worker/workflow-20261208.md。
+- 标准主体累计68/68，仅证明业务主体完成；3自定义队列、完整JobSuccess/后续派发/通知、bootstrap/config/cron/锁及完整运行角色启停恢复继续推进，完整替换验收未完成，TypeScript和server目录保留。未把100%主体比例当作整轮重构100%。
+- 无生产访问/部署、真实媒体操作、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送；撤回本轮worker_workflow及插件宿主、查询/生成、冻结SDK许可、测试与报告即可，无生产数据回退。
+
+2026-12-08 Go 完整任务事件生命周期装配启动（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。新增WorkerJobLifecycle，按原注册顺序保留JobStart/Success/Error/Complete的指标、iPhone引用和错误通知；新增完整管理员ID读取及DatabaseBackup失败通知，不将查询/通知失败吞掉后继续计指标。
+- application/app/postgres编译通过；六项控制流单测通过，检查非流水线吞业务错误、无管理员、管理员查询/通知创建/发布失败、finally回收及已提交通知不回滚。测试使用端口记录器，仅证明控制流和输入，真实PG/Redis/原TS差分及全角色接线尚未验证，未计入完整角色完成率。
+- 本批统一worker check/build通过发生于此新增事件装配之前；新增部分仅声明上述定向检查，不冒称重新全量通过。TypeScript和server目录保持，业务计数仍67/68。无生产访问/部署、API/数据库/安装身份/历史迁移/CI变化、Git提交或推送。撤回worker_job_lifecycle新增文件即可，无生产数据回退。
+
+2026-12-08 Go Library八主体完成与第五批统一检查（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。Library全部8个任务主体在完整130迁移/93表下27场景、TS27/Go27共54次调用通过；包括10001分批、真实内容hash和备份发布/重入、元数据侧车负载与实际工作流事件。参考容器覆盖当前10份TS owning源，未用过期镜像代码证明当前业务；20直接来源摘要核验一致。
+- watcher另6场景/12次监听会话通过，真实inode/Valkey、quiet/retry、关闭留journal及恢复、根inode替换和关闭producer后重试均验证。协议值LibraryScanAssetsQueueAll保持；1337领导锁、配置/cron与整个角色重启仍未验收。详见docs/engineering/go-worker/library-20261208.md。
+- 标准主体累计67/68（98.5%），剩余Workflow1及3自定义队列；完整运行角色尚未接管。第五批统一worker check（vet/test）和worker build实际退出0，单主体/编译通过不替代完整运行角色验收，TS和server目录继续保留。
+- 无生产访问/部署、真实媒体操作、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送。撤回worker_library源码、查询/生成、监听原语、测试及报告即可，无生产数据回退。
+
+2026-12-08 Go 完整单资产元数据主体完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。27场景、TS54/Go54次完整主体调用通过；参考容器覆盖当前元数据入口/全部服务注册表及350份静态依赖，冻结镜像仅提供依赖和工具。完整130迁移、原约束/触发器、真实ExifTool/ffprobe/geo-tz数据、PG/Valkey/Socket.IO均实际执行。
+- 覆盖人物导入/旧隐藏与已删除脸保护、真实Motion片段派生/Live Photo关联通知、iPhone恢复含空bytea/坏配方、反向地理编码、编辑/侧车/锁日期及亚毫秒时间、五处真实SQL故障部分提交和两次重入。初始资产身份/原片旁车hash及迁移账本不变，容器清理通过。六路事件当前源码40场景/80次复测同样通过，来源摘要按复测范围更新。
+- 新增正式metadata装配层，借用共享配置/日期/引用生命周期、绑定两个主体和六路事件，编译通过；未接入RunWorker，不把编译当消费验收。业务累计59/68（86.8%），剩余Library8/Workflow1及3自定义队列，完整角色验收仍未完成。详见docs/engineering/go-worker/metadata-composition-20261208.md。
+- 无生产访问/部署、真实媒体操作、API/安装身份/数据库名/历史迁移/CI改变、Git提交或推送。TS和server目录保留；撤回worker_metadata新增实现、查询/生成/测试、装配和报告即可，无生产数据回退。
+
+2026-12-08 Go 模板迁移两个主体完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c及官方v3.4.2，无上游同步。完整130迁移下99作业场景与1清理事件，两端各执行两次，合计400次主调用；另8种配置验证共16次通过。22来源摘要核验一致，独立容器清理通过。
+- 保留原Handlebars4.7.10 MIT库、21预设/19日期token、420锁、Live Photo日期/相簿、sidecar独立迁移、真实EXDEV校验及分步日志恢复；原模板迁移队列默认禁用保持。新配置/清理入口待完整角色装配，未将内部事件算成额外作业。详见docs/engineering/go-worker/storage-template-20261208.md。
+- 业务主体累计58/68（85.3%），剩余10标准处理器及3自定义队列。完整运行角色验收尚未完成，TypeScript和server目录保留；无生产访问/部署、API/数据库名/安装身份/历史迁移/CI变更、Git提交或推送。撤回本轮worker_storage_template源码、查询、生成、冻结库及测试报告即可，无生产数据回退。
+
+2026-12-08 Go 完整性检查十主体差分完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c、官方v3.4.2，无上游同步。完整130迁移数据库下61场景，TS122＋Go122共244次真实PG/文件/Valkey/Socket.IO Redis对照通过；原10个OnJob与全部AssetTrashAll监听反查覆盖。25直接源摘要本轮核验无差异，报告见docs/engineering/go-worker/integrity-20261208.md。
+- 覆盖4类10001报告分页及10001真实walk文件、全部原媒体后缀、NFC/NFD/隐藏/链接、SHA1与部分读取、严格时间/比例停止和包含式checkpoint、11处真实SQL故障、两次重入。保留空IN的原PG语法错误、报告冲突仅更新引用、删除前引用重查、只删派生登记不物理删文件及空用户房间通知；独立检查原片hash与哨兵不变，容器及匿名卷清理通过。
+- 业务主体累计56/68（82.4%），剩余12标准处理器与3自定义队列。完整runtime/cron/锁/配置生命周期未验收，入口仍仅RAW；元数据组合、Library8、StorageTemplate2及Workflow1由四路继续推进，TypeScript与server目录保留。
+- 无生产访问/部署、真实用户资源操作、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送。撤回新增worker_integrity源码/查询/生成/测试及报告即可，无生产数据回退。
+
+2026-12-08 Go 离线视频两主体差分完成（codex/feature-go-worker）
+- 沿用dev697fd0e9c、官方v3.4.2，无上游同步。AssetEncodeVideoQueueAll五场景及AssetEncodeVideo二十六场景、TS/Go各31次共62次业务调用通过；完整130迁移93表、实际PG/Valkey/ffmpeg。四软件codec成片、两遍、audio/remux、旧派生登记主键保持、三级/两级真实CUDA失败回退、最终失败传播及进程取消均有独立回读；17直接源摘要本轮核验无差异。
+- 另71组命令、12组策略对照及31次Node独立进程残留检查通过。原videoConversion默认停用保持，专属测试显式激活不代表生产启用；GPU成功编码、HDR成片、硬件启动探测和完整消费者未验收。详见docs/engineering/go-worker/video-20261208.md。
+- 业务主体累计46/68（67.6%），剩余22标准处理器与3自定义队列。外部库8主体及完整性10主体由两路继续推进，主线与元数据路完成单资产组合验证；完整运行角色仍未接管，TS/server目录保留。
+- 无生产访问/部署、实际用户资源改动、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送。撤回新增worker_video及对应查询、生成、工具、测试和报告即可，无生产数据回退。
+
+2026-12-08 补齐第六路元数据通知与事件清单防遗漏（codex/feature-go-worker）
+- 沿用dev 697fd0e9c、官方v3.4.2，无上游同步。纠正前一条“五路事件已齐”的范围结论：原NotificationService还在sidecar-write时查询完整通知关系并发送on_asset_update，初轮人工白名单未包含它；其余五路证据不替代此监听者。
+- 新增原生worker_metadata_notification映射、单条关系快照SQL和ConfigBus发布端，按Timeline→iPhone→Notification→Stack→StorageTemplate→Workflow保留顺序。只在sidecar-write触发通知，省略原未加载owner/stack/tasks，保留EXIF/tag/人物版本/日期文本及客户端指纹选择；空Buffer按JS真值处理，离线回退原指纹。
+- 从实际全部注册服务反查事件装饰器，强断言六监听者名单及顺序。完整130迁移schema下40场景、TS/Go各40次共80次对照通过；原WebsocketRepository＋实际Socket.IO Redis adapter与独立订阅者验证完整公开字段、房间、去重/可见性、视频及通知先于后续真实SQL故障。容器/匿名卷清理核验通过，未开放监听端口或访问媒体。
+- metadata-events报告与README已按真实新回执替换，业务仍44/68，不以内部事件增加JobName数；完整单资产/自定义消费者/角色/客户端未验收，TS与目录保留。未部署、改API或安装身份、迁移/CI、提交或推送Git。撤回新增通知、查询及事件装配/验证改动即可，无生产数据回退。
+
+2026-12-08 Go 缩略图四主体与元数据五路事件并行集成（codex/feature-go-worker）
+- 沿用dev 697fd0e9c、官方v3.4.2，无上游同步。缩略图四主体63场景、TS/Go各63次共126次通过；普通26/编辑10在全部130迁移的93表验证，批量11/人物16仍为专属投影schema。实际编码字节/ICC/像素、DB可见性、文件登记、hash/dims与FileDelete派发、NEF内嵌JPEG及真实视频/GIF/备份snapshot/恢复配方通过；HDR仅参数对照，未宣称真实HDR或相机RAW显影通过。
+- 元数据QueueAll当前tree18场景/72次业务调用复测通过，仅据此更新foundation报告相关九个源摘要。累计业务44/68（64.7%），剩余24个标准处理器与3个自定义队列；单资产元数据和完整worker角色均未计完成。
+- 五路AssetMetadataExtracted原生组合，在完整130迁移下33场景/66次原EventRepository与Go对照通过。保留Timeline→iPhone→Stack→StorageTemplate→Workflow顺序、异步日期合并/暂停/100预算、引用指定库/凭据/预览准入、60秒token锁与400预算、time/clip稳定版本及completed有界重放，保留旧failed引用。模板默认停用仍投缩略图；RAW生产不额外写阶段账本，仅稳定id失败恢复；原资产身份与迁移账本不变。
+- 原图像原语47、Go桥接/ThumbHash各47、旧头像36及视频命令策略8组通过。统一worker check（vet/test）与worker build实际通过；新增五事件后再由真实差分编译执行验证。运行入口仍仅RAW，完整角色验收0/68，自定义引用消费者/巡检、完整元数据/转码及启动恢复继续推进。
+- 报告见docs/engineering/go-worker/thumbnails-20261208.md、metadata-foundations-20261208.md和metadata-events-20261208.md。所有本批容器及匿名卷清理核验通过；没有生产访问/部署、真实媒体操作、API/安装身份/数据库名/历史迁移/CI变化、Git提交或推送、TS删除或server提升。撤回新增worker_thumbnails/worker_metadata_events及查询、生成、测试、原生工具小段入口和报告即可，无生产数据回退。
+
+2026-12-08 Go 派生文件迁移与元数据人物标签（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。派生文件迁移三个主体37场景、TS/Go各74次共148次真实PG/文件/BullMQ对照通过；保留默认停用、原单次尝试、四类未编辑派生文件、owner/group人物版本、独立恢复日志和路径提交、真实EXDEV复制/校验/时间恢复、失败部分提交及重复调用。
+- WorkerMediaPaths复用原路径算法，供缩略图和元数据使用；不改原片、持久化协议或旧队列名字。metadata applyTaggedFaces内部支路在完整130迁移测试库30场景/60次调用通过，人物匹配、方向/数值、旧EXIF删除审计与ML保留、priority=1作业、四处真实SQL故障及UUID消耗一致；原资产身份/路径/校验和/日期及迁移账本不变。
+- 三个迁移主体固化后业务计数由36/68升至39/68（57.4%）；人物标签是内部支路不增加JobName数量。其他两路仍在验证元数据及缩略图，不以编译或初轮结果提前计数。入口保持RAW专属，完整角色验收仍0/68，TS/server目录继续保留。
+- 本批派生文件与人物标签专属容器和匿名卷清理核验通过；人物标签入口及fixture语法、git diff --check通过。统一最终Go检查待并行代码收束后执行，不将其写成通过。证据见docs/engineering/go-worker/file-migration-20261208.md与metadata-faces-20261208.md。
+- 无生产访问/部署、真实资源改动、API/数据库名/安装身份变化、CI修改、Git提交或推送；原迁移不变。撤回新增worker_file_migration/worker_media_paths/worker_metadata_faces及查询、生成、测试/报告即可，无生产数据回退。
+
+2026-12-08 Go 人脸识别/备份并行迁移与完整 schema 集成（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。三路完成两个人脸识别主体、一个数据库备份主体及必要备份调度，并将既有 OCR 消费链在完整130迁移 schema 上实跑。业务由33/68升至36/68（52.9%），剩余32个标准任务和3个自定义队列；不代表完整worker接管。
+- 人脸识别33场景、两端各33次、共66次真实PG/vector/BullMQ对照通过，包含900锁、真实VectorChord prewarm/probes=3、出生日期与共享人物过滤、一次defer、分步创建/缩略图/归属、上游active等待、force/cluster/nightly/1001批次和部分提交；三组真实锁取消/两连接串行/持锁后端中断回收通过。生成查询的COALESCE文本由边界严格断言，意外类型报错，没有宽泛字符串转换。
+- 备份15业务场景、两端各30次、共60次通过；成功文件均实际解压并psql恢复专属随机临时库后独立回读。保留原版本/URL及SSL参数、pigz/gzip选择与affinity进程数、临时文件0666/umask/覆盖/fsync、取消回收、原文件名/保留/顺序清理及ENOENT幂等；没有复用现有API中不等价的传输/压缩语义。28组启动参数、12组压缩选择和18组UTC/DST日期通过。
+- 原/Go各4次真实cron入队、42长期领导锁、停用/恢复、无TTL去重、移除再生产及关闭接替由独立Node核验通过；未给每次备份擅自加锁。Linux affinity与其他平台fallback分文件，Linux构建通过；Darwin交叉编译被既有storage的Stat_t/Statfs字段阻塞，未扩修或声称通过。完整备份消费者/失败通知、长期失联联动与正式恢复API仍待验收。
+- OCR在完整原schema中六次消费、两行原删除审计、原约束/触发器、资产身份字段不变和完整工作流集合通过，详见后一条独立记录。统一sqlc、Go vet/test、worker build、脚本语法及diff检查通过；所有专属容器/匿名卷清理核验通过。报告见docs/engineering/go-worker/facial-recognition-20261208.md、database-backup-20261208.md和ocr-full-schema-20261208.md。
+- 运行入口继续仅RAW，无生产图库/数据库/备份访问或操作、部署、API/安装身份变化、CI修改、Git提交或推送。TS与server目录保留；完整配置/启动/恢复、其余业务schema、资源容量和客户端仍未验收。撤回本轮新增业务/查询/生成/适配/测试及报告即可，无生产数据回退。
+
+2026-12-08 Go OCR 完整迁移 schema 消费与原审计（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。OCR 从最小表组合验证扩展到当前130条原迁移生成的完整数据库；未修改任何历史迁移、生产schema或业务处理器。
+- 原迁移初始化及二次0条/账本不变通过，按当前cluster_group外键、checksumAlgorithm和已移除deviceId/deviceAssetId准备合成资产，保留原外键/默认/指纹与审计触发器。三个初始任务、六次真实消费、阶段尝试3/1/1、六项工作流多重集合、四次multipart和关闭排空通过，独立Node核验全部持久化终态。
+- 确认原OCR删除审计触发器启用和origin会话；两次实际替换产生两行原asset_ocr_audit。资产路径/名称/owner/校验算法与指纹/原日期和合成预览保持不变。模型仍是本轮loopback合成响应，未调用真实模型。
+- 当前完整迁移编译提取为共用测试helper，每轮独立目录；原schema-bootstrap复测通过，仅据实际回执更新对应报告和新增helper摘要，没有刷新无关历史业务证据。详见docs/engineering/go-worker/ocr-full-schema-20261208.md。
+- 此项不增加已完成业务数，不代替其余任务的完整schema、升级、配置/恢复和完整worker角色验收。无生产访问/部署、API/安装身份变化、CI修改、Git提交或推送；TS与server目录继续保留。撤回新增验证入口及helper、恢复原测试入口即可，无生产数据回退。
+
+2026-12-08 Go 人脸/通知并行迁移、OCR 消费及完整迁移基线（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。三路完成两个人脸检测、四个通知邮件业务主体与 OCR 真实消费组合，业务由 27/68 提升至 33/68（48.5%）；剩余 35 个标准任务和 3 个自定义队列，不代表完整替换完成。
+- 人脸检测 25 场景、两端各 25 次、合计 50 次实际 SQL/512 维向量/HTTP/BullMQ 调用对照通过。保留 force===false/缺省/null 的区别、强制清理/三表维护、IoU 与人工脸优先、首次旧 ML 匹配不补向量、原子新增/删除/embedding、下游识别与原去重；完整配置和消费者仍待接线。
+- 通知四主体最终 35 场景、两端各 70 次、合计 140 次对照通过，独立 Node 核验真实数据库、Redis 房间事件、作业、HTML/TXT 和本地 SMTP/MIME。保留偏好/缓存/本地通知先提交、原 JSON 字符串 data、动态模板和 inline 附件；无运行时 Node 依赖。交叉检查后修正通用附件名 MIME 推断、标题大写/有序列表/链接纯文本，以及附件延至 SMTP DATA 获准后读取；新增组合故障确认 RCPT 拒绝优先于附件缺失。修正测试接收器无有效收件人仍接收 DATA 的状态机，没有放宽断言。任意复杂自定义 HTML 排版和本轮未测 auth/TLS 边界继续记录。
+- OCR 从三个初始任务实际执行六次，真实状态 SQL 故障重试、缺预览永久失败、阶段尝试 3/1/1、指标、借用模型/池与关闭检查通过。独立 Node 核验六项 (assetId,workflowId) 完整多重集合、四次 multipart、文件不变和所有队列键；交叉检查发现的派发断言缺口已修正并真实复测。
+- 专属空 PG17/vector/VectorChord 实际执行当前全部 130 条原迁移成功，二次执行 0 条、账本逐行不变。参考 r318 镜像仅带 123 条，缺七条 Fork AI 迁移；测试入口编译当前完整迁移并仅覆盖测试容器，保留源文件原名/内容/hash，没有改历史迁移或生产镜像。此证据与最小表 OCR 组合相互独立，不声称已完成完整 schema 下全部业务验收。
+- 统一 sqlc、Go vet/test、worker build、相关脚本语法及 git diff --check 通过；所有专属容器/匿名卷清理核验通过。报告见 docs/engineering/go-worker/face-detection-20261208.md、notification-20261208.md 和 ocr-pipeline-20261208.md。RunWorker 继续仅 RAW，完整启动/配置/恢复/生产 schema/容量与客户端仍待验收。
+- 无生产图库访问、部署、API/安装身份变化、删除 TS/提升 server/、CI 修改、Git 提交或推送。撤回本轮新增业务/组合/SQL/适配/测试及生成产物即可，无生产数据回退事项。
+
+2026-12-08 Go 智能搜索/OCR/重复检测三路并行集成（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。并行完成 SmartSearchQueueAll/SmartSearch、OcrQueueAll/Ocr 四个业务处理器，以及重复检测真实消费闭环；业务累计由 23/68 提升至 27/68（39.7%），仍有 41 个标准任务和 3 个自定义队列。
+- SmartSearch 保留配置缓存、预览选择、58 项原模型维数、真实两事务重置/索引、视觉 multipart、阶段和原队列选项。24 场景，每端各 24 次、合计 48 次业务调用及独立 Node 回读通过。OCR 的 32 场景真实 PG/HTTP/文件/BullMQ 对照通过，保留 OCR 原子替换、独立状态提交和原唯一工作流事件；专属事件适配一次 addBulk，修复复用既有 Go API 逐项派发会产生的部分提交差异，正常和整批故障已对照。
+- SQL 由统一 sqlc 生成，共享视觉传输由智能搜索/OCR 复用；三个验证入口均使用专属容器、合成数据并核验清理，不执行实际模型推理。报告见 docs/engineering/go-worker/smart-search-20261208.md、ocr-20261208.md 和 duplicate-pipeline-20261208.md；完整配置/模型与索引启动、消费者后续/iPhone 事件、生产 schema/容量仍待验收。
+- 集成后的 Go vet/test 与 worker build 均通过，脚本语法、git diff --check 及 27 份证据/528 个来源摘要核对通过。交叉检查发现仅查队列 meta 无法证明没有下游作业，已改为检查隔离 Redis 全部队列键并真实复测通过；未发现需要改动重复检测生产装配的问题。
+- 运行入口继续仅 RAW，无生产图库操作、部署、API/迁移/安装身份变化、删除 TS/提升 server/、CI 修改、提交或推送。回退为撤回本轮新增业务/查询/适配/测试和生成产物，不需生产数据恢复。
+
+2026-12-08 Go 重复检测真实消费闭环，启动三路并行迁移（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。按用户要求拆为重复检测集成、SmartSearch 和 OCR 三路；专属文件并行修改，共享配置/代码生成/汇总集中集成，保护已有未提交工作。
+- 重复检测新增两任务静态路由、真实账本/公共事件/指标和私有组合根，保留原无下游行为；未知任务及提前取消不触发事件或记账，守卫测试通过。
+- 专属 PG17/vector/Valkey/冻结 Node 的三个初始任务、六次真实消费通过。一次真实 SQL 状态错误触发有界重试，缺向量永久失败只执行一次；独立 Node 核验分组、检测时间、账本尝试 3/1/1、队列状态、无额外队列和锁释放。Go 核验指标、重复关闭和借用池存活，容器/匿名卷清理核验通过。业务仍 23/68，另两路验证结束前不增加完成数。
+- 完整运行角色、索引启动/配置和生产 schema 尚未验收；RunWorker 继续仅 RAW。无生产图库操作、部署、API/迁移/安装身份变化、删除 TS/提升 server/、CI 修改、提交或推送。撤回本轮组合与测试即可回退，无生产数据恢复。见 docs/engineering/go-worker/duplicate-pipeline-20261208.md。
+
+2026-12-08 Go 重复检测两个主体、真实向量及 1000 锁（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。新增 DuplicateQueueAll/单资产应用、类型化端口、pgx/sqlc 与原 BullMQ 生产者。保留三开关/配置缓存、流式筛选、1000 批次与阶段先提交、尝试不重置、三次指数退避、先 1000 锁再配置、真实余弦前 64/包含阈值、原分组选取/全 source 组更新及仅选中 ID 检测时间；分组与状态独立提交。
+- 冻结原服务/仓库与 Go 的 42 场景、84 次实际 PG17/vector/VectorChord/SQL/Redis 对照通过，独立 Node 逐场景回读；三组真实锁生命周期（等待取消、两连接本地串行、持锁后端断开/回收/再取锁）通过。建立真实 VectorChord 索引，不声称 ANN 执行计划、召回率或生产规模性能已验证；当前 probes 用注入读取，完整索引启动尚未接线。
+- Go vet/test/build、sqlc、脚本语法、清单及 130 条原迁移保留检查通过，专属容器和匿名卷清理核验通过。共用 JSON truthy 移入 worker_payload.go，sidecar 28 场景/56 次已复测；原 Node 扩展 OID 缓存造成的假差异通过保留扩展、仅重建合成表修正，未当作业务差异。生产失败逐行标记的时序不与原 allSettled 完全相同，未声称终态比较证明瞬间顺序。
+- 业务累计 23/68。完整重复检测消费者/阶段/事件、索引配置与启动关闭、恢复容量、生产 schema/客户端仍待验收，运行入口继续仅 RAW。无生产图库操作、部署、API/迁移/安装身份变化、删除 TS/提升 server/、CI 修改、提交或推送。撤回新增重复检测 Go/SQL/测试并恢复 sidecar helper 即可，无生产数据回退。见 docs/engineering/go-worker/duplicate-detection-20261208.md。
+
+2026-12-08 Go sidecar 后续派发、执行器及真实混合链（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。补齐 Check/Write success/skipped 后的真实类型读取、原 payload 继承/筛选、force 账本、稳定 id 去重和 failed updateData/retry。共享 typed API 恢复包装委托同一恢复函数，保持协议与既有作业选项；生产失败尽力标 failed，标记失败不覆盖原派发错误。
+- 原 onDone/AssetJobRepository/JobRepository 与 Go 的 26 场景、52 次真实 PG/BullMQ 对照通过，独立 Node 逐场景回读，含五种旧账本状态、四种保留作业、SQL 触发器失败、明确派发边界注入与 typed API 包装回归。时间列仅 queuedAt 比较毫秒，其他时间列比较保留/清除，不声称绝对时刻一致。
+- 静态三任务路由、原错误/指标边界和真实组合根已实现。并发 1 的真实消费者从四初始任务执行八次，SQL 序列制造的一次实际错误有界重试后 completed/attemptsMade=2，无 EXIF 的 failed 在 attempts=3 下只执行一次。三个 Check 和三个 metadata 作业、实际 XMP/编辑锁、账本代次 2/1/2、指标归零及借用池/重复关闭由独立 Node/Go 核验；无业务替身。
+- Go vet/test/build、sqlc、四脚本语法、清单及 130 条原迁移保留检查通过，专属容器/匿名卷清理核验通过。业务仍 21/68；完整生产 schema、默认并发竞争、元数据业务、完整角色配置/关闭/恢复、工具打包、容量和客户端验收未完成，RunWorker 继续仅 RAW，完整替换未验收。
+- 无生产图库操作、部署、API/迁移/安装身份变化、删除 TS/提升 server/、CI 修改、提交或推送。撤回新增派发/静态路由/组合根/SQL/测试并恢复共享 helper 委托即可，无生产数据回退。见 docs/engineering/go-worker/sidecar-pipeline-20261208.md。
+
+2026-12-08 Go SidecarWrite 真实 ExifTool 与编辑锁（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。新增写入应用/端口/pgx/sqlc 与原生 ExifTool 参数适配，保留带 EXIF 读取、独立锁快照、仅锁定字段、原路径与 files.length 条件、先落盘/登记后解锁及截图日期锁保护。PG 非有限 GPS 的 JSON 字符串和标签 NULL 元素保留，不因类型转换提前失败。
+- 原 MetadataService/仓库/真实工具与 Go 的 38 场景、76 次实际 SQL/合成 XMP 对照通过，独立 Node 逐场景回读；13 参数、11 Luxon 日期、45 截图规则及五阶段取消检查通过。实际 I/O 失败使用父目录缺失，未称作非 root 只读权限验收。保留原包装“仅警告即使 CLI exit=1 仍 true”的行为，不以文件存在假造兼容结论；真实 SQL 失败后文件及锁的终态均比较。
+- 前两个 sidecar 处理器 28 场景/56 次 SQL/文件/BullMQ 已复测；Go vet/test/build、sqlc、脚本语法、清单与 130 条原迁移保留校验通过，专属容器/匿名卷清理核验通过。保留冻结 WriteTask/ExifToolTask 来源与 MIT 许可，无 Node 运行依赖；Go 目前每任务启动工具进程，原长期池性能及完整工具打包尚未验收。
+- 业务累计 21/68，sidecar 三个主体已齐；成功后的元数据派发、事件链和完整队列/配置/关闭/恢复/生产 schema/容量/客户端仍待验收，运行入口继续仅 RAW。无生产图库操作、部署、API/迁移/安装身份变化、删除 TS/提升 server/、CI 修改、提交或推送。撤回本批新增 SidecarWrite Go/SQL/测试/notices 路径即可，无生产数据回退。见 docs/engineering/go-worker/sidecar-write-20261208.md。
+
+2026-12-08 Go sidecar 候选批量生成与引用检查（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。新增 SidecarQueueAll/SidecarCheck 应用、类型化端口、pgx/sqlc 与真实 R_OK/BullMQ 适配器。保留包含隐藏/软删除的单查询流、任意侧车引用排除、force truthy、1000 批次、原路径优先级、编辑版区分、空路径及失效时删除全部 sidecar 引用；不修改物理媒体或编辑锁。
+- 冻结真实原服务/仓库与 Go 的 28 场景、56 次实际 SQL/合成文件/队列对照通过，独立 Node 逐场景回读引用/任务并验证文件摘要不变。覆盖 1000/1001/2001、重复执行、第二批入队故障、实际 SQL 触发器失败、链接/目录/候选优先级等；另七组 POSIX 原输出单测通过。验收 Node 复用一个进程加载依赖，Go 仍每场景独立进程，未减少检查。
+- Go vet/test/build、sqlc、脚本语法、任务清单及 130 条原迁移保留校验通过，专属容器及匿名卷清理核验通过。业务累计 20/68，完整队列替换仍未验收；SidecarWrite、JobService 后续元数据派发及完整配置/关闭钩子待迁移，运行入口继续仅 RAW。
+- 无生产图库操作、部署、API/迁移/安装身份修改、删除 TS/提升 server/、CI 修改、提交或推送。撤回新增 sidecar Go/SQL/测试路径即可，无生产数据回退。见 docs/engineering/go-worker/sidecar-selection-20261208.md。
+
+2026-12-08 Go worker 核心配置顺序及动态并发（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c、官方 v3.4.2，无上游同步。新增核心配置应用/端口与日志、队列适配器：初始化强制读取后日志→ML→并发；远端更新并发→日志→ML→清缓存，保留中途失败的已应用前缀、环境等级覆盖、固定串行和禁用队列。完整角色远端订阅、其他模块钩子及完整配置 schema/文件校验仍待完成。
+- 冻结原服务及真实 PG 的 21 场景、8 个实际 Node 定时器边界对照通过；修正零超时与溢出按 1ms 执行，非法负超时不发 ping，真实 HTTP 验证随后健康恢复。真实 Go/Node 扩缩容各六任务通过，独立 Node 回读 Go completed/attemptsMade=1；原协议、真实 stalled 恢复、Go vet/test/build 及脚本语法检查通过，容器及匿名卷清理核验通过。
+- Go 库扩容立即唤醒，原 Node 等已有任务结束才补槽；Go ML 重新配置取消并等待旧探测，原 Node 保留在途检查。两项时序差异明确保留，不宣称完全一致。业务仍 18/68，运行入口仍仅 RAW，完整 worker/生产 schema/恢复容量/客户端未验收。
+- 无生产数据/图库操作、部署、API/迁移/安装身份变更、删除 TS/提升 server/、CI 修改、提交或推送；撤回新增核心配置路径及 ML 非法超时分支即可，无生产数据回退。见 docs/engineering/go-worker/configuration-core-20261208.md。
+
+2026-12-08 Go 版本启动、升级历史和每小时定时器（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增原 microservices 800 单例/500 历史锁、首次版本检查、随机分钟每小时调度和旧于 1.129.0 的记忆补建。历史保留严格原字符串/semver/逐步提交顺序；同一固定纯规则 VM 增加历史判断，原发布路径保持。后台组合根显式 StartVersion 只启动一次，关闭先等 cron 回调收束再释放锁/生产者；运行门禁仍只允许 RAW。
+- 冻结原 VersionService/Database/History/Cron/JobRepository 与 Go 的 30 启动差分、51 原 cron 下一时刻对照、30 独立 Node 队列回读通过；覆盖真实历史读写故障、入队后部分提交、500 取消/串行/后端终止及 800 互斥/转移/失联回收。八阶段取消、共享 VM 错误/取消后重用和真实计时器关闭通过。保留 cron 4.4.0 南半球/换日/历史秒偏移行为及 MIT 许可，无 Node 运行依赖；API 归属的夜间调度不在 worker 重复创建。
+- 真实组合接入版本启动后 17 初始任务及下游共 25 次通过，无业务替身；独立核验旧历史→3.4.2→补建任务、数据/文件/5 通知/4 保留摘要，重复启动未重复入队，句柄及借用连接清理正常。默认 24 次组合、原版本检查 47 场景/94 次及真实 HTTP/Redis 组件复测通过，旧报告追加证据。Go vet/test/build、sqlc、脚本、清单及 130 迁移检查通过，专属容器与匿名卷清理已核验。
+- 业务仍为 18/68；配置/ML/日志/并发和其他启动钩子、长期锁失联与调度联动、完整生产 schema/恢复/容量/客户端、其他队列及三个自定义队列仍待完成。历史已写而补建入队失败不自动补派的原行为保留。没有生产图库操作、部署、删除 TS/提升 server/、CI 修改、提交或推送；回退新增启动/调度并还原规则/组合接线即可，无生产迁移。见 docs/engineering/go-worker/version-bootstrap-20261208.md。
+
+2026-12-08 Go 后台全部真实用例组合及下游删除链（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 app 组合根，将 backgroundTask 全部 17 项实际应用/SQL/文件/队列/通知接到同一配置快照和资源生命周期；不启动消费者/调度，不改 RAW-only 运行门禁。构造失败回收自有资源，正常关闭要求先等任务收束，数据库及事件总线继续由外层持有。
+- 真实隔离组合测试通过：冻结 Node 入队 17 项，Go 消费原任务及全部后续共 24 次，无业务替身。独立 Node 核验过期维护、人物/标签/16 表审计、记忆内容与进度、3 个合成资产的数据库→派发→物理文件清理、2 个合成用户及五类目录/相册、最终用量 90 字节、5 条正确房间通知、4 个保留文件摘要和队列终态。版本检查按 production 配置 disabled 跳过。无 failed 指标，目录句柄 1→0，重复关闭成功，借用资源仍可用。Go vet/test/build、脚本、清单及 130 迁移保留检查通过，专属容器与匿名卷已核验清理。
+- 业务仍为 18/68；本批是最小关系/级联上的真实组合成功路径，不代表全部异常、原生产迁移/触发器、完整 worker 生命周期/恢复/容量/客户端通过。已核对远端 ConfigUpdate 的 server=true 过滤，VersionService 不在远端重复排任务；日志/ML 设置/缓存、启动和 cron 仍需迁移。其他队列及三个自定义队列继续推进，无生产图库操作/部署/删除 TS/提升 server/、CI 修改、提交或推送；撤回新增组合及测试即可，无生产迁移。见 docs/engineering/go-worker/background-composition-20261208.md。
+
+2026-12-08 Go 后台静态路由、事件链和未知任务防丢（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 backgroundTask 全部 17 项的静态组合路由及可达 JobStart/Success/Error/Complete 监听器，保持原普通后台异常吞错、显式 failed/void 返回、管理员读取→诊断→失败指标顺序及 finally 覆盖。专属 pgx/sqlc 管理员查询保留原全字段与 metadata 关系，不改 API EXISTS。未知/投错队列任务在吞错层外不可重试失败，防止误确认。
+- 冻结原 EventRepository 装饰器分发、JobService、Notification/Telemetry/iPhone hook 与 Go 的 112 场景通过；比较 17 项路由分组、各返回/异常、真实管理员 SQL、日志发生顺序和 Prometheus 指标。另有 Node BullMQ→Go→独立 Node 回读的 6 任务：4 已知任务按原后台语义 completed、2 未知任务 failed，均只尝试一次；业务端口为明确边界，未计作真实全部业务队列接管。Go vet/test/build、sqlc、脚本、清单及 130 迁移检查通过，专属容器与匿名卷清理已核验。
+- 业务仍为 18/68、backgroundTask 业务 17/17；运行入口继续只允许 RAW。真实全用例组合、配置/启动/cron、完整生产 schema/恢复/容量/客户端以及其他队列和三个自定义队列仍待完成。未知任务防丢是明确收紧边界，不伪称原通用吞错语义。无生产图库操作、部署、删除 TS/提升 server/、CI 修改、提交或推送；撤回本批新增路径即可，无生产迁移。见 docs/engineering/go-worker/background-lifecycle-20261208.md。
+
+2026-12-08 Go 记忆生成业务与 777 会话锁（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 MemoryGenerate 应用/类型化端口/pgx/sqlc，保留锁外用户快照、UTC 前后三天及首次六天、原进度字段展开、每日失败仍推进、每记忆及成员独立事务和提交后读取。往年今日与生日分别保留预览/评级/脸/任务状态条件、闰日原行为及生日 25 张预算，超过 25 年执行完整原顺序 shuffle；不修改 API 或生产 schema。
+- 冻结原 MemoryService/仓库与 Go 的 28 场景、56 次真实 PostgreSQL 差分通过，比较记忆/成员/显示日期/重复数量与进度终态；覆盖状态形态、筛选、5/6/25/26/40 年预算、每年 20 张、真实约束回滚与状态写失败。另有 777 等待取消、两连接池本地串行、持锁后端断开三组真实检查；六阶段取消、首错后收束、Go vet/test/build、sqlc、脚本、清单及 130 迁移保留校验通过，隔离容器与匿名卷清理核验完成。
+- 业务累计 18/68、backgroundTask 17/17；完整混合队列、事件/启动/配置/cron 钩子、其他队列与三个自定义队列继续迁移。Go 会在普通错误后收束已启动链再写进度/释放锁，原 Promise.all 可提前返回；终态差分不证明失败瞬间提交顺序一致。原完整生产 schema/触发器、容量和客户端未验收，无生产图库操作/部署/删除 TS/提升 server/、CI 修改、提交或推送。撤回本批新增 Go/SQL/测试路径即可，无生产迁移。见 docs/engineering/go-worker/memory-generation-20261208.md。
+
+2026-12-08 Go 版本检查、共享配置缓存及发布通知（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 VersionCheck 原生产/停用/严格50秒节流、真实HTTP读取、先写version-check-state再比较/通知及内部catch返回failed；取消传播不伪装确认。共享worker配置快照保留withCache=true及false刷新/显式失效，API配置入口继续每次读；用户/回收站策略仍显式false。
+- 冻结实际 VersionService/ServerInfoRepository/SystemMetadataRepository/配置缓存与 Go 的47场景、94次真实HTTP/PG差分通过：渠道/正式候选/build/范围、ISO历史形式及JSON转换、HTTP/重定向/畸形响应、真实读写失败、通知边界失败及重复/缓存变化。保留null整体在写前失败、其他可解构基本值先写checkedAt再失败，元数据不因版本/通知错误回滚。另真实配置→HTTP→PG→Redis组件由独立Node核验完整广播DTO和数据库，未把全部边界场景称为真实Redis故障测试。
+- 复用已存在的纯Go ECMAScript引擎执行冻结semver7.8.5的18个纯规则模块，保留源码字节、ISC许可及摘要，无Node进程、自有TS业务或宿主IO能力。六阶段取消和固定规则隔离测试通过；回收站14场景/28次、用户检查12场景/24次及用户删除真实组件因缓存接入已复测。sqlc、Go vet/test/build、脚本、清单及130迁移检查通过，容器和匿名卷清理已核验，旧报告追加缓存复测及新摘要。
+- 业务累计17/68、backgroundTask16/17；记忆生成、其余队列、三个自定义队列及完整启动/配置/cron/恢复钩子仍待迁移。版本单例锁/版本历史/随机分钟cron及live ConfigUpdate接线未完成，真实外部TLS/生产schema/容量/客户端未验收。无生产数据/媒体操作、部署、删除TS/提升server/、CI修改或推送；回退本批版本与缓存路径及两处策略调用即可，无生产迁移。见 docs/engineering/go-worker/version-check-20261208.md。
+
+2026-12-08 Go HLS 过期会话清理及原 850 锁（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 HlsSessionCleanup 应用/端口、pgx/sqlc 及专属 HLS 文件适配器，保留进程内串行门→850 会话锁→锁内当前毫秒时刻→INNER JOIN/expiresAt<=now→逐会话先目录后记录、原默认/临时根、ENOENT和 void。独立提交，不额外过滤资产状态，不重新检查已选 ID 租期；普通错误不取消兄弟会话。Go 等全部已启动会话收束后才返回/释放锁，与原 Promise.all 首错时点的区别明确记录。
+- 冻结真实 TranscodingService/VideoStreamRepository/DatabaseRepository/StorageRepository 与 Go 的 13 场景、26 次实际数据库/合成文件差分通过：边界/NULL/infinity/多owner/悬空关联、默认/绝对/相对配置、目录缺失/叶子链接、查询和真实触发器失败、文件端口错误/ENOENT、选后续期和零行删除及重复执行；长期视频/原片/外部哨兵保持。原版已启动会话显式收束后独立回读，未将排序后的调用集合称作一致并发时序。
+- 真实 PG 三组锁生命周期通过：实际等待850后取消、两连接池本地串行不死锁、仅终止本轮锁连接后报错/回收/下次取锁成功。发现 pgx 关闭连接后异步 Destroy 会暂占池额度，改为 Hijack 同步移出后关闭；未将测试即时统计失败当作通过。锁内时钟、文件顺序、取消、ENOENT及任务守卫单测通过。sqlc、Go vet/test/build、脚本、清单及 130 迁移校验通过，容器及匿名卷清理核验通过。
+- 业务累计16/68、backgroundTask15/17，记忆生成/版本检查及三个自定义队列仍待迁移。完整HLS转码/心跳/启动关闭钩子、生产schema/真实慢盘/进程失锁/容量/客户端未验收，不接管backgroundTask。无生产数据/媒体操作、部署、删除TS/提升server/、CI修改或推送；撤回新增路径即可，无生产迁移。见 docs/engineering/go-worker/hls-cleanup-20261208.md。
+
+2026-12-08 Go 用户目录删除错误/逐层重试/取消收束（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。按冻结 Node 24.22.1 internal/fs/rimraf 的 Unix 分支替换 UserDelete 文件层 RemoveAll 包装，保留初始 lstat、ENOENT、unlink/rmdir/EPERM/ENOTDIR 分支、每节点最多额外五次及 100ms 线性退避；Linux 不套用 Windows chmod。新增每次原语/重试取消检查及四槽 I/O 限制，已启动子项结束后再返回，避免退出后继续删除。原 Node 首错回调可更早返回，Go 收束时间区别明确记录，未称作完全相同时序。
+- uid65534/network=none 的原版/Go 13 场景、26 次真实权限/类型/路径错误与文件终态逐字对照通过；另 12 组真实原算法的 syscall/timer 边界注入比较原语次数、退避参数、错误和终态通过，包含嵌套 36 次重试。边界注入不是内核故障或墙钟计时验收。取消模型验证只完成四个在途实际合成 unlink、其余 96 文件保留，等待全部在途结束且不再重试。
+- UserDelete 差分扩至 24 场景/48 次，补微秒后边界、正负 infinity 及 force 绕过，原数据库/合成文件与真实配置/Redis 广播组件复测通过。Go vet/test/build、脚本、任务清单及 130 迁移检查通过，容器和匿名卷清理核验通过；保留 Node/rimraf 版权和许可证。业务累计 15/68、backgroundTask 14/17；HLS清理/记忆生成/版本检查及三个自定义队列仍待迁移，完整 worker/真实慢盘与生产 schema/容量/客户端未验收，镜像打包未执行。
+- 无生产数据/媒体操作、部署、删除 TS/提升 server/、CI 修改或推送。回退本批递归文件层与用户删除测试/用例即可，无生产迁移；满足完整退出条件后再整理 server/。见 docs/engineering/go-worker/user-deletion-20261208.md。
+
+2026-12-08 Go 用户永久删除主体及文件/数据库/广播对照（codex/feature-go-worker，待收尾）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 UserDelete 应用/端口、pgx/sqlc 快照/拥有相册/用户硬删除、原五类目录适配器及 on_user_delete 全客户端广播；保留当前配置、含软删除读取、Date 毫秒/严格到期、force、storageLabel、逐目录→相册→用户→通知及独立提交。没有新增整体事务或补偿。
+- 冻结实际 UserService/UserRepository/AlbumRepository/StorageRepository/EventRepository/NotificationService 与 Go 的 20 场景、40 次真实 SQL/合成目录差分通过：缺失/保护窗口/force/标签/目录缺失/叶子链接、五个目录边界失败、相册及用户真实触发器失败、通知边界失败与第二次重入。独立比较文件摘要、外部库/其他用户哨兵、所有权/级联和轨迹；取消阶段守卫测试通过。另有真实配置/SQL/物理目录/Redis MsgPack 一组组件通过，独立 Node 确认全客户端广播和数据库终态，Go 核验文件。
+- 文件系统错误仍有 Go 包装文本，真实非 root 权限/EPERM/重试耗尽及单次递归操作取消尚未对齐，UserDelete 暂不计完成数量。已核验业务仍 14/68、backgroundTask 13/17；完整生产 schema/worker生命周期/恢复容量/客户端未验收。Go vet/test/build、sqlc、脚本、清单及 130 迁移检查通过，容器和匿名卷清理核验通过。没有生产文件/数据操作、部署、删除 TS/提升 server/、CI 修改或推送；撤回本批新增路径即可，无生产迁移。见 docs/engineering/go-worker/user-deletion-20261208.md。
+
+2026-12-08 Go 用户删除到期检查及 worker 日历窗口兼容（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 UserDeleteCheck 当前完整配置读取、pgx/sqlc 严格 deletedAt<cutoff 筛选及原 backgroundTask 一次 AddBulk；默认 7 个日历日，无额外状态/管理员过滤，不增加 force/jobId/去重或资产式 1000 分批。只生成任务，不执行 UserDelete/文件删除。
+- 冻结实际 UserService/UserRepository/JobRepository 与 Go 的 12 场景、24 次真实 SQL/BullMQ 差分及 12 次独立 Node 队列回读通过：默认/1/30天、微秒/NULL/正负 infinity、状态/管理员、1004条单批、空结果、重复/配置变化、真实查询错误和入队边界故障；用户表摘要保持。取消、配置/查询/入队短路和任务守卫测试通过。
+- 新增 worker 日历函数，修正 Go AddDate 与 Luxon 在 DST 缺失/重复小时的择边差异；纽约两类真实原服务场景通过。会话/通知/记忆/回收站复用后，维护 21 场景/210 次、回收站 14 场景/28 次/14 次独立回读、会话/账本 SQL 和真实 BullMQ 重试/退出/stalled恢复均复测通过。Go vet/test/build、sqlc、脚本、任务清单及 130 迁移检查通过，容器和匿名卷清理已核验。旧矩阵数量不冒充新增 gap/fold 场景。
+- 业务累计 14/68、backgroundTask 13/17，UserDelete/HlsSessionCleanup/MemoryGenerate/VersionCheck 及另三个自定义队列仍待迁移；完整 worker/生产 schema/cron/恢复容量/客户端未验收。无生产数据/媒体操作、部署、删除 TS/提升 server/、CI 修改或推送。撤回新增检查路径和本批日历调用替换即可，无生产迁移。见 docs/engineering/go-worker/user-deletion-check-20261208.md。
+
+2026-12-08 Go FileDelete 精确 unlink 与真实队列消费（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 FileDelete 应用/端口及 Unix 文件适配器，保持逐项执行、falsy 跳过、文件错误继续、外部库/相对路径/软链接原解析、目录拒删；取消/截止后停止。只接可信内部任务，不新增 HTTP 任意路径入口。人物 owner 能力根限制保留，共用 errno 帮助层抽取后完整差分复测通过。
+- 冻结实际 StorageService/StorageRepository 与 Go 的 25 场景、50 次真实文件差分通过；非 root 真实验证权限、目录、链接及非法路径，合成保留文件摘要一致。另有原 BullMQ 6.4→Go 消费/物理删除→独立 Node 回读的 3 个任务通过，completed/attemptsMade=1/returnvalue=null，哨兵及目录保持。人物 16 场景/32 次复测、Go vet/test、worker build、脚本语法、任务清单及 130 迁移校验通过，容器和匿名卷清理核验完成。
+- 本批未串联 AssetDelete 数据库→派发→物理删除完整流水线，未装配完整 backgroundTask/JobService/cron/生产挂载，真实客户端、完整生产 schema/恢复容量和 Windows 未验收。业务累计 13/68、backgroundTask 12/17，另三个自定义队列待迁移；完整替换未完成。无生产图库操作/部署/删除 TS/提升 server/、CI 修改或推送。撤回新增文件并还原人物共用帮助代码即可，无生产迁移。见 docs/engineering/go-worker/file-deletion-20261208.md。
+
+2026-12-08 Go 资产永久删除业务、事件和后续任务（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 AssetDelete 快照及 pgx/sqlc 独立语句、叠放解散/换封面、资产删除、原 JS Number 用量算术、用户删除通知及 original 移动历史、动图引用判断与后续 AssetDelete/FileDelete。保留离线/backupChecksum（含空 bytea）原片保护、文件首条映射/顺序、省略 deleteOnDisk、原逐步提交和失败重入，不新增整体事务或补偿流程。
+- 冻结实际原服务/仓库/两个事件监听器与 Go 的 30 场景、60 次数据库及边界差分通过，覆盖原片策略、版本/外部库/软删除用户/大数/缺失 EXIF、Live Photo、叠放成员/封面、各阶段故障及零行 UPDATE。另用真实 BullMQ/Redis 发布器执行一组完整应用组件，独立 Node 核验数据库、动图/文件后续任务与唯一 owner 房间删除通知；不据此把全部边界场景称为真实网络验收。入口守卫、Go vet/test/build、sqlc、脚本、清单及 130 迁移校验通过，容器及匿名卷清理已核验。
+- move_history 仅新增分析 schema，不执行生产 DDL。原资产删除提交后失败重试可能直接 missing/failed 且不补派文件任务的行为保持；完整生产触发器/并发恢复、通知异步断线行为、真正 FileDelete、worker 生命周期与客户端未验收。业务累计 12/68、backgroundTask 11/17，另三个自定义队列待迁移；无生产数据/媒体操作、部署、删除 TS/提升 server/、CI 修改或推送。撤回本批新增路径即可，无生产迁移。见 docs/engineering/go-worker/asset-deletion-20261208.md。
+
+2026-12-08 Go 回收站过期检查与清空的真实批量任务生成（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 AssetDeleteCheck/AssetEmptyTrash 用例、类型化策略/选择端口、pgx 流式 ID 查询及原 backgroundTask AddBulk 生产者。保持 deletedAt<=阈值 与 status=deleted 两种不同筛选、每次当前配置读取、毫秒/日历语义、1000 分批、原 AssetDelete(id,deleteOnDisk:true)、默认尝试/移除策略及无资产 ID 去重；不在生成器内删除资产/文件。
+- 冻结原服务/仓库/JobRepository/BullMQ 6.4 与 Go 在专属 PostgreSQL/Valkey 上 14 场景、28 次执行及 14 次独立 Node 队列回读通过：默认/停用/0日/DST/配置变更、NULL和微秒边界、状态/owner/isOffline、1000/1001/2001条、空结果、重入及第二批端口错误。资产表摘要始终不变；取消/读流半批失败/配置错误及提前退出资源关闭编排检查通过。Go vet/test/build、脚本、清单及 130 迁移校验通过，容器与匿名卷清理已核验。
+- 原版参照改用实际 postgres.js 流式驱动，固定全局 Date 以覆盖 ESM/CJS 时钟；没有将测试夹具初始化失败当作产品差分通过。生成器只保留当前批，未用 sqlc :many 收集整库。Redis 传输故障下部分入队、完整生产 schema/生命周期/cron、真正 AssetDelete/FileDelete 及生产容量仍未验收。业务实现累计 11/68、backgroundTask 10/17，另三个自定义队列待迁移，完整替换未完成。无生产数据操作/部署/删除 TS/提升 server/、CI 修改或推送；撤回本批新增路径即可，无生产迁移。见 docs/engineering/go-worker/trash-generation-20261208.md。
+
+2026-12-08 Go 同步审计清理的 16 表顺序及部分提交（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 AuditTableCleanup 用例、固定表枚举和 pgx/sqlc 静态查询：保留原 16 表调用顺序、deletedAt 严格早于数据库 now()-31 日、数据库时区、逐表自动提交及遇错停止；不使用 UUID 时间或进程时钟、不改同步 checkpoint/业务资产/API/安装身份。
+- 冻结 r318 实际 SyncService/SyncRepository 与 Go 的 51 场景、102 次差分通过：三种时区/DST 窗口、31 日微秒边界及 infinity、全部 16 个失败位置与重入。独立回读所有表和已提交删除轨迹，前序提交保留、失败表回滚、后序不执行；错误消息和原 void 结果一致。固定 now/search_path 只在专属测试库使用；取消/任务守卫单测、Go vet/test/build、sqlc、脚本、清单及 130 迁移校验通过，容器清理已核验。
+- person_group_audit 分析 schema 仅供 sqlc，不是迁移；完整生产字段/触发器、同步客户端恢复、完整队列/生命周期/cron 仍未验收。业务实现累计 9/68，另三个自定义队列待迁移，完整替换不宣称完成；无生产数据库/媒体操作、部署、删除 TS/提升 server/、CI 修改或推送。撤回本批新增用例/查询/分析 schema/测试即可，无生产数据迁移。见 docs/engineering/go-worker/audit-cleanup-20261208.md。
+
+2026-12-08 Go worker 人物文件名、unlink 与错误兼容（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 Unix WorkerPersonFiles，接受实际登记的旧文件名、扁平布局和进程相对路径；按 owner 能力根打开父路径后 unlinkat，避免 os.Remove 删除空目录。空路径/ENOENT 沿用忽略规则，常见 errno 映射原 Linux Node 错误格式并保留底层原因；API 现有 MediaFiles 限制不变。已存在的 x/sys v0.50.0 标记为直接依赖，未升级或新增下载依赖版本。
+- 人物服务/仓库/文件差分扩大到 16 场景/32 次通过，真实触发 EISDIR、ENOTDIR、ENAMETOOLONG 并逐字比较错误；旧名、相对路径、缺失父目录、符号链接、原提交/重入状态一致。独立安全测试拒绝跨 owner/原片/中间链接逃逸，取消不删文件，叶子链接只删链接，空目录与合成原片保留；Go vet/test/build、脚本、清单及 130 迁移校验通过，容器清理已核验。
+- 实际图库物理路径、特殊目录权限、其他 OS 错误真实注入、完整审计触发器/队列/定时调度及容量仍未验收；本实现面向 NAS Unix，Windows 文件层未实现。能力根外的旧登记不能等同于原任意 unlink 的行为，切换前须只读核查。未读写真实媒体、部署、删除 TS/提升 server/、改 CI 或推送；业务实现数量仍为 8/68，完整替换未完成。撤回 worker 专属文件适配器和本批测试即可，无生产数据迁移。见 docs/engineering/go-worker/person-cleanup-20261208.md。
+- 补充生产只读聚合核查：2,092 条人物登记的空路径、相对路径、偏离对应 owner 缩略图目录形态和非 UUID v4 JPEG 文件名均为零。只读事务设置 5 秒语句超时，仅回读计数，不输出真实路径/用户 ID、不读取媒体或物理权限/链接/挂载；不能据路径形态核查宣称物理文件兼容通过。
+
+2026-12-08 Go 人物清理顺序、共享版本及派生图差分（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 PersonCleanup 应用用例/专属后台端口/sqlc 查询，保持原 LEFT JOIN 后过滤及 HAVING、全 owner 版本删除、原 65500 条分批和跨批并发、派生图处理、空组及孤立聚类清理顺序。每条语句独立提交，错误不回滚先前步骤，不扩大为原片/资产清理；API、安装身份及生产数据库结构不变。
+- 冻结 r318 实际服务/仓库/存储与 Go 在专属库和合成文件上 9 场景/18 次差分通过：共享删除与级联、隐藏/软删除面孔、迁组旧文件名、空/缺失文件、符号链接、人物删除/文件端口/空组/聚类故障及重入；独立回读关系和文件内容摘要，合成原片保持。保留原孤立聚类级联后可能残留缩略图的行为。另有分批/并发及阶段守卫编排测试通过，不据此宣称真实大库容量通过。
+- Go vet/test/build、sqlc 生成、脚本语法、清单与 130 迁移保留校验通过，容器及匿名卷清理已核验，无生产图库访问。文件层复用现有 owner 目录/UUID v4 JPEG 限制，与原 TS 任意登记路径的行为边界不同；历史非标准路径和真实 OS 错误文本、完整审计触发器、失败事件精确时序、完整队列/cron 及生产容量未验收。当前业务实现共 8/68，完整替换不宣称完成；三个自定义队列仍待迁移。未删除 TS/提升 server/、未改 CI/推送/部署。撤回本批新增人物清理文件即可，无生产迁移。见 docs/engineering/go-worker/person-cleanup-20261208.md。
+
+2026-12-08 五个 Go 后台维护任务及原服务差分（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 NotificationsCleanup、UserSyncUsage、AuthChallengeCleanup、TagCleanup、MemoryCleanup 的应用/端口/pgx/sqlc 实现，并在维护处理器内接入已有 SessionCleanup；仍禁止部分实现接管 backgroundTask（共 17 个任务）。保留原任务名、返回值、SQL 边界、毫秒时间精度和日历时区，API/安装身份/存储路径不变。
+- 冻结 r318 原服务/仓库与 Go 的真实 PostgreSQL 差分 21 场景、210 次执行通过：UTC 与纽约春/秋 DST、重复执行、通知 NULL/微秒/未来边界、配额 bigint/软删除用户/外部库/缺失 EXIF、挑战到期包含边界、标签闭包及级联、记忆保留与两次提交、六种数据库失败。第二步清理失败时原第一步写入仍保留；保留原 readAt = NULL 分支不命中的行为，不在迁移中顺手修复产品策略。
+- Go vet/test、sqlc 生成、脚本语法、清单及 130 迁移保留校验通过；专属 tmpfs 库与私有 loopback 无生产队列/图库访问，容器清理核验通过。auth_challenge 分析 schema 只供 sqlc，不是生产迁移。当前业务实现共 7/68 个装饰器处理器，完整 worker 替换仍未验收；三个自定义队列亦待迁移。未装配生产 backgroundTask/cron、未删除 TypeScript/提升 server/、未改 CI、未部署或推送；原 dev 整理改动保留。撤回本批新增文件即可，无生产数据迁移。证据见 docs/engineering/go-worker/maintenance-20261208.md。
+
+2026-12-08 Go worker 独立入口、RAW 生命周期与维护租约（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，没有同步上游。新增同一 Go Module 的 cmd/worker 和统一 worker build/check 入口；仅显式接管完整实现的 nikonPairing 队列，未实现队列在启动前拒绝。现有 API、任务线值、Redis 前缀、数据库结构和安装身份不变。
+- 装配 RAW 真实处理器、SQL 账本、原管理员错误日志及 job 指标；对照冻结 Node 原 Prometheus 导出器保留 otel_scope_name 标签，PG 错误 message/failedReason 与原实现一致。后台维护标志、621 操作锁和 unimich_microservices_active 共享租约保持原键；每秒检查一次、状态变化才记日志，消费者实际退出后才释放租约。
+- 实际二进制经原 Node 生产者入队：五次成功、一次预期事务错误，唯一叠放通知；健康探针不创建消费者、不启动 API、不消费其他队列。维护/621 暂停恢复、终止租约连接后的重连及 SIGTERM 正常退出通过。另验证 Abort 等待在途清理、不错误确认任务、不增加尝试；原 35 组 RAW/Unicode、50 组执行差分、队列重试/stalled 恢复、会话及账本 SQL 回归通过。Go vet/test/build、清单与 130 项迁移保留校验通过；容器清理核验通过，无生产媒体访问。
+- 当前仅为 RAW 专属迁移入口：DB_URL 和非 job 遥测组选项明确拒绝，完整数据库队列配置/cron/配置变更响应/其他服务钩子尚未装配；最小关系 schema 不能替代生产 schema 和媒体/客户端验收。完整替换保持 0/68 装饰器任务及另三个自定义队列待验收，不删除 TypeScript、不提升 server/、不改 CI、不发布或部署；原 dev 未提交整理改动保留。撤回本批入口/装配与测试即可，无生产数据迁移。证据及退出条件见 docs/engineering/go-worker/entry-20261208.md 和 README.md。
+
+2026-12-08 Go RAW 自动叠放、ICU 排序与真实任务业务链路（codex/feature-go-worker）
+- 沿用官方 v3.4.2 与 dev 697fd0e9c，无上游同步。新增原 AssetStackNikonPair/nikonPairing 的应用处理器及 PostgreSQL 事务适配器：保持用户 advisory 锁、文件名/相机/拍摄时间规则、库/外部属性/可见性边界、工作台上传排除、封面优先、已有叠放合并及无变化返回；不读取或删除媒体。
+- 对照冻结 Node 实际 StackRepository，35 组真实 PostgreSQL 最小关系场景终态一致，包含并发、重复、NULL、微秒经 JS 毫秒截断、已有组追加/合并与跨所有者拒绝；事务内错误及等待用户锁时取消后无半建叠放。34 项 ICU 小写/稳定排序与 Node 78.3 en-US 一致，新增同版工具 sort 模式；原 30 查询、280 区域对、37 小写参考回归通过，C++ CMake 严格告警编译通过。
+- 原 Node AssetJobRepository 实际生产两代任务，Go 原生消费者/统一执行器/真实 SQL 账本/RAW 处理器与 Redis 发布器执行，独立 Node 订阅回读仅一次本用户无参数 on_asset_stack_update，重复不多发；终态 completed/attempts=2/generation=2，原 jobId 与完成删除规则保留。生命周期监听器仅为测试记录器，不算真实遥测/iPhone/错误通知已迁移。
+- Go vet/test、脚本语法、worker 清单及原 130 项迁移校验通过；全部本轮独占无网络容器及匿名卷清理核验通过。证据与版本在 docs/engineering/go-worker/raw-pairing-20261208.json；完整 schema/触发器、真实 Socket.IO 客户端、生产角色装配及故障矩阵尚未验收。原生业务链路已验证 1 个处理器，完整替换验收仍为 0/68，另有 3 个自定义队列待迁。
+- 仅本机构建 ICU 候选工件，保留版权资料；没有构建/发布/部署业务镜像，不改原 API/客户端身份、数据库迁移或 CI，不提升 Go Module、不删除 TS。原 dev 未提交目录整理保留。回退本批新增处理器/查询/测试及 ICU sort 扩展，无生产数据迁移；后续 Go worker 打包需包含支持 sort 的同版 ICU 工件。
+
+2026-12-08 Go worker 执行控制层、任务账本与自定义队列补充（codex/feature-go-worker）
+- 沿用官方 v3.4.2 与 dev 697fd0e9c，无上游同步。迁移原 JobService.onJobRun 的事件/记账/处理器/终态/后续边界及 finally 顺序，保留流水线与非流水线错误差异、metadata 失败规则、不可恢复失败和错误覆盖。真实具体监听器及 onDone 下游仍通过显式端口待迁，不使用空实现宣称完成。
+- 冻结 worker 内实际原方法与 Go 共用 50 组夹具，逐项调用顺序/最终错误身份差分通过；记录器隔离外部依赖，因此仅证明执行控制层。新增 pgx/sqlc 任务账本写入：开始累加 attempts、保留 generation/queuedAt，完成/跳过、重试/失败及原 UTF-16 4000 单元错误截断；真实 PostgreSQL 最小表验证通过，不冒充完整生产 schema/触发器验收。
+- 消费层领域不可恢复错误映射至原生 BullMQ，冻结 Node 6.4 独立回读证明声明 3 次尝试但只执行 1 次，格式字符未改写；原暂停/优先级/去重/延迟/重试/退出/真实 stalled 恢复回归通过。Go vet/test、脚本语法、源码清单及 130 项迁移校验通过；证据见 docs/engineering/go-worker/。
+- 清单补入三个直接构造的自定义队列：fork-iphone-fingerprints、fork-iphone-references、fork-timeline-date-freeze。68 仅为标准装饰器任务数，不代表全部后台职责；完整迁移仍未完成，装饰器任务验收 0/68，自定义队列均待迁。
+- 所有容器均使用本轮独占名称/标签、无外部网络/宿主端口/生产卷，测试后核验移除。原 dev 文档整理、生产 API/TS worker、数据库、媒体与客户端身份不变；未移动模块、改 CI、提交/推送或部署。新增执行层/查询/测试整体回退，无生产数据迁移。
+
+2026-12-08 原生 Go worker 消费适配与跨语言退出协议验证（codex/feature-go-worker）
+- 沿用 dev 697fd0e9c 与官方 v3.4.2，无上游同步。新增 ports 只读任务信封及 jobqueue Consumer，沿用 immich_bull、microservices 名称、原任务 ID/payload/attempts；不启动定时器或迁移、不改变生产队列。退出先停取任务并保持在途续锁，宽限到期取消执行，未完成任务交 stalled 恢复。
+- 冻结原 worker 镜像中的 BullMQ 6.4.0 创建合成任务，Go 消费并调用实际 SessionCleanup/pgx/sqlc，最后 Node 独立回读。全局暂停、重复 ID、优先级、延迟、两次尝试后成功/失败、null returnvalue、队列元数据版本保持通过；5 completed、1 failed，无遗留待执行任务。
+- 真实在途任务的宽限完成、超时取消检查通过；取消后 active/attemptsMade=0，经真实 Node worker 的 stalled 检查恢复为 completed、执行一次、attemptsMade=1，未手工改锁/队列状态。隔离恢复检查频率为 100ms，保留原 30 秒锁 TTL，不据此声称生产恢复耗时相同。
+- 三项真实协议测试、Go vet/test、脚本语法、worker 清单一致性通过。测试使用 network=none 的私有 loopback、无宿主端口/生产卷，容器和 tmpfs 清理已独立核验；源码摘要与镜像证据在 docs/engineering/go-worker/consumer-protocol-20261208.json。
+- JobService 的任务状态账本、事件、非流水线异常处理及下游任务尚未迁移，当前不能让部分实现接管 backgroundTask，完整任务验收保持 0/68。不删除 TS/移动目录、不改 API/数据/CI，不发布或部署。回退本批新增消费层与测试即可，无生产迁移。
+
+2026-12-08 启动原生 Go worker 迁移及会话清理用例（codex/feature-go-worker）
+- 按用户确认先迁移 Go worker、满足退出条件后再整理 server/。从 dev 697fd0e9c 隔离开发，沿用官方 v3.4.2，没有同步上游；原 dev 未提交目录整理改动保持。
+- 新增 TypeScript AST worker 清单生成器：21 队列、68 唯一任务处理器、109 已注册服务事件钩子，其中 7 个任务生命周期监听器；核对枚举、服务注册与源码摘要，清单漂移反例失败。保留持久化旧名称和 3 个默认停用队列，不把空装饰器队列当作可删除。
+- 首批实现 SessionCleanup 应用用例、存储端口和 sqlc 查询，使用原 90 日不活动/显式到期 OR 条件及包含边界。跨夏令时日历日、取消/错误测试通过；独占 PostgreSQL 16 的 NULL、未来到期、两侧边界、级联和重复执行通过。测试容器无网络/无宿主端口，tmpfs 清理已核验；未对生产执行删除。
+- 尚未接入 BullMQ 消费者、调度、任务生命周期或完整 schema 差分，队列迁移验收仍为 0/68，不据业务用例通过声称 worker 已替换。未删除 TS、移动 Go Module、改 API/安装身份/数据库迁移/CI，未发布或部署。回退本批新增文件即可，无数据迁移；退出条件与完整顺序见 docs/engineering/go-worker/README.md。
+
 2026-12-07 保存 TypeScript 维护标签并整合 Go 产品分支
 - 按用户要求改变分支职责：现有 codex/feature-go-api-foundation 的 Go API、Web、iOS、兼容测试与部署说明整合到 main/dev；原 dev 的 dae0ca73b0a2d6310fa7005c53cac697ff73d7d0 已打注释标签 unimich-typescript-maintenance-20261207 并推送。沿用官方 v3.4.2，没有新增上游同步，保留全部上游/Fork 历史与许可证。
 - 更新分支维护说明；现有 TypeScript HLS 小尺寸声明修复单独提交。API、数据库、媒体路径、Bundle ID 与安装身份不因本次整合改变；既有 AI 暂停范围保留。

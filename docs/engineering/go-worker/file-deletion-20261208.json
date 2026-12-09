@@ -1,0 +1,2667 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_file_delete_business_and_queue",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "handler": "FileDelete",
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "receipts": [
+    {
+      "kind": "original_worker_file_delete",
+      "cases": 25,
+      "steps": 50,
+      "uid": 65534
+    },
+    {
+      "kind": "worker_file_delete_real_filesystem",
+      "images": {
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "native": "sha256:1f07221285b552480ca19bef0b7384635a13f7688d66e5f826b57b0f346500e4"
+      },
+      "cases": 25,
+      "steps": 50,
+      "uid": 65534,
+      "network": "none",
+      "cleanup": "verified",
+      "productionMediaTouched": false,
+      "fullQueueAcceptance": false
+    },
+    {
+      "kind": "worker_file_delete_independent_queue_check",
+      "jobs": 3,
+      "completed": 3,
+      "attemptsMade": 1,
+      "returnvalue": null
+    },
+    {
+      "kind": "worker_file_delete_real_queue",
+      "images": {
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "native": "sha256:1f07221285b552480ca19bef0b7384635a13f7688d66e5f826b57b0f346500e4",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4"
+      },
+      "jobs": 3,
+      "independentNodeChecks": 3,
+      "uid": 65534,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "originalReferenceSha256": "1f1c19678f785e3b5e9071721242bd5c52c2db801a82eabebeecdae481b49177",
+  "cases": [
+    {
+      "name": "normal",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/one.txt",
+          "two.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": []
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "falsy",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          null,
+          false,
+          0,
+          "",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "invalid-items",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          true,
+          42,
+          {},
+          [],
+          [
+            "one.txt"
+          ],
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "missing",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/absent",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "missing-parent",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/absent/child",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "duplicate",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/one.txt",
+          "/tmp/unimich-file-delete-fixture/one.txt",
+          "/tmp/unimich-file-delete-fixture/two.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "directory",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/empty-dir",
+          "kind": "directory"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/empty-dir",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/empty-dir",
+              "kind": "directory",
+              "mode": 448
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/empty-dir",
+              "kind": "directory",
+              "mode": 448
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nonempty-directory",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/full-dir",
+          "kind": "directory"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/full-dir/child",
+          "kind": "file",
+          "content": "keep child"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/full-dir",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/full-dir",
+              "kind": "directory",
+              "mode": 448
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/full-dir/child",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "70e0be7f04a2248e5f299659527c323980716e3da8ebafcb5f08814e3728eb2b"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/full-dir",
+              "kind": "directory",
+              "mode": 448
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/full-dir/child",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "70e0be7f04a2248e5f299659527c323980716e3da8ebafcb5f08814e3728eb2b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "leaf-symlink",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/leaf",
+          "kind": "symlink",
+          "link": "/tmp/unimich-file-delete-external/keep.txt"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/leaf"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/leaf",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/leaf",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "broken-symlink",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/leaf",
+          "kind": "symlink",
+          "link": "/tmp/unimich-file-delete-external/missing"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/leaf"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/leaf",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/leaf",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parent-symlink",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/library.jpg",
+          "kind": "file",
+          "content": "library original"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/linked",
+          "kind": "symlink",
+          "link": "/tmp/unimich-file-delete-external"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/linked/library.jpg"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/library.jpg",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/linked",
+              "kind": "symlink",
+              "mode": 511,
+              "link": "/tmp/unimich-file-delete-external"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/library.jpg",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/linked",
+              "kind": "symlink",
+              "mode": 511,
+              "link": "/tmp/unimich-file-delete-external"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kernel-dotdot",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/victim",
+          "kind": "file",
+          "content": "keep local victim"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/sub",
+          "kind": "directory"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/victim",
+          "kind": "file",
+          "content": "delete external victim"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/linked",
+          "kind": "symlink",
+          "link": "/tmp/unimich-file-delete-external/sub"
+        }
+      ],
+      "data": {
+        "files": [
+          "linked/../victim"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/victim",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "2aed638aa6687072d2a3e9c70eb7fd7915d30544e0dcd0776365f8a7e562e1b7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/sub",
+              "kind": "directory",
+              "mode": 448
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/victim",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/linked",
+              "kind": "symlink",
+              "mode": 511,
+              "link": "/tmp/unimich-file-delete-external/sub"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/victim",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "2aed638aa6687072d2a3e9c70eb7fd7915d30544e0dcd0776365f8a7e562e1b7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/sub",
+              "kind": "directory",
+              "mode": 448
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/victim",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/linked",
+              "kind": "symlink",
+              "mode": 511,
+              "link": "/tmp/unimich-file-delete-external/sub"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "not-directory",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/one.txt/child",
+          "/tmp/unimich-file-delete-fixture/two.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "name-too-long",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nul-path",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": [
+          "a\u0000b",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no-parent-permission",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/blocked",
+          "kind": "directory",
+          "mode": 0
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/blocked/child",
+          "kind": "file",
+          "content": "keep blocked"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/blocked/child",
+          "/tmp/unimich-file-delete-fixture/one.txt"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/blocked",
+              "kind": "directory",
+              "mode": 0
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/blocked/child",
+              "kind": "error",
+              "error": "EACCES"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/blocked",
+              "kind": "directory",
+              "mode": 0
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/blocked/child",
+              "kind": "error",
+              "error": "EACCES"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "execute-write-parent",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/write-only",
+          "kind": "directory",
+          "mode": 192
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/write-only/child",
+          "kind": "file",
+          "content": "delete with execute/write"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/write-only/child"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/write-only",
+              "kind": "directory",
+              "mode": 192
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/write-only/child",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/write-only",
+              "kind": "directory",
+              "mode": 192
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/write-only/child",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "file-read-denied",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/unreadable",
+          "kind": "file",
+          "content": "delete unreadable",
+          "mode": 0
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/unreadable"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/unreadable",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/unreadable",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unicode-array",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/相册/照片.jpg",
+          "kind": "file",
+          "content": "unicode original"
+        }
+      ],
+      "data": {
+        "files": [
+          "/tmp/unimich-file-delete-fixture/相册/照片.jpg"
+        ]
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/相册/照片.jpg",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/相册/照片.jpg",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "string-iterable",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/a",
+          "kind": "file",
+          "content": "a"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/b",
+          "kind": "file",
+          "content": "b"
+        }
+      ],
+      "data": {
+        "files": "ab"
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/a",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/b",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/a",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/b",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unicode-iterable",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/中",
+          "kind": "file",
+          "content": "zh"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/😀",
+          "kind": "file",
+          "content": "emoji"
+        }
+      ],
+      "data": {
+        "files": "中😀"
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/中",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/😀",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        },
+        {
+          "outcome": "success",
+          "error": "",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/中",
+              "kind": "missing",
+              "error": "ENOENT"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/😀",
+              "kind": "missing",
+              "error": "ENOENT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "missing-field",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {},
+      "steps": [
+        {
+          "outcome": "",
+          "error": "files is not iterable",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "",
+          "error": "files is not iterable",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "null-field",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": null
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "files is not iterable",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "",
+          "error": "files is not iterable",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "object-field",
+      "seeds": [
+        {
+          "path": "/tmp/unimich-file-delete-fixture/one.txt",
+          "kind": "file",
+          "content": "one"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/two.txt",
+          "kind": "file",
+          "content": "two"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+          "kind": "file",
+          "content": "guard"
+        },
+        {
+          "path": "/tmp/unimich-file-delete-external/keep.txt",
+          "kind": "file",
+          "content": "external guard"
+        }
+      ],
+      "data": {
+        "files": {}
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "files is not iterable",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        },
+        {
+          "outcome": "",
+          "error": "files is not iterable",
+          "state": [
+            {
+              "path": "/tmp/unimich-file-delete-fixture/one.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/two.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-fixture/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "a9d4034da07d8ef31db1cd4119b6a4552fdfbd19787e2848e71c8ee3b47703a7"
+            },
+            {
+              "path": "/tmp/unimich-file-delete-external/keep.txt",
+              "kind": "file",
+              "mode": 384,
+              "sha256": "f0ee1315bed531edd22cbcb218296b726194760d77de4199f1e3efb358259967"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": {
+    "server/go-api/internal/ports/worker_file_delete.go": "8a77b478272e21de41ba827730ef067bd2e2942079f357fa6aa8ec38d5aa2200",
+    "server/go-api/internal/application/worker_file_delete.go": "5260e304a8686a634bd64c7e64de7eaba083e4e7c8eb421697beffc305c56d7f",
+    "server/go-api/internal/application/worker_file_delete_test.go": "26426d5df43cfee807fab78b2593c82885391c08d4139705fb12bd42fb6cbcd2",
+    "server/go-api/internal/adapters/storage/worker_unlink_unix.go": "4de31c0e63d8ebc25c28ff9197cd5a54aa742042214597af4e8dca4a5baf40f6",
+    "server/go-api/internal/adapters/storage/worker_file_delete_differential_test.go": "a7b27cea6d0545f9c70e6c6a3ae79a2362534dbadfdd4f20e92d1df2d67a4e7e",
+    "server/go-api/internal/adapters/jobqueue/worker_file_delete_integration_test.go": "a93681046b2920219cc2e8276189f4c6d9c4f6b03cf96f0353fee491cf572a27",
+    "server/test/compatibility/worker-file-delete-fixture.cjs": "36a1874a4a062844588b1b4a33674135c962babce501d953fc4485632da3263b",
+    "server/test/compatibility/run-worker-file-delete.mjs": "cc6ebb2213eaf961821f4357fb6f69bfd5c18d6507f4e8b7d4e50db6511f0d36",
+    "server/test/compatibility/worker-file-delete-queue.cjs": "491cbce7a9ede7805e0b7e8a3728f1b7681c68d0d156eb2aaac50687906d3485",
+    "server/test/compatibility/run-worker-file-delete-queue.mjs": "4bd519b08362f4481ebe696701d10ddd6b2d660cb0b9441afb6fc2e15df2edf5"
+  }
+}

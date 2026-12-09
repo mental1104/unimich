@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_sidecar_pipeline_differential_and_real_composition",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlerCount": 21,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "followUpMigrated": true,
+  "followUpReceipts": [
+    {
+      "kind": "original_worker_sidecar_followup",
+      "cases": 26,
+      "steps": 52
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "check-image"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "check-video"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "check-skipped"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "write-image"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "write-video"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "check-extensions"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "write-extensions"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "override-type-force"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "queue-all-success"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "queue-all-skipped"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "failed-no-followup"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "void-no-followup"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "asset-deleted-before-followup"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "ledger-failure"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "enqueue-failure"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "failure-mark-also-fails"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "force-status-queued"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "force-status-running"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "force-status-completed"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "force-status-failed"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "force-status-skipped"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "existing-job-waiting"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "existing-job-failed"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "existing-job-completed"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "existing-job-delayed"
+    },
+    {
+      "phase": "independent-sidecar-followup-check",
+      "name": "typed-api-recovery-regression"
+    },
+    {
+      "kind": "worker_sidecar_followup_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 26,
+      "steps": 52,
+      "independentNodeChecks": 26,
+      "realPostgreSQL": true,
+      "realFiles": false,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "compositionReceipts": [
+    {
+      "actualSQLFailureRetried": true,
+      "borrowedResourcesAlive": true,
+      "businessStubs": false,
+      "failedOutcomeAttempts": 1,
+      "initialTasks": 4,
+      "kind": "worker_sidecar_real_composition",
+      "metrics": true,
+      "tasks": {
+        "SidecarCheck": 5,
+        "SidecarQueueAll": 1,
+        "SidecarWrite": 2
+      },
+      "totalExecutions": 8
+    },
+    {
+      "kind": "worker_sidecar_composition_independent_check",
+      "initialTasks": 4,
+      "totalExecutions": 8,
+      "generatedChecks": 3,
+      "metadataJobs": 3,
+      "realOneShotSQLFailure": true,
+      "permanentFailureAttempts": 1,
+      "pipelineRetryAttempts": 2,
+      "filesAndLocks": true,
+      "businessStubs": false
+    },
+    {
+      "kind": "worker_sidecar_composition_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "initialTasks": 4,
+      "totalExecutions": 8,
+      "businessStubs": false,
+      "realPostgreSQL": true,
+      "realFiles": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "compositionConcurrency": 1,
+  "lifecycleBoundaryCases": 7,
+  "checks": {
+    "workerCheck": "pass",
+    "workerBuild": "pass",
+    "sqlc": "pass",
+    "inventory": "pass",
+    "preservedMigrations": 130,
+    "scriptSyntax": "pass"
+  },
+  "sources": {
+    "server/go-api/internal/ports/worker_sidecar_followup.go": "bac2697ef5c73536492c11898cced40721b6fb82cd2489500520e3e497102e1d",
+    "server/go-api/internal/application/worker_sidecar_followup.go": "eb8deb35fb3940fc1e4a9c9c06ffb85e8842a1eedacd93b9f64e33bb3db2577c",
+    "server/go-api/internal/application/worker_sidecar_tasks.go": "543f5fb74e26edad6b63d0f0eaa762d31b4ad5354f231aa371ee3a6c89a8ead6",
+    "server/go-api/internal/application/worker_sidecar_tasks_test.go": "e4574a734b7c70e58a6540ce9f0f28080e0afbd970b642ed0129fb8a00709ec2",
+    "server/go-api/internal/application/worker_background_tasks.go": "dcf3ee50eb8583b1e4c2a250619652868a7165d6a36a7f109ba896aa5a28777f",
+    "server/go-api/internal/app/worker_sidecar.go": "34b2ee8fad71c394eb63c6159c20ce5b31e7a95569d038b8e29ac20215647380",
+    "server/go-api/internal/app/worker_sidecar_integration_test.go": "69b06aca04f58d7ac70e90d1c7504881c2c105ec0ec3553d8588306aa5e2a67e",
+    "server/go-api/db/queries/worker_sidecar_followup.sql": "f9fb5b549370735f79cc5489463ae3b4e5b864bcbea68cfc70bd0f0334ad0cc4",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_sidecar_followup.sql.go": "2a883ad108bb6452cece0c4487090d5a3b7dc433dd72f06c1a4b176f56f6389b",
+    "server/go-api/internal/adapters/postgres/worker_sidecar_followup.go": "4e475dddf411f46512fe7a8f45a60d0d6dd6d88858ddb714fd3b5b6256a5c886",
+    "server/go-api/internal/adapters/postgres/worker_sidecar_followup_differential_test.go": "718206d7847d917311d0214211d3360f238d4887ae776677f2ad8c6af29481df",
+    "server/go-api/internal/adapters/jobqueue/worker_sidecar_followup.go": "ee001bd1659a3c40c7a4bc804756fffe7aa398e1611929686602288870542d09",
+    "server/go-api/internal/adapters/jobqueue/asset_operations.go": "ac7f7025f08c70dc2b1824ad33f7acd894d59d0503d5df81abe28a96439c73ff",
+    "server/test/compatibility/worker-sidecar-followup-fixture.cjs": "71bb1f3970734f92cdd36a94666cdbe98bc0e5c3f3d490f289bae294d355e5e1",
+    "server/test/compatibility/run-worker-sidecar-followup.mjs": "a0c47f5ed5fd24821b830b741f065c78987807aaec60984bd2bce31d80206ade",
+    "server/test/compatibility/worker-sidecar-composition.cjs": "e1dff6e9aeb0d9e888063424079d4da073bb2c49f17798468da39d94298507bc",
+    "server/test/compatibility/run-worker-sidecar-composition.mjs": "932d761499a178a0b34986bbf2a56b26e5bd0d9f5c81b8e20605f33de2d9e3f7",
+    "server/src/services/job.service.ts": "4be3a194c87dac236fae1e52bb1408971722751869dd5a518cf820628286e638",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f"
+  }
+}

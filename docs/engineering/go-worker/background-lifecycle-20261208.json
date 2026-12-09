@@ -1,0 +1,3211 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_background_lifecycle_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "scope": "backgroundTask static routing and reachable job event lifecycle",
+  "businessHandlerCount": 18,
+  "backgroundBusinessHandlerCount": 17,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "businessPorts": "explicit fixture boundaries; not all real handlers in one queue",
+  "receipts": [
+    {
+      "kind": "original_worker_background_lifecycle",
+      "cases": 112,
+      "taskNames": 17
+    },
+    {
+      "kind": "worker_background_queue_seed",
+      "tasks": 6
+    },
+    {
+      "kind": "worker_background_queue_independent_check",
+      "tasks": 6,
+      "completed": 4,
+      "failedUnknown": 2,
+      "attemptsEach": 1,
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    },
+    {
+      "kind": "worker_background_lifecycle_business_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:726dea3590a895d94203fe918b97ae2af8f609f04675590be0070cf64797ba88"
+      },
+      "cases": 112,
+      "taskNames": 17,
+      "realQueueTasks": 6,
+      "realPostgreSQL": true,
+      "realMetrics": true,
+      "boundaryRecorders": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "originalReferenceSha256": "d94286794a54d52652ee24b7d0d806c60b46fd27cd47dadaecc68a545f363cf8",
+  "cases": [
+    {
+      "name": "SessionCleanup-void",
+      "job": "SessionCleanup",
+      "group": "Maintenance",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "SessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "SessionCleanup-success",
+      "job": "SessionCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "SessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_session_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "SessionCleanup-skipped",
+      "job": "SessionCleanup",
+      "group": "Maintenance",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "SessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_session_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "SessionCleanup-failed",
+      "job": "SessionCleanup",
+      "group": "Maintenance",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "SessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_session_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "SessionCleanup-unexpected",
+      "job": "SessionCleanup",
+      "group": "Maintenance",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "SessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "SessionCleanup-exception",
+      "job": "SessionCleanup",
+      "group": "Maintenance",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "SessionCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_session_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "NotificationsCleanup-void",
+      "job": "NotificationsCleanup",
+      "group": "Maintenance",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "NotificationsCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "NotificationsCleanup-success",
+      "job": "NotificationsCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "NotificationsCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_notifications_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "NotificationsCleanup-skipped",
+      "job": "NotificationsCleanup",
+      "group": "Maintenance",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "NotificationsCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_notifications_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "NotificationsCleanup-failed",
+      "job": "NotificationsCleanup",
+      "group": "Maintenance",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "NotificationsCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_notifications_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "NotificationsCleanup-unexpected",
+      "job": "NotificationsCleanup",
+      "group": "Maintenance",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "NotificationsCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "NotificationsCleanup-exception",
+      "job": "NotificationsCleanup",
+      "group": "Maintenance",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "NotificationsCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_notifications_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserSyncUsage-void",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "UserSyncUsage-success",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserSyncUsage-skipped",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserSyncUsage-failed",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserSyncUsage-unexpected",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "UserSyncUsage-exception",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuthChallengeCleanup-void",
+      "job": "AuthChallengeCleanup",
+      "group": "Maintenance",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "AuthChallengeCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AuthChallengeCleanup-success",
+      "job": "AuthChallengeCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "AuthChallengeCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_auth_challenge_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuthChallengeCleanup-skipped",
+      "job": "AuthChallengeCleanup",
+      "group": "Maintenance",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "AuthChallengeCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_auth_challenge_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuthChallengeCleanup-failed",
+      "job": "AuthChallengeCleanup",
+      "group": "Maintenance",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "AuthChallengeCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_auth_challenge_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuthChallengeCleanup-unexpected",
+      "job": "AuthChallengeCleanup",
+      "group": "Maintenance",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "AuthChallengeCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AuthChallengeCleanup-exception",
+      "job": "AuthChallengeCleanup",
+      "group": "Maintenance",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "AuthChallengeCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_auth_challenge_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "TagCleanup-void",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "TagCleanup-success",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_tag_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "TagCleanup-skipped",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_tag_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "TagCleanup-failed",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_tag_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "TagCleanup-unexpected",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "TagCleanup-exception",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_tag_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryCleanup-void",
+      "job": "MemoryCleanup",
+      "group": "Maintenance",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "MemoryCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryCleanup-success",
+      "job": "MemoryCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "MemoryCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryCleanup-skipped",
+      "job": "MemoryCleanup",
+      "group": "Maintenance",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "MemoryCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryCleanup-failed",
+      "job": "MemoryCleanup",
+      "group": "Maintenance",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "MemoryCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryCleanup-unexpected",
+      "job": "MemoryCleanup",
+      "group": "Maintenance",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "MemoryCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryCleanup-exception",
+      "job": "MemoryCleanup",
+      "group": "Maintenance",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "MemoryCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "PersonCleanup-void",
+      "job": "PersonCleanup",
+      "group": "PersonCleanup",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "PersonCleanup",
+          "PersonCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "PersonCleanup-success",
+      "job": "PersonCleanup",
+      "group": "PersonCleanup",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "PersonCleanup",
+          "PersonCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_person_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "PersonCleanup-skipped",
+      "job": "PersonCleanup",
+      "group": "PersonCleanup",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "PersonCleanup",
+          "PersonCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_person_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "PersonCleanup-failed",
+      "job": "PersonCleanup",
+      "group": "PersonCleanup",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "PersonCleanup",
+          "PersonCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_person_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "PersonCleanup-unexpected",
+      "job": "PersonCleanup",
+      "group": "PersonCleanup",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "PersonCleanup",
+          "PersonCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "PersonCleanup-exception",
+      "job": "PersonCleanup",
+      "group": "PersonCleanup",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "PersonCleanup",
+          "PersonCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_person_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuditTableCleanup-void",
+      "job": "AuditTableCleanup",
+      "group": "AuditCleanup",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AuditCleanup",
+          "AuditTableCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AuditTableCleanup-success",
+      "job": "AuditTableCleanup",
+      "group": "AuditCleanup",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AuditCleanup",
+          "AuditTableCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_audit_table_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuditTableCleanup-skipped",
+      "job": "AuditTableCleanup",
+      "group": "AuditCleanup",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AuditCleanup",
+          "AuditTableCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_audit_table_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuditTableCleanup-failed",
+      "job": "AuditTableCleanup",
+      "group": "AuditCleanup",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AuditCleanup",
+          "AuditTableCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_audit_table_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AuditTableCleanup-unexpected",
+      "job": "AuditTableCleanup",
+      "group": "AuditCleanup",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AuditCleanup",
+          "AuditTableCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AuditTableCleanup-exception",
+      "job": "AuditTableCleanup",
+      "group": "AuditCleanup",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AuditCleanup",
+          "AuditTableCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_audit_table_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDeleteCheck-void",
+      "job": "AssetDeleteCheck",
+      "group": "Trash",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDeleteCheck-success",
+      "job": "AssetDeleteCheck",
+      "group": "Trash",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_check_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDeleteCheck-skipped",
+      "job": "AssetDeleteCheck",
+      "group": "Trash",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_check_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDeleteCheck-failed",
+      "job": "AssetDeleteCheck",
+      "group": "Trash",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_check_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDeleteCheck-unexpected",
+      "job": "AssetDeleteCheck",
+      "group": "Trash",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDeleteCheck-exception",
+      "job": "AssetDeleteCheck",
+      "group": "Trash",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetDeleteCheck"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_check_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetEmptyTrash-void",
+      "job": "AssetEmptyTrash",
+      "group": "Trash",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetEmptyTrash"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetEmptyTrash-success",
+      "job": "AssetEmptyTrash",
+      "group": "Trash",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetEmptyTrash"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_empty_trash_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetEmptyTrash-skipped",
+      "job": "AssetEmptyTrash",
+      "group": "Trash",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetEmptyTrash"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_empty_trash_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetEmptyTrash-failed",
+      "job": "AssetEmptyTrash",
+      "group": "Trash",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetEmptyTrash"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_empty_trash_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetEmptyTrash-unexpected",
+      "job": "AssetEmptyTrash",
+      "group": "Trash",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetEmptyTrash"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetEmptyTrash-exception",
+      "job": "AssetEmptyTrash",
+      "group": "Trash",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Trash",
+          "AssetEmptyTrash"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_empty_trash_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDelete-void",
+      "job": "AssetDelete",
+      "group": "AssetDelete",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AssetDelete",
+          "AssetDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDelete-success",
+      "job": "AssetDelete",
+      "group": "AssetDelete",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AssetDelete",
+          "AssetDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDelete-skipped",
+      "job": "AssetDelete",
+      "group": "AssetDelete",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AssetDelete",
+          "AssetDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDelete-failed",
+      "job": "AssetDelete",
+      "group": "AssetDelete",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AssetDelete",
+          "AssetDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDelete-unexpected",
+      "job": "AssetDelete",
+      "group": "AssetDelete",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AssetDelete",
+          "AssetDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "AssetDelete-exception",
+      "job": "AssetDelete",
+      "group": "AssetDelete",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "AssetDelete",
+          "AssetDelete"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_asset_delete_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "FileDelete-void",
+      "job": "FileDelete",
+      "group": "FileDelete",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "FileDelete",
+          "FileDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "FileDelete-success",
+      "job": "FileDelete",
+      "group": "FileDelete",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "FileDelete",
+          "FileDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_file_delete_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "FileDelete-skipped",
+      "job": "FileDelete",
+      "group": "FileDelete",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "FileDelete",
+          "FileDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_file_delete_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "FileDelete-failed",
+      "job": "FileDelete",
+      "group": "FileDelete",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "FileDelete",
+          "FileDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_file_delete_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "FileDelete-unexpected",
+      "job": "FileDelete",
+      "group": "FileDelete",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "FileDelete",
+          "FileDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "FileDelete-exception",
+      "job": "FileDelete",
+      "group": "FileDelete",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "FileDelete",
+          "FileDelete"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_file_delete_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDeleteCheck-void",
+      "job": "UserDeleteCheck",
+      "group": "UserDeleteCheck",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDeleteCheck",
+          "UserDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDeleteCheck-success",
+      "job": "UserDeleteCheck",
+      "group": "UserDeleteCheck",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDeleteCheck",
+          "UserDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_check_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDeleteCheck-skipped",
+      "job": "UserDeleteCheck",
+      "group": "UserDeleteCheck",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDeleteCheck",
+          "UserDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_check_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDeleteCheck-failed",
+      "job": "UserDeleteCheck",
+      "group": "UserDeleteCheck",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDeleteCheck",
+          "UserDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_check_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDeleteCheck-unexpected",
+      "job": "UserDeleteCheck",
+      "group": "UserDeleteCheck",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDeleteCheck",
+          "UserDeleteCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDeleteCheck-exception",
+      "job": "UserDeleteCheck",
+      "group": "UserDeleteCheck",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDeleteCheck",
+          "UserDeleteCheck"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_check_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDelete-void",
+      "job": "UserDelete",
+      "group": "UserDelete",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDelete",
+          "UserDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDelete-success",
+      "job": "UserDelete",
+      "group": "UserDelete",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDelete",
+          "UserDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDelete-skipped",
+      "job": "UserDelete",
+      "group": "UserDelete",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDelete",
+          "UserDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDelete-failed",
+      "job": "UserDelete",
+      "group": "UserDelete",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDelete",
+          "UserDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDelete-unexpected",
+      "job": "UserDelete",
+      "group": "UserDelete",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDelete",
+          "UserDelete"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "UserDelete-exception",
+      "job": "UserDelete",
+      "group": "UserDelete",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "UserDelete",
+          "UserDelete"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_delete_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "HlsSessionCleanup-void",
+      "job": "HlsSessionCleanup",
+      "group": "HLSCleanup",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "HLSCleanup",
+          "HlsSessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "HlsSessionCleanup-success",
+      "job": "HlsSessionCleanup",
+      "group": "HLSCleanup",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "HLSCleanup",
+          "HlsSessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_hls_session_cleanup_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "HlsSessionCleanup-skipped",
+      "job": "HlsSessionCleanup",
+      "group": "HLSCleanup",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "HLSCleanup",
+          "HlsSessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_hls_session_cleanup_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "HlsSessionCleanup-failed",
+      "job": "HlsSessionCleanup",
+      "group": "HLSCleanup",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "HLSCleanup",
+          "HlsSessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_hls_session_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "HlsSessionCleanup-unexpected",
+      "job": "HlsSessionCleanup",
+      "group": "HLSCleanup",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "HLSCleanup",
+          "HlsSessionCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "HlsSessionCleanup-exception",
+      "job": "HlsSessionCleanup",
+      "group": "HLSCleanup",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "HLSCleanup",
+          "HlsSessionCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_hls_session_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryGenerate-void",
+      "job": "MemoryGenerate",
+      "group": "MemoryGenerate",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "MemoryGenerate",
+          "MemoryGenerate"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryGenerate-success",
+      "job": "MemoryGenerate",
+      "group": "MemoryGenerate",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "MemoryGenerate",
+          "MemoryGenerate"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_generate_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryGenerate-skipped",
+      "job": "MemoryGenerate",
+      "group": "MemoryGenerate",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "MemoryGenerate",
+          "MemoryGenerate"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_generate_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryGenerate-failed",
+      "job": "MemoryGenerate",
+      "group": "MemoryGenerate",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "MemoryGenerate",
+          "MemoryGenerate"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_generate_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryGenerate-unexpected",
+      "job": "MemoryGenerate",
+      "group": "MemoryGenerate",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "MemoryGenerate",
+          "MemoryGenerate"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "MemoryGenerate-exception",
+      "job": "MemoryGenerate",
+      "group": "MemoryGenerate",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "MemoryGenerate",
+          "MemoryGenerate"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_memory_generate_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "VersionCheck-void",
+      "job": "VersionCheck",
+      "group": "VersionCheck",
+      "outcome": "",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "VersionCheck",
+          "VersionCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "VersionCheck-success",
+      "job": "VersionCheck",
+      "group": "VersionCheck",
+      "outcome": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "VersionCheck",
+          "VersionCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_version_check_success_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "VersionCheck-skipped",
+      "job": "VersionCheck",
+      "group": "VersionCheck",
+      "outcome": "skipped",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "VersionCheck",
+          "VersionCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_version_check_skipped_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "VersionCheck-failed",
+      "job": "VersionCheck",
+      "group": "VersionCheck",
+      "outcome": "failed",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "VersionCheck",
+          "VersionCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_version_check_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "VersionCheck-unexpected",
+      "job": "VersionCheck",
+      "group": "VersionCheck",
+      "outcome": "unexpected",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "VersionCheck",
+          "VersionCheck"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": ""
+    },
+    {
+      "name": "VersionCheck-exception",
+      "job": "VersionCheck",
+      "group": "VersionCheck",
+      "handlerError": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "VersionCheck",
+          "VersionCheck"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_version_check_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "administrator-none",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "handlerError": true,
+      "admin": "none",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "administrator-deleted",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "handlerError": true,
+      "admin": "deleted",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "administrator-two",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "handlerError": true,
+      "admin": "two",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_user_sync_usage_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "administrator-error",
+      "job": "UserSyncUsage",
+      "group": "Maintenance",
+      "handlerError": true,
+      "admin": "error",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "UserSyncUsage"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": "relation \"user_metadata\" does not exist"
+    },
+    {
+      "name": "listener-start",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "handlerError": false,
+      "stage": "start",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_jobs_tag_cleanup_failed_total": 1,
+        "immich_queues_background_task_active": -1
+      },
+      "error": ""
+    },
+    {
+      "name": "listener-success",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "handlerError": false,
+      "stage": "success",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0,
+        "immich_jobs_tag_cleanup_failed_total": 1
+      },
+      "error": ""
+    },
+    {
+      "name": "listener-error",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "handlerError": true,
+      "stage": "error",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "log"
+        ],
+        [
+          "error"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 0
+      },
+      "error": "background fixture error failure"
+    },
+    {
+      "name": "listener-complete",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "handlerError": false,
+      "stage": "complete",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 1,
+        "immich_jobs_tag_cleanup_success_total": 1
+      },
+      "error": "background fixture complete failure"
+    },
+    {
+      "name": "finally-overrides-admin-error",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "handlerError": true,
+      "admin": "error",
+      "stage": "complete",
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "admin"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {
+        "immich_queues_background_task_active": 1
+      },
+      "error": "background fixture complete failure"
+    },
+    {
+      "name": "metrics-disabled",
+      "job": "TagCleanup",
+      "group": "Maintenance",
+      "outcome": "success",
+      "disabled": true,
+      "trace": [
+        [
+          "start"
+        ],
+        [
+          "handler",
+          "Maintenance",
+          "TagCleanup"
+        ],
+        [
+          "success"
+        ],
+        [
+          "complete"
+        ]
+      ],
+      "metrics": {},
+      "error": ""
+    }
+  ],
+  "intentionalDifferences": [
+    "Unknown background task names are rejected before the ordinary background error-swallow layer and persist failed after one attempt"
+  ],
+  "remainingCompatibility": [
+    "Production runtime still explicitly RAW-only",
+    "Actual full background use-case composition, configuration subscription, startup and cron remain",
+    "Full original production schema/triggers, inflight abort/connection-loss recovery and capacity not validated",
+    "Other queues and three custom queues remain"
+  ],
+  "sources": {
+    "server/go-api/internal/application/worker_background_tasks.go": "dcf3ee50eb8583b1e4c2a250619652868a7165d6a36a7f109ba896aa5a28777f",
+    "server/go-api/internal/application/worker_execution.go": "dbfd0deaba793ad4d14270ae4c41ed427359f7e402802268bfacab1116d6849c",
+    "server/go-api/internal/observability/worker_metrics.go": "38b0bf291b1ad22900c6caed5aabef244546489358183500b973f902dadc5aad",
+    "server/go-api/internal/adapters/postgres/worker_job_admin.go": "adfad29a34808bb54e53dce21ace9d7bf50696f188fc8cd3fcebd930cb7ba5af",
+    "server/go-api/db/queries/worker_job_admin.sql": "4f21ab9e953ab0d33a4be4fbf49360579b3f3974809c52bdf4c8d4c798afcc3a",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_job_admin.sql.go": "9349e12a0b73ebb953100534eb124643454887c99a989d1f9fcfbe5a214546e7",
+    "server/go-api/internal/adapters/postgres/worker_background_differential_test.go": "27f8dfeedd3e92900c37adbd21a95f2e55bfd4748344eb4a4daae2d937f46ac2",
+    "server/go-api/internal/adapters/postgres/worker_background_queue_test.go": "ead1cfa08f2ac1dc0b84e80a5aecf645e63e456678a569a205327a175a63d73b",
+    "server/test/compatibility/run-worker-background.mjs": "150684bfba34d285cee7cd00edd88972865fe9a20d7fdb18ffa57b7756c19d59",
+    "server/test/compatibility/worker-background-fixture.cjs": "f40411c10151551718a72d31a6674e1b2dd4e070cd3ac4df701b7f27809cb0b0",
+    "server/test/compatibility/worker-background-queue.cjs": "eaa2114cf6804dfa886443fa2c53fad90ddd89b3765a7bd1e1aa80d2bbd45c8f",
+    "server/src/services/job.service.ts": "4be3a194c87dac236fae1e52bb1408971722751869dd5a518cf820628286e638",
+    "server/src/repositories/event.repository.ts": "ddc6eb16598e11a918af0034825afbf25fb0431a386538e74211cc0674fdb2bf",
+    "server/src/services/notification.service.ts": "32b360947bea5a182540028a96cad47470f76687441604b8e572ce8d33ecf316",
+    "server/src/services/telemetry.service.ts": "63b9e24f7e459074cc78664bec3df44bac2ac68b6c93f7733d789c4c42018906",
+    "server/src/services/iphone-backup-reconciliation.service.ts": "13258743b2816f46776efb9e4f27e1f4f4c99f37f39cac2e434106af643441ae",
+    "server/src/repositories/user.repository.ts": "588fbde95eab77ca993892327ab38069b504ba4a99b4089b622ddfe99fd41ad9",
+    "server/src/services/index.ts": "730a5670145fd20f4cf3541512c0e019a89e2284d5a45d84913a58155a5ddc59",
+    "server/go-api/internal/app/worker.go": "040eea2407fc38d39224bc9df940b85a961983fdb637d4e2a007593afd6833fc",
+    "server/go-api/internal/config/worker.go": "b8bd66b1d5e9614ee390b11999df540f1c8ac82ecffcf9ceb42e6691fbe89194"
+  }
+}

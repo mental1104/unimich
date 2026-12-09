@@ -1,0 +1,193 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_ocr_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "OcrQueueAll",
+    "Ocr"
+  ],
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "actualModelRecognitionValidated": false,
+  "productionSchemaAuditsValidated": false,
+  "receipts": [
+    {
+      "kind": "original_worker_ocr",
+      "cases": 32,
+      "steps": 64
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-normal"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-ml-disabled"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-ocr-disabled"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-missing"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-no-preview"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-edited-preview"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-hidden"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-locked"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-archive"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-deleted"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-empty-results"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-token-unicode"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-short-coordinate"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-short-score"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-save-failure"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-status-failure"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-workflow-failure"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-workflow-enqueue-failure"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-missing-file"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-duplicate-preview"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-endpoint-failover"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "single-cached-config"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-default"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-force"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-false"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-object"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-disabled"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-truncate-failure"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-refresh-config"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-1000"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-1001"
+    },
+    {
+      "phase": "independent-ocr-check",
+      "name": "queue-second-batch-failure"
+    },
+    {
+      "kind": "worker_ocr_selection_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 32,
+      "steps": 64,
+      "independentNodeChecks": 32,
+      "realPostgreSQL": true,
+      "realHTTP": true,
+      "realFiles": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/src/services/ocr.service.ts": "7d2f43b4b2d5eadf570d1cb4ca91da44fb5759c749f82b2a1e970976297b9341",
+    "server/src/services/workflow-execution.service.ts": "f36140cadbc0a3fef94e8398181aa87828538b24a6b041d0dd99bb54f3b3259d",
+    "server/src/repositories/ocr.repository.ts": "e0bc3b34b31255023f10698d8b3e8f64f8f305b663fd79a31a7c50750bb2ba1a",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/asset.repository.ts": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661",
+    "server/src/repositories/machine-learning.repository.ts": "c9145d417e2d34f370770430c201fe82927d2fbfc87560c569b7716eeed0aadf",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/repositories/event.repository.ts": "ddc6eb16598e11a918af0034825afbf25fb0431a386538e74211cc0674fdb2bf",
+    "server/src/repositories/workflow.repository.ts": "4e5e44d3c0f5407b0137e7149f632ab3cf180ad0e0b98853a80464dbd8713693",
+    "server/src/utils/database.ts": "fb8ac6fae640bcfcbcb4f33fc4bf71ac6479e5fb46669c4dfdc8fc4c50770225",
+    "server/src/utils/config.ts": "3f2bcc1754d5b919476359d689eada25a04db68d5c8fa01df5358e01fa60ed1f",
+    "server/go-api/internal/ports/worker_ocr.go": "60ec6222ff07115cf80e3f991beb86c0aa07e1df26d7629dd8c848bf52145820",
+    "server/go-api/internal/application/worker_ocr.go": "8686b584ed1aac25853c2037fc545601e587eeb81b48731a56608c166597531e",
+    "server/go-api/internal/adapters/postgres/worker_ocr.go": "53772c87e8e17898d3bb3a1be024b5e3d152a6ee230bc9807da41f6748ac5d43",
+    "server/go-api/internal/adapters/postgres/worker_ocr_differential_test.go": "67160ab5111ba5eb06ff9a5a516174b2ec77cbbe0db223aa7c4c3050a5057a1d",
+    "server/go-api/internal/adapters/machinelearning/worker_ocr.go": "c9afc43259835528a1e1203d3f884cf0840a4d15bb7fe91fdf5e0ea64724a6d1",
+    "server/go-api/internal/adapters/machinelearning/worker_smart_search.go": "71bea36f457d3b94b348fd17e8c8e064e82a714f12aec4f4b1a1542ad4b82a89",
+    "server/go-api/internal/adapters/jobqueue/worker_ocr.go": "df09d500934d0e4944170d5536003159050e5e43e68fd1de4c8725717ebc1253",
+    "server/go-api/internal/domain/ocr_tokens.go": "39929f4dcf9e01636f51111769d7f35ee208addedf45d2278a6011cdc33fc8ab",
+    "server/go-api/db/queries/worker_ocr.sql": "8654d2ea12c9aaaf531d0381b52186a31eb25ec742d093c36cefd07ed0ec8728",
+    "server/go-api/db/schema/worker_ocr.sql": "b2c9023c7f2709a4af02174196a387f06e30ea0978fdd6750e77a4b859793e65",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_ocr.sql.go": "c27926a776dca7e28486c9c4f7ef0548f5592dbc883f645f99c3e90d98f75c21",
+    "server/test/compatibility/worker-ocr-fixture.cjs": "3b0f5f4c8ed9d9b1793cc35ac7210e20903373cf700d87e6e366d52e0cf7c133",
+    "server/test/compatibility/run-worker-ocr.mjs": "e74df36a1dda9c88e893aaf626b67d269e501196b7c241f58a4598480fd84b90"
+  }
+}

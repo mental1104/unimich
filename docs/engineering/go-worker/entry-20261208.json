@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_entry_staged_raw_only",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "fullWorkerAcceptance": false,
+  "productionDeployed": false,
+  "receipts": [
+    {
+      "kind": "native_worker_entry_fixture",
+      "originalMetrics": {
+        "kind": "original_raw_job_metrics",
+        "rows": [
+          "immich_queues_nikon_pairing_active{otel_scope_name=\"nestjs-otel\"} 0",
+          "immich_jobs_asset_stack_nikon_pair_success_total{otel_scope_name=\"nestjs-otel\"} 2",
+          "immich_jobs_asset_stack_nikon_pair_failed_total{otel_scope_name=\"nestjs-otel\"} 1"
+        ]
+      },
+      "metricValues": {
+        "immich_jobs_asset_stack_nikon_pair_failed_total{otel_scope_name=\"nestjs-otel\"}": 1,
+        "immich_jobs_asset_stack_nikon_pair_success_total{otel_scope_name=\"nestjs-otel\"}": 2,
+        "immich_queues_nikon_pairing_active{otel_scope_name=\"nestjs-otel\"}": 0
+      },
+      "finalMetrics": {
+        "immich_jobs_asset_stack_nikon_pair_failed_total{otel_scope_name=\"nestjs-otel\"}": 1,
+        "immich_jobs_asset_stack_nikon_pair_success_total{otel_scope_name=\"nestjs-otel\"}": 5,
+        "immich_queues_nikon_pairing_active{otel_scope_name=\"nestjs-otel\"}": 0
+      },
+      "failedReason": "worker fixture assignment failure",
+      "notifications": 1,
+      "maintenanceResume": true,
+      "operation621Resume": true,
+      "leaseReconnected": true,
+      "healthProbeNoConsumer": true,
+      "noAPI": true,
+      "unimplementedQueueUntouched": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "kind": "worker_entry_staged_raw_only",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "unicode": "sha256:1f07221285b552480ca19bef0b7384635a13f7688d66e5f826b57b0f346500e4"
+      },
+      "cleanup": "pending",
+      "fullWorkerAcceptance": false
+    },
+    {
+      "kind": "worker_entry_cleanup",
+      "cleanup": "verified",
+      "mediaTouched": false
+    }
+  ],
+  "sources": {
+    "server/go-api/cmd/worker/main.go": "60732c4c5a091cc06275329719f55cd517a4ac0888b31143cd3609317982f9b5",
+    "server/go-api/internal/app/worker.go": "040eea2407fc38d39224bc9df940b85a961983fdb637d4e2a007593afd6833fc",
+    "server/go-api/internal/config/worker.go": "b8bd66b1d5e9614ee390b11999df540f1c8ac82ecffcf9ceb42e6691fbe89194",
+    "server/go-api/internal/config/worker_test.go": "ab00c3193d92e4dfe9f860d2c96d11282c5cb43cb8da075abdeb50bf56b6ac5f",
+    "server/go-api/internal/adapters/postgres/worker_lease.go": "a69b4ebb0d3651751e34f3dbcbd7910ea776021a9ba9bd429b185f11e412ce6d",
+    "server/go-api/internal/adapters/postgres/worker_failure.go": "95ee61aea53a73402e040ecd1b311bb182754d6bc58cc33e74bd49c68bb6e3aa",
+    "server/go-api/internal/adapters/jobqueue/consumer.go": "b195d004e19ded775807df33f8ad036d58570a7894be2000fd925c7461ec0515",
+    "server/go-api/internal/application/raw_pairing_lifecycle.go": "5539d1d3832492f42ff465147271980c7c7811fee6a5915a0fad4a3b1ed3347f",
+    "server/go-api/internal/observability/worker_metrics.go": "38b0bf291b1ad22900c6caed5aabef244546489358183500b973f902dadc5aad",
+    "server/go-api/db/queries/worker_coordination.sql": "f360a9898a4c7f83c6a57daa2e7d164862932b18a4ad1fd9a037f5e7c7e59752",
+    "server/go-api/internal/ports/worker_execution.go": "a58bcb0a64985fa476f8d59d40fed46a0f1e9893753235d012a0f0c486348787",
+    "server/test/compatibility/run-worker-entry.mjs": "b89a0ae8616c66fe11ede8e0bb73fc3ade8bd62fdfcd005b6845d97d7c77a405",
+    "server/test/compatibility/worker-entry-fixture.cjs": "5902671fefaa6d0a5e4fbe0133830ff5879212e00d74023878df6fe022b8037c",
+    "server/test/compatibility/worker-metrics-original.cjs": "c7b6651cde4e3c8a0e3e0a861e654e05937dbfb930c8d02327c408f2295c0759",
+    "unimich": "981560357f8a716baf1779bbcff4fab6c841197ca238737048886294766e548b"
+  }
+}

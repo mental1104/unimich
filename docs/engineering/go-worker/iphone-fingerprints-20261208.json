@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_iphone_fingerprints_evidence",
+  "scenarios": 26,
+  "directBatchScenarios": 16,
+  "lifecycleScenarios": 10,
+  "typescriptScenarioRuns": 26,
+  "goScenarioRuns": 26,
+  "totalScenarioRuns": 52,
+  "totalRunBatchCalls": null,
+  "runBatchCountNote": "Continuous scenarios execute multiple batches; total business-call count was not instrumented.",
+  "defaultRoleWired": false,
+  "productionAccess": false,
+  "sources": [
+    {
+      "path": "server/go-api/db/queries/iphone_preparation.sql",
+      "sha256": "d5ad19d51d75e5409a631fff0ab7e761f2d925cee907d2a70dbe14f429ccb9e2"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_iphone_fingerprints.sql",
+      "sha256": "8576f439342c591560bbd8f933a6e92c8f0b99686758b510fed42cc190865c45"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/iphone_preparation.go",
+      "sha256": "b4e83b4d1213b21b4d450fddef335377b85bfc28471f275426ce341871182d50"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/worker_iphone_fingerprints.go",
+      "sha256": "a7bae460a1482e444496b954444531d8cabe8f9e47dfb0afab87e96b5c1360ff"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/iphone_preparation.go",
+      "sha256": "b8d7426c00c253244b1edf6b0a05ef75e4d3a795895c8f96775c77c3f03fdff6"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_iphone_fingerprints.sql.go",
+      "sha256": "5f19f63e31500f42e824ded3b74b5b831b66edfe50af8a24d6d3a5143a60623c"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_iphone_fingerprints.go",
+      "sha256": "4d272e42f8af3496df0a3d836991125db7af37268b95b42d9d6078ae9c304fd3"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_iphone_fingerprints.go",
+      "sha256": "51153a1f1bcd7c37bd8a06049a5d522976a30971053240984eb4bacd10636296"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_library.go",
+      "sha256": "4971e7c3a2b749f96ac91a0f5fffa165f9765b3bca839efd5e47c2c9e0b6265c"
+    },
+    {
+      "path": "server/go-api/internal/app/worker_iphone_fingerprints.go",
+      "sha256": "ecfac08728354ebb7144ef3a379988cac35ca275dd689994914ece4b9f3e80db"
+    },
+    {
+      "path": "server/go-api/internal/app/worker_iphone_fingerprints_differential_test.go",
+      "sha256": "076a3471749b8a6082397ca3b8dec67d38fa76f2fe5e757033e164a25839a8be"
+    },
+    {
+      "path": "server/go-api/internal/application/iphone_preparation.go",
+      "sha256": "4d876a085db1c84ed07f9b12c5a0dbf5c1639cc15220cf502c7126fba5022183"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_iphone_fingerprints.go",
+      "sha256": "b864e7efd9f07c7f8d1561a8649b42526f9992a72dfbcece9632cbfe8370ccb4"
+    },
+    {
+      "path": "server/go-api/internal/config/iphone_backup.go",
+      "sha256": "fd8723dd35d48bc4d4905cfd6194aab6ecffb4f56d8d711c54e4cc0ff05fefc0"
+    },
+    {
+      "path": "server/go-api/internal/domain/iphone_preparation.go",
+      "sha256": "50946301da4cc99b3ec90d842b2b21a5e42ac15c1a5f8ee88fa4e7f7f3918632"
+    },
+    {
+      "path": "server/go-api/internal/ports/iphone_preparation.go",
+      "sha256": "d5ff9030f9930d30cc4af0aa5f76fa46bb8b6e2c9d55fd3365a86d50bebd4021"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_iphone_fingerprints.go",
+      "sha256": "aa16a61af0c96105b43d54620b4fbd76114e3df2bf9b44c7aa1d499891a9ab81"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-iphone-fingerprints.mjs",
+      "sha256": "9de0b882db1567593e6fba578e02232a116a99bbf6209bbb12be522df51b7c1b"
+    },
+    {
+      "path": "server/test/compatibility/worker-iphone-fingerprints-fixture.cjs",
+      "sha256": "ab1ea14a8bd1e00ab31c57bdbf30cf3a56079e40be57ff45913c89ddb8e2a127"
+    },
+    {
+      "path": "server/test/compatibility/worker-iphone-fingerprints-source.mjs",
+      "sha256": "1f4d547bfd3c1da383de4aa3f7fe20f9d1bf80244994aa3b4e5a88e3960115e5"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-iphone-fingerprints.log",
+      "sha256": "ddb1893bb8dc34fbbce74fb248a4a07c2d0e32e89288d875f77aec7705ba0a40"
+    },
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-iphone-fingerprints-null.log",
+      "sha256": "009e64953bde5b280b0f04eabcb9f4f5b357174f121391e14a402ec292473a19"
+    }
+  ],
+  "result": {
+    "kind": "worker_iphone_fingerprints_differential",
+    "images": {
+      "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+      "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+      "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+    },
+    "referenceSources": [
+      {
+        "source": "server/src/services/iphone-backup.service.ts",
+        "sha256": "ba80351a2d9cd8d92357f512b0f93a10d493c3d207796dde62e7cf53223d5b45"
+      },
+      {
+        "source": "server/src/repositories/iphone-backup.repository.ts",
+        "sha256": "51ec5ef52ad098b40ecdfc085c3c2605c15704246fb8c514e1548f39861c5dcb"
+      },
+      {
+        "source": "server/src/repositories/crypto.repository.ts",
+        "sha256": "00c8dc272d7a8cde87c1d535fc94d68f147ae10a7296c81ff0c81c11e612f701"
+      },
+      {
+        "source": "server/src/repositories/database.repository.ts",
+        "sha256": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade"
+      },
+      {
+        "source": "server/src/utils/iphone-backup.ts",
+        "sha256": "4d5cb8b6dbff89e307611e20cac99579fdca54c28e1e852f181bbbac2cf1420c"
+      }
+    ],
+    "currentMigrations": 130,
+    "cases": 26,
+    "realPostgreSQL": true,
+    "realFileHash": true,
+    "realBullMQConsumers": true,
+    "fullMigrationSchema": true,
+    "productionAccess": false,
+    "mediaTouched": "synthetic-only",
+    "cleanup": "verified",
+    "defaultRoleWired": false
+  }
+}

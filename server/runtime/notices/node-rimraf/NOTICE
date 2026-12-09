@@ -1,0 +1,10 @@
+worker_directory_removal_unix.go adapts the Unix recursive removal algorithm
+from Node.js lib/internal/fs/rimraf.js. The implementation is written in Go
+and adds context cancellation, bounded concurrent filesystem operations,
+and draining of already started children before returning.
+
+Behavior reference: Node.js 24.22.1 embedded source in the frozen worker image
+sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273.
+License source: https://github.com/nodejs/node/blob/v24.x/LICENSE
+Node.js contributors and rimraf contributors retain their copyrights.
+See LICENSE.node and LICENSE.rimraf in this directory.

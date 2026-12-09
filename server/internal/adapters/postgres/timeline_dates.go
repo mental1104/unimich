@@ -1,0 +1,37 @@
+package postgres
+
+import (
+	"context"
+	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
+	"github.com/mental1104/immich/server/internal/domain"
+	"time"
+)
+
+// TimelineDateTotals 在 ctx 下保留原各自统计范围及数据库 integer 溢出语义。
+func (s *MediaStore) TimelineDateTotals(ctx context.Context) (domain.TimelineDateTotals, error) {
+	r, e := s.q.TimelineDateTotals(ctx)
+	return domain.TimelineDateTotals{Total: int64(r.Total), Frozen: int64(r.Frozen), Completed: int64(r.Completed), Skipped: int64(r.Skipped), Failed: int64(r.Failed), Running: int64(r.Running), Queued: int64(r.Queued)}, e
+}
+
+// TimelineDateImage 在 ctx 下检查原在线图片条件，管理员不附加 owner/PIN 条件。
+func (s *MediaStore) TimelineDateImage(ctx context.Context, id string) (bool, error) {
+	return s.q.TimelineDateImage(ctx, id)
+}
+
+// FailedTimelineDates 返回 ctx 下原最多 100 条无排序失败记录。
+func (s *MediaStore) FailedTimelineDates(ctx context.Context) ([]string, error) {
+	return s.q.FailedTimelineDates(ctx)
+}
+
+// DiscoverTimelineDates 在 ctx 下保留原时间边界和候选顺序，已有 queued/running 行不重复提升代次。
+func (s *MediaStore) DiscoverTimelineDates(ctx context.Context, backfill bool, activated time.Time, budget int32) ([]domain.TimelineDateCandidate, error) {
+	rows, e := s.q.DiscoverTimelineDates(ctx, sqlcgen.DiscoverTimelineDatesParams{Backfill: backfill, ActivatedAt: activated, Budget: budget})
+	if e != nil {
+		return nil, e
+	}
+	out := make([]domain.TimelineDateCandidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domain.TimelineDateCandidate{ID: r.ID, HasTask: r.TaskStatus != ""})
+	}
+	return out, nil
+}

@@ -1,21 +1,37 @@
 #!/bin/sh
-# Unimich 单仓构建入口。参数为 api/web/ios 与 build/check；仅构建和检查，不部署或迁移数据库。
+# Unimich 单仓构建入口。参数为 api/worker/web/ios 与 build/check/image；不部署或迁移数据库。
 # 依赖 Go、pnpm（或 corepack）、macOS Xcode；退出码透传对应工具，产物位于各模块原有目录。
 set -eu
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 case "${1:-}:${2:-}" in
-  api:build)
-    mkdir -p build
-    cd server/go-api
-    # 去除检出目录差异，使相同源码在本地/CI 路径下生成稳定的业务二进制。
-    CGO_ENABLED=0 "${GO:-go}" build -trimpath -o ../../build/unimich-api ./cmd/api
+  api:image)
+    if [ "$#" -ne 4 ]; then
+      echo 'Usage: ./unimich api image unimich-api:TAG /absolute/prepared-context' >&2
+      exit 2
+    fi
+    exec "${NODE:-node}" server/tools/build-api-image.mjs "$3" "$4"
     ;;
-  api:check)
+  worker:image)
+    if [ "$#" -ne 5 ]; then
+      echo 'Usage: ./unimich worker image sha256:SOURCE unimich-worker:TAG /absolute/new-context' >&2
+      exit 2
+    fi
+    # 当前worker镜像保留既有运行实现；本命令不把尚未完成接管的Go程序部署到生产。
+    exec "${NODE:-node}" server/tools/build-worker-image.mjs "$3" "$4" "$5"
+    ;;
+  api:build|worker:build)
+    unimich_role=$1
+    mkdir -p build
+    cd server
+    # 去除检出目录差异，使相同源码在本地/CI 路径下生成稳定的业务二进制。
+    CGO_ENABLED=0 "${GO:-go}" build -trimpath -o "../build/unimich-$unimich_role" "./cmd/$unimich_role"
+    ;;
+  api:check|worker:check)
     # NAS 的 /tmp 可能禁止执行；测试临时程序放在仓库已忽略的构建目录，保留显式 GOTMPDIR 覆盖。
     mkdir -p build/go-tmp
     unimich_go_tmp="$(pwd)/build/go-tmp"
     export GOTMPDIR="${GOTMPDIR:-$unimich_go_tmp}"
-    cd server/go-api
+    cd server
     "${GO:-go}" vet ./...
     "${GO:-go}" test ./...
     ;;
@@ -42,7 +58,7 @@ case "${1:-}:${2:-}" in
     fi
     ;;
   *)
-    echo 'Usage: ./unimich {api|web|ios} {build|check}' >&2
+    echo 'Usage: ./unimich {api|worker|web|ios} {build|check}; ./unimich {api|worker} image ...' >&2
     exit 2
     ;;
 esac

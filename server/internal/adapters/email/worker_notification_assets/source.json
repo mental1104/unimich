@@ -1,0 +1,105 @@
+{
+  "kind": "frozen_worker_notification_layouts",
+  "workerImage": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+  "generator": "server/test/compatibility/worker-notification-layouts.cjs",
+  "runtimeNodeRequired": false,
+  "sourceLicense": "AGPL-3.0: preserved upstream Immich email components",
+  "assets": {
+    "album-invite-custom-with.html": {
+      "bytes": 9502,
+      "sha256": "ae6f5be5a43df3c933087411c51071495bf5f9833e1a6354d52a118fdd51fe1e"
+    },
+    "album-invite-custom-with.txt": {
+      "bytes": 443,
+      "sha256": "5fa2a262fd48f39bf90f9a0123aac8261526662b710226d1c7f71f103d5f3d70"
+    },
+    "album-invite-custom-without.html": {
+      "bytes": 8976,
+      "sha256": "a93dde188581b23037ae9e11f40eb9f800bcdbaf4e2b361d7be0805dfbaff290"
+    },
+    "album-invite-custom-without.txt": {
+      "bytes": 441,
+      "sha256": "119a9cbbac5009284a2cbf370300832472c48cce6a8035e02efd54e2d18e6c6c"
+    },
+    "album-invite-default-with.html": {
+      "bytes": 9487,
+      "sha256": "6fbebebc11ce5c5e156e984bcbd7c5d20cdd069163cf874a9136bf94b9c3ff74"
+    },
+    "album-invite-default-with.txt": {
+      "bytes": 531,
+      "sha256": "3917d6280cbf1d3d59222c51c05eec43964dcd247521397379bf72ae70269db6"
+    },
+    "album-invite-default-without.html": {
+      "bytes": 8961,
+      "sha256": "46e9f94e552aea8f04dda1762e7f49270e3355a2aa871213cb4a8a22dfe6b7b4"
+    },
+    "album-invite-default-without.txt": {
+      "bytes": 529,
+      "sha256": "7fbe5bc4668f2a9eefb7dc6afd506b0669ccd0304ef5c84c141b66a55df86c9a"
+    },
+    "album-update-custom-with.html": {
+      "bytes": 9502,
+      "sha256": "ae6f5be5a43df3c933087411c51071495bf5f9833e1a6354d52a118fdd51fe1e"
+    },
+    "album-update-custom-with.txt": {
+      "bytes": 443,
+      "sha256": "5fa2a262fd48f39bf90f9a0123aac8261526662b710226d1c7f71f103d5f3d70"
+    },
+    "album-update-custom-without.html": {
+      "bytes": 8976,
+      "sha256": "a93dde188581b23037ae9e11f40eb9f800bcdbaf4e2b361d7be0805dfbaff290"
+    },
+    "album-update-custom-without.txt": {
+      "bytes": 441,
+      "sha256": "119a9cbbac5009284a2cbf370300832472c48cce6a8035e02efd54e2d18e6c6c"
+    },
+    "album-update-default-with.html": {
+      "bytes": 9414,
+      "sha256": "b6d1f28878c1a53b7ff1e3b1f4353e08ddd09ea3a7737fe56ef9af9fec73914f"
+    },
+    "album-update-default-with.txt": {
+      "bytes": 521,
+      "sha256": "aeef0eedd4e08fd24900b1fc83ce75d3664d7cb09ffbb1ebba9962af46a8dcff"
+    },
+    "album-update-default-without.html": {
+      "bytes": 8888,
+      "sha256": "95c24b93288e2967c036ff5cb3cb798c17d0d9e2604cc02d5a97b915b5ac7d57"
+    },
+    "album-update-default-without.txt": {
+      "bytes": 519,
+      "sha256": "4e419cd32d0e1ab7f34e16b44c2308f22a0427ef349c889baec0af53bb0bbdb6"
+    },
+    "welcome-custom-with.html": {
+      "bytes": 8905,
+      "sha256": "381792adaeb63c51772e9af54d30bcd07e9607171f0d908a9f3360cb3b159c33"
+    },
+    "welcome-custom-with.txt": {
+      "bytes": 399,
+      "sha256": "7abb293257bc1cfa11cefd03b852f2777e14467c7af225930c3b0049ce2bc12b"
+    },
+    "welcome-custom-without.html": {
+      "bytes": 8905,
+      "sha256": "381792adaeb63c51772e9af54d30bcd07e9607171f0d908a9f3360cb3b159c33"
+    },
+    "welcome-custom-without.txt": {
+      "bytes": 399,
+      "sha256": "7abb293257bc1cfa11cefd03b852f2777e14467c7af225930c3b0049ce2bc12b"
+    },
+    "welcome-default-with.html": {
+      "bytes": 8917,
+      "sha256": "ff4d10e819e801b4038157df94f49ff30d1d47444e0042fbfb75f0207e5463b2"
+    },
+    "welcome-default-with.txt": {
+      "bytes": 513,
+      "sha256": "07b6ba1592b7a030458e353444f5136ce3ea3ea659cd21cad4d77a715ccfd27b"
+    },
+    "welcome-default-without.html": {
+      "bytes": 8856,
+      "sha256": "ab0312ef5f66d4574366f8bf4bc52810934b54110f110ffaf2fc821dd6029090"
+    },
+    "welcome-default-without.txt": {
+      "bytes": 481,
+      "sha256": "ff4eddebd96eac0acb134387b145e9dcb8a3f6d917ccce2d9cd482161ca5f371"
+    }
+  }
+}

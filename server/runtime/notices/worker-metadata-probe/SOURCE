@@ -1,0 +1,8 @@
+worker_metadata_probe.go includes a Go translation of the CFR output frame algorithm.
+Original: FFmpeg fftools/ffmpeg_filter.c
+Commit: 5c44245878e235ae64fe87fb9877644856d33d1d
+Copyright (c) FFmpeg authors and contributors — https://ffmpeg.org/
+SPDX-License-Identifier: LGPL-2.1-or-later
+Intermediate implementation: server/src/repositories/media.repository.ts (Immich fork, AGPL-3.0)
+Modifications: Go port consuming ffprobe packet timing rather than decoded AVFrames.
+The surrounding metadata probe and service code remain subject to this repository's license.

@@ -1,0 +1,4508 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_asset_delete_business_and_transport",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "handler": "AssetDelete",
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "receipts": [
+    {
+      "kind": "original_worker_asset_delete",
+      "cases": 30,
+      "steps": 60
+    },
+    {
+      "kind": "worker_asset_delete_business_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 30,
+      "steps": 60,
+      "boundaryRecorders": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "realTransport": [
+    {
+      "kind": "worker_asset_delete_real_transport",
+      "jobs": [
+        {
+          "name": "AssetDelete",
+          "data": {
+            "id": "10000000-0000-4000-8000-000000000020",
+            "deleteOnDisk": true
+          }
+        },
+        {
+          "name": "FileDelete",
+          "data": {
+            "files": [
+              "/Synthetic/1970/0-thumbnail",
+              "/Synthetic/1970/1-preview",
+              "/Synthetic/1970/2-fullsize",
+              "/Synthetic/1970/3-fullsize",
+              "/Synthetic/1970/4-preview",
+              "/Synthetic/1970/5-thumbnail",
+              "/Synthetic/1970/6-encoded_video",
+              "/Synthetic/1970/7-sidecar",
+              "/Synthetic/1970/original.jpg"
+            ]
+          }
+        }
+      ],
+      "notifications": [
+        {
+          "room": "10000000-0000-4000-8000-000000000090",
+          "event": "on_asset_delete",
+          "data": [
+            "10000000-0000-4000-8000-000000000001"
+          ]
+        }
+      ],
+      "independentDatabaseState": true,
+      "mediaTouched": false
+    },
+    {
+      "kind": "worker_asset_delete_transport_isolated",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4"
+      },
+      "cases": 1,
+      "independentNodeChecks": 1,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "originalReferenceSha256": "a86f6c8a70814778078894c1348b49a761e5485d1943137cb049a89dcf7e527a",
+  "cases": [
+    {
+      "name": "normal",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "missing",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "keep-files",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": false
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "omitted",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001"
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "backup",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "empty-backup",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "library",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "deleted-owner",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": "2000-01-01T00:00:00+00:00",
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": "2000-01-01T00:00:00+00:00",
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "large-size",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "1007",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "1007",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "no-exif",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "empty-files",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "motion",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "AssetDelete",
+              "data": {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "deleteOnDisk": true
+              }
+            },
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "shared-motion",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000021",
+                "status": "deleted",
+                "ownerId": "10000000-0000-4000-8000-000000000091",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/other.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": "10000000-0000-4000-8000-000000000020"
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000021",
+                "status": "deleted",
+                "ownerId": "10000000-0000-4000-8000-000000000091",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/other.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": "10000000-0000-4000-8000-000000000020"
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "omitted-motion",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001"
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "AssetDelete",
+              "data": {
+                "id": "10000000-0000-4000-8000-000000000020"
+              }
+            },
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "offline-motion",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "AssetDelete",
+              "data": {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "deleteOnDisk": false
+              }
+            },
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "pair-primary",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "pair-member",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "promote",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000002"
+              }
+            ]
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000002"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "keep-stack",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000002"
+              }
+            ]
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000002"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "filtered-stack",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "success",
+          "error": "",
+          "jobs": [
+            {
+              "name": "FileDelete",
+              "data": {
+                "files": [
+                  "/Synthetic/1970/0-thumbnail",
+                  "/Synthetic/1970/1-preview",
+                  "/Synthetic/1970/2-fullsize",
+                  "/Synthetic/1970/3-fullsize",
+                  "/Synthetic/1970/4-preview",
+                  "/Synthetic/1970/5-thumbnail",
+                  "/Synthetic/1970/6-encoded_video",
+                  "/Synthetic/1970/7-sidecar",
+                  "/Synthetic/1970/original.jpg"
+                ]
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "archive",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "deleted",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "archive",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "deleted",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-stack-delete",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-stack-delete failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        },
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-stack-delete failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-promote",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-promote failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        },
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-promote failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-asset",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-asset failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-asset failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-quota",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-quota failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-moves",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-moves failure",
+          "jobs": [],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-motion",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-motion failure",
+          "jobs": [],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-files",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-files failure",
+          "jobs": [
+            {
+              "name": "AssetDelete",
+              "data": {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "deleteOnDisk": true
+              }
+            }
+          ],
+          "notifications": [
+            {
+              "event": "on_asset_delete",
+              "room": "10000000-0000-4000-8000-000000000090",
+              "data": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            }
+          ],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000020",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": null,
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/motion.mov",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fail-notification",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "deletion fixture fail-notification failure",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        },
+        {
+          "outcome": "failed",
+          "error": "",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [],
+            "files": [],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741876",
+                "deletedAt": null,
+                "updatedAt": "2026-12-08T12:00:00.000Z"
+              }
+            ],
+            "assets": [],
+            "stacks": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "skip-promote",
+      "data": {
+        "id": "10000000-0000-4000-8000-000000000001",
+        "deleteOnDisk": true
+      },
+      "steps": [
+        {
+          "outcome": "",
+          "error": "no result",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        },
+        {
+          "outcome": "",
+          "error": "no result",
+          "jobs": [],
+          "notifications": [],
+          "state": {
+            "exif": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "size": "123"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "size": "1"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "size": "1"
+              }
+            ],
+            "files": [
+              {
+                "id": "10000000-0000-4000-8000-000000000200",
+                "path": "/Synthetic/1970/0-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000201",
+                "path": "/Synthetic/1970/1-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000202",
+                "path": "/Synthetic/1970/2-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000203",
+                "path": "/Synthetic/1970/3-fullsize",
+                "type": "fullsize",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000204",
+                "path": "/Synthetic/1970/4-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000205",
+                "path": "/Synthetic/1970/5-thumbnail",
+                "type": "thumbnail",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000206",
+                "path": "/Synthetic/1970/6-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000207",
+                "path": "/Synthetic/1970/7-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000208",
+                "path": "/Synthetic/1970/8-preview",
+                "type": "preview",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": false
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000209",
+                "path": "/Synthetic/1970/9-sidecar",
+                "type": "sidecar",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000210",
+                "path": "/Synthetic/1970/10-encoded_video",
+                "type": "encoded_video",
+                "assetId": "10000000-0000-4000-8000-000000000001",
+                "isEdited": true
+              }
+            ],
+            "moves": [
+              {
+                "id": "10000000-0000-4000-8000-000000000300",
+                "newPath": "new",
+                "oldPath": "old",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "original"
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000301",
+                "newPath": "new-video",
+                "oldPath": "old-video",
+                "entityId": "10000000-0000-4000-8000-000000000001",
+                "pathType": "encoded_video"
+              }
+            ],
+            "users": [
+              {
+                "id": "10000000-0000-4000-8000-000000000090",
+                "usage": "9007199254741999",
+                "deletedAt": null,
+                "updatedAt": "2000-01-01T00:00:00.000Z"
+              }
+            ],
+            "assets": [
+              {
+                "id": "10000000-0000-4000-8000-000000000001",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/original.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000002",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000003",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              },
+              {
+                "id": "10000000-0000-4000-8000-000000000004",
+                "status": "active",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "stackId": "10000000-0000-4000-8000-000000000080",
+                "deletedAt": null,
+                "isOffline": false,
+                "libraryId": null,
+                "visibility": "timeline",
+                "originalPath": "/Synthetic/1970/member.jpg",
+                "fileCreatedAt": "1970-01-01T00:00:00+00:00",
+                "backupChecksum": null,
+                "livePhotoVideoId": null
+              }
+            ],
+            "stacks": [
+              {
+                "id": "10000000-0000-4000-8000-000000000080",
+                "ownerId": "10000000-0000-4000-8000-000000000090",
+                "primaryAssetId": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": {
+    "server/go-api/internal/ports/worker_asset_delete.go": "c9bffc64924bf14e983fa01b0b7e730d7e214d78fdbe94eeaeb6aa22d7c83110",
+    "server/go-api/internal/application/worker_asset_delete.go": "42b2cc57181546a26019f84bab7126944c9005074989ecbd13c146b2a7757a57",
+    "server/go-api/internal/application/worker_asset_delete_test.go": "d51531de95a82c33ea330c075bd7e9c9083194fdfb92ac06ead75737fb2541b4",
+    "server/go-api/internal/adapters/postgres/worker_asset_delete.go": "b9a2034a14ac6bd87fd02e83cf224403d7383cf7f5afa478037c9d6c2f43b1f1",
+    "server/go-api/internal/adapters/postgres/worker_asset_delete_differential_test.go": "11a1bbaf1fa00648ff0febd4aeb14979a447430aca1f3d7cb4ed0f32dfd941ef",
+    "server/go-api/internal/adapters/postgres/worker_asset_delete_transport_test.go": "11b3a6417c5401fe9358a9aa7cd742950a9e8e495caf9f0341e032d07ecb7650",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_asset_delete.sql.go": "b348e1643053c5fdc54ae3c8f57a3acba192d418fdcbb4c27b55eafb7355a93e",
+    "server/go-api/internal/adapters/jobqueue/worker_asset_delete.go": "f69e85c296fa70508797f4a3908491868a19f79ff85dec52297bb6d56e302a06",
+    "server/go-api/internal/adapters/events/worker_asset_delete.go": "b0967fd1f9b68bbf39cd1b906fdaefc1772ee7be849d5d20cf06b86ac9f887f6",
+    "server/go-api/db/queries/worker_asset_delete.sql": "275d1e73446d64be0db0410972a8a58aa76e4299950e21d397a4dc896952f44e",
+    "server/go-api/db/schema/move_history.sql": "7b95704cba9a564b1f1e14b2689e136a6f30a95c7682e467df1e2a6b4147e97d",
+    "server/test/compatibility/worker-asset-delete-fixture.cjs": "f9a4dc2038ac5bd951179f2fe74abd0e1da6fc4c23b362ec0e261d69e0dc55d2",
+    "server/test/compatibility/worker-asset-delete-transport.cjs": "28c6b347cd604b1590e992327e15c44287e1dde777b619259a1cbe0b236cf5e0",
+    "server/test/compatibility/run-worker-asset-delete.mjs": "ac44b9d1293d5c624cd724f8d976acb0366be52c4f671e89f828a909a8ad9189",
+    "server/test/compatibility/run-worker-asset-delete-transport.mjs": "21c4c10bae6636a9d0b1bc1dd2926cc069a2d4255004858db08a01a96be21767"
+  }
+}

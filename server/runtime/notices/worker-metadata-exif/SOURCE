@@ -1,0 +1,7 @@
+Frozen CLI options and UTF-8 Filter expression from exiftool-vendored 39.0.1 (MIT).
+Source files and SHA-256 hashes: internal/adapters/metadata/worker_metadata_exif_args.json.
+Generator: server/test/compatibility/worker-metadata-exif-args.cjs.
+Original options: MetadataRepository in this Immich fork (AGPL-3.0).
+CLI reads use the existing ExifTool binary supplied by the runtime tool layer.
+These raw reads do not yet implement ReadTask's date/time/GPS/geo-tz normalization.
+No runtime Node process or TypeScript service proxy is used.

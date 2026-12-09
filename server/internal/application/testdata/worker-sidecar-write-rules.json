@@ -1,0 +1,277 @@
+{
+  "dates": [
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": null,
+      "iso": "2020-01-02T03:04:05.123+00:00"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "UTC",
+      "iso": "2020-01-02T03:04:05.123Z"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "utc",
+      "iso": "2020-01-02T03:04:05.123Z"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "UTC+0",
+      "iso": "2020-01-02T03:04:05.123Z"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "GMT",
+      "iso": "2020-01-02T03:04:05.123Z"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "Europe/London",
+      "iso": "2020-01-02T03:04:05.123+00:00"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "Asia/Shanghai",
+      "iso": "2020-01-02T11:04:05.123+08:00"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "UTC+5:45",
+      "iso": "2020-01-02T08:49:05.123+05:45"
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "bad",
+      "iso": null
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "",
+      "iso": null
+    },
+    {
+      "value": "2020-01-02T03:04:05.123456+00:00",
+      "zone": "System",
+      "iso": "2020-01-02T03:04:05.123+00:00"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "20200102030405_1.jpg",
+      "match": true
+    },
+    {
+      "name": "20200102030405_1.jpg",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "20200102030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": true
+    },
+    {
+      "name": "20200102030405_1.jpg",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": true
+    },
+    {
+      "name": "20200102030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "2020010203040599-0123456789abcdef0123456789abcdef.jpg",
+      "match": true
+    },
+    {
+      "name": "2020010203040599-0123456789abcdef0123456789abcdef.jpg",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "2020010203040599-0123456789abcdef0123456789abcdef.jpg",
+      "make": "Nintendo co., ltd",
+      "match": true
+    },
+    {
+      "name": "2020010203040599-0123456789abcdef0123456789abcdef.jpg",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": true
+    },
+    {
+      "name": "2020010203040599-0123456789abcdef0123456789abcdef.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "Game 2020_1_2 3_4_5.png",
+      "match": true
+    },
+    {
+      "name": "Game 2020_1_2 3_4_5.png",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "Game 2020_1_2 3_4_5.png",
+      "make": "Nintendo co., ltd",
+      "match": true
+    },
+    {
+      "name": "Game 2020_1_2 3_4_5.png",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": true
+    },
+    {
+      "name": "Game 2020_1_2 3_4_5.png",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "Screenshot 2020-01-02 03-04-05.123.png",
+      "match": true
+    },
+    {
+      "name": "Screenshot 2020-01-02 03-04-05.123.png",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "Screenshot 2020-01-02 03-04-05.123.png",
+      "make": "Nintendo co., ltd",
+      "match": true
+    },
+    {
+      "name": "Screenshot 2020-01-02 03-04-05.123.png",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": true
+    },
+    {
+      "name": "Screenshot 2020-01-02 03-04-05.123.png",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "photomode_02012020_030405.jpg",
+      "match": true
+    },
+    {
+      "name": "photomode_02012020_030405.jpg",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "photomode_02012020_030405.jpg",
+      "make": "Nintendo co., ltd",
+      "match": true
+    },
+    {
+      "name": "photomode_02012020_030405.jpg",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": true
+    },
+    {
+      "name": "photomode_02012020_030405.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "Screenshot20200102_030405.png",
+      "match": true
+    },
+    {
+      "name": "Screenshot20200102_030405.png",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "Screenshot20200102_030405.png",
+      "make": "Nintendo co., ltd",
+      "match": true
+    },
+    {
+      "name": "Screenshot20200102_030405.png",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": true
+    },
+    {
+      "name": "Screenshot20200102_030405.png",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "20200230030405_1.jpg",
+      "match": false
+    },
+    {
+      "name": "20200230030405_1.jpg",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "20200230030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "20200230030405_1.jpg",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": false
+    },
+    {
+      "name": "20200230030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "19690102030405_1.jpg",
+      "match": false
+    },
+    {
+      "name": "19690102030405_1.jpg",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "19690102030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "19690102030405_1.jpg",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": false
+    },
+    {
+      "name": "19690102030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "21010102030405_1.jpg",
+      "match": false
+    },
+    {
+      "name": "21010102030405_1.jpg",
+      "make": "Camera Maker",
+      "match": false
+    },
+    {
+      "name": "21010102030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    },
+    {
+      "name": "21010102030405_1.jpg",
+      "make": "﻿Nintendo co., ltd﻿",
+      "match": false
+    },
+    {
+      "name": "21010102030405_1.jpg",
+      "make": "Nintendo co., ltd",
+      "match": false
+    }
+  ]
+}

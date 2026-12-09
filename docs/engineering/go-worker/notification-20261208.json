@@ -1,0 +1,248 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_notification_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "NotifyUserSignup",
+    "NotifyAlbumInvite",
+    "NotifyAlbumUpdate",
+    "SendMail"
+  ],
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "runtimeNodeRequired": false,
+  "externalSMTPValidated": false,
+  "arbitraryComplexCustomHTMLPlaintextValidated": false,
+  "receipts": [
+    {
+      "kind": "original_worker_notifications",
+      "cases": 35,
+      "steps": 70
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-default"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-no-password"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-empty-password"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-missing"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-deleted"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-custom"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-cache"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "signup-custom-structure"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-default"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-no-thumbnail"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-two-thumbnails"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-missing-album"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-deleted-album"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-missing-user"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-deleted-user"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-optout"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-specific-optout"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-local-failure"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-thumbnail-failure"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-custom"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "invite-enqueue-failure"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "update-default"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "update-optout"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "update-optout-still-reads-thumbnail"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "update-custom"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "update-recipient-disappears"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "update-config-refresh"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-disabled"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-basic"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-inline"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-inline-custom-filename"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-data-rejected"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-recipient-rejected"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-attachment-missing"
+    },
+    {
+      "phase": "independent-notification-check",
+      "name": "mail-recipient-rejected-and-attachment-missing"
+    },
+    {
+      "kind": "worker_notification_selection_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 35,
+      "steps": 70,
+      "independentNodeChecks": 35,
+      "realPostgreSQL": true,
+      "realSMTP": true,
+      "realFiles": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/src/services/notification.service.ts": "32b360947bea5a182540028a96cad47470f76687441604b8e572ce8d33ecf316",
+    "server/src/repositories/notification.repository.ts": "f69414aab9cc1d8e7fce1480c1a83ba359dd8fd39f649e718a0e313e543d9ea9",
+    "server/src/repositories/email.repository.ts": "ef70cae2d989fd341be097978d1f2a8725e84139ad964388252afefe38248e49",
+    "server/src/repositories/user.repository.ts": "588fbde95eab77ca993892327ab38069b504ba4a99b4089b622ddfe99fd41ad9",
+    "server/src/repositories/album.repository.ts": "588455b79400043397b8f8d6085f037cf2d0b1a68b2139489e1c4b7aa3f3cf36",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/utils/preferences.ts": "40837f7ee16349009337483ea01ea85d1bff7f6841c0af5b4d2a991c0bac0022",
+    "server/src/utils/replace-template-tags.ts": "fd27980c08b92e2620c3b7cde6714f1da455629ab6cc16c117c5d29f59f0f665",
+    "server/src/utils/misc.ts": "a87ef332e35301a71995003d6f64e37c7a613ed3e37cacfc8aaf9499d2a2f9a4",
+    "server/src/emails/welcome.email.tsx": "3dd3266ac2c386ac1c196df188c2f17809132ca5155cd313d27aa955d14f483f",
+    "server/src/emails/album-invite.email.tsx": "cba2b793fb6435cea16304ddfb2a905943874191385baacab74d81afc159b7d5",
+    "server/src/emails/album-update.email.tsx": "9fbae14ff88cc7eca41c153dc2beeabd134add514cacd586d4ff3845c9eb8a02",
+    "server/go-api/internal/ports/worker_notification.go": "a647aa5621c111e2bcda5df2f6d26df6a810cddf4ef8dd6614354fabbd78f9be",
+    "server/go-api/internal/application/worker_notification.go": "123d1500bb18eb8fae6677c0833d687b8092a237a83ce7afb1b47f556b62e097",
+    "server/go-api/internal/adapters/postgres/worker_notification.go": "e6522dc5414685755a5fbcfccd5e20c91e8f86bee28ba8bf0c60d82f1e34e695",
+    "server/go-api/internal/adapters/postgres/worker_notification_differential_test.go": "a3c755e0e970b64af3c3f2aeb59c97159affea2b934b521a2c3c6fd6e7c9ddf9",
+    "server/go-api/internal/adapters/jobqueue/worker_notification.go": "dd7f300aeb987541a91aedfc78e5cf4946064a2e658fab0068ad1cc3c077aef3",
+    "server/go-api/internal/adapters/events/worker_notification.go": "61b3dc218cc7e28bde111724ffa407e4425d7d8b3a03ae97e8d060e3a420f54b",
+    "server/go-api/internal/adapters/email/worker_notification.go": "31d4a1d994e299c26401d0202bce6c3402dc80988b7a24dd0dd108b075060634",
+    "server/go-api/internal/adapters/email/templates.go": "bc5236da94fe1f6f6881235e464defef02e0bfb5fb01c385859fb10c9931e8b3",
+    "server/go-api/internal/adapters/email/smtp.go": "f3075ca8f38d8eed8fa912481f435c412ebb0190dc32092176eb771e3b07c0bb",
+    "server/go-api/db/queries/worker_notification.sql": "7d2272a1b630f3a1c80b2caaae2f3f136d07068c60387056956ba86d2fe06193",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_notification.sql.go": "1a24ea67b7a033353f4172a973609efad9b4d650e2fb04e1d6f1aa4568390989",
+    "server/test/compatibility/worker-notification-fixture.cjs": "dc805e8e955ffa2044de254a83c8779954e2b5a216d424c3d71e6d07733fd6f1",
+    "server/test/compatibility/worker-notification-layouts.cjs": "cd6a3f60fe14178e8d51fa3931dcee8c2f6dcc37e1083fc47f6c3f76b229549d",
+    "server/test/compatibility/run-worker-notification.mjs": "e9fbd6c404654e038e816a6c215e2d058f415f4c8eda496974d0b344a7207906",
+    "server/go-api/internal/adapters/email/worker_notification_assets/source.json": "98878cb2916350bb83a6c392ebd535c46a2e617e80cddf8bd9277659b85274a7",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-custom-with.html": "ae6f5be5a43df3c933087411c51071495bf5f9833e1a6354d52a118fdd51fe1e",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-custom-with.txt": "5fa2a262fd48f39bf90f9a0123aac8261526662b710226d1c7f71f103d5f3d70",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-custom-without.html": "a93dde188581b23037ae9e11f40eb9f800bcdbaf4e2b361d7be0805dfbaff290",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-custom-without.txt": "119a9cbbac5009284a2cbf370300832472c48cce6a8035e02efd54e2d18e6c6c",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-default-with.html": "6fbebebc11ce5c5e156e984bcbd7c5d20cdd069163cf874a9136bf94b9c3ff74",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-default-with.txt": "3917d6280cbf1d3d59222c51c05eec43964dcd247521397379bf72ae70269db6",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-default-without.html": "46e9f94e552aea8f04dda1762e7f49270e3355a2aa871213cb4a8a22dfe6b7b4",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-invite-default-without.txt": "7fbe5bc4668f2a9eefb7dc6afd506b0669ccd0304ef5c84c141b66a55df86c9a",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-custom-with.html": "ae6f5be5a43df3c933087411c51071495bf5f9833e1a6354d52a118fdd51fe1e",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-custom-with.txt": "5fa2a262fd48f39bf90f9a0123aac8261526662b710226d1c7f71f103d5f3d70",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-custom-without.html": "a93dde188581b23037ae9e11f40eb9f800bcdbaf4e2b361d7be0805dfbaff290",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-custom-without.txt": "119a9cbbac5009284a2cbf370300832472c48cce6a8035e02efd54e2d18e6c6c",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-default-with.html": "b6d1f28878c1a53b7ff1e3b1f4353e08ddd09ea3a7737fe56ef9af9fec73914f",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-default-with.txt": "aeef0eedd4e08fd24900b1fc83ce75d3664d7cb09ffbb1ebba9962af46a8dcff",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-default-without.html": "95c24b93288e2967c036ff5cb3cb798c17d0d9e2604cc02d5a97b915b5ac7d57",
+    "server/go-api/internal/adapters/email/worker_notification_assets/album-update-default-without.txt": "4e419cd32d0e1ab7f34e16b44c2308f22a0427ef349c889baec0af53bb0bbdb6",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-custom-with.html": "381792adaeb63c51772e9af54d30bcd07e9607171f0d908a9f3360cb3b159c33",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-custom-with.txt": "7abb293257bc1cfa11cefd03b852f2777e14467c7af225930c3b0049ce2bc12b",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-custom-without.html": "381792adaeb63c51772e9af54d30bcd07e9607171f0d908a9f3360cb3b159c33",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-custom-without.txt": "7abb293257bc1cfa11cefd03b852f2777e14467c7af225930c3b0049ce2bc12b",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-default-with.html": "ff4d10e819e801b4038157df94f49ff30d1d47444e0042fbfb75f0207e5463b2",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-default-with.txt": "07b6ba1592b7a030458e353444f5136ce3ea3ea659cd21cad4d77a715ccfd27b",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-default-without.html": "ab0312ef5f66d4574366f8bf4bc52810934b54110f110ffaf2fc821dd6029090",
+    "server/go-api/internal/adapters/email/worker_notification_assets/welcome-default-without.txt": "ff4eddebd96eac0acb134387b145e9dcb8a3f6d917ccce2d9cd482161ca5f371"
+  },
+  "executionCounts": {
+    "scenarios": 35,
+    "typescript": 70,
+    "go": 70,
+    "total": 140
+  },
+  "reviewedCompatibilityFixes": [
+    "generic filename MIME inference",
+    "heading ordered-list and link plaintext mapping",
+    "attachment reads after SMTP DATA acceptance",
+    "SMTP rejection takes precedence over missing attachment"
+  ]
+}

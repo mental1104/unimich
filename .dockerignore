@@ -13,6 +13,19 @@
 **/coverage/
 **/build/
 
+# 原TS镜像使用根上下文；Go镜像使用仓库外冻结上下文，避免TS构建重复发送Go源码和工具资源。
+server/cmd/
+server/db/
+server/internal/
+server/runtime/
+server/tools/
+server/go.mod
+server/go.sum
+server/sqlc.yaml
+server/Dockerfile.api
+server/Dockerfile.api.dockerignore
+server/Dockerfile.worker
+
 design/
 docker/
 !docker/scripts

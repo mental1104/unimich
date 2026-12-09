@@ -56,7 +56,7 @@ function sql(statement){return execFileSync('docker',['exec','-i',`${identity.pr
 /** 验证 value 是本轮可安全用于精确 SQL 清理的 UUID，返回单引号包裹的 SQL UUID 常量。 */
 function uuid(value){assert.match(value,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);return `'${value}'`;}
 
-const fixtureFile=resolve(repository,'server/go-api/internal/domain/testdata/backup-image.json'),fixture=JSON.parse(readFileSync(fixtureFile)),assets=[],paths=[],checks=[],ownedSnapshots=[];assert.equal(fixture.workerImage,identity.worker);
+const fixtureFile=resolve(repository,'server/internal/domain/testdata/backup-image.json'),fixture=JSON.parse(readFileSync(fixtureFile)),assets=[],paths=[],checks=[],ownedSnapshots=[];assert.equal(fixture.workerImage,identity.worker);
 /** upload 将本轮无隐私bytes以1970年时间上传，返回真实资产ID，不直接插入媒体资产。 */
 async function upload(label,token,bytes,name){const body=new FormData();body.set('assetData',new Blob([bytes]),name);body.set('fileCreatedAt','1970-01-02T12:00:00Z');body.set('fileModifiedAt','1970-01-02T12:00:00Z');const r=await fetch(base+'/api/assets',{method:'POST',headers:{Authorization:'Bearer '+token},body,signal:AbortSignal.timeout(20000)}),value=await r.json();records.push({label,method:'POST',path:'/api/assets',status:r.status,expectedStatus:201,result:r.status===201?'passed':'failed',response:value});assert.equal(r.status,201);assert(value.id);assets.push(value.id);return value.id;}
 /** ready 等待本轮上传真实worker完成元数据，返回实际路径；失败不伪造任务成功。 */

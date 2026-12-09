@@ -1,0 +1,13 @@
+{
+  "package": "handlebars",
+  "version": "4.7.10",
+  "license": "MIT",
+  "sourceImage": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273",
+  "sourcePath": "/usr/src/app/server/node_modules/.pnpm/handlebars@4.7.10/node_modules/handlebars/dist/handlebars.js",
+  "upstream": {
+    "type": "git",
+    "url": "https://github.com/handlebars-lang/handlebars.js.git"
+  },
+  "sha256": "5e25e8190da08af70e4ef544849e51c37a95125cacc86d4dbfca46cde9979af4",
+  "modifications": false
+}

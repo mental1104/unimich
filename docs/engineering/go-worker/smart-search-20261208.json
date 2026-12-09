@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_smart_search_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "SmartSearchQueueAll",
+    "SmartSearch"
+  ],
+  "cases": 24,
+  "typescriptBusinessCalls": 24,
+  "goBusinessCalls": 24,
+  "totalBusinessCalls": 48,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "actualModelInference": false,
+  "roleModelDimensionLifecycleWired": false,
+  "receipts": [
+    {
+      "kind": "original_worker_smart_search",
+      "cases": 24,
+      "realMultipart": true,
+      "realVector": true
+    },
+    {
+      "kind": "worker_smart_search_differential",
+      "images": {
+        "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 24,
+      "typescriptBusinessCalls": 24,
+      "goBusinessCalls": 24,
+      "totalBusinessCalls": 48,
+      "independentNodeChecks": 24,
+      "realPostgreSQL": true,
+      "realFiles": true,
+      "syntheticFilesOnly": true,
+      "realHTTP": true,
+      "actualModelInference": false,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "productionMediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/src/services/smart-info.service.ts": "709acd0ce72df5f2216933da5e6bf91f672a30e1371da089dc3eb4233ffed769",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/database.repository.ts": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade",
+    "server/src/repositories/search.repository.ts": "5a46214199a8e9e831eca01813add4f60f2483e39abadcf749cde28a2fb00822",
+    "server/src/repositories/machine-learning.repository.ts": "c9145d417e2d34f370770430c201fe82927d2fbfc87560c569b7716eeed0aadf",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/utils/misc.ts": "a87ef332e35301a71995003d6f64e37c7a613ed3e37cacfc8aaf9499d2a2f9a4",
+    "server/src/utils/database.ts": "fb8ac6fae640bcfcbcb4f33fc4bf71ac6479e5fb46669c4dfdc8fc4c50770225",
+    "server/src/constants.ts": "45f320726be2abef7faf68d14e55eb78dce92b05dd16ed808761ed6084422658",
+    "server/go-api/internal/ports/worker_smart_search.go": "a2602147abf61cc1a798fb8e178c010e48a4ceb27960c6de820e7f77717e1e88",
+    "server/go-api/internal/application/worker_smart_search.go": "a39a79b2416dcb8d9425c92d18cb0aa399d4081f2034ef66be22514eb65fb798",
+    "server/go-api/internal/application/worker_smart_search_models.go": "a1de4c0c09d8372aa1773816e6166903d0ab5b8cfd5eb83d76bdc7634e75c8d0",
+    "server/go-api/internal/adapters/machinelearning/worker_smart_search.go": "71bea36f457d3b94b348fd17e8c8e064e82a714f12aec4f4b1a1542ad4b82a89",
+    "server/go-api/internal/adapters/postgres/worker_smart_search.go": "4caa72df5988ef9096d9d038cdf363f3ca68bd32b14b973d1cf6bf62236f7bc0",
+    "server/go-api/internal/adapters/postgres/worker_smart_search_differential_test.go": "cf91e0d59306127a1ae81b34e05c1aa27e19078cce6d339c9692f92c8b344ae0",
+    "server/go-api/internal/adapters/jobqueue/worker_smart_search.go": "d3b65d9944ef0ddf16c65ea8af39d46bc2d9ce6000c7a2ee3c7c0aa69e51f10a",
+    "server/go-api/db/queries/worker_smart_search.sql": "fe98aa020bb7ceac81f7d080e930921d50d104fed890318110c2e59951fb5f40",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_smart_search.sql.go": "629be5c28074ac6484ab58bce813d0f1be258848da09093d8ede2f9083b51522",
+    "server/test/compatibility/worker-smart-search-fixture.cjs": "74c6154d2d095f1c284c0c6614e554ac7b23d1b4a3fa5f4f0f5be51b93c0976b",
+    "server/test/compatibility/run-worker-smart-search.mjs": "9cda834fb5540d114aec853455a4d934612ae1f712755aa33706072ce0907b3e"
+  }
+}

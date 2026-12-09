@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_face_detection_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "AssetDetectFacesQueueAll",
+    "AssetDetectFaces"
+  ],
+  "cases": 25,
+  "typescriptBusinessCalls": 25,
+  "goBusinessCalls": 25,
+  "totalBusinessCalls": 50,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "actualModelInference": false,
+  "fullProductionSchemaVerified": false,
+  "receipts": [
+    {
+      "kind": "original_worker_face_detection",
+      "cases": 25,
+      "typescriptBusinessCalls": 25,
+      "actualModelInference": false
+    },
+    {
+      "kind": "worker_face_detection_differential",
+      "images": {
+        "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 25,
+      "typescriptBusinessCalls": 25,
+      "goBusinessCalls": 25,
+      "totalBusinessCalls": 50,
+      "independentNodeChecks": 25,
+      "realPostgreSQL": true,
+      "realFiles": true,
+      "syntheticFilesOnly": true,
+      "realHTTP": true,
+      "actualModelInference": false,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "productionMediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/src/services/person.service.ts": "fc87b61e126cbff570082d5d0de4c4e05695cbde1e7db13d579b9fe9f3a22c42",
+    "server/src/services/job.service.ts": "4be3a194c87dac236fae1e52bb1408971722751869dd5a518cf820628286e638",
+    "server/src/repositories/person.repository.ts": "f16d0b465517b9ab6a355b7257446899802194d2b9282dd9e502d43aa10dc2f4",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/asset.repository.ts": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661",
+    "server/src/repositories/database.repository.ts": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade",
+    "server/src/repositories/machine-learning.repository.ts": "c9145d417e2d34f370770430c201fe82927d2fbfc87560c569b7716eeed0aadf",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/schema/functions.ts": "733febe87a7e39d8afee4eae4ca2b3f545a5ac72e8b0057bbb7137f2883879c5",
+    "server/src/schema/tables/asset-face.table.ts": "03b8aeb9f087c26d7e4e66601be66fb0e5fb7951174baa117efcf055f8dfc9e8",
+    "server/go-api/internal/ports/worker_face_detection.go": "c25bc4fb81b5a46a891c6d5f9a4e0225da1ac4d73e48b11b7d7dcaedc894cbab",
+    "server/go-api/internal/application/worker_face_detection.go": "37d3e90189d24222958e30d8c43d096e93fd52bb5e20d481cff990055b3ce65a",
+    "server/go-api/internal/adapters/machinelearning/worker_face_detection.go": "c631539084ae5b78d9b7c31da397bb23e6d8ee9391770bba79af5ad8bfdfa8a9",
+    "server/go-api/internal/adapters/machinelearning/worker_smart_search.go": "71bea36f457d3b94b348fd17e8c8e064e82a714f12aec4f4b1a1542ad4b82a89",
+    "server/go-api/internal/adapters/postgres/worker_face_detection.go": "13e4350965a818f81ca86c44941e57fb2bf7562113bf7449915c3d901f549a80",
+    "server/go-api/internal/adapters/postgres/worker_face_detection_differential_test.go": "ee5271b8ed6b3043d1c6e6342aacd2d0192e6caf8a439a03fd11f5863cab7315",
+    "server/go-api/internal/adapters/jobqueue/worker_face_detection.go": "80726d2d5fae152298d0af2c7c328868614b2f5d4f95c59cb1a1bee460da1ce8",
+    "server/go-api/db/queries/worker_face_detection.sql": "f16e2f5931a0bfa9b4cafae86437f015ac9529fe63b1d6b6158a3ecda3c860c9",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_face_detection.sql.go": "3bf257bc3760e6567e5ed057aa2f5c9c9587d7d519248508fba9577d09587516",
+    "server/test/compatibility/worker-face-detection-fixture.cjs": "e656cc982a06a842498253b6908f0c79ecd7a14aff07e1b1e4dce78336928337",
+    "server/test/compatibility/run-worker-face-detection.mjs": "b32e166e92227777ca5df9eda44c712c9633b439f9a0a842da36966a66e381d7"
+  }
+}

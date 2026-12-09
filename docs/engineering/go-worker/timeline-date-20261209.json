@@ -1,0 +1,394 @@
+{
+  "date": "2026-12-09",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "officialBaseline": "v3.4.2",
+  "customQueue": "fork-timeline-date-freeze",
+  "business": {
+    "cases": [
+      {
+        "name": "jpeg",
+        "steps": 2
+      },
+      {
+        "name": "fingerprint",
+        "steps": 2
+      },
+      {
+        "name": "fingerprint-after-rename-recovery",
+        "steps": 2
+      },
+      {
+        "name": "backup-identity-readonly",
+        "steps": 2
+      },
+      {
+        "name": "old-identifiers",
+        "steps": 2
+      },
+      {
+        "name": "ledger-start-failure",
+        "steps": 2
+      },
+      {
+        "name": "ledger-finish-failure",
+        "steps": 2
+      },
+      {
+        "name": "ledger-error-record-failure",
+        "steps": 2
+      },
+      {
+        "name": "prepared-before-publish",
+        "steps": 2
+      },
+      {
+        "name": "prepared-after-rename",
+        "steps": 2
+      },
+      {
+        "name": "prepared-backup-mismatch",
+        "steps": 2
+      },
+      {
+        "name": "invalid-plan",
+        "steps": 2
+      },
+      {
+        "name": "post-rename-sql-recovery",
+        "steps": 2
+      },
+      {
+        "name": "png",
+        "steps": 2
+      },
+      {
+        "name": "icc-preserved",
+        "steps": 2
+      },
+      {
+        "name": "dst-gap",
+        "steps": 2
+      },
+      {
+        "name": "dst-fold",
+        "steps": 2
+      },
+      {
+        "name": "filename-fold",
+        "steps": 2
+      },
+      {
+        "name": "invalid-zone",
+        "steps": 2
+      },
+      {
+        "name": "new-asset",
+        "steps": 2
+      },
+      {
+        "name": "historical-zone",
+        "steps": 2
+      },
+      {
+        "name": "manual",
+        "steps": 2
+      },
+      {
+        "name": "manual-zone",
+        "steps": 2
+      },
+      {
+        "name": "locked",
+        "steps": 2
+      },
+      {
+        "name": "filename",
+        "steps": 2
+      },
+      {
+        "name": "filename-camera",
+        "steps": 2
+      },
+      {
+        "name": "capture-date",
+        "steps": 2
+      },
+      {
+        "name": "sidecar-date",
+        "steps": 2
+      },
+      {
+        "name": "sidecar-missing",
+        "steps": 2
+      },
+      {
+        "name": "sidecar-invalid",
+        "steps": 2
+      },
+      {
+        "name": "internal",
+        "steps": 2
+      },
+      {
+        "name": "reference",
+        "steps": 2
+      },
+      {
+        "name": "upload-origin",
+        "steps": 2
+      },
+      {
+        "name": "same-path-reference",
+        "steps": 2
+      },
+      {
+        "name": "video",
+        "steps": 2
+      },
+      {
+        "name": "deleted",
+        "steps": 2
+      },
+      {
+        "name": "offline",
+        "steps": 2
+      },
+      {
+        "name": "missing-exif",
+        "steps": 2
+      },
+      {
+        "name": "missing-file",
+        "steps": 2
+      },
+      {
+        "name": "invalid-image",
+        "steps": 2
+      },
+      {
+        "name": "unsupported",
+        "steps": 2
+      },
+      {
+        "name": "symlink",
+        "steps": 2
+      },
+      {
+        "name": "hardlink",
+        "steps": 2
+      },
+      {
+        "name": "embedded-adopt",
+        "steps": 2
+      },
+      {
+        "name": "embedded-completed",
+        "steps": 2
+      },
+      {
+        "name": "embedded-changed",
+        "steps": 2
+      },
+      {
+        "name": "invalid-record",
+        "steps": 2
+      },
+      {
+        "name": "date-sql-failure",
+        "steps": 2
+      },
+      {
+        "name": "record-sql-failure",
+        "steps": 2
+      }
+    ],
+    "scenarioCount": 49,
+    "sourceCalls": 98,
+    "goCalls": 98,
+    "fullSchema": true,
+    "realFiles": true,
+    "realExifTool": true,
+    "realPG": true,
+    "queueLifecycle": false
+  },
+  "lifecycle": {
+    "scenarios": [
+      {
+        "name": "consume-and-dedupe",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "paused-start",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "transient-retry",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "bounded-three-attempts",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "permanent-no-retry",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "graceful-waits-for-publish-lock",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "pause-keeps-active-write",
+        "status": "matched",
+        "sourceAndGo": true
+      },
+      {
+        "name": "two-replicas-global-four-and-stop-restart",
+        "status": "matched",
+        "replicas": 2,
+        "jobs": 8,
+        "activeCeiling": 4,
+        "completedBeforeRestart": 4
+      },
+      {
+        "name": "process-crash-stalled-recovery",
+        "status": "matched",
+        "realSIGKILL": true,
+        "unmodifiedLeaseAndStallIntervals": true
+      },
+      {
+        "name": "two-stalls-terminal-repair",
+        "status": "matched",
+        "realSIGKILL": true,
+        "unmodifiedLeaseAndStallIntervals": true
+      }
+    ],
+    "realConsumers": true,
+    "realRetryDelayMS": 5000,
+    "globalConcurrency": 4,
+    "normalShutdownWaits": true,
+    "crashRecovery": true
+  },
+  "directProcessorCalls": 196,
+  "customQueueLifecycleAccepted": true,
+  "sharedRoleAccepted": false,
+  "productionTouched": false,
+  "log": {
+    "path": "/volume2/workflow/code/scratch/unimich-worker-timeline-date-differential.log",
+    "sha256": "6d5205599cd2f15e948777bc21f7b3884ac8bdfc08e25b12166068849325c51f"
+  },
+  "runnerSummary": {
+    "kind": "worker_timeline_date_isolated",
+    "fullMigrationSchema": true,
+    "currentMigrations": 130,
+    "images": {
+      "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+      "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+      "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+    },
+    "customQueues": 1,
+    "businessStubs": false,
+    "realPostgreSQL": true,
+    "realFiles": true,
+    "realBullMQ": true,
+    "realSocketIORedis": false,
+    "cleanup": "verified",
+    "mediaTouched": "synthetic-only",
+    "productionMediaTouched": false,
+    "fullQueueAcceptance": false
+  },
+  "sources": [
+    {
+      "path": "server/src/services/timeline-date.service.ts",
+      "sha256": "1514fe08b41ff8740447b0553800e4e44062e6472b07eb70a35cd152b17071ad"
+    },
+    {
+      "path": "server/src/utils/timeline-date.ts",
+      "sha256": "ef6d8adccd9cc46d16268b0635b87f073fca70b73e41ffcf29d49b3dc78e20fa"
+    },
+    {
+      "path": "server/src/utils/timeline-date-file.ts",
+      "sha256": "3c9d2373716e07c89b1bdbc0e2b1175bb40f7cf3ecc8581006be3f6b198267d3"
+    },
+    {
+      "path": "server/src/utils/game-screenshot-date.ts",
+      "sha256": "1368b4a82d336cd185873d744cd37050abddd05d5a57677590aa118f8c610988"
+    },
+    {
+      "path": "server/src/utils/iphone-backup-image.ts",
+      "sha256": "7428ca0a918dcf664a49adb4541a891968f44e2990d9e8515476c810bbc3e4c9"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_timeline_date.go",
+      "sha256": "0dc6c4ec18b28a55120239fdfa6a5bf3990bcd251318d91a2a50d1aa87f54964"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_timeline_date.go",
+      "sha256": "b66cccea67dba18ba8a9ad0972c1462c09c65730c6a5ce6f775b857de5df3c2d"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_timeline_date_values.go",
+      "sha256": "10e0c9dd9cf8cac812465d199747f7a529c6d20e9fb8de34f1a2ab21d37c73ec"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_timeline_date_discovery.go",
+      "sha256": "434be3787bde1f033d76c86a928a115d0a8bb09f1878d5166b6743690c70db80"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_timeline_date.go",
+      "sha256": "f63e452dc271c41c77f5edf6b5c4a0db5b53fbbd91cc91677c3b9bc0d42584b5"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_timeline_date_exif_args.json",
+      "sha256": "aef16e94823e50e702d27afb085b8886aff294238c9555dafd0d61d3fa21b92c"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_timeline_date.go",
+      "sha256": "c42998506e0382ab23fc0da8d470f227e4117399be53ba497e4b331fe180df57"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_timeline_date_ledger.go",
+      "sha256": "bf6d17ad54c090032a9110ae89935df1ae385902365a458d1cc3be87cd3a75c2"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_timeline_date_differential_test.go",
+      "sha256": "2fc93c981f6e29f1fbd2d5b007dc509e768cf75b6d71db257659888748a5fe3a"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/worker_timeline_date.go",
+      "sha256": "52547897ba337cf83bbcf0c02377270e855e4f1bb14c072ab12c15619ffa553d"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-timeline-date.mjs",
+      "sha256": "f9ca20b12d6505d9bebd3096d516d7baffc3076720f23a094bcf1a1a06db0a17"
+    },
+    {
+      "path": "server/test/compatibility/worker-timeline-date-fixture.cjs",
+      "sha256": "5a26b86c646a14719ec876ff70b16d80d8a88bb89ee01f74c4b6314d64b9e07d"
+    },
+    {
+      "path": "server/test/compatibility/worker-timeline-date-queue-fixture.cjs",
+      "sha256": "280320d03e25d38e93eaeb3cffda446ef0d1219e76dcacc7c0edf605e1921784"
+    },
+    {
+      "path": "server/go-api/runtime/notices/worker-timeline-date-exif/SOURCE",
+      "sha256": "5e19b7ca00a12c53b0baed19a8d94b9f97ae6ca3483257c7b8e22257e26c7896"
+    }
+  ],
+  "limitations": [
+    "shared RunWorker integration and complete role acceptance pending",
+    "clients and production upgrades untouched",
+    "long term resource measurements pending"
+  ],
+  "sourceQuirksPreserved": [
+    "DST fold may reject the next embedded read",
+    "existing scalar Identifier may cause TIMELINE_CONTENT_CHANGED"
+  ],
+  "fileComparison": "decoded marker JSON and validated local checksums; random stage/inode/checksum identity normalized"
+}

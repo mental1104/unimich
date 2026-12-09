@@ -1,0 +1,693 @@
+{
+  "date": "2026-12-08",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "officialBaseline": "v3.4.2",
+  "kind": "worker_storage_template_business",
+  "cases": [
+    {
+      "name": "normal",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "config-same",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "config-update",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "disabled",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "missing-exif",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "hidden",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "deleted",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "external",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "android-prefix",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "zero-size",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "null-size",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "sidecar",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "live",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "missing-live",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "label",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "empty-label",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "deleted-user",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "duplicate",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "already-duplicate",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "empty-filename",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "sanitize",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "unicode",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "reserved",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "truncated",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "dotfile",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "no-extension",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "strict-unknown",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "bad-syntax",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "uninitialized",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "traversal",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "root-only",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "leading-slash",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "html-escape",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "triple",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "each-order",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "helpers",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "album-dates",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "album-empty",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "album-missing-strict",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "album-live",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "old-missing",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "old-directory",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "bad-parent",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "resume-old",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "resume-new",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "resume-both",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "resume-neither",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "resume-same",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "journal-create-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "journal-update-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "path-save-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "sidecar-save-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "journal-delete-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "cross-device",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "cross-device-hash-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "cross-device-size-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "cross-device-corrupt",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "cross-device-no-verify",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "cross-device-unlink-fail",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "bulk",
+      "job": "StorageTemplateMigration",
+      "steps": 2
+    },
+    {
+      "name": "bulk-missing-live",
+      "job": "StorageTemplateMigration",
+      "steps": 2
+    },
+    {
+      "name": "bulk-disabled",
+      "job": "StorageTemplateMigration",
+      "steps": 2
+    },
+    {
+      "name": "bulk-clean-fail",
+      "job": "StorageTemplateMigration",
+      "steps": 2
+    },
+    {
+      "name": "cleanup-event",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "date-UTC-2021-01-03T00:01:02.987Z",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "date-UTC-2020-12-31T23:59:59.123Z",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "date-Asia/Shanghai-2021-01-03T00:01:02.987Z",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "date-Asia/Shanghai-2020-12-31T23:59:59.123Z",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "date-America/New_York-2021-01-03T00:01:02.987Z",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "date-America/New_York-2020-12-31T23:59:59.123Z",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-jpeg",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-jpe",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-tif",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-3gpp",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-mpeg",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-mpe",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-m2ts",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-m2t",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "extension-PNG",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-0",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-1",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-2",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-3",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-4",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-5",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-6",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-7",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-8",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-9",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-10",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-11",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-12",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-13",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-14",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-15",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-16",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-17",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-18",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-19",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    },
+    {
+      "name": "preset-20",
+      "job": "StorageTemplateMigrationSingle",
+      "steps": 2
+    }
+  ],
+  "scenarioCount": 100,
+  "sourceCalls": 200,
+  "goCalls": 200,
+  "fullSchema": true,
+  "defaultQueueDisabled": true,
+  "realPG": true,
+  "realFiles": true,
+  "realEXDEV": true,
+  "runtimeAcceptance": false,
+  "sourceHandlerCalls": 198,
+  "goHandlerCalls": 198,
+  "sourceCleanupEventCalls": 2,
+  "goCleanupEventCalls": 2,
+  "totalCalls": 416,
+  "queueConsumersAccepted": false,
+  "roleRuntimeAccepted": false,
+  "defaultQueueSettingUnchanged": true,
+  "lockChecks": [
+    "external-wait-cancel",
+    "local-serialization-three-connections",
+    "terminated-lock-connection"
+  ],
+  "runnerSummary": {
+    "kind": "worker_storage_template_isolated",
+    "fullMigrationSchema": true,
+    "currentMigrations": 130,
+    "images": {
+      "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+      "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+      "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+    },
+    "handlerCount": 2,
+    "businessStubs": false,
+    "realPostgreSQL": true,
+    "realFiles": true,
+    "realBullMQ": false,
+    "realSocketIORedis": false,
+    "cleanup": "verified",
+    "mediaTouched": "synthetic-only",
+    "productionMediaTouched": false,
+    "fullQueueAcceptance": false
+  },
+  "log": {
+    "path": "/volume2/workflow/code/scratch/unimich-worker-storage-template-differential.log",
+    "sha256": "66f31e09dd5e3633de04578541bba647400b8207df20c17eec412469123d9d47"
+  },
+  "sources": [
+    {
+      "path": "server/src/services/storage-template.service.ts",
+      "sha256": "d6228717414405aa0d900001ee92d5e3513743054ec7b7d821d332d4321264b3"
+    },
+    {
+      "path": "server/src/cores/storage.core.ts",
+      "sha256": "956822c76bb863490f8573abca63c28801a83f83138dfd456af0b65f7e08c0a1"
+    },
+    {
+      "path": "server/src/repositories/move.repository.ts",
+      "sha256": "dcd3167b5f278f429454423193f18a8800c5aee5e3872a80160839250e165c0f"
+    },
+    {
+      "path": "server/src/repositories/asset-job.repository.ts",
+      "sha256": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f"
+    },
+    {
+      "path": "server/src/repositories/album.repository.ts",
+      "sha256": "588455b79400043397b8f8d6085f037cf2d0b1a68b2139489e1c4b7aa3f3cf36"
+    },
+    {
+      "path": "server/src/repositories/user.repository.ts",
+      "sha256": "588fbde95eab77ca993892327ab38069b504ba4a99b4089b622ddfe99fd41ad9"
+    },
+    {
+      "path": "server/src/repositories/database.repository.ts",
+      "sha256": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade"
+    },
+    {
+      "path": "server/src/repositories/crypto.repository.ts",
+      "sha256": "00c8dc272d7a8cde87c1d535fc94d68f147ae10a7296c81ff0c81c11e612f701"
+    },
+    {
+      "path": "server/src/repositories/storage.repository.ts",
+      "sha256": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_storage_template.go",
+      "sha256": "40a51c1e3f10ea05fafee704823e26aea382ec9aa84ba9309d13efe31c9c5de6"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_storage_template.go",
+      "sha256": "856b10765726c266d4c49b7ea6b33f9b566cacad7debe1575a9a5fa7d5cccc37"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_storage_template.go",
+      "sha256": "0f4ec7e2e5258285220dbec923e2b55ada3572c547b1163008fa7d97fd7f745a"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_storage_template_differential_test.go",
+      "sha256": "fd1ca76b161385999c17e314e244fc27554e65a6de6a13a1b45d25b022d2a9ca"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_storage_template_lock_test.go",
+      "sha256": "81564bd4ade45619a0706108bdea1c04ecafaf4f7000aad6dd290780f3c113a4"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_storage_template.sql.go",
+      "sha256": "50943dcd833a4c3eeb2e243639278380641ceb924eb35a605fb410ef16c5f0b8"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_storage_template_renderer.go",
+      "sha256": "9668a6c1bb1ef1a71be61fe7a23d13e7a06b7c38b70696599f71cb17f59d3b81"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_storage_template_handlebars.js",
+      "sha256": "5e25e8190da08af70e4ef544849e51c37a95125cacc86d4dbfca46cde9979af4"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_storage_template.sql",
+      "sha256": "ce4260ec2ef49e4ca1f825ebc243de56c76ba8aa8a96d3fa510319a33b282e02"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-storage-template.mjs",
+      "sha256": "83778cb9ed4dee90377e2812107abbbc68891c471f32618ed314ed55494cf76b"
+    },
+    {
+      "path": "server/test/compatibility/worker-storage-template-fixture.cjs",
+      "sha256": "b5ff38a152043d032bb0a3dc736b59400d42bbfe02bcd2f65f622fe8c8060d09"
+    },
+    {
+      "path": "server/go-api/runtime/notices/worker-storage-template/Handlebars-LICENSE",
+      "sha256": "e1955f622a2386195a4b67a1f30b9e88fde5cfb3fa95da46afdc4093bb9d0c5c"
+    },
+    {
+      "path": "server/go-api/runtime/notices/worker-storage-template/source.json",
+      "sha256": "f597719ad47182bca4034479ce83af7bd090ffb6d5ff8962af096d131458239a"
+    }
+  ],
+  "limitations": [
+    "role and queue lifecycle composition not accepted",
+    "config broadcast and full AssetDelete listener chain not accepted",
+    "production and clients untouched"
+  ],
+  "configValidations": [
+    {
+      "template": "{{filename}}",
+      "error": ""
+    },
+    {
+      "template": "{{#if album}}{{album}}{{else}}Other{{/if}}",
+      "error": ""
+    },
+    {
+      "template": "{{unknown}}",
+      "error": "Invalid storage template"
+    },
+    {
+      "template": "{{#if filename}}",
+      "error": "Invalid storage template"
+    },
+    {
+      "template": "{{album-startDate-y}}",
+      "error": ""
+    },
+    {
+      "template": "{{make}}/{{model}}/{{lensModel}}",
+      "error": ""
+    },
+    {
+      "template": "{{lookup this \"filename\"}}",
+      "error": ""
+    },
+    {
+      "template": "{{#each .}}{{@key}}_{{/each}}",
+      "error": ""
+    }
+  ],
+  "primaryScenarioCalls": 400,
+  "configValidationScenarioCount": 8,
+  "sourceConfigValidationCalls": 8,
+  "goConfigValidationCalls": 8,
+  "callCountingScope": "primary job/cleanup scenario calls plus standalone config validation; excludes helper init/update calls and original metadata dispatch guards",
+  "metadataDispatchGuards": {
+    "originalDefault": "AssetGenerateThumbnails",
+    "originalExplicitEnabled": "StorageTemplateMigrationSingle",
+    "realQueueConsumer": false
+  }
+}

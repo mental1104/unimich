@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_duplicate_real_pipeline",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlerCount": 23,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "fullQueueAcceptance": false,
+  "receipts": [
+    {
+      "actualSQLFailureRetried": true,
+      "borrowedResourcesAlive": true,
+      "businessStubs": false,
+      "failedOutcomeAttempts": 1,
+      "initialTasks": 3,
+      "kind": "worker_duplicate_real_composition",
+      "metrics": true,
+      "tasks": {
+        "AssetDetectDuplicates": 5,
+        "AssetDetectDuplicatesQueueAll": 1
+      },
+      "totalExecutions": 6
+    },
+    {
+      "kind": "worker_duplicate_composition_independent_check",
+      "initialTasks": 3,
+      "totalExecutions": 6,
+      "generatedJobs": 2,
+      "realOneShotSQLFailure": true,
+      "permanentFailureAttempts": 1,
+      "retryAttempts": 2,
+      "stageAttempts": [
+        3,
+        1,
+        1
+      ],
+      "noDownstreamQueues": true,
+      "vectorSQL": true,
+      "businessStubs": false
+    },
+    {
+      "kind": "worker_duplicate_composition_isolated",
+      "images": {
+        "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "initialTasks": 3,
+      "totalExecutions": 6,
+      "businessStubs": false,
+      "realPostgreSQL": true,
+      "realVectors": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/go-api/internal/application/worker_duplicate_tasks.go": "cd7c96b3eb86cd4d09ef94a6a1a9160f2db8091a30a7eb0374b513feaf2a23e5",
+    "server/go-api/internal/application/worker_duplicate_tasks_test.go": "8ae289f922bc6f9870e5a18126766e7aa10aeedb0f0ea4e8b831d99ea7c52537",
+    "server/go-api/internal/app/worker_duplicates.go": "50a1d06732486c56f9923c9963347237e8115e9b443395c5fe6acfea28e8df12",
+    "server/go-api/internal/app/worker_duplicates_integration_test.go": "d1277183a2a59801c1a270e635d159609dda72c7aca8fd7e57687170ddfa8559",
+    "server/test/compatibility/worker-duplicate-composition.cjs": "35e09974368dffa2dc08774b82efca4839cb867f952b9d1aea01e707237c4f32",
+    "server/test/compatibility/run-worker-duplicate-composition.mjs": "bbbac91cc1146266babab3fec145de12561f19ee2e68b76513310861838342c7"
+  }
+}

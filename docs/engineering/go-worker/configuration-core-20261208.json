@@ -1,0 +1,159 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_configuration_core_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlerCount": 18,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "configurationSubscriptionWired": false,
+  "receipts": [
+    {
+      "kind": "original_worker_configuration_core",
+      "cases": 21,
+      "queues": 21
+    },
+    {
+      "kind": "worker_configuration_core_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 21,
+      "timerPolicies": 8,
+      "boundaryRecorders": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "protocolRevalidation": [
+    {
+      "phase": "seed",
+      "version": "6.4.0",
+      "uniqueJobs": 6,
+      "duplicateId": "protocol-once",
+      "paused": true
+    },
+    {
+      "phase": "check",
+      "version": "6.4.0",
+      "counts": {
+        "completed": 5,
+        "failed": 1,
+        "active": 0,
+        "waiting": 0,
+        "delayed": 0
+      },
+      "evidence": [
+        {
+          "id": "protocol-high",
+          "state": "completed",
+          "attemptsMade": 1,
+          "returnvalue": null
+        },
+        {
+          "id": "protocol-low",
+          "state": "completed",
+          "attemptsMade": 1,
+          "returnvalue": null
+        },
+        {
+          "id": "protocol-once",
+          "state": "completed",
+          "attemptsMade": 1,
+          "returnvalue": null
+        },
+        {
+          "id": "protocol-retry",
+          "state": "completed",
+          "attemptsMade": 2,
+          "returnvalue": null
+        },
+        {
+          "id": "protocol-failed",
+          "state": "failed",
+          "attemptsMade": 2,
+          "returnvalue": null
+        },
+        {
+          "id": "protocol-delayed",
+          "state": "completed",
+          "attemptsMade": 1,
+          "returnvalue": null
+        }
+      ],
+      "shutdown": [
+        {
+          "name": "workerGraceful",
+          "state": "completed",
+          "attemptsMade": 1
+        },
+        {
+          "name": "workerForced",
+          "state": "active",
+          "attemptsMade": 0,
+          "recovery": {
+            "state": "completed",
+            "runs": 1,
+            "stalled": 1,
+            "attemptsMade": 1
+          }
+        },
+        {
+          "name": "workerPermanent",
+          "state": "failed",
+          "attemptsMade": 1
+        }
+      ],
+      "concurrency": {
+        "goCompleted": 6,
+        "nodeCompleted": 6,
+        "limits": [
+          1,
+          3,
+          1
+        ],
+        "inFlightDrained": true,
+        "goAttemptsMade": 1,
+        "admissionTimingIdentical": false,
+        "nodeExpansion": "after-existing-task-completes",
+        "goExpansion": "immediate-wake"
+      }
+    },
+    {
+      "kind": "worker_consumer_protocol_only",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "isolated": true,
+      "cleanup": "verified",
+      "fullTaskLifecycleAcceptance": false
+    }
+  ],
+  "checks": {
+    "workerCheck": "pass",
+    "workerBuild": "pass",
+    "newScriptSyntax": "pass"
+  },
+  "differences": [
+    "Go dynamic expansion wakes immediately; Node refills after an existing task completes",
+    "Go shared ML Configure cancels/drains old checks; Node retains in-flight checks"
+  ],
+  "sources": {
+    "server/go-api/internal/domain/worker_configuration.go": "7a4ce7aa7b2a2d4b016c016a3ddb60a4a4c9193a474a47d19331a83a0800decb",
+    "server/go-api/internal/ports/worker_configuration.go": "acac1fba2ea0c9a21d92b8a695b3cd1f75f3bc350d7c23bfe770e808d1605581",
+    "server/go-api/internal/application/worker_configuration_lifecycle.go": "1fac88ad5ec83d75241197aa26197fabdcf7b77c3aa681c8ba70a43ad7027379",
+    "server/go-api/internal/adapters/postgres/worker_configuration_differential_test.go": "26dc0ffb4d11a83caead2d4948927a47b03207cb4ded871486b9f90439e4c032",
+    "server/go-api/internal/adapters/jobqueue/worker_settings.go": "5f740650ba6adf846f7d9a4969ede5e87fa715064ce68ae37dcee360d3357009",
+    "server/go-api/internal/adapters/jobqueue/worker_settings_integration_test.go": "ee1d9f59b20373b73448d5fb3ba28b810475b00928448a8431720f51485aa10b",
+    "server/go-api/internal/adapters/machinelearning/text.go": "e0a69d34b0d12c746e195ca6b61e1f2177bcd66656c49fe6d831b99f4a1416bd",
+    "server/go-api/internal/adapters/machinelearning/worker_health_test.go": "3f4e5750ecf78a197bc5816fa2eef63cbfe9534b2803a22cc9ebd0262abc7deb",
+    "server/go-api/internal/observability/worker_configuration.go": "c686e5efaa739a9a9e3a70d94f73c8925de615c86ef20e9ff2cad9760310be7c",
+    "server/test/compatibility/run-worker-configuration.mjs": "b32cb446634f0af6dd058a2c4cee0c2b9dcbd84ea68eac642f4017a65c082982",
+    "server/test/compatibility/worker-configuration-fixture.cjs": "ee4a6bfe9d442e52586e098e439f3017cf1ad47999a1cab3b3ca710156bab3e1",
+    "server/test/compatibility/run-worker-protocol.mjs": "8c990f3dba8b82440f3ebfb959fa5d8b635b00e64c4cc18dd24dab95ded6ecc1",
+    "server/test/compatibility/worker-protocol-fixture.cjs": "cecca3902003cfeba9259f3baa13fdd621280829a0cd2948be46925cf3ba4646"
+  }
+}

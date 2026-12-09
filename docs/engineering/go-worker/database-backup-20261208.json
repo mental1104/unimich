@@ -1,0 +1,159 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_database_backup_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "DatabaseBackup"
+  ],
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "productionRestoreAPIMigrated": false,
+  "executionCounts": {
+    "businessScenarios": 15,
+    "typescript": 30,
+    "go": 30,
+    "total": 60,
+    "postgresLaunchRules": 28,
+    "compressionRules": 12,
+    "cronRules": 18,
+    "typescriptLiveCronTicks": 4,
+    "goLiveCronTicks": 4
+  },
+  "darwinBuildPassed": false,
+  "receipts": [
+    {
+      "kind": "original_worker_database_backup",
+      "cases": 15,
+      "steps": 30,
+      "launches": 28,
+      "compressionCases": 12,
+      "cronCases": 18
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-default"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-gzip-fallback"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-disabled-still-runs"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-keep-zero"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-keep-large"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-negative-slice"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-fractional-slice"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-missing-directory"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-client-database-missing"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-compressor-missing"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-rename-directory"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-cleanup-partial-error"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-existing-temp-mode"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-refresh-config"
+    },
+    {
+      "phase": "independent-database-backup-check",
+      "name": "backup-cancel-waiting-pg-dump"
+    },
+    {
+      "kind": "original_worker_database_backup_lifecycle",
+      "realCronTicks": 4,
+      "paused": true,
+      "takeover": true
+    },
+    {
+      "kind": "worker_database_backup_real_lifecycle",
+      "leaderElection": true,
+      "realCronTicks": 4,
+      "pauseResume": true,
+      "deduplication": true,
+      "lockRelease": true,
+      "independentRedisCheck": true
+    },
+    {
+      "kind": "worker_database_backup_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 15,
+      "steps": 30,
+      "independentNodeChecks": 15,
+      "realPostgreSQL": true,
+      "realPGDump": true,
+      "realRestore": true,
+      "realFiles": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "sources": {
+    "server/src/services/database-backup.service.ts": "05630932cd24ea70179bd8ae59c15f71759322dff13c5777b5ae43664b6bd473",
+    "server/src/repositories/process.repository.ts": "6b6d4b8abcb0aecf8aeb0038e2ad51693848230a013ddf98d4fbfec07ca3a613",
+    "server/src/repositories/storage.repository.ts": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d",
+    "server/src/repositories/database.repository.ts": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade",
+    "server/src/repositories/cron.repository.ts": "1ea6fc95c54caf5461fd0a61e719a591d11a96789f9c8b574470c704413c2512",
+    "server/src/repositories/job.repository.ts": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9",
+    "server/src/utils/database-backups.ts": "381698d7719b352cf9ed1ed3c293fabfccae266ecdfb226a3c65dee594ee413c",
+    "server/src/utils/config.ts": "3f2bcc1754d5b919476359d689eada25a04db68d5c8fa01df5358e01fa60ed1f",
+    "server/go-api/internal/ports/worker_database_backup.go": "2ab9b2b4d0ce8ffe0c2fdc6086987f9a8e37cb1c4074cf2d8513d62c931a069f",
+    "server/go-api/internal/application/worker_database_backup.go": "889fffe7cb40b33c867aa626ef138afddf4eba11cff969faa466ce4859a49e21",
+    "server/go-api/internal/adapters/backup/worker_database_backup.go": "8b07d028f81c08e5e12545e4ff09fa31cf46854204b7754bf4c3dd44c34a30e9",
+    "server/go-api/internal/adapters/backup/worker_database_backup_linux.go": "a0bffd1ef074976be00e74640103f5ffcc52370048da96269f7dedf6f41cd536",
+    "server/go-api/internal/adapters/backup/worker_database_backup_other.go": "73ad2209b63a961a6e4abf21f6078bed5a28d2a32809221ded7ec881503dce2f",
+    "server/go-api/internal/adapters/backup/worker_database_backup_differential_test.go": "b8e509c63e00d614d4758f68da18a6e8a15d8667408acd618cf6a5d8702e9102",
+    "server/go-api/internal/adapters/backup/worker_database_backup_lifecycle_test.go": "7e39d2d5e448d6ad4113840533009ce21f831709c884c6e86912a55a5c73d76c",
+    "server/go-api/internal/adapters/storage/worker_database_backup.go": "c96ae4e4a0ed62b5814401ec5849d6bd4d178f21d01c14c06d45e2eb8a910909",
+    "server/go-api/internal/adapters/postgres/worker_database_backup.go": "67500e5a09b991796b17fe4eb9f05108484e890568a2a248bed04e9bc6af452d",
+    "server/go-api/internal/adapters/jobqueue/worker_database_backup.go": "438d7fb2e64ae0e739fc9e1b8eeb20d09bc1b7d420e21761f9e31dec029321b3",
+    "server/go-api/internal/adapters/schedule/worker_database_backup.go": "83b0885b702c5992842ca4f50bfe2948de9d638a3339be5ecc20d989e2d65423",
+    "server/go-api/db/queries/worker_database_backup.sql": "33fcec3fdcce11728e442c55956a27955cacf9ad7104551b1d1bcf3de20af39a",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_database_backup.sql.go": "de0dab7f459c3aabe0ba9c446d002e4eb8a1991979788c18506983f4c6225f2b",
+    "server/go-api/internal/adapters/storage/futo_database_dump.go": "e3f199b05e5fc76fdedb2e088683d8a12836c492b9ed426b5276f27f99bf772d",
+    "server/go-api/internal/adapters/backup/restore_streams.go": "f829486373412bb75153f6cc922be064884a887aac28109445bab51ffead1b7e",
+    "server/go-api/internal/domain/database_backups.go": "5298b618cde5ef64c875135028f8edcb7d0c3f2c4b97d5acca0dad66430ffc68",
+    "server/go-api/internal/domain/futo_cron.go": "2d78d671758de03d3314525fa999a5cf699b1cbc376cbe46245266fa2fef31d8",
+    "server/go-api/internal/adapters/schedule/worker_version.go": "302cf134c4187e33cadaaf8ac27411abf102a8fcf9ced86bece05db84b3de1bd",
+    "server/test/compatibility/worker-database-backup-fixture.cjs": "7460757b6a6c197dcab6644bd09ec67a4d6d2efab190686f9075cf5f17cccd02",
+    "server/test/compatibility/worker-database-backup-lifecycle.cjs": "05e3c1f4eaee08f541fbdd17d935bd2b8c8c37c1e9a621fd1a1b201396c16ebf",
+    "server/test/compatibility/run-worker-database-backup.mjs": "21149f5f436da035505eea5b695af21d47176dbe9fd9e97ef45536da4ae5fe70"
+  }
+}

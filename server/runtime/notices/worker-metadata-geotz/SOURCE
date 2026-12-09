@@ -1,0 +1,17 @@
+Native worker_metadata_geotz.go follows the quadtree/ocean lookup in geo-tz 8.1.10 (Evan Siroky, MIT), with a Go decoder of the Polygon/MultiPolygon portion of geobuf 3.0.2 (Mapbox, ISC). The original package licenses are retained beside this notice.
+
+The geographical boundary DATA has a separate license from the JavaScript programs:
+Contains information from timezone-boundary-builder and OpenStreetMap contributors, available under the Open Data Commons Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+Data/source project: https://github.com/evansiroky/timezone-boundary-builder
+OSM attribution: https://www.openstreetmap.org/copyright
+Upstream README Licenses section explicitly distinguishes code MIT from output data ODbL; checked 2026-12-08 via read-only GitHub connector.
+
+The original data is NOT copied into this source repository. The native adapter takes paths to the matching original frozen index and geobuf data. Future worker packaging must retain this notice and original data/source availability in the stable tools layer. No data modifications are performed.
+Frozen image: unimich-worker:lean-20261207-r318
+Image SHA256: 253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273
+geo-tz package: 8.1.10, default find-1970 dataset
+Data directory in that image: /usr/src/app/server/node_modules/.pnpm/geo-tz@8.1.10/node_modules/geo-tz/data
+SHA256 timezones-1970.geojson.index.json (886116 bytes): 9ef48a399c4b0d1394e6c90065673d697a1ee7b91288373b68acae488e7149da
+SHA256 timezones-1970.geojson.geo.dat (26540583 bytes): f9a59c9aec9c2470f4e72a1625298bfe347115c3637daca00d8e3bf47e6fb3f7
+The npm package does not identify a separate timezone-boundary-builder release ID; do not infer one from its package version. These hashes identify the exact data used for compatibility.

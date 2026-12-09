@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_library_business_and_watch_evidence",
+  "businessHandlers": 8,
+  "businessCases": 27,
+  "typescriptBusinessCalls": 27,
+  "goBusinessCalls": 27,
+  "totalBusinessCalls": 54,
+  "watchCases": 6,
+  "watchSessions": 12,
+  "fullRoleLifecycle": false,
+  "productionAccess": false,
+  "sources": [
+    {
+      "path": "server/go-api/db/queries/worker_library.sql",
+      "sha256": "41abd6d58f5fbf4db98aad23974b3b5c7401fd286020683689af380f0c7ccd5b"
+    },
+    {
+      "path": "server/go-api/internal/adapters/globmatch/worker_library.go",
+      "sha256": "60b563a1239de48b4a036688892a491a003e0ae27b6477cea0602280e1cf5ec6"
+    },
+    {
+      "path": "server/go-api/internal/adapters/jobqueue/worker_library.go",
+      "sha256": "291a87a57049423deaf13f5bc92444b209f222e2185299157cefffe0e15219da"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_library.sql.go",
+      "sha256": "db378490811bcc31b167de3633a0b3c7b118bb2535037ee4435bc931bc78c464"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_library.go",
+      "sha256": "340eda392ac28b432e99e762ac789d48307053b0cb7751f02f44153b9a6a2c1a"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_library_differential_test.go",
+      "sha256": "13b31837d0e86352b4698658b9cf063181f9e54be6bc11fbedebe44ac8c691cf"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_library.go",
+      "sha256": "4971e7c3a2b749f96ac91a0f5fffa165f9765b3bca839efd5e47c2c9e0b6265c"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_library_watch.go",
+      "sha256": "03c1c97c761a20e7f6f58152be92bc81c5484c65453acb32b2f3eab051d00d69"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_library_watch_differential_test.go",
+      "sha256": "a6fc64269ab80e759fb5456a0a5d97af958c01bb00ef58e4125563e44e0188c5"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_library.go",
+      "sha256": "539ddd2c802f71784f9fdfd567cd38cc482ecf12275ed391fb058c15df36675d"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_library_directory.go",
+      "sha256": "3d8c65ecb817a0cb62e404a8df20e27ce0bd9f82e4380c0c4c79ae4f8bb5fac3"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_library_events.go",
+      "sha256": "10da73adbb1f1d9d242b8ec75db0a97a7b8ea719ed972f5876a7ba283e128250"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_library_import.go",
+      "sha256": "89187399a81b2f82b2eec0038ea512a63b330341b8b9ed1d22ad1bd2bfd265e2"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_library_sync.go",
+      "sha256": "3f904b0e37d61c400a52e578616a852b638430674093d7f329a94c0f8dc03ba3"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_library.go",
+      "sha256": "b595a08ba73a0dc8cbe128d6916ab14916cee3014953bf9d92f08d0b6e6db957"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-library-watch.mjs",
+      "sha256": "dc2e44591664382f0594c0d272ce74efe90500de5fa8c94c9d71b4a74c58e60e"
+    },
+    {
+      "path": "server/test/compatibility/run-worker-library.mjs",
+      "sha256": "1797cbd6ad487b46abffb36fe5fa5122e831d43cae719b25df4a8661243a9b31"
+    },
+    {
+      "path": "server/test/compatibility/worker-library-fixture.cjs",
+      "sha256": "b9498deba7259a06fbfce51c4598db9f853a37b45d84afcbba51e38524c11eee"
+    },
+    {
+      "path": "server/test/compatibility/worker-library-source.mjs",
+      "sha256": "c34b1a6d4af0e6faf4c473f92986f29835682031f414859329c45c0f1ba5209f"
+    },
+    {
+      "path": "server/test/compatibility/worker-library-watch-fixture.cjs",
+      "sha256": "7e816e2c6ec37842d6de68971e65b648070ec7abf823fecf8f6cf655925f5cb1"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-library.log",
+      "sha256": "fed54de0ee6a855375e1707801d759012692c337b0b26c303470c559377ac170",
+      "result": {
+        "kind": "worker_library_business_differential",
+        "images": {
+          "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "referenceSources": [
+          {
+            "source": "server/src/services/library.service.ts",
+            "sha256": "65982f5c38071fd88347c7e46638bb228f8c316dd26055a1f5ff70591f7fe94e"
+          },
+          {
+            "source": "server/src/repositories/asset.repository.ts",
+            "sha256": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661"
+          },
+          {
+            "source": "server/src/repositories/library.repository.ts",
+            "sha256": "4c7cedc59fbb210b6a61a0f2c9ffc77beeffa045e8a381f1c5f9c45b2b32fd04"
+          },
+          {
+            "source": "server/src/repositories/storage.repository.ts",
+            "sha256": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d"
+          },
+          {
+            "source": "server/src/repositories/crypto.repository.ts",
+            "sha256": "00c8dc272d7a8cde87c1d535fc94d68f147ae10a7296c81ff0c81c11e612f701"
+          },
+          {
+            "source": "server/src/repositories/asset-job.repository.ts",
+            "sha256": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f"
+          },
+          {
+            "source": "server/src/repositories/job.repository.ts",
+            "sha256": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9"
+          },
+          {
+            "source": "server/src/utils/external-content-match.ts",
+            "sha256": "af85eb172b506ff67d4781a3b846b7c2871e5f46bad0ffbff73b1bc29c71cae0"
+          },
+          {
+            "source": "server/src/utils/library-directory-watch.ts",
+            "sha256": "c9194d8ac2ca36703e3cb1006b3d29ed4e3d54f27b7728f4ad56c3ec6cc44d94"
+          },
+          {
+            "source": "server/src/utils/iphone-backup.ts",
+            "sha256": "4d5cb8b6dbff89e307611e20cac99579fdca54c28e1e852f181bbbac2cf1420c"
+          }
+        ],
+        "currentMigrations": 130,
+        "cases": 27,
+        "typescriptBusinessCalls": 27,
+        "goBusinessCalls": 27,
+        "fullMigrationSchema": true,
+        "realPostgreSQL": true,
+        "realFiles": true,
+        "realBullMQ": true,
+        "mediaTouched": "synthetic-only",
+        "productionAccess": false,
+        "fullQueueAcceptance": false,
+        "cleanup": "verified"
+      }
+    },
+    {
+      "path": "/volume2/workflow/code/scratch/unimich-worker-library-watch.log",
+      "sha256": "1731e57ad361cee6fbe8a6955591469f4c4fa3c692c33e721ae8561f1d6f7b9b",
+      "result": {
+        "kind": "worker_library_watch_differential",
+        "cases": 6,
+        "realInodeEvents": true,
+        "realRedis": true,
+        "sourceOverlay": [
+          {
+            "source": "server/src/services/library.service.ts",
+            "sha256": "65982f5c38071fd88347c7e46638bb228f8c316dd26055a1f5ff70591f7fe94e"
+          },
+          {
+            "source": "server/src/repositories/asset.repository.ts",
+            "sha256": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661"
+          },
+          {
+            "source": "server/src/repositories/library.repository.ts",
+            "sha256": "4c7cedc59fbb210b6a61a0f2c9ffc77beeffa045e8a381f1c5f9c45b2b32fd04"
+          },
+          {
+            "source": "server/src/repositories/storage.repository.ts",
+            "sha256": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d"
+          },
+          {
+            "source": "server/src/repositories/crypto.repository.ts",
+            "sha256": "00c8dc272d7a8cde87c1d535fc94d68f147ae10a7296c81ff0c81c11e612f701"
+          },
+          {
+            "source": "server/src/repositories/asset-job.repository.ts",
+            "sha256": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f"
+          },
+          {
+            "source": "server/src/repositories/job.repository.ts",
+            "sha256": "6099f4bd431d18557b5d81dd3fb6f14a1d6be56b2da10d86bc6c03ea813857c9"
+          },
+          {
+            "source": "server/src/utils/external-content-match.ts",
+            "sha256": "af85eb172b506ff67d4781a3b846b7c2871e5f46bad0ffbff73b1bc29c71cae0"
+          },
+          {
+            "source": "server/src/utils/library-directory-watch.ts",
+            "sha256": "c9194d8ac2ca36703e3cb1006b3d29ed4e3d54f27b7728f4ad56c3ec6cc44d94"
+          },
+          {
+            "source": "server/src/utils/iphone-backup.ts",
+            "sha256": "4d5cb8b6dbff89e307611e20cac99579fdca54c28e1e852f181bbbac2cf1420c"
+          }
+        ],
+        "images": {
+          "redis": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "productionAccess": false,
+        "mediaTouched": "synthetic-only",
+        "cleanup": "verified",
+        "fullRoleLifecycle": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,547 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_sidecar_selection_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "SidecarQueueAll",
+    "SidecarCheck"
+  ],
+  "businessHandlerCount": 20,
+  "totalBusinessHandlerCount": 68,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "sidecarWriteImplemented": false,
+  "followUpMigrated": false,
+  "receipts": [
+    {
+      "kind": "original_worker_sidecar_selection",
+      "cases": 28,
+      "steps": 56
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "missing",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "no-sidecar",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "same-existing",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "discover-double-extension",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "discover-replaced-extension",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "existing-precedence",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "double-extension-precedence",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "old-gone-fallback",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "old-gone-delete-all",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "edited-only-ignored",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "empty-old-reference",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "readable-directory",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "readable-symlink",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "broken-symlink-fallback",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "dotfile",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "multi-dot-file",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "hidden-and-deleted",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "save-failure",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "delete-failure",
+      "tasks": 0
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-default",
+      "tasks": 4
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-force",
+      "tasks": 6
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-false",
+      "tasks": 4
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-null",
+      "tasks": 4
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-truthy-object",
+      "tasks": 6
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-1000",
+      "tasks": 2000
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-1001",
+      "tasks": 2002
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-2001",
+      "tasks": 4002
+    },
+    {
+      "phase": "independent-sidecar-check",
+      "name": "queue-second-batch-fails",
+      "tasks": 2000
+    },
+    {
+      "kind": "worker_sidecar_selection_differential",
+      "images": {
+        "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 28,
+      "steps": 56,
+      "independentNodeChecks": 28,
+      "realPostgreSQL": true,
+      "realFiles": true,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": "synthetic-files-only",
+      "fullQueueAcceptance": false
+    }
+  ],
+  "posixPaths": {
+    "source": "Frozen r318 MetadataService.getSidecarCandidates",
+    "cases": 7,
+    "result": "pass"
+  },
+  "checks": {
+    "workerCheck": "pass",
+    "workerBuild": "pass",
+    "sqlc": "pass",
+    "inventory": "pass",
+    "preservedMigrations": 130,
+    "scriptSyntax": "pass"
+  },
+  "sources": {
+    "server/go-api/internal/ports/worker_sidecar.go": "181fcad6615f44b447a9063ed97e563772f959e09513e1174587998b02b81980",
+    "server/go-api/internal/application/worker_sidecar.go": "acff095615e0369a697012d2d2d270be58779b9ee821dcfe5917c65bc8b765f7",
+    "server/go-api/internal/application/worker_sidecar_test.go": "fc94d1d42571ecd5b7e0edfe541ef4a09b2553beb758ca533ff3ac8de844b533",
+    "server/go-api/db/queries/worker_sidecar.sql": "c637da9020c42310b3e88408a0f35b098add845981414b08a3d5587815d2e484",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_sidecar.sql.go": "8390219bde11fd955ce84eee3c3c26381e51f1c605c28186a7d52c79be9d6cba",
+    "server/go-api/internal/adapters/postgres/worker_sidecar.go": "4431717ed175f28521b7cf38a1dceefb333dc911aa5a071dda65be5192725408",
+    "server/go-api/internal/adapters/postgres/worker_sidecar_differential_test.go": "88d497a72469dee34210004f4351a62b8f9181b7a8909487ae8a3f50c34f09fb",
+    "server/go-api/internal/adapters/storage/worker_sidecar.go": "b809bf5af262815d971f74c772832b06dae2684567963cca9521a69fb3860002",
+    "server/go-api/internal/adapters/jobqueue/worker_sidecar.go": "6d015186bec3777d156b93c64c120ab7644be9aa1ce614bcd26d8932060b9503",
+    "server/test/compatibility/worker-sidecar-fixture.cjs": "99254254504f55b0b853c498dda850928833ac079ffea6d53340cfb8be6c0102",
+    "server/test/compatibility/run-worker-sidecar.mjs": "dc87514daa79b4d167b638be7ac0f4a50dee284d7ff5b21a30a3d393b42ac61f",
+    "server/src/services/metadata.service.ts": "18ebabed8efcc5d1c4e19e689f55ffbb0e9fe6db777ba7fb2c8b0b7c0719f813",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/asset.repository.ts": "315689e59b974a47faf2f403a3457433f24127862eca5ecd0c73f1a3fbd8b661",
+    "server/src/repositories/storage.repository.ts": "db4e6b42c16328da27af4b1f11fb4af942495a418410e088b18edc1b13e4125d",
+    "server/src/utils/asset.util.ts": "9e059f10c8d83aaa86cacb544b921f0871d9a7b5ed68e3ee133d127eccec58da",
+    "server/go-api/internal/application/worker_payload.go": "eba9913de6e9310b57ef7ee95f0f70d650bc693015c6b25e286a22218e6a2b63"
+  },
+  "writeBusinessRevalidation": {
+    "date": "2026-12-08",
+    "result": "pass",
+    "receipts": [
+      {
+        "kind": "original_worker_sidecar_selection",
+        "cases": 28,
+        "steps": 56
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "missing",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "no-sidecar",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "same-existing",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "discover-double-extension",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "discover-replaced-extension",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "existing-precedence",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "double-extension-precedence",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "old-gone-fallback",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "old-gone-delete-all",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "edited-only-ignored",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "empty-old-reference",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "readable-directory",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "readable-symlink",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "broken-symlink-fallback",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "dotfile",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "multi-dot-file",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "hidden-and-deleted",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "save-failure",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "delete-failure",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-default",
+        "tasks": 4
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-force",
+        "tasks": 6
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-false",
+        "tasks": 4
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-null",
+        "tasks": 4
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-truthy-object",
+        "tasks": 6
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-1000",
+        "tasks": 2000
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-1001",
+        "tasks": 2002
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-2001",
+        "tasks": 4002
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-second-batch-fails",
+        "tasks": 2000
+      },
+      {
+        "kind": "worker_sidecar_selection_differential",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "cases": 28,
+        "steps": 56,
+        "independentNodeChecks": 28,
+        "realPostgreSQL": true,
+        "realFiles": true,
+        "realBullMQ": true,
+        "cleanup": "verified",
+        "mediaTouched": "synthetic-files-only",
+        "fullQueueAcceptance": false
+      }
+    ]
+  },
+  "sharedPayloadRevalidation": {
+    "date": "2026-12-08",
+    "result": "pass",
+    "receipts": [
+      {
+        "kind": "original_worker_sidecar_selection",
+        "cases": 28,
+        "steps": 56
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "missing",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "no-sidecar",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "same-existing",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "discover-double-extension",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "discover-replaced-extension",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "existing-precedence",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "double-extension-precedence",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "old-gone-fallback",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "old-gone-delete-all",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "edited-only-ignored",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "empty-old-reference",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "readable-directory",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "readable-symlink",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "broken-symlink-fallback",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "dotfile",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "multi-dot-file",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "hidden-and-deleted",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "save-failure",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "delete-failure",
+        "tasks": 0
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-default",
+        "tasks": 4
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-force",
+        "tasks": 6
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-false",
+        "tasks": 4
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-null",
+        "tasks": 4
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-truthy-object",
+        "tasks": 6
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-1000",
+        "tasks": 2000
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-1001",
+        "tasks": 2002
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-2001",
+        "tasks": 4002
+      },
+      {
+        "phase": "independent-sidecar-check",
+        "name": "queue-second-batch-fails",
+        "tasks": 2000
+      },
+      {
+        "kind": "worker_sidecar_selection_differential",
+        "images": {
+          "postgres": "sha256:a3c40a6a77a9a545ed6d766860c45f82ab8bc254148266e56c4139f91beec635",
+          "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+          "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+        },
+        "cases": 28,
+        "steps": 56,
+        "independentNodeChecks": 28,
+        "realPostgreSQL": true,
+        "realFiles": true,
+        "realBullMQ": true,
+        "cleanup": "verified",
+        "mediaTouched": "synthetic-files-only",
+        "fullQueueAcceptance": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+Hey UNIMICH_RECIPIENT_NAME_SLOT!
+
+UNIMICH_SENDER_NAME_SLOT has added you to the album UNIMICH_ALBUM_NAME_SLOT.
+
+View Album
+
+UNIMICH_BASE_URL_SLOT/albums/UNIMICH_ALBUM_ID_SLOT
+
+If you cannot click the button use the link below to view the album.
+UNIMICH_BASE_URL_SLOT/albums/UNIMICH_ALBUM_ID_SLOT
+
+----------------------------------------
+
+https://play.google.com/store/apps/details?id=app.alextran.immich
+https://apps.apple.com/sg/app/immich/id1613945652
+
+Immich https://immich.app project is available under GNU AGPL v3 license.

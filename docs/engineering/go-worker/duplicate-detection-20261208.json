@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-08",
+  "kind": "worker_duplicate_detection_business_differential",
+  "baseline": "697fd0e9c03117e46acecc98db00c0454b3728be",
+  "businessHandlers": [
+    "AssetDetectDuplicatesQueueAll",
+    "AssetDetectDuplicates"
+  ],
+  "businessHandlerCount": 23,
+  "totalBusinessHandlerCount": 68,
+  "fullQueueAcceptance": false,
+  "productionDeployed": false,
+  "productionRoleEnabled": false,
+  "vectorChordIndexBuilt": true,
+  "annExecutionPlanVerified": false,
+  "clipProbesRuntimeBootstrapWired": false,
+  "receipts": [
+    {
+      "kind": "original_worker_duplicate_detection",
+      "cases": 42,
+      "steps": 84,
+      "vectorSearch": true,
+      "vectorChordIndex": true
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-none"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-ml-disabled"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-clip-disabled"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-duplicate-disabled"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-missing"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-stacked"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-hidden"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-locked"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-archive"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-soft-deleted"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-missing-vector"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-zero-vector"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-new-group"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-existing-group"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-neighbor-group"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-merge-groups"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-prefer-current-group"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-same-group"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-clear-group"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-filter-type"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-filter-owner"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-filter-candidates"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-inclusive-threshold"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-limit64"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-probes3"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-real-ann"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-merge-failure"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-status-failure"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-clear-failure"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-dimension-mismatch"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-config-failure"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "single-cached-config"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-default"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-force"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-false"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-truthy-object"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-disabled"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-refresh-config"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-1000"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-1001"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-2001"
+    },
+    {
+      "phase": "independent-duplicate-check",
+      "name": "queue-second-batch-failure"
+    },
+    {
+      "kind": "worker_duplicate_detection_differential",
+      "images": {
+        "postgres": "sha256:6bf7f76b99eb71486c1893e018d63335e77838f0476f5a198a0ae8d3f53f33e3",
+        "valkey": "sha256:60fbc356e84d1b67b74f41b146fe2d4c122d99e42f38f312416645d94fd15ee4",
+        "node": "sha256:253a55c778013c7aaf16ad84415b6d4d4286cbef677679e7fc59bf2597ec2273"
+      },
+      "cases": 42,
+      "steps": 84,
+      "independentNodeChecks": 42,
+      "realPostgreSQL": true,
+      "realFiles": false,
+      "realBullMQ": true,
+      "cleanup": "verified",
+      "mediaTouched": false,
+      "fullQueueAcceptance": false
+    }
+  ],
+  "lockLifecycleScenarios": 3,
+  "checks": {
+    "workerCheck": "pass",
+    "workerBuild": "pass",
+    "sqlc": "pass",
+    "inventory": "pass",
+    "preservedMigrations": 130,
+    "scriptSyntax": "pass"
+  },
+  "sources": {
+    "server/go-api/internal/ports/worker_duplicates.go": "ce825c9abbf51e4fc02a138333e41984346173fbcba753a96a10d1756379efff",
+    "server/go-api/internal/application/worker_duplicates.go": "82aac1049e0c28ce8b3a18c6596b5fff67eaed425e7fd0f6a4486c6e6aa934f2",
+    "server/go-api/internal/application/worker_payload.go": "eba9913de6e9310b57ef7ee95f0f70d650bc693015c6b25e286a22218e6a2b63",
+    "server/go-api/db/queries/worker_duplicates.sql": "529bf537c3ff8de7daeba2b7e0e067e409d6461c40a9af20a7dae74048e781e0",
+    "server/go-api/internal/adapters/postgres/sqlcgen/worker_duplicates.sql.go": "20400eab59c64abce894f432a232bca497a138b9229e9ef847569ae2c974e0ab",
+    "server/go-api/internal/adapters/postgres/worker_duplicates.go": "2075d3f06e0dece73c1cd8b37ac9d929b0177b846df3c927ef363dfd89c3bf11",
+    "server/go-api/internal/adapters/postgres/worker_duplicates_differential_test.go": "713380f1fb0f900cbdc17c856835cd958138200b2d8ff335ec8ace8ff8adbd8d",
+    "server/go-api/internal/adapters/postgres/worker_duplicates_lock_test.go": "6aa15c65fb218fa11452e8a2102afd0c6374a0c0dd33daf47edc2a67f45d9325",
+    "server/go-api/internal/adapters/jobqueue/worker_duplicates.go": "9fd29d47a740773837fc4cb7c573d62b535bf82e5230c3323effc21b450b6b21",
+    "server/test/compatibility/worker-duplicates-fixture.cjs": "affff825b74e64fac120f1956b984a50873ea85e46bca76e903f2f592e7b4b30",
+    "server/test/compatibility/run-worker-duplicates.mjs": "4efae6742cbf0f148ac6a6aa93838c7535b3cf252519771fa55dfc9e44b1c81b",
+    "server/src/services/duplicate.service.ts": "33814cd3332ef08aa4506c0fa5bd152a80efa7e956d1536ab49175354df0961e",
+    "server/src/repositories/duplicate.repository.ts": "74358f02a9e3d7fa802ba9ab32198b2efeede7db9bcda36f3a52dd70c4dbe1ac",
+    "server/src/repositories/asset-job.repository.ts": "5f4c0f9fbe8c0d093d597f997057f2a3f8263ae99127630b7c75c8dc4249b83f",
+    "server/src/repositories/database.repository.ts": "6b7cc2b59f6ef917907afc2ffd5380a0814e11c397651fe3e9b11ecd626b3ade"
+  }
+}

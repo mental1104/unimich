@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-09",
+  "kind": "storage_library_lifecycle_implementation",
+  "compilePackages": [
+    "application",
+    "storage",
+    "postgres",
+    "schedule"
+  ],
+  "businessAcceptanceDeferred": true,
+  "productionAccess": false,
+  "sharedRuntimeModified": false,
+  "sources": [
+    {
+      "path": "server/go-api/db/queries/worker_library_lifecycle.sql",
+      "sha256": "507b4968c414c740dd329cb4d8289a1b204926fd86c02daebdcee3533ed61bba"
+    },
+    {
+      "path": "server/go-api/db/queries/worker_storage_bootstrap.sql",
+      "sha256": "a593efc8c7672946a38fa25fe8c67c6e046f460f703ca7c1c7f76f99f14ca9ec"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_library_lifecycle.sql.go",
+      "sha256": "a94ea681844dc5d87bca0165c6a196b0ff618d0da5ccc85bbaa4e56069ecb25e"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/sqlcgen/worker_storage_bootstrap.sql.go",
+      "sha256": "cb975bc620030ca443e7c3acfe65b6ed9cd3b8f73c357ebe47ec88f8e442d6e3"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_library_lifecycle.go",
+      "sha256": "a1e806220cedb7439f366f5275a415065716a967552b1309bcb52e0881747968"
+    },
+    {
+      "path": "server/go-api/internal/adapters/postgres/worker_storage_bootstrap.go",
+      "sha256": "46445461198329ee3a11ef674244983935abaa195e6a33eb1ed5072d5eb7dc24"
+    },
+    {
+      "path": "server/go-api/internal/adapters/schedule/worker_library_lifecycle.go",
+      "sha256": "98811f92abec8e2df270e7c28243c09cd106bad85348d17c74eff67d6576fce1"
+    },
+    {
+      "path": "server/go-api/internal/adapters/storage/worker_storage_bootstrap.go",
+      "sha256": "2c32048b470723959c583bede15f5990a6816af0c7d09afac8c41fb6b45e6da2"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_library_lifecycle.go",
+      "sha256": "13ca372ea849d1f673bed4bd01064e988a1304bac357e9d96e00d0ffb720a710"
+    },
+    {
+      "path": "server/go-api/internal/application/worker_storage_bootstrap.go",
+      "sha256": "3618240fa071e65d6960c8fa5336ccc44d1caf84319985f4764fefebf3cedc7d"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_library_lifecycle.go",
+      "sha256": "03bc5341a4ec7253ec64c83cb26ec237e50f06924ad5194529b25ae2f9ae0a67"
+    },
+    {
+      "path": "server/go-api/internal/ports/worker_storage_bootstrap.go",
+      "sha256": "d7757596ecca12048158ace22c96f583fa0b00cb3c1e298c82d7e419cde0c3a4"
+    }
+  ]
+}

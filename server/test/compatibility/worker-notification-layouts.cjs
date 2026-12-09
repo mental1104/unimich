@@ -1,0 +1,5 @@
+/** 从冻结原 React 邮件实现生成纯展示布局；输入只含公开哨兵槽位，无个人数据或运行时代码。 */
+const {createRequire}=require('node:module'),r=createRequire('/usr/src/app/server/package.json'),{EmailRepository}=r('./dist/repositories/email.repository.js');
+/** main 枚举 welcome 密码及相簿 cid 的结构分支，把 HTML/纯文本与原源码摘要输出为 JSON。 */
+async function main(){const renderer=new EmailRepository({setContext(){}}),result={};for(const template of ['welcome','album-invite','album-update'])for(const custom of [false,true])for(const optional of [false,true]){const data={baseUrl:'UNIMICH_BASE_URL_SLOT',displayName:'UNIMICH_DISPLAY_NAME_SLOT',username:'UNIMICH_USERNAME_SLOT',password:optional?'UNIMICH_PASSWORD_SLOT':undefined,albumId:'UNIMICH_ALBUM_ID_SLOT',albumName:'UNIMICH_ALBUM_NAME_SLOT',senderName:'UNIMICH_SENDER_NAME_SLOT',recipientName:'UNIMICH_RECIPIENT_NAME_SLOT',cid:optional?'UNIMICH_CID_SLOT':undefined};result[template+'-'+(custom?'custom':'default')+'-'+(optional?'with':'without')]=await renderer.renderEmail({template,data,customTemplate:custom?'UNIMICH_CONTENT_SLOT':''});}console.log(JSON.stringify(result));}
+main().catch(error=>{console.error(error);process.exitCode=1;});

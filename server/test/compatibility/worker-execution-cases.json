@@ -1,0 +1,546 @@
+[
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "pipeline-success"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "skipped",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "pipeline-skipped"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": null,
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "pipeline-no-result"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "pipeline-retry",
+    "handlerError": true
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 3,
+    "maxAttempts": 3,
+    "id": "pipeline-final-failure",
+    "handlerError": true
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "failed",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "pipeline-explicit-failure"
+  },
+  {
+    "queue": "backgroundTask",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "background-error-swallowed",
+    "handlerError": true
+  },
+  {
+    "queue": "backgroundTask",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "failed",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "background-explicit-failed"
+  },
+  {
+    "queue": "backgroundTask",
+    "name": "NotificationsCleanup",
+    "data": {},
+    "outcome": null,
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "background-undefined"
+  },
+  {
+    "queue": "metadataExtraction",
+    "name": "AssetExtractMetadata",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "metadata-success"
+  },
+  {
+    "queue": "metadataExtraction",
+    "name": "AssetExtractMetadata",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "metadata-failure-no-retry-state",
+    "handlerError": true
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-at-event:start",
+    "failAt": "event:start"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-at-ledger:start",
+    "failAt": "ledger:start"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-at-event:success",
+    "failAt": "event:success"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-at-ledger:finish",
+    "failAt": "ledger:finish"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-at-followup",
+    "failAt": "followup"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-at-event:complete",
+    "failAt": "event:complete"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "failure-record-error-keeps-original",
+    "handlerError": true,
+    "failAt": "ledger:retry"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "error-listener-failure-overrides",
+    "handlerError": true,
+    "failAt": "event:error"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "complete-listener-failure-overrides",
+    "handlerError": true,
+    "failAt": "event:complete"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": null,
+      "assetId": "asset-fallback"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "asset-id-fallback"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "",
+      "assetId": "asset-fallback"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "empty-id-does-not-fallback"
+  },
+  {
+    "queue": "library",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-library",
+    "handlerError": true
+  },
+  {
+    "queue": "metadataExtraction",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-metadataExtraction",
+    "handlerError": true
+  },
+  {
+    "queue": "videoMetadataExtraction",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-videoMetadataExtraction",
+    "handlerError": true
+  },
+  {
+    "queue": "thumbnailGeneration",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-thumbnailGeneration",
+    "handlerError": true
+  },
+  {
+    "queue": "nikonPairing",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-nikonPairing",
+    "handlerError": true
+  },
+  {
+    "queue": "sidecar",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-sidecar",
+    "handlerError": true
+  },
+  {
+    "queue": "smartSearch",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-smartSearch",
+    "handlerError": true
+  },
+  {
+    "queue": "faceDetection",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-faceDetection",
+    "handlerError": true
+  },
+  {
+    "queue": "facialRecognition",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-facialRecognition",
+    "handlerError": true
+  },
+  {
+    "queue": "duplicateDetection",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-duplicateDetection",
+    "handlerError": true
+  },
+  {
+    "queue": "ocr",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-ocr",
+    "handlerError": true
+  },
+  {
+    "queue": "editor",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-editor",
+    "handlerError": true
+  },
+  {
+    "queue": "backgroundTask",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-backgroundTask",
+    "handlerError": true
+  },
+  {
+    "queue": "backupDatabase",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-backupDatabase",
+    "handlerError": true
+  },
+  {
+    "queue": "notifications",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-notifications",
+    "handlerError": true
+  },
+  {
+    "queue": "workflow",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-workflow",
+    "handlerError": true
+  },
+  {
+    "queue": "storageTemplateMigration",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-storageTemplateMigration",
+    "handlerError": true
+  },
+  {
+    "queue": "migration",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-migration",
+    "handlerError": true
+  },
+  {
+    "queue": "videoConversion",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-videoConversion",
+    "handlerError": true
+  },
+  {
+    "queue": "search",
+    "name": "SessionCleanup",
+    "data": {},
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "queue-error-search",
+    "handlerError": true
+  },
+  {
+    "queue": "thumbnailGeneration",
+    "name": "AssetGenerateThumbnails",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "stage-AssetGenerateThumbnails"
+  },
+  {
+    "queue": "faceDetection",
+    "name": "AssetDetectFaces",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "stage-AssetDetectFaces"
+  },
+  {
+    "queue": "smartSearch",
+    "name": "SmartSearch",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "stage-SmartSearch"
+  },
+  {
+    "queue": "duplicateDetection",
+    "name": "AssetDetectDuplicates",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "stage-AssetDetectDuplicates"
+  },
+  {
+    "queue": "nikonPairing",
+    "name": "AssetStackNikonPair",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "stage-AssetStackNikonPair"
+  },
+  {
+    "queue": "videoConversion",
+    "name": "AssetEncodeVideo",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "stage-AssetEncodeVideo"
+  },
+  {
+    "queue": "ocr",
+    "name": "Ocr",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "handler-permanent-pipeline",
+    "handlerPermanent": true
+  },
+  {
+    "queue": "videoConversion",
+    "name": "AssetEncodeVideo",
+    "data": {
+      "id": "asset-fixture"
+    },
+    "outcome": "success",
+    "attempt": 1,
+    "maxAttempts": 3,
+    "id": "handler-permanent-background",
+    "handlerPermanent": true
+  }
+]

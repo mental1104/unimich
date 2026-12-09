@@ -1,0 +1,1489 @@
+{
+  "cases": [
+    {
+      "id": "same-name-case-fold",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "rendered-anchor",
+      "assetId": "20000000-0000-4000-8000-000000000002",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "missing-anchor",
+      "assetId": "20000000-0000-4000-8000-000000000063",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "wrong-owner",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "video-anchor",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "VIDEO",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "deleted-anchor",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": "1970-01-02T00:00:00Z",
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "anchor-hidden",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "hidden",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "anchor-locked",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "locked",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "unsupported-png-anchor",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.PNG",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "single-asset",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "different-directory",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/elsewhere/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "camera-match",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "DIFFERENT.JPG",
+          "path": "/Elsewhere/DIFFERENT.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "image.png",
+          "path": "/Elsewhere/image.png",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "camera-model-case-diff",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "DIFFERENT.JPG",
+          "path": "/Elsewhere/DIFFERENT.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "fixture camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "camera-missing-date",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "DIFFERENT.JPG",
+          "path": "/Elsewhere/DIFFERENT.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "fractional-date-js-milliseconds",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123456Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "DIFFERENT.JPG",
+          "path": "/Elsewhere/DIFFERENT.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "candidate-different-library",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "candidate-different-external",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": true,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "candidate-different-visibility",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "archive",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "candidate-different-owner",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "archive-pair",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "archive",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "archive",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "external-library-pair",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          "isExternal": true,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          "isExternal": true,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "edited-anchor-excluded",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": true
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "edited-candidate-excluded",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": true
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "rendered-cover-locale-order",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "a2.JPG",
+          "path": "/Elsewhere/a2.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "a10.HEIC",
+          "path": "/Elsewhere/a10.HEIC",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "all-raw-cover-order",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "a.DNG",
+          "path": "/Elsewhere/a.DNG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "unicode-case-fold",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "İMG.NEF",
+          "path": "/Fixture/İMG.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "i̇mg.jpg",
+          "path": "/Fixture/i̇mg.jpg",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "canonical-collation-tie",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "é.JPG",
+          "path": "/Elsewhere/é.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "é.JPG",
+          "path": "/Elsewhere/é.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": "Fixture Camera",
+          "capturedAt": "1970-01-01T01:02:03.123Z",
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "existing-unchanged",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000001",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000001",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "concurrent": false
+    },
+    {
+      "id": "append-existing",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000001",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "concurrent": false
+    },
+    {
+      "id": "merge-existing-all-members",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000001",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000002",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "unrelated.png",
+          "path": "/Unrelated/1970/unrelated.png",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000002",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+        },
+        {
+          "id": "50000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "concurrent": false
+    },
+    {
+      "id": "foreign-stack-owner-no-merge",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": "50000000-0000-4000-8000-000000000001",
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "ownerId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "primaryAssetId": "20000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "concurrent": false
+    },
+    {
+      "id": "reuse-primary-reference",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "primaryAssetId": "20000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "concurrent": false
+    },
+    {
+      "id": "concurrent-anchors",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": true,
+      "anchors": [
+        "20000000-0000-4000-8000-000000000001",
+        "20000000-0000-4000-8000-000000000002"
+      ]
+    },
+    {
+      "id": "uppercase-owner-identity",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Synthetic/1970/IMG_0001.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    },
+    {
+      "id": "filename-path-mismatch",
+      "assetId": "20000000-0000-4000-8000-000000000001",
+      "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "assets": [
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "IMG_0001.NEF",
+          "path": "/Fixture/another.NEF",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "ownerId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "img_0001.JPG",
+          "path": "/synthetic/1970/img_0001.JPG",
+          "libraryId": null,
+          "isExternal": false,
+          "visibility": "timeline",
+          "type": "IMAGE",
+          "deletedAt": null,
+          "stackId": null,
+          "model": null,
+          "capturedAt": null,
+          "editUpload": false
+        }
+      ],
+      "stacks": [],
+      "concurrent": false
+    }
+  ],
+  "unicodeNames": [
+    "",
+    "a",
+    "A",
+    "a2",
+    "a10",
+    "é",
+    "é",
+    "É",
+    "İ",
+    "i̇",
+    "I",
+    "ß",
+    "ss",
+    "中",
+    "重",
+    "重庆",
+    "东京",
+    "東京",
+    "Ω",
+    "ΟΣ",
+    "ος",
+    "οσ",
+    "😀",
+    "🦄",
+    "a-b",
+    "a_b",
+    "a b",
+    "a.b",
+    "\n",
+    "a\nb",
+    "File.NEF",
+    "file.JPG",
+    "/Synthetic/1970/001.JPG",
+    "/Synthetic/1970/1.JPG"
+  ]
+}
