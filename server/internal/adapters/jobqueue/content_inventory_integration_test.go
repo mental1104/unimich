@@ -11,6 +11,78 @@ import (
 	bullmq "github.com/taskforcesh/bullmq-go"
 )
 
+// TestContentIndexParallelOwnedRedis 用独占 Redis 验证两个副本合计只执行两批，第三批等待释放。
+// t 接收超时和并发上限断言；所有任务均为合成数据，不访问生产队列或照片。
+func TestContentIndexParallelOwnedRedis(t *testing.T) {
+	addr := os.Getenv("UNIMICH_CONTENT_QUEUE_TEST_ADDR")
+	if addr == "" {
+		t.Skip("Owned Redis harness required")
+	}
+	if addr != "127.0.0.1:6379" {
+		t.Fatal("Owned loopback Redis required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	q, err := NewContentIndexQueue(addr, "", "", 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	other, err := NewContentIndexQueue(addr, "", "", 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	entered := make(chan struct{}, 3)
+	release := make(chan struct{})
+	finished := make(chan error, 2)
+	workerCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	// 两个消费者共享全局上限；扫描节点等待统一屏障，不允许第三个提前进入。
+	process := func(ctx context.Context, phase string, _ ContentIndexBatch, _ func(any) error) (any, error) {
+		if phase == "scan" {
+			entered <- struct{}{}
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		return true, nil
+	}
+	go func() { finished <- q.Run(workerCtx, process) }()
+	go func() { finished <- other.Run(workerCtx, process) }()
+	if _, err = q.Add(ctx, "33333333333333333333333333333333", []ContentIndexBatch{{After: "a", Through: "b"}, {After: "b", Through: "c"}, {After: "c", Through: "d"}}, true); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		select {
+		case <-entered:
+		case <-ctx.Done():
+			t.Fatal("Two concurrent batches did not start")
+		}
+	}
+	select {
+	case <-entered:
+		t.Fatal("Global concurrency exceeded two")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("Waiting batch did not resume")
+	}
+	stop()
+	for range 2 {
+		select {
+		case <-finished:
+		case <-ctx.Done():
+			t.Fatal("Parallel workers did not stop")
+		}
+	}
+}
+
 // TestContentIndexOwnedRedis 用 network=none 的独占 Redis 核验真实 DAG、暂停、有界失败和指定重试。
 // 地址仅接受 loopback，由外部 harness 注入；没有配置则跳过，不连接开发或生产 Redis。
 func TestContentIndexOwnedRedis(t *testing.T) {

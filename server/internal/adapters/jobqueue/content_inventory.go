@@ -17,6 +17,9 @@ import (
 
 const contentInventoryQueue = "fork-content-inventory-v1"
 
+// contentInventoryConcurrency 同时限制本地和全局批次数；每批逐文件处理，避免副本放大磁盘争用。
+const contentInventoryConcurrency = 2
+
 // ContentIndexBatch 是固定 UUID 范围；Sample 限定本轮只交验样本，禁止封存全库。
 // 范围、策略和任务 ID 入队后不变；不携带原片路径、用户信息或恢复配方。
 type ContentIndexBatch = domain.ContentIndexRange
@@ -215,10 +218,11 @@ func (s *ContentIndexQueue) Retry(ctx context.Context, id string) error {
 	return j.Retry(ctx, bullmq.JobState("failed"), nil)
 }
 
-// Run 创建单并发原生消费者，Redis 全局上限防止多个副本放大磁盘争用。
+// Run 创建双并发原生消费者，Redis 全局上限防止多个副本放大磁盘争用。
+// ctx 取消停止领取和处理；process 可被两个批次同时调用，必须隔离批次状态。
 // 进程取消后作业留给 stalled 恢复；不清队列、不吞掉单文件失败、不启动全库扫描。
 func (s *ContentIndexQueue) Run(ctx context.Context, process ContentIndexProcessor) error {
-	if err := s.q.SetGlobalConcurrency(ctx, 1); err != nil {
+	if err := s.q.SetGlobalConcurrency(ctx, contentInventoryConcurrency); err != nil {
 		return err
 	}
 	// 心跳只由真实消费者写入，暂停不等于离线；崩溃后 30 秒自动失效，不把队列非空当作 worker 存活。
@@ -271,7 +275,7 @@ func (s *ContentIndexQueue) Run(ctx context.Context, process ContentIndexProcess
 			return nil, err
 		}
 		return process(ctx, j.Name, batch, checkpoint)
-	}, &bullmq.WorkerOptions{Backend: s.backend, Name: "content-index-v1", Concurrency: 1, MaxStartedAttempts: 10})
+	}, &bullmq.WorkerOptions{Backend: s.backend, Name: "content-index-v1", Concurrency: contentInventoryConcurrency, MaxStartedAttempts: 10})
 	if err != nil {
 		return err
 	}

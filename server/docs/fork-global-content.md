@@ -21,7 +21,7 @@ flowchart LR
 
 管理员可在 Web「管理 → 任务」的存量指纹面板查看覆盖数量、失败资产及错误码、作业依赖、暂停状态和消费者心跳，并开始、暂停、继续或重试指定失败作业。管理接口为 `GET/PUT /api/admin/fork/content-inventory`，仅管理员可用，不改变官方队列枚举或 SDK。
 
-任务在 `immich_bull` 前缀下使用独立队列 `fork-content-inventory-v1`。专用原生消费者由 `server/Dockerfile.content-index` 构建，启动命令为 `content-inventory --worker`；API 和消费者启动时都不会自行创建全库任务。消费者只读挂载原片，以 nice 15、空闲 I/O 优先级、单个 Go 执行线程及 512 MiB 容器内存上限运行。原有 TypeScript worker 保持运行。
+任务在 `immich_bull` 前缀下使用独立队列 `fork-content-inventory-v1`。专用原生消费者由 `server/Dockerfile.content-index` 构建，启动命令为 `content-inventory --worker`；API 和消费者启动时都不会自行创建全库任务。消费者只读挂载原片，以 nice 15、空闲 I/O 优先级、Go 并行度 2 及 512 MiB 容器内存上限运行。原有 TypeScript worker 保持运行。
 
 回填只读取原片，写入已有指纹索引表及 Redis 作业进度，不改照片、EXIF 或文件名。NAS 的私有目录可能需要读取权限：生产消费者丢弃其他 Linux capabilities，仅保留 `DAC_READ_SEARCH`；42 个媒体挂载和容器根目录均为只读，不授予写权限绕过能力。
 
@@ -29,7 +29,7 @@ flowchart LR
 | --- | --- |
 | `--start` | 与 Web「开始」相同，计划全库 DAG；完成覆盖核验后自动封存，已有未完成运行时拒绝重复开始 |
 | `--enqueue N` | N 大于零时只计划最多 N 个样本，绝不进行全库封存；N 为零时显式计划全库 |
-| `--worker` | 消费已创建任务；单进程及 Redis 全局并发均限制为 1 |
+| `--worker` | 消费已创建任务；单进程及 Redis 全局并发均限制为 2，每批逐文件处理 |
 | `--pause` / `--resume` | 暂停领取新任务；执行中批次在下一文件边界等待，并保留作业锁 |
 | `--status ID` | 查询指定节点的状态、进度、结果和通用失败原因 |
 | `--retry ID` | 重试指定失败节点，保持原依赖，不重投已完成节点 |
