@@ -14,6 +14,7 @@ assert.equal(identity.project, 'immich-contract-' + createHash('sha256').update(
 assert.equal(new URL(base).hostname, 'api');
 const runID = 'content-browser-' + Date.now() + '-' + randomBytes(4).toString('hex');
 const output = resolve(state, 'runs', runID); fs.mkdirSync(output, { recursive: true, mode: 0o700 });
+fs.chmodSync(output,0o700);
 const adminCredentials = JSON.parse(fs.readFileSync(resolve(state, 'admin.json')));
 const observations = [], errors = [];
 let admin, owner, browser, failure;
@@ -47,7 +48,11 @@ try {
   assert.equal(basename(sample.file), sample.file);
   await upload('valid-seed', ownerToken, fs.readFileSync(resolve(samples, sample.file)), sample.file);
   const invalid = await upload('invalid-seed', ownerToken, Buffer.from([255, 216, 255, 225, 0, 15, 0]), 'invalid.jpg');
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  // 使用隔离浏览器镜像自带的 Chromium；不把宿主浏览器或真实用户会话带入验收。
+  const installed = fs.readdirSync('/ms-playwright').find(name => /^chromium-\d+$/.test(name));
+  const executablePath = ['chrome-linux64/chrome','chrome-linux/chrome'].map(name=>resolve('/ms-playwright',installed ?? '',name)).find(name=>fs.existsSync(name));
+  assert(executablePath,'Owned Chromium executable required');
+  browser = await chromium.launch({ executablePath,headless: true, args: ['--no-sandbox'] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, locale: 'en-US', serviceWorkers: 'block' });
   const login = await context.request.post(base + '/api/auth/login', { data: { email: adminCredentials.email, password: adminCredentials.password } }); assert.equal(login.status(), 201);
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
