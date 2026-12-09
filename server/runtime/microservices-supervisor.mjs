@@ -47,19 +47,21 @@ process.once('SIGINT', stop);
 /** loadRuntime 从原 worker 安装目录读取固定入口和依赖；失败直接拒绝启动，不回退到原 supervisor。 */
 async function loadRuntime() {
   const require = createRequire(join(serverRoot, 'package.json'));
-  const [{ ConfigRepository }, { SystemMetadataRepository }, { getKyselyConfig }, constants] = await Promise.all([
+  const [{ ConfigRepository }, { SystemMetadataRepository }, constants] = await Promise.all([
     import(pathToFileURL(join(serverRoot, 'dist/repositories/config.repository.js'))),
     import(pathToFileURL(join(serverRoot, 'dist/repositories/system-metadata.repository.js'))),
-    import(pathToFileURL(join(serverRoot, 'dist/utils/database.js'))),
     import(pathToFileURL(join(serverRoot, 'dist/enum.js'))),
   ]);
   const environment = new ConfigRepository().getEnv();
   if (environment.workers.length !== 1 || environment.workers[0] !== constants.ImmichWorker.Microservices) {
     throw Error('Microservices-only configuration required');
   }
-  const { log: ignoredLog, ...databaseConfig } = getKyselyConfig(environment.database.config);
   const { Kysely, sql } = require('kysely');
-  return { db: new Kysely(databaseConfig), sql, SystemMetadataRepository, constants };
+  const { createPostgres } = require('@immich/sql-tools');
+  const { PostgresJSDialect } = require('kysely-postgres-js');
+  // 保留原SQL工厂和连接配置，但由监督器持有客户端；dialect.destroy默认的end()会无限等待残留连接。
+  const postgres = createPostgres({ connection: environment.database.config });
+  return { db: new Kysely({ dialect: new PostgresJSDialect({ postgres }) }), postgres, sql, SystemMetadataRepository, constants };
 }
 
 /** maintenance 读取原系统维护键；首次初始化缺表与上游一样视为正常，其他故障不得冒充可启动。 */
@@ -174,6 +176,10 @@ async function main() {
     }
   } finally {
     await stopCurrent(false);
+    // 业务线程已退出、共享租约已在上层finally释放后，才有界关闭监督器自己的连接池。
+    // end在正常关闭时立即完成；5秒上限只回收本进程残留连接，不强杀worker或其他数据库会话。
+    state('Microservices database connections closing');
+    await runtime.postgres.end({ timeout: 5 });
     await runtime.db.destroy();
     state('Microservices supervisor stopped');
   }
