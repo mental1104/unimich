@@ -25,6 +25,9 @@ type recoveredImageFile struct {
 	closeError error
 }
 
+// NativeFile 为进程内图像工具借用底层只读文件；调用者必须保持包装流存活并通过包装流 Close 清理。
+func (f *recoveredImageFile) NativeFile() *os.File { return f.File }
+
 // Close 允许HTTP正常结束/提前断连重复调用，返回第一次关闭或清理错误。
 func (f *recoveredImageFile) Close() error {
 	f.once.Do(func() { f.closeError = errors.Join(f.File.Close(), f.image.cleanup()) })

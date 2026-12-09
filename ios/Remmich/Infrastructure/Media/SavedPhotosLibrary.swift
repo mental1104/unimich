@@ -113,12 +113,21 @@ final class SavedPhotosLibrary: NSObject {
     private(set) var limited = false
     private(set) var albumTitle = "Remmich"
     private(set) var catalogRevision = 0
+    /// 设备主图库复用同一 PhotoKit 枚举；仅发布元数据变化，不发放上传权限。
+    @ObservationIgnored var catalogDidChange: (() -> Void)?
     @ObservationIgnored private var itemsByTimelineID: [String: SavedPhoto] = [:]
     @ObservationIgnored private var context: SavedPhotosContext?
     @ObservationIgnored private var resolvedAlbumID: String?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var isObserving = false
     @ObservationIgnored private var loadedAuthorization: PHAuthorizationStatus?
+    private var publishedAuthorization: PHAuthorizationStatus?
+    /// 已发布目录必须属于当前授权范围；权限刚变化但新枚举尚未完成时返回 false。
+    var hasCurrentAuthorization: Bool {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        return publishedAuthorization == status && (status == .authorized || status == .limited)
+    }
+
     @ObservationIgnored private var inventoryLoad: (authorization: PHAuthorizationStatus, task: Task<Void, Never>)?
     @ObservationIgnored private var changeRefresh: Task<Void, Never>?
     private var cardCover: (request: CardCoverRequest, image: UIImage)?
@@ -158,8 +167,8 @@ final class SavedPhotosLibrary: NSObject {
         }
     }
 
-    private func publishItems(_ next: [SavedPhoto]) {
-        guard next.count != items.count || !zip(next, items).allSatisfy({
+    private func publishItems(_ next: [SavedPhoto], preparedIndex: [String: SavedPhoto]? = nil, changed: Bool? = nil) {
+        guard changed ?? (next.count != items.count || !zip(next, items).allSatisfy {
             $0.id == $1.id && $0.revision == $1.revision && $0.addedAt == $1.addedAt && $0.asset.isFavorite == $1.asset.isFavorite
         }) else { return }
         if next.first?.id != items.first?.id || next.first?.revision != items.first?.revision {
@@ -167,9 +176,10 @@ final class SavedPhotosLibrary: NSObject {
             cardCoverLoad = nil
             cardCover = nil
         }
-        itemsByTimelineID = Dictionary(uniqueKeysWithValues: next.map { ($0.timelineID, $0) })
+        itemsByTimelineID = preparedIndex ?? Dictionary(uniqueKeysWithValues: next.map { ($0.timelineID, $0) })
         items = next
         catalogRevision &+= 1
+        catalogDidChange?()
     }
 
     func configure(_ next: SavedPhotosContext) {
@@ -182,6 +192,17 @@ final class SavedPhotosLibrary: NSObject {
             albumTitle = "Remmich"
         }
         context = next
+    }
+
+    /// 账号退役时同步移除内存目录并注销 PhotoKit；旧枚举结果不能回填新账号。
+    func reset() {
+        stopObserving()
+        invalidateInventory()
+        context = nil
+        publishedAuthorization = nil
+        resolvedAlbumID = nil
+        publishItems([])
+        state = .loading
     }
 
     func startObserving() {
@@ -223,6 +244,10 @@ final class SavedPhotosLibrary: NSObject {
             return
         }
         invalidateInventory()
+        // 授权范围改变时先撤回旧设备目录，不能在新的 limited 枚举完成前继续展示完整权限快照。
+        if allPhotos, publishedAuthorization != status {
+            publishItems([])
+        }
         limited = status == .limited
         guard status == .authorized || status == .limited else {
             publishItems([])
@@ -252,25 +277,73 @@ final class SavedPhotosLibrary: NSObject {
         guard !Task.isCancelled, generation == owner else { return }
         let preferredAlbumID = context.albumID ?? resolvedAlbumID
         let allPhotos = allPhotos
-        let operation = Task.detached(priority: priority) { try Self.read(context, preferredAlbumID: preferredAlbumID, allPhotos: allPhotos) }
-        do {
-            let snapshot = try await withTaskCancellationHandler {
-                try await operation.value
-            } onCancel: { operation.cancel() }
-            guard !Task.isCancelled, generation == owner,
-                  PHPhotoLibrary.authorizationStatus(for: .readWrite) == authorization else { return }
-            publishItems(snapshot.items)
-            albumTitle = snapshot.title
-            resolvedAlbumID = snapshot.albumID
-            state = snapshot.state == .missing && limited ? .limitedUnavailable : snapshot.state
-            loadedAuthorization = authorization
-        } catch is CancellationError {
-            // A replacement query or departure owns the next result.
-        } catch {
-            guard generation == owner else { return }
-            publishItems([])
-            state = .failed(error.localizedDescription)
+        if allPhotos, items.isEmpty {
+            // 先从当前授权范围读取有界首页；全量枚举仍由同一 owner 完成，不能把首页标成加载完成。
+            // 首屏先到，再扩展有界浏览窗口；不让启动后第一次滑动直接落到尚未恢复的全库身份上。
+            for limit in [64, 512] {
+                let opening = Task.detached(priority: .userInitiated) {
+                    try Self.read(context, preferredAlbumID: nil, allPhotos: true, limit: limit)
+                }
+                do {
+                    let snapshot = try await withTaskCancellationHandler { try await opening.value } onCancel: { opening.cancel() }
+                    guard !Task.isCancelled, generation == owner,
+                          PHPhotoLibrary.authorizationStatus(for: .readWrite) == authorization else { return }
+                    if !snapshot.items.isEmpty {
+                        publishedAuthorization = authorization
+                        publishItems(snapshot.items)
+                        albumTitle = snapshot.title
+                        state = .ready
+                        #if DEBUG
+                            StartupReadinessTrace.record(limit == 64 ? "deviceOpeningWindowPublished" : "deviceBrowseWindowPublished")
+                        #endif
+                    }
+                } catch is CancellationError {
+                    return
+                } catch {
+                    // 有界查询失败仍尝试原全量读取，不将故障当作空图库或新的授权。
+                }
+            }
         }
+        // 工作任务保留旧数组与索引直到 MainActor 发布结束，再在工作执行器释放。
+        // 返回 Void，避免把未变化的新快照或最后一份旧 PhotoKit 元数据带回主线程析构。
+        let operation = Task.detached(priority: priority) { [weak self, previous = items, previousIndex = itemsByTimelineID] in
+            do {
+                let snapshot = try Self.read(context, preferredAlbumID: preferredAlbumID, allPhotos: allPhotos)
+                try Task.checkCancellation()
+                let changed = snapshot.items.count != previous.count || !zip(snapshot.items, previous).allSatisfy {
+                    $0.id == $1.id && $0.revision == $1.revision && $0.addedAt == $1.addedAt && $0.asset.isFavorite == $1.asset.isFavorite
+                }
+                let index: [String: SavedPhoto]? = changed ? Dictionary(uniqueKeysWithValues: snapshot.items.map { ($0.timelineID, $0) }) : nil
+                try Task.checkCancellation()
+                await MainActor.run { [weak self] in
+                    guard let self, !Task.isCancelled, generation == owner,
+                          PHPhotoLibrary.authorizationStatus(for: .readWrite) == authorization else { return }
+                    publishedAuthorization = authorization
+                    publishItems(snapshot.items, preparedIndex: index, changed: changed)
+                    albumTitle = snapshot.title
+                    resolvedAlbumID = snapshot.albumID
+                    state = snapshot.state == .missing && limited ? .limitedUnavailable : snapshot.state
+                    loadedAuthorization = authorization
+                    #if DEBUG
+                        if allPhotos {
+                            StartupReadinessTrace.record("deviceInventoryPublished")
+                        }
+                    #endif
+                }
+                withExtendedLifetime((snapshot, index)) {}
+            } catch is CancellationError {
+                // 新目录或离开页面拥有下一次结果；不发布取消状态。
+            } catch {
+                let message = error.localizedDescription
+                await MainActor.run { [weak self] in
+                    guard let self, !Task.isCancelled, generation == owner else { return }
+                    publishItems([])
+                    state = .failed(message)
+                }
+            }
+            withExtendedLifetime((previous, previousIndex)) {}
+        }
+        await withTaskCancellationHandler { await operation.value } onCancel: { operation.cancel() }
     }
 
     private nonisolated struct Snapshot: Sendable {
@@ -280,11 +353,16 @@ final class SavedPhotosLibrary: NSObject {
         var items: [SavedPhoto] = []
     }
 
-    private nonisolated static func read(_ context: SavedPhotosContext, preferredAlbumID: String?, allPhotos: Bool) throws -> Snapshot {
+    private nonisolated static func read(_ context: SavedPhotosContext, preferredAlbumID: String?, allPhotos: Bool, limit: Int? = nil) throws -> Snapshot {
         try Task.checkCancellation()
         if allPhotos {
             let options = PHFetchOptions()
             options.includeHiddenAssets = false
+            if let limit {
+                options.fetchLimit = limit
+                options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+                options.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+            }
             let assets = PHAsset.fetchAssets(with: options)
             var items: [SavedPhoto] = []
             assets.enumerateObjects { asset, _, stop in

@@ -50,7 +50,7 @@ func TestWorkerMetadataEventsDifferential(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer timelineQueue.Close()
-	timeline := application.NewTimelineDates(ctx, NewMediaStore(pool, config.IphoneBackup{}), timelineQueue)
+	timeline := application.NewTimelineDates(ctx, NewWorkerMediaStore(pool, config.IphoneBackup{}), timelineQueue)
 	defer timeline.Close()
 	jobs, err := jobqueue.NewWorkerMetadataEventProducer("127.0.0.1:6379", "", "", 0)
 	if err != nil {

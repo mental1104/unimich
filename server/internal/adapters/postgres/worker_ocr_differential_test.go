@@ -111,7 +111,7 @@ func TestWorkerOCRProtocolCase(t *testing.T) {
 	if err := model.Configure(domain.MachineLearningEndpoints{Enabled: true, URLs: urls}); err != nil {
 		t.Fatal(err)
 	}
-	events := application.NewWorkerOCRWorkflowEvents(NewMediaStore(pool, config.IphoneBackup{}), probe)
+	events := application.NewWorkerOCRWorkflowEvents(NewWorkerMediaStore(pool, config.IphoneBackup{}), probe)
 	handler := application.NewWorkerOCR(store, info, model, probe, events, func() time.Time { return now })
 	client := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379"})
 	defer client.Close()

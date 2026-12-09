@@ -50,7 +50,7 @@ func TestWorkerMetadataCompositionDifferential(t *testing.T) {
 	}
 	defer pool.Close()
 	store := NewIdentityStore(pool)
-	media := NewMediaStore(pool, config.IphoneBackup{})
+	media := NewWorkerMediaStore(pool, config.IphoneBackup{})
 	files, err := storage.NewMediaFiles(input.Root, media)
 	if err != nil {
 		t.Fatal(err)

@@ -443,7 +443,7 @@ struct AppShellView: View {
             .onChange(of: media.management.revision) { _, _ in
                 sessionController?.libraryIndex.syncNow(metadataDates: media.management.takeMetadataDateProjections(),
                                                         partnerTimelineRefresh: media.management.takePartnerTimelineRefreshRequest(), manager: media.management)
-                media.photoBackups.automaticLibraryChanged()
+                media.photoBackups.automaticManagementChanged()
                 media.photoBackupAlbumAutomation.managementChanged(media.management.revision)
             }
             .onChange(of: media.photoBackups.running) {
@@ -451,7 +451,10 @@ struct AppShellView: View {
                     media.photoBackupAlbumAutomation.contentsChanged()
                 }
             }
-            .onChange(of: media.localMediaMatches.revision) { _, _ in media.photoBackupAlbumAutomation.contentsChanged() }
+            .onChange(of: media.localMediaMatches.revision) { _, _ in
+                media.photoBackupAlbumAutomation.contentsChanged()
+                media.refreshDeviceGalleryLinks()
+            }
             .onChange(of: media.localMediaMatches.running) {
                 _, running in if !running {
                     media.photoBackupAlbumAutomation.contentsChanged()
@@ -466,14 +469,17 @@ struct AppShellView: View {
             .task(id: "\(exportScenePhase):\(routeStatus):\(activeRoute?.endpoint.absoluteString ?? ""):\(session.userID)") {
                 guard exportScenePhase == .active, routeStatus == .connected else { return }
                 while !Task.isCancelled {
-                    await libraryIndex.discoverServerUpdates(visibleSummaries: photos.bucketSummaries)
+                    await libraryIndex.discoverServerUpdates(visibleSummaries: photos.serverBucketSummaries)
                     do { try await Task.sleep(for: .seconds(15)) } catch { return }
                 }
             }
-            .task(id: media.hasShownStartupPhoto || photos.loadState == .empty) {
+            .task(id: "\(routeStatus):\(media.hasShownStartupPhoto || photos.loadState == .empty)") {
                 #if DEBUG
+                    // 缓存首图可早于连接就绪；到达验收必须等待真实服务器路由，不能提前消费唯一启动机会。
                     guard media.hasShownStartupPhoto || photos.loadState == .empty,
-                          let probe = LiveDeviceAcceptanceProbe.current, probe.claimShellNavigation() else { return }
+                          let probe = LiveDeviceAcceptanceProbe.current,
+                          probe.scenario != .arrivals || routeStatus == .connected,
+                          probe.claimShellNavigation() else { return }
                     tabSelectionState.selection = probe.scenario == .cache ? .account : probe.scenario == .video ? .videos : .photos
                     if probe.scenario == .arrivals, let sessionController {
                         probe.startArrivals(session: sessionController)
@@ -511,8 +517,10 @@ struct AppShellView: View {
             }
             .accessibilityHidden(viewerPresentations.activeID != nil)
             .overlay { AssetViewerPresentationOverlay(presentations: viewerPresentations) }
-            .onChange(of: viewerPresented || !viewerPresentations.entries.isEmpty) { _, presented in
+            .onChange(of: viewerPresented || !viewerPresentations.entries.isEmpty, initial: true) { _, presented in
                 libraryIndex.setTimelinePublicationDeferred(presented)
+                photos.setCatalogPublicationDeferred(presented)
+                videos.setCatalogPublicationDeferred(presented)
             }
     }
 

@@ -161,7 +161,10 @@ actor LibraryIndexSynchronizer {
                 // Legacy installs may have no scope certificate because their first complete
                 // verification was already blocked by the server's short month. In that case
                 // only freshly scoped rows may be published; no uncertified omissions are copied.
-                canPublishFreshIncompleteMonths = current.isKnown && certificate == nil
+                // 同策略凭据若在accept前中断，会指向building而非accepted代际。
+                // 此时仍不授权旧行复用；fresh重核全部已接受月份后，仅发布实际返回的行。
+                let interruptedSamePolicy = certificate?.policy == current && needsFreshPartnerRead
+                canPublishFreshIncompleteMonths = current.isKnown && (certificate == nil || interruptedSamePolicy)
                     && !fullReconciliation && dateProjections.isEmpty
                 // 旧partial无凭据或策略改变时，fresh重核所有已接受月份再续小批；未读月份并无旧行可复用。
                 // 完整旧目录或未知策略仍保留原全量校验，不能凭同计数猜作用域一致。
@@ -177,7 +180,9 @@ actor LibraryIndexSynchronizer {
                 partnerPolicy = nil
             }
             let reader: any TimelineReading
+            // 完整核验必须绕过可重放GET；旧缓存即使数量相等，也不能证明当前月份完整。
             let usesOrdinaryReader = dateProjections.isEmpty && !forceFreshAllMonths && !needsFreshPartnerRead
+                && !(fullReconciliation && partnerPolicy != nil)
             if usesOrdinaryReader {
                 reader = source
             } else {

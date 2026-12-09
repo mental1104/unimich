@@ -708,7 +708,8 @@ struct AssetViewerView: View {
             }
             .task(id: "\(session.selectedAssetID)|\(media.management.generation)|\(openingIsActive)") {
                 guard !openingIsActive, !isDismissing, let asset = session.selectedAsset else { return }
-                await favorite.refresh(asset, manager: media.management, local: media.savedPhotosLibrary)
+                await favorite.refresh(asset, manager: media.management,
+                                       local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil))
             }
             .onChange(of: videoConnectionContext) { old, current in
                 favorite.reset()
@@ -1933,7 +1934,8 @@ struct AssetViewerView: View {
                 HStack(spacing: 0) {
                     if let asset = session.selectedAsset {
                         Button {
-                            Task { await favorite.toggle(asset, manager: media.management, local: media.savedPhotosLibrary) }
+                            Task { await favorite.toggle(asset, manager: media.management,
+                                                         local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil)) }
                         } label: {
                             Group {
                                 if favorite.busy {
@@ -1945,7 +1947,8 @@ struct AssetViewerView: View {
                             .foregroundStyle(favorite.value(for: asset) ? Color.red : Color.primary)
                             .frame(width: controlHitSize, height: controlHitSize)
                         }
-                        .disabled(favorite.busy || !favorite.canChange(asset, manager: media.management, local: media.savedPhotosLibrary))
+                        .disabled(favorite.busy || !favorite.canChange(asset, manager: media.management,
+                                                                       local: media.savedPhotosLibrary ?? (asset.isDeviceOnly ? media.deviceGallery.library : nil)))
                         .accessibilityLabel(L10n.string(favorite.value(for: asset) ? "Unfavorite" : "Favorite"))
                         .accessibilityValue(favorite.value(for: asset) ? "On" : "Off")
                         .accessibilityIdentifier("asset-viewer-favorite")
@@ -1960,7 +1963,7 @@ struct AssetViewerView: View {
                     .accessibilityValue(showsInfo ? "Shown" : "Hidden")
                     .accessibilityIdentifier("asset-viewer-info")
 
-                    if media.management.client != nil {
+                    if media.management.client != nil, session.selectedAsset?.isDeviceOnly == false {
                         Button { showsManagement = true } label: {
                             Image(systemName: "slider.horizontal.3").frame(width: controlHitSize, height: controlHitSize)
                         }
@@ -1975,7 +1978,7 @@ struct AssetViewerView: View {
 
                 Spacer(minLength: 12)
 
-                if media.canDownloadAssets, let asset = session.selectedAsset {
+                if media.canDownloadAssets, let asset = session.selectedAsset, !asset.isDeviceOnly {
                     MediaDownloadButton(asset: asset, media: media) { saved in
                         Image(systemName: saved ? "checkmark" : AssetViewerExportAction.download.systemImage)
                             .font(.title2.weight(.semibold))
@@ -1992,7 +1995,7 @@ struct AssetViewerView: View {
 
     /// 只对远程静态照片提供新刷新流程；Saved Photos、视频和Live Photo沿用原有播放/读取行为。
     private var supportsFreshStillRefresh: Bool {
-        media.savedPhotosLibrary == nil && media.management.client != nil
+        media.savedPhotosLibrary == nil && media.management.client != nil && session.selectedAsset?.isDeviceOnly == false
             && session.selectedAsset?.mediaKind == .image && session.selectedAsset?.livePhotoVideoID == nil
     }
 

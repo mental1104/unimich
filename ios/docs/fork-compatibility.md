@@ -1,6 +1,126 @@
+## 2026-12-08：MacBook Swift 工作区整合
+
+导入来源 HEAD `3fa98baacaecbf18f65189dbc8e01e8b3853a2c6` 及未提交修改，保留本仓库 Unimich 命名和原生产品精简。客户端变更与历史失败/验收边界见下方来源记录。Xcode 27.2、iPadOS 27.3 Beta、物理 iPad arm64/jobs 1 签名测试构建通过；TimelinePhotoDensityTests 与 PhotoBackupQueuePresentationTests 两组共 13 项测试通过，0 失败、0 跳过。严格 codesign 校验及目标设备描述文件核对通过，最终整合包原位安装并恢复无诊断参数的普通启动，随后确认进程存活。两种语言各 1902 个资源键一致、plutil 校验及 git diff --check 通过。未修改服务端 API 定义、SDK 或数据库，未部署 NAS；本轮无 iPhone、真实触摸性能或完整上传闭环认证。原设备数据保留。
+
+## Native-only product checkout, 2026-12-08
+
+The product now maintains the existing Swift client in `ios/` only. The legacy Flutter/Dart mobile client, Android packaging, dedicated Rust/Dart bridge, Dart OpenAPI generation and associated mobile CI/devcontainer/release hooks have been removed. This is repository cleanup, not a rewrite of this client. The existing backup error log now uses explicit self captures for two properties so Swift 6 can compile it; no app feature, API source, server contract, backend worker or Web behavior changes. Android is paused; the removed client remains recoverable from Git history.
+
+The cleanup configuration checks and the 18 remaining version-transition tests pass. The existing standalone fork-contract command fails because its explicit source list omits types now used by `LibraryMutationClient` (including `MediaAccountScope` and `LocalMediaSavePermit`); the script and client inputs match the fetched dev baseline. This is an existing check failure, not passing contract evidence. The native iPhone/iPad arm64 build succeeds after that log-only compile fix. Development signing remains blocked: Xcode has no signed-in account and the required app provisioning profile is absent. No new physical-device or production-library acceptance is claimed.
+
 ## Unimich product name, 2026-12-04
 
 The product display name is Unimich across the server, Web and personal iOS client. Existing Bundle IDs and SideStore installation identity are preserved; the Xcode project/scheme, Keychain, local storage, system Photos album and server protocol identities are not renamed. Static checks confirm 1856 matching localization keys per language and matching format placeholders. NAS lacks swiftc, so compilation, signing and device upgrade remain unverified. Current GitHub and SideStore content URLs retain the existing immix repository address. No production or device deployment occurred.
+
+# 2026-12-06：图库同步实时状态与开关反馈
+
+汇总及详情把当前执行身份与持久阶段分开，扫描/预检不算上传；O(1) 小计投影保留主图库性能。已准备 native 方案可离线保存明确开关意愿，首次准备仍需要连接，上传门禁不变；准备显示进度，防重复点击。无 API/mobile/SDK、数据库格式或后台上传许可变化，无上游同步或部署。
+
+FE9E0F52：54 方法/53 通过、1 旧接管失败（旧预算包同样失败）、0 跳过；两个新回归通过，格式/资源/diff 检查通过，全局独立契约仍缺既有输入。测试宿主普通启动曾报证书不信任，证书/描述文件实际与旧包一致；同代码普通构建两端安装及启动通过，未更改系统信任。新鲜手机状态为 454 待处理+269 暂停、0 上传、2 失败，已连接且自动开关关闭。开关实际物理点击和真实上传未验收；详见 [同步状态记录](gallery-sync-live-status-20261206.md)。
+
+# 2026-12-06：设备磁盘缓存额度
+
+iPhone 本机媒体 LRU 为 5 GiB、iPad 为 1 GiB，兼容回退管线同额度；按需占用，原有缓存保留。远端持久缩略图、解码内存、API/mobile/SDK、持久格式和来源/权限/备份许可不变，无上游同步或部署。
+
+最终 4CDBC591 构建、严格签名、两端原位安装与普通启动通过；离线组 11/11、零跳过，格式 lint/diff-check 通过。全局独立契约仍缺既有显式输入，未跳过；未重复完整性能或 LRU 压力测试。详见 [缓存记录追加](thumbnail-retention-and-pack-estimate-20261206.md)。
+
+# 2026-12-06：远端持久缩略图与 PhotoKit 有界缓存
+
+远端缩略图持久保存、旧缓存迁移、跨缩放复用；PhotoKit 自维护展示缩略图进入本机媒体 512 MiB LRU，继续核查权限和精确来源版本。运行时退出保留磁盘，删除当前账户数据不重新启用补齐。API/mobile/SDK、数据库格式及原片/备份授权不变，无上游同步、推送/合入或 NAS 部署。
+
+最终 4CFD 构建、严格签名、匹配符号档案核对通过；离线组 11/11，扩大 193/191、0 跳过，两个既有失败未放宽，全局独立契约仍缺既有输入。11 文件 lint 通过。两端原位安装及普通启动通过；手机首次锁屏失败后解锁重试成功，物理手感未测。服务端关闭，不代表未缓存图片或全库同步已就绪。约 3 GB 是远端单份规格样本外推，Photos 多档另计，包式后端尚未实施；详见 [缓存与容量记录](thumbnail-retention-and-pack-estimate-20261206.md)。
+
+# 2026-12-06：追加 iPhone 原位安装
+
+按用户新要求，5216 十列上限版已安装 iPhone 15 Pro 并普通启动成功；核对源码、签名及目标设备描述文件，保留数据。未测物理手势或性能；此前仅 iPad 的范围说明保留为历史阶段。无 API/数据库/服务端变化。
+
+# 2026-12-06：实际十列上限与无变化刷新复用
+
+手机和平板实际每行最多十张，旧高密度偏好收敛；保持默认手机五张、平板十张。无变化目录版本刷新复用原照片宿主，元数据继续更新，新增资产仍安全安装。无服务端 API/mobile/SDK 或数据库格式变化，无上游同步、推送/合入或 NAS 部署。
+
+实际密度源码离线 14 组合及旧偏好通过；无变化刷新回归旧版失败、修复版通过，修复宿主 189 方法中 187 通过，两个既有失败及全局独立契约缺输入保留。最终 5216 包构建、签名、符号与 iPad 安装通过；锁屏阻止最终启动及真机回放，手机未操作。备份 23 暂停/3 待核查与索引停滞分开记录；全目录最新样本 24/32 的失败仍未解决，开场 32/32 不替代完整到达验收。详见 [本轮记录](ten-column-refresh-correctness-20261206.md)。
+
+# 2026-12-05：缩放交接任务恢复与重复正确性验收
+
+原生照片格子缩放恢复可见时显式恢复已有图片任务，保持当前身份、取消、来源/账号与备份门禁。无并发/容量增加，无服务端 API/SDK/mobile 或数据库格式变化。DEBUG 密度长等待改为核对图片完整性，并重新解析当前就绪控制器；未加长等待阈值。无上游同步、推送/合入或 NAS 部署，未操作 iPhone。
+
+旧版重复检查抓到 96 个长期无任务空格；新增两参数回归在旧 52 失败、修复组 6/6 通过。最终 A7 构建、严格签名、匹配 dSYM、iPad 安装及普通启动通过；扩大 188 方法两轮均 186 通过，两个既有失败方法共五条断言保留，零跳过。格式 lint/diff-check 通过；全局独立契约仍缺既有显式编译输入。
+
+三轮密度最密最终 928/928、922/922、922/922，均恢复默认 10 列；默认三轮及追加 205,870 项完整目录滚动停稳约 1 秒全齐。最新三轮各 32/32 在页、指定 12/12 实际解码，原片读取零次；非全库同步认证。普通保留缓存启动首图回报 666/772 ms；仍有约 117 ms 默认滚动长帧，真实双指/手机性能及更早偶发启动等待失败未验收。保留回退与数据，详见 [多轮正确性记录](thumbnail-handoff-correctness-20261205.md)。
+
+# 2026-12-05：首屏过渡与最新照片优先
+
+手机默认 5 列、iPad 全屏默认 10 列；本地密度偏好迁移到 v2，保留其他明确选择。Root 使用 Core Animation 相册过渡，首屏就绪即退场，无固定停留。当前可见项、最近 48 张、历史邻近窗口依次准备；有界推测与历史缓存使用 utility，缓存 actor 优先较新拍摄或上传项。保留同步/账号/来源/权限/取消与备份门禁；服务端 API/SDK/mobile、数据库格式不变，无上游同步、推送/合入或 NAS 部署。
+
+最终 52FE8AF0 构建、严格签名、匹配 dSYM、iPad 原位安装及普通启动通过；124 方法中 122 通过，两个既有失败方法共五条断言保留。15 文件格式 lint、diff-check 通过；全局独立契约仍缺既有显式编译输入。默认 10 列三轮 12 腿停稳约 1 秒均全齐，含 205,870 项完整目录；六档最密首次计划采样 922/922。最新 32/32 在页、指定 12/12 实际解码，原片读取零次；不代表全库同步完成。开场仍有约 115 ms 长帧，真实双指与手机性能未验收；本轮未操作 iPhone。保留旧包回退、个人数据与缓存，详见 [本轮记录](recent-first-startup-20261205.md)。
+
+# 2026-12-05：可见图片优先与只读展示查询
+
+保持 6 并发/512 容量，可见需求优先，普通/缩放推测预热统一最多两消费者；离屏独占需求取消，共享可见任务继续交付。小批展示证明查询使用同账号 WAL 的独立只读执行器，复用原 SQL/JSON/租约及权限核证，缺失账号数据库不创建；写入、同步、备份授权和持久格式不变，无服务端/API/SDK/mobile 变化。
+
+最终 980AF744 构建、签名、匹配 dSYM、iPad 原位安装和普通启动通过；120 项定向方法 118 通过，相同两个基线失败保留。12 文件格式 lint、diff-check 通过，全局独立契约仍缺既有编译输入。性能宿主 33 与交付包生产性能源码一致，仅 opt-in 探针函数体变化。20.6 万项三轮完整目录及交付包追加轮，停稳约 1 秒均全齐；最密 922/922 首次计划采样全齐。最新 32/32 在页、指定 12/12 实际解码、网格原片零读取；两次早期读取失败原因仍待追踪，不宣称全库同步完成。开场长帧、完整目录后台恢复时间和真实双指手感仍有边界，详见 [本轮性能记录](visible-thumbnail-priority-20261205.md)。保留回退、个人数据与缓存，未操作 iPhone、推送/合入或部署 NAS。
+
+# 2026-12-05：iPad 缩略图恢复与展示索引连续性
+
+临时容量/来源待确认自动退避恢复，主线程全库计数移到工作执行器，共享来源查询独立取消；同账号/同 Photos 权限且已接受的索引在重新恢复时保留 ready，旧租约/负向事实仍立即退休，Nuke 键绑定展示 epoch，最终读取继续核证当前 SQLite 与 Photos 版本。无服务端/API/SDK/mobile/持久格式变化，无推送/合入或 NAS 部署。
+
+最终 ED19B1A5 已构建、严格签名、原位安装 iPad、匹配独立 dSYM。93 个定向方法中 91 通过；两个失败方法已旧包同机重放，未放宽测试。8 文件格式 lint、diff-check 通过；全局独立契约缺既有编译输入仍失败。开场滑动仍缺图（复测 6/18），稳态四腿全齐；性能未全面验收。最新 32/32 在页、指定 12/12 实际解码、原片读取零次，非全库同步证明。已恢复普通启动，保留回退和个人数据。详见 [性能续修记录](thumbnail-backpressure-20261205.md)。
+
+# 2026-12-05：连续照片网格与紧凑排布
+
+主相簿缩放只调整独立照片列数：iPhone 1/3/5/10/15/30，iPad 按实际内容宽度适配；跨日期无分组标题、无照片间距，左上角显示真实可见日期范围，同步状态保留。账号/来源验证、取消、选择与查看器返回契约保留。无服务端 API/SDK/mobile/持久格式变化，无上游同步、推送/合入或 NAS 部署。
+
+最终 02BC2207 已构建、严格签名、匹配独立 dSYM 并原位安装到 iPhone/iPad；两台六档程序检查完成，日期实际可见，照片身份/数量完整。67 项定向回归中 65 通过，新密度/日期用例全通过；2 个既有失败方法的 11 条断言已旧 F8A81614 同机重放，未跳过或放宽。全局独立契约仍缺既有编译输入依赖。最密档仍缺图，物理触摸与完全流畅未验收，不能称为性能修复完成。详见 [连续网格记录](native-photo-density-20261205.md)。保留原位回退及个人数据。
+
+最终新照片复核 32/32 最新样本在页、12/12 指定照片实际解码、原片读取零次；仅开场窗口，不宣称全库同步完成。两台设备已恢复普通启动。
+
+# 2026-12-05：iPad 性能续查，尚未验收
+
+只使用 iPad，保留同步可靠性修复；自动备份纯任务校验/展示索引准备移到工作执行器，展示 SQLite 的恢复先于整份备份证明恢复。账号/端点、Photos 权限、取消、持久化和上传门禁保留，展示证明不提升为备份证明。
+
+最终 F8A81614 构建、严格签名及原位安装通过，独立 dSYM UUID 匹配。75 个定向回归中 74 通过、1 个已旧包同机重放的 Live Photo 接管方法失败，零跳过。新增阻塞备份恢复时仍可使用已接受展示索引、期间撤权/换号拒绝旧租约的三参数回归由旧包失败转为通过。全局独立契约依然缺既有输入依赖，未绕过。
+
+真实程序滚动仍有一轮最后 1/46 张有图，缩放列表最大间隔仍 314.03 ms，不能宣称性能通过。详情及采样/计时限制见 [主相簿性能记录](main-album-performance-20261205.md)。最终新照片复核仍通过：32/32 在页、12/12 实际解码，原片读取零次；当前页 147,049 项，已恢复普通启动。同步期间目录持续变化，跨轮不是固定数据集基准。无服务端/API/SDK/mobile/持久格式变化，无推送/合入或 NAS 部署；保留原位回退和个人资料。
+
+# 2026-12-05：主相簿与同步可靠性续修
+
+iPhone 最近性能修复版普通启动首图 962/706/698 ms，174/180 个扩展回归通过，6 个已冻结包重放的基线失败保留；缩略图暂停完成后恢复回调回归由旧包失败转为修复包通过。用户仍反馈连续滑动后长期缺图，不能宣称浏览性能通过。系统手势 Runner 仍受免费三 App 上限限制，独立契约脚本仍缺既有输入依赖。详见 [主相簿逐轮证据](main-album-performance-20261205.md)。
+
+用户已带走 iPhone，后续仅操作 iPad，重心改为同步可靠性。服务端最新月份完整但 iPad 当前照片页样本全缺；一致性检查通过的停机副本显示已接受代际与持久策略凭据不同步。同一已知策略的中断恢复现在重新读取已接受月份，仅发布 fresh 返回行，不能用错误代际授权旧遗漏行；完整核验及未知/改变策略保持严格拒绝。最终包已构建、严格签名、原位安装并普通启动。71 项索引回归最终为 69 通过、2 个已旧包重放的失败；新增中断恢复回归由失败转通过。完整核验改用 fresh 读取，DEBUG 探针等连接就绪后启动。
+
+两次 iPad 到达检查（含保留缓存的进程重启）最新样本 32/32、精确新照片 12/12 在当前页，且 12/12 实际解码、原片读取零次。持久 accepted 与策略凭据同为 42，quick_check=ok，90,045 项，12 项样本全部已 accepted。2026-01/04/05 三个月仍核验不完整，全库与持续后台同步未认证。详见 [同步恢复与验收证据](sync-reliability-ipad-20261205.md)。
+
+本轮无服务端 API/SDK、官方 mobile、数据库格式或备份合同变更，无生产部署/写入、推送或合入；原位覆盖冻结包可回退，保留个人数据。
+
+# 2026-12-04：缩放性能阶段验证
+
+本轮仅修改个人 iOS 客户端，未同步上游、修改服务端 API/SDK/mobile/持久格式或部署。大目录布局、驻留分页和 PhotoKit 查找表改为并发准备，保留源授权、账号代际与取消约束；缩放/目录发布、语言资源和备份 UI 统计做复用优化。
+
+iPad 原位安装并完成程序驱动的三轮列表与单张缩放流程；225 个扩展测试中 207 通过、18 个失败，失败方法集合与原始冻结包一致，未将基线失败算成通过。完整回归仍失败，全局独立契约脚本仍缺输入依赖。列表仍有 130.65 ms 长间隔；真实触摸、识别器竞争、iPhone 和全媒体未验收，不能宣称全面修复。
+
+详见 [本轮报告](pinch-performance-ipad-20261204.md)。源码保留隔离分支，未合入/推送；覆盖此前冻结包可回退，不卸载或删除个人数据。
+
+# 最新续修验证（2026-12-04）
+
+原来的 3 个自动备份失败已修复。手动结束只接续真实 Photos 待处理事件，观察器在手动扫描前建立；管理 revision 不再触发原生目录重扫，旧相簿模式保留原调度。HTTP 夹具正确回读同步 ACK，没有修改产品检查点校验或放松断言。
+
+Xcode 27.2 / iPhone 15 Pro iOS 27.3 的签名构建成功。原生自动备份 **25/25 测试（35 参数用例）通过**；图库及相关回归 **96/96 测试（136 参数用例）通过**，真机 PhotoKit 写入 **1 项跳过**。合计 121 个测试、171 参数用例，0 失败。测试安装前后备份诊断 SHA256 一致；小文件见证不能替代全库审计。SwiftFormat 0.64.5、diff 和严格签名检查通过。首次 XCTest 宿主启动被系统拦截；证书和配置有效，普通启动成功，原样重试通过，没有更改信任设置。
+
+没有 API、SDK、官方客户端或数据库格式变化；独立契约脚本既有依赖清单缺失未改。自动同步保持原设置，真实服务器新增上传闭环、逐类媒体及持续后台仍未认证。无推送、无生产部署。以下保留上一轮失败和验收边界作为历史记录。
+
+# 上一轮验证记录（2026-12-04）
+
+Xcode 27.2 / iPhone 15 Pro iOS 27.3，Debug arm64/jobs 1 签名 build-for-testing 成功；最终真机聚焦回归 96 个测试通过（136 个参数用例），0 失败，1 项真机 PhotoKit 写入测试按设计跳过。原生自动备份套件另测 20/23 通过，3 个失败保留记录；全局独立契约脚本仍被基线 swiftc 依赖清单阻塞。SwiftFormat 0.64.5、strings plutil、git diff --check 通过。
+
+最终版本原位安装到 iPhone 15 Pro 并正常启动；本机当天照片、暂停角标、PhotoKit 原图、同步详情和本机视频目录已观察。原生网格历史报告不代表本次滚动性能认证。同步关闭，真实新增上传/逐类媒体/持续后台未认证。面板动画误触启动的元数据准备已在同步关闭时重启中止，未看到进入上传。保留特性分支，自动备份套件三个失败未解决前不声称全面回归通过。详细过程见 [device-first-gallery.md](device-first-gallery.md)。
+
+## 2026-12-04：本机优先图库与同步状态
+
+本次保留原工作区已安装的原生网格/ThumbnailEngine，并通过完整 SQLite 关联投影避免热缓存上限造成重复；历史性能报告不代表组合版本已验收。
+
+基于 Immich dev dae0ca73b，仅修改个人 ios/ 客户端。主时间线合并当前 PhotoKit 目录与已接受的远端索引，本机项目无需先上传即可显示；新原生身份贯穿上传前后，真实 API UUID 与稳定 UI 身份分离。设备照片显示、原备份同意与完整成功回执分开；角标、详情状态及重试来自原持久队列，远端增量探测仍只使用远端计数。原照片/视频/Live Photo/RAW+JPEG 上传、查重、账号代际和资源核验路径保留；无服务器接口、官方 mobile/、SDK、数据库迁移或隐式生产部署。
+
+已运行 SwiftFormat 0.64.5 全部 530 文件 lint、strings 格式及 diff 检查。独立契约脚本已执行，仍因基线遗漏 MediaAccountScope、LocalMediaSavePermit、增量/下载来源等 swiftc 输入失败。最终构建和聚焦回归结果随根 change.log 回读更新。真机大图库性能、真实账号新照片上传及各特殊资源逐类验收尚未验证，不以模型测试代替设备验收；自动同步明确限于现有原生前台调度。详见 [设计与验收入口](device-first-gallery.md)。
 
 > 2026-12-02：客户端迁入 Immich dev 的 ios/；源码/接口行为不变，维护及实际验证边界见 [迁移说明](monorepo.md)。
 
@@ -1217,3 +1337,15 @@ The first album stream experiment implicitly created one AlbumToAssetBackfillV1 
 The final reminder is explicitly a feasibility question: whether system Shared Library membership can be uploaded and maintained for later tenant storage optimization. The investigation is complete, with a capability limitation rather than an implemented automatic-label feature. Existing Immich metadata can maintain known client JSON facts: a read-only check of only this goal's synthetic PNG found two metadata rows including one backup-origin row, with no production write for this audit. However, the audited public Photos/PhotosUI headers and Swift interfaces provide no reliable per-asset iCloud Shared Library membership flag. Apple documents typeCloudShared as Shared Album, which must not substitute for Shared Library. No unknown value is reported as false and no private API is used. See [the capability audit](shared-library-presence-audit.md). Cross-tenant storage deduplication remains future scope, not a delivered feature. This closes the asked feasibility investigation, not automatic Shared Library tagging.
 
 The current iPad package 317e30f2f10e9ff8 was built successfully with the existing signing/dependencies/DerivedData and jobs 1, independently archived and installed in place with saved progress diagnostics preserved. Focused query/staging/publication/account/permit/paging/decoder/controller/optional-cloud checks passed. The legacy standalone contract script still omits existing reconciliation/coordinator dependencies; full XCTest/CI was not run. No Git push or parent gitlink update occurred. Private media, identifiers and credentials remain outside Git. Old generated evidence was moved to private NAS archives only after two remote hash reads and a fresh local hash read; current media, signing, worktrees and active build caches were preserved.
+
+## 2026-12-06 上传队列与网络策略
+
+当前工作区增加实时上传队列、1–4 并发、等待项持久排序、独立失败页以及原生 BGProcessing 同意；复用原官方上传/查重/回读与 NoRedirect 边界，不更改服务端 API 或官方 mobile/SDK。原子领取只在同账号单一运行 owner 内展开；保存回执后才能执行后续副作用。Wi-Fi 限制同时用于现有路径门禁与 URLRequest.allowsCellularAccess，旧设置缺字段维持原行为。
+
+9977FB46 普通交付包已按先 iPhone 后 iPad 的顺序安装并启动。追加 141F Wi-Fi 包已安装 iPad，锁屏阻止启动；手机 unavailable 未能追加安装。定向模拟器回归 145/145 通过（318 参数运行，0 跳过），原工程配置已恢复。未实测系统自动授予后台时间、真实蜂窝切换或手指拖动。全局 check-fork-contracts.sh 仍因独立 swiftc 输入缺失而失败，本轮不可记录为全局通过。详见 [验证记录](upload-queue-and-progress-20261206.md)。
+
+## Optional global content upload proof, 2026-12-08
+
+The personal client can negotiate the authenticated `/api/fork/content` protocol before multipart upload. It streams the complete file to calculate SHA-256 and a fresh nonce-keyed HMAC, keeps account/network/cancellation checks, and falls back to the existing upload when the server lacks the capability or requests upload. The cache stores server capability only. Official mobile clients and SDKs are unchanged.
+
+The candidate server passed real HTTP proof checks for JPEG, PNG, HEIC, MP4 and NEF, including hash-only rejection, replay fallback, independent ownership and exact original downloads. Swift 6.2 syntax parsing passed on Linux. This is not a Swift type-check, Xcode build or device test; those remain unverified for this client change. Existing global contract checks were not bypassed or reported as passing. No client or production deployment occurred.

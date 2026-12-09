@@ -94,7 +94,9 @@ export class Insta360PreviewService {
     if (!asset) throw new NotFoundException('Video not found');
     if (path.extname(asset.originalPath).toLowerCase() !== '.insv')
       throw new BadRequestException('Expected INSV video');
-    return locateInsta360Preview(id, asset.originalPath, version);
+    const content = await this.assetRepository.getGlobalContentOriginal(id);
+    if (content && (content.state !== 'ready' || content.kind !== 'whole-file')) throw new ServiceUnavailableException('Video content unavailable');
+    return locateInsta360Preview(id, content?.path ?? asset.originalPath, version);
   }
 
   /** @param auth 当前身份。@param id 资产 UUID。@returns 状态只读查询，未播放的资产保持 idle。 */

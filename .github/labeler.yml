@@ -6,9 +6,10 @@ cli:
 documentation:
   - changed-files:
       - any-glob-to-any-file:
-          - docs/docs/**
-          - docs/src/**
-          - docs/static/**
+          - README.md
+          - .agents/**/*.md
+          - server/docs/**
+          - ios/docs/**
 
 🖥️web:
   - changed-files:
@@ -19,8 +20,7 @@ documentation:
 📱mobile:
   - changed-files:
       - any-glob-to-any-file:
-          - mobile/lib/**
-          - mobile/test/**
+          - ios/**
 
 🗄️server:
   - changed-files:

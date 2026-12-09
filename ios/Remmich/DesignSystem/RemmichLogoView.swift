@@ -95,16 +95,29 @@ struct RemmichLoadingOverlay: View {
     let isLoading: Bool
     var label = "Loading library"
     var detail: String?
+    var compositorAnimation = false
 
     var body: some View {
         VStack(spacing: 12) {
-            RemmichLoadingView(label: label, isAnimating: isLoading && isPresented)
+            if compositorAnimation {
+                AlbumStartupAnimationView(isAnimating: isLoading && isPresented)
+                    .frame(width: DesignMetrics.brandLogoCanvasSize, height: DesignMetrics.brandLogoCanvasSize)
+                    .accessibilityLabel(L10n.string(label))
+            } else {
+                RemmichLoadingView(label: label, isAnimating: isLoading && isPresented)
+            }
             if let detail {
                 Text(detail).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: compositorAnimation ? .infinity : nil, maxHeight: compositorAnimation ? .infinity : nil)
+        .background {
+            if compositorAnimation {
+                Color(uiColor: .systemBackground).ignoresSafeArea()
+            }
+        }
         .opacity(isPresented ? 1 : 0)
-        .allowsHitTesting(false)
+        .allowsHitTesting(compositorAnimation && isLoading)
         .accessibilityHidden(!isLoading || !isPresented)
         .onChange(of: isLoading, initial: true) { _, loading in setPresented(loading) }
         .onDisappear { isPresented = false }

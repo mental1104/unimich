@@ -5,11 +5,31 @@ import SQLite3
 /// Separate account database: display identities and reconciliation never touch backup state.
 actor LocalPhotoDisplayReconciliationStore: LocalPhotoDisplayReconciliationStoring {
     private let directory: URL
+    private let readOnly: Bool
+    private nonisolated let displayReader: LocalPhotoDisplayReconciliationStore?
     private var databases: [String: DisplayReconciliationDatabase] = [:]
     private let maximumQueryRows = 4096
 
     init(directory: URL? = nil) {
-        self.directory = directory ?? URL.applicationSupportDirectory.appendingPathComponent("LocalPhotoDisplayAssociations", isDirectory: true)
+        let resolved = directory ?? URL.applicationSupportDirectory.appendingPathComponent("LocalPhotoDisplayAssociations", isDirectory: true)
+        self.directory = resolved
+        readOnly = false
+        displayReader = .init(reading: resolved)
+    }
+
+    private init(reading directory: URL) {
+        self.directory = directory
+        readOnly = true
+        displayReader = nil
+    }
+
+    /// 展示读取复用完全相同的 SQL 证明，在独立只读执行器读取已提交 WAL 状态。
+    nonisolated func displayLinks(remoteIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalMediaAssociation] {
+        try await (displayReader ?? self).links(remoteIDs: remoteIDs, scope: scope, access: access)
+    }
+
+    nonisolated func displaySourceFacts(assetIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) async throws -> [LocalPhotoDisplaySourceFact] {
+        try await (displayReader ?? self).lookupSourceFacts(assetIDs: assetIDs, scope: scope, access: access)
     }
 
     func beginMetadataReplay(scope: MediaAccountScope, permit: LocalMediaSavePermit) throws -> UUID {
@@ -346,20 +366,33 @@ actor LocalPhotoDisplayReconciliationStore: LocalPhotoDisplayReconciliationStori
     /// A negative source fact is usable only within the complete metadata snapshot and Photos access that authorized it.
     /// It says no portable identity was declared, never that the asset is absent from Photos or iCloud.
     func lookupSourceFacts(assetIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) throws -> [LocalPhotoDisplaySourceFact] {
+        #if DEBUG
+            for id in assetIDs {
+                ThumbnailStageDiagnostics.worker(assetID: id.uuidString.lowercased(), stage: "source.sqlite.fact.begin")
+            }
+            defer { for id in assetIDs {
+                ThumbnailStageDiagnostics.worker(assetID: id.uuidString.lowercased(), stage: "source.sqlite.fact.end")
+            } }
+        #endif
         try Task.checkCancellation()
         guard assetIDs.count <= 64, Set(assetIDs).count == assetIDs.count else { throw LocalPhotoDisplayReconciliationError.invalidBatch }
         guard !assetIDs.isEmpty, access == .full || access == .limited else { return [] }
+        if readOnly, !FileManager.default.fileExists(atPath: directory.appendingPathComponent(scope.cacheNamespace).appendingPathExtension("sqlite").path) {
+            return []
+        }
         let db = try database(scope)
-        guard try snapshot(db) != nil else { return [] }
-        let sql = "SELECT payload,remote_id,access FROM source_facts WHERE " + Self.currentSourceFactPredicate
-            + " AND access=? AND remote_id IN (" + Self.placeholders(assetIDs.count) + ") ORDER BY remote_id"
-        let values = [DisplayDBValue.text(access.rawValue)] + assetIDs.map { .text($0.uuidString) }
-        return try db.query(sql, values) { row in
-            let fact = try JSONDecoder().decode(LocalPhotoDisplaySourceFact.self, from: row.data(0))
-            try Self.validateSourceFact(fact)
-            guard fact.assetID.uuidString == row.string(1), fact.access.rawValue == row.string(2), fact.access == access
-            else { throw LocalPhotoDisplayReconciliationError.invalidDatabase }
-            return fact
+        return try db.readSnapshot {
+            guard try snapshot(db) != nil else { return [] }
+            let sql = "SELECT payload,remote_id,access FROM source_facts WHERE " + Self.currentSourceFactPredicate
+                + " AND access=? AND remote_id IN (" + Self.placeholders(assetIDs.count) + ") ORDER BY remote_id"
+            let values = [DisplayDBValue.text(access.rawValue)] + assetIDs.map { .text($0.uuidString) }
+            return try db.query(sql, values) { row in
+                let fact = try JSONDecoder().decode(LocalPhotoDisplaySourceFact.self, from: row.data(0))
+                try Self.validateSourceFact(fact)
+                guard fact.assetID.uuidString == row.string(1), fact.access.rawValue == row.string(2), fact.access == access
+                else { throw LocalPhotoDisplayReconciliationError.invalidDatabase }
+                return fact
+            }
         }
     }
 
@@ -429,8 +462,20 @@ actor LocalPhotoDisplayReconciliationStore: LocalPhotoDisplayReconciliationStori
     }
 
     func links(remoteIDs: [UUID], scope: MediaAccountScope, access: LocalPhotoLibraryAccess) throws -> [LocalMediaAssociation] {
+        try Task.checkCancellation()
+        #if DEBUG
+            for id in remoteIDs {
+                ThumbnailStageDiagnostics.worker(assetID: id.uuidString.lowercased(), stage: "source.sqlite.lookup.begin")
+            }
+            defer { for id in remoteIDs {
+                ThumbnailStageDiagnostics.worker(assetID: id.uuidString.lowercased(), stage: "source.sqlite.lookup.end")
+            } }
+        #endif
         guard remoteIDs.count <= 64, Set(remoteIDs).count == remoteIDs.count else { throw LocalPhotoDisplayReconciliationError.invalidBatch }
         guard !remoteIDs.isEmpty, access == .full || access == .limited else { return [] }
+        if readOnly, !FileManager.default.fileExists(atPath: directory.appendingPathComponent(scope.cacheNamespace).appendingPathExtension("sqlite").path) {
+            return []
+        }
         return try database(scope).query("SELECT payload FROM display_links WHERE " + Self.currentLinkPredicate + " AND access=? AND remote_id IN (" + Self.placeholders(remoteIDs.count) + ") ORDER BY remote_id", [.text(access.rawValue)] + remoteIDs.map { .text($0.uuidString) }, map: Self.decodeLink)
     }
 
@@ -634,8 +679,13 @@ actor LocalPhotoDisplayReconciliationStore: LocalPhotoDisplayReconciliationStori
             try prepareAliasStorage(scope, existing, permit ?? LocalMediaSavePermit()); return existing
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let db = try DisplayReconciliationDatabase(url: directory.appendingPathComponent(namespace).appendingPathExtension("sqlite"))
-        guard try db.text("SELECT value FROM meta WHERE key='namespace'").map({ $0 == namespace }) ?? true else { throw LocalPhotoDisplayReconciliationError.invalidScope }
+        let db = try DisplayReconciliationDatabase(url: directory.appendingPathComponent(namespace).appendingPathExtension("sqlite"), readOnly: readOnly)
+        guard try db.text("SELECT value FROM meta WHERE key='namespace'").map({ $0 == namespace }) ?? !readOnly else { throw LocalPhotoDisplayReconciliationError.invalidScope }
+        if readOnly {
+            guard try db.text("SELECT value FROM meta WHERE key='alias_rows_migrated'") == "1" else { throw LocalPhotoDisplayReconciliationError.invalidState }
+            // 每次读取结束即关闭连接，不跨请求固定快照或持有已删除账号文件的句柄。
+            return db
+        }
         try db.set("namespace", namespace)
         databases[namespace] = db
         try prepareAliasStorage(scope, db, permit ?? LocalMediaSavePermit())
@@ -758,12 +808,19 @@ private nonisolated struct DisplayDBRow {
 
 private final nonisolated class DisplayReconciliationDatabase {
     private var handle: OpaquePointer?
-    init(url: URL) throws {
-        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { sqlite3_close(handle); throw LocalPhotoDisplayReconciliationError.invalidDatabase }
+    init(url: URL, readOnly: Bool = false) throws {
+        let flags = (readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE) | SQLITE_OPEN_FULLMUTEX
+        guard sqlite3_open_v2(url.path, &handle, flags, nil) == SQLITE_OK else { sqlite3_close(handle); throw LocalPhotoDisplayReconciliationError.invalidDatabase }
         sqlite3_busy_timeout(handle, 1000)
         do {
             let version = try integer("PRAGMA user_version"), application = try integer("PRAGMA application_id")
             let tableCount = try integer("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")
+            if readOnly {
+                guard version == 2, application == 0x5244_5044,
+                      try text("PRAGMA journal_mode")?.lowercased() == "wal" else { throw LocalPhotoDisplayReconciliationError.invalidDatabase }
+                try execute("PRAGMA query_only=ON")
+                return
+            }
             guard (version == 0 && application == 0 && tableCount == 0)
                 || ((version == 1 || version == 2) && application == 0x5244_5044) else { throw LocalPhotoDisplayReconciliationError.invalidDatabase }
             try execute("PRAGMA journal_mode=WAL"); try execute("PRAGMA synchronous=NORMAL"); try execute("PRAGMA foreign_keys=ON")
@@ -791,6 +848,13 @@ private final nonisolated class DisplayReconciliationDatabase {
     }
 
     deinit { sqlite3_close(handle) }
+
+    func readSnapshot<T>(_ body: () throws -> T) throws -> T {
+        try execute("BEGIN DEFERRED")
+        defer { try? execute("ROLLBACK") }
+        return try body()
+    }
+
     func execute(_ sql: String, _ values: [DisplayDBValue] = []) throws {
         let _: [Int] = try query(sql, values) { _ in 0 }
     }

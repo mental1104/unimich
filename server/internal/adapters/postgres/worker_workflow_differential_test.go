@@ -63,7 +63,7 @@ func TestWorkerWorkflowDifferential(t *testing.T) {
 	}
 	defer pool.Close()
 	store := NewIdentityStore(pool)
-	media := NewMediaStore(pool, config.IphoneBackup{})
+	media := NewWorkerMediaStore(pool, config.IphoneBackup{})
 	background, err := jobqueue.NewBackground("127.0.0.1:6379", "", "", 0)
 	if err != nil {
 		t.Fatal(err)

@@ -68,7 +68,19 @@ final class PhotosTimelineStore {
     private(set) var groupedCatalogs = TimelineGroupedCatalogCache()
     private(set) var rangeCoverRevision: UInt64 = 0
     private(set) var semanticContentRevision: UInt64 = 0
+    #if DEBUG
+        var diagnosticBootstrapGenerations: [String: Int64] {
+            ["published": persistentBootstrapGeneration ?? -1, "pending": remoteBootstrap?.generation ?? -1]
+        }
+    #endif
     private(set) var isOpeningWindow = false
+    @ObservationIgnored private var remoteBootstrap: TimelineBootstrapSnapshot?
+    @ObservationIgnored private var deviceAssets: [TimelineAssetSummary] = []
+    @ObservationIgnored private var deviceMergeTask: Task<Void, Never>?
+    @ObservationIgnored private var deviceMergeEpoch = UUID()
+    @ObservationIgnored private var deviceMergeRequested = false
+    @ObservationIgnored private var catalogPublicationDeferred = false
+    @ObservationIgnored private var deviceMergeOpeningWindow = false
     @ObservationIgnored var openingHistoryRequested: (() async -> Void)?
     @ObservationIgnored private var openingDisplaySignal: AsyncStream<Void>.Continuation?
     private(set) var semanticHistoryState: PhotosTimelineLoadState = .idle
@@ -83,10 +95,26 @@ final class PhotosTimelineStore {
         bucketSummaries.compactMap { sectionsByID[$0.id] }
     }
 
+    /// 服务端变更探测只比较远端目录计数，不能把未上传设备照片误判成服务器索引缺失。
+    var serverBucketSummaries: [TimelineBucketSummary] {
+        remoteBootstrap?.summaries ?? (deviceAssets.isEmpty ? bucketSummaries : [])
+    }
+
     /// Copy-on-write metadata input for an off-main semantic index build.
     func semanticAssetsSnapshot() -> [TimelineAssetSummary] {
         // Match the store's newest-owning-bucket duplicate precedence.
         bucketSummaries.flatMap { semanticAssetsByBucket[$0.id, default: []] }
+    }
+
+    /// 复制不可变容器后在后台展开；视图仍以 semanticContentRevision 核对发布代际。
+    func semanticAssetsSnapshotAsync() async -> [TimelineAssetSummary] {
+        await Self.flattenSemanticAssets(bucketSummaries, assets: semanticAssetsByBucket)
+    }
+
+    @concurrent private static func flattenSemanticAssets(_ summaries: [TimelineBucketSummary],
+                                                          assets: [TimelineBucketID: [TimelineAssetSummary]]) async -> [TimelineAssetSummary]
+    {
+        summaries.flatMap { assets[$0.id, default: []] }
     }
 
     func newestSemanticAssets(limit: Int) -> [TimelineAssetSummary] {
@@ -159,9 +187,47 @@ final class PhotosTimelineStore {
     /// Accepted metadata survives decoded/visible residency eviction. Keeping
     /// these arrays does not retain images or create a second media cache.
     private var semanticAssetsByBucket: [TimelineBucketID: [TimelineAssetSummary]] = [:]
-    private var residencyAssetsByID: [String: TimelineAssetSummary] = [:]
-    private var residencyPages: [TimelineLogicalPage] = []
-    private var residencyPageIndexByAssetID: [String: Int] = [:]
+    /// 与接受的图库快照一起构建；发布时只交换值，不能在查看器缩放期间遍历整库。
+    private nonisolated struct ResidencyCatalog: Sendable {
+        let assetsByID: [String: TimelineAssetSummary]
+        let pages: [TimelineLogicalPage]
+        let pageIndexByAssetID: [String: Int]
+        let bucketByAssetID: [String: TimelineBucketID]
+
+        init(sections: [TimelineSection]) {
+            let count = sections.reduce(0) { $0 + $1.assets.count }
+            var assets: [String: TimelineAssetSummary] = [:]
+            var indexes: [String: Int] = [:]
+            var buckets: [String: TimelineBucketID] = [:]
+            var pages: [TimelineLogicalPage] = []
+            assets.reserveCapacity(count); indexes.reserveCapacity(count); buckets.reserveCapacity(count)
+            for section in sections {
+                for asset in section.assets {
+                    if assets[asset.id] == nil {
+                        assets[asset.id] = asset
+                    }
+                    if buckets[asset.id] == nil {
+                        buckets[asset.id] = section.id
+                    }
+                    if buckets[asset.presentationID] == nil {
+                        buckets[asset.presentationID] = section.id
+                    }
+                }
+                for page in section.logicalPages {
+                    let index = pages.count
+                    pages.append(page)
+                    for id in page.assetIDs where indexes[id] == nil {
+                        indexes[id] = index
+                    }
+                }
+            }
+            assetsByID = assets; self.pages = pages; pageIndexByAssetID = indexes; bucketByAssetID = buckets
+        }
+    }
+
+    @ObservationIgnored private var residencyAssetsByID: [String: TimelineAssetSummary] = [:]
+    @ObservationIgnored private var residencyPages: [TimelineLogicalPage] = []
+    @ObservationIgnored private var residencyPageIndexByAssetID: [String: Int] = [:]
     private var bucketTasks: [TimelineBucketID: Task<Void, Never>] = [:]
     private var rangeCardCoverCache: [TimelineBucketID: [TimelineAssetSummary]] = [:]
     private var rangeCardCoverTasks: [TimelineBucketID: Task<[TimelineAssetSummary]?, Never>] = [:]
@@ -211,7 +277,113 @@ final class PhotosTimelineStore {
         refreshState = .failed(message: "Older photos could not be loaded.")
     }
 
+    /// snapshot 只接收远端索引；设备目录独立保留，远端刷新不能暂时移除未上传照片。
     private func installCompleteCatalog(_ snapshot: TimelineBootstrapSnapshot, openingWindow: Bool = false) {
+        remoteBootstrap = snapshot
+        deviceMergeOpeningWindow = openingWindow
+        if catalogPublicationDeferred {
+            deviceMergeRequested = true
+            return
+        }
+        let count = snapshot.assetsByBucket.values.reduce(0) { $0 + $1.count }
+        if deviceAssets.isEmpty, count <= 2048 {
+            deviceMergeTask?.cancel(); deviceMergeTask = nil; deviceMergeRequested = false; deviceMergeEpoch = UUID()
+            publishCompleteCatalog(snapshot, openingWindow: openingWindow)
+        } else {
+            // 设备目录尚未恢复时，完整远端索引也必须异步准备，不能留下另一条整库主线程路径。
+            if bucketSummaries.isEmpty {
+                loadState = .loading
+            }
+            mergeDeviceCatalog(openingWindow: openingWindow)
+        }
+    }
+
+    /// assets 为当前授权设备目录；空数组表示权限撤销或设备目录变空，仍保留远端图库。
+    func updateDeviceAssets(_ assets: [TimelineAssetSummary]) {
+        let hadDeviceAssets = !deviceAssets.isEmpty
+        deviceAssets = assets
+        if assets.isEmpty, !hadDeviceAssets {
+            return
+        }
+        if assets.isEmpty {
+            deviceMergeTask?.cancel(); deviceMergeTask = nil; deviceMergeRequested = false; deviceMergeEpoch = UUID()
+            generation &+= 1
+            cancelInFlightWork()
+            publishCompleteCatalog(remoteBootstrap ?? .init(generation: 0, summaries: [], assetsByBucket: [:],
+                                                            groupedCatalogs: .init(), isComplete: false))
+            return
+        }
+        if catalogPublicationDeferred {
+            deviceMergeRequested = true
+            return
+        }
+        mergeDeviceCatalog(openingWindow: isOpeningWindow)
+    }
+
+    /// 查看器接管期间合并目录更新；撤权的空设备目录仍走上面的即时清理路径。
+    func setCatalogPublicationDeferred(_ deferred: Bool) {
+        guard catalogPublicationDeferred != deferred else { return }
+        catalogPublicationDeferred = deferred
+        if deferred, deviceMergeTask != nil {
+            // 查看器是明确的发布中断边界；退役旧构建，返回时不能先闪回其中间快照。
+            deviceMergeTask?.cancel(); deviceMergeTask = nil; deviceMergeEpoch = UUID()
+            deviceMergeRequested = true
+        }
+        if !deferred, deviceMergeRequested {
+            mergeDeviceCatalog(openingWindow: deviceMergeOpeningWindow)
+        }
+    }
+
+    /// 连续关联页只合并为下一次需求；不能反复取消大图库构建而让本机照片始终无法发布。
+    /// 权限撤销/换号单独取消并更换 epoch，普通更新先完成一份有效快照，再处理最新输入。
+    private func mergeDeviceCatalog(openingWindow: Bool) {
+        deviceMergeRequested = true
+        deviceMergeOpeningWindow = openingWindow
+        guard deviceMergeTask == nil else { return }
+        let epoch = deviceMergeEpoch
+        deviceMergeTask = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if deviceMergeEpoch == epoch {
+                    deviceMergeTask = nil
+                }
+            }
+            while deviceMergeRequested, !Task.isCancelled, deviceMergeEpoch == epoch {
+                guard !catalogPublicationDeferred else { return }
+                deviceMergeRequested = false
+                let remote = remoteBootstrap ?? .init(generation: 0, summaries: [], assetsByBucket: [:],
+                                                      groupedCatalogs: .init(), isComplete: false)
+                let device = deviceAssets, opening = deviceMergeOpeningWindow
+                let operation = Task.detached(priority: .userInitiated) {
+                    let snapshot = try device.isEmpty ? remote : DeviceGalleryMerge.snapshot(remote: remote, device: device)
+                    try Task.checkCancellation()
+                    let sections = snapshot.summaries.map { summary in
+                        TimelineSection(summary: summary, assets: snapshot.assetsByBucket[summary.id, default: []],
+                                        loadState: .loaded, contentRevision: 0)
+                    }
+                    let residency = ResidencyCatalog(sections: sections)
+                    try Task.checkCancellation()
+                    return (snapshot, residency)
+                }
+                do {
+                    let (snapshot, residency) = try await withTaskCancellationHandler { try await operation.value } onCancel: { operation.cancel() }
+                    guard !Task.isCancelled, deviceMergeEpoch == epoch else { return }
+                    if catalogPublicationDeferred {
+                        deviceMergeRequested = true
+                        return
+                    }
+                    generation &+= 1
+                    cancelInFlightWork()
+                    publishCompleteCatalog(snapshot, openingWindow: opening, preparedResidency: residency)
+                } catch { /* 保留上一份完整快照；只有最新一次待处理需求继续构建。 */ }
+            }
+        }
+    }
+
+    /// 发布已经合并好的快照；不会把设备身份写回远端索引存储。
+    private func publishCompleteCatalog(_ snapshot: TimelineBootstrapSnapshot, openingWindow: Bool = false,
+                                        preparedResidency: ResidencyCatalog? = nil)
+    {
         isOpeningWindow = openingWindow
         semanticHistoryState = .idle
         rangeCoverRevision &+= 1
@@ -247,15 +419,25 @@ final class PhotosTimelineStore {
         refreshState = .idle
         visibleAnchor = Self.resolveVisibleAnchor(
             previousVisibleAnchor,
-            in: snapshot
+            in: snapshot, bucketIndex: preparedResidency?.bucketByAssetID
         )
-        rebuildResidencyCatalog()
+        if let preparedResidency {
+            installResidencyCatalog(preparedResidency)
+        } else {
+            rebuildResidencyCatalog()
+        }
         Self.logger.info(
             "Local timeline bootstrap published generation=\(snapshot.generation) buckets=\(snapshot.summaries.count) assets=\(snapshot.assetsByBucket.values.reduce(0) { $0 + $1.count }) complete=\(snapshot.isComplete)"
         )
     }
 
     func promoteBootstrapGroupedCatalogs(_ snapshot: TimelineBootstrapSnapshot) {
+        if !deviceAssets.isEmpty || deviceMergeTask != nil {
+            guard remoteBootstrap?.generation == snapshot.generation else { return }
+            remoteBootstrap = snapshot
+            mergeDeviceCatalog(openingWindow: deviceMergeTask != nil ? deviceMergeOpeningWindow : isOpeningWindow)
+            return
+        }
         guard retainsPersistentBootstrap,
               persistentBootstrapGeneration == snapshot.generation,
               persistentBootstrapDayCatalogRevision == groupedCatalogs.catalog(for: .day).revision,
@@ -270,15 +452,16 @@ final class PhotosTimelineStore {
 
     private static func resolveVisibleAnchor(
         _ previousAnchor: TimelineVisibleAnchor?,
-        in snapshot: TimelineBootstrapSnapshot
+        in snapshot: TimelineBootstrapSnapshot,
+        bucketIndex: [String: TimelineBucketID]? = nil
     ) -> TimelineVisibleAnchor? {
-        if let previousAnchor,
-           let assetID = previousAnchor.assetID,
-           let bucketID = snapshot.assetsByBucket.first(where: { _, assets in
-               assets.contains { $0.id == assetID }
-           })?.key
-        {
-            return TimelineVisibleAnchor(bucketID: bucketID, assetID: assetID)
+        if let previousAnchor, let assetID = previousAnchor.assetID {
+            let bucketID = bucketIndex != nil ? bucketIndex?[assetID] : snapshot.assetsByBucket.first(where: { _, assets in
+                assets.contains { $0.id == assetID || $0.presentationID == assetID }
+            })?.key
+            if let bucketID {
+                return TimelineVisibleAnchor(bucketID: bucketID, assetID: assetID)
+            }
         }
         if let previousAnchor,
            snapshot.summaries.contains(where: { $0.id == previousAnchor.bucketID })
@@ -836,6 +1019,9 @@ final class PhotosTimelineStore {
     }
 
     func reset(query: TimelineQuery? = nil) {
+        catalogPublicationDeferred = false
+        deviceMergeTask?.cancel(); deviceMergeTask = nil; deviceMergeRequested = false; deviceMergeEpoch = UUID()
+        remoteBootstrap = nil; deviceAssets = []
         generation &+= 1
         cancelInFlightWork()
         if let query {
@@ -1267,17 +1453,13 @@ final class PhotosTimelineStore {
             }
             return false
         }
-        residencyAssetsByID = Dictionary(
-            loadedSections.flatMap(\.assets).map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        residencyPages = loadedSections.flatMap(\.logicalPages)
-        residencyPageIndexByAssetID = Dictionary(
-            residencyPages.enumerated().flatMap { index, page in
-                page.assetIDs.map { ($0, index) }
-            },
-            uniquingKeysWith: { first, _ in first }
-        )
+        installResidencyCatalog(ResidencyCatalog(sections: loadedSections))
+    }
+
+    private func installResidencyCatalog(_ prepared: ResidencyCatalog) {
+        residencyAssetsByID = prepared.assetsByID
+        residencyPages = prepared.pages
+        residencyPageIndexByAssetID = prepared.pageIndexByAssetID
     }
 
     /// visibleAssetIDs来自真实可见单元；复用已有页索引定位月份，不为滚动扫描全库或构造半桶。

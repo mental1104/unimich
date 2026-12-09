@@ -1,5 +1,6 @@
 *
 !binary
+!content-inventory
 !build-versions/
 !build-versions/**
 !Dockerfile

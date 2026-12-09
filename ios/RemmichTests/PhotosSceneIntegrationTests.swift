@@ -94,7 +94,7 @@ struct PhotosSceneGeometryTests {
         controller.view.frame = CGRect(origin: .zero, size: photosSceneSize)
         controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
         let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
-        let source = try #require(collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)
+        let source = try SemanticTestDataSource(collection: collection, controller: controller)
         let cover = assets[80].id
         collection.contentOffset.y = try photosSceneFrame(cover, collection: collection, source: source).midY - 350
         collection.layoutIfNeeded()
@@ -192,7 +192,7 @@ private nonisolated func photosSceneGeometry(_ catalog: TimelineSemanticCatalog)
 }
 
 /// 实际diffable datasource与UICollectionViewLayout共同决定目标坐标，不能用待测算法自行计算预期Y。
-@MainActor private func photosSceneFrame(_ id: String, collection: UICollectionView, source: UICollectionViewDiffableDataSource<Int, String>) throws -> CGRect {
+@MainActor private func photosSceneFrame(_ id: String, collection: UICollectionView, source: SemanticTestDataSource) throws -> CGRect {
     let path = try #require(source.indexPath(for: id))
     let attributes = try #require(collection.collectionViewLayout.layoutAttributesForItem(at: path))
     return attributes.frame

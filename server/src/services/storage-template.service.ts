@@ -230,6 +230,8 @@ export class StorageTemplateService extends BaseService {
   }
 
   async moveAsset(asset: StorageAsset, metadata: MoveAssetMetadata, stillPhoto?: StorageAsset) {
+    // 内容对象由独立目录持有，逻辑路径和公开 API 保持稳定，模板不得搬动共用原片。
+    if (await this.assetRepository.getGlobalContentOriginal(asset.id)) return;
     if (asset.isExternal || StorageCore.isAndroidMotionPath(asset.originalPath)) {
       // External assets are not affected by storage template
       // TODO: shouldn't this only apply to external assets?
@@ -237,6 +239,8 @@ export class StorageTemplateService extends BaseService {
     }
 
     return this.databaseRepository.withLock(DatabaseLock.StorageTemplateMigration, async () => {
+      // 任务等待锁期间可能已迁入内容存储，取得同一锁后必须重新检查。
+      if (await this.assetRepository.getGlobalContentOriginal(asset.id)) return;
       const { id, originalPath, checksum, fileSizeInByte } = asset;
       const oldPath = originalPath;
       const newPath = await this.getTemplatePath(asset, metadata, stillPhoto);

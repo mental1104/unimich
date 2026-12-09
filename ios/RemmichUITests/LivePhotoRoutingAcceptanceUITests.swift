@@ -18,6 +18,44 @@ final class LivePhotoRoutingAcceptanceUITests: XCTestCase {
         }
     }
 
+    /// 用现有登录图库走系统两指输入；只浏览与缩放，匿名记录是否回到Fit，不操作媒体管理。
+    @MainActor func testLiveRepeatedListAndStillPinch() throws {
+        let app = try activateLiveApp()
+        let root = app.descendants(matching: .any).matching(identifier: "photos-root").firstMatch
+        if !root.waitForExistence(timeout: 5) {
+            try tapPrimaryTab(identifiers: ["photos-tab"], labels: ["Photos", "照片"], in: app)
+        }
+        guard root.waitForExistence(timeout: 5), let surface = photoTimelineSurface(in: app, root: root) else {
+            throw XCTSkip("Photos grid unavailable for pinch acceptance.")
+        }
+        for _ in 0 ..< 3 {
+            surface.pinch(withScale: 0.6, velocity: -1)
+            surface.pinch(withScale: 1.7, velocity: 1)
+            try stopForSystemOrAppAlert(in: app)
+        }
+        attachAnonymous(["listPinchCycles=3", "physicalTouch=false", "systemGestureInjection=true"], name: "live-list-pinch")
+        let ordinaryPhoto = NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
+            "asset-", ", Photo", "Video", "Live Photo", "Stack of"
+        )
+        var selectedFrame = firstVisibleOrdinaryPhotoFrame(in: app, matching: ordinaryPhoto)
+        for _ in 0 ..< 2 where selectedFrame == nil {
+            surface.pinch(withScale: 2, velocity: 1)
+            selectedFrame = firstVisibleOrdinaryPhotoFrame(in: app, matching: ordinaryPhoto)
+        }
+        guard let selectedFrame else { throw XCTSkip("No visible ordinary still for viewer pinch acceptance.") }
+        tapFrame(selectedFrame, in: app)
+        let zoom = app.scrollViews.matching(NSPredicate(format: "identifier BEGINSWITH %@", "asset-viewer-zoom-")).firstMatch
+        guard zoom.waitForExistence(timeout: 8) else { throw XCTSkip("Still zoom surface unavailable.") }
+        for _ in 0 ..< 3 {
+            zoom.pinch(withScale: 2, velocity: 1)
+            XCTAssertEqual(zoom.value as? String, "Zoomed")
+            zoom.pinch(withScale: 0.4, velocity: -1)
+            XCTAssertEqual(zoom.value as? String, "Fit")
+        }
+        attachAnonymous(["stillPinchCycles=3", "returnedToFit=true"], name: "live-still-pinch")
+    }
+
     /// Actual private-library backup, enabled only after the user explicitly authorizes both
     /// iCloud original downloads and Immich uploads. It uses the normal controls and saved queue;
     /// no credential, task, receipt or Photos permission is injected or reset by this test.

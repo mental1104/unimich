@@ -56,7 +56,7 @@ body:
     validations:
       required: true
     attributes:
-      label: Version of Immich Mobile App
+      label: Version of Unimich iOS App
       placeholder: v1.0.0
 
   - type: checkboxes
@@ -72,7 +72,7 @@ body:
   - type: input
     attributes:
       label: Device make and model
-      placeholder: Samsung S25 Android 16
+      placeholder: iPhone / iPad, iOS / iPadOS version
 
   - type: textarea
     validations:

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { ErrorMessages } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
@@ -21,6 +21,11 @@ const docsMessage = `Please see https://docs.immich.app/administration/system-in
 
 @Injectable()
 export class StorageService extends BaseService {
+  /** 用户级级联删除不经过逐资产任务；同样在版本引用解除后回收内容对象。 */
+  @OnEvent({ name: 'UserDelete' })
+  async collectDeletedUserContent() {
+    try { await this.assetRepository.collectGlobalContent(join(StorageCore.getMediaLocation(), 'fork-content')); } catch { this.logger.warn('Content collection requires retry'); }
+  }
   private detectMediaLocation(): string {
     const envData = this.configRepository.getEnv();
     return detectMediaLocation(envData.storage.mediaLocation, (path) => this.storageRepository.existsSync(path));
@@ -29,6 +34,8 @@ export class StorageService extends BaseService {
   @OnEvent({ name: 'AppBootstrap', priority: BootstrapEventPriority.StorageService })
   async onBootstrap() {
     StorageCore.setMediaLocation(this.detectMediaLocation());
+    // 恢复先前崩溃留下的无引用对象；迁移在 AppBootstrap 之前完成。
+    try { await this.assetRepository.collectGlobalContent(join(StorageCore.getMediaLocation(), 'fork-content')); } catch { this.logger.warn('Content collection requires retry'); }
 
     await this.databaseRepository.withLock(DatabaseLock.SystemFileMounts, async () => {
       const flags =
@@ -126,6 +133,9 @@ export class StorageService extends BaseService {
       if (!file) {
         continue;
       }
+	  // 共用对象只允许内容目录的引用回收器删除，旧队列重放也不得绕过该边界。
+      const contentRoot = resolve(StorageCore.getMediaLocation(), 'fork-content');
+      if (resolve(file) === contentRoot || resolve(file).startsWith(contentRoot + sep)) throw new Error('Content objects require reference collection');
 
       try {
         await this.storageRepository.unlink(file);

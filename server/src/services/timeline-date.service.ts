@@ -16,6 +16,7 @@ import { MetadataRepository } from 'src/repositories/metadata.repository.js';
 import { DB } from 'src/schema/index.js';
 import { getGameScreenshotCaptureDate } from 'src/utils/game-screenshot-date.js';
 import { materializeIphoneBackupImage } from 'src/utils/iphone-backup-image.js';
+import { withGlobalContentOriginal } from 'src/utils/global-content.js';
 import {
   prepareTimelineFile,
   readOptionalTimelineSidecar,
@@ -641,10 +642,16 @@ export class TimelineDateService {
 
   /** @param asset 数据库原片及可选恢复配方。@returns 对应版本的日期；临时文件总是清理，不修改共同源。 */
   private async readAssetTags(asset: {
+    id: string;
     originalPath: string;
     backupChecksum: Buffer | null;
     backupMetadata: Buffer | null;
   }): Promise<Record<string, unknown>> {
+    const content = await this.db.selectFrom('fork_asset_version as version')
+      .innerJoin('fork_content_object as content', 'content.id', 'version.contentId')
+      .select(['content.path', 'content.state', 'content.kind', 'content.fileSHA256 as objectSHA256', 'version.fileSHA256 as versionSHA256', 'version.recovery'])
+      .where('version.assetId', '=', asset.id).where('version.current', '=', true).executeTakeFirst();
+    if (content) return withGlobalContentOriginal(content, (path) => this.metadata.readTimelineDateTags(path));
     if (!asset.backupChecksum) return this.metadata.readTimelineDateTags(asset.originalPath);
     if (!asset.backupMetadata) throw new Error('TIMELINE_PROTECTED_IDENTITY');
     const restored = await materializeIphoneBackupImage(asset.originalPath, asset.backupMetadata);

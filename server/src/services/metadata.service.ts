@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { withGlobalContentOriginal } from 'src/utils/global-content.js';
 import { ContainerDirectoryItem, ExifDateTime, Tags } from 'exiftool-vendored';
 import { Insertable } from 'kysely';
 import { isUndefined, omitBy, pick } from 'lodash-es';
@@ -247,6 +248,8 @@ export class MetadataService extends BaseService {
       return;
     }
 
+    const content = await this.assetRepository.getGlobalContentOriginal(asset.id);
+    if (content) return withGlobalContentOriginal(content, (path) => this.extractMetadataForAsset({ ...asset, originalPath: path, backupChecksum: Buffer.from('global-content') }, config, data));
     if (!asset.backupChecksum) return this.extractMetadataForAsset(asset, config, data);
     const original = await this.assetRepository.getForOriginal(asset.id, false);
     if (!original.backupMetadata) throw new Error('Missing backup metadata recovery');

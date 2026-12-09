@@ -64,6 +64,11 @@ func (s *Timeline) prepare(ctx context.Context, actor domain.Actor, q domain.Tim
 		}
 	}
 	q.MetadataHidden = actor.SharedLink != nil && !actor.SharedLink.ShowMetadata
+	// 主时间线按具体相簿成员关系补充他人资产，不能把相簿所有者加入 ScopeUsers 而暴露整库。
+	// 收藏、回收站、归档、人物、标签和地图仍保留原有作用域。
+	q.SharedAlbums = actor.SharedLink == nil && q.AlbumID == "" && q.UserID == actor.User.ID &&
+		!q.Trashed && (q.Visibility == "" || q.Visibility == "timeline") && q.Favorite == nil &&
+		q.PersonID == "" && q.TagID == "" && q.Box == nil
 	if q.MetadataHidden {
 		q.Coordinates = false
 	}

@@ -1,5 +1,6 @@
 import Combine
 import Nuke
+import Observation
 import OSLog
 import SwiftUI
 import UIKit
@@ -79,6 +80,7 @@ struct TimelineSemanticCollectionView: UIViewControllerRepresentable {
     var previewAsset: TimelineAssetPreviewAction?
     let selectGroup: (PhotosRangeRoute, String?) -> Void
     let scaleChanged: (TimelineSemanticScale) -> Void
+    var visibleDatesChanged: (TimelineVisiblePhotoDates?) -> Void = { _ in }
     var transitionScaleChanged: (TimelineSemanticScale) -> Void = { _ in }
     let scrolled: (CGFloat, CGFloat, Bool) -> Void
     let visibleAssetsChanged: ([TimelineAssetSummary], MediaPixelSize, TimelineSemanticScale) -> Void
@@ -88,7 +90,7 @@ struct TimelineSemanticCollectionView: UIViewControllerRepresentable {
 
     /// 任何单张/批量选择模式都恢复原始投影，封面不能被暗中解释为整组资产选择。
     var effectiveScenePlan: TimelineScenePlan? {
-        assetSelectionActive || isOpeningWindow ? nil : scenePlan
+        assetSelectionActive || isOpeningWindow || scale.isPhotoDensity ? nil : scenePlan
     }
 
     func makeUIViewController(context _: Context) -> TimelineSemanticCollectionController {
@@ -285,7 +287,12 @@ final class TimelineSemanticTransitionImageView: UIImageView {
     let placeholderView = RemmichCoverPlaceholderView(frame: .zero)
 
     override var image: UIImage? {
-        didSet { placeholderView.isHidden = image != nil }
+        didSet {
+            placeholderView.isHidden = image != nil
+            if image == nil {
+                setNeedsLayout()
+            }
+        }
     }
 
     override init(image: UIImage?) {
@@ -306,9 +313,12 @@ final class TimelineSemanticTransitionImageView: UIImageView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        placeholderView.frame = bounds
-        placeholderView.setNeedsLayout()
-        placeholderView.layoutIfNeeded()
+        // 已有真实像素时占位图标不可见，不再为每帧变换测量日期/数量文字。
+        if !placeholderView.isHidden {
+            placeholderView.frame = bounds
+            placeholderView.setNeedsLayout()
+            placeholderView.layoutIfNeeded()
+        }
     }
 }
 
@@ -362,27 +372,38 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
     var coverImageAssetID: String?
     var nodeID: String?
     private var hostingController: UIHostingController<AnyView>?
+    private(set) var nativePhotoView: TimelineNativePhotoView?
+    var usesNativePhotoContent: Bool {
+        nativePhotoView?.isHidden == false
+    }
+
     private let selectionBadge = UIImageView()
     private let presenceBadge = UIImageView()
     private var displayedPresence: TimelineAssetPresence?
-    private let headerTitleMaterialView = TimelineHeaderMaterialView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
-    private let headerCountMaterialView = TimelineHeaderMaterialView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+    private var headerTitleMaterialView: TimelineHeaderMaterialView?
+    private var headerCountMaterialView: TimelineHeaderMaterialView?
     private let headerTitleLabel = UILabel()
     private let headerCountLabel = UILabel()
+    private struct HeaderLabelMeasurement {
+        let text: String?
+        let font: UIFont?
+        let height: CGFloat
+        let size: CGSize
+    }
+
+    private var headerTitleMeasurement: HeaderLabelMeasurement?
+    private var headerCountMeasurement: HeaderLabelMeasurement?
     private var headerNaturalY: CGFloat?
     private(set) var isPinnedHeader = false
     private(set) var hasContent = false
     #if DEBUG
+        private(set) static var headerMaterialPairsCreated = 0
         private(set) var hostedRootUpdateCount = 0
+        private(set) var photoContentUpdateCount = 0
     #endif
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        for materialView in [headerTitleMaterialView, headerCountMaterialView] {
-            materialView.isUserInteractionEnabled = false
-            materialView.clipsToBounds = true
-            contentView.insertSubview(materialView, at: 0)
-        }
         headerTitleLabel.font = .preferredFont(forTextStyle: .headline)
         headerTitleLabel.textColor = .label
         headerTitleLabel.adjustsFontForContentSizeCategory = true
@@ -403,8 +424,10 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
 
     func setSelection(active: Bool, selected: Bool) {
         selectionBadge.isHidden = !active
-        if !active {
+        guard active else {
             presenceBadge.isHidden = true
+            accessibilityValue = nil
+            return
         }
         selectionBadge.isUserInteractionEnabled = false
         selectionBadge.image = UIImage(systemName: selected ? "checkmark.circle.fill" : "circle",
@@ -461,8 +484,47 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
         contentView.bringSubviewToFront(presenceBadge)
     }
 
+    var photoAccessibilityLabel: (() -> String)?
+
+    override var accessibilityLabel: String? {
+        get { photoAccessibilityLabel?() ?? super.accessibilityLabel }
+        set { photoAccessibilityLabel = nil; super.accessibilityLabel = newValue }
+    }
+
+    func setNativePhotoContent(compact: Bool = false) -> TimelineNativePhotoView {
+        #if DEBUG
+            photoContentUpdateCount += 1
+        #endif
+        if let host = hostingController {
+            host.willMove(toParent: nil); host.view.removeFromSuperview(); host.removeFromParent()
+            hostingController = nil
+        }
+        if let photo = nativePhotoView, photo.isCompact != compact {
+            photo.suspend(clearImage: true); photo.removeFromSuperview(); nativePhotoView = nil
+        }
+        if nativePhotoView == nil {
+            let photo = TimelineNativePhotoView(compact: compact)
+            contentView.insertSubview(photo, at: 0)
+            nativePhotoView = photo
+        }
+        let photo = nativePhotoView!
+        photo.isHidden = false; photo.frame = contentView.bounds
+        coverVisibility = nil; preservesPhotoHost = false
+        headerNaturalY = nil; isPinnedHeader = false
+        headerTitleLabel.isHidden = true; headerCountLabel.isHidden = true
+        headerTitleMaterialView?.setCoverage(0); headerCountMaterialView?.setCoverage(0)
+        hasContent = true
+        return photo
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard usesNativePhotoContent, let nativePhotoView else { return super.accessibilityActivate() }
+        nativePhotoView.performActivation(); return true
+    }
+
     func setHostedContent(_ content: some View, parent: UIViewController,
-                          coverVisibility: TimelineSemanticCoverVisibility? = nil)
+                          coverVisibility: TimelineSemanticCoverVisibility? = nil,
+                          preservesPhotoHost: Bool = false)
     {
         #if DEBUG
             hostedRootUpdateCount += 1
@@ -471,12 +533,15 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
         // The observer belongs to this hosted root, not the reusable UIKit cell.
         // Replacing content must not publish to the outgoing SwiftUI tree while
         // updateUIViewController is synchronously installing a new projection.
+        nativePhotoView?.suspend(clearImage: true); nativePhotoView?.isHidden = true
+        accessibilityCustomActions = nil
         self.coverVisibility = coverVisibility
+        self.preservesPhotoHost = preservesPhotoHost
         headerNaturalY = nil
         headerTitleLabel.isHidden = true
         headerCountLabel.isHidden = true
-        headerTitleMaterialView.setCoverage(0)
-        headerCountMaterialView.setCoverage(0)
+        headerTitleMaterialView?.setCoverage(0)
+        headerCountMaterialView?.setCoverage(0)
         isPinnedHeader = false
         clipsToBounds = true
         contentView.clipsToBounds = true
@@ -496,10 +561,30 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
             hostingController = controller
         }
         hostingController?.view.alpha = 1
+        hostingController?.view.isHidden = false
+        resumePhotoTasks()
         hasContent = true
     }
 
     func setHeaderContent(title: String, count: String, naturalY: CGFloat, pinned: Bool) {
+        nativePhotoView?.suspend(clearImage: true); nativePhotoView?.isHidden = true
+        accessibilityCustomActions = nil
+        // Only date headers need backdrop effects. Photo cells outnumber headers
+        // and must not allocate two unused blur/mask hierarchies during a fling.
+        if headerTitleMaterialView == nil {
+            let title = TimelineHeaderMaterialView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+            let count = TimelineHeaderMaterialView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+            for material in [title, count] {
+                material.isUserInteractionEnabled = false
+                material.clipsToBounds = true
+                contentView.insertSubview(material, at: 0)
+            }
+            headerTitleMaterialView = title
+            headerCountMaterialView = count
+            #if DEBUG
+                Self.headerMaterialPairsCreated += 1
+            #endif
+        }
         hostingController?.rootView = AnyView(EmptyView())
         hostingController?.view.alpha = 0
         coverVisibility = nil
@@ -519,7 +604,16 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
 
     func clearContent() {
         contentView.isHidden = false
-        hostingController?.rootView = AnyView(EmptyView())
+        if usesNativePhotoContent, let nativePhotoView {
+            nativePhotoView.suspend(); nativePhotoView.isHidden = true
+        } else if preservesPhotoHost, let view = hostingController?.view {
+            // Keep the bounded reusable photo view graph, but retire its work now.
+            // Grouped cards still tear down their slideshow roots as before.
+            cancelPhotoTasks(in: view)
+            view.isHidden = true
+        } else {
+            hostingController?.rootView = AnyView(EmptyView())
+        }
         coverVisibility = nil
         headerNaturalY = nil
         headerTitleLabel.text = nil
@@ -528,10 +622,42 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
         headerCountLabel.text = nil
         headerCountLabel.isHidden = true
         headerCountLabel.alpha = 1
-        headerTitleMaterialView.setCoverage(0)
-        headerCountMaterialView.setCoverage(0)
+        headerTitleMaterialView?.setCoverage(0)
+        headerCountMaterialView?.setCoverage(0)
         isPinnedHeader = false
         hasContent = false
+    }
+
+    private var preservesPhotoHost = false
+
+    func retirePhotoIdentity() {
+        nativePhotoView?.suspend(clearImage: true)
+        if preservesPhotoHost, let view = hostingController?.view {
+            cancelPhotoTasks(in: view, clearImage: true)
+        }
+    }
+
+    private func cancelPhotoTasks(in view: UIView, clearImage: Bool = false) {
+        if let thumbnail = view as? any GridThumbnailTaskCancelling {
+            thumbnail.cancelGridThumbnailTask(clearImage: clearImage)
+        }
+        for child in view.subviews {
+            cancelPhotoTasks(in: child, clearImage: clearImage)
+        }
+    }
+
+    func resumePhotoTasks() {
+        if usesNativePhotoContent {
+            nativePhotoView?.resume(); return
+        }
+        guard preservesPhotoHost, let view = hostingController?.view else { return }
+        func resume(_ view: UIView) {
+            (view as? any GridThumbnailTaskCancelling)?.resumeGridThumbnailTask()
+            for child in view.subviews {
+                resume(child)
+            }
+        }
+        resume(view)
     }
 
     var hostedSafeAreaRegions: SafeAreaRegions? {
@@ -556,11 +682,12 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
     func setHeaderBackgroundOpacity(_ opacity: CGFloat) {
         guard headerNaturalY != nil else { return }
         let subtleOpacity = opacity * Self.headerBackgroundMaximumOpacity
-        headerTitleMaterialView.setCoverage(subtleOpacity)
-        headerCountMaterialView.setCoverage(subtleOpacity)
+        headerTitleMaterialView?.setCoverage(subtleOpacity)
+        headerCountMaterialView?.setCoverage(subtleOpacity)
     }
 
     func setPresentationVisible(_ visible: Bool) {
+        let wasHidden = alpha <= 0 || contentView.isHidden
         if headerNaturalY != nil {
             // Hiding content preserves alpha 1 for the effect's ancestors.
             alpha = 1
@@ -568,6 +695,11 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
         } else {
             contentView.isHidden = false
             alpha = visible ? 1 : 0
+        }
+        // 缩放退场只恢复透明度不会触发子视图布局；显式恢复当前图片请求。
+        // 复用/离屏仍沿用原暂停与代际校验，不启动已退休的请求。
+        if visible, wasHidden, window != nil {
+            resumePhotoTasks()
         }
     }
 
@@ -587,10 +719,11 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if headerNaturalY != nil {
+        if headerNaturalY != nil, let headerTitleMaterialView, let headerCountMaterialView {
             layoutHeaderLabel(headerTitleLabel, materialView: headerTitleMaterialView, trailing: false)
             layoutHeaderLabel(headerCountLabel, materialView: headerCountMaterialView, trailing: true)
         }
+        nativePhotoView?.frame = contentView.bounds
         hostingController?.view.frame = contentView.bounds
         layoutPresenceBadge()
         if !selectionBadge.isHidden {
@@ -600,9 +733,21 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
     }
 
     private func layoutHeaderLabel(_ label: UILabel, materialView: UIVisualEffectView, trailing: Bool) {
-        label.font = .preferredFont(forTextStyle: trailing ? .subheadline : .headline)
-        let fittingSize = label.sizeThatFits(CGSize(width: .greatestFiniteMagnitude, height: contentView.bounds.height))
-        let labelSize = CGSize(width: ceil(fittingSize.width), height: ceil(fittingSize.height))
+        let cached = trailing ? headerCountMeasurement : headerTitleMeasurement
+        let labelSize: CGSize
+        if let cached, cached.text == label.text, cached.font === label.font, cached.height == contentView.bounds.height {
+            labelSize = cached.size
+        } else {
+            // 初始字体已启用 Dynamic Type；字体对象或文字改变才重新测量，不在每帧创建 UIFont。
+            let fitting = label.sizeThatFits(CGSize(width: .greatestFiniteMagnitude, height: contentView.bounds.height))
+            labelSize = CGSize(width: ceil(fitting.width), height: ceil(fitting.height))
+            let measurement = HeaderLabelMeasurement(text: label.text, font: label.font, height: contentView.bounds.height, size: labelSize)
+            if trailing {
+                headerCountMeasurement = measurement
+            } else {
+                headerTitleMeasurement = measurement
+            }
+        }
         label.frame = CGRect(
             x: trailing ? contentView.bounds.width - Self.headerHorizontalInset - labelSize.width : Self.headerHorizontalInset,
             y: (contentView.bounds.height - labelSize.height) / 2,
@@ -628,6 +773,7 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
         accessibilityLabel = nil
         accessibilityIdentifier = nil
         accessibilityTraits = []
+        accessibilityCustomActions = nil
         alpha = 1
         clipsToBounds = true
         contentView.clipsToBounds = true
@@ -726,9 +872,33 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         let verticalItems: [Int]
         let nodeItems: [Int]
         let headers: [Int]
+        let identifiers: [String]
+        let identitySequence: UUID
+        let itemIndexes: [String: Int]
+        let assetBounds: (minY: CGFloat, maxY: CGFloat)?
 
-        init(_ projection: TimelineSemanticProjection) {
+        init(_ projection: TimelineSemanticProjection, catalog: TimelineSemanticCatalog, matching source: CompleteProjection? = nil) {
             self.projection = projection
+            let identifiers = projection.items.map(\.id)
+            self.identifiers = identifiers
+            // 只在准备执行器逐项确认身份及顺序；同一 token 证明可复用现有 diffable 快照。
+            if let source, source.identifiers == identifiers {
+                identitySequence = source.identitySequence
+            } else {
+                identitySequence = UUID()
+            }
+            var indexesByID = Dictionary(uniqueKeysWithValues: identifiers.enumerated().map { ($0.element, $0.offset) })
+            // API身份与上传前后的稳定UI身份必须仍然定位到同一格。
+            for (index, item) in projection.items.enumerated() where !item.isHeader && projection.scale.isAssets {
+                indexesByID[catalog.assets[item.assetRange.lowerBound].id] = index
+            }
+            itemIndexes = indexesByID
+            var bounds: (minY: CGFloat, maxY: CGFloat)?
+            for item in projection.items where !item.isHeader {
+                bounds = (min(bounds?.minY ?? item.frame.minY, item.frame.minY),
+                          max(bounds?.maxY ?? item.frame.maxY, item.frame.maxY))
+            }
+            assetBounds = bounds
             frames = projection.items.map(\.frame)
             frameIndex = TimelineFrameQueryIndex(frames: frames)
             let indexes = projection.items.indices.filter { !projection.items[$0].isHeader }
@@ -740,6 +910,22 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             verticalItems = projection.scale.isAssets ? indexes : indexes.sorted {
                 projection.items[$0].frame.midY < projection.items[$1].frame.midY
             }
+        }
+
+        /// 照片节点按资产顺序排列；已折叠场景仍用所属范围解析焦点。
+        func item(containing asset: Int) -> TimelineSemanticProjection.Item? {
+            var low = 0, high = nodeItems.count
+            while low < high {
+                let middle = (low + high) / 2
+                if projection.items[nodeItems[middle]].assetRange.upperBound <= asset {
+                    low = middle + 1
+                } else {
+                    high = middle
+                }
+            }
+            guard low < nodeItems.count else { return nil }
+            let item = projection.items[nodeItems[low]]
+            return item.assetRange.contains(asset) ? item : nil
         }
 
         /// 只物化窗口内节点；滚动扩窗不能每次遍历八万条完整布局。
@@ -830,6 +1016,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     private var transitionHostingControllers: [UIViewController] = []
     private var transitionHostingControllerPool: [UIHostingController<AnyView>] = []
     private var transitionHostingControllerCursor = 0
+    private var transitionHeaderPool: [TimelineSemanticCollectionCell] = []
+    private var transitionHeaderCursor = 0
+    private var transitionBadgePool: [TimelineNativePhotoChromeView] = []
+    private var transitionBadgeCursor = 0
     private var transitionChromeControllers: [TransitionChromeKey: UIHostingController<AnyView>] = [:]
     private var transitionChromeKeysInUse = Set<TransitionChromeKey>()
     private var transitionChromeWarmTask: Task<Void, Never>?
@@ -841,18 +1031,23 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     private var representativeAssets: [String: Int] = [:]
     private var isInstalling = false
     private(set) var installationCount = 0
+    private(set) var snapshotApplicationCount = 0
+    private var installedIdentitySequence: UUID?
     private var isExpanding = false
     private var hiddenThumbnailID: String?
     private var hiddenLivePhotoID: String?
     private var loadOlderTask: Task<Void, Never>?
     private var viewportTask: Task<Void, Never>?
     private var transitionWarmTask: Task<Void, Never>?
+    private var transitionWarmGeneration = UUID()
+    private var transitionProjectionTask: Task<Void, Never>?
+    private var transitionProjectionGeneration = UUID()
+    private var pendingPinchCommit: Bool?
     private var itemIndexes: [String: Int] = [:]
     private var lastPublishedTarget: MediaPixelSize?
     private var lastPublishedScale: TimelineSemanticScale?
-    private var transitionPrefetcher: ImagePrefetcher?
-    private var warmPipeline: ImagePipeline?
-    private var warmedRequests: [MediaRequestDescriptor: ImageRequest] = [:]
+    private var lastVisiblePhotoDates: TimelineVisiblePhotoDates?
+    private var lastVisibleDateOwner: UUID?
     private var localTransitionTasks: [Task<Void, Never>] = []
     private var isPresentationCrossfading = false
 
@@ -902,6 +1097,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         collection.alwaysBounceVertical = true
         collection.delegate = self
         collection.register(TimelineSemanticCollectionCell.self, forCellWithReuseIdentifier: "semantic")
+        collection.register(TimelineSemanticCollectionCell.self, forCellWithReuseIdentifier: "semanticHeader")
         dataSource = UICollectionViewDiffableDataSource<Int, String>(collectionView: collection) { [weak self] collection, path, _ in
             self?.collectionView(collection, cellForItemAt: path)
         }
@@ -1047,6 +1243,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
 
     func update(_ value: TimelineSemanticCollectionView) {
         loadViewIfNeeded()
+        defer { scheduleNativePhotoObservation() }
         if !value.isActive || !value.assetSelectionActive || value.revision != revision
             || value.scale != scale || input?.media !== value.media
         {
@@ -1055,7 +1252,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         rangeSelectionPan.isEnabled = value.isActive && value.assetSelectionActive && value.scale.isAssets
         (collection as? TimelineSemanticCollectionSurface)?.blocksNativeRootPaging = value.isActive && value.assetSelectionActive
         #if DEBUG
-            if !value.isActive || !value.scale.isAssets {
+            if !value.isActive || (!value.scale.isAssets && animator == nil && gesture == nil && transitionSurface == nil) {
                 scrollPerformanceDiagnostics.stop()
             }
         #endif
@@ -1092,9 +1289,13 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         suspendedProjectionInput = nil
         let sceneChanged = previous?.effectiveScenePlan?.revision != value.effectiveScenePlan?.revision
             || previous?.assetSelectionActive != value.assetSelectionActive
-        if sceneChanged, value.isActive, previous?.isActive == true, !resumingProjection,
+        let geometryNeedsPreparation = (value.catalog.assets.count > 2048
+            && (revision != value.revision || (previous?.isOpeningWindow == true && !value.isOpeningWindow)))
+            || (value.catalog.count(at: value.scale) > 2048 && completeProjections[value.scale] == nil)
+        if sceneChanged || geometryNeedsPreparation, value.isActive, previous?.isActive == true, !resumingProjection,
            previous?.assetSelectionActive == value.assetSelectionActive,
-           projection != nil, revision == value.revision, scale == value.scale, lastSize.width > 0
+           projection != nil, revision == value.revision || geometryNeedsPreparation,
+           scale == value.scale || geometryNeedsPreparation, lastSize.width > 0
         {
             let key = SceneGeometryKey(revision: value.revision, scene: value.effectiveScenePlan?.revision,
                                        scale: value.scale, size: lastSize,
@@ -1107,8 +1308,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                     sceneGeometryTask?.cancel()
                     sceneGeometryKey = key
                     let catalog = value.catalog, plan = value.effectiveScenePlan
+                    let sourceProjection = completeProjections[value.scale]
                     sceneGeometryTask = Task { [weak self] in
-                        guard let result = try? await Self.prepareSceneGeometry(catalog: catalog, plan: plan, key: key),
+                        guard let result = try? await Self.prepareSceneGeometry(catalog: catalog, plan: plan, key: key, matching: sourceProjection),
                               !Task.isCancelled, let self, sceneGeometryKey == key,
                               value.media.management.generation == key.owner else { return }
                         preparedSceneGeometry = (key, result.0, result.1)
@@ -1147,6 +1349,12 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         }
         if previous?.presenceRevision != value.presenceRevision {
             selectionPresenceIDs = []
+            if previous?.revision == value.revision {
+                // 同步检查点只更新可见角标，不重建全图库投影或等待滚动结束。
+                for path in collection.indexPathsForVisibleItems {
+                    configure(path)
+                }
+            }
         }
         refreshSelectionPresence()
         if previous == nil, pendingRootReturn == nil {
@@ -1166,6 +1374,16 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                - (value.pinnedHeaderTopClearance ?? value.topClearance)) < 0.5,
            previous.media === value.media
         {
+            if scale.isPhotoDensity, lastVisibleDateOwner == value.media.management.generation,
+               let dates = lastVisiblePhotoDates
+            {
+                // SwiftUI 的范围状态可能在来源恢复时重置；把已核验视口回传给当前消费者。
+                let owner = value.media.management.generation
+                Task { @MainActor [weak self] in
+                    guard let current = self?.input, current.media.management.generation == owner else { return }
+                    current.visibleDatesChanged(dates)
+                }
+            }
             return
         }
         collection.isUserInteractionEnabled = value.isActive
@@ -1306,7 +1524,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     /// Scene responses may arrive during a fling. Compute immutable full-library
     /// geometry off MainActor; install its bounded window only after scrolling ends.
     @concurrent private static func prepareSceneGeometry(catalog: TimelineSemanticCatalog, plan: TimelineScenePlan?,
-                                                         key: SceneGeometryKey) async throws -> (ResolvedTimelineScenes?, CompleteProjection)
+                                                         key: SceneGeometryKey, matching source: CompleteProjection? = nil) async throws -> (ResolvedTimelineScenes?, CompleteProjection)
     {
         try Task.checkCancellation()
         let scenes = plan.map { ResolvedTimelineScenes(plan: $0, catalog: catalog) }
@@ -1315,7 +1533,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         try Task.checkCancellation()
         let geometry = scenes.map { TimelineSceneGeometry.apply(to: original, scenes: $0, size: key.size,
                                                                 isPhone: key.isPhone, dark: key.dark) } ?? original
-        let result = CompleteProjection(geometry.bottomAligned(minimumHeight: key.minimumHeight))
+        let result = CompleteProjection(geometry.bottomAligned(minimumHeight: key.minimumHeight), catalog: catalog, matching: source)
         try Task.checkCancellation()
         return (scenes, result)
     }
@@ -1343,7 +1561,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             for path in collection.indexPathsForVisibleItems {
                 if scale.isAssets {
                     guard let cell = collection.cellForItem(at: path) as? TimelineSemanticCollectionCell,
-                          let id = cell.nodeID, changedHiddenIDs.contains(id) else { continue }
+                          let id = cell.coverAssetID ?? cell.nodeID, changedHiddenIDs.contains(id) else { continue }
                 }
                 configure(path)
             }
@@ -1464,7 +1682,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         {
             completeProjections.removeValue(forKey: furthest)
         }
-        completeProjections[scale] = CompleteProjection(complete)
+        completeProjections[scale] = CompleteProjection(complete, catalog: catalog!, matching: completeProjections[self.scale])
         return complete
     }
 
@@ -1481,7 +1699,11 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         let height = max(next.height, collection.bounds.height - collection.contentInset.bottom)
         let maximum = max(0, height - collection.bounds.height + collection.contentInset.bottom)
         let target = next.scale.isAssets ? resolvedScenes?.visibleAnchor(for: focus) ?? focus : focus
-        guard !latest, let item = next.items.first(where: { !$0.isHeader && $0.assetRange.contains(target) }) else { return maximum }
+        guard !latest else { return maximum }
+        let focused = next.scale.isAssets
+            ? completeProjections[next.scale]?.item(containing: target)
+            : next.items.first(where: { !$0.isHeader && $0.assetRange.contains(target) })
+        guard let item = focused else { return maximum }
         return min(maximum, max(-collection.contentInset.top, item.frame.midY - (viewportY ?? collection.bounds.height / 2)))
     }
 
@@ -1500,42 +1722,71 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         defer { Self.signposter.endInterval("CollectionInstall", interval) }
         isInstalling = true
         let oldScale = projection?.scale
-        let replaceScaleBehindTransition = oldScale != nil && oldScale != next.scale && transitionSurface != nil
-        let oldIDs = Set(dataSource.snapshot().itemIdentifiers)
+        let prepared = next.scale.isAssets ? completeProjections[next.scale] : nil
+        // 元数据更新仍逐格重新配置，但同一身份/顺序不重载网格、清掉已显示图片。
+        // 大目录的逐项比较在准备执行器完成；小目录仅作有界比较。
+        let reusesSnapshot = oldScale?.isAssets == true && next.scale.isAssets
+            && ((prepared != nil && prepared?.identitySequence == installedIdentitySequence)
+                || (next.items.count <= 2048 && projection?.items.count == next.items.count
+                    && projection?.items.map(\.id) == next.items.map(\.id)))
+        let replaceScaleBehindTransition = !reusesSnapshot && oldScale != nil && oldScale != next.scale && transitionSurface != nil
+        let oldIDs = !replaceScaleBehindTransition && (oldScale != next.scale || refreshContents)
+            ? Set(collection.indexPathsForVisibleItems.compactMap { itemIdentity(at: $0) }) : []
         if oldScale != next.scale || refreshContents {
             olderExpansionRearmOffset = nil
             newerExpansionRearmOffset = nil
         }
         projection = next
-        materializedAssetBounds = nil
-        for item in next.items where !item.isHeader {
-            let previous = materializedAssetBounds
-            materializedAssetBounds = (min(previous?.minY ?? item.frame.minY, item.frame.minY),
-                                       max(previous?.maxY ?? item.frame.maxY, item.frame.maxY))
+        // 整库索引随不可变投影复用；松手提交只安装缓存，不重复遍历九万条元数据。
+        if let prepared {
+            materializedAssetBounds = prepared.assetBounds
+            itemIndexes = prepared.itemIndexes
+        } else {
+            materializedAssetBounds = nil
+            for item in next.items where !item.isHeader {
+                let previous = materializedAssetBounds
+                materializedAssetBounds = (min(previous?.minY ?? item.frame.minY, item.frame.minY),
+                                           max(previous?.maxY ?? item.frame.maxY, item.frame.maxY))
+            }
+            itemIndexes = Dictionary(uniqueKeysWithValues: next.items.enumerated().map { ($0.element.id, $0.offset) })
         }
-        itemIndexes = Dictionary(uniqueKeysWithValues: next.items.enumerated().map { ($0.element.id, $0.offset) })
         scale = next.scale
-        let prepared = next.scale.isAssets ? completeProjections[next.scale] : nil
         layout.installFrames(prepared?.frames ?? next.items.map(\.frame), preparedIndex: prepared?.frameIndex)
-        layout.headerIndices = next.scale.isAssets ? next.items.indices.filter { next.items[$0].isHeader } : []
+        layout.headerIndices = prepared?.headers ?? []
         layout.height = max(next.height, collection.bounds.height - collection.contentInset.bottom)
         let y = alignTop ? -collection.contentInset.top : offset(for: next, focus: focus, viewportY: viewportY, latest: latest)
         UIView.performWithoutAnimation {
-            var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
-            snapshot.appendSections([0])
-            let ids = next.items.map(\.id)
-            snapshot.appendItems(ids)
             let applyInterval = Self.signposter.beginInterval("SnapshotApply", id: Self.signposter.makeSignpostID())
             #if DEBUG
                 let applyIntervalStartedAt = CACurrentMediaTime()
             #endif
-            if replaceScaleBehindTransition {
-                // The transition surface already owns the visible pixels. A
-                // full scale change replaces its item identities, so avoid
-                // diffable batch rebasing of cells that cannot be reused.
-                dataSource.applySnapshotUsingReloadData(snapshot)
+            if next.scale.isAssets {
+                // 照片位置与稳定身份已有完整不可变索引；原生数据源只查询可见单元格，
+                // 不在每次日期卡片返回时让 diffable 重新安装九万条身份。
+                if collection.dataSource !== self {
+                    collection.dataSource = self
+                }
+                if !reusesSnapshot {
+                    collection.reloadData()
+                }
             } else {
-                dataSource.apply(snapshot, animatingDifferences: false)
+                let changingDataSource = collection.dataSource === self
+                if collection.dataSource !== dataSource {
+                    collection.dataSource = dataSource
+                }
+                var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+                snapshot.appendSections([0])
+                snapshot.appendItems(next.items.map(\.id))
+                if changingDataSource || replaceScaleBehindTransition || next.items.count > 2048 {
+                    // 切换数据源必须完整重载小型卡片窗口，不能对另一数据源的旧计数做 batch diff。
+                    dataSource.applySnapshotUsingReloadData(snapshot)
+                } else {
+                    dataSource.apply(snapshot, animatingDifferences: false)
+                }
+            }
+            if !reusesSnapshot {
+                snapshotApplicationCount += 1
+                installedIdentitySequence = prepared?.identitySequence
             }
             Self.signposter.endInterval("SnapshotApply", applyInterval)
             #if DEBUG
@@ -1558,7 +1809,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                     let configureIntervalStartedAt = CACurrentMediaTime()
                 #endif
                 for path in collection.indexPathsForVisibleItems {
-                    if let id = dataSource.itemIdentifier(for: path), oldIDs.contains(id) {
+                    if let id = itemIdentity(at: path), oldIDs.contains(id) {
                         configure(path)
                     }
                 }
@@ -1576,12 +1827,20 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         Self.signposter.endInterval("ViewportPublish", viewportInterval)
     }
 
+    /// 当前已安装投影的稳定身份；原生和卡片数据源共用同一位置/身份合同。
+    func itemIdentity(at path: IndexPath) -> String? {
+        guard path.section == 0, let projection, projection.items.indices.contains(path.item) else { return nil }
+        return projection.items[path.item].id
+    }
+
     func collectionView(_: UICollectionView, numberOfItemsInSection _: Int) -> Int {
         projection?.items.count ?? 0
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "semantic", for: indexPath)
+        let isHeader = projection?.items.indices.contains(indexPath.item) == true
+            && projection?.items[indexPath.item].isHeader == true
+        let cell = collectionView.dequeueReusableCell(withReuseIdentifier: isHeader ? "semanticHeader" : "semantic", for: indexPath)
         configure(indexPath, cell: cell as? TimelineSemanticCollectionCell)
         return cell
     }
@@ -1595,6 +1854,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
               let cell = supplied ?? collection.cellForItem(at: path) as? TimelineSemanticCollectionCell else { return }
         let item = projection.items[path.item]
         if cell.nodeID != item.id {
+            cell.retirePhotoIdentity()
             cell.coverImage = nil
             cell.coverImageAssetID = nil
         }
@@ -1622,38 +1882,11 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             cell.setHeaderOpacity(headerOpacity(at: path.item))
             cell.setHeaderBackgroundOpacity(headerBackgroundOpacity(at: path.item))
         } else if scale.isAssets {
+            #if DEBUG
+                ThumbnailStageDiagnostics.shared?.record(assetID: asset.id, stage: "cell.configure")
+            #endif
             cell.coverAssetID = asset.id
-            cell.setHostedContent(
-                TimelineAssetThumbnail(asset: asset, media: input.media,
-                                       assetLayout: .square,
-                                       requestSide: max(item.frame.width, item.frame.height),
-                                       visibilityChanged: { _, _ in }, viewportChanged: { _, _ in },
-                                       transitionNamespace: input.namespace,
-                                       assetSelected: { [weak self] selected in
-                                           self?.activateAsset(selected.id)
-                                       },
-                                       placeholderImage: handoffImages[item.id],
-                                       imageLoaded: { [weak self, weak cell] image in
-                                           guard cell?.nodeID == item.id, cell?.coverAssetID == asset.id else { return }
-                                           cell?.coverImage = image
-                                           cell?.coverImageAssetID = asset.id
-                                           self?.scheduleStartupPhotoDisplayCheck()
-                                       },
-                                       hiddenLivePhotoBadgeAssetID: input.hiddenLivePhotoID,
-                                       hiddenReturningThumbnailAssetID: input.hiddenThumbnailID)
-                    .environment(\.timelineHiddenSourceAssetIDs, input.additionalHiddenThumbnailIDs)
-                    .environment(\.timelineHiddenBadgeAssetIDs, input.additionalHiddenBadgeIDs)
-                    .modifier(TimelineSceneDecoration(group: resolvedScenes?.covers[assetIndex],
-                                                      originalDate: sceneMemberDate(at: assetIndex),
-                                                      hidden: input.additionalHiddenBadgeIDs.contains(asset.id) || input.hiddenThumbnailID == asset.id,
-                                                      toggle: { [weak self] in self?.toggleSceneGroup(at: asset.id) }))
-                    .environment(\.timelineAssetPreviewAction, TimelineAssetPreviewAction { [weak self] asset, image, _ in
-                        guard let self, gesture == nil, animator == nil,
-                              let input = self.input, input.isActive, !input.assetSelectionActive else { return }
-                        input.previewAsset?.open(asset, image, Array(catalog.assets[max(0, assetIndex - 80) ..< min(catalog.assets.count, assetIndex + 81)].reversed()))
-                    }),
-                parent: self
-            )
+            configureNativePhoto(cell, asset: asset, assetIndex: assetIndex, item: item, input: input)
         } else {
             let group = catalog.groups[scale]![item.nodeIndex]
             let coverCount = min(TimelineGroupedCatalogEntry.coverLimit, item.assetRange.count)
@@ -1713,6 +1946,98 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                           selected: input.selectedAssetIDs.contains(asset.id))
         cell.setPresence(input.assetSelectionActive && !item.isHeader && scale.isAssets ? input.media.selectionPresence(for: asset) : nil)
         cell.setPresentationVisible(transitionSurface == nil || (isPresentationCrossfading && !item.isHeader))
+        if scale.isAssets, collection.indexPathsForVisibleItems.contains(path) {
+            cell.resumePhotoTasks()
+        }
+    }
+
+    private func configureNativePhoto(_ cell: TimelineSemanticCollectionCell, asset: TimelineAssetSummary, assetIndex: Int,
+                                      item: TimelineSemanticProjection.Item, input: TimelineSemanticCollectionView)
+    {
+        // 单格异步回调只持有所需媒体服务；不能让每个请求继续保留整份旧输入/大图库。
+        let media = input.media
+        let descriptor = TimelineAssetThumbnail.thumbnailDescriptor(for: asset, points: max(item.frame.width, item.frame.height), scale: traitCollection.displayScale)
+        let photo = cell.setNativePhotoContent(compact: scale.isPhotoDensity && item.frame.width < 54)
+        let configuration = NativeGridThumbnail(assetID: asset.id, request: media.imageRequest(for: descriptor, priority: .high),
+                                                pipeline: media.pipeline ?? .shared, contentMode: scale.isPhotoDensity ? .fill : .fit, cornerRadius: 0,
+                                                imageScale: scale.isPhotoDensity ? 1 : TimelineThumbnailGeometry.imageScale(aspectRatio: asset.aspectRatio,
+                                                                                                                            containerAspectRatio: item.frame.width / max(1, item.frame.height), naturalAspectProgress: 0),
+                                                placeholder: handoffImages[item.id], didLoad: { [weak self, weak cell] response, scrolling in
+                                                    guard let self, let cell, cell.nodeID == item.id, cell.coverAssetID == asset.id else { return }
+                                                    media.recordThumbnailUICompletion(.success(response), descriptor: descriptor, deliveredDuringScroll: scrolling)
+                                                    media.retainTimelineThumbnail(response.container, descriptor: descriptor, cacheType: response.cacheType)
+                                                    cell.coverImage = response.image; cell.coverImageAssetID = asset.id
+                                                    scheduleStartupPhotoDisplayCheck()
+                                                    #if DEBUG
+                                                        LiveDeviceAcceptanceProbe.current?.homeImageDelivered(id: asset.id)
+                                                    #endif
+                                                }, didFail: { error in
+                                                    media.recordThumbnailUICompletion(.failure(error), descriptor: descriptor)
+                                                }, engine: media.thumbnailEngine)
+        let group = resolvedScenes?.covers[assetIndex]
+        photo.configure(image: configuration, asset: asset,
+                        hiddenImage: input.hiddenThumbnailID == asset.id || input.additionalHiddenThumbnailIDs.contains(asset.id),
+                        hiddenBadges: input.hiddenLivePhotoID == asset.id || input.additionalHiddenBadgeIDs.contains(asset.id),
+                        saved: media.exports.saved(asset), downloading: media.exports.isDownloading(asset),
+                        syncState: media.gallerySyncState(for: asset),
+                        group: group, originalDate: sceneMemberDate(at: assetIndex),
+                        activate: { [weak self] in self?.activateAsset(asset.id) },
+                        preview: { [weak self, weak cell] in
+                            guard let self, gesture == nil, animator == nil, let current = self.input,
+                                  current.isActive, !current.assetSelectionActive,
+                                  let currentCatalog = catalog, let index = currentCatalog.assetIndexes[asset.id],
+                                  currentCatalog.assets[index].thumbnailRevision == asset.thumbnailRevision else { return }
+                            current.previewAsset?.open(currentCatalog.assets[index], cell?.coverImage,
+                                                       Array(currentCatalog.assets[max(0, index - 80) ..< min(currentCatalog.assets.count, index + 81)].reversed()))
+                        }, toggleScene: { [weak self] in self?.toggleSceneGroup(at: asset.id) })
+        cell.isAccessibilityElement = true
+        let syncState = media.gallerySyncState(for: asset)
+        // VoiceOver读取时才格式化日期；密集网格安装不为每个小格提前创建日期字符串。
+        cell.photoAccessibilityLabel = { TimelineNativePhotoView.label(for: asset) + ", " + L10n.string(syncState.title) }
+        cell.accessibilityIdentifier = "asset-\(asset.id)"
+        cell.accessibilityTraits = .button
+        var actions: [UIAccessibilityCustomAction] = []
+        if input.previewAsset != nil {
+            actions.append(UIAccessibilityCustomAction(name: L10n.string("Preview")) { [weak photo] _ in photo?.performPreview(); return true })
+        }
+        if let group {
+            actions.append(UIAccessibilityCustomAction(name: L10n.string(group.expanded ? "Collapse scene group" : "Expand scene group")) { [weak photo] _ in photo?.performSceneToggle(); return true })
+        }
+        cell.accessibilityCustomActions = actions
+    }
+
+    // One UIKit adapter observes bounded visible demand; photo views receive values only.
+    private var nativePhotoObservationOwner = UUID()
+    private var nativePhotoObservationScheduled = false
+
+    private func scheduleNativePhotoObservation() {
+        guard !nativePhotoObservationScheduled else { return }
+        nativePhotoObservationScheduled = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            nativePhotoObservationScheduled = false
+            guard let input, scale.isAssets else { return }
+            let owner = UUID(); nativePhotoObservationOwner = owner
+            withObservationTracking {
+                _ = input.media.pipeline; _ = input.media.activeAPIURL; _ = input.media.playbackSessionGeneration
+                _ = input.media.management.generation; _ = input.media.thumbnailInventoryRevision
+                _ = input.media.localMediaMatches.revision; _ = input.media.localMediaMatches.sourcePolicyReady
+                for cell in collection.visibleCells {
+                    guard let cell = cell as? TimelineSemanticCollectionCell, cell.usesNativePhotoContent,
+                          let id = cell.coverAssetID, let index = catalog?.assetIndexes[id], let asset = catalog?.assets[index] else { continue }
+                    _ = input.media.exports.saved(asset); _ = input.media.exports.isDownloading(asset)
+                    _ = input.media.gallerySyncState(for: asset)
+                }
+            } onChange: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, nativePhotoObservationOwner == owner else { return }
+                    for path in collection.indexPathsForVisibleItems where scale.isAssets {
+                        configure(path)
+                    }
+                    scheduleNativePhotoObservation()
+                }
+            }
+        }
     }
 
     /// assetID来自真实单张点击；折叠封面先展开，其他路径仍传原catalog邻域，不把封面当整组资产选择。
@@ -1810,14 +2135,27 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     func collectionView(_: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt _: IndexPath) {
+        #if DEBUG
+            if let id = (cell as? TimelineSemanticCollectionCell)?.coverAssetID {
+                ThumbnailStageDiagnostics.shared?.record(assetID: id, stage: "cell.hidden")
+            }
+        #endif
         // Cancel hosted thumbnail/slideshow tasks immediately when virtualized out.
         (cell as? TimelineSemanticCollectionCell)?.clearContent()
+        scheduleNativePhotoObservation()
     }
 
     func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         if (cell as? TimelineSemanticCollectionCell)?.hasContent == false {
             configure(indexPath, cell: cell as? TimelineSemanticCollectionCell)
         }
+        (cell as? TimelineSemanticCollectionCell)?.resumePhotoTasks()
+        scheduleNativePhotoObservation()
+        #if DEBUG
+            if let id = (cell as? TimelineSemanticCollectionCell)?.coverAssetID {
+                ThumbnailStageDiagnostics.shared?.record(assetID: id, stage: "cell.visible")
+            }
+        #endif
         scheduleStartupPhotoDisplayCheck()
     }
 
@@ -2017,27 +2355,63 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
+        #if DEBUG
+            let phaseStarted = CACurrentMediaTime()
+            let phase = recognizer.state == .began ? "PinchBegin" : recognizer.state == .changed ? "PinchChange" : "PinchEnd"
+            defer { scrollPerformanceDiagnostics.recordWork(phase, seconds: CACurrentMediaTime() - phaseStarted) }
+        #endif
         switch recognizer.state {
         case .began:
+            cancelTransitionProjection()
+            collection.transform = .identity
             cancelLatestScroll()
-            finishPresentation()
+            retirePresentationForNewInput()
             cancelTransitionWarmup()
             guard input?.isActive == true, let focused = focusedItem(at: recognizer.location(in: collection)) else { return }
             focusAssetIndex = representativeIndex(focused)
             pinchCentroid = recognizer.location(in: view)
             gesture = TimelineSemanticZoomGesture()
+            #if DEBUG
+                // 有效新手势在旧过渡清理后才开始计时，旧窗口不混入本次输入。
+                scrollPerformanceDiagnostics.start(scrollView: collection, eligible: { [weak self] in self?.input?.isActive == true },
+                                                   interaction: { [weak self] in self?.gesture != nil || self?.animator != nil || self?.transitionSurface != nil },
+                                                   reportName: "pinch-grid-performance-debug.json")
+            #endif
             collection.setContentOffset(collection.contentOffset, animated: false)
             collection.panGestureRecognizer.isEnabled = false
         case .changed:
             guard gesture != nil else { return }
             gesture?.update(magnification: recognizer.scale)
             if target == nil, let coarser = gesture?.coarser, let next = nextPinchScale(coarser: coarser) {
-                prepareTransition(to: next)
+                if ensureTransitionProjection(next, ready: { [weak self] in
+                    guard let self, gesture != nil, target == nil else { return }
+                    collection.transform = .identity
+                    prepareTransition(to: next)
+                    renderProgress(gesture?.progress ?? 0)
+                    if let commit = pendingPinchCommit {
+                        pendingPinchCommit = nil
+                        settle(commit: commit && target != nil)
+                    }
+                }) {
+                    collection.transform = .identity
+                    prepareTransition(to: next)
+                } else {
+                    // 冷布局在并发执行器准备；当前像素先跟手响应，不让主线程等待整库索引。
+                    let amount = min(1.08, max(0.92, recognizer.scale))
+                    collection.transform = CGAffineTransform(scaleX: amount, y: amount)
+                }
             }
             renderProgress(gesture?.progress ?? 0)
         case .ended:
             guard let gesture else { return }
-            settle(commit: gesture.commits(magnification: recognizer.scale) && target != nil)
+            let commit = gesture.commits(magnification: recognizer.scale)
+            if commit, target == nil, transitionProjectionTask != nil {
+                pendingPinchCommit = true
+            } else {
+                cancelTransitionProjection()
+                collection.transform = .identity
+                settle(commit: commit && target != nil)
+            }
         case .cancelled, .failed:
             cancelTracking()
         default: break
@@ -2045,10 +2419,72 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func nextPinchScale(coarser: Bool) -> TimelineSemanticScale? {
-        scale.adjacent(coarser: coarser, includesDateCards: input?.includesDateCardsInPinch ?? true)
+        if scale.isPhotoDensity {
+            return scale.adjacentPhotoDensity(coarser: coarser, size: lastSize, isPhone: traitCollection.userInterfaceIdiom == .phone)
+        }
+        return scale.adjacent(coarser: coarser, includesDateCards: input?.includesDateCardsInPinch ?? true)
+    }
+
+    /// 大图库的冷目标不能在识别器回调内构建；小目录保留有界同步路径。
+    private func ensureTransitionProjection(_ next: TimelineSemanticScale, ready: @escaping @MainActor () -> Void) -> Bool {
+        guard let catalog, let input else { return false }
+        if completeProjections[next] != nil || catalog.count(at: next) <= 2048 {
+            return true
+        }
+        guard transitionProjectionTask == nil else { return false }
+        let generation = UUID()
+        let sourceScale = scale
+        transitionProjectionGeneration = generation
+        let key = SceneGeometryKey(revision: input.revision, scene: input.effectiveScenePlan?.revision,
+                                   scale: next, size: lastSize,
+                                   minimumHeight: max(0, collection.bounds.height - collection.contentInset.bottom),
+                                   isPhone: traitCollection.userInterfaceIdiom == .phone,
+                                   dark: traitCollection.userInterfaceStyle == .dark, owner: input.media.management.generation)
+        #if DEBUG
+            let projectionRequestedAt = CACurrentMediaTime()
+        #endif
+        let sourceProjection = completeProjections[sourceScale]
+        transitionProjectionTask = Task { [weak self] in
+            let prepared = try? await Self.prepareSceneGeometry(catalog: catalog, plan: input.effectiveScenePlan, key: key, matching: sourceProjection)
+            guard let self, transitionProjectionGeneration == generation else { return }
+            transitionProjectionTask = nil
+            guard let prepared, !Task.isCancelled, self.catalog === catalog, revision == key.revision, scale == sourceScale,
+                  lastSize == key.size, self.input?.isActive == true, self.input?.media === input.media,
+                  self.input?.effectiveScenePlan?.revision == key.scene, input.media.management.generation == key.owner,
+                  traitCollection.userInterfaceStyle == (key.dark ? .dark : .light),
+                  max(0, collection.bounds.height - collection.contentInset.bottom) == key.minimumHeight
+            else {
+                cancelTracking()
+                return
+            }
+            if completeProjections.count >= 3,
+               let furthest = completeProjections.keys.filter({ $0 != scale }).max(by: {
+                   abs($0.rawValue - scale.rawValue) < abs($1.rawValue - scale.rawValue)
+               })
+            {
+                completeProjections.removeValue(forKey: furthest)
+            }
+            completeProjections[next] = prepared.1
+            #if DEBUG
+                scrollPerformanceDiagnostics.recordWork("PinchProjectionWait", seconds: CACurrentMediaTime() - projectionRequestedAt)
+            #endif
+            ready()
+        }
+        return false
+    }
+
+    private func cancelTransitionProjection() {
+        transitionProjectionGeneration = UUID()
+        transitionProjectionTask?.cancel()
+        transitionProjectionTask = nil
+        pendingPinchCommit = nil
     }
 
     private func prepareTransition(to nextScale: TimelineSemanticScale) {
+        #if DEBUG
+            let phaseStarted = CACurrentMediaTime()
+            defer { scrollPerformanceDiagnostics.recordWork("PinchPrepare", seconds: CACurrentMediaTime() - phaseStarted) }
+        #endif
         guard let source = projection, let catalog else { return }
         let next = makeProjection(scale: nextScale, focus: focusAssetIndex)
         guard !next.items.isEmpty else { return }
@@ -2059,6 +2495,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         handoffImages = [:]
         cancelTransitionChromeWarmup()
         transitionHostingControllerCursor = 0
+        transitionHeaderCursor = 0; transitionBadgeCursor = 0
         transitionChromeKeysInUse = []
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let surface = UIView(frame: view.bounds)
@@ -2311,7 +2748,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                     imageRect(item: $0, scale: scale, asset: asset)
                         .offsetBy(dx: 0, dy: -collection.contentOffset.y)
                 } ?? end.offsetBy(dx: 0, dy: 12)
-                let badge = transitionChromeView(badgeTransitionChromePlan(asset: asset, size: end.size))
+                let badge = transitionBadgeView(asset: asset, size: end.size)
                 badge.accessibilityIdentifier = "semantic-zoom-overlay:\(asset.id)"
                 addTransition(badge, start: start, end: end,
                               incoming: !scale.isAssets || sourceItem == nil, disappears: false,
@@ -2329,7 +2766,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                     .offsetBy(dx: 0, dy: -collection.contentOffset.y)
                 let end = imageRect(item: destination, scale: nextScale, asset: asset)
                     .offsetBy(dx: 0, dy: -targetOffset)
-                let badge = transitionChromeView(badgeTransitionChromePlan(asset: asset, size: start.size))
+                let badge = transitionBadgeView(asset: asset, size: start.size)
                 badge.accessibilityIdentifier = "semantic-zoom-overlay:\(asset.id)"
                 addTransition(badge, start: start, end: end, incoming: false, disappears: true,
                               startRadius: 0, endRadius: 0, to: surface)
@@ -2347,6 +2784,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func cachedImage(asset: TimelineAssetSummary, frame: CGRect) -> UIImage? {
+        #if DEBUG
+            let started = CACurrentMediaTime()
+            defer { scrollPerformanceDiagnostics.recordWork("TransitionCacheLookup", seconds: CACurrentMediaTime() - started) }
+        #endif
         guard let media = input?.media else { return nil }
         let side = min(2048, max(1, Int((max(frame.width, frame.height) * traitCollection.displayScale).rounded(.up))))
         for pixels in [side, 900] {
@@ -2363,6 +2804,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                                           asset: TimelineAssetSummary, frame: CGRect,
                                           scale: TimelineSemanticScale, surface: UIView)
     {
+        #if DEBUG
+            let started = CACurrentMediaTime()
+            defer { scrollPerformanceDiagnostics.recordWork("TransitionLocalReadSetup", seconds: CACurrentMediaTime() - started) }
+        #endif
         guard let media = input?.media, let pipeline = media.pipeline else { return }
         let descriptor = thumbnailDescriptor(asset: asset, frame: frame, scale: scale)
         guard let pixels = descriptor.targetPixels,
@@ -2452,6 +2897,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func transitionChromeView(_ plan: TransitionChromePlan) -> UIView {
+        #if DEBUG
+            let started = CACurrentMediaTime()
+            defer { scrollPerformanceDiagnostics.recordWork("TransitionHostLayout", seconds: CACurrentMediaTime() - started) }
+        #endif
         if let controller = transitionChromeControllers[plan.key],
            transitionChromeKeysInUse.insert(plan.key).inserted
         {
@@ -2496,7 +2945,21 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         catalog: TimelineSemanticCatalog,
         appearance: HeaderAppearance
     ) -> TimelineSemanticCollectionCell {
-        let cell = TimelineSemanticCollectionCell(frame: CGRect(origin: .zero, size: item.frame.size))
+        let cell: TimelineSemanticCollectionCell
+        if transitionHeaderPool.indices.contains(transitionHeaderCursor) {
+            cell = transitionHeaderPool[transitionHeaderCursor]
+            cell.removeFromSuperview()
+            cell.clearContent()
+        } else {
+            cell = TimelineSemanticCollectionCell(frame: .zero)
+            if transitionHeaderPool.count < 24 {
+                transitionHeaderPool.append(cell)
+            }
+        }
+        transitionHeaderCursor += 1
+        cell.layer.setAffineTransform(.identity)
+        cell.frame = CGRect(origin: .zero, size: item.frame.size)
+        cell.isHidden = false; cell.alpha = 1
         cell.nodeID = item.id
         cell.setHeaderContent(
             title: dayHeaderTitle(catalog.assets[item.assetRange.lowerBound].timelineLocalDate),
@@ -2538,35 +3001,34 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             )
         }
 
-        guard catalog.assets.indices.contains(item.assetRange.lowerBound) else { return nil }
-        let asset = catalog.assets[item.assetRange.lowerBound]
-        guard hasAssetOverlay(asset) else { return nil }
-        return badgeTransitionChromePlan(
-            asset: asset,
-            size: imageRect(item: item, scale: scale, asset: asset).size
-        )
+        return nil // 照片角标由原生UIView绘制，空闲预热也不创建SwiftUI宿主。
     }
 
     private func hasAssetOverlay(_ asset: TimelineAssetSummary) -> Bool {
         TimelineAssetOverlay.isVisible(for: asset, savedToPhotos: input?.media.exports.saved(asset) ?? false,
-                                       isDownloading: input?.media.exports.isDownloading(asset) ?? false)
+                                       isDownloading: input?.media.exports.isDownloading(asset) ?? false,
+                                       syncState: input?.media.gallerySyncState(for: asset))
     }
 
-    private func badgeTransitionChromePlan(asset: TimelineAssetSummary, size: CGSize) -> TransitionChromePlan {
-        let saved = input?.media.exports.saved(asset) ?? false
-        let downloading = input?.media.exports.isDownloading(asset) ?? false
-        return makeTransitionChromePlan(
-            role: "badge",
-            identity: asset.id,
-            signature: "\(asset.isFavorite)|\(asset.livePhotoVideoID != nil)|\(asset.projectionType ?? "")|\(asset.stack?.assetCount ?? 0)|\(asset.mediaKind == .video)|\(asset.durationMilliseconds ?? -1)|\(input?.hiddenLivePhotoID == asset.id)|\(saved)|\(downloading)",
-            size: size,
-            content: TimelineAssetOverlay(
-                asset: asset,
-                hiddenLivePhotoBadgeAssetID: input?.hiddenLivePhotoID,
-                savedToPhotos: saved,
-                isDownloading: downloading
-            )
-        )
+    private func transitionBadgeView(asset: TimelineAssetSummary, size: CGSize) -> UIView {
+        let badge: TimelineNativePhotoChromeView
+        if transitionBadgePool.indices.contains(transitionBadgeCursor) {
+            badge = transitionBadgePool[transitionBadgeCursor]
+            badge.removeFromSuperview()
+        } else {
+            badge = TimelineNativePhotoChromeView()
+            if transitionBadgePool.count < 128 {
+                transitionBadgePool.append(badge)
+            }
+        }
+        transitionBadgeCursor += 1
+        badge.layer.setAffineTransform(.identity)
+        badge.isHidden = false; badge.alpha = 1
+        badge.frame = CGRect(origin: .zero, size: size)
+        badge.configure(asset: asset, saved: input?.media.exports.saved(asset) ?? false,
+                        downloading: input?.media.exports.isDownloading(asset) ?? false,
+                        syncState: input?.media.gallerySyncState(for: asset), hiddenLivePhoto: input?.hiddenLivePhotoID == asset.id)
+        return badge
     }
 
     private func makeTransitionChromePlan(
@@ -2595,6 +3057,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func renderProgress(_ progress: CGFloat) {
+        #if DEBUG
+            let phaseStarted = CACurrentMediaTime()
+            defer { scrollPerformanceDiagnostics.recordWork("PinchRender", seconds: CACurrentMediaTime() - phaseStarted) }
+        #endif
         for item in transitionItems {
             if let tile = item.view as? TimelineSemanticTransitionImageView {
                 tile.placeholderView.progress = progress
@@ -2663,8 +3129,18 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func cancelTracking() {
+        cancelTransitionProjection()
+        collection.transform = .identity
         guard gesture != nil else { return }
         settle(commit: false)
+    }
+
+    private func retirePresentationForNewInput() {
+        finishPresentation()
+        // 手指、键盘和辅助操作采用同一接管边界，旧淡出不能继续持有下次要复用的视图。
+        if transitionSurface != nil || animator != nil {
+            completePresentationCleanup()
+        }
     }
 
     private func finishPresentation() {
@@ -2745,6 +3221,8 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     @objc private func interrupted() {
+        cancelTransitionProjection()
+        collection?.transform = .identity
         finishSelectionDrag()
         #if DEBUG
             scrollPerformanceDiagnostics.stop()
@@ -2759,6 +3237,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     func stop() {
+        nativePhotoObservationOwner = UUID()
         cancelSelectionPresence()
         sceneGeometryTask?.cancel(); sceneGeometryTask = nil
         preparedSceneGeometry = nil; pendingSceneInput = nil; sceneGeometryKey = nil
@@ -2774,13 +3253,12 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         viewportTask?.cancel()
         viewportTask = nil
         cancelTransitionChromeWarmup(resetCache: true)
-        transitionPrefetcher?.stopPrefetching()
-        transitionPrefetcher = nil
-        warmedRequests = [:]
-        warmPipeline = nil
+        input?.media.updateTransitionThumbnailWarmup([])
         transitionHostingControllers = []
         transitionHostingControllerPool = []
         transitionHostingControllerCursor = 0
+        transitionHeaderPool = []; transitionBadgePool = []
+        transitionHeaderCursor = 0; transitionBadgeCursor = 0
         deferredInput = nil
         input = nil
         preGroupingAnchor = nil
@@ -2820,12 +3298,58 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         }
     }
 
+    #if DEBUG
+        var liveDensityColumns: Int? {
+            scale.photoColumns
+        }
+
+        func liveDensityInspection() -> [String: Any] {
+            let photos = projection?.items.filter { !$0.isHeader } ?? []
+            let visible = collection.visibleCells.compactMap { $0 as? TimelineSemanticCollectionCell }
+            return ["baseColumns": scale.photoColumns ?? 0,
+                    "availableBaseColumns": TimelineSemanticScale.photoDensities(size: lastSize, isPhone: traitCollection.userInterfaceIdiom == .phone).compactMap(\.photoColumns),
+                    "actualColumns": scale.photoColumnCount(size: lastSize, isPhone: traitCollection.userInterfaceIdiom == .phone) ?? 0,
+                    "catalogCount": catalog?.assets.count ?? 0, "photoItemCount": photos.count,
+                    "headerCount": projection?.items.count(where: \.isHeader) ?? 0,
+                    "visibleCells": visible.count, "decodedCells": visible.count { $0.nativePhotoView?.thumbnail.diagnosticHasImage == true },
+                    "retryCells": visible.count { $0.nativePhotoView?.thumbnail.diagnosticShowsRetry == true },
+                    "loadStates": Dictionary(visible.compactMap { $0.nativePhotoView?.thumbnail.diagnosticLoadState }.map { ($0, 1) }, uniquingKeysWith: +),
+                    "hasVisibleDateRange": lastVisiblePhotoDates != nil,
+                    "usesNativeDataSource": collection.dataSource === self]
+        }
+
+        func prepareLivePinch() -> Bool {
+            guard input?.isActive == true, collection.window != nil, animator == nil, transitionSurface == nil,
+                  projection?.items.isEmpty == false else { return false }
+            if !scale.isAssets {
+                changeScale(coarser: false)
+                return false
+            }
+            return true
+        }
+
+        func livePinchChangeScale(coarser: Bool) -> Bool {
+            guard input?.isActive == true, collection.window != nil, animator == nil, transitionSurface == nil,
+                  nextPinchScale(coarser: coarser) != nil,
+                  focusedItem(at: CGPoint(x: collection.bounds.midX, y: collection.bounds.midY)) != nil,
+                  let next = nextPinchScale(coarser: coarser), ensureTransitionProjection(next, ready: {}) else { return false }
+            changeScale(coarser: coarser)
+            return true
+        }
+    #endif
+
     func changeScale(coarser: Bool) {
         guard gesture == nil, let next = nextPinchScale(coarser: coarser),
-              let focused = focusedItem(at: CGPoint(x: collection.bounds.midX, y: collection.bounds.midY)) else { return }
-        finishPresentation()
+              let focused = focusedItem(at: CGPoint(x: collection.bounds.midX, y: collection.bounds.midY)),
+              ensureTransitionProjection(next, ready: { [weak self] in self?.changeScale(coarser: coarser) }) else { return }
+        retirePresentationForNewInput()
         focusAssetIndex = representativeIndex(focused)
         pinchCentroid = CGPoint(x: collection.bounds.width / 2, y: focused.frame.midY - collection.contentOffset.y)
+        #if DEBUG
+            scrollPerformanceDiagnostics.start(scrollView: collection, eligible: { [weak self] in self?.input?.isActive == true },
+                                               interaction: { [weak self] in self?.animator != nil || self?.transitionSurface != nil },
+                                               reportName: "pinch-grid-performance-debug.json")
+        #endif
         prepareTransition(to: next)
         settle(commit: true)
         if UIAccessibility.isVoiceOverRunning {
@@ -2996,6 +3520,21 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             let item = projection.items[path.item]
             return item.isHeader ? nil : item
         }
+        if scale.isPhotoDensity {
+            let viewport = CGRect(x: collection.bounds.minX, y: collection.bounds.minY + collection.adjustedContentInset.top,
+                                  width: collection.bounds.width, height: max(0, collection.bounds.height - collection.adjustedContentInset.top - collection.adjustedContentInset.bottom))
+            let dates = visibleItems.filter { $0.frame.intersects(viewport) }.map { catalog.assets[representativeIndex($0)].timelineLocalDate }
+            let range = TimelineVisiblePhotoDates(dates: dates)
+            if range != lastVisiblePhotoDates || lastVisibleDateOwner != input.media.management.generation {
+                lastVisiblePhotoDates = range
+                lastVisibleDateOwner = input.media.management.generation
+                let owner = input.media.management.generation
+                Task { @MainActor [weak self] in
+                    guard let current = self?.input, current.media.management.generation == owner else { return }
+                    current.visibleDatesChanged(range)
+                }
+            }
+        }
         let indexes = visibleItems.map(representativeIndex)
         let assets = indexes.map { catalog.assets[$0] }
         let ids = Set(assets.map(\.id))
@@ -3027,13 +3566,15 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             #endif
         }
         let prefetchIDs = prefetch.map(\.id)
-        guard ids != lastVisibleIDs || target != lastPublishedTarget || scale != lastPublishedScale || prefetchIDs != lastPrefetchIDs else { return }
+        let newest = scale.isAssets ? Array(catalog.assets.suffix(48).reversed()) : []
+        guard ids != lastVisibleIDs || target != lastPublishedTarget || scale != lastPublishedScale || prefetchIDs != lastPrefetchIDs
+            || (scale.isAssets && input.runtime.thumbnailPreheatPlan?.newestAssets != newest) else { return }
         lastVisibleIDs = ids
         lastPrefetchIDs = prefetchIDs
         lastPublishedTarget = target
         lastPublishedScale = scale
         input.runtime.thumbnailPreheatPlan = scale.isAssets
-            ? .init(newestAssets: [], viewportAssets: assets, prefetchAssets: prefetch)
+            ? .init(newestAssets: newest, viewportAssets: assets, prefetchAssets: prefetch)
             : nil
         input.visibleAssetsChanged(assets, target, scale)
     }
@@ -3077,6 +3618,8 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
 
     private func scheduleTransitionWarmup() {
         guard transitionWarmTask == nil else { return }
+        let generation = UUID()
+        transitionWarmGeneration = generation
         transitionWarmTask = Task { @MainActor [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(350))
@@ -3084,7 +3627,14 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                 return
             }
             guard let self else { return }
-            transitionWarmTask = nil
+            defer {
+                if transitionWarmGeneration == generation {
+                    transitionWarmTask = nil
+                }
+            }
+            guard !Task.isCancelled, gesture == nil, animator == nil, transitionSurface == nil,
+                  !collection.isDragging, !collection.isDecelerating, input?.isActive == true else { return }
+            await warmAdjacentProjections()
             guard !Task.isCancelled, gesture == nil, animator == nil, transitionSurface == nil,
                   !collection.isDragging, !collection.isDecelerating, input?.isActive == true else { return }
             let interval = Self.signposter.beginInterval("TransitionWarmup", id: Self.signposter.makeSignpostID())
@@ -3093,27 +3643,54 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         }
     }
 
+    /// 空闲时在并发执行器构建相邻层级，手势不再承担首次整库布局的预热工作。
+    private func warmAdjacentProjections() async {
+        guard let sourceCatalog = catalog, let input, lastSize.width > 0 else { return }
+        let currentScale = scale
+        for coarser in [false, true] {
+            guard !Task.isCancelled, let next = currentScale.adjacent(coarser: coarser, includesDateCards: input.includesDateCardsInPinch),
+                  completeProjections[next] == nil else { continue }
+            let key = SceneGeometryKey(revision: input.revision, scene: input.effectiveScenePlan?.revision,
+                                       scale: next, size: lastSize,
+                                       minimumHeight: max(0, collection.bounds.height - collection.contentInset.bottom),
+                                       isPhone: traitCollection.userInterfaceIdiom == .phone,
+                                       dark: traitCollection.userInterfaceStyle == .dark, owner: input.media.management.generation)
+            guard let prepared = try? await Self.prepareSceneGeometry(catalog: sourceCatalog, plan: input.effectiveScenePlan, key: key, matching: completeProjections[currentScale]),
+                  !Task.isCancelled, catalog === sourceCatalog, revision == key.revision, scale == currentScale,
+                  lastSize == key.size, self.input?.isActive == true, self.input?.media === input.media,
+                  self.input?.effectiveScenePlan?.revision == key.scene,
+                  input.media.management.generation == key.owner,
+                  traitCollection.userInterfaceStyle == (key.dark ? .dark : .light),
+                  max(0, collection.bounds.height - collection.contentInset.bottom) == key.minimumHeight else { return }
+            if completeProjections[next] == nil {
+                if completeProjections.count >= 3,
+                   let furthest = completeProjections.keys.filter({ $0 != currentScale }).max(by: {
+                       abs($0.rawValue - currentScale.rawValue) < abs($1.rawValue - currentScale.rawValue)
+                   })
+                {
+                    completeProjections.removeValue(forKey: furthest)
+                }
+                completeProjections[next] = prepared.1
+            }
+        }
+    }
+
     private func cancelTransitionWarmup() {
+        transitionWarmGeneration = UUID()
         transitionWarmTask?.cancel()
         transitionWarmTask = nil
     }
 
     private func warmTransitionNeighborhood() {
-        guard let input, let catalog, let projection, let pipeline = input.media.pipeline,
+        guard let input, let catalog, let projection, input.media.pipeline != nil,
               let focused = focusedItem(at: CGPoint(x: collection.bounds.midX, y: collection.bounds.midY)) else { return }
-        if warmPipeline !== pipeline {
-            transitionPrefetcher?.stopPrefetching()
-            transitionPrefetcher = ImagePrefetcher(pipeline: pipeline, destination: .memoryCache, maxConcurrentRequestCount: 2)
-            warmPipeline = pipeline
-            warmedRequests = [:]
-        }
         var descriptors: [MediaRequestDescriptor] = []
         var chromePlans = layout.intersectingIndices(in: collection.bounds).map { projection.items[$0] }.compactMap {
             transitionChromePlan(for: $0, scale: scale, catalog: catalog)
         }
         let adjacentDirections = scale.isAssets ? [true, false] : [false, true]
         for coarser in adjacentDirections {
-            // 推测性预热不得在主线程创建整库布局；实际切换仍按需构建目标层级。
+            // 相邻投影由并发任务准备；缩略图和角标预热只消费已缓存的布局。
             guard let nextScale = nextPinchScale(coarser: coarser), completeProjections[nextScale] != nil else { continue }
             let focus = representativeIndex(focused)
             let next = makeProjection(scale: nextScale, focus: focus)
@@ -3144,18 +3721,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             }
         var seenDescriptors = Set<MediaRequestDescriptor>()
         let orderedDescriptors = descriptors.filter { seenDescriptors.insert($0).inserted }
-        let desired = Set(orderedDescriptors)
-        let removed = warmedRequests.filter { !desired.contains($0.key) }.map(\.value)
-        transitionPrefetcher?.stopPrefetching(with: removed)
-        warmedRequests = warmedRequests.filter { desired.contains($0.key) }
-        let additions = orderedDescriptors.compactMap { descriptor -> (MediaRequestDescriptor, ImageRequest)? in
-            guard warmedRequests[descriptor] == nil else { return nil }
-            return input.media.imageRequest(for: descriptor, priority: .low, isSpeculative: true).map { (descriptor, $0) }
-        }
-        for (descriptor, request) in additions {
-            warmedRequests[descriptor] = request
-        }
-        transitionPrefetcher?.startPrefetching(with: additions.map(\.1))
+        input.media.updateTransitionThumbnailWarmup(orderedDescriptors)
         scheduleTransitionChromeWarmup(plans: chromePlans)
     }
 
@@ -3296,7 +3862,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
               let index = itemIndexes[asset.id], projection.items.indices.contains(index), !projection.items[index].isHeader,
               let target = dismissalTarget(assetID: asset.id, aspectRatio: asset.aspectRatio),
               let cell = collection.cellForItem(at: IndexPath(item: index, section: 0)) as? TimelineSemanticCollectionCell,
-              cell.nodeID == asset.id, cell.coverAssetID == asset.id, !cell.isHidden
+              cell.nodeID == asset.presentationID, cell.coverAssetID == asset.id, !cell.isHidden
         else { return nil }
         // Retain the displayed pixels before presentation changes timeline ownership.
         // A valid frame is useful even when its thumbnail has not finished loading.

@@ -51,12 +51,18 @@ final class MediaLibraryController {
     private(set) var activeAPIURL: URL?
     /// 登录会话代际不随同账号的地址重检变化；账号、凭证或登出会退休旧查看器。
     private(set) var playbackSessionGeneration = UUID()
+    @ObservationIgnored let thumbnailEngine = ThumbnailEngine()
     private(set) var pipeline: ImagePipeline?
     private(set) var downloadService: MediaDownloadService?
     private let imageDataLoader: (any DataLoading)?
     @ObservationIgnored weak var storagePresenceOwner: MediaLibraryController?
     let localSearch = LocalSearchController()
     let savedPhotosLibrary: SavedPhotosLibrary?
+    let deviceGallery = DeviceGalleryController()
+    private(set) var galleryIsActive = true
+    @ObservationIgnored private var galleryLinksTask: Task<Void, Never>?
+    @ObservationIgnored private var galleryLinksEpoch = UUID()
+    @ObservationIgnored private var galleryLinksRequested = false
     let localMediaMatches: LocalMediaMatchController
     @ObservationIgnored private let localPhotoReader: any LocalPhotoMediaReading
     @ObservationIgnored private let localLivePhotoReader: any LocalLivePhotoMediaReading
@@ -84,6 +90,7 @@ final class MediaLibraryController {
     private func recordThumbnailRoute(_ event: String, descriptor: MediaRequestDescriptor) {
         #if DEBUG
             guard descriptor.derivative == .thumbnail else { return }
+            ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: event)
             thumbnailRouteCounts[event, default: 0] += 1
             scheduleThumbnailRouteSave()
         #endif
@@ -143,7 +150,12 @@ final class MediaLibraryController {
                                           localMatchingEnabled: localMediaMatches.enabled,
                                           photosAuthorization: authorization,
                                           associationCount: localMediaMatches.metadataMatches + localMediaMatches.checksumMatches,
-                                          preloading: thumbnailPreloader.statistics)
+                                          preloading: thumbnailPreloader.statistics,
+                                          stageTracingRequested: ProcessInfo.processInfo.arguments.contains("-remmich-thumbnail-stage-tracing"),
+                                          stageTracingArmed: ThumbnailStageDiagnostics.shared?.isArmed == true,
+                                          stageTracingAssets: ThumbnailStageDiagnostics.shared?.capturedAssetCount ?? 0,
+                                          sourcePolicyReady: localMediaMatches.sourcePolicyReady,
+                                          applicationState: UIApplication.shared.applicationState.rawValue)
         }
 
         private nonisolated struct ThumbnailRouteSnapshot: Encodable, Equatable, Sendable {
@@ -160,6 +172,11 @@ final class MediaLibraryController {
             let photosAuthorization: String
             let associationCount: Int
             let preloading: IncrementalThumbnailPreloader<MediaRequestDescriptor>.Statistics
+            let stageTracingRequested: Bool
+            let stageTracingArmed: Bool
+            let stageTracingAssets: Int
+            let sourcePolicyReady: Bool
+            let applicationState: Int
         }
     #endif
 
@@ -239,6 +256,7 @@ final class MediaLibraryController {
     @ObservationIgnored private var thumbnailPreheatRetryTask: Task<Void, Never>?
     private var lastTimelinePlan = TimelineResidencyPlan.empty
     private var lastTimelineTargetPixels: MediaPixelSize?
+    private var transitionWarmDescriptors: [MediaRequestDescriptor] = []
     private var residencyScopeGeneration = 0
     private var residencyPreloadGeneration = 0
     private var startupTraceStartedAt: Date?
@@ -277,6 +295,9 @@ final class MediaLibraryController {
         localLivePhotoRemote = remote
         self.profileImageSession = profileImageSession
         savedPhotosLibrary = nil
+        thumbnailEngine.visibleDemandChanged = { [weak self] count in
+            self?.thumbnailPreloader.setSuspended(count > 0)
+        }
     }
 
     #if DEBUG
@@ -299,10 +320,17 @@ final class MediaLibraryController {
         profileImageSession = .shared
         imageDataLoader = nil
         exports = MediaExportController()
+        thumbnailEngine.visibleDemandChanged = { [weak self] count in
+            self?.thumbnailPreloader.setSuspended(count > 0)
+        }
         var configuration = ImagePipeline.Configuration()
         configuration.imageCache = ImageCache(costLimit: 24 * 1024 * 1024, countLimit: 240)
         configuration.dataCache = nil
-        let pipeline = ImagePipeline(configuration: configuration)
+        #if DEBUG
+            let pipeline = ImagePipeline(configuration: configuration, delegate: ThumbnailStageDiagnostics.shared == nil ? nil : ThumbnailPipelineStageObserver())
+        #else
+            let pipeline = ImagePipeline(configuration: configuration)
+        #endif
         self.pipeline = pipeline
         prefetcher = ImagePrefetcher(pipeline: pipeline, destination: .memoryCache, maxConcurrentRequestCount: 3)
         viewerPrefetcher = ImagePrefetcher(pipeline: pipeline, destination: .memoryCache, maxConcurrentRequestCount: 2)
@@ -326,7 +354,7 @@ final class MediaLibraryController {
         let startedAt = Date()
         let nextScope = MediaAccountScope(session: session)
         if scope != nextScope {
-            clearAll()
+            clearAll(preservingDiskCache: true)
             let clearedAt = Date()
             scope = nextScope
             videoNetworkSample = nil
@@ -362,6 +390,26 @@ final class MediaLibraryController {
         self.session = session
         activeAPIURL = activeEndpoint
         management.configure(session: session, endpoint: activeEndpoint)
+        if !ProcessInfo.processInfo.arguments.contains("-ui-testing-signed-in") || ProcessInfo.processInfo.arguments.contains("-ui-testing-device-gallery") {
+            deviceGallery.configure(nextScope)
+        }
+        photoBackups.queue.didChange = { [weak self] job, owner in
+            guard let self, owner == scope else { return }
+            // 本地身份始终采用队列的最新版本；旧版本任务仍可更新自己的行，不能回写当前图库状态。
+            if let job, photoBackups.queue.job(localID: job.source.localID)?.id == job.id {
+                deviceGallery.checkpoint(job)
+            }
+            // 状态通过单行观察实时更新；仅完成回执/恢复整队列需要重新合并图库。
+            if job == nil || job?.stage == .completed {
+                refreshDeviceGalleryLinks()
+            }
+        }
+        if photoBackups.queue.accountScope != nextScope {
+            Task { [weak self] in
+                guard let self, scope == nextScope else { return }
+                await photoBackups.load(using: management)
+            }
+        }
         localSearch.configure(scope: nextScope, client: management.client, owner: management.generation)
         photoBackups.automaticConditionsChanged(using: management, scope: nextScope)
         photoBackupAlbumAutomation.conditionsChanged(using: management, scope: nextScope)
@@ -507,8 +555,14 @@ final class MediaLibraryController {
         useLocalPhotos: Bool = true,
         isSpeculative: Bool = false
     ) -> ImageRequest? {
-        makeImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos,
-                         useLocalPhotos: useLocalPhotos, bypassConfirmedPhotoPolicy: false, isSpeculative: isSpeculative)
+        var request = makeImageRequest(for: descriptor, priority: priority, useSavedPhotos: useSavedPhotos,
+                                       useLocalPhotos: useLocalPhotos, bypassConfirmedPhotoPolicy: false, isSpeculative: isSpeculative)
+        #if DEBUG
+            if descriptor.derivative == .thumbnail, ThumbnailStageDiagnostics.shared != nil {
+                request?.userInfo[ThumbnailPipelineStageObserver.assetKey] = descriptor.assetID
+            }
+        #endif
+        return request
     }
 
     /// Only the guarded preferred-source reader may create an explicit Immich fallback.
@@ -516,6 +570,13 @@ final class MediaLibraryController {
                                   useSavedPhotos: Bool, useLocalPhotos: Bool,
                                   bypassConfirmedPhotoPolicy: Bool, isSpeculative: Bool = false) -> ImageRequest?
     {
+        if let item = deviceGallery.item(assetID: descriptor.assetID, revision: descriptor.updatedAt) {
+            return deviceGalleryImageRequest(item, descriptor: descriptor, priority: priority)
+        }
+        // 合成的 PhotoKit 身份绝不能进入 Immich 媒体 URL；权限撤销时明确不可读。
+        if descriptor.assetID.hasPrefix("photos-local|"), savedPhotosLibrary == nil {
+            return nil
+        }
         let preferPhotos = useLocalPhotos || (!bypassConfirmedPhotoPolicy
             && localMediaMatches.requiresConfirmedPhotoSource && descriptor.derivative != .original)
         if useLocalPhotos {
@@ -630,6 +691,11 @@ final class MediaLibraryController {
         urlRequest.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
         var request = ImageRequest(urlRequest: urlRequest)
         request.imageID = Self.displayCacheKey(for: descriptor, scope: scope)
+        #if DEBUG
+            if descriptor.derivative == .thumbnail, ThumbnailStageDiagnostics.shared != nil {
+                request.userInfo[ThumbnailPipelineStageObserver.assetKey] = descriptor.assetID
+            }
+        #endif
         if isCacheOnly {
             // A saved URL supplies request identity, not permission to connect.
             // Nuke checks both cache layers before rejecting a cache-only miss.
@@ -755,6 +821,11 @@ final class MediaLibraryController {
                                         useSavedPhotos: Bool, viewerOriginal: Bool = false, isSpeculative: Bool = false) -> ImageRequest?
     {
         let descriptor = descriptor.bucketedThumbnail
+        #if DEBUG
+            if descriptor.derivative == .thumbnail {
+                ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: "request.factory")
+            }
+        #endif
         guard [.thumbnail, .preview, .fullSize].contains(descriptor.derivative) || (viewerOriginal && descriptor.derivative == .original), let scope, let pipeline,
               localMediaMatches.enabled || localMediaMatches.requiresConfirmedPhotoSource else { return nil }
         let association = localMediaMatches.association(assetID: descriptor.assetID, revision: descriptor.updatedAt)
@@ -776,7 +847,7 @@ final class MediaLibraryController {
         } else {
             nil
         }
-        let id = Self.displayCacheKey(for: descriptor, scope: scope) + "|device-current|\(localKey)|context:\(accountGeneration.uuidString)|ready:\(localMediaMatches.sourcePolicyReady)|knownPhotos:\(knownPhotosIdentity)|source:\(thumbnailSource ?? "unchecked")"
+        let id = Self.displayCacheKey(for: descriptor, scope: scope) + "|device-current|\(localKey)|context:\(accountGeneration.uuidString)|display:\(localMediaMatches.displayReadGeneration.uuidString)|ready:\(localMediaMatches.sourcePolicyReady)|knownPhotos:\(knownPhotosIdentity)|source:\(thumbnailSource ?? "unchecked")"
         var options: ImageRequest.Options = [.skipDataLoadingQueue, .disableDiskCache]
         if thumbnailSource == nil {
             options.insert(.disableMemoryCacheReads)
@@ -804,7 +875,11 @@ final class MediaLibraryController {
         localPhotoFallbackPipeline?.invalidate()
         var configuration = owner.configuration
         configuration.dataLoadingQueue = .init(maxConcurrentOperationCount: 4)
-        let fallback = ImagePipeline(configuration: configuration)
+        #if DEBUG
+            let fallback = ImagePipeline(configuration: configuration, delegate: ThumbnailStageDiagnostics.shared == nil ? nil : ThumbnailPipelineStageObserver())
+        #else
+            let fallback = ImagePipeline(configuration: configuration)
+        #endif
         localPhotoFallbackOwner = owner; localPhotoFallbackPipeline = fallback
         return fallback
     }
@@ -844,7 +919,9 @@ final class MediaLibraryController {
         }
         recordThumbnailRoute("fallback.noAssociation", descriptor: descriptor)
         guard let fallback else { throw URLError(.resourceUnavailable) }
+        recordThumbnailRoute("fallback.image.begin", descriptor: descriptor)
         let response = try await pipeline.imageTask(with: fallback).response
+        recordThumbnailRoute("fallback.image.end", descriptor: descriptor)
         recordThumbnailRoute("result.immichWithoutAssociation", descriptor: descriptor)
         try validateLocalMediaContext(scope: scope, accountGeneration: accountGeneration)
         if localMediaMatches.requiresConfirmedPhotoSource,
@@ -868,6 +945,11 @@ final class MediaLibraryController {
             guard self.localMediaMatches.isDisplayReadCurrent(lease) else { throw CancellationError() }
         }
         try validate()
+        #if DEBUG
+            if descriptor.derivative == .thumbnail {
+                ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: "photos.observation.begin")
+            }
+        #endif
         let sourceVersion: String? = if descriptor.derivative == .thumbnail {
             if let prepared = try localPhotoReader.cachedThumbnailSourceVersion(for: association.localIdentity, validateContext: validate) {
                 prepared
@@ -879,6 +961,11 @@ final class MediaLibraryController {
         }
         try validate()
         // A prepared source observation already proves object presence. Older injected readers
+        #if DEBUG
+            if descriptor.derivative == .thumbnail {
+                ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: "photos.observation.end")
+            }
+        #endif
         // without that capability keep their existing currentIdentity contract.
         let localObject = sourceVersion == nil ? try await localPhotoReader.currentIdentityAsync(for: association.localIdentity, validateContext: validate) : association.localIdentity
         let limit = descriptor.derivative == .thumbnail ? 1024 : descriptor.derivative == .preview ? 2048 : 4096
@@ -922,6 +1009,9 @@ final class MediaLibraryController {
             let image: UIImage?
             #if DEBUG
                 image = try await LocalPhotoRequestDiagnostics.$imageRequestStarted.withValue({ [weak self] isOriginal in
+                    if descriptor.derivative == .thumbnail {
+                        ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: "photos.reader.begin")
+                    }
                     self?.recordActualPhotosReaderCall(for: descriptor, isOriginal: isOriginal)
                 }) {
                     try await readMatchedPhotoImage(association.localIdentity, descriptor: descriptor, pixels: pixels, validateContext: validate)
@@ -930,8 +1020,18 @@ final class MediaLibraryController {
                 image = try await readMatchedPhotoImage(association.localIdentity, descriptor: descriptor, pixels: pixels, validateContext: validate)
             #endif
             if let image, localMediaMatches.isDisplayReadCurrent(lease) {
+                #if DEBUG
+                    if descriptor.derivative == .thumbnail {
+                        ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: "photos.reader.end")
+                    }
+                #endif
                 try validate()
                 let container = await Self.preparedDisplayContainer(ImageContainer(image: image))
+                #if DEBUG
+                    if descriptor.derivative == .thumbnail {
+                        ThumbnailStageDiagnostics.shared?.record(assetID: descriptor.assetID, stage: "photos.decode.end")
+                    }
+                #endif
                 if let cacheRequest,
                    try await localPhotoReader.prepareThumbnailSourceVersion(for: association.localIdentity, validateContext: validate) == sourceVersion
                 {
@@ -997,6 +1097,16 @@ final class MediaLibraryController {
     /// assetID/revision为当前普通视频；仅匹配同版Photos current时返回播放器，nil交给既有缓存/远端路径。
     func localPhotoPlayerItem(assetID: String, revision: Date) async throws -> AVPlayerItem? {
         try Task.checkCancellation()
+        if let item = deviceGallery.item(assetID: assetID, revision: revision) {
+            let owner = scope, epoch = playbackSessionGeneration
+            let result = try await SavedPhotosLibrary.video(item, network: true)
+            guard owner == scope, epoch == playbackSessionGeneration,
+                  deviceGallery.item(assetID: assetID, revision: revision)?.revision == item.revision else { throw CancellationError() }
+            return result
+        }
+        if assetID.hasPrefix("photos-local|"), savedPhotosLibrary == nil {
+            throw SavedPhotosMediaError.unavailable
+        }
         guard let scope else { return nil }
         let accountGeneration = management.generation
         let validate: @MainActor () throws -> Void = {
@@ -1321,6 +1431,9 @@ final class MediaLibraryController {
     /// 仅当前详情图允许Photos/iCloud原图读取；网格、通用导出和备份不经过这个入口。
     func viewerOriginalRequest(for asset: TimelineAssetSummary) -> ImageRequest? {
         let descriptor = Self.viewerOriginalDescriptor(for: asset)
+        if deviceGallery.item(assetID: asset.id, revision: asset.thumbnailRevision) != nil || asset.isDeviceOnly {
+            return imageRequest(for: descriptor, priority: .high)
+        }
         if let request = localPhotoImageRequest(for: descriptor, priority: .high, useSavedPhotos: true, viewerOriginal: true) {
             recordMediaRequestFactoryCall(for: descriptor)
             return request
@@ -1659,7 +1772,17 @@ final class MediaLibraryController {
 
     func clearRegisteredWarmedThumbnails() {
         warmedThumbnailURLs.removeAll()
+        pipeline?.cache.removeAll()
         thumbnailInventoryRevision &+= 1
+    }
+
+    /// 相邻密度预热与普通浏览共享两个推测消费者，不再另开绕过可见需求的队列。
+    func updateTransitionThumbnailWarmup(_ descriptors: [MediaRequestDescriptor]) {
+        let next = Array(descriptors.prefix(48))
+        guard next != transitionWarmDescriptors else { return }
+        transitionWarmDescriptors = next
+        guard let target = lastTimelineTargetPixels else { return }
+        updateThumbnailPreloading(lastTimelinePlan, targetPixels: target)
     }
 
     func updateTimelineResidency(_ plan: TimelineResidencyPlan, targetPixels: MediaPixelSize) {
@@ -1670,14 +1793,24 @@ final class MediaLibraryController {
         let generation = residencyPreloadGeneration
         let scopeGeneration = residencyScopeGeneration
         let residency = timelineResidency
-        let warm = Self.sourceWarmupAssets(in: plan).map { Self.thumbnailDescriptor(for: $0, targetPixels: targetPixels) }
+        // 批量准备只服务当前画面；推测区域由有界预加载器在可见需求完成后处理。
+        let warm = Self.sourceWarmupAssets(in: .init(newestAssets: [], viewportAssets: plan.viewportAssets, prefetchAssets: []))
+            .map { Self.thumbnailDescriptor(for: $0, targetPixels: targetPixels) }
         residencyLoadTask = Task { [weak self] in
             await residency.updatePlan(plan, scopeGeneration: scopeGeneration)
             guard !Task.isCancelled, let self, residencyPreloadGeneration == generation else { return }
             try? await localMediaMatches.warmDisplaySources(warm, using: management)
         }
+        updateThumbnailPreloading(plan, targetPixels: targetPixels)
+    }
+
+    private func updateThumbnailPreloading(_ plan: TimelineResidencyPlan, targetPixels: MediaPixelSize) {
+        let scopeGeneration = residencyScopeGeneration
+        let residency = timelineResidency
         guard let pipeline, let scope else { cancelThumbnailPreloading(); return }
-        let keys = Self.preloadAssets(in: plan).map { Self.thumbnailDescriptor(for: $0, targetPixels: targetPixels) }
+        var seen = Set<MediaRequestDescriptor>()
+        let keys = (Self.preloadAssets(in: plan).map { Self.thumbnailDescriptor(for: $0, targetPixels: targetPixels) } + transitionWarmDescriptors)
+            .filter { seen.insert($0).inserted }.prefix(144).map(\.self)
         thumbnailPreheatDesired = Set(keys)
         thumbnailPreheatPending.formIntersection(thumbnailPreheatDesired)
         thumbnailPreheatRetryCounts = thumbnailPreheatRetryCounts.filter { thumbnailPreheatDesired.contains($0.key) }
@@ -1692,7 +1825,7 @@ final class MediaLibraryController {
                 guard self.scope == scope, self.pipeline === pipeline,
                       residencyScopeGeneration == scopeGeneration,
                       let request = imageRequest(for: descriptor, priority: .low, isSpeculative: true) else { return false }
-                let response = try await pipeline.imageTask(with: request).response
+                let response = try await thumbnailEngine.response(for: request, pipeline: pipeline, priority: .low, speculative: true, diagnosticAssetID: descriptor.assetID)
                 try Task.checkCancellation()
                 guard self.scope == scope, self.pipeline === pipeline,
                       residencyScopeGeneration == scopeGeneration else { return false }
@@ -1924,6 +2057,17 @@ final class MediaLibraryController {
     }
 
     func livePhotoPlayerItem(assetID: String) async throws -> AVPlayerItem {
+        if let item = deviceGallery.item(assetID: assetID), item.isLivePhoto, let scope {
+            guard let resource = PHAssetResource.assetResources(for: item.asset).first(where: { $0.type == .pairedVideo || $0.type == .fullSizePairedVideo }) else { throw SavedPhotosMediaError.unavailable }
+            let epoch = playbackSessionGeneration
+            let copy = try await SavedPhotosLibrary.copyResource(resource, namespace: scope.cacheNamespace, files: Self.savedPhotosFiles)
+            guard self.scope == scope, epoch == playbackSessionGeneration, deviceGallery.item(assetID: assetID)?.revision == item.revision else { throw CancellationError() }
+            savedLivePhotoFiles[assetID] = copy
+            return AVPlayerItem(url: copy.url)
+        }
+        if assetID.hasPrefix("photos-local|"), savedPhotosLibrary == nil {
+            throw SavedPhotosMediaError.unavailable
+        }
         if let savedPhotosLibrary {
             if let file = savedLivePhotoFiles[assetID] {
                 return AVPlayerItem(url: file.url)
@@ -1981,16 +2125,28 @@ final class MediaLibraryController {
         return byteCount
     }
 
+    /// selection 固定当前查看表示；设备照片复用本机分享路径，只有明确原图/视频分享才复制原始资源。
     func prepareShare(_ selection: MediaShareSelection,
                       progress: @escaping @MainActor @Sendable (Int64, Int64) -> Void) async throws -> MediaShareFile
     {
-        guard let savedPhotosLibrary else { return try await exports.prepareShare(selection, progress: progress) }
+        let fromDeviceGallery = savedPhotosLibrary == nil && selection.asset.isDeviceOnly
+        let localLibrary = savedPhotosLibrary ?? (selection.asset.isDeviceOnly ? deviceGallery.library : nil)
+        guard let savedPhotosLibrary = localLibrary else { return try await exports.prepareShare(selection, progress: progress) }
         guard let scope, selection.namespace == scope.cacheNamespace,
               let item = savedPhotosLibrary.item(timelineID: selection.asset.id)
         else { throw SavedPhotosMediaError.unavailable }
+        let epoch = playbackSessionGeneration
+        let validate: @MainActor () throws -> Void = {
+            try Task.checkCancellation()
+            guard self.scope == scope, self.playbackSessionGeneration == epoch,
+                  !fromDeviceGallery || self.deviceGallery.item(assetID: selection.asset.id)?.revision == item.revision else { throw CancellationError() }
+        }
+        try validate()
         if selection.isVideo || selection.tier == .original {
             guard let resource = SavedPhotosLibrary.primaryResource(for: item) else { throw SavedPhotosMediaError.unavailable }
-            return try await SavedPhotosLibrary.copyResource(resource, namespace: scope.cacheNamespace, files: Self.savedPhotosFiles)
+            let copy = try await SavedPhotosLibrary.copyResource(resource, namespace: scope.cacheNamespace, files: Self.savedPhotosFiles)
+            try validate()
+            return copy
         }
         guard let bitmap = selection.image?.cgImage else { throw SavedPhotosMediaError.unavailable }
         let operation = UUID()
@@ -2005,7 +2161,7 @@ final class MediaLibraryController {
         do {
             let url = try await files.prepareSharedImage(data: nil, image: bitmap, orientation: selection.imageOrientation,
                                                          directory: directory, job: job)
-            try Task.checkCancellation()
+            try validate()
             return MediaShareFile(url: url, directory: directory, files: files)
         } catch {
             await files.remove(directory)
@@ -2033,6 +2189,7 @@ final class MediaLibraryController {
     }
 
     func handleBackgroundTransition() {
+        galleryIsActive = false
         cancelThumbnailPreloading()
         localMediaMatches.suspendFullLibraryMatching()
         localMediaMatches.pauseCompletedAssociationRecovery()
@@ -2046,7 +2203,10 @@ final class MediaLibraryController {
         Task { await residency.handleBackgroundTransition() }
     }
 
+    /// 回到前台重新读取当前授权目录；不能假定后台期间权限和照片集合未改变。
     func handleForegroundTransition() {
+        galleryIsActive = true
+        Task { [weak self] in await self?.deviceGallery.library.refresh() }
         localMediaMatches.resumeCompletedAssociationRecovery()
         localMediaMatches.restoreAndRefresh(using: management, scope: scope)
         localMediaMatches.resumeFullLibraryMatching(using: management, userInitiated: false)
@@ -2055,7 +2215,149 @@ final class MediaLibraryController {
         updateTimelineResidency(lastTimelinePlan, targetPixels: targetPixels)
     }
 
-    func clearAll() {
+    /// 当前持久队列与有效关联重新投影到设备目录；仅完成回执改变合并身份，不启动备份。
+    func refreshDeviceGalleryLinks() {
+        guard let scope, photoBackups.queue.accountScope == scope else { return }
+        // 回执可先于完整显示索引到达；新回执立即参与设备投影，已接受关联不因临时准备态撤回。
+        galleryLinksRequested = true
+        guard galleryLinksTask == nil else { return }
+        let epoch = galleryLinksEpoch
+        galleryLinksTask = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if galleryLinksEpoch == epoch {
+                    galleryLinksTask = nil
+                }
+            }
+            while galleryLinksRequested {
+                galleryLinksRequested = false
+                do {
+                    let queueRevision = photoBackups.queue.revision
+                    guard let jobs = await photoBackups.queue.snapshotJobs() else {
+                        guard !Task.isCancelled, galleryLinksEpoch == epoch, self.scope == scope else { return }
+                        galleryLinksRequested = true
+                        await Task.yield()
+                        continue
+                    }
+                    guard galleryLinksEpoch == epoch, self.scope == scope,
+                          photoBackups.queue.accountScope == scope else { return }
+                    deviceGallery.update(jobs: jobs, associations: nil, scope: scope)
+                    let links = try await localMediaMatches.galleryAssociations()
+                    guard !Task.isCancelled, galleryLinksEpoch == epoch, self.scope == scope,
+                          photoBackups.queue.accountScope == scope else { return }
+                    // 关联读取期间新检查点已由 queue.didChange 进入设备目录；不再复制整份队列。
+                    let latest = photoBackups.queue.revision == queueRevision ? jobs : await photoBackups.queue.snapshotJobs()
+                    guard let latestJobs = latest,
+                          !Task.isCancelled, galleryLinksEpoch == epoch, self.scope == scope,
+                          photoBackups.queue.accountScope == scope
+                    else {
+                        galleryLinksRequested = !Task.isCancelled && galleryLinksEpoch == epoch
+                        continue
+                    }
+                    deviceGallery.update(jobs: latestJobs, associations: links, scope: scope)
+                } catch {
+                    // 账号/授权变化不撤回设备照片；新的有效索引发布会再次请求投影。
+                    guard !Task.isCancelled, galleryLinksEpoch == epoch else { return }
+                }
+            }
+        }
+    }
+
+    /// 扫描/预检与旧恢复阶段均不是正在上传；只接受当前账号的实际执行队列。
+    var galleryActiveUploadID: UUID? {
+        guard galleryIsActive, activeAPIURL != nil, photoBackups.queue.accountScope == scope,
+              photoBackups.running || photoBackups.automaticRunning,
+              !photoBackups.preparingNativeSources, !photoBackups.preflighting,
+              photoBackups.queue.currentStage?.isInFlight == true else { return nil }
+        return photoBackups.queue.currentJobID
+    }
+
+    var gallerySyncCounts: [String: Int] {
+        GallerySyncState.liveCounts(deviceGallery.syncCounts, isExecuting: galleryActiveUploadID != nil, activeCount: photoBackups.queue.activeCount)
+    }
+
+    /// asset 可来自任一图库；仅当前账号和当前本机修改版本的队列记录参与状态判定。
+    func gallerySyncState(for asset: TimelineAssetSummary) -> GallerySyncState {
+        if savedPhotosLibrary != nil, let storagePresenceOwner {
+            return storagePresenceOwner.gallerySyncState(for: asset)
+        }
+        let savedIdentity = savedPhotosLibrary?.item(timelineID: asset.id).map {
+            DeviceGalleryIdentity(localID: $0.id, modifiedAt: $0.revision)
+        }
+        let identity = asset.deviceIdentity ?? deviceGallery.identity(assetID: asset.id) ?? savedIdentity
+        let job = identity.flatMap { identity in
+            photoBackups.queue.accountScope == scope ? photoBackups.queue.job(localID: identity.localID) : nil
+        }
+        return GallerySyncState.resolve(identity: identity, job: job,
+                                        enabled: photoBackups.nativeForegroundBackupEnabled || photoBackups.running || photoBackups.automaticRunning,
+                                        connected: activeAPIURL != nil, active: galleryIsActive,
+                                        isExecuting: galleryActiveUploadID != nil && job.map { photoBackups.queue.isActive($0.id) } == true)
+    }
+
+    /// item 是当前授权目录中的对象；请求只读取 Photos current，缓存身份独立于服务器上传过程。
+    private func deviceGalleryImageRequest(_ item: SavedPhoto, descriptor: MediaRequestDescriptor,
+                                           priority: ImageRequest.Priority) -> ImageRequest?
+    {
+        guard let scope else { return nil }
+        let epoch = playbackSessionGeneration
+        let identity = LocalPhotoIdentity(localIdentifier: item.id, modificationDate: item.revision,
+                                          mediaKind: item.isVideo ? .video : item.isLivePhoto ? .livePhoto : .image)
+        let permission = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let validate: @MainActor () throws -> Void = { [weak self] in
+            try Task.checkCancellation()
+            guard let self, self.scope == scope, playbackSessionGeneration == epoch,
+                  PHPhotoLibrary.authorizationStatus(for: .readWrite) == permission,
+                  deviceGallery.item(assetID: descriptor.assetID, revision: descriptor.updatedAt)?.revision == item.revision else { throw CancellationError() }
+        }
+        let pixels = descriptor.targetPixels ?? .init(width: 2048, height: 2048)
+        let sourceVersion: String? = if descriptor.derivative == .thumbnail {
+            try? localPhotoReader.cachedThumbnailSourceVersion(for: identity, validateContext: validate)
+        } else {
+            nil
+        }
+        let key = "device-gallery-v1|" + scope.cacheNamespace + "|" + item.timelineID + "|" + descriptor.cacheKey(in: scope)
+            + "|\(epoch.uuidString)|access:\(permission.rawValue)|source:\(sourceVersion ?? "unchecked")"
+        var options: ImageRequest.Options = [.disableDiskCache]
+        // 冷观察不能用外层内存命中跳过权限/版本核查；已准备的观察则继续直接命中。
+        if descriptor.derivative == .thumbnail, sourceVersion == nil {
+            options.insert(.disableMemoryCacheReads)
+        }
+        return ImageRequest(id: key, image: { [weak self] in
+            guard let self else { throw CancellationError() }
+            let image = try await readDeviceGalleryImage(identity, descriptor: descriptor, pixels: pixels, validate: validate)
+            guard let image else { throw SavedPhotosMediaError.unavailable }
+            return ImageContainer(image: image)
+        }, priority: priority, options: options)
+    }
+
+    /// identity 固定当前本机版本；validate 在异步读取前后拒绝账号、授权或源版本变化。
+    private func readDeviceGalleryImage(_ identity: LocalPhotoIdentity, descriptor: MediaRequestDescriptor, pixels: MediaPixelSize,
+                                        validate: @escaping @MainActor () throws -> Void) async throws -> UIImage?
+    {
+        try validate()
+        let image: UIImage? = switch descriptor.derivative {
+        case .original: try await localPhotoReader.original(for: identity, validateContext: validate)
+        case .thumbnail:
+            if let scope, let pipeline {
+                try await DevicePhotoThumbnailCache.image(identity: identity, scope: scope, pixels: pixels,
+                                                          reader: localPhotoReader, pipeline: pipeline, validate: validate)
+            } else {
+                try await localPhotoReader.thumbnail(for: identity, targetPixels: pixels, validateContext: validate)
+            }
+        default: try await localPhotoReader.image(for: identity, targetPixels: pixels, validateContext: validate)
+        }
+        try validate()
+        if image != nil {
+            recordMediaOrigin(.devicePhotos, assetID: descriptor.assetID, revision: descriptor.updatedAt)
+        }
+        return image
+    }
+
+    func clearAll(preservingDiskCache: Bool = false) {
+        galleryLinksEpoch = UUID(); galleryLinksRequested = false
+        galleryLinksTask?.cancel(); galleryLinksTask = nil
+        deviceGallery.configure(nil)
+        thumbnailEngine.cancelAll()
         cancelThumbnailPreloading()
         localPhotoFallbackPipeline?.invalidate()
         localPhotoFallbackPipeline = nil; localPhotoFallbackOwner = nil
@@ -2078,7 +2380,9 @@ final class MediaLibraryController {
         prefetcher?.stopPrefetching()
         cancelViewerPrefetching()
         residencyLoadTask?.cancel()
-        pipeline?.cache.removeAll()
+        // 运行时退出/切换账户只释放读者；离线缩略图必须留到该账户下次使用。
+        pipeline?.cache.removeAll(caches: preservingDiskCache ? [.memory] : [.all])
+        pipeline?.invalidate()
         if let downloadService {
             Task { await downloadService.removeTemporaryDownloads() }
         }
@@ -2092,6 +2396,7 @@ final class MediaLibraryController {
         activeAPIURL = nil
         lastTimelinePlan = .empty
         lastTimelineTargetPixels = nil
+        transitionWarmDescriptors = []
         timelinePresentationStartedAt = nil
         didLogFirstTimelineThumbnail = false
         warmedThumbnailURLs.removeAll()
@@ -2170,12 +2475,15 @@ final class MediaLibraryController {
         let memoryCache = ImageCache(costLimit: 96 * 1024 * 1024, countLimit: 1200)
         memoryCache.ttl = 10 * 60
         let memoryCacheAt = Date()
+        // 仅调整磁盘 LRU 上限，按需写入；手机五 GiB、平板一 GiB，内存预算保持独立。
+        let localDiskLimit = (UIDevice.current.userInterfaceIdiom == .phone ? 5 : 1) * 1024 * 1024 * 1024
         let dataCache: (any DataCaching)?
         if let separated = try? MediaDiskCache(scope: scope) {
+            separated.general.sizeLimit = localDiskLimit
             dataCache = separated
         } else {
             let legacy = try? DataCache(name: "Remmich.Media.\(scope.cacheNamespace)")
-            legacy?.sizeLimit = 512 * 1024 * 1024
+            legacy?.sizeLimit = localDiskLimit
             dataCache = legacy
         }
         let dataCacheAt = Date()
@@ -2194,7 +2502,11 @@ final class MediaLibraryController {
         configuration.dataCachePolicy = .storeOriginalData
         configuration.isProgressiveDecodingEnabled = true
         configuration.isTaskCoalescingEnabled = true
-        let pipeline = ImagePipeline(configuration: configuration)
+        #if DEBUG
+            let pipeline = ImagePipeline(configuration: configuration, delegate: ThumbnailStageDiagnostics.shared == nil ? nil : ThumbnailPipelineStageObserver())
+        #else
+            let pipeline = ImagePipeline(configuration: configuration)
+        #endif
         Self.logger.info(
             "Media pipeline built memoryCacheMs=\(elapsedMilliseconds(from: startedAt, to: memoryCacheAt)) dataCacheMs=\(elapsedMilliseconds(from: memoryCacheAt, to: dataCacheAt)) pipelineMs=\(elapsedMilliseconds(from: dataCacheAt, to: Date())) totalMs=\(elapsedMilliseconds(since: startedAt))"
         )
@@ -2224,6 +2536,7 @@ final class MediaLibraryController {
         for descriptor: MediaRequestDescriptor,
         apiURL: URL
     ) -> URL? {
+        guard !descriptor.assetID.hasPrefix("photos-local|") else { return nil }
         let path = switch descriptor.derivative {
         case .thumbnail, .preview, .fullSize:
             "assets/\(descriptor.assetID)/thumbnail"
@@ -2279,11 +2592,12 @@ final class MediaLibraryController {
         return selected
     }
 
-    private nonisolated static func preloadAssets(
+    nonisolated static func preloadAssets(
         in plan: TimelineResidencyPlan
     ) -> [TimelineAssetSummary] {
         var seen = Set<String>()
-        return (plan.viewportAssets + plan.prefetchAssets + plan.newestAssets)
+        // 首屏与最新一小批优先；较旧窗口复用剩余预算，不挤掉新照片。
+        return (plan.viewportAssets + Array(plan.newestAssets.prefix(48)) + plan.prefetchAssets)
             .filter { seen.insert($0.id).inserted }
             .prefix(144)
             .map(\.self)
@@ -2315,6 +2629,48 @@ final class MediaLibraryController {
 /// Defers Foundation networking initialization until a request actually needs
 /// the network. Warm timeline thumbnails use data closures or Nuke's data cache,
 /// so constructing the local-first pipeline must not instantiate URLSession.
+/// 纯本机目录也保存展示缩略图；来源观察和权限校验仍先于缓存，不保存原片。
+@MainActor enum DevicePhotoThumbnailCache {
+    static func image(identity: LocalPhotoIdentity, scope: MediaAccountScope, pixels: MediaPixelSize,
+                      reader: any LocalPhotoMediaReading, pipeline: ImagePipeline,
+                      validate: @escaping @MainActor () throws -> Void) async throws -> UIImage?
+    {
+        try validate()
+        let side = [128, 256, 512, 1024].first { $0 >= max(pixels.width, pixels.height) } ?? 1024
+        let size = MediaPixelSize(width: side, height: side)
+        let version = try await reader.prepareThumbnailSourceVersion(for: identity, validateContext: validate)
+        try validate()
+        let request = version.map {
+            ImageRequest(id: "device-gallery-thumbnail-v1|\(scope.cacheNamespace)|\(identity.localIdentifier)|\($0)|\(side)",
+                         data: { throw URLError(.resourceUnavailable) })
+        }
+        if let request, let cached = await cachedImage(request, pipeline: pipeline) {
+            try validate()
+            guard try reader.cachedThumbnailSourceVersion(for: identity, validateContext: validate) == version else { throw CancellationError() }
+            return cached.image
+        }
+        let image = try await reader.thumbnail(for: identity, targetPixels: size, validateContext: validate)
+        try validate()
+        if let request, let image {
+            guard try reader.cachedThumbnailSourceVersion(for: identity, validateContext: validate) == version else { throw CancellationError() }
+            await store(ImageContainer(image: image), request: request, pipeline: pipeline)
+            try validate()
+        }
+        return image
+    }
+
+    @concurrent private static func cachedImage(_ request: ImageRequest, pipeline: ImagePipeline) async -> ImageContainer? {
+        guard !Task.isCancelled, var image = pipeline.cache.cachedImage(for: request) else { return nil }
+        image.image = image.image.preparingForDisplay() ?? image.image
+        return image
+    }
+
+    @concurrent private static func store(_ image: ImageContainer, request: ImageRequest, pipeline: ImagePipeline) async {
+        guard !Task.isCancelled else { return }
+        pipeline.cache.storeCachedImage(image, for: request)
+    }
+}
+
 final nonisolated class LazyMediaDataLoader: DataLoading, @unchecked Sendable {
     private let lock = NSLock()
     private let makeLoader: @Sendable () -> any DataLoading

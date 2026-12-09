@@ -13,7 +13,7 @@ type WorkerIphoneFingerprintStore struct{ *MediaStore }
 
 // NewWorkerIphoneFingerprintStore 借用pool与备份配置，不持锁、不查询原片或启动后台任务。
 func NewWorkerIphoneFingerprintStore(pool *pgxpool.Pool, backup config.IphoneBackup) *WorkerIphoneFingerprintStore {
-	return &WorkerIphoneFingerprintStore{NewMediaStore(pool, backup)}
+	return &WorkerIphoneFingerprintStore{NewWorkerMediaStore(pool, backup)}
 }
 
 // WorkerIphoneFingerprintCandidates 读取真实按type/path/id排序的原乐观快照，保留所有原过滤条件。

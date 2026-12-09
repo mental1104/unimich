@@ -1,8 +1,8 @@
 {
   "source": "server/src/schema/migrations/*.ts",
   "baseline": "v3.4.2 plus retained fork migrations",
-  "policy": "Apply pending original migrations natively, preserve names and unordered known history, reject unknown future migrations.",
-  "sha256": "9b97bd79532fdb21c9303ffe50d38671f54221bbee225e107ab9eb8a63ee6d69",
+  "policy": "Validate exact current migration set. Applying pending migrations is not implemented.",
+  "sha256": "6338147844d0041f3c377a6cd08f9480c3bd8f27c674acd4d5622964eb1696f4",
   "names": [
     "1744910873969-InitialMigration",
     "1744991379464-AddNotificationsTable",
@@ -133,6 +133,9 @@
     "1795437667358-ForkSearchPresets",
     "1795684800000-ForkQueryEmbeddingCache",
     "1795795200000-ForkSearchPresetFolders",
-    "1795795200001-ForkSearchPresetOrder"
+    "1795795200001-ForkSearchPresetOrder",
+    "1796688000000-ForkGlobalContentStorage",
+    "1796688000001-ForkContentPossessionIndexes",
+    "1796688000002-ForkContentInventoryCoordination"
   ]
 }

@@ -3,13 +3,82 @@ import Foundation
 
 nonisolated enum TimelineSemanticScale: Int, CaseIterable, Sendable {
     case square, natural, day, week, month, year
+    case photo1, photo3, photo5, photo10, photo15, photo30
+
+    static let photoDensities: [Self] = [.photo1, .photo3, .photo5, .photo10]
+    static let defaultPhotoDensity: Self = .photo5
+    static let photoDensityPreferenceKey = "Timeline.photoDensity.v2"
+
+    static func restorePhotoDensity(in preferences: UserDefaults) -> Self {
+        if let value = preferences.object(forKey: photoDensityPreferenceKey) as? Int,
+           let density = Self(rawValue: value), density.isPhotoDensity
+        {
+            let selected = density.constrainedPhotoDensity
+            if selected != density {
+                preferences.set(selected.rawValue, forKey: photoDensityPreferenceKey)
+            }
+            return selected
+        }
+        let old = (preferences.object(forKey: "Timeline.photoDensity.v1") as? Int).flatMap(Self.init(rawValue:))
+        // 旧默认三列升级为新的首屏密度，其他明确选择继续保留。
+        let selected = (old.flatMap { $0.isPhotoDensity && $0 != .photo3 ? $0 : nil } ?? defaultPhotoDensity).constrainedPhotoDensity
+        preferences.set(selected.rawValue, forKey: photoDensityPreferenceKey)
+        return selected
+    }
+
+    var photoColumns: Int? {
+        switch self {
+        case .photo1: 1
+        case .photo3: 3
+        case .photo5: 5
+        case .photo10: 10
+        case .photo15: 15
+        case .photo30: 30
+        default: nil
+        }
+    }
+
+    var isPhotoDensity: Bool {
+        photoColumns != nil
+    }
 
     var isAssets: Bool {
-        rawValue < Self.day.rawValue
+        isPhotoDensity || self == .square || self == .natural
+    }
+
+    /// 旧密集档仅用于读取偏好；两端实际列数都不超过十张。
+    var constrainedPhotoDensity: Self {
+        guard let columns = photoColumns else { return .defaultPhotoDensity }
+        return columns > 10 ? .photo10 : self
+    }
+
+    static func photoDensities(size: CGSize, isPhone: Bool) -> [Self] {
+        !isPhone && size.width >= 600 ? [.photo1, .photo3, .photo5] : photoDensities
+    }
+
+    func photoColumnCount(size: CGSize, isPhone: Bool) -> Int? {
+        guard let base = photoColumns else { return nil }
+        guard !isPhone, size.width >= 600 else { return min(10, base) }
+        switch self {
+        case .photo1: return size.width >= 1000 ? 2 : 1
+        case .photo3: return size.width >= 1000 ? 5 : 4
+        default: return 10
+        }
+    }
+
+    func adjacentPhotoDensity(coarser: Bool, size: CGSize, isPhone: Bool) -> Self? {
+        guard let columns = photoColumnCount(size: size, isPhone: isPhone) else { return nil }
+        let ladder = Self.photoDensities(size: size, isPhone: isPhone)
+        guard let index = ladder.lastIndex(where: { ($0.photoColumnCount(size: size, isPhone: isPhone) ?? 0) <= columns }) else { return nil }
+        let next = index + (coarser ? 1 : -1)
+        return ladder.indices.contains(next) ? ladder[next] : nil
     }
 
     func adjacent(coarser: Bool, includesDateCards: Bool = true) -> Self? {
-        guard let next = Self(rawValue: rawValue + (coarser ? 1 : -1)),
+        if isPhotoDensity {
+            return adjacentPhotoDensity(coarser: coarser, size: .zero, isPhone: true)
+        }
+        guard let next = Self(rawValue: rawValue + (coarser ? 1 : -1)), next.rawValue <= Self.year.rawValue,
               includesDateCards || !coarser || next.isAssets else { return nil }
         return next
     }
@@ -36,7 +105,13 @@ final nonisolated class TimelineSemanticCatalog: Sendable {
         assets = source.filter { seen.insert($0.id).inserted }.sorted {
             $0.isOrdered(before: $1)
         }
-        assetIndexes = Dictionary(uniqueKeysWithValues: assets.enumerated().map { ($0.element.id, $0.offset) })
+        // API UUID 与跨上传稳定 UI 身份都能解析到同一资产，查看器及返回锚点保持兼容。
+        var indexes: [String: Int] = [:]
+        for (index, asset) in assets.enumerated() {
+            indexes[asset.id] = index
+            indexes[asset.presentationID] = index
+        }
+        assetIndexes = indexes
         var projections: [TimelineSemanticScale: [Group]] = [:]
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -192,7 +267,9 @@ nonisolated struct TimelineSemanticProjection: Sendable {
         let requested = requestedRange ?? max(0, focus - radius) ..< min(count, focus + radius + 1)
         let lower = max(0, min(count - 1, requested.lowerBound))
         var range = lower ..< min(count, max(lower + 1, requested.upperBound))
-        if scale.isAssets {
+        if let columns = scale.photoColumnCount(size: size, isPhone: isPhone) {
+            range = (range.lowerBound / columns * columns) ..< min(count, (range.upperBound + columns - 1) / columns * columns)
+        } else if scale.isAssets {
             let spacing: CGFloat = scale == .natural ? 8 : 2
             let columns = TimelineGridOrder.timelineColumnCount(
                 availableSize: size, minimumLandscapeColumnWidth: isPhone ? 88 : 120, spacing: spacing
@@ -233,6 +310,26 @@ nonisolated struct TimelineSemanticProjection: Sendable {
         items.reserveCapacity(count + (scale.isAssets ? catalog.count(at: .day) : 0))
         var y = topPadding
         let assetSpacing: CGFloat = scale == .natural ? 8 : 2
+        if let columns = scale.photoColumnCount(size: size, isPhone: isPhone) {
+            // 每一项始终是一张照片；跨日连续排布，整数边界首尾相接，不插白色间隔或日期标题。
+            y = 0
+            let side = size.width / CGFloat(columns)
+            for rowStart in stride(from: 0, to: count, by: columns) {
+                if Task.isCancelled {
+                    break
+                }
+                let rowHeight = columns == 1 ? size.width / CGFloat(min(2, max(0.5, catalog.assets[rowStart].aspectRatio))) : side
+                for column in 0 ..< min(columns, count - rowStart) {
+                    let index = rowStart + column
+                    let left = floor(CGFloat(column) * size.width / CGFloat(columns))
+                    let right = column == columns - 1 ? size.width : floor(CGFloat(column + 1) * size.width / CGFloat(columns))
+                    items.append(Item(id: catalog.assets[index].presentationID, nodeIndex: index, assetRange: index ..< index + 1,
+                                      frame: CGRect(x: left, y: y, width: right - left, height: rowHeight), isHeader: false, isFeatured: false))
+                }
+                y += rowHeight
+            }
+            return Self(scale: scale, nodeRange: range, items: items, height: y)
+        }
         if scale.isAssets {
             let columns = TimelineGridOrder.timelineColumnCount(
                 availableSize: size,
@@ -259,7 +356,7 @@ nonisolated struct TimelineSemanticProjection: Sendable {
                         guard rowStart + column < slots.count,
                               let reverse = slots[rowStart + column] else { continue }
                         let index = upper - 1 - reverse
-                        items.append(Item(id: catalog.assets[index].id, nodeIndex: index, assetRange: index ..< index + 1,
+                        items.append(Item(id: catalog.assets[index].presentationID, nodeIndex: index, assetRange: index ..< index + 1,
                                           frame: CGRect(x: inset + CGFloat(column) * (side + assetSpacing), y: y, width: side, height: rowHeight),
                                           isHeader: false, isFeatured: false))
                     }

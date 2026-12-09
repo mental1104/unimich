@@ -1,4 +1,4 @@
-> 当前产品为 Unimich，统一构建与保留标识见 [单仓维护说明](../docs/unimich-monorepo.md)。
+> 当前产品为 Unimich，统一构建与保留标识见 [单仓维护说明](../.agents/unimich-monorepo.md)。
 
 # Contributing to Unimich
 
@@ -16,8 +16,8 @@ Swift packages resolve through Xcode. The local API package's generator and runt
 ## Build and run
 
 ```bash
-git clone --branch dev https://github.com/mental1104/immix.git
-cd immix/ios
+git clone --branch dev https://github.com/mental1104/unimich.git
+cd unimich/ios
 open Remmich.xcodeproj
 ```
 

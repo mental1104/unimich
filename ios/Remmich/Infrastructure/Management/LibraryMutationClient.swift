@@ -6,6 +6,26 @@ nonisolated enum LocalMediaCandidateError: Error, Sendable {
     case inaccessible
 }
 
+/// 只缓存当前客户端实例的协议能力，不缓存任何文件是否存在；换账号/端点会创建新的客户端实例。
+private actor ContentUploadCapabilityCache {
+    private var expires = Date.distantPast
+    private var limit: Int64?
+    private var loading: Task<Int64?, Error>?
+
+    /// load使用本实例鉴权读取能力，返回最大证明字节数或不支持；失败不缓存，正常结果保留一分钟。
+    func maximumBytes(load: @escaping @Sendable () async throws -> Int64?) async throws -> Int64? {
+        if expires > Date() { return limit }
+        if let loading { return try await loading.value }
+        let task = Task { try await load() }
+        loading = task
+        do {
+            let value = try await task.value
+            limit = value; expires = Date().addingTimeInterval(60); loading = nil
+            return value
+        } catch { loading = nil; throw error }
+    }
+}
+
 /// 单项相簿成员的HTTP回执，尚非组织成功；放在传输边界以保留独立离线契约编译输入。
 nonisolated enum PhotoBackupAlbumMemberReceipt: Sendable { case added, duplicate, denied }
 
@@ -178,6 +198,7 @@ final nonisolated class LibraryMutationClient: Sendable {
     let userID: String
     private let token: String
     private let session: URLSession
+    private let contentUploadCapabilities = ContentUploadCapabilityCache()
     private let identitySyncScope: MediaAccountScope?
     private let identitySyncDirectory: URL?
     /// 隔离故障检查与真机冷恢复通过后，两端正常启动默认启用同一实现。
@@ -1297,8 +1318,10 @@ final nonisolated class LibraryMutationClient: Sendable {
     }
 
     /// 流式计算校验和、先查重、再从磁盘上传；绝不把大视频整体读入内存。
-    @concurrent func upload(file: URL, filename: String, created: Date, modified: Date,
-                            favorite: Bool, hidden: Bool = false, livePhotoVideoID: String? = nil) async throws -> UploadResult
+    @concurrent func uploadWithNetworkPolicy(file: URL, filename: String, created: Date, modified: Date,
+                                             favorite: Bool, hidden: Bool = false, livePhotoVideoID: String? = nil,
+                                             progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void = { _ in },
+                                             allowsCellularAccess: Bool) async throws -> UploadResult
     {
         let digests = try Self.checksumValues(file)
         let checksum = digests.hex
@@ -1317,6 +1340,12 @@ final nonisolated class LibraryMutationClient: Sendable {
             return try UploadResult(id: validID(id), status: "duplicate", checksum: digests.base64)
         }
         guard result.action == "accept" else { throw LibraryWriteError.malformedResponse }
+        if let verified = try await tryContentUploadProof(file: file, filename: filename, created: created, modified: modified,
+                                                         favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
+                                                         allowsCellularAccess: allowsCellularAccess)
+        {
+            return .init(id: verified.id, status: verified.status, checksum: digests.base64)
+        }
         let boundary = "Remmich-\(UUID().uuidString)"
         let bodyFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: bodyFile) }
@@ -1353,13 +1382,100 @@ final nonisolated class LibraryMutationClient: Sendable {
         // wait, not a new total-duration cap on the complete resource transfer.
         // The backup retry wrapper always repeats checksum admission first.
         request.timeoutInterval = 120
+        request.allowsCellularAccess = allowsCellularAccess
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.setValue(checksum, forHTTPHeaderField: "x-immich-checksum")
-        let (data, response) = try await session.upload(for: request, fromFile: bodyFile)
+        let (data, response) = try await session.upload(for: request, fromFile: bodyFile, delegate: PhotoBackupUploadProgressDelegate(progress: progress))
         let uploaded = try JSONDecoder().decode(UploadResult.self, from: checked(data, response))
         _ = try validID(uploaded.id)
         guard ["created", "duplicate"].contains(uploaded.status) else { throw LibraryWriteError.malformedResponse }
         return .init(id: uploaded.id, status: uploaded.status, checksum: digests.base64)
+    }
+
+    /// 对file尝试新鲜的完整文件持有证明；缺少协议、明确要求普通上传或挑战繁忙时返回nil。
+    /// filename/日期/收藏/hidden/Live Photo关系保持本次上传属性；取消、换号和不确定的提交响应继续抛错，由原重试流程先查本人checksum。
+    @concurrent private func tryContentUploadProof(file: URL, filename: String, created: Date, modified: Date,
+                                                 favorite: Bool, hidden: Bool, livePhotoVideoID: String?,
+                                                 allowsCellularAccess: Bool) async throws -> UploadResult?
+    {
+        let bytes = Int64(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        guard bytes > 0, bytes <= 64 * 1024 * 1024 else { return nil }
+        let maximum = try await contentUploadCapabilities.maximumBytes { [self] in
+            struct Capabilities: Decodable { let enabled: Bool; let `protocol`: Int; let maxBytes: Int64 }
+            do {
+                let (data, status) = try await contentProofJSON("GET", ["fork", "content", "capabilities"], allowsCellularAccess: allowsCellularAccess)
+                guard status == 200 else { throw LibraryWriteError.malformedResponse }
+                let value = try JSONDecoder().decode(Capabilities.self, from: data)
+                return value.enabled && value.protocol == 1 && value.maxBytes > 0 ? min(value.maxBytes, 64 * 1024 * 1024) : nil
+            } catch LibraryWriteError.http(let code) where [404, 405, 501].contains(code) { return nil }
+        }
+        guard let maximum, bytes <= maximum else { return nil }
+        try requireMetadataSyncCurrent()
+        let digest = try Self.contentProofBytes(file, nonce: nil)
+        struct ChallengeInput: Encodable { let sha256: String; let size: Int64; let filename: String }
+        struct Challenge: Decodable { let id: String; let nonce: String; let expiresIn: Int; let algorithm: String }
+        let challenge: Challenge
+        do {
+            let body = try JSONEncoder().encode(ChallengeInput(sha256: digest.sha256, size: bytes, filename: filename))
+            let (data, status) = try await contentProofJSON("POST", ["fork", "content", "challenges"], body: body, allowsCellularAccess: allowsCellularAccess)
+            guard status == 201 else { throw LibraryWriteError.malformedResponse }
+            challenge = try JSONDecoder().decode(Challenge.self, from: data)
+        } catch LibraryWriteError.http(let code) where [404, 405, 429, 501, 503].contains(code) { return nil }
+        guard challenge.algorithm == "hmac-sha256-file-v1", (1 ... 60).contains(challenge.expiresIn),
+              let nonce = Data(base64Encoded: challenge.nonce), nonce.count == 32
+        else { throw LibraryWriteError.malformedResponse }
+        let id = try validID(challenge.id)
+        let possession = try Self.contentProofBytes(file, nonce: nonce)
+        guard digest.sha256 == possession.sha256, digest.size == bytes, possession.size == bytes,
+              let proof = possession.proof else { throw LibraryWriteError.malformedResponse }
+        try requireMetadataSyncCurrent()
+        struct ProofInput: Encodable {
+            let proof: String; let fileCreatedAt: String; let fileModifiedAt: String
+            let isFavorite: Bool; let hidden: Bool; let livePhotoVideoId: String?
+        }
+        struct ProofReply: Decodable { let id: String?; let status: String }
+        let body = try JSONEncoder().encode(ProofInput(proof: proof, fileCreatedAt: created.ISO8601Format(),
+                                                      fileModifiedAt: modified.ISO8601Format(), isFavorite: favorite,
+                                                      hidden: hidden, livePhotoVideoId: try livePhotoVideoID.map(validID)))
+        let (data, status) = try await contentProofJSON("POST", ["fork", "content", "challenges", id, "complete"], body: body, allowsCellularAccess: allowsCellularAccess)
+        try requireMetadataSyncCurrent()
+        let reply = try JSONDecoder().decode(ProofReply.self, from: data)
+        if status == 200, reply.status == "upload-required", reply.id == nil { return nil }
+        guard let assetID = reply.id,
+              (status == 201 && reply.status == "created") || (status == 200 && reply.status == "duplicate")
+        else { throw LibraryWriteError.malformedResponse }
+        return try UploadResult(id: validID(assetID), status: reply.status)
+    }
+
+    /// 为固定协议路径发送小JSON，遵守当前网络策略及禁止重定向的鉴权边界；不发送原片、来源ID或全局存在回执。
+    private func contentProofJSON(_ method: String, _ path: [String], body: Data? = nil,
+                                  allowsCellularAccess: Bool) async throws -> (Data, Int)
+    {
+        var query = try request(method, path)
+        query.allowsCellularAccess = allowsCellularAccess
+        query.httpBody = body
+        if body != nil { query.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        let (data, response) = try await session.data(for: query)
+        guard let response = response as? HTTPURLResponse else { throw LibraryWriteError.malformedResponse }
+        return (try checked(data, response), response.statusCode)
+    }
+
+    /// 流式读取file；nonce存在时以其为HMAC密钥、完整文件字节为消息，同时重算摘要拒绝读取中变化的导出文件。
+    /// 返回完整SHA-256、小写十六进制证明及实际字节数；取消或超过协议上限时终止，不记录私有内容。
+    private static func contentProofBytes(_ file: URL, nonce: Data?) throws -> (sha256: String, proof: String?, size: Int64) {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hash = SHA256()
+        var mac = nonce.map { HMAC<SHA256>(key: SymmetricKey(data: $0)) }
+        var size: Int64 = 0
+        while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+            try Task.checkCancellation()
+            size += Int64(chunk.count)
+            guard size <= 64 * 1024 * 1024 else { throw LibraryWriteError.malformedResponse }
+            hash.update(data: chunk); mac?.update(data: chunk)
+        }
+        return (hash.finalize().map { String(format: "%02x", $0) }.joined(),
+                mac?.finalize().map { String(format: "%02x", $0) }.joined(), size)
     }
 
     /// file为现有导出原图；返回原有小写hex SHA1，保持独立契约和旧调用不变。
@@ -1541,5 +1657,39 @@ private final nonisolated class LocalSearchTransferTrace: NSObject, URLSessionTa
                 try? data.write(to: URL.documentsDirectory.appendingPathComponent("remmich-local-search-transfer-diagnostics.json"), options: .atomic)
             }
         #endif
+    }
+}
+
+/// 每个上传独立报告进度；继续拒绝重定向，不能因增加 delegate 绕过原鉴权边界。
+private final class PhotoBackupUploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    let progress: @Sendable (PhotoBackupTransferProgress) -> Void
+    init(progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) {
+        self.progress = progress
+    }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, didSendBodyData _: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        progress(.init(sent: totalBytesSent, expected: totalBytesExpectedToSend))
+    }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+                    newRequest _: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void)
+    {
+        completionHandler(nil)
+    }
+}
+
+extension LibraryMutationClient: PhotoBackupProgressUploading {
+    @concurrent func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                            hidden: Bool, livePhotoVideoID: String?, progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) async throws -> UploadResult
+    {
+        try await uploadWithNetworkPolicy(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
+                                          hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: progress, allowsCellularAccess: true)
+    }
+
+    @concurrent func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                            hidden: Bool = false, livePhotoVideoID: String? = nil) async throws -> UploadResult
+    {
+        try await upload(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
+                         hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: { _ in })
     }
 }

@@ -559,6 +559,41 @@ nonisolated struct PartnerTimelineIndexTests {
         #expect(try await cold.snapshot(scope: fixture.scope)?.assets.contains { $0.id == omitted } == false)
     }
 
+    /// accept前中断的同策略凭据不能永久阻塞新照片；只采用fresh行，不用错误代际授权遗漏旧行。
+    @Test func interruptedSamePolicyCheckpointRecoversArrivalsWithAShortHistoricalMonth() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        let original = try partnerIndexBuckets(partnerEnabled: false)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: original, enabled: false)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        _ = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let before = try #require(try await store.snapshot(scope: fixture.scope))
+        let interrupted = try await store.beginGeneration(scope: fixture.scope)
+        let policy = try await source.partnerTimelinePolicy(scope: fixture.scope)
+        try await store.stagePartnerTimelineCertificate(.init(partialGeneration: interrupted, policy: policy), scope: fixture.scope)
+        var changed = original
+        let newID = "20000000-0000-4000-8000-000000000098"
+        try changed[partnerIndexRecentMonth, default: []].append(partnerIndexAsset(newID, month: "2026-11"))
+        await source.replace(buckets: changed, enabled: false)
+        await source.overrideOldMonth([])
+        await source.clearReads()
+        let cold = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let result = try await LibraryIndexSynchronizer(source: source, store: cold).synchronizeRecent(scope: fixture.scope)
+        let after = try #require(try await cold.snapshot(scope: fixture.scope))
+        #expect(after.generation > before.generation && after.assets.contains { $0.id == newID })
+        #expect(!after.assets.contains { $0.bucketKey == partnerIndexOldMonth })
+        #expect(!result.isComplete && result.deferredBucketReadCount == 1)
+        let certificate = try #require(try await cold.loadPartnerTimelineCertificate(scope: fixture.scope))
+        #expect(certificate.generation == after.generation && certificate.incompleteBucketKeys == [partnerIndexOldMonth])
+        let reads = await source.reads()
+        #expect(reads.contains("retire") && reads.contains("fresh:\(partnerIndexOldMonth)"))
+        #expect(!reads.contains("normal:\(partnerIndexOldMonth)"))
+        do {
+            _ = try await LibraryIndexSynchronizer(source: source, store: cold).fullSyncAndVerify(scope: fixture.scope)
+            Issue.record("A fresh short month must still fail complete verification.")
+        } catch PartnerTimelinePolicyError.incompleteMonths {}
+    }
+
     @Test func certifiedPartialCatalogAcceptsNewCompleteMonthsWithoutReplacingAShortMonth() async throws {
         let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
         let original = try partnerIndexBatchedBuckets(partnerEnabled: false)

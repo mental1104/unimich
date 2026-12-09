@@ -5,9 +5,120 @@ import Synchronization
 import Testing
 @testable import Remmich
 
-/// Real Controller/Coordinator/SQLite/Worker/client; synthetic Photos, files and private HTTP only.
+/// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test(.timeLimit(.minutes(1)))
+    func losingWiFiDuringExportPersistsPauseWithoutCreatingAnUploadFailure() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            try await f.store.savePhotoBackupTransferSettings(.init(wifiOnly: true), scope: f.scope)
+            f.controller.uploadNetworkChanged(wifiAvailable: true)
+            f.port.assets.append(nativeAutomaticAsset("wifi-interrupted-source", at: 10))
+            f.exporter.hold = true
+            let work = try #require(f.activate())
+            try #require(await f.exporter.waitUntilHeld())
+            f.controller.uploadNetworkChanged(wifiAvailable: false)
+            f.exporter.release()
+            await work.value
+            let job = try #require(await f.journal().jobs.first { $0.source.localID == "wifi-interrupted-source" })
+            #expect(job.stage == .paused && job.failure == .interrupted && job.attempts == 1)
+            #expect(f.controller.waitingForUploadWiFi && f.controller.nativeForegroundBackupEnabled)
+            #expect(f.server.counts == [0, 0, 0, 0])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func wifiOnlyWaitsWithoutOriginalReadsAndResumesWithCellularTransportDisabled() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            try await f.store.savePhotoBackupTransferSettings(.init(wifiOnly: true), scope: f.scope)
+            f.port.assets.append(nativeAutomaticAsset("wifi-only-source", at: 10))
+            f.controller.uploadNetworkChanged(wifiAvailable: false)
+            await f.activate()?.value
+            #expect(f.controller.waitingForUploadWiFi && f.controller.nativeForegroundBackupEnabled)
+            #expect(f.exporter.observations.isEmpty && f.server.counts == [0, 0, 0, 0])
+            f.controller.uploadNetworkChanged(wifiAvailable: true)
+            await f.request()?.value
+            await f.controller.waitForCurrentWork()
+            #expect(!f.controller.waitingForUploadWiFi && f.exporter.observations.count == 1)
+            #expect(f.server.uploadAllowsCellular == false)
+            #expect(try await f.journal().jobs.first { $0.source.localID == "wifi-only-source" }?.stage == .completed)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func nativeBackgroundNeedsIndependentConsentAndUsesTheSameVerifiedWorker() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            #expect(try await !f.controller.refreshBackgroundConsent(using: f.manager))
+            #expect(f.controller.runSystemBackground(using: f.manager) == nil)
+            try await f.store.savePhotoBackupTransferSettings(.init(concurrentUploads: 1, nativeBackgroundEnabled: true), scope: f.scope)
+            #expect(try await f.controller.refreshBackgroundConsent(using: f.manager))
+            f.port.assets = [nativeAutomaticAsset("background-source", at: 10)]
+            let work = try #require(f.controller.runSystemBackground(using: f.manager))
+            await work.value
+            #expect(f.controller.backgroundLastResult == true)
+            #expect(f.exporter.observations.count == 1 && f.server.counts == [1, 1, 1, 0])
+            #expect(try await f.journal().jobs.filter { $0.source.localID == "background-source" }.first?.stage == .completed)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func firstNativeEnableSavesBeforeAnyLibraryPreparationAndPreservesJobs() async throws {
+        try await withNativeAutomatic(legacy: true) { f in
+            var old = try await f.journal()
+            let selection = try PhotoBackupAlbumSelection(included: ["legacy-only"], excluded: [])
+            try old.applyAlbumScan(selection.scan([.init(id: "legacy-only", assets: [nativeAutomaticAsset("retained-before-native", at: 3)])]), allowCloud: false)
+            try await f.store.savePhotoBackups(old, scope: f.scope)
+            await f.controller.load(using: f.manager)
+            try #require(f.controller.requiresSelectionScan && old.jobs.count == 1)
+            let before = try old.jobs.map(nativeAutomaticPayload)
+            await f.controller.setNativeForegroundBackupEnabled(true, using: f.manager)
+            let saved = try await f.journal()
+            #expect(saved.scanSource == .nativeLibrary && saved.nativeForegroundBackupEnabled == true)
+            #expect(f.controller.nativeForegroundBackupEnabled && !f.controller.requiresSelectionScan)
+            #expect(try saved.jobs.map(nativeAutomaticPayload) == before)
+            #expect(f.port.scans == 0 && f.exporter.observations.isEmpty && f.server.counts == [0, 0, 0, 0])
+            await f.activate()?.value
+            #expect(f.port.scans == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anEmptyAccountCanSaveNativeConsentWithoutAnInitialScan() async throws {
+        try await withNativeAutomatic { f in
+            f.manager.configure(session: f.otherAccount, endpoint: nil)
+            // 与登录后的账户准备一致；设置路径不能自行复活不存在或已移除的账户库。
+            try await f.store.prepare(scope: MediaAccountScope(session: f.otherAccount))
+            await f.controller.load(using: f.manager)
+            try #require(f.controller.requiresSelectionScan && f.controller.jobs.isEmpty)
+            await f.controller.setNativeForegroundBackupEnabled(true, using: f.manager)
+            let saved = try await f.store.loadPhotoBackups(scope: MediaAccountScope(session: f.otherAccount))
+            #expect(saved.nativeForegroundBackupEnabled == true && saved.scanSource == .nativeLibrary && saved.jobs.isEmpty)
+            #expect(f.controller.nativeForegroundBackupEnabled && f.port.scans == 0)
+            #expect(f.exporter.observations.isEmpty && f.server.counts == [0, 0, 0, 0])
+            let original = try await f.journal()
+            #expect(original.nativeForegroundBackupEnabled != true)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func offlineEnablePersistsConsentWithoutScanningOrUploading() async throws {
+        try await withNativeAutomatic { f in
+            let scans = f.port.scans
+            f.manager.configure(session: f.account, endpoint: nil)
+            await f.track(f.controller.automaticConditionsChanged(using: f.manager, scope: f.scope, active: true))?.value
+            await f.controller.setNativeForegroundBackupEnabled(true, using: f.manager)
+            let saved = try await f.journal()
+            #expect(saved.nativeForegroundBackupEnabled == true && f.controller.nativeForegroundBackupEnabled)
+            #expect(f.manager.client == nil && f.port.scans == scans)
+            #expect(f.exporter.observations.isEmpty && f.server.counts == [0, 0, 0, 0])
+            let cold = f.makeController()
+            await cold.load(using: f.manager)
+            #expect(cold.nativeForegroundBackupEnabled)
+            await f.track(cold.automaticConditionsChanged(using: f.manager, scope: f.scope, active: true))?.value
+            #expect(f.port.scans == scans && f.exporter.observations.isEmpty && f.server.counts == [0, 0, 0, 0])
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func idleNativeCyclesDoNotFeedTheirOwnManagementRevisionBackIntoTheScheduler() async throws {
         try await withNativeAutomatic(enabled: true) { f in
@@ -21,6 +132,24 @@ import Testing
             #expect(!f.controller.running)
             #expect(f.exporter.observations.isEmpty && f.server.counts == [0, 0, 0, 0])
             #expect(try await f.journal().jobs.map(nativeAutomaticPayload) == payloads)
+        }
+    }
+
+    /// 云端管理 revision 不能充当 Photos 事件；真实目录变化入口仍须启动一次新项目上传。
+    @Test(.timeLimit(.minutes(1)))
+    func managementRefreshDoesNotManufactureANativeSourceChange() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            await f.activate()?.value
+            let scans = f.port.scans
+            f.port.assets.append(nativeAutomaticAsset("awaiting-photos-event", at: 2))
+            f.manager.publishChanges(ifGeneration: f.manager.generation)
+            #expect(f.controller.automaticManagementChanged() == nil)
+            #expect(f.port.scans == scans && f.exporter.observations.isEmpty)
+            await f.request()?.value
+            #expect(f.port.scans == scans + 1)
+            #expect(f.exporter.observations.map(\.localID) == ["awaiting-photos-event"])
+            let saved = try await f.journal()
+            #expect(saved.jobs.allSatisfy { $0.stage == .completed })
         }
     }
 
@@ -92,6 +221,32 @@ import Testing
         }
     }
 
+    /// 手动首轮只扫一次；导出期间到达的新照片事件必须保留，并在首轮后恰好续扫一次。
+    @Test(.timeLimit(.minutes(1)))
+    func photosEventDuringManualUploadRunsOneFollowingCycle() async throws {
+        try await withNativeAutomatic { f in
+            f.port.assets.append(nativeAutomaticAsset("manual-held", at: 2))
+            f.exporter.hold = true
+            let requested = await f.controller.startNativeForegroundBackup(using: f.manager, foregroundIsActive: true)
+            let manual = try #require(f.track(requested))
+            try #require(await f.exporter.waitUntilHeld())
+            #expect(f.port.scans == 1)
+            f.port.assets.append(nativeAutomaticAsset("arrived-during-manual", at: 3))
+            #expect(f.controller.automaticLibraryChanged() == nil)
+            f.exporter.hold = false
+            f.exporter.release()
+            await manual.value
+            // 条件未变化时只返回已有自动任务，不人为创建第二个事件。
+            let pending = f.controller.automaticConditionsChanged(using: f.manager, scope: f.scope, active: true)
+            await f.track(pending)?.value
+            let saved = try await f.journal()
+            #expect(f.port.scans == 2)
+            #expect(saved.jobs.allSatisfy { $0.stage == .completed })
+            #expect(f.exporter.observations.map(\.localID) == ["manual-held", "arrived-during-manual"])
+            #expect(f.server.counts == [2, 1, 2, 0])
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func anExplicitlyInactiveStartCannotBorrowAnOlderActiveLifecycle() async throws {
         try await withNativeAutomatic { f in
@@ -136,7 +291,10 @@ import Testing
             var journal = try await f.journal()
             let failed = nativeAutomaticAsset("keep-failed", at: 2).source
             let paused = nativeAutomaticAsset("keep-paused", at: 3).source
-            try journal.enqueue([failed, paused])
+            // 原生队列通过全库扫描追加，不能调用仅面向旧相簿模式的 enqueue。
+            try journal.applyLibraryScan(PhotoBackupLibraryScan.plan((journal.jobs.map(\.source) + [failed, paused]).map {
+                .init(source: $0, capturedAt: .distantPast)
+            }), allowCloud: cloud)
             let failedID = try #require(journal.jobs.first { $0.source == failed }?.id)
             let pausedID = try #require(journal.jobs.first { $0.source == paused }?.id)
             try journal.update(failedID) { $0.fail(.network) }
@@ -165,7 +323,7 @@ import Testing
             do { try await f.store.updatePhotoBackupAutomationSettings(scope: f.scope, nativeAllowCloud: true) }
             catch { rejected = true }
             let saved = try await f.journal()
-            #expect(rejected && saved.scanSource == .selectedAlbums && saved.allowCloud == before.allowCloud)
+            #expect(rejected && saved.scanSource == before.scanSource && saved.scanSource != .nativeLibrary && saved.allowCloud == before.allowCloud)
             #expect(saved.foregroundAutomaticEnabled == before.foregroundAutomaticEnabled)
             #expect(try saved.jobs.map(nativeAutomaticPayload) == before.jobs.map(nativeAutomaticPayload))
         }
@@ -813,22 +971,44 @@ private nonisolated func nativeAutomaticAccount(endpoint: URL) -> AccountSession
     }
 }
 
-/// Counters are checksum-check / media POST / fresh asset GET / unexpected route.
+/// 合成原生备份服务端；锁内保存上传和同步确认状态，计数依次为查重、上传、fresh 读取和意外路由。
 private final nonisolated class NativeAutomaticServer: Sendable {
     let endpoint: URL
     let ownerID: String
-    private struct State: Sendable { var counts = [0, 0, 0, 0]; var uploaded = false }
+    /// 所有 HTTP 回调共享的锁内状态；确认后 GET 必须回读同一同步检查点。
+    private struct State: Sendable { var counts = [0, 0, 0, 0]; var uploaded = false; var metadataAcknowledged = false; var uploadAllowsCellular: Bool? }
     private let state = Mutex(State())
     var counts: [Int] {
         state.withLock { $0.counts }
+    }
+
+    var uploadAllowsCellular: Bool? {
+        state.withLock { $0.uploadAllowsCellular }
     }
 
     init(endpoint: URL, ownerID: String) {
         self.endpoint = endpoint; self.ownerID = ownerID
     }
 
+    /// request 仅接受本夹具账号的固定路由；返回状态码及响应字节，其他路径/正文形状一律抛错。
     func reply(_ request: URLRequest) throws -> (Int, Data) {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer native-automatic-fixture", let url = request.url else { throw URLError(.userAuthenticationRequired) }
+        // 注入的旧预检仍由控制器补充完整下载来源快照；只返回无来源的完整合成同步流。
+        if request.httpMethod == "GET", url == endpoint.appending(path: "sync/ack") {
+            // 与真实服务端一致回读已确认的完成游标，不能每次假装远端没有检查点。
+            let acknowledged = state.withLock { $0.metadataAcknowledged }
+            let acks = acknowledged ? [["type": "SyncCompleteV1", "ack": "SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] : []
+            return try (200, JSONSerialization.data(withJSONObject: acks))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "sync/stream") {
+            return (200, Data((#"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n").utf8))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "sync/ack") {
+            let object = try JSONSerialization.jsonObject(with: Self.body(request)) as? [String: [String]]
+            guard object == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] else { throw URLError(.cannotDecodeContentData) }
+            state.withLock { $0.metadataAcknowledged = true }
+            return (204, Data())
+        }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets/bulk-upload-check") {
             struct Check: Decodable { struct Item: Decodable { let id: String; let checksum: String }; let assets: [Item] }
             let value = try JSONDecoder().decode(Check.self, from: Self.body(request)), item = try #require(value.assets.first)
@@ -842,7 +1022,7 @@ private final nonisolated class NativeAutomaticServer: Sendable {
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets") {
             guard request.value(forHTTPHeaderField: "x-immich-checksum") == nativeAutomaticHex,
                   request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") == true else { throw URLError(.cannotDecodeContentData) }
-            state.withLock { $0.counts[1] += 1; $0.uploaded = true }
+            state.withLock { $0.counts[1] += 1; $0.uploaded = true; $0.uploadAllowsCellular = request.allowsCellularAccess }
             return try (201, JSONSerialization.data(withJSONObject: ["id": nativeAutomaticRemote, "status": "created"]))
         }
         if request.httpMethod == "GET", url == endpoint.appending(path: "assets/" + nativeAutomaticRemote) {
@@ -897,7 +1077,8 @@ private final nonisolated class NativeAutomaticProtocol: URLProtocol, @unchecked
         do {
             guard let url = request.url, let server = Self.servers.withLock({ $0[url.host ?? ""] }) else { throw URLError(.badURL) }
             let (status, data) = try server.reply(request)
-            guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"]) else { return }
+            let mime = url.path.hasSuffix("/sync/stream") ? "application/jsonlines+json" : "application/json"
+            guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": mime]) else { return }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)

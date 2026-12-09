@@ -128,3 +128,6 @@
 1795684800000-ForkQueryEmbeddingCache
 1795795200000-ForkSearchPresetFolders
 1795795200001-ForkSearchPresetOrder
+1796688000000-ForkGlobalContentStorage
+1796688000001-ForkContentPossessionIndexes
+1796688000002-ForkContentInventoryCoordination

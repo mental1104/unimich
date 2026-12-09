@@ -169,14 +169,17 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
     }
 
     /// 自动化及原生iCloud选项只更新当前账号的已验证日志头；不读取、删除或重写整份任务队列。
-    func updatePhotoBackupAutomationSettings(scope: MediaAccountScope, foreground: Bool? = nil,
-                                             background: Bool? = nil, networkRecovery: Bool? = nil, nativeForeground: Bool? = nil,
-                                             nativeAllowCloud: Bool? = nil) throws
+    @discardableResult func updatePhotoBackupAutomationSettings(scope: MediaAccountScope, foreground: Bool? = nil,
+                                                                background: Bool? = nil, networkRecovery: Bool? = nil, nativeForeground: Bool? = nil,
+                                                                nativeAllowCloud: Bool? = nil, prepareNativeLibrary: Bool = false) throws -> PhotoBackupJournal.Header
     {
         try Task.checkCancellation()
         let db = try photoBackupDatabase(scope: scope)
+        var saved: PhotoBackupJournal.Header?
         try db.transaction {
-            guard let previous = try photoBackupHeader(scope: scope, database: db) else { throw PhotoBackupStateError.invalidJournal }
+            let existing = try photoBackupHeader(scope: scope, database: db)
+            guard existing != nil || prepareNativeLibrary else { throw PhotoBackupStateError.invalidJournal }
+            let previous = existing ?? PhotoBackupJournal(namespace: scope.cacheNamespace).header
             var header = PhotoBackupJournal.Header(
                 version: previous.version, namespace: previous.namespace, selectedAlbumIDs: previous.selectedAlbumIDs,
                 allowCloud: previous.allowCloud, excludedAlbumIDs: previous.excludedAlbumIDs, rawJPEGVersion: previous.rawJPEGVersion,
@@ -185,6 +188,15 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 foregroundNetworkRecoveryEnabled: networkRecovery ?? previous.foregroundNetworkRecoveryEnabled,
                 scanSource: previous.scanSource, nativeForegroundBackupEnabled: previous.nativeForegroundBackupEnabled
             )
+            if prepareNativeLibrary {
+                guard nativeForeground == true else { throw PhotoBackupStateError.invalidTransition }
+                // 明确的全库同步开关只准备范围和同意头；首次资源枚举由后续前台周期完成。
+                // 任务、尝试次数和回执留在原行，旧相簿自动化不能自行升级到这里。
+                header = .init(version: 5, namespace: previous.namespace, selectedAlbumIDs: previous.selectedAlbumIDs,
+                               allowCloud: previous.allowCloud, excludedAlbumIDs: previous.excludedAlbumIDs ?? [], rawJPEGVersion: 1,
+                               foregroundAutomaticEnabled: false, backgroundAutomaticEnabled: false,
+                               foregroundNetworkRecoveryEnabled: false, scanSource: .nativeLibrary, nativeForegroundBackupEnabled: true)
+            }
             if let nativeForeground {
                 var native = PhotoBackupJournal(header: header, jobs: [])
                 try native.setNativeForegroundBackupEnabled(nativeForeground)
@@ -197,9 +209,18 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             }
             try header.validate(namespace: scope.cacheNamespace)
             let json = try String(decoding: JSONEncoder().encode(header), as: UTF8.self)
-            try db.execute("UPDATE main.photo_backup_headers SET payload=? WHERE scope=?", [.text(json), .text(scope.cacheNamespace)])
+            try db.execute("INSERT INTO main.photo_backup_headers(scope,payload) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload",
+                           [.text(scope.cacheNamespace), .text(json)])
+            if prepareNativeLibrary, previous.scanSource != .nativeLibrary,
+               try db.scalarInt64("SELECT count(*) FROM main.sqlite_master WHERE type='table' AND name='photo_backup_native_checkpoint'") == 1
+            {
+                try db.execute("DELETE FROM main.photo_backup_native_checkpoint WHERE scope=?", [.text(scope.cacheNamespace)])
+            }
             try Task.checkCancellation()
+            saved = header
         }
+        guard let saved else { throw PhotoBackupStateError.invalidJournal }
+        return saved
     }
 
     /// job必须已由批量扫描创建且源版本相同；只验证/编码/更新这一行，不插入未知任务或重写其他回执。
@@ -304,6 +325,81 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         guard try photoBackupHeader(scope: scope, database: db) != nil else { return nil }
         return try db.queryOne("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? AND stage=? ORDER BY position LIMIT 1",
                                [.text(scope.cacheNamespace), .text(PhotoBackupJob.Stage.queued.rawValue)], map: Self.decodePhotoBackupJob)
+    }
+
+    /// 原子领取并保存 begin；同一 owner 的多个槽位不可能取得同一 queued 行。
+    func claimNextPhotoBackup(scope: MediaAccountScope, preflight: PhotoBackupPreflightPlan?) throws -> PhotoBackupJob? {
+        try Task.checkCancellation()
+        let db = try photoBackupDatabase(scope: scope)
+        guard try photoBackupHeader(scope: scope, database: db) != nil else { return nil }
+        var claimed: PhotoBackupJob?
+        try db.transaction {
+            guard var job = try db.queryOne("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? AND stage=? ORDER BY position LIMIT 1",
+                                            [.text(scope.cacheNamespace), .text(PhotoBackupJob.Stage.queued.rawValue)], map: Self.decodePhotoBackupJob) else { return }
+            if let preflight, !preflight.allowed.contains(job.source) {
+                if preflight.existing.contains(job.source) {
+                    try job.confirmExistingMatch()
+                } else {
+                    job.fail(.historyNeedsReview)
+                }
+            } else {
+                try job.begin()
+            }
+            try job.validate()
+            try updatePhotoBackupRow(job, scope: scope, database: db)
+            try Task.checkCancellation()
+            claimed = job
+        }
+        return claimed
+    }
+
+    func loadPhotoBackupHeader(scope: MediaAccountScope) throws -> PhotoBackupJournal.Header? {
+        guard try canRead(scope) else { return nil }
+        let db = try photoBackupDatabase(scope: scope)
+        return try photoBackupHeader(scope: scope, database: db)
+    }
+
+    func photoBackupTransferSettings(scope: MediaAccountScope) throws -> PhotoBackupTransferSettings {
+        guard try canRead(scope) else { return .init() }
+        let db = try photoBackupDatabase(scope: scope)
+        guard let json = try db.scalarText("SELECT payload FROM main.photo_backup_transfer_settings WHERE scope=?", [.text(scope.cacheNamespace)]) else { return .init() }
+        let settings = try JSONDecoder().decode(PhotoBackupTransferSettings.self, from: Data(json.utf8))
+        try settings.validate()
+        return settings
+    }
+
+    func savePhotoBackupTransferSettings(_ settings: PhotoBackupTransferSettings, scope: MediaAccountScope) throws {
+        try Task.checkCancellation(); try settings.validate()
+        let db = try photoBackupDatabase(scope: scope)
+        let json = try String(decoding: JSONEncoder().encode(settings), as: UTF8.self)
+        try db.execute("INSERT INTO main.photo_backup_transfer_settings(scope,payload) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload",
+                       [.text(scope.cacheNamespace), .text(json)])
+    }
+
+    /// 只重排仍在等待的行，active/失败/回执不变；与 claim 共用 SQLite 事务顺序。
+    /// ids 是页面当前等待集合，若集合已变化则拒绝，让界面刷新后重新拖动。
+    func reorderPhotoBackupWaiting(_ ids: [UUID], scope: MediaAccountScope) throws {
+        try Task.checkCancellation()
+        let db = try photoBackupDatabase(scope: scope)
+        try db.transaction {
+            let waiting = try db.query("SELECT job_id,position FROM main.photo_backup_jobs WHERE scope=? AND stage IN (?,?) ORDER BY position",
+                                       [.text(scope.cacheNamespace), .text("queued"), .text("paused")])
+            { row in
+                (row.text(0), row.int64(1))
+            }
+            guard ids.count == waiting.count, Set(ids.map(\.uuidString)) == Set(waiting.map(\.0)) else { throw PhotoBackupStateError.invalidTransition }
+            // position 有唯一约束；先移到正数临时区，再装回原等待位置，不碰其它项目。
+            let maximum = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [.text(scope.cacheNamespace)]) ?? 0
+            for (index, id) in ids.enumerated() {
+                try db.execute("UPDATE main.photo_backup_jobs SET position=? WHERE scope=? AND job_id=?",
+                               [.int64(maximum + 1 + Int64(index)), .text(scope.cacheNamespace), .text(id.uuidString)])
+            }
+            for (index, id) in ids.enumerated() {
+                try Task.checkCancellation()
+                try db.execute("UPDATE main.photo_backup_jobs SET position=? WHERE scope=? AND job_id=?",
+                               [.int64(waiting[index].1), .text(scope.cacheNamespace), .text(id.uuidString)])
+            }
+        }
     }
 
     /// 用户停止/离开前台时暂停queued与in-flight，保留部分回执；即使调用Task已取消也须保存暂停结果。
@@ -2637,6 +2733,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             PRIMARY KEY(scope,job_id),UNIQUE(scope,position)
         )
         """)
+        try database.execute("CREATE TABLE IF NOT EXISTS main.photo_backup_transfer_settings(scope TEXT PRIMARY KEY REFERENCES scopes(scope) ON DELETE CASCADE, payload TEXT NOT NULL)")
         try database.execute("CREATE INDEX IF NOT EXISTS main.photo_backup_jobs_queue ON photo_backup_jobs(scope,stage,position)")
     }
 

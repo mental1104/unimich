@@ -19,12 +19,20 @@ function build(tag, context) {
   assert(context !== repository && !context.startsWith(repository + path.sep), 'Build context must be outside repository');
   const binary = fs.readFileSync(path.join(context, 'binary'));
   assert(binary.subarray(0, 4).equals(Buffer.from([127, 69, 76, 70])), 'API ELF binary required');
+  assert(fs.readFileSync(path.join(context, 'content-inventory')).subarray(0, 4).equals(Buffer.from([127, 69, 76, 70])), 'Content inventory ELF binary required');
   for (const name of ['postgres-runtime', 'compression-runtime', 'profile-image-runtime', 'panorama-runtime',
     'search-unicode-runtime', 'photo-edit-metadata-runtime', 'photo-edit-image-runtime', 'restic-runtime',
     'restic-proxy-runtime', 'geodata', 'identity', 'certs', 'notices', 'build-versions', 'web-runtime']) {
     assert(fs.statSync(path.join(context, name)).isDirectory(), 'Missing API runtime layer: ' + name);
   }
-  execFileSync('docker', ['build', '-f', path.join(server, 'Dockerfile.api'), '-t', tag, context], {stdio: 'inherit'});
+  let revision = process.env.UNIMICH_SOURCE_REVISION || 'unknown';
+  // 源码归档可以没有Git；本地检出在业务层记录实际HEAD，不把版本写入工具层。
+  if (revision === 'unknown') {
+    try { revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: repository, encoding: 'utf8'}).trim(); }
+    catch { /* 源码归档保留unknown标记。 */ }
+  }
+  assert(/^(?:[a-f0-9]{40}|unknown)$/.test(revision), 'Invalid source revision');
+  execFileSync('docker', ['build', '--build-arg', 'UNIMICH_SOURCE_REVISION=' + revision, '-f', path.join(server, 'Dockerfile.api'), '-t', tag, context], {stdio: 'inherit'});
   const image = JSON.parse(execFileSync('docker', ['image', 'inspect', tag]))[0];
   console.log(JSON.stringify({image: image.Id, size: image.Size, layers: image.RootFS.Layers.length}));
 }

@@ -33,7 +33,7 @@ func newOCRWorker(cfg config.Config, pool *pgxpool.Pool, policy ports.WorkerOCRC
 		return nil, err
 	}
 	identity := postgres.NewIdentityStore(pool)
-	events := application.NewWorkerOCRWorkflowEvents(postgres.NewMediaStore(pool, cfg.IphoneBackup), jobs)
+	events := application.NewWorkerOCRWorkflowEvents(postgres.NewWorkerMediaStore(pool, cfg.IphoneBackup), jobs)
 	body := application.NewWorkerOCR(identity, policy, model, jobs, events, clock)
 	tasks, err := application.NewWorkerOCRTasks(body, identity, metrics, postgres.NewWorkerJobAdmins(pool))
 	if err != nil {

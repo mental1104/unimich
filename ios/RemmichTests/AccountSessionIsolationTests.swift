@@ -3,6 +3,17 @@ import Testing
 @testable import Remmich
 
 struct AccountSessionIsolationTests {
+    /// 命名空间是已有图片/SQLite/队列缓存的持久键，优化热路径必须保持旧键并隔离不同来源。
+    @Test func namespaceEncodingPreservesExistingCacheKeys() {
+        let original = MediaAccountScope(session: .fixture)
+        #expect(original.cacheNamespace == "e741de7066a55bc7ee4ad2bf17bceb30b5bfa8882ca74b00800fa725c6bbf24e")
+        var routed = AccountSession.fixture
+        routed.cacheServerIdentity = "https://alternate.invalid/api"
+        let alternate = MediaAccountScope(session: routed)
+        #expect(alternate.cacheNamespace == "8e3d9cb8ac2683b6f4fcdece048875a62f7a3da9a86b4e1bea2915edbf440bab")
+        #expect(alternate != original && alternate.cacheNamespace != original.cacheNamespace)
+    }
+
     @Test @MainActor func outgoingAuthFailureAndRapidSelectionCannotDeleteIncomingCredentials() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let suite = "SwitchOwnership-\(UUID().uuidString)"
@@ -209,7 +220,7 @@ struct AccountSessionIsolationTests {
         #expect(controller.activeRoute == .init(kind: .primary, endpoint: second.apiURL))
         #expect(controller.routeStatus == .connected)
         #expect(controller.media.scope == MediaAccountScope(session: second))
-        #expect(!controller.libraryIndex.thumbnailWarmingEnabled)
+        #expect(controller.libraryIndex.thumbnailWarmingEnabled)
         #expect(!controller.libraryIndex.thumbnailWarmingPaused)
         await controller.handleForegroundTransition()
         #expect(controller.routeStatus == .connected)

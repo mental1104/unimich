@@ -58,7 +58,7 @@ func newMediaWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, 
 	if err != nil {
 		return nil, err
 	}
-	files, err := storage.NewMediaFiles(cfg.MediaLocation, postgres.NewMediaStore(pool, cfg.IphoneBackup))
+	files, err := storage.NewMediaFiles(cfg.MediaLocation, postgres.NewWorkerMediaStore(pool, cfg.IphoneBackup))
 	if err != nil {
 		return nil, err
 	}

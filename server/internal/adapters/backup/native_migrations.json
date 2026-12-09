@@ -6173,6 +6173,36 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "1796688000000-ForkGlobalContentStorage",
+      "sourceSHA256": "b749c181150a29938d4b5842619fce6b33a1d2963720c4ed6f7981548769711a",
+      "statements": [
+        {
+          "sql": "-- 全局内容存储的新增结构；旧 asset checksum 和 iPhone 引用字段保持原义。\n-- 此文件是新表 DDL 的生成源，API 启动不会执行它；迁移只能通过现有迁移入口显式进行。\nCREATE TABLE public.fork_content_object (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"fingerprintVersion\" integer NOT NULL CHECK (\"fingerprintVersion\" > 0),\n  kind text NOT NULL CHECK (kind IN ('whole-file', 'image-body')),\n  format text NOT NULL,\n  fingerprint text NOT NULL,\n  path text NOT NULL UNIQUE,\n  \"fileSHA256\" bytea NOT NULL CHECK (octet_length(\"fileSHA256\") = 32),\n  \"byteSize\" bigint NOT NULL CHECK (\"byteSize\" > 0),\n  state text NOT NULL DEFAULT 'ready' CHECK (state IN ('ready', 'deleting')),\n  \"createdAt\" timestamptz NOT NULL DEFAULT now(),\n  UNIQUE (\"fingerprintVersion\", kind, fingerprint)\n);\n\n-- 每个版本独立保存完整文件身份和恢复配方；引用不从属于另一用户的资产。\n-- 所有保留版本（包括回收站和历史版本）均计入内容引用；清除版本才解除引用。\nCREATE TABLE public.fork_asset_version (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  \"assetId\" uuid NOT NULL REFERENCES public.asset(id) ON DELETE CASCADE,\n  \"contentId\" uuid NOT NULL REFERENCES public.fork_content_object(id) ON DELETE RESTRICT,\n  revision bigint NOT NULL CHECK (revision > 0),\n  current boolean NOT NULL DEFAULT true,\n  \"fileSHA1\" bytea NOT NULL CHECK (octet_length(\"fileSHA1\") = 20),\n  \"fileSHA256\" bytea NOT NULL CHECK (octet_length(\"fileSHA256\") = 32),\n  \"fileSize\" bigint NOT NULL CHECK (\"fileSize\" > 0),\n  recovery bytea,\n  \"createdAt\" timestamptz NOT NULL DEFAULT now(),\n  UNIQUE (\"assetId\", revision)\n);\nCREATE UNIQUE INDEX fork_asset_version_current_idx ON public.fork_asset_version (\"assetId\") WHERE current;\nCREATE INDEX fork_asset_version_content_idx ON public.fork_asset_version (\"contentId\");\n\n-- 成功指纹与失败/待处理状态分开建模，缺行不能解释为没有重复。\nCREATE TABLE public.fork_content_index (\n  \"assetId\" uuid NOT NULL REFERENCES public.asset(id) ON DELETE CASCADE,\n  \"fingerprintVersion\" integer NOT NULL CHECK (\"fingerprintVersion\" > 0),\n  status text NOT NULL CHECK (status IN ('pending', 'ready', 'failed', 'changed')),\n  signature text,\n  kind text CHECK (kind IN ('whole-file', 'image-body')),\n  format text,\n  fingerprint text,\n  \"fileSHA1\" bytea CHECK (octet_length(\"fileSHA1\") = 20),\n  \"fileSHA256\" bytea CHECK (octet_length(\"fileSHA256\") = 32),\n  \"errorCode\" text,\n  \"checkedAt\" timestamptz,\n  PRIMARY KEY (\"assetId\", \"fingerprintVersion\"),\n  CHECK (status <> 'ready' OR (signature IS NOT NULL AND kind IS NOT NULL AND format IS NOT NULL\n    AND fingerprint IS NOT NULL AND \"fileSHA1\" IS NOT NULL AND \"fileSHA256\" IS NOT NULL AND \"checkedAt\" IS NOT NULL))\n);\nCREATE INDEX fork_content_index_lookup_idx ON public.fork_content_index (\"fingerprintVersion\", kind, fingerprint) WHERE status = 'ready';\n\n-- 全局启用门禁默认关闭；只有存量完整核验及所有写入/读取/删除入口接入后才能开放。\nCREATE TABLE public.fork_content_catalog (\n  \"fingerprintVersion\" integer PRIMARY KEY CHECK (\"fingerprintVersion\" > 0),\n  ready boolean NOT NULL DEFAULT false,\n  generation bigint NOT NULL DEFAULT 1 CHECK (generation > 0),\n  \"verifiedAt\" timestamptz\n);\n",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "1796688000001-ForkContentPossessionIndexes",
+      "sourceSHA256": "b8a792fe51a879a4382bcc25a70aaaa838dbb67f214908e066fafebf5d16fe87",
+      "statements": [
+        {
+          "sql": "-- 免传按完整文件摘要寻找内部候选；索引不构成公开存在查询。\nCREATE INDEX fork_asset_version_file_sha256_idx ON public.fork_asset_version (\"fileSHA256\",\"fileSize\");\nCREATE INDEX fork_content_index_file_sha256_idx ON public.fork_content_index (\"fingerprintVersion\",\"fileSHA256\") WHERE status='ready';\n",
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "1796688000002-ForkContentInventoryCoordination",
+      "sourceSHA256": "ce1a82ae7cce1dcbb47825c80c9a9f7d3d1e0800d470b1772efdb39809f17df5",
+      "statements": [
+        {
+          "sql": "-- 封存行始终存在，未知存量资产的提交与同步上传通过同一代数行排序。\nINSERT INTO public.fork_content_catalog(\"fingerprintVersion\") VALUES(1) ON CONFLICT DO NOTHING;\n\n-- 延迟到事务末尾，允许新上传先插入 asset、再在同一事务创建版本；元数据更新不使指纹失效。\nCREATE FUNCTION public.fork_content_inventory_generation() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n  IF TG_OP='UPDATE' THEN\n    IF (OLD.\"originalPath\",OLD.checksum,OLD.\"contentChecksum\",OLD.\"backupChecksum\",OLD.\"backupMetadata\",OLD.\"backupSourceId\",OLD.\"libraryId\",OLD.\"isOffline\")\n       IS NOT DISTINCT FROM\n       (NEW.\"originalPath\",NEW.checksum,NEW.\"contentChecksum\",NEW.\"backupChecksum\",NEW.\"backupMetadata\",NEW.\"backupSourceId\",NEW.\"libraryId\",NEW.\"isOffline\") THEN\n      RETURN NULL;\n    END IF;\n  END IF;\n  IF EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v.\"contentId\"\n    WHERE v.\"assetId\"=NEW.id AND v.current AND o.state='ready' AND o.\"fingerprintVersion\"=1) THEN\n    RETURN NULL;\n  END IF;\n  UPDATE public.fork_content_index SET status='changed' WHERE \"assetId\"=NEW.id;\n  UPDATE public.fork_content_catalog SET generation=generation+1 WHERE \"fingerprintVersion\"=1;\n  RETURN NULL;\nEND;\n$$;\nCREATE CONSTRAINT TRIGGER fork_content_inventory_generation\nAFTER INSERT OR UPDATE ON public.asset DEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION public.fork_content_inventory_generation();\n",
+          "parameters": []
+        }
+      ]
     }
   ],
   "workerImage": "sha256:cbcc339d27998713a88421c80824bdb2b8e91f8a7966f326c1c9c3d301ceb754",

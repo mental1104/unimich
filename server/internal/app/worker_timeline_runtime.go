@@ -48,7 +48,7 @@ func newWorkerTimelineRuntime(ctx context.Context, cfg config.Config, pool *pgxp
 	if err != nil {
 		return nil, err
 	}
-	media := postgres.NewMediaStore(pool, cfg.IphoneBackup)
+	media := postgres.NewWorkerMediaStore(pool, cfg.IphoneBackup)
 	w.Dates = application.NewTimelineDates(force, media, w.queue)
 	if !enabled {
 		return w, nil

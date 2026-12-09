@@ -8,6 +8,274 @@ import UIKit
 
 @Suite("Timeline semantic zoom", .serialized)
 struct TimelineSemanticZoomTests {
+    /// 两个方向预热后反复缩放，应复用原生角标与日期材质，不能每次新建整批 UIView。
+    @Test @MainActor func repeatedPinchesReuseNativeChromeAndHeaderMaterials() throws {
+        let controller = TimelineSemanticCollectionController()
+        controller.update(TimelineSemanticCollectionView(
+            catalog: TimelineSemanticCatalog(assets: (0 ..< 400).map { asset("reuse-\($0)", "2027-01-01T12:00:00Z") }),
+            revision: 1, scale: .square, media: MediaLibraryController(), namespace: nil,
+            bottomClearance: 96, runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+            hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+            scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+        ))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        controller.view.layoutIfNeeded()
+        defer { controller.stop() }
+        let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        func cycle() throws {
+            for coarser in [true, false] {
+                collection.contentOffset = .zero
+                collection.layoutIfNeeded()
+                controller.changeScale(coarser: coarser)
+                for _ in 0 ..< 3 {
+                    guard let animator = controller.animator else { break }
+                    animator.stopAnimation(false)
+                    animator.finishAnimation(at: .end)
+                }
+                #expect(controller.animator == nil && collection.panGestureRecognizer.isEnabled)
+            }
+        }
+        try cycle()
+        let chromeCount = TimelineNativePhotoChromeView.viewsCreated
+        let materialCount = TimelineSemanticCollectionCell.headerMaterialPairsCreated
+        let snapshots = controller.snapshotApplicationCount
+        try cycle()
+        #expect(controller.snapshotApplicationCount == snapshots)
+        #expect(TimelineNativePhotoChromeView.viewsCreated == chromeCount)
+        #expect(TimelineSemanticCollectionCell.headerMaterialPairsCreated == materialCount)
+    }
+
+    /// 大照片目录走原生计数/单元格接口；日期卡片往返仍安装正确数量和身份，避免混用旧 batch 状态。
+    @Test @MainActor func photosUseNativeDataSourceAcrossDateCardRoundTrips() throws {
+        let controller = TimelineSemanticCollectionController()
+        let assets = (0 ..< 200).map { asset("native-source-\($0)", "2027-01-01T12:00:00Z") }
+        controller.update(TimelineSemanticCollectionView(
+            catalog: TimelineSemanticCatalog(assets: assets), revision: 1, scale: .natural,
+            media: MediaLibraryController(), namespace: nil, bottomClearance: 96,
+            runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+            hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+            scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+        ))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        controller.view.layoutIfNeeded()
+        defer { controller.stop() }
+        let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        #expect(collection.dataSource === controller && collection.numberOfItems(inSection: 0) == 201)
+        func finish() {
+            for _ in 0 ..< 3 {
+                guard let animator = controller.animator else { break }
+                animator.stopAnimation(false); animator.finishAnimation(at: .end)
+            }
+        }
+        for _ in 0 ..< 2 {
+            controller.changeScale(coarser: true); finish()
+            #expect(collection.dataSource !== controller && collection.numberOfItems(inSection: 0) == 1)
+            controller.changeScale(coarser: false); finish()
+            #expect(collection.dataSource === controller && collection.numberOfItems(inSection: 0) == 201)
+            let visible = collection.visibleCells.compactMap { ($0 as? TimelineSemanticCollectionCell)?.coverAssetID }
+            #expect(!visible.isEmpty && visible.allSatisfy { id in assets.contains { $0.id == id } })
+            #expect(controller.animator == nil && collection.panGestureRecognizer.isEnabled)
+        }
+    }
+
+    /// 新手势不能等待前一轮淡出结束，更不能继续操作旧目标或被旧清理重新启用单指滚动。
+    @Test @MainActor func newPinchRetiresPreviousCrossfadeBeforeTracking() throws {
+        var committed: [TimelineSemanticScale] = []
+        let controller = TimelineSemanticCollectionController()
+        controller.update(TimelineSemanticCollectionView(
+            catalog: TimelineSemanticCatalog(assets: (0 ..< 40).map { asset("rapid-\($0)", "2027-01-01T12:00:00Z") }),
+            revision: 1, scale: .square, media: MediaLibraryController(), namespace: nil,
+            bottomClearance: 96, runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+            hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+            scaleChanged: { committed.append($0) }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+        ))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        controller.view.layoutIfNeeded()
+        defer { controller.stop() }
+        let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        let pinch = SemanticTestPinch()
+        pinch.point = CGPoint(x: 201, y: 437)
+        func step(_ state: UIGestureRecognizer.State, _ scale: CGFloat) {
+            pinch.collectionOffset = collection.contentOffset
+            pinch.testState = state; pinch.scale = scale
+            controller.perform(NSSelectorFromString("pinched:"), with: pinch)
+        }
+        step(.began, 1); step(.changed, 0.65); step(.ended, 0.65)
+        let settling = try #require(controller.animator)
+        settling.stopAnimation(false); settling.finishAnimation(at: .end)
+        let fade = try #require(controller.animator)
+        #expect(fade !== settling)
+        fade.pauseAnimation()
+        defer {
+            // 旧实现失败时也要释放测试主动暂停的动画，避免把夹具清理异常当成生产崩溃。
+            if fade.state == .active {
+                fade.stopAnimation(true)
+            }
+        }
+        let outgoing = try #require(controller.view.subviews.last)
+        #expect(outgoing !== collection)
+        step(.began, 1)
+        #expect(controller.animator == nil)
+        #expect(outgoing.superview == nil)
+        #expect(!collection.panGestureRecognizer.isEnabled)
+        step(.changed, 1.6); step(.ended, 1.6)
+        #expect(committed == [.natural, .square])
+    }
+
+    /// 真机处理器基线：合成大图库走真实手势回调，不把它当作物理触摸或渲染帧率验收。
+    @Test @MainActor func largeLibraryPinchPhaseMeasurements() async throws {
+        let assets = (0 ..< 90000).map { asset("pinch-\($0)", "2027-01-01T12:00:00Z") }
+        let controller = TimelineSemanticCollectionController()
+        controller.update(TimelineSemanticCollectionView(
+            catalog: TimelineSemanticCatalog(assets: assets), revision: 1, scale: .natural,
+            media: MediaLibraryController(), namespace: nil, bottomClearance: 96,
+            runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+            hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+            scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+        ))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 834, height: 1194)
+        controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+        defer { controller.stop() }
+        var measurements: [[String: Double]] = []
+        for coarser in [true, false, true, false] {
+            let pinch = SemanticTestPinch()
+            pinch.point = CGPoint(x: 417, y: 597)
+            pinch.collectionOffset = controller.view.subviews.compactMap { $0 as? UICollectionView }.first?.contentOffset ?? .zero
+            var row: [String: Double] = ["coarser": coarser ? 1 : 0]
+            func step(_ state: UIGestureRecognizer.State, _ scale: CGFloat, _ name: String) {
+                pinch.testState = state; pinch.scale = scale
+                let start = CACurrentMediaTime()
+                controller.perform(NSSelectorFromString("pinched:"), with: pinch)
+                row[name] = (CACurrentMediaTime() - start) * 1000
+            }
+            step(.began, 1, "beginMs")
+            step(.changed, coarser ? 0.95 : 1.05, "prepareMs")
+            step(.changed, coarser ? 0.65 : 1.6, "frameMs")
+            step(.ended, coarser ? 0.65 : 1.6, "commitMs")
+            measurements.append(row)
+            try await Task.sleep(for: .milliseconds(700))
+        }
+        let bytes = try JSONSerialization.data(withJSONObject: measurements, options: [.sortedKeys])
+        print("PINCH_PHASES " + String(decoding: bytes, as: UTF8.self))
+        #expect(measurements.count == 4)
+    }
+
+    /// 松手早于冷投影完成时保留提交意图；取消或离开页面后，旧结果不得继续切换层级。
+    @Test(arguments: [false, true]) @MainActor
+    func coldProjectionCompletesPendingPinchOrRetiresCancellation(cancelled: Bool) async throws {
+        let assets = (0 ..< 12000).map { asset("cold-\($0)", "2027-01-01T12:00:00Z") }
+        var committed: [TimelineSemanticScale] = []
+        let controller = TimelineSemanticCollectionController()
+        controller.update(TimelineSemanticCollectionView(
+            catalog: TimelineSemanticCatalog(assets: assets), revision: 1, scale: .natural,
+            media: MediaLibraryController(), namespace: nil, bottomClearance: 96,
+            runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+            hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+            scaleChanged: { committed.append($0) }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+        ))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+        defer { controller.stop() }
+        let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        let pinch = SemanticTestPinch(); pinch.point = CGPoint(x: 201, y: 437)
+        pinch.collectionOffset = collection.contentOffset
+        pinch.testState = .began
+        controller.perform(NSSelectorFromString("pinched:"), with: pinch)
+        pinch.testState = .changed; pinch.scale = 1.6
+        controller.perform(NSSelectorFromString("pinched:"), with: pinch)
+        #expect(!collection.transform.isIdentity)
+        pinch.testState = cancelled ? .cancelled : .ended
+        controller.perform(NSSelectorFromString("pinched:"), with: pinch)
+        #expect(committed.isEmpty)
+        let deadline = Date().addingTimeInterval(5)
+        while !cancelled, committed.isEmpty, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(committed == (cancelled ? [] : [.square]))
+        #expect(collection.transform.isIdentity)
+        #expect(collection.panGestureRecognizer.isEnabled)
+    }
+
+    /// 自动同步的同身份目录只更新元数据；新增身份仍须安装新条目，不能以保留旧图吞掉更新。
+    @Test(arguments: [120, 2400]) @MainActor
+    func unchangedPhotoIdentitiesRefreshInPlaceAndStillAcceptNewAssets(count: Int) async throws {
+        var assets = (0 ..< count).map { asset(String(format: "stable-%05d", $0), "2027-01-01T12:00:00Z") }
+        let media = MediaLibraryController(), runtime = TimelineSemanticRuntime()
+        let controller = TimelineSemanticCollectionController()
+        defer { controller.stop() }
+        func input(_ revision: UInt64) -> TimelineSemanticCollectionView {
+            .init(catalog: TimelineSemanticCatalog(assets: assets), revision: revision, scale: .photo5,
+                  media: media, namespace: nil, bottomClearance: 96, runtime: runtime, latestRequest: 0, isActive: true,
+                  hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+                  scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {})
+        }
+        controller.update(input(1))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 834, height: 1194)
+        controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+        let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        let cell = try #require(collection.visibleCells.compactMap { $0 as? TimelineSemanticCollectionCell }.first)
+        let id = try #require(cell.coverAssetID), photo = try #require(cell.nativePhotoView)
+        let snapshots = controller.snapshotApplicationCount
+        func refresh(_ revision: UInt64) async throws {
+            let installations = controller.installationCount
+            controller.update(input(revision))
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while controller.installationCount == installations {
+                guard ContinuousClock.now < deadline else { throw CancellationError() }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        try await refresh(2)
+        #expect(controller.snapshotApplicationCount == snapshots)
+        #expect(collection.visibleCells.contains { $0 === cell })
+        #expect(cell.nativePhotoView === photo && cell.coverAssetID == id)
+        let index = try #require(assets.firstIndex { $0.id == id })
+        assets[index] = asset(id, "2027-01-01T12:00:00Z", favorite: true)
+        try await refresh(3)
+        #expect(controller.snapshotApplicationCount == snapshots)
+        #expect(cell.nativePhotoView === photo && cell.coverAssetID == id)
+        #expect(cell.accessibilityLabel?.contains("Favorite") == true)
+        let arrival = asset("new-arrival", "2027-01-02T12:00:00Z")
+        assets.append(arrival)
+        try await refresh(4)
+        let source = try SemanticTestDataSource(collection: collection, controller: controller)
+        #expect(source.snapshot().itemIdentifiers.contains(arrival.id))
+        #expect(collection.numberOfItems(inSection: 0) == count + 1)
+        #expect(controller.snapshotApplicationCount == snapshots + 1)
+    }
+
+    /// 正在浏览的大目录收到新快照时，沿用接受的可见布局，后台准备完成后再整份安装。
+    @Test(arguments: [TimelineSemanticScale.natural, .square]) @MainActor
+    func largeCatalogRefreshRetainsAcceptedProjectionUntilReady(targetScale: TimelineSemanticScale) async throws {
+        let assets = (0 ..< 5000).map { asset("refresh-\($0)", "2027-01-01T12:00:00Z") }
+        let media = MediaLibraryController(), runtime = TimelineSemanticRuntime()
+        func input(_ assets: [TimelineAssetSummary], revision: UInt64, scale: TimelineSemanticScale = .natural) -> TimelineSemanticCollectionView {
+            TimelineSemanticCollectionView(
+                catalog: TimelineSemanticCatalog(assets: assets), revision: revision, scale: scale,
+                media: media, namespace: nil, bottomClearance: 96, runtime: runtime, latestRequest: 0, isActive: true,
+                hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+                scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+            )
+        }
+        let controller = TimelineSemanticCollectionController()
+        controller.update(input(assets, revision: 1))
+        controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+        defer { controller.stop() }
+        let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        let source = try SemanticTestDataSource(collection: collection, controller: controller)
+        let before = source.snapshot().itemIdentifiers
+        let arrival = asset("refresh-arrival", "2027-01-01T12:00:00Z")
+        controller.update(input(assets + [arrival], revision: 2, scale: targetScale))
+        #expect(source.snapshot().itemIdentifiers == before)
+        let deadline = Date().addingTimeInterval(5)
+        while !source.snapshot().itemIdentifiers.contains(arrival.id), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(Set((assets + [arrival]).map(\.id)).isSubset(of: Set(source.snapshot().itemIdentifiers)))
+    }
+
     @Test func memoryLaneUsesTheLargestAvailableTopSafeArea() {
         #expect(TimelineMemoryLaneSafeArea.topInset(proposed: 0, window: 62) == 62)
         #expect(TimelineMemoryLaneSafeArea.topInset(proposed: 59, window: 0) == 59)
@@ -432,7 +700,7 @@ struct TimelineSemanticZoomTests {
         #expect(measured == size)
     }
 
-    @Test @MainActor func hostedAssetKeepsItsTapPathAlongsideNativePinch() throws {
+    @Test @MainActor func nativeAssetKeepsItsTapPathAlongsideNativePinch() throws {
         let catalog = TimelineSemanticCatalog(assets: (0 ..< 60).map { asset(String(format: "%03d", $0), "2027-01-01T12:00:00Z") })
         let controller = TimelineSemanticCollectionController()
         var selected: [String] = []
@@ -448,18 +716,21 @@ struct TimelineSemanticZoomTests {
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
         let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
-        let source = try #require(collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)
+        let source = try SemanticTestDataSource(collection: collection, controller: controller)
         let path = try #require(collection.indexPathsForVisibleItems.first { source.itemIdentifier(for: $0)?.hasPrefix("header:") == false })
         let cell = try #require(collection.cellForItem(at: path))
         #expect(cell.contentView.isUserInteractionEnabled)
         #expect(cell.contentConfiguration == nil)
         let hostedCell = try #require(cell as? TimelineSemanticCollectionCell)
         #expect(hostedCell.hasContent)
-        #expect(hostedCell.hostedSafeAreaRegions == [])
+        #expect(hostedCell.usesNativePhotoContent)
+        #expect(hostedCell.hostedSafeAreaRegions == nil)
         controller.collectionView(collection, didSelectItemAt: path)
-        // Asset selection remains owned by the hosted SwiftUI Button. The
+        // Asset selection remains owned by the native photo gesture. The
         // collection delegate must not create a duplicate presentation.
         #expect(selected.isEmpty)
+        #expect(hostedCell.accessibilityActivate())
+        #expect(try selected == [#require(hostedCell.coverAssetID)])
         let nativePinch = try #require(collection.gestureRecognizers?.first { $0.name == "timeline-semantic-pinch" })
         #expect(controller.gestureRecognizer(nativePinch, shouldRecognizeSimultaneouslyWith: collection.panGestureRecognizer))
         let pinch = SemanticTestPinch()
@@ -618,7 +889,7 @@ struct TimelineSemanticZoomTests {
         controller.update(input(.square))
         collection.layoutIfNeeded()
         if visited {
-            let dataSource = try #require(collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)
+            let dataSource = try SemanticTestDataSource(collection: collection, controller: controller)
             let path = try #require(dataSource.indexPath(for: selectedID))
             let frame = try #require(collection.collectionViewLayout.layoutAttributesForItem(at: path)).frame
             #expect(abs(frame.midY - collection.bounds.midY) < 1)
@@ -664,7 +935,7 @@ struct TimelineSemanticZoomTests {
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
         let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
-        let dataSource = try #require(collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)
+        let dataSource = try SemanticTestDataSource(collection: collection, controller: controller)
         if atOpeningTop {
             collection.contentOffset.y = -64
             collection.layoutIfNeeded()
@@ -748,7 +1019,7 @@ struct TimelineSemanticZoomTests {
         #expect(collection.contentInset.bottom == 96)
         #expect(!focusedAssets.isEmpty)
         let assetPath = try #require(collection.indexPathsForVisibleItems.first {
-            (collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)?.itemIdentifier(for: $0)?.hasPrefix("header:") == false
+            controller.itemIdentity(at: $0)?.hasPrefix("header:") == false
         })
         let assetCell = try #require(collection.cellForItem(at: assetPath))
         let pixels = Int((max(assetCell.bounds.width, assetCell.bounds.height) * controller.traitCollection.displayScale).rounded(.up))
@@ -833,7 +1104,7 @@ struct TimelineSemanticZoomTests {
 
     #if DEBUG
         @Test(arguments: [TimelineSemanticScale.square, .natural], [false, true])
-        @MainActor func viewerVisibilityRefreshesOnlyItsTargetHostedRoot(scale: TimelineSemanticScale, additional: Bool) throws {
+        @MainActor func viewerVisibilityRefreshesOnlyItsTargetNativePhoto(scale: TimelineSemanticScale, additional: Bool) throws {
             let catalog = TimelineSemanticCatalog(assets: (0 ..< 60).map { asset("\($0)", "2027-01-01T12:00:00Z") })
             let media = MediaLibraryController(), runtime = TimelineSemanticRuntime()
             let controller = TimelineSemanticCollectionController()
@@ -853,21 +1124,22 @@ struct TimelineSemanticZoomTests {
             let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
             let photos = collection.visibleCells.compactMap { $0 as? TimelineSemanticCollectionCell }.filter { $0.coverAssetID != nil }
             try #require(photos.count > 1)
+            #expect(photos.allSatisfy { $0.usesNativePhotoContent && $0.hostedRootUpdateCount == 0 })
             let targetID = try #require(photos.first?.nodeID)
-            let before = photos.map { ($0, $0.hostedRootUpdateCount) }
+            let before = photos.map { ($0, $0.photoContentUpdateCount) }
             controller.update(input(active: false, hidden: targetID))
             #expect(!collection.isUserInteractionEnabled && collection.accessibilityElementsHidden)
             for (cell, count) in before {
-                #expect(cell.hostedRootUpdateCount == count + (cell.nodeID == targetID ? 1 : 0))
+                #expect(cell.photoContentUpdateCount == count + (cell.nodeID == targetID ? 1 : 0))
             }
             controller.update(input(active: true))
             #expect(collection.isUserInteractionEnabled && !collection.accessibilityElementsHidden)
             for (cell, count) in before {
-                #expect(cell.hostedRootUpdateCount == count + (cell.nodeID == targetID ? 2 : 0))
+                #expect(cell.photoContentUpdateCount == count + (cell.nodeID == targetID ? 2 : 0))
             }
             controller.update(input(active: false))
             for (cell, count) in before {
-                #expect(cell.hostedRootUpdateCount == count + (cell.nodeID == targetID ? 2 : 0))
+                #expect(cell.photoContentUpdateCount == count + (cell.nodeID == targetID ? 2 : 0))
             }
         }
 
@@ -938,7 +1210,7 @@ struct TimelineSemanticZoomTests {
         controller.stop()
     }
 
-    @Test @MainActor func nativeWindowGrowthPreservesVisibleFramesAndCells() async throws {
+    @Test @MainActor func nativeFullTimelineScrollPreservesVisibleFramesAndCells() async throws {
         let catalog = TimelineSemanticCatalog(assets: (0 ..< 900).map { asset(String(format: "%04d", $0), "2027-01-01T12:00:00Z") })
         let controller = TimelineSemanticCollectionController()
         defer { controller.stop() }
@@ -952,7 +1224,7 @@ struct TimelineSemanticZoomTests {
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
         let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
-        let dataSource = try #require(collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)
+        let dataSource = try SemanticTestDataSource(collection: collection, controller: controller)
         collection.delegate = nil
         // The window now retains its position in the full timeline. Exercise
         // growth near its oldest cells rather than assuming a local Y origin.
@@ -971,10 +1243,11 @@ struct TimelineSemanticZoomTests {
         let initialCount = collection.numberOfItems(inSection: 0)
         collection.delegate = controller
         controller.scrollViewDidScroll(collection)
-        // The queued main-actor expansion yields before installing its window.
-        // Await that operation, rather than assuming a 10 ms scheduling budget.
-        let expansion = try #require(controller.windowExpansionTask)
-        await expansion.value
+        // Asset layouts already cover the complete native timeline. Only grouped
+        // scales materialize expanding windows; scrolling must not replace cells.
+        #expect(initialCount >= catalog.assets.count)
+        #expect(controller.windowExpansionTask == nil)
+        await Task.yield()
         collection.layoutIfNeeded()
         var compared = 0
         for path in collection.indexPathsForVisibleItems {
@@ -988,10 +1261,10 @@ struct TimelineSemanticZoomTests {
         }
         #expect(compared == before.count)
         let expandedCount = collection.numberOfItems(inSection: 0)
-        #expect(expandedCount > initialCount)
+        #expect(expandedCount == initialCount)
         controller.scrollViewDidScroll(collection)
-        let recheck = try #require(controller.windowExpansionTask)
-        await recheck.value
+        #expect(controller.windowExpansionTask == nil)
+        await Task.yield()
         #expect(collection.numberOfItems(inSection: 0) == expandedCount)
     }
 
@@ -1014,11 +1287,14 @@ struct TimelineSemanticZoomTests {
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
         let before = controller.installationCount
+        let snapshots = controller.snapshotApplicationCount
 
         controller.update(input(count: 90, revision: 2, latestRequest: 1))
 
         let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
         #expect(controller.installationCount == before + 1)
+        #expect(controller.snapshotApplicationCount == snapshots + 1)
+        #expect(collection.numberOfItems(inSection: 0) == 91)
         let remaining = collection.contentSize.height - collection.contentOffset.y - collection.bounds.height + 96
         #expect(remaining >= -0.5 && remaining <= collection.bounds.height + 0.5)
         controller.stop()
@@ -1175,7 +1451,7 @@ struct TimelineSemanticZoomTests {
         controller.view.layoutIfNeeded()
         controller.changeScale(coarser: true)
         let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
-        let dataSource = try #require(collection.dataSource as? UICollectionViewDiffableDataSource<Int, String>)
+        let dataSource = try SemanticTestDataSource(collection: collection, controller: controller)
         let visibleIDs = Set(collection.indexPathsForVisibleItems.compactMap { dataSource.itemIdentifier(for: $0) })
         let surface = try #require(controller.view.subviews.first { $0 !== collection })
         let mediaSurface = try #require(surface.subviews.first { $0.accessibilityIdentifier == "semantic-zoom-media" })
@@ -1357,10 +1633,10 @@ struct TimelineSemanticZoomTests {
         #expect(groups.map(\.id) == old.map { "week:\($0.id.id)" })
     }
 
-    private func asset(_ id: String, _ timestamp: String) -> TimelineAssetSummary {
+    private func asset(_ id: String, _ timestamp: String, favorite: Bool = false) -> TimelineAssetSummary {
         TimelineAssetSummary(id: id, ownerID: "owner", capturedAt: date(timestamp), uploadedAt: date(timestamp),
                              localOffsetHours: 0, mediaKind: .image, durationMilliseconds: nil, aspectRatio: 1.5,
-                             isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
+                             isFavorite: favorite, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
                              projectionType: nil, thumbhash: nil, thumbnailRevision: date(timestamp))
     }
 }
@@ -1369,14 +1645,15 @@ struct TimelineSemanticZoomTests {
 private final class SemanticTestPinch: UIPinchGestureRecognizer {
     var testState: UIGestureRecognizer.State = .possible
     var point = CGPoint.zero
+    var collectionOffset = CGPoint.zero
 
     override var state: UIGestureRecognizer.State {
         get { testState }
         set { testState = newValue }
     }
 
-    override func location(in _: UIView?) -> CGPoint {
-        point
+    override func location(in view: UIView?) -> CGPoint {
+        view is UICollectionView ? CGPoint(x: point.x + collectionOffset.x, y: point.y + collectionOffset.y) : point
     }
 }
 
@@ -1406,5 +1683,43 @@ private actor SemanticHistoryReader: TimelineReading {
 
     func memories() async throws -> [TimelineMemorySummary] {
         []
+    }
+}
+
+/// 断言实际 UIKit 条目数和安装身份，不把实现限定为 diffable；原来的身份/位置断言保持。
+@MainActor struct SemanticTestDataSource {
+    struct Snapshot {
+        let itemIdentifiers: [String]
+    }
+
+    let collection: UICollectionView
+    let controller: TimelineSemanticCollectionController
+
+    init(collection: UICollectionView, controller: TimelineSemanticCollectionController) throws {
+        _ = try #require(collection.dataSource === controller || collection.dataSource is UICollectionViewDiffableDataSource<Int, String>)
+        self.collection = collection
+        self.controller = controller
+    }
+
+    func itemIdentifier(for path: IndexPath) -> String? {
+        guard path.section < collection.numberOfSections,
+              path.item < collection.numberOfItems(inSection: path.section) else { return nil }
+        if let source = collection.dataSource as? UICollectionViewDiffableDataSource<Int, String> {
+            return source.itemIdentifier(for: path)
+        }
+        return controller.itemIdentity(at: path)
+    }
+
+    func snapshot() -> Snapshot {
+        guard collection.numberOfSections > 0 else { return Snapshot(itemIdentifiers: []) }
+        return Snapshot(itemIdentifiers: (0 ..< collection.numberOfItems(inSection: 0)).compactMap {
+            itemIdentifier(for: IndexPath(item: $0, section: 0))
+        })
+    }
+
+    func indexPath(for id: String) -> IndexPath? {
+        guard collection.numberOfSections > 0 else { return nil }
+        return (0 ..< collection.numberOfItems(inSection: 0)).lazy.map { IndexPath(item: $0, section: 0) }
+            .first { itemIdentifier(for: $0) == id }
     }
 }

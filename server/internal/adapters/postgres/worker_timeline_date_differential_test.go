@@ -65,7 +65,7 @@ func TestWorkerTimelineDateDifferential(t *testing.T) {
 	outcome := ""
 	message := ""
 	if input.Consumer {
-		discovery := application.NewTimelineDates(context.Background(), NewMediaStore(pool, config.IphoneBackup{}), queue)
+		discovery := application.NewTimelineDates(context.Background(), NewWorkerMediaStore(pool, config.IphoneBackup{}), queue)
 		defer discovery.Close()
 		discoveryCtx, stopDiscovery := context.WithCancel(ctx)
 		discoveryDone := make(chan error, 1)

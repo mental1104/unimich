@@ -12,7 +12,15 @@ nonisolated struct MediaAccountScope: Hashable, Sendable {
 
     var cacheNamespace: String {
         let digest = SHA256.hash(data: Data("\(serverIdentity)|\(userID)".utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        // 缓存键必须逐字节兼容旧格式；直接写十六进制，避免图片热路径反复进入 Foundation 格式化。
+        let digits = Array("0123456789abcdef".utf8)
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(64)
+        for byte in digest {
+            bytes.append(digits[Int(byte >> 4)])
+            bytes.append(digits[Int(byte & 15)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     static func canonicalServerIdentity(_ url: URL) -> String {

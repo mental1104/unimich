@@ -3,6 +3,17 @@ import NukeUI
 import SwiftUI
 import UIKit
 
+@MainActor protocol GridThumbnailTaskCancelling: AnyObject {
+    func cancelGridThumbnailTask(clearImage: Bool)
+    func resumeGridThumbnailTask()
+}
+
+#if DEBUG
+    @MainActor enum GridThumbnailReuseDiagnostics {
+        static var viewsCreated = 0
+    }
+#endif
+
 struct ImmichThumbnail: View {
     nonisolated enum LoadingPresentation: Equatable, Sendable { case placeholder, clear }
 
@@ -26,7 +37,7 @@ struct ImmichThumbnail: View {
 
     var body: some View {
         if loadingPresentation == .clear {
-            NativeGridThumbnail(request: media.imageRequest(for: descriptor, priority: priority),
+            NativeGridThumbnail(assetID: descriptor.assetID, request: media.imageRequest(for: descriptor, priority: priority),
                                 pipeline: media.pipeline ?? .shared, contentMode: contentMode,
                                 cornerRadius: imageCornerRadius, imageScale: imageScale,
                                 placeholder: placeholderImage,
@@ -36,7 +47,7 @@ struct ImmichThumbnail: View {
                                 }, didFail: { error in
                                     media.recordThumbnailUICompletion(.failure(error), descriptor: descriptor)
                                     didFail()
-                                })
+                                }, engine: media.thumbnailEngine)
         } else {
             lazyBody
         }
@@ -164,7 +175,8 @@ struct ImmichThumbnail: View {
 /// Grid pixels are delivered directly to UIKit. A hosted SwiftUI image's published state
 /// may wait for the tracking run loop to settle, leaving decoded cells blank during a drag.
 /// This view keeps the same authenticated, source-validated Nuke request and cancellation.
-private struct NativeGridThumbnail: UIViewRepresentable {
+struct NativeGridThumbnail: UIViewRepresentable {
+    let assetID: String
     let request: ImageRequest?
     let pipeline: ImagePipeline
     let contentMode: ContentMode
@@ -173,6 +185,7 @@ private struct NativeGridThumbnail: UIViewRepresentable {
     let placeholder: UIImage?
     let didLoad: (ImageResponse, Bool) -> Void
     let didFail: (any Error) -> Void
+    var engine: ThumbnailEngine?
 
     func makeUIView(context _: Context) -> NativeGridThumbnailView {
         NativeGridThumbnailView()
@@ -187,7 +200,7 @@ private struct NativeGridThumbnail: UIViewRepresentable {
     }
 }
 
-@MainActor private final class NativeGridThumbnailView: UIView {
+@MainActor final class NativeGridThumbnailView: UIView, GridThumbnailTaskCancelling {
     private let imageView = UIImageView()
     private let retryButton = UIButton(type: .system)
     private var configuration: NativeGridThumbnail?
@@ -196,9 +209,61 @@ private struct NativeGridThumbnail: UIViewRepresentable {
     private var generation = UUID()
     private var retries = 0
     private var finished = false
+    private var lastResponse: ImageResponse?
+    private var isSuspended = false
+
+    #if DEBUG
+        /// 仅供匿名可见窗口计数；直接读取当前像素视图，不以旧回调/缓存记录冒充已显示。
+        var diagnosticHasImage: Bool {
+            imageView.image != nil
+        }
+
+        var diagnosticShowsRetry: Bool {
+            !retryButton.isHidden
+        }
+
+        private var diagnosticTaskPhase = "scheduled"
+
+        var diagnosticLoadState: String {
+            if imageView.image != nil {
+                return "image"
+            }
+            if isSuspended {
+                return "suspended"
+            }
+            if configuration?.request == nil {
+                return "noRequest"
+            }
+            if let task {
+                return task.isCancelled ? "cancelledTask" : "loading." + diagnosticTaskPhase
+            }
+            if finished {
+                return "finishedWithoutImage"
+            }
+            return canLoad ? "idleWithoutImage" : "notVisible"
+        }
+
+        var diagnosticSource: String {
+            let id = configuration?.request?.imageID ?? ""
+            if id.hasPrefix("device-gallery-v1|") {
+                return "deviceGallery"
+            }
+            if id.contains("|device-current|") {
+                return "preferredPhotos"
+            }
+            return "other"
+        }
+
+        var diagnosticEngineCounts: (running: Int, queued: Int, demand: Int)? {
+            configuration?.engine.map { ($0.runningCount, $0.queuedCount, $0.demandCount) }
+        }
+    #endif
 
     init() {
         super.init(frame: .zero)
+        #if DEBUG
+            GridThumbnailReuseDiagnostics.viewsCreated += 1
+        #endif
         clipsToBounds = true
         isAccessibilityElement = false
         imageView.clipsToBounds = true
@@ -225,6 +290,7 @@ private struct NativeGridThumbnail: UIViewRepresentable {
         let scale = configuration?.imageScale ?? 1
         imageView.transform = CGAffineTransform(scaleX: scale, y: scale)
         retryButton.frame = CGRect(x: bounds.midX - 22, y: bounds.midY - 22, width: 44, height: 44)
+        start()
     }
 
     override func didMoveToWindow() {
@@ -237,6 +303,9 @@ private struct NativeGridThumbnail: UIViewRepresentable {
     }
 
     func configure(_ value: NativeGridThumbnail) {
+        #if DEBUG
+            ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.configure")
+        #endif
         let request = value.request
         let next = "\(request?.imageID ?? "missing")|\(request?.options.rawValue ?? 0)|\(String(describing: request?.thumbnail))|\(ObjectIdentifier(value.pipeline))"
         configuration = value
@@ -244,16 +313,72 @@ private struct NativeGridThumbnail: UIViewRepresentable {
         layer.cornerRadius = value.cornerRadius
         if identity != next {
             cancel(); identity = next; finished = false; retries = 0
+            lastResponse = nil
             imageView.image = value.placeholder
             retryButton.isHidden = true
         }
         setNeedsLayout()
+        if canLoad, finished, let response = lastResponse, task == nil {
+            // A reused host can already show this image. Refresh the new cell's
+            // transition/startup bookkeeping after SwiftUI has installed its root.
+            let owner = generation
+            task = Task { [weak self] in
+                guard !Task.isCancelled, let self, generation == owner else { return }
+                task = nil
+                guard canLoad else { return }
+                configuration?.didLoad(response, isScrolling)
+            }
+        }
         start()
     }
 
     func cancel() {
         generation = UUID()
         task?.cancel(); task = nil
+    }
+
+    func cancelGridThumbnailTask(clearImage: Bool) {
+        isSuspended = true
+        cancel()
+        if clearImage {
+            // Clear synchronously before a reused cell is shown. SwiftUI may
+            // install its next request later in the frame.
+            configuration = nil
+            identity = nil
+            lastResponse = nil
+            imageView.image = nil
+            retryButton.isHidden = true
+        }
+        if lastResponse == nil {
+            // Revisiting a failed/incomplete item gets the same fresh retry
+            // budget it had when offscreen roots were destroyed.
+            finished = false
+            retries = 0
+        }
+    }
+
+    func resumeGridThumbnailTask() {
+        isSuspended = false
+        // UIKit 可先在暂停时配置、再由 willDisplay 恢复；已完成图片仍须回报当前单元格。
+        // configure 保留相同请求的像素，并在可见/代际校验后异步回报，不重新加载资源。
+        if finished, lastResponse != nil, let configuration {
+            configure(configuration)
+        }
+        // The host can install its new SwiftUI root in the next layout pass.
+        // Do not start the outgoing configuration synchronously here.
+        setNeedsLayout()
+    }
+
+    private var canLoad: Bool {
+        guard !isSuspended, window != nil else { return false }
+        var ancestor: UIView? = self
+        while let view = ancestor {
+            if view.isHidden || view.alpha <= 0 {
+                return false
+            }
+            ancestor = view.superview
+        }
+        return true
     }
 
     private var isScrolling: Bool {
@@ -268,7 +393,10 @@ private struct NativeGridThumbnail: UIViewRepresentable {
     }
 
     private func start() {
-        guard window != nil, task == nil, !finished, let value = configuration, let request = value.request else { return }
+        guard canLoad, task == nil, !finished, let value = configuration, let request = value.request else { return }
+        #if DEBUG
+            ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.start")
+        #endif
         let owner = UUID(); generation = owner
         retryButton.isHidden = true
         // A prepared memory hit needs no asynchronous image task or placeholder frame.
@@ -279,42 +407,92 @@ private struct NativeGridThumbnail: UIViewRepresentable {
             finished = true
             imageView.image = image.image
             let response = ImageResponse(container: image, request: request, cacheType: .memory)
+            lastResponse = response
+            #if DEBUG
+                ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.memory")
+            #endif
             task = Task { [weak self] in
                 guard !Task.isCancelled, let self, generation == owner else { return }
                 task = nil
+                guard canLoad else { return }
                 value.didLoad(response, isScrolling)
             }
             return
         }
+        #if DEBUG
+            diagnosticTaskPhase = "scheduled"
+        #endif
         task = Task { [weak self] in
             do {
-                let response = try await value.pipeline.imageTask(with: request).response
+                #if DEBUG
+                    if self?.generation == owner {
+                        self?.diagnosticTaskPhase = value.engine == nil ? "pipeline" : "engine"
+                    }
+                #endif
+                let response: ImageResponse = if let engine = value.engine {
+                    try await engine.response(for: request, pipeline: value.pipeline, priority: request.priority, diagnosticAssetID: value.assetID)
+                } else {
+                    try await value.pipeline.imageTask(with: request).response
+                }
                 try Task.checkCancellation()
                 guard let self, generation == owner else { return }
-                task = nil; finished = true
+                task = nil
+                guard canLoad else { return }
+                finished = true
+                lastResponse = response
                 imageView.image = response.image
+                #if DEBUG
+                    ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.delivered")
+                #endif
                 value.didLoad(response, isScrolling)
             } catch {
                 guard !Task.isCancelled, let self, generation == owner else { return }
                 task = nil
                 if error is CancellationError {
+                    #if DEBUG
+                        ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.sourceCancelled")
+                    #endif
                     return
                 }
                 if let error = error as? ImagePipeline.Error, case .cancelled = error {
+                    #if DEBUG
+                        ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.pipelineCancelled")
+                    #endif
                     return
                 }
-                let pending = error is LocalPhotoDisplayEvidencePending
-                    || (error as? ImagePipeline.Error)?.dataLoadingError is LocalPhotoDisplayEvidencePending
-                if pending, retries < 3 {
-                    retries += 1
+                let sourcePending = (error as? LocalPhotoDisplayEvidencePending)
+                    ?? ((error as? ImagePipeline.Error)?.dataLoadingError as? LocalPhotoDisplayEvidencePending)
+                let pending = sourcePending != nil
+                let capacityPending = error is ThumbnailEngine.Failure
+                #if DEBUG
+                    ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: capacityPending ? "view.capacityPending" : pending ? "view.pending" : "view.failed")
+                #endif
+                // 队列满或来源尚在确认都不是终态。仅可见的当前配置继续退避等待，
+                // 离屏/复用仍取消任务；冲突身份等拒绝不扩大原有重试预算。
+                if capacityPending || sourcePending == .photoSourceNotConfirmed || (pending && retries < 3) {
+                    #if DEBUG
+                        diagnosticTaskPhase = capacityPending ? "capacityRetry" : "sourceRetry"
+                    #endif
+                    retries = min(3, retries + 1)
+                    let delay = 250 * (1 << retries)
                     task = Task { [weak self] in
-                        try? await Task.sleep(for: .milliseconds(250 * (1 << (self?.retries ?? 0))))
+                        try? await Task.sleep(for: .milliseconds(delay))
                         guard !Task.isCancelled, let self, generation == owner else { return }
                         task = nil; start()
                     }
                 } else {
                     finished = true
-                    let offline = request.options.contains(.returnCacheDataDontLoad)
+                    var offline = request.options.contains(.returnCacheDataDontLoad)
+                    var reason: any Error = error
+                    // 本机优先请求可能包裹远端 cache-only 失败，不应误画成联网重试。
+                    for _ in 0 ..< 4 {
+                        guard let failure = reason as? ImagePipeline.Error else { break }
+                        if case .dataMissingInCache = failure {
+                            offline = true; break
+                        }
+                        guard let underlying = failure.dataLoadingError else { break }
+                        reason = underlying
+                    }
                     retryButton.setImage(UIImage(systemName: offline ? "icloud.slash" : "arrow.clockwise"), for: .normal)
                     retryButton.isHidden = false
                     value.didFail(error)

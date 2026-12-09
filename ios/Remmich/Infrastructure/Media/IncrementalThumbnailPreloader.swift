@@ -25,10 +25,28 @@ import Foundation
     private var running: [Key: Running] = [:]
     private var operation: (@MainActor @Sendable (Key) async -> Bool)?
     private var changed: (@MainActor () -> Void)?
+    private(set) var isSuspended = false
     private(set) var statistics = Statistics()
 
     init(limit: Int = 2) {
         self.limit = max(1, limit)
+    }
+
+    /// 可见需求先行；只撤回推测消费者，共享的可见消费者由引擎独立持有。
+    func setSuspended(_ suspended: Bool) {
+        guard isSuspended != suspended else { return }
+        isSuspended = suspended
+        if suspended {
+            let retired = running
+            running.removeAll()
+            for value in retired.values {
+                value.task.cancel()
+            }
+            statistics.cancelled += retired.count
+        } else {
+            pump()
+        }
+        changed?()
     }
 
     func update(_ keys: [Key], operation: @escaping @MainActor @Sendable (Key) async -> Bool,
@@ -79,10 +97,10 @@ import Foundation
     }
 
     private func pump() {
-        guard let operation else { return }
+        guard !isSuspended, let operation else { return }
         for key in desired where running.count < limit && running[key] == nil && !finished.contains(key) {
             let token = UUID()
-            let task = Task { [weak self] in
+            let task = Task(priority: .utility) { [weak self] in
                 let succeeded = await operation(key)
                 guard !Task.isCancelled, let self, running[key]?.token == token else { return }
                 running[key] = nil

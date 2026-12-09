@@ -12,7 +12,12 @@ nonisolated protocol PhotoBackupWorkStoring: Sendable {
     func pausePhotoBackupWork(scope: MediaAccountScope) async throws
 }
 
-extension SQLiteLibraryIndexStore: PhotoBackupWorkStoring {
+/// 并发只允许使用持久存储的原子领取；测试或旧端口不实现时保持串行。
+nonisolated protocol PhotoBackupClaiming: PhotoBackupWorkStoring {
+    func claimNextPhotoBackup(scope: MediaAccountScope, preflight: PhotoBackupPreflightPlan?) async throws -> PhotoBackupJob?
+}
+
+extension SQLiteLibraryIndexStore: PhotoBackupClaiming {
     func persistDownloadedCopyBinding(_ binding: MediaDownloadBinding, scope: MediaAccountScope) async throws {
         try saveDownloadBinding(binding, scope: scope)
     }
@@ -36,6 +41,29 @@ nonisolated protocol PhotoBackupUploading: Sendable {
 }
 
 extension LibraryMutationClient: PhotoBackupUploading {}
+
+nonisolated struct PhotoBackupTransferProgress: Sendable {
+    let sent: Int64
+    let expected: Int64
+}
+
+/// 独立能力保留现有合成上传端口；生产端必须报告 URLSession 的实际发送字节。
+nonisolated protocol PhotoBackupProgressUploading: PhotoBackupUploading {
+    func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                hidden: Bool, livePhotoVideoID: String?, progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) async throws -> LibraryMutationClient.UploadResult
+}
+
+extension PhotoBackupUploading {
+    func reportingUpload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
+                         hidden: Bool, livePhotoVideoID: String?, progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) async throws -> LibraryMutationClient.UploadResult
+    {
+        if let reporting = self as? any PhotoBackupProgressUploading {
+            return try await reporting.upload(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
+                                              hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: progress)
+        }
+        return try await upload(file: file, filename: filename, created: created, modified: modified, favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID)
+    }
+}
 
 extension PhotoBackupUploading {
     /// 旧合成上传端口未实现来源写入时明确失败；没有云身份的任务不调用，不能把未保存伪称为成功。
@@ -69,20 +97,57 @@ nonisolated struct PhotoBackupRunResult: Sendable {
     /// preflight为Controller整批核查的完整许可；nil仅保留低层独立Worker测试入口，产品Controller始终提供计划。
     /// progress只发布当前任务及安全计数；调用者仍须检查代际。取消、存储错误或未知上传结果停止后续自动上传。
     func run(scope: MediaAccountScope, userID: String, allowCloud: Bool, client: any PhotoBackupUploading,
-             preflight: PhotoBackupPreflightPlan? = nil,
-             downloadedMatch: @MainActor (MediaDownloadBinding) -> Void = { _ in },
-             validateContext: @MainActor () throws -> Void,
-             progress: @MainActor (PhotoBackupJob, PhotoBackupRunResult) -> Void) async throws -> PhotoBackupRunResult
+             preflight: PhotoBackupPreflightPlan? = nil, concurrency: Int = 1,
+             transferProgress: @escaping @MainActor @Sendable (UUID, PhotoBackupTransferProgress) -> Void = { _, _ in },
+             resourceSize: @escaping @MainActor @Sendable (UUID, Int64) -> Void = { _, _ in },
+             downloadedMatch: @escaping @MainActor (MediaDownloadBinding) -> Void = { _ in },
+             validateContext: @escaping @MainActor () throws -> Void,
+             progress: @escaping @MainActor (PhotoBackupJob, PhotoBackupRunResult) -> Void) async throws -> PhotoBackupRunResult
+    {
+        if concurrency > 1, store is any PhotoBackupClaiming {
+            return try await runConcurrent(scope: scope, userID: userID, allowCloud: allowCloud, client: client, preflight: preflight,
+                                           limit: min(4, concurrency), transferProgress: transferProgress, resourceSize: resourceSize,
+                                           downloadedMatch: downloadedMatch, validateContext: validateContext, progress: progress)
+        }
+        return try await runSerial(scope: scope, userID: userID, allowCloud: allowCloud, client: client, preflight: preflight,
+                                   transferProgress: transferProgress, resourceSize: resourceSize, downloadedMatch: downloadedMatch,
+                                   validateContext: validateContext, progress: progress)
+    }
+
+    private func runSerial(scope: MediaAccountScope, userID: String, allowCloud: Bool, client: any PhotoBackupUploading,
+                           preflight: PhotoBackupPreflightPlan?, claimed: Bool = false, oneJob: Bool = false,
+                           transferProgress: @escaping @MainActor @Sendable (UUID, PhotoBackupTransferProgress) -> Void,
+                           resourceSize: @escaping @MainActor @Sendable (UUID, Int64) -> Void,
+                           downloadedMatch: @escaping @MainActor (MediaDownloadBinding) -> Void,
+                           validateContext: @escaping @MainActor () throws -> Void,
+                           progress: @escaping @MainActor (PhotoBackupJob, PhotoBackupRunResult) -> Void) async throws -> PhotoBackupRunResult
     {
         let downloadedByDigest = Dictionary(grouping: preflight?.downloadOrigins ?? [], by: \.representationChecksum)
         var result = PhotoBackupRunResult()
-        result.skipped = preflight?.checkpointedExisting.count ?? 0
+        result.skipped = claimed ? 0 : preflight?.checkpointedExisting.count ?? 0
         do {
             while true {
                 try checkContext(validateContext)
-                guard var job = try await store.nextQueuedPhotoBackup(scope: scope) else { break }
+                let next: PhotoBackupJob? = if claimed, let claiming = store as? any PhotoBackupClaiming {
+                    try await claiming.claimNextPhotoBackup(scope: scope, preflight: preflight)
+                } else {
+                    try await store.nextQueuedPhotoBackup(scope: scope)
+                }
+                guard var job = next else { break }
                 try checkContext(validateContext)
-                if let preflight, !preflight.allowed.contains(job.source) {
+                if claimed, job.stage == .existing || job.stage == .failed {
+                    if job.stage == .existing {
+                        result.skipped += 1
+                    } else {
+                        result.review += 1
+                    }
+                    progress(job, result)
+                    if oneJob {
+                        return result
+                    }
+                    continue
+                }
+                if !claimed, let preflight, !preflight.allowed.contains(job.source) {
                     // 服务器已有项持久保存为已匹配；不伪造上传回执，未知历史仍待核查，均不进入Exporter。
                     if preflight.existing.contains(job.source) {
                         try job.confirmExistingMatch()
@@ -98,12 +163,15 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     progress(job, result)
                     continue
                 }
-                try job.begin()
+                if !claimed {
+                    try job.begin()
+                }
                 try await checkpoint(job, scope: scope, validateContext: validateContext)
                 progress(job, result)
                 do {
                     let resources = try await exporter.export(job.source, allowCloud: allowCloud)
                     defer { try? FileManager.default.removeItem(at: resources.directory) }
+                    try await resourceSize(job.id, Self.resourceBytes(resources))
                     try checkContext(validateContext)
                     var downloadedDigest: String?
                     if !downloadedByDigest.isEmpty, resources.jpeg == nil {
@@ -148,6 +216,9 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                             try await checkpoint(job, scope: scope, validateContext: validateContext)
                             result.skipped += 1
                             progress(job, result)
+                            if oneJob {
+                                return result
+                            }
                             continue
                         }
                     }
@@ -172,7 +243,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     if job.requiresImagePair {
                         try await uploadImages(&job, resources: resources, scope: scope, userID: userID, client: client,
                                                metadata: preflight?.uploadMetadata[job.source], validateContext: validateContext,
-                                               progress: { progress($0, result) })
+                                               transferProgress: transferProgress, progress: { progress($0, result) })
                     } else {
                         // 普通原片的字节证明独立于可选云身份；不能因缺cloudID/creationDate跳过fresh校验。
                         let originalChecksum: String?
@@ -194,8 +265,9 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                             motionChecksum = nil
                         }
                         if let motion = resources.motion {
-                            let receipt = try await client.upload(file: motion.file, filename: motion.name, created: resources.created,
-                                                                  modified: resources.modified, favorite: false, hidden: true, livePhotoVideoID: nil)
+                            let transferID = job.id
+                            let receipt = try await client.reportingUpload(file: motion.file, filename: motion.name, created: resources.created,
+                                                                           modified: resources.modified, favorite: false, hidden: true, livePhotoVideoID: nil, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
                             try checkContext(validateContext)
                             guard let id = UUID(uuidString: receipt.id), ["created", "duplicate"].contains(receipt.status) else {
                                 throw LibraryWriteError.malformedResponse
@@ -205,9 +277,10 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                             progress(job, result)
                             try checkContext(validateContext)
                         }
-                        let primary = try await client.upload(file: resources.primary.file, filename: resources.primary.name,
-                                                              created: resources.created, modified: resources.modified, favorite: resources.favorite,
-                                                              hidden: false, livePhotoVideoID: job.motionAssetID?.uuidString)
+                        let transferID = job.id
+                        let primary = try await client.reportingUpload(file: resources.primary.file, filename: resources.primary.name,
+                                                                       created: resources.created, modified: resources.modified, favorite: resources.favorite,
+                                                                       hidden: false, livePhotoVideoID: job.motionAssetID?.uuidString, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
                         try checkContext(validateContext)
                         guard let primaryID = UUID(uuidString: primary.id), ["created", "duplicate"].contains(primary.status) else {
                             throw LibraryWriteError.malformedResponse
@@ -276,19 +349,102 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     progress(job, result)
                     if Self.requiresStop(failure) {
                         result.stopped = true
-                        try await store.pausePhotoBackupWork(scope: scope)
+                        if !claimed {
+                            try await store.pausePhotoBackupWork(scope: scope)
+                        }
                         try checkContext(validateContext)
                         break
                     }
+                }
+                if oneJob {
+                    return result
                 }
             }
             return result
         } catch {
             // 用户停止时Task已取消，但仍须保存暂停；代际已变则不能用旧任务暂停新账号/新会话工作。
-            if (try? validateContext()) != nil {
+            if !claimed, (try? validateContext()) != nil {
                 try await store.pausePhotoBackupWork(scope: scope)
             }
             throw error
+        }
+    }
+
+    /// 一个账号仍只有一个运行 owner；槽位共享原子 claim，停止后先等所有子任务退役再统一暂停。
+    private func runConcurrent(scope: MediaAccountScope, userID: String, allowCloud: Bool, client: any PhotoBackupUploading,
+                               preflight: PhotoBackupPreflightPlan?, limit: Int,
+                               transferProgress: @escaping @MainActor @Sendable (UUID, PhotoBackupTransferProgress) -> Void,
+                               resourceSize: @escaping @MainActor @Sendable (UUID, Int64) -> Void,
+                               downloadedMatch: @escaping @MainActor (MediaDownloadBinding) -> Void,
+                               validateContext: @escaping @MainActor () throws -> Void,
+                               progress: @escaping @MainActor (PhotoBackupJob, PhotoBackupRunResult) -> Void) async throws -> PhotoBackupRunResult
+    {
+        let state = PoolState()
+        state.result.skipped = preflight?.checkpointedExisting.count ?? 0
+        let workers = (0 ..< limit).map { _ in
+            Task { @MainActor in
+                do {
+                    while !state.result.stopped {
+                        let part = try await self.runSerial(scope: scope, userID: userID, allowCloud: allowCloud, client: client,
+                                                            preflight: preflight, claimed: true, oneJob: true,
+                                                            transferProgress: transferProgress, resourceSize: resourceSize,
+                                                            downloadedMatch: downloadedMatch, validateContext: validateContext,
+                                                            progress: { job, partial in
+                                                                var live = state.result
+                                                                live.completed += partial.completed; live.duplicates += partial.duplicates
+                                                                live.failed += partial.failed; live.skipped += partial.skipped; live.review += partial.review
+                                                                progress(job, live)
+                                                            })
+                        state.result.completed += part.completed; state.result.duplicates += part.duplicates
+                        state.result.failed += part.failed; state.result.skipped += part.skipped; state.result.review += part.review
+                        if part.stopped {
+                            state.result.stopped = true
+                            state.workers.forEach { $0.cancel() }
+                        }
+                        if part.completed + part.failed + part.skipped + part.review == 0 {
+                            return
+                        }
+                    }
+                } catch {
+                    if !state.result.stopped {
+                        state.failure = error
+                    }
+                    state.result.stopped = true
+                    state.workers.forEach { $0.cancel() }
+                }
+            }
+        }
+        state.workers = workers
+        await withTaskCancellationHandler {
+            for worker in workers {
+                await worker.value
+            }
+        } onCancel: {
+            workers.forEach { $0.cancel() }
+        }
+        state.workers = []
+        if state.result.stopped || Task.isCancelled {
+            if (try? validateContext()) != nil {
+                try await store.pausePhotoBackupWork(scope: scope)
+            }
+        }
+        try Task.checkCancellation()
+        if let failure = state.failure {
+            throw failure
+        }
+        return state.result
+    }
+
+    private final class PoolState {
+        var result = PhotoBackupRunResult()
+        var failure: (any Error)?
+        var workers: [Task<Void, Never>] = []
+    }
+
+    @concurrent private static func resourceBytes(_ resources: PhotoBackupResources) async throws -> Int64 {
+        try [resources.primary, resources.motion, resources.jpeg].compactMap(\.self).reduce(Int64(0)) { total, file in
+            let value = try file.file.resourceValues(forKeys: [.fileSizeKey])
+            return total + Int64(value.fileSize ?? 0)
         }
     }
 
@@ -296,7 +452,8 @@ nonisolated struct PhotoBackupRunResult: Sendable {
     /// resources来自完整导出，scope/userID/context固定，metadata为已观察的可选云身份；第二份失败保留第一份回执。
     private func uploadImages(_ job: inout PhotoBackupJob, resources: PhotoBackupResources, scope: MediaAccountScope,
                               userID: String, client: any PhotoBackupUploading, metadata: LocalMediaMobileMetadata?,
-                              validateContext: @MainActor () throws -> Void,
+                              validateContext: @escaping @MainActor () throws -> Void,
+                              transferProgress: @escaping @MainActor @Sendable (UUID, PhotoBackupTransferProgress) -> Void,
                               progress: @MainActor (PhotoBackupJob) -> Void) async throws
     {
         guard let pair = job.imagePair, let jpeg = resources.jpeg, resources.motion == nil,
@@ -308,8 +465,9 @@ nonisolated struct PhotoBackupRunResult: Sendable {
             try checkContext(validateContext)
             let checksum = try await Self.originalChecksum(file.file)
             try checkContext(validateContext)
-            let uploaded = try await client.upload(file: file.file, filename: file.name, created: resources.created,
-                                                   modified: resources.modified, favorite: resources.favorite, hidden: false, livePhotoVideoID: nil)
+            let transferID = job.id
+            let uploaded = try await client.reportingUpload(file: file.file, filename: file.name, created: resources.created,
+                                                            modified: resources.modified, favorite: resources.favorite, hidden: false, livePhotoVideoID: nil, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
             try checkContext(validateContext)
             guard let id = UUID(uuidString: uploaded.id), ["created", "duplicate"].contains(uploaded.status) else {
                 throw LibraryWriteError.malformedResponse
@@ -361,7 +519,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
     }
 
     /// job为当前唯一执行项；存储失败必须逃出循环，不能继续上传或用失败状态覆盖未知持久结果。
-    private func checkpoint(_ job: PhotoBackupJob, scope: MediaAccountScope, validateContext: @MainActor () throws -> Void) async throws {
+    private func checkpoint(_ job: PhotoBackupJob, scope: MediaAccountScope, validateContext: @escaping @MainActor () throws -> Void) async throws {
         try checkContext(validateContext)
         do { try await store.savePhotoBackupJob(job, scope: scope) }
         catch { throw PhotoBackupPersistenceError(underlying: error) }

@@ -19,7 +19,7 @@ type WorkerNotificationStore struct {
 
 // NewWorkerNotificationStore 以 pool 组装原通知 SQL，不读取用户或创建记录。
 func NewWorkerNotificationStore(pool *pgxpool.Pool) *WorkerNotificationStore {
-	return &WorkerNotificationStore{NewIdentityStore(pool), NewMediaStore(pool, config.IphoneBackup{})}
+	return &WorkerNotificationStore{NewIdentityStore(pool), NewWorkerMediaStore(pool, config.IphoneBackup{})}
 }
 
 // WorkerNotificationUser 在 ctx 下读取未删除 id；缺失返回 nil，其他 SQL/JSON 错误传播。

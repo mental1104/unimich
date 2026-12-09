@@ -203,6 +203,8 @@ class HeifParser {
     }
 
     reader.text();
+    // 部分相机在名称结束符后补零；完整 hdlr 仍受描述符保护，非零扩展继续拒绝。
+    ensure(reader.take(reader.end - reader.pos).every((value) => value === 0));
     reader.finish();
   }
 

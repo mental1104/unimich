@@ -33,6 +33,9 @@ func (s *MediaStore) CreatePhotoEditMedia(ctx context.Context, ownerID, versionI
 	if e = q.CreateMediaTask(ctx, versionID); e != nil {
 		return e
 	}
+	if e = commitMediaContent(ctx, q, versionID, input); e != nil {
+		return e
+	}
 	return tx.Commit(ctx)
 }
 

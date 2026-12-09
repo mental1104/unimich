@@ -12,8 +12,12 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	b := &searchSQL{}
 	viewer := ""
 	// 只有实际引用身份的条件才绑定参数，避免仅 ScopeUsers 查询留下无法推导类型的参数空洞。
-	if (q.PersonID != "" && q.ScopeUsers != nil) || q.AlbumLike == "mine" {
+	if (q.PersonID != "" && q.ScopeUsers != nil) || q.AlbumLike == "mine" || q.SharedAlbums {
 		viewer = b.bind(actor.User.ID) + "::uuid"
+	}
+	shared := ""
+	if q.SharedAlbums {
+		shared = `asset."ownerId"<>` + viewer + ` AND EXISTS(SELECT 1 FROM album_asset timeline_aa JOIN album timeline_album ON timeline_album.id=timeline_aa."albumId" AND timeline_album."deletedAt" IS NULL JOIN album_user timeline_user ON timeline_user."albumId"=timeline_album.id AND timeline_user."userId"=` + viewer + ` WHERE timeline_aa."assetId"=asset.id)`
 	}
 	from := ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
 	if detail {
@@ -39,6 +43,9 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 		scope := `asset."ownerId"=ANY(` + b.bind(q.ScopeUsers) + `::uuid[])`
 		if q.PersonID != "" {
 			scope += ` OR EXISTS(SELECT 1 FROM album_asset aa JOIN album al ON al.id=aa."albumId" AND al."deletedAt" IS NULL JOIN album_user au ON au."albumId"=al.id AND au."userId"=` + viewer + ` WHERE aa."assetId"=asset.id)`
+		}
+		if shared != "" {
+			scope += ` OR (` + shared + `)`
 		}
 		b.conditions = append(b.conditions, "("+scope+")")
 	}
@@ -66,6 +73,10 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 		condition += ")"
 		if !detail {
 			condition = `(asset."stackId" IS NULL OR EXISTS(SELECT 1 FROM stack st WHERE st.id=asset."stackId" AND st."primaryAssetId"=asset.id))`
+		}
+		// 相簿只共享堆叠成员时，接收者仍应看到该照片；不能依赖未共享的主图，也不泄漏其他成员。
+		if shared != "" {
+			condition = `((` + shared + `) OR (` + condition + `))`
 		}
 		b.conditions = append(b.conditions, condition)
 	}
@@ -146,7 +157,11 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 		} else {
 			count += ` AND stacked.visibility='timeline'`
 		}
-		columns = append(columns, `CASE WHEN asset."stackId" IS NOT NULL AND (`+count+`)> '0' THEN ARRAY[asset."stackId"::text,(`+count+`)] END AS stack`)
+		shared := ""
+		if q.SharedAlbums {
+			shared = `WHEN asset."ownerId"<>` + viewer + ` AND EXISTS(SELECT 1 FROM album_asset timeline_aa JOIN album timeline_album ON timeline_album.id=timeline_aa."albumId" AND timeline_album."deletedAt" IS NULL JOIN album_user timeline_user ON timeline_user."albumId"=timeline_album.id AND timeline_user."userId"=` + viewer + ` WHERE timeline_aa."assetId"=asset.id) THEN NULL `
+		}
+		columns = append(columns, `CASE `+shared+`WHEN asset."stackId" IS NOT NULL AND (`+count+`)> '0' THEN ARRAY[asset."stackId"::text,(`+count+`)] END AS stack`)
 		names = append(names, "stack")
 	}
 	aggregates := []string{}

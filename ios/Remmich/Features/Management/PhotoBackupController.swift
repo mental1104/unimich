@@ -100,6 +100,90 @@ import Photos
     private(set) var nativeForegroundBackupEnabled = false
     private(set) var foregroundNetworkRecoveryEnabled = false
     private(set) var backgroundAutomaticEnabled = false
+    private(set) var transferSettings = PhotoBackupTransferSettings()
+    private(set) var savingTransferSettings = false
+    var hasBackgroundBackupConsent: Bool {
+        backgroundAutomaticEnabled || (usesNativeLibrarySource && nativeForegroundBackupEnabled && transferSettings.nativeBackgroundEnabled)
+    }
+
+    private(set) var uploadWiFiAvailable = false
+    private(set) var waitingForUploadWiFi = false
+    @ObservationIgnored private var networkResumeTask: Task<Void, Never>?
+
+    /// 来自现有会话 NWPathMonitor；不额外创建竞争的路径监视器。未知路径按无 Wi-Fi 处理。
+    func uploadNetworkChanged(wifiAvailable: Bool) {
+        uploadWiFiAvailable = wifiAvailable
+        applyUploadNetworkPolicy()
+    }
+
+    private func applyUploadNetworkPolicy() {
+        let mustWait = transferSettings.wifiOnly == true && !uploadWiFiAvailable
+        let wasWaiting = waitingForUploadWiFi
+        waitingForUploadWiFi = mustWait
+        if mustWait {
+            task?.cancel(); automaticTask?.cancel()
+            statusMessage = "Waiting for Wi-Fi. Upload tasks and receipts are retained."
+        } else if wasWaiting {
+            let previous = automaticTask, manual = task
+            networkResumeTask?.cancel()
+            networkResumeTask = Task { [weak self] in
+                await previous?.value; await manual?.value
+                guard let self, !Task.isCancelled,
+                      transferSettings.wifiOnly != true || self.uploadWiFiAvailable else { return }
+                _ = requestAutomaticWork()
+            }
+        }
+    }
+
+    private func requireUploadNetwork() throws {
+        guard transferSettings.wifiOnly != true || uploadWiFiAvailable else {
+            throw CancellationError()
+        }
+    }
+
+    func setTransferSettings(_ settings: PhotoBackupTransferSettings, using manager: LibraryManagementController) async {
+        guard !savingTransferSettings, let scope = manager.savedAccountScope, queue.accountScope == scope else { return }
+        let owner = manager.generation
+        savingTransferSettings = true
+        defer { savingTransferSettings = false }
+        do {
+            try await store.savePhotoBackupTransferSettings(settings, scope: scope)
+            guard manager.generation == owner, manager.savedAccountScope == scope else { return }
+            let changesNetworkPolicy = (transferSettings.wifiOnly == true) != (settings.wifiOnly == true)
+            transferSettings = settings
+            if changesNetworkPolicy {
+                // 现有 uploader 的 URLRequest 策略不可变；退休后按新设置续接，不能沿用旧蜂窝许可。
+                task?.cancel(); automaticTask?.cancel()
+                waitingForUploadWiFi = true
+            }
+            applyUploadNetworkPolicy()
+            LibraryBackgroundSyncCoordinator.shared.scheduleNextSync()
+        } catch { statusMessage = "Upload settings could not be saved. The previous settings are retained." }
+    }
+
+    func reorderWaiting(_ ids: [UUID], using manager: LibraryManagementController) async {
+        guard let scope = manager.savedAccountScope, queue.accountScope == scope else { return }
+        let owner = manager.generation
+        do {
+            try await store.reorderPhotoBackupWaiting(ids, scope: scope)
+            guard manager.generation == owner, manager.savedAccountScope == scope else { return }
+            queue.applyWaitingOrder(ids, scope: scope)
+        } catch { statusMessage = "The queue changed while reordering. Please try again." }
+    }
+
+    func loadQueueSizes() async {
+        guard let scope = queue.accountScope else { return }
+        let jobs = (queue.activeItems + queue.waitingItems + queue.failedItems).map(\.job)
+        for start in stride(from: 0, to: jobs.count, by: 32) {
+            guard !Task.isCancelled, queue.accountScope == scope else { return }
+            let values = await PhotoKitBackupResourceExporter.originalSizes(Array(jobs[start ..< min(jobs.count, start + 32)]))
+            guard !Task.isCancelled, queue.accountScope == scope else { return }
+            for (id, bytes) in values {
+                queue.reportSize(bytes, id: id, scope: scope)
+            }
+        }
+    }
+
     private(set) var backgroundLastResult: Bool?
     private(set) var automaticRunning = false
     private(set) var configuringAutomatic = false
@@ -217,6 +301,7 @@ import Photos
         }
         do {
             try Task.checkCancellation()
+            let queueRevision = queue.revision
             let journal = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store] in
                 try Task.checkCancellation()
                 try validateSavedAccount()
@@ -229,8 +314,18 @@ import Photos
             }
             try Task.checkCancellation()
             try validateSavedAccount()
+            let settings = try await store.photoBackupTransferSettings(scope: scope)
+            try Task.checkCancellation(); try validateSavedAccount()
+            transferSettings = settings
+            waitingForUploadWiFi = settings.wifiOnly == true && !uploadWiFiAvailable
+            let restoration = await Self.prepareColdRestoration(journal.jobs)
+            try Task.checkCancellation()
+            try validateSavedAccount()
+            // 后台统计期间已有新检查点或账号退役时，不再用旧日志覆盖较新的队列。
+            guard queue.revision == queueRevision else { return }
             // 草稿只属于原configurationScope；切换账号的冷恢复不能把旧账号选择带入新账号。
-            apply(journal, scope: scope, restoreConfiguration: configurationScope != scope || !requiresSelectionScan)
+            apply(journal, scope: scope, restoreConfiguration: configurationScope != scope || !requiresSelectionScan,
+                  preparedSummary: restoration.summary, preparedQueue: restoration.queue)
             if manager.client == nil {
                 statusMessage = "服务器暂不可用；已恢复本机保存的同步进度，连接恢复后可继续。"
             } else if requiresSelectionScan {
@@ -476,7 +571,9 @@ import Photos
             try validateContext(); try Self.validate(manager, owner: owner, scope: scope)
             try deferred.formUnion(PhotoBackupCandidateSelection.deferredSources(sources: sources, evidence: evidence))
             deferredNativeCount = deferred.count
-            if offset.isMultiple(of: 1024) {
+            let checked = min(offset + sources.count, scan.sources.count)
+            if offset.isMultiple(of: 1024) || checked == scan.sources.count {
+                statusMessage = "Checking existing backup records: \(checked) / \(scan.sources.count). No original upload has started."
                 writeDiagnostics(phase: "selectingOriginalCandidates")
                 await Task.yield()
             }
@@ -667,6 +764,8 @@ import Photos
             rejectStart(automaticActive ? "postConsentContext" : "inactive", using: manager)
             return nil
         }
+        // 扫描前接好观察器；手动任务期间到达的真实 Photos 事件仍可请求后续周期。
+        installNativePhotoMonitor()
         let operation = runSavedQueue(using: manager, mode: .verification(nil))
         if operation == nil {
             requestAutomaticWork()
@@ -682,7 +781,8 @@ import Photos
     }
 
     private func updateNativeBackupConsent(_ enabled: Bool, using manager: LibraryManagementController, schedule: Bool) async -> Bool {
-        let consentScope = enabled ? manager.backupScope : manager.savedAccountScope
+        // 保存明确同意只需要已保存账户；实际扫描/上传仍须通过在线调度与原片许可门禁。
+        let consentScope = manager.savedAccountScope
         guard usesNativeLibrarySource else { rejectStart("nativeSourceRequired", using: manager); return false }
         guard !configuringAutomatic else { rejectStart("configuring", using: manager); return false }
         guard let scope = consentScope else { rejectStart("connectionRequired", using: manager); return false }
@@ -690,10 +790,9 @@ import Photos
         if enabled {
             guard !running else { rejectStart("alreadyRunning", using: manager); return false }
             guard !manager.busy else { rejectStart("busy", using: manager); return false }
-            guard !requiresSelectionScan || nativeCloudDraftPending else { rejectStart("scanRequired", using: manager); return false }
         }
         let authorization = authorizationStatus(), cloud = allowCloud
-        let savesCloudDraft = enabled && nativeCloudDraftPending
+        let savesCloudDraft = enabled && (nativeCloudDraftPending || requiresSelectionScan)
         if enabled, authorization != .authorized, authorization != .limited {
             rejectStart("photosPermission", using: manager); return false
         }
@@ -701,13 +800,14 @@ import Photos
         let validateConsent: @MainActor @Sendable () throws -> Void = {
             try Task.checkCancellation()
             guard manager.generation == owner,
-                  (enabled ? manager.backupScope : manager.savedAccountScope) == scope else { throw LibraryWriteError.changedAccount }
+                  manager.savedAccountScope == scope else { throw LibraryWriteError.changedAccount }
             if enabled {
                 guard self.configurationScope == scope, self.authorizationStatus() == authorization else { throw LibraryWriteError.changedAccount }
                 guard self.allowCloud == cloud else { throw PhotoBackupStateError.invalidTransition }
             }
         }
         configuringAutomatic = true
+        defer { configuringAutomatic = false }
         automaticEpoch = UUID(); automaticRequested = false; automaticNetworkRecoveryRequested = false
         automaticTask = nil
         previous?.cancel(); automaticMonitor?.stop(); automaticMonitor = nil
@@ -720,25 +820,21 @@ import Photos
         if !enabled {
             await manual?.value
         }
-        defer { configuringAutomatic = false }
         do {
             try validateConsent()
             let saved = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store] in
                 try validateConsent()
-                var journal = try await store.loadPhotoBackups(scope: scope)
+                let header = try await store.updatePhotoBackupAutomationSettings(scope: scope, nativeForeground: enabled,
+                                                                                 nativeAllowCloud: savesCloudDraft ? cloud : nil,
+                                                                                 prepareNativeLibrary: enabled)
                 try validateConsent()
-                if savesCloudDraft {
-                    try journal.setNativeLibraryCloudAccess(cloud)
-                }
-                try journal.setNativeForegroundBackupEnabled(enabled)
-                try await store.updatePhotoBackupAutomationSettings(scope: scope, nativeForeground: enabled,
-                                                                    nativeAllowCloud: savesCloudDraft ? cloud : nil)
-                try validateConsent()
-                return journal
+                return header
             }
             try validateConsent()
-            apply(saved, scope: scope, restoreConfiguration: false)
-            if savesCloudDraft {
+            // 只更新设置，不为一次开关重新解码/投影数万条已加载任务。
+            nativeForegroundBackupEnabled = saved.nativeForegroundBackupEnabled == true
+            foregroundAutomaticEnabled = false; backgroundAutomaticEnabled = false; foregroundNetworkRecoveryEnabled = false
+            if enabled {
                 nativeCloudDraftPending = false
                 requiresSelectionScan = false
             }
@@ -800,9 +896,9 @@ import Photos
     /// 返回实际运行任务，nil表示门禁拒绝；调用者必须传递取消并等待退役，不伪装前台active。
     @discardableResult
     func runSystemBackground(using manager: LibraryManagementController) -> Task<Void, Never>? {
-        guard !usesNativeLibrarySource, backgroundAutomaticEnabled, backgroundTask == nil, !running, !configuringAutomatic else { return nil }
+        guard hasBackgroundBackupConsent, backgroundTask == nil, !running, !configuringAutomatic else { return nil }
         backgroundLastResult = nil
-        let operation = runSavedQueue(using: manager, mode: .background)
+        let operation = runSavedQueue(using: manager, mode: usesNativeLibrarySource ? .nativeBackground : .background)
         backgroundTask = operation
         return operation
     }
@@ -815,43 +911,39 @@ import Photos
     /// manager是当前认证通道；只冷读日志头并发布当前账号的后台同意，不触碰任务状态或照片权限。
     /// 返回保存的同意；存储/代际错误抛出，调用方不得因此开始扫描或上传。
     func refreshBackgroundConsent(using manager: LibraryManagementController) async throws -> Bool {
-        if usesNativeLibrarySource {
-            backgroundAutomaticEnabled = false; return false
-        }
         guard let scope = manager.backupScope else { throw LibraryWriteError.unavailable }
         let owner = manager.generation
         let enabled = try await store.photoBackupBackgroundEnabled(scope: scope)
+        let settings = try await store.photoBackupTransferSettings(scope: scope)
+        let nativeHeader = usesNativeLibrarySource ? try await store.loadPhotoBackupHeader(scope: scope) : nil
         try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
+        transferSettings = settings
+        if usesNativeLibrarySource {
+            nativeForegroundBackupEnabled = nativeHeader?.nativeForegroundBackupEnabled == true
+            return hasBackgroundBackupConsent
+        }
         backgroundAutomaticEnabled = enabled && !backgroundSuppressedScopes.contains(scope.cacheNamespace)
         return backgroundAutomaticEnabled
     }
 
     /// verification保留现有明确重试语义；unattempted只计划安全尾队列，二者共用同一执行与持久化路径。
     private nonisolated enum ResumeMode: Sendable {
-        case verification(UUID?), unattempted, background, nativeAutomatic
+        case verification(UUID?), unattempted, background, nativeAutomatic, nativeBackground
         /// 只选择新恢复语义；已有全部/单项明确核查路径保持原权限与计划行为。
         var onlyUnattempted: Bool {
             switch self {
-            case .unattempted, .background, .nativeAutomatic: true
+            case .unattempted, .background, .nativeAutomatic, .nativeBackground: true
             case .verification: false
             }
         }
 
         /// 系统授权入口可扫描新源；手动安全尾队列仍不扩大原已排任务。
         var isBackground: Bool {
-            if case .background = self {
-                true
-            } else {
-                false
-            }
+            switch self { case .background, .nativeBackground: true; default: false }
         }
 
         var isNativeAutomatic: Bool {
-            if case .nativeAutomatic = self {
-                true
-            } else {
-                false
-            }
+            switch self { case .nativeAutomatic, .nativeBackground: true; default: false }
         }
     }
 
@@ -873,7 +965,7 @@ import Photos
             guard mode.isBackground || mode.isNativeAutomatic || !unattemptedSummary.eligibleJobIDs.isEmpty else {
                 statusMessage = "没有可直接继续的未尝试项目；失败、未知或取消项需单独检查。"; recordStart("noUnattemptedWork", using: manager, rejected: true); return nil
             }
-            guard !mode.isBackground || (backgroundAutomaticEnabled && !backgroundSuppressedScopes.contains(scope.cacheNamespace)) else { rejectStart("backgroundConsent", using: manager); return nil }
+            guard !mode.isBackground || (hasBackgroundBackupConsent && !backgroundSuppressedScopes.contains(scope.cacheNamespace)) else { rejectStart("backgroundConsent", using: manager); return nil }
             guard authorization == .authorized || authorization == .limited else { rejectStart("photosPermission", using: manager); return nil }
         }
         let owner = manager.generation
@@ -906,7 +998,10 @@ import Photos
                 if shouldPublishChanges {
                     manager.publishChanges(ifGeneration: owner)
                 }
-                if usesNativeLibrarySource, nativeForegroundBackupEnabled, automaticTask == nil, !Task.isCancelled {
+                // 只接续任务期间真正到达的变化；结束本身不是新照片事件，不能再造一次全库扫描。
+                if usesNativeLibrarySource, nativeForegroundBackupEnabled, automaticRequested,
+                   automaticTask == nil, !Task.isCancelled
+                {
                     requestAutomaticWork()
                 }
             }
@@ -914,6 +1009,14 @@ import Photos
                 let result = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store, exporter] in
                     try Self.validate(manager, owner: owner, scope: scope)
                     var journal = try await store.loadPhotoBackups(scope: scope)
+                    let settings = try await store.photoBackupTransferSettings(scope: scope)
+                    try Self.validate(manager, owner: owner, scope: scope)
+                    self.transferSettings = settings
+                    self.waitingForUploadWiFi = settings.wifiOnly == true && !self.uploadWiFiAvailable
+                    try self.requireUploadNetwork()
+                    if mode.isBackground, !self.hasBackgroundBackupConsent {
+                        throw CancellationError()
+                    }
                     try Self.validate(manager, owner: owner, scope: scope)
                     // 前一会话可能已失去发布权而不能暂停；屏障后由当前会话接管恢复，不能跳过遗留in-flight。
                     journal.recoverInterrupted()
@@ -966,8 +1069,13 @@ import Photos
                         }
                         invalidateNativeCheckpoint = true
                         if mode.isNativeAutomatic {
-                            try journal.applyNativeAutomaticLibraryScan(scan, deferredSources: deferred)
+                            self.writeDiagnostics(phase: "planningNativeJournal", force: true)
+                            let scannedJournal = try await Self.prepareNativeAutomaticJournal(journal, scan: scan, deferred: deferred)
+                            try validateNative()
+                            journal = scannedJournal
+                            self.writeDiagnostics(phase: "readingNativeHistory", force: true)
                             if self.usesProductionLibraryScanner, try await store.loadPhotoBackupHistory(scope: scope) == nil {
+                                self.writeDiagnostics(phase: "checkingRecoverableOriginals", force: true)
                                 let confirmed = try await PhotoKitBackupResourceExporter.recoverableOriginalPairs(journal.jobs)
                                 try validateNative()
                                 let currentByID = Dictionary(uniqueKeysWithValues: scan.sources.map { ($0.localID, $0) })
@@ -977,15 +1085,22 @@ import Photos
                                     return current.modifiedAt == source.modifiedAt && !deferredIDs.contains(source.localID)
                                         && (current.kind == .photo || current.kind == .rawJPEG)
                                 }
-                                originalPairVerificationIDs = try journal.recheckUnwrittenOriginalPairs(eligible)
+                                let recoveredPairs = try await Self.recoverUnwrittenOriginalPairs(journal, eligible: eligible)
+                                try validateNative()
+                                journal = recoveredPairs.journal
+                                originalPairVerificationIDs = recoveredPairs.ids
                                 self.originalPairRecoveryCount += originalPairVerificationIDs.count
+                                self.writeDiagnostics(phase: "checkingInterruptedOriginals", force: true)
                                 let interrupted = try await PhotoKitBackupResourceExporter.currentInterruptedSources(journal.jobs)
                                 try validateNative()
                                 let currentInterrupted = interrupted.filter { source in
                                     guard let current = currentByID[source.localID] else { return false }
                                     return current.modifiedAt == source.modifiedAt
                                 }
-                                let resumed = try journal.resumeInterruptedNativeWork(currentInterrupted)
+                                let recoveredInterrupted = try await Self.recoverInterruptedOriginalWork(journal, current: currentInterrupted)
+                                try validateNative()
+                                journal = recoveredInterrupted.journal
+                                let resumed = recoveredInterrupted.ids
                                 originalPairVerificationIDs.formUnion(resumed)
                                 self.nativeInterruptedRecoveryCount += resumed.count
                             }
@@ -1022,15 +1137,21 @@ import Photos
                             } else {
                                 try journal.resumeUnattempted(scan)
                             }
-                        case .nativeAutomatic: throw PhotoBackupStateError.invalidTransition
+                        case .nativeAutomatic, .nativeBackground: throw PhotoBackupStateError.invalidTransition
                         }
                     }
                     // Cursor and scheduling result commit together, before any original or network side effect.
+                    self.writeDiagnostics(phase: "savingNativeQueue", force: true)
                     try await store.savePhotoBackups(journal, scope: scope, nativeCheckpoint: nativeCheckpoint,
                                                      invalidateNativeCheckpoint: invalidateNativeCheckpoint)
                     try Self.validate(manager, owner: owner, scope: scope)
-                    self.queue.restore(journal.jobs, scope: scope)
-                    self.total = journal.jobs.count { $0.stage == .queued }
+                    let restoredQueue = await Self.prepareSavedQueuePresentation(journal.jobs)
+                    try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
+                    if mode.onlyUnattempted || self.usesNativeLibrarySource {
+                        guard self.authorizationStatus() == authorization, !self.requiresSelectionScan else { throw AlbumReadError.permission }
+                    }
+                    self.queue.restore(restoredQueue.queue, scope: scope)
+                    self.total = restoredQueue.queued
                     self.preparingNativeSources = false
                     if mode.isNativeAutomatic, self.total == 0 {
                         self.nativeIdleCycleCount += 1
@@ -1054,14 +1175,23 @@ import Photos
                         return try await PhotoBackupWorker(store: store, exporter: self.retryingExporter(exporter, manager: manager, owner: owner, scope: scope,
                                                                                                          keepWaiting: !mode.isBackground)).run(
                             scope: scope, userID: client.userID, allowCloud: cloud, client: self.retryingUploader(client, manager: manager, owner: owner, scope: scope, keepWaiting: !mode.isBackground),
-                            preflight: plan,
+                            preflight: plan, concurrency: self.transferSettings.concurrentUploads,
+                            transferProgress: { [weak self] id, value in
+                                guard manager.generation == owner, manager.backupScope == scope else { return }
+                                self?.queue.reportTransfer(value, id: id, scope: scope)
+                            },
+                            resourceSize: { [weak self] id, bytes in
+                                guard manager.generation == owner, manager.backupScope == scope else { return }
+                                self?.queue.reportSize(bytes, id: id, scope: scope)
+                            },
                             downloadedMatch: { self.didConfirmDownloadedCopy?($0) },
                             validateContext: {
+                                // 清理门禁仅验证账号；网络变化通过取消与 uploader 限制处理，仍允许保存安全暂停。
                                 try Self.validate(manager, owner: owner, scope: scope)
                                 if mode.onlyUnattempted || self.usesNativeLibrarySource {
                                     guard self.authorizationStatus() == authorization, !self.requiresSelectionScan else { throw AlbumReadError.permission }
                                 }
-                                if mode.isBackground, !self.backgroundAutomaticEnabled {
+                                if mode.isBackground, !self.hasBackgroundBackupConsent {
                                     throw CancellationError()
                                 }
                             },
@@ -1092,6 +1222,10 @@ import Photos
                     backgroundLastResult = false
                 }
                 showFailure(error, manager: manager, owner: owner)
+                if manager.generation == owner, self.transferSettings.wifiOnly == true, !self.uploadWiFiAvailable {
+                    self.waitingForUploadWiFi = true
+                    self.statusMessage = "Waiting for Wi-Fi. Upload tasks and receipts are retained."
+                }
                 if manager.generation == owner, let journal = try? await store.loadPhotoBackups(scope: scope) {
                     if manager.generation == owner {
                         apply(journal, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan))
@@ -1161,9 +1295,57 @@ import Photos
         }
     }
 
+    /// 自动备份恢复与主相簿共用前台；整份任务校验和纯索引准备离开MainActor。
+    /// 这里只计算值；调用方在每次await后重核账号、授权和取消，持久化及上传仍走原协调器。
+    @concurrent private static func prepareNativeAutomaticJournal(_ initial: PhotoBackupJournal, scan: PhotoBackupLibraryScan,
+                                                                  deferred: Set<PhotoBackupSource>) async throws -> PhotoBackupJournal
+    {
+        try Task.checkCancellation()
+        var journal = initial
+        try journal.applyNativeAutomaticLibraryScan(scan, deferredSources: deferred)
+        try Task.checkCancellation()
+        return journal
+    }
+
+    @concurrent private static func recoverUnwrittenOriginalPairs(_ initial: PhotoBackupJournal, eligible: Set<PhotoBackupSource>) async throws
+        -> (journal: PhotoBackupJournal, ids: Set<UUID>)
+    {
+        try Task.checkCancellation()
+        var journal = initial
+        let ids = try journal.recheckUnwrittenOriginalPairs(eligible)
+        try Task.checkCancellation()
+        return (journal, ids)
+    }
+
+    @concurrent private static func recoverInterruptedOriginalWork(_ initial: PhotoBackupJournal, current: Set<PhotoBackupSource>) async throws
+        -> (journal: PhotoBackupJournal, ids: Set<UUID>)
+    {
+        try Task.checkCancellation()
+        var journal = initial
+        let ids = try journal.resumeInterruptedNativeWork(current)
+        try Task.checkCancellation()
+        return (journal, ids)
+    }
+
+    @concurrent private static func prepareSavedQueuePresentation(_ jobs: [PhotoBackupJob]) async
+        -> (queue: PhotoBackupQueuePresentation.Restoration, queued: Int)
+    {
+        let queued = jobs.count { $0.stage == .queued }
+        return await (PhotoBackupQueuePresentation.prepareRestoration(jobs), queued)
+    }
+
     /// journal/scope为刚验证的当前账号快照；restoreConfiguration为false时仅保留同scope未扫描草稿。
     /// 换账号必须恢复新账号自己的选择并清除旧门禁，不能把旧账号排除规则带入新的扫描计划。
-    private func apply(_ journal: PhotoBackupJournal, scope: MediaAccountScope, restoreConfiguration: Bool = true) {
+    @concurrent private static func prepareColdRestoration(_ jobs: [PhotoBackupJob]) async
+        -> (summary: PhotoBackupUnattemptedSummary, queue: PhotoBackupQueuePresentation.Restoration)
+    {
+        let summary = PhotoBackupUnattemptedSummary(jobs: jobs)
+        return await (summary, PhotoBackupQueuePresentation.prepareRestoration(jobs))
+    }
+
+    private func apply(_ journal: PhotoBackupJournal, scope: MediaAccountScope, restoreConfiguration: Bool = true,
+                       preparedSummary: PhotoBackupUnattemptedSummary? = nil, preparedQueue: PhotoBackupQueuePresentation.Restoration? = nil)
+    {
         if restoreConfiguration || configurationScope != scope {
             applyingConfiguration = true
             selected = Set(journal.selectedAlbumIDs)
@@ -1180,8 +1362,12 @@ import Photos
         backgroundAutomaticEnabled = !usesNativeLibrarySource && journal.backgroundAutomaticEnabled == true && !backgroundSuppressedScopes.contains(scope.cacheNamespace)
         configurationScope = scope
         jobs = journal.jobs
-        queue.restore(journal.jobs, scope: scope)
-        unattemptedSummary = .init(jobs: journal.jobs)
+        if let preparedQueue {
+            queue.restore(preparedQueue, scope: scope)
+        } else {
+            queue.restore(journal.jobs, scope: scope)
+        }
+        unattemptedSummary = preparedSummary ?? .init(jobs: journal.jobs)
         total = jobs.count
     }
 
@@ -1271,6 +1457,8 @@ import Photos
                                          "running": running, "phase": phase, "allowCloud": allowCloud,
                                          "nativeForegroundBackupEnabled": nativeForegroundBackupEnabled,
                                          "nativeTotal": scannedNativeCount, "deferredMatched": deferredNativeCount,
+                                         "wifiOnly": transferSettings.wifiOnly == true, "uploadWiFiAvailable": uploadWiFiAvailable,
+                                         "waitingForUploadWiFi": waitingForUploadWiFi,
                                          "total": total, "processed": processed, "completed": completed,
                                          "duplicates": duplicates, "skipped": skipped, "review": review, "failed": failed,
                                          "preflighting": preflighting, "phaseDone": phaseDone, "phaseTotal": phaseTotal]
@@ -1324,9 +1512,10 @@ import Photos
     {
         .init(base: client, retry: .init(keepWaiting: keepWaiting, validate: {
             try Self.validate(manager, owner: owner, scope: scope)
+            try self.requireUploadNetwork()
         }, status: { [weak self] message in self?.continuityMessage = message }, onRetry: { [weak self] error, attempt in
             self?.observeRetry(error, attempt: attempt, phase: "retryingUpload")
-        }))
+        }), wifiOnly: transferSettings.wifiOnly == true)
     }
 
     private func retryingExporter(_ base: any PhotoBackupResourceExporting, manager: LibraryManagementController, owner: UUID,
@@ -1363,7 +1552,9 @@ import Photos
         guard manager.generation == owner else { return }
         if !(error is CancellationError) {
             let value = error as NSError
-            Self.logger.error("Backup failed domain=\(value.domain, privacy: .public) code=\(value.code) phaseDone=\(phaseDone) phaseTotal=\(phaseTotal)")
+            // 日志插值由 OSLog 闭包求值；先固定数值，兼容 Swift 6 的捕获检查及格式化规则。
+            let done = phaseDone, count = phaseTotal
+            Self.logger.error("Backup failed domain=\(value.domain, privacy: .public) code=\(value.code) phaseDone=\(done) phaseTotal=\(count)")
             if let write = error as? LibraryWriteError, case let .http(code) = write {
                 Self.logger.error("Backup failed HTTP status=\(code)")
             }
@@ -1408,6 +1599,9 @@ extension PhotoBackupController {
             automaticWaitingForNetwork = false
             lastValidatedNetworkRecoveryEvent = nil
             backgroundAutomaticEnabled = false
+            transferSettings = .init()
+            waitingForUploadWiFi = false
+            networkResumeTask?.cancel(); networkResumeTask = nil
             backgroundLastResult = nil
         }
         automaticNetworkRecoveryRequested = retainedNetworkEvent
@@ -1421,6 +1615,14 @@ extension PhotoBackupController {
     @discardableResult
     func automaticLibraryChanged() -> Task<Void, Never>? {
         requestAutomaticWork()
+    }
+
+    /// 管理操作只可能改变云端内容；原生目录由 Photos 观察器驱动，不能把自身上传刷新当成本机新增。
+    /// 旧相簿备份仍保留原来的管理刷新行为；返回真正启动或正在合并的旧模式自动任务。
+    @discardableResult
+    func automaticManagementChanged() -> Task<Void, Never>? {
+        guard !usesNativeLibrarySource else { return nil }
+        return requestAutomaticWork()
     }
 
     /// eventID来自原NWPathMonitor变化后真实验证的当前路由；不创建网络观察器，也不把同endpoint保留误作无恢复。
@@ -1631,6 +1833,19 @@ extension PhotoBackupController {
         return launchAutomaticWork(after: nil, manual: nil)
     }
 
+    /// 在当前已同意的原生前台账号上安装 Photos 观察器；不扫描或上传，已有观察器时保持原实例。
+    /// consent 与生命周期必须同时有效，换号、退后台或授权不足时不新增系统观察。
+    private func installNativePhotoMonitor() {
+        guard usesNativeLibrarySource, observeAutomaticPhotos, automaticMonitor == nil,
+              nativeForegroundBackupEnabled, automaticActive, let scope = automaticScope,
+              configurationScope == scope, let manager = automaticManager,
+              automaticManagerGeneration == manager.generation, manager.backupScope == scope,
+              !automaticSuppressedScopes.contains(scope.cacheNamespace) else { return }
+        let authorization = authorizationStatus()
+        guard authorization == .authorized || authorization == .limited else { return }
+        automaticMonitor = LocalPhotoChangeMonitor { [weak self] in self?.automaticLibraryChanged() }
+    }
+
     /// Native foreground scheduling uses the same persistent queue, Coordinator, preflight and
     /// Worker as manual backup. Photos/route events only request a scan; they never grant consent.
     private func launchNativeAutomaticWork(after previous: Task<Void, Never>?, manual: Task<Void, Never>?) -> Task<Void, Never> {
@@ -1682,9 +1897,7 @@ extension PhotoBackupController {
                         return
                     }
                     apply(saved, scope: scope, restoreConfiguration: false)
-                    if observeAutomaticPhotos, automaticMonitor == nil {
-                        automaticMonitor = LocalPhotoChangeMonitor { [weak self] in self?.automaticLibraryChanged() }
-                    }
+                    installNativePhotoMonitor()
                     // Keep one pending event while another management operation owns the write lane.
                     // This wait is cancellable and never exports or uploads anything by itself.
                     while manager.busy {

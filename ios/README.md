@@ -4,7 +4,7 @@
 
  Unimich client for iPhone and iPad: browsing, backup, editing and management.
 
-This client is maintained in [mental1104/immix](https://github.com/mental1104/immix/tree/dev/ios) under `ios/` on `dev`, with history imported from [mental1104/Remmich](https://github.com/mental1104/Remmich) and [Ender-Wang/Remmich](https://github.com/Ender-Wang/Remmich). Backend `main` remains the Immich stable baseline. Run client commands from `ios/`. See [client/server contracts and current limitations](docs/fork-compatibility.md).
+This client is maintained in [mental1104/unimich](https://github.com/mental1104/unimich/tree/dev/ios) under `ios/` on `dev`, with history imported from [mental1104/Remmich](https://github.com/mental1104/Remmich) and [Ender-Wang/Remmich](https://github.com/Ender-Wang/Remmich). Product `main` and integration `dev` contain the Go API, Web and this native iOS client. Flutter and Android are not maintained in this product checkout. Run client commands from `ios/`. See [client/server contracts and current limitations](docs/fork-compatibility.md).
 
 <br clear="all" />
 
@@ -12,8 +12,8 @@ This client is maintained in [mental1104/immix](https://github.com/mental1104/im
   <a href="https://github.com/Ender-Wang/Remmich/releases/latest"><img src="https://img.shields.io/github/v/release/Ender-Wang/Remmich?label=version&amp;color=blue" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Swift-6-orange?logo=swift" alt="Swift 6" />
   <img src="https://img.shields.io/badge/iOS-26.6%2B-black?logo=apple" alt="iOS 26.6+" />
-  <a href="https://github.com/mental1104/immix/actions/workflows/ios-build.yml"><img src="https://github.com/mental1104/immix/actions/workflows/ios-build.yml/badge.svg" alt="Build" /></a>
-  <a href="https://github.com/mental1104/immix/actions/workflows/ios-test.yml"><img src="https://github.com/mental1104/immix/actions/workflows/ios-test.yml/badge.svg" alt="Tests" /></a>
+  <a href="https://github.com/mental1104/unimich/actions/workflows/ios-build.yml"><img src="https://github.com/mental1104/unimich/actions/workflows/ios-build.yml/badge.svg" alt="Build" /></a>
+  <a href="https://github.com/mental1104/unimich/actions/workflows/ios-test.yml"><img src="https://github.com/mental1104/unimich/actions/workflows/ios-test.yml/badge.svg" alt="Tests" /></a>
 </p>
 
 Unimich is a SwiftUI, UIKit, and AVKit client for your self-hosted Immich library. Browse photos, watch videos, revisit memories, and keep thumbnails and asset information available offline with explicit backup, non-destructive editing and management actions.

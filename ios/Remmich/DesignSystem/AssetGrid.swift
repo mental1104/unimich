@@ -605,6 +605,8 @@ struct TimelineAssetThumbnail: View {
     var imageLoaded: (UIImage) -> Void = { _ in }
     var hiddenLivePhotoBadgeAssetID: String?
     var hiddenReturningThumbnailAssetID: String?
+    /// The native collection already publishes viewport membership in bounded batches.
+    var tracksScrollVisibility = true
 
     private var resolvedNaturalAspectProgress: CGFloat {
         naturalAspectProgress
@@ -653,7 +655,7 @@ struct TimelineAssetThumbnail: View {
             )
             .frame(width: proxy.size.width, height: proxy.size.height)
             .overlay {
-                if TimelineAssetOverlay.isVisible(for: asset, savedToPhotos: media.exports.saved(asset), isDownloading: media.exports.isDownloading(asset)) {
+                if TimelineAssetOverlay.isVisible(for: asset, savedToPhotos: media.exports.saved(asset), isDownloading: media.exports.isDownloading(asset), syncState: media.gallerySyncState(for: asset)) {
                     GeometryReader { overlayGeometry in
                         let thumbnailRect = TimelineThumbnailGeometry.renderedImageRect(
                             in: overlayGeometry.size,
@@ -664,7 +666,8 @@ struct TimelineAssetThumbnail: View {
                             asset: asset,
                             isHidden: hiddenLivePhotoBadgeAssetID == asset.id || hiddenBadgeAssetIDs.contains(asset.id),
                             savedToPhotos: media.exports.saved(asset),
-                            isDownloading: media.exports.isDownloading(asset)
+                            isDownloading: media.exports.isDownloading(asset),
+                            syncState: media.gallerySyncState(for: asset)
                         )
                         .frame(
                             width: thumbnailRect.width,
@@ -684,9 +687,9 @@ struct TimelineAssetThumbnail: View {
                 #endif
             }
             .onDisappear { visibilityChanged(asset.id, nil) }
-            .onScrollVisibilityChange(threshold: 0.5) { visible in
+            .modifier(TimelineThumbnailScrollVisibility(enabled: tracksScrollVisibility) { visible in
                 viewportChanged(asset, visible)
-            }
+            })
             // Hide only the image. The source remains a hit target while an
             // older viewer is returning, including when reopening this asset.
             .opacity(hiddenReturningThumbnailAssetID == asset.id || hiddenSourceAssetID == asset.id
@@ -727,7 +730,7 @@ struct TimelineAssetThumbnail: View {
             }
         }
         .accessibilityIdentifier("asset-\(asset.id)")
-        .id(asset.id)
+        .id(tracksScrollVisibility ? asset.id : "native-reusable-photo")
     }
 
     private var accessibilityLabel: String {
@@ -753,6 +756,19 @@ struct TimelineAssetThumbnail: View {
         let pixels = min(2048, max(1, Int((points * scale).rounded(.up))))
         return .init(assetID: asset.id, updatedAt: asset.thumbnailRevision, derivative: .thumbnail,
                      targetPixels: .init(width: pixels, height: pixels))
+    }
+}
+
+private struct TimelineThumbnailScrollVisibility: ViewModifier {
+    let enabled: Bool
+    let changed: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.onScrollVisibilityChange(threshold: 0.5, changed)
+        } else {
+            content
+        }
     }
 }
 

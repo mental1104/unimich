@@ -280,19 +280,27 @@ nonisolated struct PhotoBackupUnattemptedSummary: Sendable {
 
     /// jobs来自当前账号完整冷快照；取消/失败和任何未完成尝试/回执都阻断同localID的新任务自动或批量重放。
     init(jobs: [PhotoBackupJob]) {
-        let blocked = Set(jobs.filter {
-            $0.stage == .cancelled || $0.stage == .failed || (![.completed, .existing].contains($0.stage)
-                && ($0.attempts > 0 || $0.failure != nil || $0.motionAssetID != nil || $0.primaryAssetID != nil || $0.rawReceipt != nil || $0.jpegReceipt != nil))
-        }.map(\.source.localID))
+        var blocked = Set<String>()
+        var failed = 0, cancelled = 0, completed = 0, matched = 0
+        // 已完成/失败/取消的分类在同一遍完成；不能为每次UI状态刷新反复复制遍历整份日志。
+        for job in jobs {
+            switch job.stage {
+            case .completed: completed += 1
+            case .existing: completed += 1; matched += 1
+            case .failed: failed += 1; blocked.insert(job.source.localID)
+            case .cancelled: cancelled += 1; blocked.insert(job.source.localID)
+            default:
+                if job.attempts > 0 || job.failure != nil || job.motionAssetID != nil || job.primaryAssetID != nil || job.rawReceipt != nil || job.jpegReceipt != nil {
+                    blocked.insert(job.source.localID)
+                }
+            }
+        }
         blockedLocalIDs = blocked
         eligibleJobIDs = Set(jobs.filter {
             [.queued, .paused].contains($0.stage) && !blocked.contains($0.source.localID)
                 && $0.attempts == 0 && $0.failure == nil && $0.motionAssetID == nil && $0.primaryAssetID == nil && $0.rawReceipt == nil && $0.jpegReceipt == nil
         }.map(\.id))
-        failed = jobs.count { $0.stage == .failed }
-        cancelled = jobs.count { $0.stage == .cancelled }
-        completed = jobs.count { $0.stage == .completed || $0.stage == .existing }
-        matched = jobs.count { $0.stage == .existing }
+        self.failed = failed; self.cancelled = cancelled; self.completed = completed; self.matched = matched
         attemptedOrUnconfirmed = jobs.count - eligibleJobIDs.count - failed - cancelled - completed
     }
 }
@@ -763,5 +771,16 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
         for index in jobs.indices {
             jobs[index].recoverInterrupted()
         }
+    }
+}
+
+/// 队列调度选项单独保存，旧版本读取原日志时不扩大上传范围或后台权限。
+nonisolated struct PhotoBackupTransferSettings: Codable, Equatable, Sendable {
+    var concurrentUploads = 1
+    var nativeBackgroundEnabled = false
+    /// nil 兼容已交付的设置，不用属性默认值覆盖旧 JSON 的缺字段语义。
+    var wifiOnly: Bool? = nil
+    func validate() throws {
+        guard (1 ... 4).contains(concurrentUploads) else { throw PhotoBackupStateError.invalidJournal }
     }
 }

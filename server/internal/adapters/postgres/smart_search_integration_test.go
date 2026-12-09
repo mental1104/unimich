@@ -109,7 +109,11 @@ func TestSmartSearchVectorDatabase(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	store := NewMediaStore(pool, config.IphoneBackup{})
+	store, storeErr := NewMediaStore(ctx, pool, config.IphoneBackup{})
+	if storeErr != nil {
+		t.Fatal(storeErr)
+	}
+	defer store.Close()
 	query := domain.MetadataSearch{Size: 2, Page: 1}
 	page, e := store.SmartSearchLegacy(ctx, users[0], false, query, vector(1, 0))
 	want := append([]string{}, ids[:2]...)

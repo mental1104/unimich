@@ -17,9 +17,16 @@ import (
 
 // MediaFiles 的写入和普通读取使用 os.Root；外部读取另校验数据库精确登记路径，资源权限由应用先检查。
 type MediaFiles struct {
+	content  ports.ContentPathStore
+	objects  *ContentFiles
 	external ports.ExternalMediaAccess
 	root     *os.Root
 	location string
+}
+
+// UseContentReader 为所有已鉴权原片消费者接入版本读取；禁用新写入后仍保留该读取能力。
+func (s *MediaFiles) UseContentReader(store ports.ContentPathStore, objects *ContentFiles) {
+	s.content, s.objects = store, objects
 }
 
 // NewMediaFiles 打开已存在的 location 根目录并绑定 external 登记检查；错误时不创建或替换挂载点。
@@ -129,6 +136,16 @@ var _ ports.MediaFiles = (*MediaFiles)(nil)
 func (s *MediaFiles) OpenMedia(ctx context.Context, path string) (io.ReadSeekCloser, domain.MediaFileStat, error) {
 	if e := ctx.Err(); e != nil {
 		return nil, domain.MediaFileStat{}, e
+	}
+	if s.content != nil {
+		version, err := s.content.ContentForPath(ctx, path)
+		if err != nil {
+			return nil, domain.MediaFileStat{}, err
+		}
+		if version != nil {
+			stream, err := s.objects.OpenVersion(ctx, version.Binding.Object, version.Binding.Evidence)
+			return stream, domain.MediaFileStat{Size: version.Binding.Evidence.Size, ModifiedAt: version.ModifiedAt}, err
+		}
 	}
 	relative, e := filepath.Rel(s.location, path)
 	var file *os.File

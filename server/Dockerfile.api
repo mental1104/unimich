@@ -12,6 +12,8 @@ COPY photo-edit-metadata-runtime/ /
 COPY photo-edit-image-runtime/ /
 COPY restic-runtime/ /
 COPY restic-proxy-runtime/ /
+# 保留当前生产镜像已有的内容索引维护工具；它不随API进程自动执行。
+COPY content-inventory /content-inventory
 # 保留安装身份、GeoNames、CA、版权与真实工具版本；放在大工具层之后避免证书/通知更新使其失效。
 COPY geodata/ /build/geodata/
 COPY identity/ /
@@ -26,4 +28,7 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
 # 经常变化的静态页面和 API 二进制独立放在最后；不使用 COPY . . 引入无关源码或状态。
 COPY web-runtime/ /build/www/
 COPY binary /immich-api
+# 来源提交放在业务层之后，不因版本标记变化使稳定工具层失效。
+ARG UNIMICH_SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.revision="${UNIMICH_SOURCE_REVISION}"
 ENTRYPOINT ["/immich-api"]

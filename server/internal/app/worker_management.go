@@ -54,7 +54,7 @@ func newManagementWorker(ctx context.Context, cfg config.Config, pool *pgxpool.P
 		}
 	}()
 	store := postgres.NewIdentityStore(pool)
-	media := postgres.NewMediaStore(pool, cfg.IphoneBackup)
+	media := postgres.NewWorkerMediaStore(pool, cfg.IphoneBackup)
 	files, err := storage.NewMediaFiles(cfg.MediaLocation, media)
 	if err != nil {
 		return nil, err

@@ -4,6 +4,14 @@ import OSLog
 
 /// 账户内已验证展示缩略图的持久缓存；edited-v1文件与旧未编辑缓存分离，源revision仍由服务器负责。
 actor LibraryThumbnailCache {
+    /// 新上传的旧照片也先准备；排序与文件/解码工作留在工作执行器，不阻塞首屏。
+    nonisolated static func newestFirstForWarming(_ assets: [LibraryIndexAssetRecord]) -> [LibraryIndexAssetRecord] {
+        assets.sorted {
+            let left = max($0.capturedAt, $0.uploadedAt), right = max($1.capturedAt, $1.uploadedAt)
+            return left == right ? $0.id < $1.id : left > right
+        }
+    }
+
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "Remmich",
         category: "LibraryThumbnailCache"
@@ -90,11 +98,26 @@ actor LibraryThumbnailCache {
     }
 
     private let rootURL: URL
-    private nonisolated static var defaultRootURL: URL {
+    private nonisolated static let defaultRootURL: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return caches.appending(path: "RemmichDerivatives", directoryHint: .isDirectory)
-    }
+        let legacy = caches.appending(path: "RemmichDerivatives", directoryHint: .isDirectory)
+        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return legacy }
+        var directory = support.appending(path: "RemmichDerivatives", directoryHint: .isDirectory)
+        do {
+            // 同容器目录改名，不扫描/复制整库；失败时继续读取旧资料，绝不清空索引。
+            if !FileManager.default.fileExists(atPath: directory.path), FileManager.default.fileExists(atPath: legacy.path) {
+                try FileManager.default.moveItem(at: legacy, to: directory)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try directory.setResourceValues(values)
+            return directory
+        } catch {
+            return legacy
+        }
+    }()
 
     private let store: any LibraryIndexStoring
     private let assetDetails: (any AssetDetailReading)?
@@ -129,6 +152,7 @@ actor LibraryThumbnailCache {
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
         try Task.checkCancellation()
+        let assets = Self.newestFirstForWarming(assets)
         let directory = rootURL
             .appending(path: scope.cacheNamespace, directoryHint: .isDirectory)
             .appending(path: MediaDerivative.thumbnail.rawValue, directoryHint: .isDirectory)
@@ -204,7 +228,7 @@ actor LibraryThumbnailCache {
                     let asset = remaining.remove(at: index)
                     let needsThumbnail = !thumbnailIDs.contains(asset.id)
                     let needsMetadata = !metadataIDs.contains(asset.id)
-                    group.addTask {
+                    group.addTask(priority: .utility) {
                         try await Self.cache(asset, needsThumbnail: needsThumbnail, needsMetadata: needsMetadata,
                                              endpoint: endpoint, accessToken: accessToken, directory: directory,
                                              assetDetails: detailSource, transfer: transfer)
@@ -308,6 +332,8 @@ actor LibraryThumbnailCache {
         accessToken: String,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
+        try Task.checkCancellation()
+        let assets = Self.newestFirstForWarming(assets)
         let scopeDirectory = rootURL
             .appending(path: scope.cacheNamespace, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: scopeDirectory, withIntermediateDirectories: true)
@@ -351,7 +377,7 @@ actor LibraryThumbnailCache {
             var iterator = assets.makeIterator()
             for _ in 0 ..< 2 {
                 if let asset = iterator.next() {
-                    group.addTask {
+                    group.addTask(priority: .utility) {
                         try await Self.cache(
                             asset,
                             needsThumbnail: true,
@@ -402,7 +428,7 @@ actor LibraryThumbnailCache {
                     lastProgressAt = now
                 }
                 if let asset = iterator.next() {
-                    group.addTask {
+                    group.addTask(priority: .utility) {
                         try await Self.cache(
                             asset,
                             needsThumbnail: true,

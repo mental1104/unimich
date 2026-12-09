@@ -1,0 +1,229 @@
+package application
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"io"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
+)
+
+// ContentProofMaxBytes 限制可选免传验证的单次读取；更大文件继续使用兼容的原上传 API。
+const ContentProofMaxBytes int64 = 64 * 1024 * 1024
+
+// contentProofWindow 让未命中、错误证明、过期和繁忙采用相同等待窗口；超时退回普通上传。
+const contentProofWindow = 250 * time.Millisecond
+
+// ContentChallenge 是与来源无关的新鲜随机挑战；签发阶段绝不读取内容目录。
+type ContentChallenge struct {
+	ID        string `json:"id"`
+	Nonce     string `json:"nonce"`
+	ExpiresIn int    `json:"expiresIn"`
+	Algorithm string `json:"algorithm"`
+}
+
+// contentChallengeState 只保存在当前进程内，绑定登录账号、完整摘要、大小及上传文件名。
+type contentChallengeState struct {
+	actor, filename string
+	digest          []byte
+	size            int64
+	nonce           []byte
+	expires         time.Time
+}
+
+// ContentProofs 以新鲜 nonce 为 HMAC 密钥、完整文件字节为消息验证持有，不能用已知 SHA-256 代替文件。
+// 采用单次、限时挑战和全局/账号容量限制；重启失去挑战时客户端退回普通上传，不丢失资产。
+type ContentProofs struct {
+	media      *Media
+	sources    ports.ContentPossessionSources
+	ctx        context.Context
+	cancel     context.CancelFunc
+	mu         sync.Mutex
+	challenges map[string]contentChallengeState
+	active     map[string]bool
+	closing    bool
+	wg         sync.WaitGroup
+}
+
+// NewContentProofs 借用 media/sources；parent 控制关闭，调用方必须在依赖关闭前调用 Close。
+func NewContentProofs(parent context.Context, media *Media, sources ports.ContentPossessionSources) *ContentProofs {
+	ctx, cancel := context.WithCancel(parent)
+	return &ContentProofs{media: media, sources: sources, ctx: ctx, cancel: cancel, challenges: make(map[string]contentChallengeState), active: make(map[string]bool)}
+}
+
+// Close 停止接收验证并等待当前最多两个只读验证任务结束，不创建或删除其他用户资产。
+func (s *ContentProofs) Close() {
+	s.mu.Lock()
+	s.closing = true
+	s.cancel()
+	s.mu.Unlock()
+	s.wg.Wait()
+}
+
+// Issue 仅校验 actor、完整摘要 digest、size 和 filename 后签发随机挑战；命中与未命中响应完全相同。
+// filename 是本次客户端显示名；输入校验或容量不足按新协议返回错误，不查询服务器是否有文件。
+func (s *ContentProofs) Issue(ctx context.Context, actor domain.Actor, digest string, size int64, filename string) (ContentChallenge, error) {
+	if actor.SharedLink != nil {
+		return ContentChallenge{}, fault(domain.Unauthenticated, "Login required")
+	}
+	if err := s.media.CheckUploadAccess(ctx, actor, filename); err != nil {
+		return ContentChallenge{}, err
+	}
+	raw, err := hex.DecodeString(digest)
+	if err != nil || len(raw) != 32 || size <= 0 || size > ContentProofMaxBytes || len(filename) == 0 || len(filename) > 1024 || domain.MediaType(filepath.Ext(filename)) == "" {
+		return ContentChallenge{}, fault(domain.Invalid, "Invalid content challenge")
+	}
+	nonce := make([]byte, 32)
+	if _, err = rand.Read(nonce); err != nil {
+		return ContentChallenge{}, err
+	}
+	now := time.Now()
+	id := domain.NewFutoUUID()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := 0
+	for key, value := range s.challenges {
+		if !value.expires.After(now) {
+			delete(s.challenges, key)
+		} else if value.actor == actor.User.ID {
+			count++
+		}
+	}
+	if s.closing || len(s.challenges) >= 1024 || count >= 8 {
+		return ContentChallenge{}, fault(domain.Unavailable, "Content verification unavailable")
+	}
+	s.challenges[id] = contentChallengeState{actor: actor.User.ID, filename: filename, digest: raw, size: size, nonce: nonce, expires: now.Add(30 * time.Second)}
+	return ContentChallenge{ID: id, Nonce: base64.StdEncoding.EncodeToString(nonce), ExpiresIn: 30, Algorithm: "hmac-sha256-file-v1"}, nil
+}
+
+// Complete 消耗 actor 的 id 挑战，proof 是 HMAC-SHA256(nonce,完整文件) 的十六进制结果。
+// 不成立或无法及时验证均返回 nil（普通上传），只在真实持有文件且同步资产事务完成后返回本人的资产结果。
+func (s *ContentProofs) Complete(ctx context.Context, actor domain.Actor, id, proof string, created, modified time.Time, favorite, hidden bool, motionID *string) (*domain.MediaResult, error) {
+	deadline := time.Now().Add(contentProofWindow)
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	s.mu.Lock()
+	state, valid := s.challenges[id]
+	valid = valid && state.actor == actor.User.ID && state.expires.After(time.Now()) && actor.SharedLink == nil && !s.closing
+	if valid {
+		delete(s.challenges, id)
+	}
+	claimed, decodeErr := hex.DecodeString(proof)
+	valid = valid && decodeErr == nil && len(claimed) == 32 && !s.active[actor.User.ID] && len(s.active) < 2
+	if valid {
+		s.active[actor.User.ID] = true
+		s.wg.Add(1)
+	}
+	s.mu.Unlock()
+	phase, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
+	stop := context.AfterFunc(s.ctx, cancel)
+	defer stop()
+	result := make(chan *domain.StagedMedia)
+	if valid {
+		go func() {
+			defer func() {
+				// 未命中也占满同一窗口，不能靠并发配额释放速度探测候选是否存在。
+				wait := time.NewTimer(time.Until(deadline))
+				defer wait.Stop()
+				select {
+				case <-wait.C:
+				case <-s.ctx.Done():
+				}
+				s.mu.Lock()
+				delete(s.active, actor.User.ID)
+				s.mu.Unlock()
+				s.wg.Done()
+			}()
+			file := s.verify(phase, actor, state, claimed)
+			select {
+			case result <- file:
+			case <-phase.Done():
+				if file != nil {
+					_ = s.media.Discard(*file)
+				}
+			}
+		}()
+	}
+	var staged *domain.StagedMedia
+	select {
+	case staged = <-result:
+		// 结果即使提前完成也等到相同窗口，错误证明不能通过目录命中耗时探测存在性。
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			if staged != nil {
+				_ = s.media.Discard(*staged)
+			}
+			return nil, ctx.Err()
+		}
+	case <-timer.C:
+		cancel()
+		return nil, nil
+	case <-ctx.Done():
+		cancel()
+		return nil, ctx.Err()
+	}
+	if staged == nil {
+		return nil, nil
+	}
+	retained := false
+	defer func() {
+		if !retained {
+			_ = s.media.Discard(*staged)
+		}
+	}()
+	visibility := "timeline"
+	if hidden {
+		visibility = "hidden"
+	}
+	response, keep, err := s.media.Upload(ctx, actor, domain.MediaCreate{File: *staged, CreatedAt: created, ModifiedAt: modified, Favorite: favorite, Visibility: visibility, MotionID: motionID})
+	retained = keep
+	if err != nil {
+		return nil, err
+	}
+	return &response, nil
+}
+
+// verify 在 ctx 截止前将候选完整字节固定到本请求暂存文件；错误、未命中和证明不符不留下文件。
+// state 的 nonce 只能用作 HMAC 密钥，消息必须是文件本身；公开整文件摘要不能构成持有证明。
+func (s *ContentProofs) verify(ctx context.Context, actor domain.Actor, state contentChallengeState, claimed []byte) *domain.StagedMedia {
+	source, err := s.sources.PossessionSource(ctx, state.digest, state.size)
+	if err != nil || source == nil {
+		return nil
+	}
+	defer source.Close()
+	mac, hash := hmac.New(sha256.New, state.nonce), sha256.New()
+	reader := io.TeeReader(&contentProofReader{ctx: ctx, reader: io.LimitReader(source, state.size+1)}, io.MultiWriter(mac, hash))
+	file, err := s.media.Stage(ctx, actor, state.filename, false, reader)
+	if err != nil {
+		return nil
+	}
+	if file.Size != state.size || !hmac.Equal(hash.Sum(nil), state.digest) || !hmac.Equal(mac.Sum(nil), claimed) || ctx.Err() != nil {
+		_ = s.media.Discard(file)
+		return nil
+	}
+	return &file
+}
+
+// contentProofReader 在每次读取前响应取消，底层 source 的关闭由验证任务负责。
+type contentProofReader struct {
+	ctx    context.Context
+	reader io.Reader
+}
+
+// Read 向 buffer 填充候选字节，超时不能继续生成成功证明。
+func (r *contentProofReader) Read(buffer []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.reader.Read(buffer)
+}

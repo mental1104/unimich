@@ -42,6 +42,14 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     @ObservationIgnored private var completedRecoveryGeneration: UUID?
     @ObservationIgnored private var completedRecoveryActive = true
     @ObservationIgnored private(set) var displayLookupDiagnostics: [String: Int] = [:]
+    private func traceSourceStage(_ stage: String, ids: [UUID]) {
+        #if DEBUG
+            for id in ids {
+                ThumbnailStageDiagnostics.shared?.record(assetID: id.uuidString.lowercased(), stage: stage)
+            }
+        #endif
+    }
+
     private func traceDisplayLookup(_ reason: String) {
         #if DEBUG
             displayLookupDiagnostics[reason, default: 0] += 1
@@ -51,7 +59,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     @ObservationIgnored private var checksumAssociationIDs: [String: Set<UUID>] = [:]
     @ObservationIgnored private var activeDisplayLookups = 0
     @ObservationIgnored private var pendingDisplayLookups = Set<String>()
-    @ObservationIgnored private var sharedDisplayLookups: [String: Task<LocalMediaAssociation?, Error>] = [:]
+    @ObservationIgnored private var sharedDisplayLookups: [String: LocalPhotoDisplayLookupTask] = [:]
     @ObservationIgnored private var missedDisplayLookups: [String: ContinuousClock.Instant] = [:]
     private(set) var running = false
     private(set) var total = 0
@@ -103,7 +111,16 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         strictPhotoSourcePolicy && (fullLibraryReconciler != nil || enabled)
     }
 
-    private(set) var sourcePolicyReady = true
+    private(set) var sourcePolicyReady = true {
+        didSet {
+            #if DEBUG
+                if sourcePolicyReady != oldValue {
+                    ThumbnailStageDiagnostics.context(sourcePolicyReady ? "policy.ready" : "policy.pending")
+                }
+            #endif
+        }
+    }
+
     private(set) var fullLibraryReconciler: LocalPhotoDisplayReconciler?
     @ObservationIgnored private let reconciliationStore: (any LocalPhotoDisplayReconciliationStoring)?
     @ObservationIgnored private var knownDisplayRemoteIDs = Set<UUID>()
@@ -116,6 +133,16 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     @ObservationIgnored private var fullLibraryFlowOwner: UUID?
     @ObservationIgnored private var fullLibraryEvidenceRefreshRequested = false
     @ObservationIgnored private var displayIndexEpoch = UUID()
+    /// 图库整份关联目录独立于 512 项缩略图热缓存；只由图库宿主串行读取，未完成页不能发布。
+    private struct GalleryAssociationCache {
+        let scope: MediaAccountScope
+        let access: LocalPhotoLibraryAccess
+        let epoch: UUID
+        var links: [UUID: LocalMediaAssociation]
+        var complete: Bool
+    }
+
+    @ObservationIgnored private var galleryAssociationCache: GalleryAssociationCache?
     @ObservationIgnored private var fallbackDecisionEpoch = UUID()
     @ObservationIgnored private var fallbackWritePermit = LocalMediaSavePermit()
     @ObservationIgnored private var immichUnlinkedFacts: [UUID: LocalPhotoDisplaySourceFact] = [:]
@@ -221,13 +248,22 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         guard self.manager !== manager || managerGeneration != manager.generation || scope != nextScope else {
             permission = inventory.authorization; return
         }
+        #if DEBUG
+            ThumbnailStageDiagnostics.context(scope == nextScope ? "context.sameScopeChanged" : "context.scopeChanged")
+        #endif
+        // Transport retirement must fence old work without withdrawing the
+        // already accepted local index for this same account and Photos access.
+        let retainsDisplayIndex = self.manager === manager && nextScope != nil && scope == nextScope
+            && enabled && sourcePolicyReady && displayAssociationsAccess == inventory.authorization
+            && (inventory.authorization == .full || inventory.authorization == .limited)
         invalidateRun()
-        if fullLibraryReconciler != nil {
+        if fullLibraryReconciler != nil, !retainsDisplayIndex {
             sourcePolicyReady = false
         }
         let changedScope = scope != nextScope
         self.manager = manager; managerGeneration = manager.generation; scope = nextScope
         if changedScope {
+            galleryAssociationCache = nil
             fullLibraryEvidenceRefreshRequested = false
             followsBackup = false
             knownDisplayRemoteIDs = []; displayHotOrder = []; declaredPhotoIdentityIDs = []
@@ -266,6 +302,54 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         }
         guard let displayAssociationsAccess, inventory.authorization == displayAssociationsAccess, !rejectedDisplayAssociationIDs.contains(id) else { return nil }
         return displayAssociations[id]
+    }
+
+    /// 图库宿主串行调用；按 64 项分页恢复完整持久关联，之后复用当前代际目录，不能只导出 512 项热缓存。
+    /// 只接受当前账号/Photos 授权，取消或代际变化抛错；展示关联不是完整备份回执。
+    func galleryAssociations() async throws -> [LocalMediaAssociation] {
+        guard enabled, let scope, let manager, managerGeneration == manager.generation else { return [] }
+        let expectedAccess = inventory.authorization, owner = manager.generation, run = generation, epoch = displayIndexEpoch
+        guard expectedAccess == .full || expectedAccess == .limited else { return [] }
+        guard sourcePolicyReady else { throw LocalPhotoDisplayEvidencePending.photoSourceNotConfirmed }
+        var result: [UUID: LocalMediaAssociation] = [:]
+        if displayAssociationsAccess == expectedAccess {
+            if galleryAssociationCache?.scope != scope || galleryAssociationCache?.access != expectedAccess
+                || galleryAssociationCache?.epoch != epoch || galleryAssociationCache?.complete != true
+            {
+                galleryAssociationCache = .init(scope: scope, access: expectedAccess, epoch: epoch,
+                                                links: displayAssociations, complete: false)
+                defer {
+                    if galleryAssociationCache?.epoch == epoch, galleryAssociationCache?.complete == false {
+                        galleryAssociationCache = nil
+                    }
+                }
+                var cursor: UUID?
+                while true {
+                    try Task.checkCancellation()
+                    let page = try await displayPersistence.loadPage(after: cursor, limit: 64, scope: scope, access: expectedAccess)
+                    try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: expectedAccess, requireOnline: false)
+                    guard sourcePolicyReady, displayIndexEpoch == epoch else { throw CancellationError() }
+                    for value in page where !rejectedDisplayAssociationIDs.contains(value.remoteID) {
+                        // 扫描期间新提交的关联会直接更新此目录，不能被较早读回的分页覆盖。
+                        if galleryAssociationCache?.links[value.remoteID] == nil {
+                            galleryAssociationCache?.links[value.remoteID] = value
+                        }
+                    }
+                    guard let last = page.last, page.count == 64 else { break }
+                    guard last.remoteID != cursor else { throw LocalMediaMetadataError.invalidBatch }
+                    cursor = last.remoteID
+                }
+                galleryAssociationCache?.complete = true
+            }
+            result = galleryAssociationCache?.links ?? [:]
+        }
+        if access == expectedAccess {
+            result.merge(associations, uniquingKeysWith: { _, strong in strong })
+        }
+        for id in rejectedDisplayAssociationIDs {
+            result[id] = nil
+        }
+        return Array(result.values)
     }
 
     /// Captures authority separately from the bounded hot cache; eviction cannot revoke an in-flight image.
@@ -312,6 +396,11 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     /// 只暴露不透明证明epoch；新扫描/关闭/权限或账号退役都撤销尚未完成的明确组织操作。
     var albumOrganizationGeneration: UUID {
         generation
+    }
+
+    /// 隔离来源索引恢复前后的图片请求，不替代实际行和授权核验。
+    var displayReadGeneration: UUID {
+        displayIndexEpoch
     }
 
     /// localIDs只来自已保存包含减排除后的当前相簿源；只重核已有匹配，不发起新字节匹配或请求Photos授权。
@@ -447,6 +536,9 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         guard !rejectedDisplayAssociationIDs.contains(value.remoteID) else { return false }
         let inserted = knownDisplayRemoteIDs.insert(value.remoteID).inserted
         displayAssociations[value.remoteID] = value
+        if galleryAssociationCache?.scope == scope, galleryAssociationCache?.epoch == displayIndexEpoch {
+            galleryAssociationCache?.links[value.remoteID] = value
+        }
         displayHotOrder.removeAll { $0 == value.remoteID }
         displayHotOrder.append(value.remoteID)
         while displayHotOrder.count > displayHotLimit {
@@ -460,18 +552,30 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
 
     /// Cold restore loads only keys plus at most 512 mapping payloads. The worker awaits this
     /// callback after accepting a snapshot, so an old page can never overwrite newer batches.
-    private func restoreFullLibraryDisplayIndex(using manager: LibraryManagementController, scope: MediaAccountScope,
-                                                owner: UUID, run: UUID, access expectedAccess: LocalPhotoLibraryAccess) async throws
+    func restoreFullLibraryDisplayIndex(using manager: LibraryManagementController, scope: MediaAccountScope,
+                                        owner: UUID, run: UUID, access expectedAccess: LocalPhotoLibraryAccess) async throws
     {
-        sourcePolicyReady = false
+        #if DEBUG
+            ThumbnailStageDiagnostics.context("index.restore.begin")
+            defer { ThumbnailStageDiagnostics.context("index.restore.end") }
+        #endif
+        try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: expectedAccess, requireOnline: false)
+        // 同账号/授权已接受的索引继续逐行核验；冷恢复仍关闭，新epoch退役旧读取与外层图片缓存。
+        let retainsAcceptedIndex = sourcePolicyReady && enabled && fullLibraryPublicationValid
+            && displayAssociationsAccess == expectedAccess
+        sourcePolicyReady = retainsAcceptedIndex
         invalidateImmichUnlinkedDecisions()
         displayIndexEpoch = UUID()
-        for lookup in sharedDisplayLookups.values {
+        galleryAssociationCache = nil
+        for lookup in Array(sharedDisplayLookups.values) {
             lookup.cancel()
         }
         sharedDisplayLookups.removeAll()
         permit.invalidate(); permit = LocalMediaSavePermit()
         let known = try await displayPersistence.knownRemoteIDs(scope: scope, access: expectedAccess)
+        #if DEBUG
+            ThumbnailStageDiagnostics.context("index.restore.keysReady")
+        #endif
         try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: expectedAccess, requireOnline: false)
         var hot: [UUID: LocalMediaAssociation] = [:], order: [UUID] = [], after: UUID?
         while hot.count < displayHotLimit {
@@ -528,12 +632,29 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
                     if enabled, access == inventory.authorization {
                         associations = Dictionary(uniqueKeysWithValues: (document?.associations ?? []).map { ($0.remoteID, $0) })
                     }
+                    // 浏览索引来自同账号、当前授权下已接受的独立SQLite；先恢复它，避免被整份备份证明阻塞。
+                    // 这里只开放现有展示凭据，不把展示关联提升成备份证明；后续仍完整恢复并核验强证明。
+                    let displayAccess = inventory.authorization
+                    if enabled, !requestPermission, displayAccess == .full || displayAccess == .limited,
+                       !sourcePolicyReady || displayAssociationsAccess != displayAccess
+                    {
+                        try await restoreFullLibraryDisplayIndex(using: manager, scope: scope, owner: owner, run: run, access: displayAccess)
+                    }
                     // Legacy strong proofs remain isolated from the display-only SQLite and backup journal.
                     if enabled, let shared = try await backupAssociationLoader?(scope) {
                         try validate(manager, owner: owner, scope: scope, run: run, requireOnline: false)
                         access = inventory.authorization
-                        for value in shared {
-                            accept(value)
+                        // 冷恢复分批让出主线程，但只在整份有效恢复有变化时统一发布一次。
+                        var changed = false
+                        for (index, value) in shared.enumerated() {
+                            changed = accept(value, notifying: false) || changed
+                            if index % 128 == 127 {
+                                await Task.yield()
+                                try validate(manager, owner: owner, scope: scope, run: run, requireOnline: false)
+                            }
+                        }
+                        if changed {
+                            revision += 1
                         }
                     }
                     restoredNamespace = scope.cacheNamespace
@@ -1016,17 +1137,17 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     }
 
     /// 同远端对象保留最新确认版本；按变化增减来源计数，避免每确认一项都全库重算。
-    private func accept(_ association: LocalMediaAssociation) {
+    @discardableResult private func accept(_ association: LocalMediaAssociation, notifying: Bool = true) -> Bool {
         forgetImmichUnlinked(association.remoteID)
         guard association.source != .exactCloudIdentity,
-              !rejectedDisplayAssociationIDs.contains(association.remoteID) else { return }
+              !rejectedDisplayAssociationIDs.contains(association.remoteID) else { return false }
         let hadDisplay = fullLibraryReconciler != nil ? knownDisplayRemoteIDs.contains(association.remoteID) : displayAssociations[association.remoteID] != nil
         displayAssociations.removeValue(forKey: association.remoteID)
         if hadDisplay, associations[association.remoteID] == nil {
             metadataMatches -= 1
         }
         let previous = associations[association.remoteID]
-        guard previous != association else { return }
+        guard previous != association else { return false }
         if let previous {
             unindexChecksum(previous)
             if previous.source == .mobileMetadata || previous.source == .downloadReceipt {
@@ -1044,7 +1165,10 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         } else {
             checksumMatches += 1
         }
-        revision += 1
+        if notifying {
+            revision += 1
+        }
+        return true
     }
 
     /// 派生来源计数与已确认远端对象一致；本机重复副本不伪造新增照片数。
@@ -1054,8 +1178,22 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             checksumAssociationIDs[value.checksum, default: []].insert(value.remoteID)
         }
         let displayIDs = fullLibraryReconciler == nil ? Set(displayAssociations.keys) : knownDisplayRemoteIDs
-        metadataMatches = associations.values.filter { $0.source == .mobileMetadata || $0.source == .downloadReceipt }.count + displayIDs.filter { associations[$0] == nil }.count
-        checksumMatches = associations.values.filter { $0.source == .checksum }.count
+        // The durable display index can contain the whole library. Count the
+        // overlap from the strong associations instead of filtering/copying that set.
+        var metadata = displayIDs.count
+        var checksums = 0
+        for value in associations.values {
+            if displayIDs.contains(value.remoteID) {
+                metadata -= 1
+            }
+            if value.source == .mobileMetadata || value.source == .downloadReceipt {
+                metadata += 1
+            } else if value.source == .checksum {
+                checksums += 1
+            }
+        }
+        metadataMatches = metadata
+        checksumMatches = checksums
     }
 
     /// 强proof不足只撤销强层；明确身份拒绝还撤销同ID展示层，不把它解释为Photos对象不存在。
@@ -1064,6 +1202,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         let hadDisplay = fullLibraryReconciler != nil ? knownDisplayRemoteIDs.contains(id) : displayAssociations[id] != nil
         if invalidatingDisplay {
             displayAssociations.removeValue(forKey: id); knownDisplayRemoteIDs.remove(id)
+            galleryAssociationCache?.links[id] = nil
             displayHotOrder.removeAll { $0 == id }
         }
         if let removed {
@@ -1155,13 +1294,14 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
 
     /// 每次取消/路由变化撤销原子写许可；同namespace已确认关联独立保留，新的任务拿新的代际。
     private func invalidateRun() {
+        galleryAssociationCache = nil
         invalidateImmichUnlinkedDecisions()
         fullLibraryReconciler?.pause()
         for mutation in displayMutations.values {
             mutation.task.cancel()
         }
         displayMutations.removeAll()
-        for lookup in sharedDisplayLookups.values {
+        for lookup in Array(sharedDisplayLookups.values) {
             lookup.cancel()
         }
         sharedDisplayLookups.removeAll()
@@ -1180,6 +1320,9 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
 
     /// Photos变化立即撤销全部旧源关联，再合并短时间通知；未授权/离线只保存失效，不偷偷请求系统权限。
     private func sourcesChanged() {
+        #if DEBUG
+            ThumbnailStageDiagnostics.context("photos.changeNotification")
+        #endif
         guard enabled, let manager, let scope else { return }
         invalidateImmichUnlinkedDecisions()
         if fullLibraryReconciler != nil {
@@ -1410,7 +1553,9 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         for start in stride(from: 0, to: ids.count, by: 64) {
             try validateContext()
             let batch = Array(ids[start ..< min(start + 64, ids.count)]), expected = Set(batch)
+            traceSourceStage("source.batch.enqueued", ids: batch)
             let rows = try await displayPersistence.lookup(remoteIDs: batch, scope: scope, access: permission)
+            traceSourceStage("source.batch.received", ids: batch)
             try validateContext()
             guard rows.count <= batch.count, Set(rows.map(\.remoteID)).count == rows.count,
                   rows.allSatisfy({ expected.contains($0.remoteID) }) else { throw LocalMediaMetadataError.invalidBatch }
@@ -1456,7 +1601,9 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             let owner = manager.generation, run = generation, permission = inventory.authorization
             let lookupEpoch = displayIndexEpoch, negativeEpoch = fallbackDecisionEpoch
             // Query SQLite even if its commit has not reached the main-actor callback yet.
+            traceSourceStage("source.lookup.enqueued", ids: [id])
             let saved = try await storedDisplayAssociation(id, scope: scope, access: permission)
+            traceSourceStage("source.lookup.received", ids: [id])
             try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: permission, requireOnline: false)
             guard sourcePolicyReady, displayIndexEpoch == lookupEpoch,
                   fallbackDecisionEpoch == negativeEpoch, !rejectedDisplayAssociationIDs.contains(id)
@@ -1473,7 +1620,9 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             if hasPositivePhotoIdentity(id) {
                 throw LocalPhotoDisplayEvidencePending.photoSourceNotConfirmed
             }
+            traceSourceStage("source.fact.enqueued", ids: [id])
             let facts = try await displayPersistence.lookupSourceFacts(assetIDs: [id], scope: scope, access: permission)
+            traceSourceStage("source.fact.received", ids: [id])
             try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: permission, requireOnline: false)
             guard sourcePolicyReady, displayIndexEpoch == lookupEpoch, fallbackDecisionEpoch == negativeEpoch,
                   !hasPositivePhotoIdentity(id), facts.count <= 1, facts.allSatisfy({ $0.assetID == id })
@@ -1501,11 +1650,14 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             return value
         }
         guard sharedDisplayLookups.count < 64 else { traceDisplayLookup("queueCapacity"); return nil }
-        let lookup = Task { [weak self] in
+        let lookup = LocalPhotoDisplayLookupTask { [weak self] in
             try await self?.performDisplayAssociationLookup(assetID: assetID, revision: revision, using: manager)
         }
         sharedDisplayLookups[key] = lookup
-        defer { sharedDisplayLookups.removeValue(forKey: key) }
+        lookup.onFinish = { [weak self, weak lookup] in
+            guard let self, let lookup, sharedDisplayLookups[key] === lookup else { return }
+            sharedDisplayLookups.removeValue(forKey: key)
+        }
         let value = try await lookup.value
         try Task.checkCancellation()
         return value
@@ -1521,13 +1673,16 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             return value
         }
         let persistence = displayPersistence
-        let lookup = Task<LocalMediaAssociation?, Error> {
+        let lookup = LocalPhotoDisplayLookupTask {
             let rows = try await persistence.lookup(remoteIDs: [id], scope: scope, access: access)
             guard rows.count <= 1, rows.allSatisfy({ $0.remoteID == id }) else { throw LocalMediaMetadataError.invalidBatch }
             return rows.first
         }
         sharedDisplayLookups[key] = lookup
-        defer { sharedDisplayLookups.removeValue(forKey: key) }
+        lookup.onFinish = { [weak self, weak lookup] in
+            guard let self, let lookup, sharedDisplayLookups[key] === lookup else { return }
+            sharedDisplayLookups.removeValue(forKey: key)
+        }
         let value = try await lookup.value
         try Task.checkCancellation()
         return value
@@ -1574,7 +1729,9 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         do {
             try validateContext()
             traceDisplayLookup("evidenceRequest")
+            traceSourceStage("source.remote.begin", ids: [id])
             let evidence = try await client.localPhotoDisplayEvidenceRecord(id)
+            traceSourceStage("source.remote.end", ids: [id])
             let remote = evidence.remote
             try validateContext()
             if let known = association(assetID: assetID, revision: revision) {

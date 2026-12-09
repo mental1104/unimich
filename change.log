@@ -1,3 +1,9 @@
+2026-12-09 部署前整合最新dev与现有生产功能（codex/feature-go-worker）
+- 用户授权推送与部署。部署前确认线上API为global-sync-20261208-1d99c564c、worker为content-storage-20261208-39e06ecd4，而工作分支仍基于697fd0e9c，故先保存目录/worker实现提交013590fe3，再合入origin/dev 47b176ab5，避免回退全局内容存储、账号同步租约和独立上传锁池。官方基线仍v3.4.2，无上游同步。
+- 保留dev对Flutter/Android及旧文档站的退出、iOS变化、共享时间线与三条已上线内容迁移；保留本分支Go模块提升及未接管worker。解决README/单仓说明/change.log冲突；run.go保留新增内容装配并使用新模块导入；Git未推断的全新content适配器及content-inventory命令显式提升到server。更新新增文件的旧路径。
+- 保留HTTP MediaStore独立单连接上传锁池；后台查询投影显式借用角色池且不关闭它，避免合并后每个worker投影误建/泄漏HTTP锁池。Go vet/test整轮通过。原历史迁移无改写；新增迁移来自当前已上线dev，API不执行迁移，本轮不重启TS worker/数据库/Redis。
+- 发布构建将保留生产镜像已有content-inventory工具，来源提交标签放在API业务层之后。公开镜像文件对照5166项，除r320上下文额外两个ffmpeg/ffprobe别名外，工具/地理资源/Web字节与当前生产一致；Docker导出注入的主机文件不进入构建上下文。此处记录部署前检查，尚未执行线上替换；部署结果另记。
+
 2026-12-09 Go模块提升与镜像构建入口整理（codex/feature-go-worker）
 - 按用户最新要求，仅推进镜像/构建入口及server目录整理，停止并行，暂停继续补worker业务和完整启动逻辑。沿用dev697fd0e9c及官方v3.4.2，无上游同步；此前未提交的worker迁移实现和检查资料保留，未据此声称完整接管。
 - 将server/go-api的cmd/db/internal/runtime/tools、go.mod/go.sum/sqlc.yaml提升至server，模块及内部导入改为github.com/mental1104/immich/server。旧嵌套目录不保留兼容入口，本地缓存移入根build。更新可执行工具/测试/部署脚本中的模块路径及工具定位仓库根的相对层级，修复路由清单测试的目录层级；历史验收JSON、来源摘要和报告不机械改写。
@@ -300,6 +306,86 @@
 - 新增 TypeScript AST worker 清单生成器：21 队列、68 唯一任务处理器、109 已注册服务事件钩子，其中 7 个任务生命周期监听器；核对枚举、服务注册与源码摘要，清单漂移反例失败。保留持久化旧名称和 3 个默认停用队列，不把空装饰器队列当作可删除。
 - 首批实现 SessionCleanup 应用用例、存储端口和 sqlc 查询，使用原 90 日不活动/显式到期 OR 条件及包含边界。跨夏令时日历日、取消/错误测试通过；独占 PostgreSQL 16 的 NULL、未来到期、两侧边界、级联和重复执行通过。测试容器无网络/无宿主端口，tmpfs 清理已核验；未对生产执行删除。
 - 尚未接入 BullMQ 消费者、调度、任务生命周期或完整 schema 差分，队列迁移验收仍为 0/68，不据业务用例通过声称 worker 已替换。未删除 TS、移动 Go Module、改 API/安装身份/数据库迁移/CI，未发布或部署。回退本批新增文件即可，无数据迁移；退出条件与完整顺序见 docs/engineering/go-worker/README.md。
+
+2026-12-08 整合同步锁并部署内容存储兼容版本（codex/integrate-content-sync-lock-20261208，已部署）
+- 拉取 origin/dev 39e06ecd4 与 codex/fix-backup-upload-lock f99346dd，合并为 1d99c564c；保留独立上传锁池、账号同步租约、内容协议和共享相簿主时间线。官方基线仍为 v3.4.2，无上游同步，不修改官方 mobile/SDK 或 CI。
+- 生产 API 更新为 unimich-api:global-sync-20261208-1d99c564c，worker 更新为 unimich-worker:content-storage-20261208-39e06ecd4。保留各自 42 项挂载、网络、端口和其他配置，PostgreSQL/Redis 未重启。新角色均健康、重启计数 0；部署前后资产和用户计数一致。
+- 生产精简 worker 原有 123 份迁移，实际只追加三份内容迁移至 126，旧账本原行未改；七份原本暂缓的 AI 迁移不随本次启用。完整原生恢复路径的 133 份清单仍保留，不把独立恢复库的迁移数量当作生产账本数量。
+- 按用户要求，API/worker 均显式关闭 IMMICH_FORK_CONTENT_STORAGE_ENABLED，目录未封存；内容对象、版本和指纹索引均为 0。回填队列已暂停且没有等待/执行作业，不启动消费者或全库回填，之前暂停的只读审计不恢复。
+- 验证：合并后 Go test/vet/构建通过；独占 PostgreSQL 的 1/4 连接锁池回归、Valkey 的 32 竞争者租约测试通过；隔离候选 149 次上传/内容/租约 HTTP 检查及 52 次共享时间线检查通过。生产原有专用测试账号另 20 次 HTTP 检查通过，覆盖登录、本人身份、关闭能力、租约竞争/续租/释放、五格式原片 SHA-256 与 Range、主时间线。不新增或删除生产样本，不宣称 iOS 真机或全库回填通过。
+- 部署前保留生产配置、旧镜像及经过归档目录与 SHA-256 核验的逻辑数据库备份；临时使用官方校验通过的 Compose 2.40.3，未升级全局工具。门禁关闭且无内容引用时可恢复旧同步锁 API 并保留兼容 worker；完整 worker 降级必须处理追加迁移，不能只换回旧镜像。全库指纹异常、性能及客户端验收仍按前述记录待办。
+
+## 2026-12-08：上传锁池隔离与账号设备同步租约
+
+- 来源：`codex/fix-backup-upload-lock`，在最新`origin/dev` 39e06ecd之上整合已上线的76b3c104服务端修复，无上游同步。保留同次远端新增的全局内容存储、ContentProofs、索引队列与共享时间线装配；本提交仅修改服务端及本日志。
+- 上传851会话锁改用独立单连接池，等待者不再占满四连接业务池，保留发布锁/判重/事务；装配层复用同一MediaStore并关闭锁池。新增鉴权`POST /api/fork/backup-sync/lease`，服务端账号隔离、随机token、180秒TTL、原子抢占/续租/释放；旧token不得删除新租约，续租不能复活过期能力。官方上传API、SDK、schema和迁移不变。
+- 在NAS独立Postgres16/Valkey9重复验证最新整合源码：postgres/events/application/httpapi包测试通过，app编译通过。1/4业务连接的原实现反例均超时，修复后查询可用；32竞争者仅一个持有者，取消、回调失败、账号隔离、到期接管与旧会话释放保护通过。未把本轮定向验证当作全部共享图库或数据库迁移验收。
+- 用户已明确批准并于21:45仅部署API修复镜像`unimich-api:sync-lock-20261208-76b3c104`，运行健康且0重启；worker、数据库、Redis未重建。iPad已完成7088→7093，iPhone88960→88963；重启遗留租约曾令两台等待，约180秒到期后已自动接续。现存同账号旧客户端不参与协作；退出后恢复等待不等于仍有设备上传。
+- 本次远端整合不再次部署39e06ecd新增的其他功能；线上仍保留上述已验证热修复和r318回退镜像。详情见server/docs/go-api/backup-sync-lock-20261208.md。回退保留照片/队列/回执，不恢复业务数据或改写迁移。
+
+2026-12-08 全局内容上传、免传及样本回填队列交验（codex/feature-global-content-storage，候选未部署）
+- 基于 dev 33350d778，沿用官方 v3.4.2，没有同步上游。Go 上传和固定 ID 编辑导入接入同步指纹、不可变内容和事务引用；原 SHA-1、资产身份、权限和旧 API 保留。JPEG/PNG/HEIC 支持精确本体与各自 EXIF 恢复；其他格式及大于 64 MiB 图片按完整文件判重。没有修改官方 mobile 或 SDK。
+- 新增四张内容表及三份追加迁移，原资产字段不改义。目录代数锁协调未知存量提交，读取入口按版本恢复完整字节；旧 TS worker 最小适配元数据、缩略图、视频、模板和删除保护，用户删除及启动时回收无引用对象。持有引用时禁止回退建表迁移；已写入内容后仅换回旧镜像不能完整回退。
+- 新增鉴权 /api/fork/content 能力/挑战/完成接口，完整文件 HMAC 持有证明通过后创建本人资产，不返回来源。未知文件、错误证明、摘要冒充和重放统一回退普通上传；个人 iOS 增加可选协商及能力缓存，保留原上传。Swift 6.2 语法解析通过，未做本轮 Xcode、类型检查或真机验收。
+- 存量回填使用独立原生 BullMQ 队列，扫描范围 → 覆盖核验 → 完成回执；封存和写入开关分别显式执行。最多 100 条/批、全局并发 1、有界重试、文件边界暂停、失败依赖阻塞、任务与进度保留；恢复可能重读当前批，索引提交幂等。样本任务不会自动核验或封存全库，启动服务不会自动计划扫描。
+- 实际交验：隔离 HTTP 五格式 138 次通过，旧存储五样本经暂停/恢复队列回填后另 138 次通过，增加像素变体后 141 次通过；覆盖免传、重放、EXIF、完整下载/Range、权限、元数据/缩略图、同步、回收站和引用回收。共享相簿主时间线集成同一候选，54 次接口检查通过。以上为接口与服务检查，不代表官方客户端验收。
+- Go test/vet 通过；独占 PostgreSQL 目录事务、COW 引用/并发、覆盖失败及回退保护测试通过；真实 BullMQ 暂停/依赖/三次失败/指定重试检查通过；独立库完整 133 迁移和重复执行账本检查通过，verify-fork-migrations 对 33350d778 通过。TS 全量检查仍为基线同样的 54 项诊断，无新增；部分历史单测受 react-email 依赖阻塞，未记为通过。
+- 用户要求只交验部分样本，生产只读扫描停在 1,872 条，1,859 条核验通过、13 条失败均保留未完成；不继续全库扫描、不自动启动生产回填或开启门禁。候选 API/worker 已在独占隔离栈运行，生产仍为 r318。未验证全库性能、编辑器原地版本切换和完整 Delta ACK。协议、队列及回退边界见 server/docs/fork-global-content.md；后续队列优化需另做可复现的等待/执行/I/O 测量。
+
+2026-12-08 不可变内容文件与存量核验流程（codex/feature-global-content-storage，入口集成未完成）
+- 沿用 dev 33350d778 和官方 v3.4.2，没有上游同步。新增 Go ContentFiles：独占随机路径发布、完整 SHA-256/大小核验、稳定 inode 检查、文件及目录 fsync、只读对象、版本恢复与可定位读取；拒绝路径越界、符号链接、取消、损坏对象和非 deleting 状态的回收。未引用发布失败只清理本请求文件，崩溃孤儿仍需显式恢复流程处理。
+- 新增 InspectContentStream：JPEG/PNG/HEIC 延续规则版本 1；视频、RAW 和其他整文件摘要采用流式计算。识别头覆盖 HEIF 兼容 brand 范围；大于 64 MiB 的图像继续按完整文件判重，不声明已支持其元数据变体去重。未提供新的端到端性能结论。
+- 新增 ContentInventory 及 content-inventory --scan 显式入口，按 UUID 分页覆盖所有用户、软删除和离线资产。旧恢复版本先恢复逻辑原片，再核对完整 SHA-1 和本体指纹；无完整摘要的普通外部库资产允许稳定读取建立初始基线，不使用路径摘要代替文件摘要。缺失、离线、解析失败、摘要不符和并发版本变化均留下未完成状态。扫描不改原片、不自动迁移、不创建版本引用、不打开门禁。
+- 存量结果复用 fork_content_index 的 signature 保存内部路径、资产 updateId 与 inode 签名，没有再给 PostgreSQL 表添加字段。保存前检查资产版本；全局就绪查询还要求每条存量证据与当前资产版本一致，并具有匹配的有效内容版本，单独设置 ready 不能跳过覆盖检查。外部源文件后续变化仍需在正式接入时通过权威不可变版本及扫描更新处理，不能从一次完成扫描推断源文件永远不变。
+- 实际验证：Go 全量测试通过；独占无网络 PostgreSQL harness 通过存量多页扫描、失败覆盖、并发版本拒绝、就绪门禁以及既有引用/COW/回收事务测试；文件测试通过冻结 JPEG/PNG/HEIC 元数据恢复、独立源覆盖、定位读取、临时文件清理、介质损坏、路径边界和取消。迁移检查仍为 131 条，历史迁移未改写。
+- 新增目录及核验流程尚未连接正式上传事务、全部原片消费者和 worker 删除入口，免传证明协议与客户端仍未实现；不代表全局去重已完成或可启用。生产保持原镜像，无本批迁移或原片变更。撤回本批新增入口和文件实现可恢复原行为；内容表回退仍遵守已有引用保护。
+
+2026-12-08 生产限定上传观察与免传隐私边界确认（codex/feature-global-content-storage）
+- 按用户本轮明确授权，通过当前生产 API 创建一个普通测试用户，上传既有源账号的五份原样资源，供后续人工查看；没有部署候选代码、迁移数据库或直接修改原账号资产。新增 observe-production-content-upload.mjs，业务写入只使用公开 API，数据库查询为只读事务；失败后按私人 ledger 在同一账号接续，不重复创建账号或重复上传已记录资源。
+- 五种格式预检均为 accept，上传均为 201 created；每份生成不同的文件对象，下载完整 SHA-256 一致，元数据处理完成。同测试账号再传同一 JPEG 返回原资产的 duplicate，没有新增第六份资产。此结果证明当前生产仍缺少跨用户物理内容去重，不是新去重流程验收通过；跨用户 accept/created 是应保留的外部语义。
+- 首次宿主只读核验因上传目录 ACL 返回 EACCES，随后改为在持有相同媒体挂载的原 worker 内只读核验，未更改宿主权限。源文件及所选源资产记录前后不变，生产镜像和启动时间不变。账号和五份照片按观察目的保留，精确身份、凭据和证据均在仓库外私人目录；一次性管理员凭据文件已删除，本次创建的登录会话已注销，不在日志或代码中保存管理员密码。
+- 用户已确认免传隐私边界：保留全局跨用户免传，仅对已登录且通过实际文件持有证明的上传者开放；允许其从免传流量推断内容已有。禁止公开存在查询、仅凭已知哈希探测以及命中来源用户/资产/路径泄露。新用户仍取得自己的 created 资产、完整版本 checksum 和逻辑配额语义；存储去重不扩大源资产访问权限。同用户 duplicate 合同保留。
+- 上述隐私边界是已确认需求，不代表证明协议或免传端点已实现。全局内容目录、存量门禁、同步上传提交、恢复/COW、Go worker 回收及持有证明仍需完成集成；未启用未完成代码。新增生产观察脚本通过语法和本轮实际调用核验，未改 CI 或发布镜像。
+
+2026-12-08 授权真实样本 API 回放与 HEIC 零填充修复（codex/feature-global-content-storage）
+- 沿用 dev 33350d778 和官方 v3.4.2，无上游同步。本轮按用户授权只读复制 JPEG、PNG、HEIC、MP4、NEF 各一份；样本、EXIF 改写副本和运行证据均保存在仓库外私人目录，没有提交真实照片、EXIF、账号资料或路径。
+- 新增 prepare-content-real-samples.mjs、run-content-upload-api.mjs 和 run-content-private-fingerprints.mjs：源库只读事务选样；独占隔离栈的两个测试用户通过 HTTP 完成上传、同账号重试、跨账号预检、原片/Range、越权拒绝、元数据版本、AssetV2 同步、回收站恢复及永久删除。SQL 与文件读取只核验结果，不构造业务成功；global 模式要求上传响应后立即存在完整版本引用，不能等待后台补做。
+- 冻结 r318 API 与当前分支候选各通过同一组 109 次 HTTP 请求，标签、状态码及各自业务断言一致。当前候选只替换本地测试镜像的 Go 二进制，构建使用 buildvcs=false 并另存二进制摘要；测试后台使用冻结原 worker 作为兼容参照，不能解释为正在重构的 Go worker 已验收。基线确认不同用户产生独立文件，仅改 EXIF/XMP 的图像也产生独立版本；这些结果不代表全局去重已经启用。
+- 真实 HEIC 检查发现既有严格解析器拒绝 handler 名称终止符后的额外零字节。backup_heif.go 仅放行全零尾部，非零未知尾部仍拒绝，整个 handler 仍参与结构指纹。新增纯合成零填充/非零尾部/缺少终止符边界测试，既有冻结恢复样本保持通过；五份真实文件的指纹检查以及 JPEG/PNG/HEIC 元数据版本逐字节恢复通过。JPEG 元数据工具曾报告 minor Maker notes 警告；不据此声称所有 MakerNote 可解析。失败运行和修复后证据分开保留。
+- Go 全模块 vet/test、脚本语法、diff 空白及迁移历史保护检查通过。原始五份样本的 SHA-256、inode 和修改签名前后未变；两个测试用户、资产、捕获的上传原片及临时指纹目录已清理，隔离栈日志先私有归档再停止，专用卷与证据保留。未改生产服务或生产数据库，未部署、推送或合入 dev。
+- 尚未验收全局去重端到端、存量指纹门禁、实际像素修改的 COW、同步 delta/ack、新 Go worker、真机和上传性能预算；当前正式入口仍未接入新内容目录。HEIC 容忍零填充可单独撤回；全局内容表回退继续遵守上一条记录的恢复与引用解除条件。
+
+2026-12-08 全局内容去重基础：版本化指纹与引用事务（codex/feature-global-content-storage，尚未接入上传）
+- 从 dev 33350d778 隔离开发，沿用官方 v3.4.2，没有上游同步；未改另一工作树正在重构的 Go worker。保留原 checksum、iPhone 引用字段、官方 API 与客户端行为。
+- 新增 Go ContentEvidence：完整 SHA-1/SHA-256 与本体身份分离；复用现有 JPEG/PNG/HEIC 无损恢复配方，JPEG 指纹另保护 ICC、Adobe 和未知 APP 段。规则版本为 1，图像本体解析沿用 64 MiB 限制；未识别及超限输入只做整文件精确判重，已识别但解析失败的图像不冒充本体索引成功。共享前同时验证恢复结果的完整 SHA-1、SHA-256 与大小。
+- 新增 fork_content_object、fork_asset_version、fork_content_index、fork_content_catalog 四表及对应 Schema、sqlc 查询；未给 asset 增加字段。新追加迁移 1796688000000-ForkGlobalContentStorage 由 DDL 生成源产生，并同步原生恢复资源和迁移 ORDER；历史 130 条迁移未改写。存在内容或版本时 down 拒绝回退。
+- PostgreSQL 内容会话按指纹加锁，文件验证无需持有数据库事务；版本提交检查资产归属和预期 revision，相同提交重放返回原版本，COW 保留旧版本引用。回收先进入 deleting，禁止新增引用；引用以保留版本关系为准，不引入缓存计数。
+- 已通过 Go 全模块 vet/test、定向 domain/postgres/backup 检查、独占无网络 PostgreSQL 16 事务测试与新迁移 up/down 检查，以及 verify-fork-migrations 相对 33350d778 的历史保护。事务测试覆盖 EXIF/XMP 不同的两用户版本、越权拒绝、提交重放、COW 冲突、回收站引用、单用户删除、deleting 拒绝绑定、取消释放锁、八请求单对象及引用完整性；测试容器和匿名卷已核验清理。全量 TypeScript 检查失败，输出与同依赖下的 dev 基线完全一致（缺失 FUTO/react-email 等依赖及既有类型不匹配），不能报告 TS 全量通过。
+- 本批仅建立指纹与目录事务基础，没有连接正式上传/下载/COW/删除入口，没有实现存量扫描或客户端内容预检，没有开放门禁；不代表新上传已经全局去重。HTTP/API 差分、完整历史数据库升级/恢复、Go worker 衔接、真机和上传端到端性能尚未验证。后续须完成这些入口和存量有效性验证后才能启用。
+- 尚未提交或合入 dev，也未推送、构建镜像、部署或执行生产迁移，未读取或修改真实图库。尚未建立全局内容引用时可撤回本批代码；有内容/版本后须先无损恢复独立文件并解除引用，不能直接删表或切旧镜像作为数据回退。
+
+## 2026-12-08：收回 MacBook 上尚未推送的 Swift 客户端修改
+
+- 来源：MacBook `codex/fix-ios-pinch-performance` 工作区，HEAD `3fa98baacaecbf18f65189dbc8e01e8b3853a2c6`（含两个尚未推送的本地提交）及其未提交修改；对比原 `origin/dev` 的 iOS 基线作三方合并。原工作区未修改，完整源码快照和差异另存外接开发盘。
+- 行为：导入本机优先照片图库、同步实时状态、上传队列展示与 Wi-Fi 设置、缩略图准备和保留、连续照片网格、最多十列的密度选择及启动过渡；相关既有测试与阶段验证记录一起保留。保留当前 Unimich 产品名称、Bundle ID、Swift 原生工程、Go/Web 产品改动及 Flutter/Android/根文档站精简结果。OSLog 捕获冲突采用来源工作区的局部常量修复，避免回退 Swift 6 编译修复。
+- 范围：只整合个人 `ios/` 客户端，不同步上游，不改服务端 API 定义、官方 SDK 或数据库迁移；没有构建/部署 NAS 镜像。既有账号和设备数据保留，未卸载或重置 App。
+- 验证：Xcode 27.2、iPadOS 27.3 Beta、物理 iPad arm64/jobs 1 签名测试构建通过；TimelinePhotoDensityTests 与 PhotoBackupQueuePresentationTests 两组共 13 项测试通过，0 失败、0 跳过。严格 codesign 校验及目标设备描述文件核对通过，最终整合包原位安装并恢复无诊断参数的普通启动，随后确认进程存活。两种语言各 1902 个资源键一致、plutil 校验及 git diff --check 通过。
+- 边界：本轮未操作 iPhone，未进行真实触摸性能、完整图库到达、真实新增上传或持续后台验收；来源文档中的历史数字不是本轮复测。既有全局独立契约脚本缺少显式编译输入的限制仍保留，不声称全套回归通过。回退可撤销本次 iOS 整合提交，勿清空设备数据库、备份队列或原片。
+
+2026-12-08 清理独立文档站并盘点 Go worker 迁移（codex/feature-go-background-worker）
+- 来源 origin/dev 0e6e6b976320abfe53d54cce2eaa8c0f42a5284c，无上游同步。用户要求后台 worker 也迁 Go，验证替代后再彻底删除旧 TS。本轮先完成文档站清理；未提前删除运行所需 TS，未声称 Go 消费者已实现或通过替代验收。
+- 移除根 docs/ Docusaurus、三个文档 CI 与两套专用 Cloudflare 模块；36份自有契约、运维及历史说明迁入server/docs、ios/docs、.agents，更新链接、工作区和发布脚本入口。无线上站点、NAS服务、HTTP协议、数据库、客户端功能或许可证变更。
+- 删除docs importer与903条不可达包版本记录；其余工作区版本、peer上下文和配置不变。冻结锁及1843项供应链政策检查、18项版本单测、格式/配置/引用/git diff检查通过；原Go API Linux/amd64 CGO=0交叉编译通过。Darwin全量Go测试因既有Linux syscall字段编译失败，未标为通过。
+- 核心worker盘点21队列、68个处理器；还需验证动态队列分流、锁续租/停滞/重试、定时与维护租约、FUTO及插件任务。原TS API和worker共享Nest模块、服务、DTO和数据库定义，不能直接删除server/src。
+- NAS SSH返回Host is down，MCP Tunnel离线，真实隔离基线无法建立。恢复连接后先建独立合成栈验证JS/Go BullMQ互操作，再逐队列迁移和验收副作用、重试、恢复与维护切换；全部替代证据通过后才删除TS。不清生产队列、不迁移真实图库、不自动部署。本次清理可用git revert回退，无数据回滚。
+
+2026-12-08 仅保留现有 Swift iOS 客户端，移除 Flutter/Android 产品链（codex/chore-native-ios-only）
+- 基于拉取后的 origin/dev 697fd0e9c03117e46acecc98db00c0454b3728be；无上游同步。按用户要求保留已有 ios/Remmich，不重写客户端、不增加功能，暂停 Android。
+- 移除旧 mobile/ Flutter/Dart 源码、专用 native/ Rust/Dart 桥接、Android fastlane/devcontainer、Dart OpenAPI 生成模板与补丁，以及 Flutter 构建/分析/测试/F-Droid 工作流；移除 draft-release 的旧 APK 构建/下载依赖。清理 mise 工具与锁、Renovate、标签/负责人、版本脚本中的失效入口；原生 iOS CI 和发布门禁保持。
+- 保留 ios/ 原生功能、Swift 包及锁、服务端/Go/worker/Web/API Schema、TypeScript SDK、共享 i18n 和上游许可；仅补 PhotoBackupController 错误日志中两个 self. 显式捕获，修复实际编译错误；修正文档仓库链接与原生平台约定。无 HTTP/DTO/数据库/安装身份变化。
+- 实际检查：18 项版本转换单测通过；修改文件 Prettier、剩余工作流 YAML、mise TOML、可复用工作流路径、无 Dart/Flutter 活跃入口与 git diff --check 通过。独立 Swift 契约脚本失败：源清单缺少 MediaAccountScope、LocalMediaSavePermit 等现有依赖；已核对脚本和输入与 origin/dev 一致，未将失败写成通过。
+- 构建与存储：依赖、源码、DerivedData、SPM/pnpm 缓存、日志和 TMPDIR 均放外接 SSD 的 AppleBuild 开发卷；Apple OpenAPI 生成插件经 Xcode 正常信任流程启用，未跳过插件验证。签名构建先遇到未落盘描述文件，再返回 No Accounts；当前 Xcode 账户列表为空，证书仍有效，待重新登录后完成签名验证。补齐两处日志 self. 后，完整 iPhone/iPad arm64 未签名编译 BUILD SUCCEEDED；尚未完成开发签名，不能据此安装真机。
+- 尚未验证模拟器、iPhone/iPad 安装/启动、真实账号图库和完整 CI；未修改/部署 NAS。回退可 revert 本次清理提交，从 Git 历史恢复旧客户端链，无数据迁移或数据库回滚。
 
 2026-12-07 保存 TypeScript 维护标签并整合 Go 产品分支
 - 按用户要求改变分支职责：现有 codex/feature-go-api-foundation 的 Go API、Web、iOS、兼容测试与部署说明整合到 main/dev；原 dev 的 dae0ca73b0a2d6310fa7005c53cac697ff73d7d0 已打注释标签 unimich-typescript-maintenance-20261207 并推送。沿用官方 v3.4.2，没有新增上游同步，保留全部上游/Fork 历史与许可证。

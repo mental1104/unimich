@@ -45,7 +45,7 @@ func newWorkflowWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 		}
 	}()
 	store := postgres.NewIdentityStore(pool)
-	media := postgres.NewMediaStore(pool, cfg.IphoneBackup)
+	media := postgres.NewWorkerMediaStore(pool, cfg.IphoneBackup)
 	manual, err := jobqueue.NewManualJobs(cfg.RedisAddress, cfg.RedisUsername, cfg.RedisPassword, cfg.RedisDB, background)
 	if err != nil {
 		return nil, err

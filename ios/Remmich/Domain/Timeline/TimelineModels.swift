@@ -170,6 +170,7 @@ nonisolated struct LibraryPartner: Codable, Identifiable, Sendable {
     let profileChangedAt: Date
 }
 
+/// 统一图库的展示快照；id 保留 API 身份，设备照片另持有跨上传稳定的 presentationID。
 nonisolated struct TimelineAssetSummary: Codable, Hashable, Identifiable, Sendable {
     let id: String
     let ownerID: String
@@ -189,13 +190,24 @@ nonisolated struct TimelineAssetSummary: Codable, Hashable, Identifiable, Sendab
     let thumbnailRevision: Date
     var usesUploadDate: Bool? = nil
     var place: TimelinePlace? = nil
+    var deviceIdentity: DeviceGalleryIdentity? = nil
+    var deviceCaptureDate: Date? = nil
+    var deviceOffsetHours: Double? = nil
+
+    var presentationID: String {
+        deviceIdentity?.presentationID ?? id
+    }
+
+    var isDeviceOnly: Bool {
+        id.hasPrefix("photos-local|")
+    }
 
     /// Immich's capture-local wall clock encoded on a UTC calendar. The
     /// supplied offset belongs to this capture, including its DST state.
     var captureLocalDate: Date {
         // The timeline API sends float-backed hours. Timezone offsets are
         // whole seconds; discard representation noise at midnight boundaries.
-        capturedAt.addingTimeInterval((localOffsetHours * 3600).rounded())
+        (deviceCaptureDate ?? capturedAt).addingTimeInterval(((deviceOffsetHours ?? localOffsetHours) * 3600).rounded())
     }
 
     var timelineLocalDate: Date {
@@ -217,10 +229,12 @@ nonisolated struct TimelineAssetSummary: Codable, Hashable, Identifiable, Sendab
         if day != otherDay {
             return day < otherDay
         }
-        if capturedAt != other.capturedAt {
-            return capturedAt < other.capturedAt
+        let instant = deviceCaptureDate ?? capturedAt
+        let otherInstant = other.deviceCaptureDate ?? other.capturedAt
+        if instant != otherInstant {
+            return instant < otherInstant
         }
-        return id < other.id
+        return presentationID < other.presentationID
     }
 }
 

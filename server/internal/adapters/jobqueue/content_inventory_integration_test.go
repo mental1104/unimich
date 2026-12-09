@@ -1,0 +1,144 @@
+package jobqueue
+
+import (
+	"context"
+	"errors"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	bullmq "github.com/taskforcesh/bullmq-go"
+)
+
+// TestContentIndexOwnedRedis 用 network=none 的独占 Redis 核验真实 DAG、暂停、有界失败和指定重试。
+// 地址仅接受 loopback，由外部 harness 注入；没有配置则跳过，不连接开发或生产 Redis。
+func TestContentIndexOwnedRedis(t *testing.T) {
+	addr := os.Getenv("UNIMICH_CONTENT_QUEUE_TEST_ADDR")
+	if addr == "" {
+		t.Skip("Owned Redis harness required")
+	}
+	if addr != "127.0.0.1:6379" {
+		t.Fatal("Owned loopback Redis required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	q, err := NewContentIndexQueue(addr, "", "", 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	waitState := func(id string, state bullmq.JobState) {
+		t.Helper()
+		for {
+			j, e := q.q.Job(ctx, id)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if j != nil {
+				s, e := j.State(ctx)
+				if e != nil {
+					t.Fatal(e)
+				}
+				if s == state {
+					return
+				}
+			}
+			select {
+			case <-ctx.Done():
+				t.Fatal("Queue state timeout")
+			case <-time.After(20 * time.Millisecond):
+			}
+		}
+	}
+	const pausedID = "11111111111111111111111111111111"
+	const failedID = "22222222222222222222222222222222"
+	var scans, parents, failures atomic.Int64
+	var repaired atomic.Bool
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	defer stopWorker()
+	finished := make(chan error, 1)
+	go func() {
+		finished <- q.Run(workerCtx, func(ctx context.Context, phase string, b ContentIndexBatch, checkpoint func(any) error) (any, error) {
+			if phase != "scan" {
+				parents.Add(1)
+				return true, nil
+			}
+			if b.After == "fail" {
+				failures.Add(1)
+				if !repaired.Load() {
+					return nil, errors.New("Synthetic inventory failure")
+				}
+				return true, nil
+			}
+			scans.Add(1)
+			entered <- struct{}{}
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			if err := checkpoint(struct{ Scanned int }{1}); err != nil {
+				return nil, err
+			}
+			return true, nil
+		})
+	}()
+	if _, err = q.Add(ctx, pausedID, []ContentIndexBatch{{After: "a", Through: "b"}}, true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("Worker did not enter sample")
+	}
+	if err = q.Pause(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	time.Sleep(100 * time.Millisecond)
+	if parents.Load() != 0 {
+		t.Fatal("Paused batch allowed dependencies to run")
+	}
+	if err = q.Resume(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitState(pausedID, bullmq.StateCompleted)
+	if scans.Load() != 1 || parents.Load() != 2 {
+		t.Fatal("Sample dependency order differs")
+	}
+	if _, err = q.Add(ctx, failedID, []ContentIndexBatch{{After: "fail", Through: "z"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	waitState(failedID+"-0", bullmq.StateFailed)
+	if failures.Load() != 3 || parents.Load() != 2 {
+		t.Fatal("Failure retries or parent blocking differs")
+	}
+	j, err := q.q.Job(ctx, failedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := j.State(ctx)
+	if err != nil || state != bullmq.StateWaitingChildren {
+		t.Fatal("Failed child did not retain blocked parent")
+	}
+	repaired.Store(true)
+	if err = q.Retry(ctx, failedID+"-0"); err != nil {
+		t.Fatal(err)
+	}
+	waitState(failedID, bullmq.StateCompleted)
+	if failures.Load() != 4 || parents.Load() != 4 {
+		t.Fatal("Manual retry lost original dependency")
+	}
+	if err = q.Retry(ctx, failedID); err == nil {
+		t.Fatal("Completed root was incorrectly retried")
+	}
+	stopWorker()
+	select {
+	case <-finished:
+	case <-ctx.Done():
+		t.Fatal("Worker shutdown timeout")
+	}
+}

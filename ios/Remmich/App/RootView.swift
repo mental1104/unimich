@@ -40,7 +40,7 @@ struct RootView: View {
             }
         }
         .overlay {
-            LoadingStateView(isLoading: loadingLabel != nil, label: loadingLabel ?? "Loading library")
+            LoadingStateView(isLoading: loadingLabel != nil, label: loadingLabel ?? "Loading library", compositorAnimation: true)
         }
         .task {
             #if DEBUG
@@ -49,6 +49,9 @@ struct RootView: View {
             guard scenePhase != .background else { return }
             await controller.start()
             LibraryBackgroundSyncCoordinator.shared.scheduleNextSync()
+            #if DEBUG
+                await LiveDeviceAcceptanceProbe.observeIdleRefreshIfRequested(session: controller)
+            #endif
         }
         .onChange(of: loadingLabel) { _, label in
             #if DEBUG

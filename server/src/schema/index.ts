@@ -70,6 +70,12 @@ import {
   ForkAssetAiScanTable,
 } from 'src/schema/tables/fork-asset-ai.table.js';
 import { ForkAssetTaskStatusTable } from 'src/schema/tables/fork-asset-task-status.table.js';
+import {
+  ForkAssetVersionTable,
+  ForkContentCatalogTable,
+  ForkContentIndexTable,
+  ForkContentObjectTable,
+} from 'src/schema/tables/fork-content-storage.table.js';
 import { ForkGeodataNameTable } from 'src/schema/tables/fork-geodata-name.table.js';
 import { ForkIphoneImageFingerprintTable } from 'src/schema/tables/fork-iphone-image-fingerprint.table.js';
 import { ForkIphoneSourceSnapshotTable } from 'src/schema/tables/fork-iphone-source-snapshot.table.js';
@@ -157,6 +163,10 @@ export class ImmichDatabase {
     ForkAssetAiModelCallTable,
     ForkAssetAiScanTable,
     ForkAssetTaskStatusTable,
+    ForkContentObjectTable,
+    ForkAssetVersionTable,
+    ForkContentIndexTable,
+    ForkContentCatalogTable,
     ForkGeodataNameTable,
     ForkIphoneImageFingerprintTable,
     ForkIphoneSourceSnapshotTable,
@@ -307,6 +317,10 @@ export interface DB {
 
   geodata_places: GeodataPlacesTable;
   fork_geodata_name: ForkGeodataNameTable;
+  fork_content_object: ForkContentObjectTable;
+  fork_asset_version: ForkAssetVersionTable;
+  fork_content_index: ForkContentIndexTable;
+  fork_content_catalog: ForkContentCatalogTable;
   fork_iphone_image_fingerprint: ForkIphoneImageFingerprintTable;
   fork_iphone_source_snapshot: ForkIphoneSourceSnapshotTable;
   fork_iphone_upload_origin: ForkIphoneUploadOriginTable;

@@ -243,6 +243,9 @@ struct LibraryIndexSynchronizationTests {
         let suite = "BackgroundSync-\(UUID().uuidString)"
         let preferences = try #require(UserDefaults(suiteName: suite))
         defer { fixture.cleanup(); preferences.removePersistentDomain(forName: suite) }
+        // 此组只核对索引复用；模拟用户已关闭缩略图补齐，缓存迁移另有独立回归。
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: Self.scope)
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: Self.scope)
         let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
         let source = IndexSource(buckets: ["2026-10-01": [Self.asset(id: "one", bucket: "2026-10-01")]])
         let controller = LibraryIndexController(source: source, store: store, preferences: preferences)
@@ -654,6 +657,8 @@ struct LibraryIndexSynchronizationTests {
         let bootstrap = await controller.bootstrap(session: .fixture)
 
         #expect(bootstrap != nil)
+        #expect(controller.indexedPhotoCount == 1)
+        #expect(controller.indexedVideoCount == 0)
         #expect(controller.storageReport.metadataBytes > 0)
         #expect(controller.storageReport.derivativeBytes == 1234)
         #expect(controller.storageReport.derivativeCount == 1)
