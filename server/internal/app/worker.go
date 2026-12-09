@@ -86,7 +86,7 @@ func workerDelay(ctx context.Context) bool {
 // RunWorker 装配独立 Go RAW worker 角色；不启动 API、cron、迁移或未实现队列。
 // 生命周期复用共享后台租约与 621 恢复门禁；全部消费者实际退出后才释放租约。
 func RunWorker(ctx context.Context, cfg config.Config, options config.Worker) error {
-	if len(options.Queues) != 1 || options.Queues[0] != "nikonPairing" {
+	if !options.Full && (len(options.Queues) != 1 || options.Queues[0] != "nikonPairing") {
 		return errors.New("worker queue set is not implemented")
 	}
 	unicode := searchunicode.New(options.UnicodeBinary)
@@ -104,6 +104,9 @@ func RunWorker(ctx context.Context, cfg config.Config, options config.Worker) er
 	pg.ConnConfig.RuntimeParams["application_name"] = "unimich-worker"
 	pg.ConnConfig.Tracer = observability.QueryTracer{}
 	pg.MaxConns = 4
+	if options.Full {
+		pg.MaxConns = 32
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, pg)
 	if err != nil {
 		return errors.New("worker database setup failed")
@@ -176,7 +179,11 @@ func RunWorker(ctx context.Context, cfg config.Config, options config.Worker) er
 			}
 			continue
 		}
-		err = runWorkerLease(runtimeCtx, cfg, lease, execution, status)
+		if options.Full {
+			err = runCompleteWorkerLease(runtimeCtx, cfg, lease, pool, probe, bus, metrics, unicode, status)
+		} else {
+			err = runWorkerLease(runtimeCtx, cfg, lease, execution, status)
+		}
 		closeErr := lease.Close()
 		if err != nil {
 			return err

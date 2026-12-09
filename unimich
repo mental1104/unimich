@@ -12,12 +12,11 @@ case "${1:-}:${2:-}" in
     exec "${NODE:-node}" server/tools/build-api-image.mjs "$3" "$4"
     ;;
   worker:image)
-    if [ "$#" -ne 5 ]; then
-      echo 'Usage: ./unimich worker image sha256:SOURCE unimich-worker:TAG /absolute/new-context' >&2
+    if [ "$#" -ne 4 ]; then
+      echo 'Usage: ./unimich worker image unimich-worker:TAG /absolute/prepared-context' >&2
       exit 2
     fi
-    # 当前worker镜像保留既有运行实现；本命令不把尚未完成接管的Go程序部署到生产。
-    exec "${NODE:-node}" server/tools/build-worker-image.mjs "$3" "$4" "$5"
+    exec "${NODE:-node}" server/tools/build-worker-image.mjs "$3" "$4"
     ;;
   api:build|worker:build)
     unimich_role=$1

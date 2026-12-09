@@ -1,3 +1,8 @@
+2026-12-09 完整Go worker接管入口（codex/feature-go-worker-takeover）
+- 来源dev 2c6da5749，官方基线v3.4.2，无上游同步。按用户先部署、运行中修复的要求，默认装配完整workerRole：18个允许消费的标准队列、68个标准任务路由、三个自定义队列、配置/事件订阅、目录监听、定时任务及视频负载门。原videoConversion/storageTemplateMigration/migration停用边界保留，不新增业务开关或主动重处理。
+- 运行入口不再限于RAW；全角色共享32连接数据库池及原维护租约，正常退出排空，失去维护/数据库门时取消并等待全部实际退出。接管现有安装时只读选择已安装向量扩展，不自动升级扩展、执行历史DDL或重建索引；媒体位置不一致直接拒绝启动。新镜像仅包含Go程序、冻结原生工具及公开时区/地理/插件资源，不复制TS后台应用；稳定工具层在前。
+- app/config定向Go测试及静态worker构建通过。准备器记录原像素工具及Go程序SHA256，来源为冻结worker公开数据和既有API工具层；未挂载生产照片。实际部署与TS后端移除结果后续补记，不以此声明完整业务验收。
+
 2026-12-09 worker退出时有界回收监督器连接（codex/fix-worker-shutdown）
 - 已部署源码7c2a1d3b5，worker镜像unimich-worker:shutdown-20261209-7c2a1d3b5 / sha256:bda571d3612f09f849d659158c8bccd619ae71abf2dfbeff2d5182d50202964c。原六层业务镜像不变，既有中文资源与四个schema模块逐字节及权限一致，仅更新监督器；构建上下文时间戳导致小COPY层摘要变化，不将其误认作业务文件改变。
 - 生产只更新worker镜像字段，完整Compose除该字段外一致，42项挂载/环境/端口/网络保留。确认此worker负责的队列无active作业；独立Go内容索引队列仍由原消费者运行，不等待或打断其任务。旧worker正常停止4.25秒；新worker实际停止3.922秒、code=0，随后启动健康、重启0，日志确认连接关闭及supervisor stopped。API、PG、Redis、ML、独立内容索引容器ID均未变；公开HTTPS ping正常，schema warnings为空，中文表44437行。私有回退配置及收据保存在Backup/immich/deployments/worker-shutdown-1796800117356，回退原bb1debe800ff镜像即可，无数据迁移。已整合origin/dev 47cae8ce7，保留另一会话上线的API与索引功能。

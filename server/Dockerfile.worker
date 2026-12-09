@@ -1,41 +1,27 @@
-# 从已核验的不可变来源保留原 TS worker；build-worker-image.mjs 创建冻结本地标签并还原公开 ENV。
-ARG IMMICH_WORKER_BASE
-FROM ${IMMICH_WORKER_BASE} AS worker-source
-# 后台不提供 Web 和上传 CLI；共享业务模块、已发布迁移及所有媒体工具保持原版本。
-RUN rm -rf /build/www /usr/src/app/cli /usr/src/app/server/bin/immich
-
-FROM worker-source AS worker-tools
-# 只保留合并后的系统/媒体工具，去掉旧镜像反复覆盖的历史应用层。
-RUN rm -rf /usr/src/app/server
-
-FROM worker-source AS worker-application
-# Node 依赖与业务程序分别复制，修改 dist 不重打包依赖层。
-RUN rm -rf /usr/src/app/server/node_modules
-
+# 原生Go后台：稳定工具在前、公开资源随后、业务程序最后；不复制TS应用。
 FROM scratch
-ARG IMMICH_WORKER_BASE
 WORKDIR /usr/src/app
-# 稳定工具、Node 运行时和依赖在前；业务程序与监督器在后。
-COPY --from=worker-tools / /
-COPY --from=worker-source /usr/src/app/server/node_modules/ /usr/src/app/server/node_modules/
-COPY --from=worker-application /usr/src/app/server/ /usr/src/app/server/
-COPY microservices-supervisor.mjs /usr/local/libexec/unimich-microservices.mjs
-# SOURCE_ENVIRONMENT：构建器在这里恢复冻结来源镜像的公开环境元数据。
-ENV NODE_ENV=production \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/src/app/server/bin \
-    LD_LIBRARY_PATH=/usr/lib/wsl/lib \
-    XDG_DATA_DIRS=/usr/lib/jellyfin-ffmpeg/share:/usr/local/share:/usr/share \
-    MAGICK_CONFIGURE_PATH=/etc/ImageMagick \
-    NVIDIA_DRIVER_CAPABILITIES=all \
-    NVIDIA_VISIBLE_DEVICES=all \
-    IMMICH_FORK_INSTA360_ENABLED=true \
-    VK_DRIVER_FILES=/usr/lib/jellyfin-ffmpeg/share/vulkan/icd.d/intel_icd.x86_64.json \
-    IMMICH_WORKERS_INCLUDE=microservices
-LABEL org.opencontainers.image.title="Unimich worker" \
-      org.opencontainers.image.licenses="AGPL-3.0" \
-      org.opencontainers.image.source="https://github.com/mental1104/immich" \
-      unimich.worker.source-image="${IMMICH_WORKER_BASE}"
+COPY postgres-runtime/ /
+COPY compression-runtime/ /
+COPY profile-image-runtime/ /
+COPY panorama-runtime/ /
+COPY search-unicode-runtime/ /
+COPY photo-edit-metadata-runtime/ /
+COPY photo-edit-image-runtime/ /
+COPY restic-runtime/ /
+COPY restic-proxy-runtime/ /
+COPY geodata/ /build/geodata/
+COPY geotz/ /build/geotz/
+COPY plugins/ /build/plugins/
+COPY identity/ /
+COPY certs/ /etc/ssl/certs/
+COPY notices/ /usr/share/doc/unimich/
+COPY build-versions/ /build/
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LD_LIBRARY_PATH=/usr/lib/wsl/lib XDG_DATA_DIRS=/usr/lib/jellyfin-ffmpeg/share:/usr/local/share:/usr/share MAGICK_CONFIGURE_PATH=/etc/ImageMagick IMMICH_WORKERS_INCLUDE=microservices UNIMICH_WORKER_QUEUES=all IMMICH_FORK_INSTA360_ENABLED=true VK_DRIVER_FILES=/usr/lib/jellyfin-ffmpeg/share/vulkan/icd.d/intel_icd.x86_64.json
+COPY binary /usr/local/bin/unimich-worker
+ARG UNIMICH_SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.title="Unimich Go worker" org.opencontainers.image.licenses="AGPL-3.0" org.opencontainers.image.revision="${UNIMICH_SOURCE_REVISION}"
 VOLUME /data
-HEALTHCHECK CMD immich-healthcheck
-ENTRYPOINT ["node", "/usr/local/libexec/unimich-microservices.mjs"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s CMD ["/usr/local/bin/unimich-worker","--healthcheck"]
+ENTRYPOINT ["/usr/local/bin/unimich-worker"]
 CMD []

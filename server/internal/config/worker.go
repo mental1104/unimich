@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"github.com/mental1104/immich/server/internal/domain"
 	"net"
 	"os"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 // Worker 描述分阶段原生 worker 的明确接管范围；未实现职责不会静默降级为可运行。
 type Worker struct {
+	Full                                         bool
 	Queues                                       []string
 	UnicodeBinary, HealthAddress, MetricsAddress string
 	JobMetrics                                   bool
@@ -46,8 +48,9 @@ func WorkerHealthAddress() (string, error) {
 // 新进程不提供 API；配置解析不触发 I/O，不输出环境中的连接凭据。
 func LoadWorker() (Worker, error) {
 	queues := workerSet(os.Getenv("UNIMICH_WORKER_QUEUES"))
-	if len(queues) != 1 || !queues["nikonPairing"] {
-		return Worker{}, errors.New("explicit migrated worker queue set required; currently nikonPairing only")
+	full := len(queues) == 0 || (len(queues) == 1 && queues["all"])
+	if !full && (len(queues) != 1 || !queues["nikonPairing"]) {
+		return Worker{}, errors.New("worker queue set must be all or nikonPairing")
 	}
 	included := workerSet(os.Getenv("IMMICH_WORKERS_INCLUDE"))
 	excluded := workerSet(os.Getenv("IMMICH_WORKERS_EXCLUDE"))
@@ -80,6 +83,10 @@ func LoadWorker() (Worker, error) {
 		return Worker{}, err
 	}
 	config := Worker{Queues: []string{"nikonPairing"}, UnicodeBinary: value("UNIMICH_SEARCH_UNICODE_BINARY", "/usr/local/bin/unimich-search-unicode"), HealthAddress: health, JobMetrics: metrics["job"]}
+	config.Full = full
+	if full {
+		config.Queues = domain.QueueNames()
+	}
 	if config.JobMetrics {
 		port, err := strconv.ParseUint(value("IMMICH_MICROSERVICES_METRICS_PORT", "8082"), 10, 16)
 		if err != nil || port == 0 {

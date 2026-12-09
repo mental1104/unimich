@@ -7,8 +7,8 @@ func TestStagedWorkerScope(t *testing.T) {
 	for _, key := range []string{"UNIMICH_WORKER_QUEUES", "IMMICH_WORKERS_INCLUDE", "IMMICH_WORKERS_EXCLUDE", "IMMICH_TELEMETRY_INCLUDE", "IMMICH_TELEMETRY_EXCLUDE", "DB_URL", "UNIMICH_WORKER_HEALTH_PORT", "IMMICH_MICROSERVICES_METRICS_PORT"} {
 		t.Setenv(key, "")
 	}
-	if _, err := LoadWorker(); err == nil {
-		t.Fatal("Implicit full queue scope accepted")
+	if options, err := LoadWorker(); err != nil || !options.Full || len(options.Queues) < 18 {
+		t.Fatalf("Full worker scope rejected: %+v %v", options, err)
 	}
 	t.Setenv("UNIMICH_WORKER_HEALTH_PORT", "2284")
 	t.Setenv("IMMICH_MICROSERVICES_METRICS_PORT", "8082")
