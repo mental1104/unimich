@@ -5,6 +5,11 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 )
 
+// ContentUploadReadiness 是可选的过渡能力；false 仅用于首次封存前沿用旧上传，错误不能静默绕过门禁。
+type ContentUploadReadiness interface {
+	Ready(context.Context) (bool, error)
+}
+
 // ContentUploadGate 为本次同步上传准备独立内容引用，不将候选是否命中暴露到 API。
 type ContentUploadGate interface {
 	// Prepare 校验完整存量覆盖、上传文件和精确恢复，返回 binding 与必须调用的指纹锁释放函数。

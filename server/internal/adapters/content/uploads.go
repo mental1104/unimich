@@ -13,8 +13,9 @@ import (
 
 // Uploads 借用全局目录和文件适配器；每次请求独立持有指纹锁直到资产事务结束。
 type Uploads struct {
-	catalog *postgres.ContentCatalog
-	files   *storage.ContentFiles
+	catalog          *postgres.ContentCatalog
+	files            *storage.ContentFiles
+	deferUntilSealed bool
 }
 
 // PossessionSource 在 ctx 下准备完整原文件候选，不返回来源身份；最终证明仍须验证完整摘要、大小和新鲜 HMAC。
@@ -44,13 +45,29 @@ func (s *Uploads) PossessionSource(ctx context.Context, digest []byte, size int6
 }
 
 // NewUploads 构造 catalog/files 的同步组合，不开启门禁或迁移数据库。
-func NewUploads(catalog *postgres.ContentCatalog, files *storage.ContentFiles) *Uploads {
-	return &Uploads{catalog: catalog, files: files}
+func NewUploads(catalog *postgres.ContentCatalog, files *storage.ContentFiles, deferUntilSealed ...bool) *Uploads {
+	deferGate := len(deferUntilSealed) > 0 && deferUntilSealed[0]
+	return &Uploads{catalog: catalog, files: files, deferUntilSealed: deferGate}
+}
+
+// Ready 仅在显式延迟启用模式下等待首次封存；封存后不因单个新异常而退回旧上传。
+func (s *Uploads) Ready(ctx context.Context) (bool, error) {
+	if !s.deferUntilSealed {
+		return true, nil
+	}
+	return s.catalog.InventorySealed(ctx)
 }
 
 // Prepare 在 ctx 下先确认全部旧文件仍与封存证据一致，再验证 input 并固定独立内容对象。
 // 即使匹配其他用户也只返回内部 binding；完整文件恢复验证通过后才允许上传事务提交。
 func (s *Uploads) Prepare(ctx context.Context, input domain.StagedMedia) (*domain.ContentBinding, func() error, error) {
+	ready, err := s.Ready(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ready {
+		return nil, func() error { return nil }, nil
+	}
 	generation, generationError := s.catalog.InventoryGeneration(ctx)
 	if generationError != nil {
 		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Content inventory requires verification; retry later"}

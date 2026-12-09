@@ -329,8 +329,8 @@ func verifyContentInventoryDatabase(t *testing.T, ctx context.Context, pool *pgx
 	if _, err = pool.Exec(ctx, `UPDATE asset SET "updateId"=gen_random_uuid() WHERE id=$1`, id); err != nil {
 		t.Fatal(err)
 	}
-	if pending, err := catalog.InventoryPendingCount(ctx); err != nil || pending != total-9 {
-		t.Fatal("Updated inventory was treated as verified")
+	if pending, err := catalog.InventoryPendingCount(ctx); err != nil || pending != total-10 {
+		t.Fatal("Metadata-only update invalidated a stable file fingerprint")
 	}
 	if _, err = pool.Exec(ctx, `INSERT INTO fork_content_catalog("fingerprintVersion",ready,"verifiedAt") VALUES (1,true,now())`); err != nil {
 		t.Fatal(err)

@@ -20,9 +20,9 @@ import (
 
 // main 只接受显式 --scan；输出不含资产 ID、源路径或 EXIF，失败不回显数据库连接信息。
 func main() {
-	valid := len(os.Args) == 2 && (os.Args[1] == "--scan" || os.Args[1] == "--seal" || os.Args[1] == "--worker" || os.Args[1] == "--pause" || os.Args[1] == "--resume") || len(os.Args) == 3 && (os.Args[1] == "--audit" || os.Args[1] == "--enqueue" || os.Args[1] == "--status" || os.Args[1] == "--retry")
+	valid := len(os.Args) == 2 && (os.Args[1] == "--scan" || os.Args[1] == "--seal" || os.Args[1] == "--worker" || os.Args[1] == "--pause" || os.Args[1] == "--resume" || os.Args[1] == "--start" || os.Args[1] == "--healthcheck") || len(os.Args) == 3 && (os.Args[1] == "--audit" || os.Args[1] == "--enqueue" || os.Args[1] == "--status" || os.Args[1] == "--retry")
 	if !valid {
-		fmt.Fprintln(os.Stderr, "Usage: content-inventory --scan|--seal|--audit PATH|--enqueue LIMIT|--worker|--pause|--resume|--status ID|--retry ID")
+		fmt.Fprintln(os.Stderr, "Usage: content-inventory --scan|--seal|--audit PATH|--enqueue LIMIT|--start|--worker|--healthcheck|--pause|--resume|--status ID|--retry ID")
 		os.Exit(1)
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

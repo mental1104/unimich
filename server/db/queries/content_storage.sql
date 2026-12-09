@@ -71,7 +71,10 @@ kind=EXCLUDED.kind,format=EXCLUDED.format,fingerprint=EXCLUDED.fingerprint,"file
 -- 只报告完整性，不打开全局门禁；指纹完成也不能替代读写/COW/回收入口兼容验收。
 -- name: ContentInventoryPendingCount :one
 SELECT count(*) FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
-WHERE (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR (i.signature::jsonb ->> 'updateId') IS DISTINCT FROM a."updateId"::text)
+WHERE (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR a."isOffline" OR octet_length(i."fileSHA256") IS DISTINCT FROM 32
+ OR (i.signature::jsonb ->> 'path') IS DISTINCT FROM COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")
+ OR (COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END) IS NOT NULL
+ AND i."fileSHA1" IS DISTINCT FROM COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)))
 AND NOT EXISTS (SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready' AND o."fingerprintVersion"=$1);
 
 -- 逻辑路径不替换成共用物理路径，既有 API 不暴露跨用户共用关系。
