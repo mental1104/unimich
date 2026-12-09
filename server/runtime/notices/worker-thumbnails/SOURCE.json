@@ -1,0 +1,12 @@
+{
+  "kind": "worker_native_image_current_source",
+  "sources": {
+    "server/tools/profile-image/main.cpp": "70aa555e1aa988a52f04287efd56e9b0b09562ee11895d1eafd9148bf06a3ac3",
+    "server/tools/profile-image/worker_thumbnails.hpp": "8ca474f24a7b63806bae8fd3ae6c806d0476c043087fff85656258ea5439cf60"
+  },
+  "binarySHA256": "6904d055daa228e4df79eee1c8543f650a8ebf27263d72b600776198f3560b75",
+  "builder": "sha256:bbb0b4ab8de165b1e11c4c04ef423e9054e6a34cff3f214de7ce38c83e42dfaa",
+  "referenceCases": 47,
+  "goBridgeMatched": true,
+  "originalMediaUsed": false
+}
