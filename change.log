@@ -1,6 +1,8 @@
 2026-12-09 内容指纹回填提升至双并发
 - 来源codex/fix-content-inventory-concurrency，基于dev a5031caac，官方基线v3.4.2，无上游同步。独立内容队列本地及Redis全局并发由1改为2，消费者GOMAXPROCS改为2；批内仍逐文件处理，低CPU/IO优先级、256MiB Go软内存和512MiB容器上限保持。上传/API契约、完整文件校验、失败阻止封存及原片只读不变。
 - 定向ContentIndex测试、jobqueue及消费者vet、静态消费者构建通过。network=none独占Valkey验证两个消费者合计两批并行、第三批等待后继续，以及原暂停/依赖阻塞/三次失败/指定重试测试通过；合成任务不访问生产数据。部署及生产短窗观察另记，不从并发翻倍推断吞吐翻倍。
+- 已部署unimich-content-index:parallel2-20261209-403c89f48，镜像sha256:410f628739c3d23233ebad1743ae8bfd5517acb330651ee9db406f1de0d43ee9。生产Redis全局并发2、active作业2，消费者healthy/重启0，公开HTTPS ping返回pong；API及普通worker容器ID不变。对照私有备份确认只读挂载、安全设置、内存和其他环境保持，只有消费者镜像及GOMAXPROCS改变。保留原运行及失败记录，无新建扫描、清队列、数据库迁移或强制开门。
+- 短窗观察CPU约38%、RSS约53MiB；核验通过索引从16:57:17的19470到16:57:58的19513，失败项184未变。批次文件大小/格式和缓存条件不同，未做同数据集吞吐/P50/P95/I/O基准，不能据此宣称加速倍数。部署配置及前后容器快照保存在NAS私有Backup/immich/deployments/content-index-concurrency-20261209，不入Git。
 - 回退恢复旧消费者镜像和GOMAXPROCS=1，启动时重设全局并发1；保留同一运行、已有索引及失败记录，不清队列或强制启用门禁。
 
 2026-12-09 完整Go worker已接管生产与TS后端退出
