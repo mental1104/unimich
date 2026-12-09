@@ -222,7 +222,16 @@ func (s *ContentIndexQueue) Retry(ctx context.Context, id string) error {
 // ctx 取消停止领取和处理；process 可被两个批次同时调用，必须隔离批次状态。
 // 进程取消后作业留给 stalled 恢复；不清队列、不吞掉单文件失败、不启动全库扫描。
 func (s *ContentIndexQueue) Run(ctx context.Context, process ContentIndexProcessor) error {
-	if err := s.q.SetGlobalConcurrency(ctx, contentInventoryConcurrency); err != nil {
+	return s.RunWithConcurrency(ctx, contentInventoryConcurrency, process)
+}
+
+// RunWithConcurrency 在ctx下以1到8批并发运行process，同时设置Redis全局上限。
+// process的批次状态必须独立；取消沿用stalled恢复，不清理原任务或吞掉失败。
+func (s *ContentIndexQueue) RunWithConcurrency(ctx context.Context, concurrency int, process ContentIndexProcessor) error {
+	if concurrency < 1 || concurrency > 8 {
+		return errors.New("Inventory concurrency must be between 1 and 8")
+	}
+	if err := s.q.SetGlobalConcurrency(ctx, int64(concurrency)); err != nil {
 		return err
 	}
 	// 心跳只由真实消费者写入，暂停不等于离线；崩溃后 30 秒自动失效，不把队列非空当作 worker 存活。
@@ -275,7 +284,7 @@ func (s *ContentIndexQueue) Run(ctx context.Context, process ContentIndexProcess
 			return nil, err
 		}
 		return process(ctx, j.Name, batch, checkpoint)
-	}, &bullmq.WorkerOptions{Backend: s.backend, Name: "content-index-v1", Concurrency: contentInventoryConcurrency, MaxStartedAttempts: 10})
+	}, &bullmq.WorkerOptions{Backend: s.backend, Name: "content-index-v1", Concurrency: concurrency, MaxStartedAttempts: 10})
 	if err != nil {
 		return err
 	}

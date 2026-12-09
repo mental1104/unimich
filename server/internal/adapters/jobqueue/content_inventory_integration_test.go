@@ -3,6 +3,7 @@ package jobqueue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync/atomic"
 	"testing"
@@ -11,7 +12,17 @@ import (
 	bullmq "github.com/taskforcesh/bullmq-go"
 )
 
-// TestContentIndexParallelOwnedRedis 用独占 Redis 验证两个副本合计只执行两批，第三批等待释放。
+// TestContentIndexConcurrencyBounds 验证无效并发在连接Redis前拒绝；t核对边界，不产生队列副作用。
+func TestContentIndexConcurrencyBounds(t *testing.T) {
+	queue := &ContentIndexQueue{}
+	for _, concurrency := range []int{-1, 0, 9} {
+		if err := queue.RunWithConcurrency(context.Background(), concurrency, nil); err == nil {
+			t.Fatal("Invalid inventory concurrency accepted")
+		}
+	}
+}
+
+// TestContentIndexParallelOwnedRedis 用独占Redis验证两个副本合计不超过2或4批，额外批次等待。
 // t 接收超时和并发上限断言；所有任务均为合成数据，不访问生产队列或照片。
 func TestContentIndexParallelOwnedRedis(t *testing.T) {
 	addr := os.Getenv("UNIMICH_CONTENT_QUEUE_TEST_ADDR")
@@ -21,24 +32,33 @@ func TestContentIndexParallelOwnedRedis(t *testing.T) {
 	if addr != "127.0.0.1:6379" {
 		t.Fatal("Owned loopback Redis required")
 	}
+	for _, concurrency := range []int{2, 4} {
+		t.Run(fmt.Sprint(concurrency), func(t *testing.T) { checkContentIndexParallel(t, addr, concurrency) })
+	}
+}
+
+// checkContentIndexParallel 在独占addr按concurrency创建上限+1个合成批次；t检查全局等待与恢复。
+// 每个配置使用不同Redis数据库，完成后停止两个消费者，不访问生产。
+func checkContentIndexParallel(t *testing.T, addr string, concurrency int) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	q, err := NewContentIndexQueue(addr, "", "", 14)
+	q, err := NewContentIndexQueue(addr, "", "", 16-concurrency)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer q.Close()
-	other, err := NewContentIndexQueue(addr, "", "", 14)
+	other, err := NewContentIndexQueue(addr, "", "", 16-concurrency)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer other.Close()
-	entered := make(chan struct{}, 3)
+	entered := make(chan struct{}, concurrency+1)
 	release := make(chan struct{})
 	finished := make(chan error, 2)
 	workerCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	// 两个消费者共享全局上限；扫描节点等待统一屏障，不允许第三个提前进入。
+	// 两个消费者共享全局上限；扫描节点等待统一屏障，不允许额外批次提前进入。
 	process := func(ctx context.Context, phase string, _ ContentIndexBatch, _ func(any) error) (any, error) {
 		if phase == "scan" {
 			entered <- struct{}{}
@@ -50,21 +70,25 @@ func TestContentIndexParallelOwnedRedis(t *testing.T) {
 		}
 		return true, nil
 	}
-	go func() { finished <- q.Run(workerCtx, process) }()
-	go func() { finished <- other.Run(workerCtx, process) }()
-	if _, err = q.Add(ctx, "33333333333333333333333333333333", []ContentIndexBatch{{After: "a", Through: "b"}, {After: "b", Through: "c"}, {After: "c", Through: "d"}}, true); err != nil {
+	go func() { finished <- q.RunWithConcurrency(workerCtx, concurrency, process) }()
+	go func() { finished <- other.RunWithConcurrency(workerCtx, concurrency, process) }()
+	var batches []ContentIndexBatch
+	for i := 0; i <= concurrency; i++ {
+		batches = append(batches, ContentIndexBatch{After: fmt.Sprintf("%04d", i), Through: fmt.Sprintf("%04d", i+1)})
+	}
+	if _, err = q.Add(ctx, fmt.Sprintf("%032x", concurrency), batches, true); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
+	for range concurrency {
 		select {
 		case <-entered:
 		case <-ctx.Done():
-			t.Fatal("Two concurrent batches did not start")
+			t.Fatal("Concurrent batches did not start")
 		}
 	}
 	select {
 	case <-entered:
-		t.Fatal("Global concurrency exceeded two")
+		t.Fatal("Global concurrency exceeded configured limit")
 	case <-time.After(200 * time.Millisecond):
 	}
 	close(release)

@@ -110,16 +110,23 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 		defer files.Close()
 		catalog := postgres.NewContentCatalog(pool)
 		var remote contentremote.Config
+		concurrency := 2
 		remoteEnabled := os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS") != ""
 		if remoteEnabled {
 			remote = contentremote.Config{Address: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS"), User: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_USER"), KeyFile: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KEY"), KnownHosts: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS"), Executable: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE")}
 			if err = remote.Validate(); err != nil {
 				return err
 			}
-			fmt.Fprintln(os.Stderr, "Content inventory remote computation enabled; local computation disabled")
+			if value := os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY"); value != "" {
+				concurrency, err = strconv.Atoi(value)
+				if err != nil || concurrency < 1 || concurrency > 8 {
+					return errors.New("Remote inventory concurrency must be between 1 and 8")
+				}
+			}
+			fmt.Fprintf(os.Stderr, "Content inventory remote computation enabled; local computation disabled; concurrency=%d\n", concurrency)
 		}
 		reads := make(chan struct{}, 1)
-		err = q.Run(ctx, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
+		err = q.RunWithConcurrency(ctx, concurrency, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
 			// 每批惰性复用一个SSH会话；coverage补算也走远端，不恢复NAS本地解析。
 			if remoteEnabled {
 				computer := contentremote.NewComputer(ctx, remote)
