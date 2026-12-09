@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -56,6 +57,22 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// 运维SIGUSR1只抓取有界协程栈，不终止进程、不触发业务重试；用于实际启动阻塞定位。
+	diagnostics := make(chan os.Signal, 1)
+	signal.Notify(diagnostics, syscall.SIGUSR1)
+	defer signal.Stop(diagnostics)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-diagnostics:
+				slog.Warn("Worker goroutine snapshot requested")
+				buffer := make([]byte, 1<<20)
+				_, _ = os.Stderr.Write(buffer[:runtime.Stack(buffer, true)])
+			}
+		}
+	}()
 	slog.Info("Starting Go worker", "queues", options.Queues)
 	return app.RunWorker(ctx, cfg, options)
 }

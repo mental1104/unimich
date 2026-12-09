@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"math"
 	"sync"
 
@@ -55,15 +56,19 @@ func (s *workerConfigurationRuntime) Initialize(ctx context.Context) error {
 	if err = s.core.ConfigureGlobals(ctx, snapshot); err != nil {
 		return err
 	}
+	slog.Info("Initializing worker configuration", "stage", "backup")
 	if err = s.worker.backupConfiguration.Initialize(ctx, snapshot); err != nil {
 		return err
 	}
+	slog.Info("Initializing worker configuration", "stage", "integrity")
 	if err = s.worker.integrityConfiguration.Initialize(ctx, snapshot); err != nil {
 		return err
 	}
+	slog.Info("Initializing worker configuration", "stage", "library")
 	if err = s.library.Initialize(ctx, snapshot); err != nil {
 		return err
 	}
+	slog.Info("Initializing worker configuration", "stage", "queues-and-model")
 	return s.configureRemaining(ctx, snapshot, nil, false)
 }
 
