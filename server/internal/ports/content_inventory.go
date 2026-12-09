@@ -3,7 +3,14 @@ package ports
 import (
 	"context"
 	"github.com/mental1104/immich/server/internal/domain"
+	"io"
 )
+
+// ContentComputer 对借用的原片流做远端计算；实例由单个批次拥有，不接触资产路径和数据库。
+type ContentComputer interface {
+	// InspectContent 消费size字节及旧recovery，返回证据、单文件失败码或传输错误；ctx取消终止连接。
+	InspectContent(ctx context.Context, source io.Reader, size int64, recovery []byte) (domain.ContentEvidence, string, error)
+}
 
 // ContentInventoryStore 只保存存量核验证据；不提供开启全局门禁或删除原片的方法。
 type ContentInventoryStore interface {

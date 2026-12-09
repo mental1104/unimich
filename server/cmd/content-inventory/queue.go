@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/adapters/contentremote"
 	"github.com/mental1104/immich/server/internal/adapters/jobqueue"
 	"github.com/mental1104/immich/server/internal/adapters/postgres"
 	"github.com/mental1104/immich/server/internal/adapters/storage"
@@ -108,7 +109,23 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 		}
 		defer files.Close()
 		catalog := postgres.NewContentCatalog(pool)
+		var remote contentremote.Config
+		remoteEnabled := os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS") != ""
+		if remoteEnabled {
+			remote = contentremote.Config{Address: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_ADDRESS"), User: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_USER"), KeyFile: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KEY"), KnownHosts: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS"), Executable: os.Getenv("IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE")}
+			if err = remote.Validate(); err != nil {
+				return err
+			}
+			fmt.Fprintln(os.Stderr, "Content inventory remote computation enabled; local computation disabled")
+		}
+		reads := make(chan struct{}, 1)
 		err = q.Run(ctx, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
+			// 每批惰性复用一个SSH会话；coverage补算也走远端，不恢复NAS本地解析。
+			if remoteEnabled {
+				computer := contentremote.NewComputer(ctx, remote)
+				defer computer.Close()
+				return application.RunContentIndexNode(ctx, catalog, storage.NewRemoteInventoryFiles(files, computer, reads), phase, batch, checkpoint)
+			}
 			return application.RunContentIndexNode(ctx, catalog, files, phase, batch, checkpoint)
 		})
 	default:
