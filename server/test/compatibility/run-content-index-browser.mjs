@@ -57,6 +57,15 @@ try {
   await expect(page.getByText('Global gate requested; waiting for verified coverage', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Start full backfill', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled({ timeout: 15000 });
+  // 一次控制请求失败不能永久锁住控件；之后恢复真实网络并重试相同操作。
+  await page.route('**/api/admin/fork/content-inventory', async route => {
+    if (route.request().method() === 'PUT') await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Synthetic network failure"}' });
+    else await route.continue();
+  });
+  await panel.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Pause', exact: true })).toBeEnabled();
+  await page.unroute('**/api/admin/fork/content-inventory');
   await panel.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByText('Backfill queue paused', { exact: true })).toBeVisible({ timeout: 15000 });
   await panel.getByRole('button', { name: 'Resume', exact: true }).click();

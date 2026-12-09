@@ -14,14 +14,15 @@
         )
       : 0,
   );
-  const stale = $derived(query.isError || command.isError);
+  // 命令失败仍允许在有效状态下重试；只有读取进度失败才禁用依赖该状态的操作。
+  const stale = $derived(query.isError);
   const busy = $derived(command.isPending);
 </script>
 
 <section class="my-5 space-y-4 rounded-2xl border border-gray-200 p-5 dark:border-gray-700" aria-live="polite">
   <h2 class="text-lg font-semibold">{$t('content_inventory.title')}</h2>
   <p class="text-sm text-gray-600 dark:text-gray-300">{$t('content_inventory.description')}</p>
-  {#if stale}<p role="alert" class="text-red-600">{$t('content_inventory.stale')}</p>{/if}
+  {#if stale || command.isError}<p role="alert" class="text-red-600">{$t('content_inventory.stale')}</p>{/if}
   {#if progress}
     <p>
       {$t('content_inventory.counts', {
