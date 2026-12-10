@@ -3,6 +3,8 @@
 - 读取接口isTrashed按deletedAt映射，但RestoreAssets/RestoreTrash/EmptyAssetTrash只筛选status=trashed，历史记录可能可见却恢复/清空无效。三个查询现在兼容active且deletedAt非空，仅限本人/指定ID；保留isOffline，不复活status=deleted，不改变正常在线资产或他人记录。HTTP路径、DTO、逐项恢复输入计数、鉴权及原worker清理链路不变。
 - SQL源修改后用既有sqlc v1.31.1重新生成；专属空PostgreSQL真实验证单项恢复、全部恢复、清空、重复操作、离线保持、永久删除及跨用户边界通过，相关应用测试及vet通过。扩展现有独立HTTP客户端，在HTTP新建的合成资产上仅用受限SQL模拟旧状态，核对详情、恢复与清空；其执行及上线结果另记，不把数据库测试当成HTTP验收。
 - 仅本轮获授权的维护：单独移出0字节JPG并通过原单资产AssetDelete清理登记，保留回退资料；两个缺失路径记录显式标trashed并保留原删除时间。当前图库文件名遍历及数据库身份查询未找到可核对的替代原片，未把缩略图当原片或猜测改路径。私有维护证据在Backup/immich/maintenance/zero-and-offline-20261210，无真实文件名/资产ID或凭据进入代码。
+- 隔离HTTP回归56次请求全部通过（无失败），包括历史标记详情/单项恢复/全体恢复/清空、离线保留、其他用户保护、PIN与逐项权限、真实原片/派生文件清理及配额；合成用户和资产清理后均为0。首次启动窗口请求未发出，第二轮普通文件脚本因测试栈启用共享内容写入而不适用，关闭隔离栈该开关后完整通过；脚本已显式检查适用模式，不把这轮普通文件检查充当共享内容或Live Photo验收。
+- 已仅替换生产API为trash-state-20261210-87705e429，镜像sha256:50b9c7805c4eb428a12fa951c2aafe610525ad7763bb5a55f91b010c1737aafd，来源87705e429d84d7c7a95dcee8f9b3abffcff42a06。API healthy、HTTPS ping通过；worker和回填消费者ID、环境与挂载比对保持，生产共享内容配置未被隔离测试设置覆盖。私有快照保存在Backup/immich/deployments/trash-state-20261210，无生产恢复/清空压测或客户端真机验收。
 - 无生产DDL、全库修复、原片批量改动、worker/消费者改造或门禁开启。API回退使用部署前镜像及配置；仅改了用户明确授权的三个资产状态/删除动作，原有回填和离线自动恢复流程保留。
 
 2026-12-10 修复内容指纹的URI条目与恢复配方容量失败

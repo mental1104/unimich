@@ -14,6 +14,7 @@ const identity=JSON.parse(readFileSync(resolve(state,'identity.json'),'utf8'));
 assert.equal(identity.project,`immich-contract-${createHash('sha256').update(state).digest('hex').slice(0,10)}`);
 const container=JSON.parse(execFileSync('docker',['inspect',`${identity.project}-api-1`],{encoding:'utf8'}))[0];
 assert.equal(container.Image,identity.api);
+assert(!container.Config.Env.includes('IMMICH_FORK_CONTENT_STORAGE_ENABLED=true'),'Normal lifecycle harness requires content storage disabled');
 // 同一客户端允许冻结的 TS 参照和 Go 候选，实际镜像身份写入运行证据。
 assert.equal(container.Config.Labels['com.docker.compose.project'],identity.project);
 assert(container.Mounts.every(m=>m.Type==='volume'&&m.Name.startsWith(identity.project+'_')));
@@ -99,11 +100,11 @@ try{
  assert.equal((await request('lifecycle-restore-empty','POST','/api/trash/restore/assets',200,{ids:[]},a.accessToken)).body.count,0);
  await request('lifecycle-restore-other-denied','POST','/api/trash/restore/assets',400,{ids:[other.id]},a.accessToken);
  // 只在隔离测试库为本轮资产模拟旧版离线标记，读取DTO与真实HTTP操作必须一致。
- sql(`UPDATE asset SET status='active',"deletedAt"='1970-01-02T12:00:00Z',"isOffline"=true WHERE id=${uuid(first.id)};`);
+ sql(`UPDATE asset SET status='active',"deletedAt"=now(),"isOffline"=true WHERE id=${uuid(first.id)};`);
  assert.equal((await request('legacy-trash-info','GET','/api/assets/'+first.id,200,undefined,a.accessToken)).body.isTrashed,true);
  assert.equal((await request('legacy-trash-selected-restore','POST','/api/trash/restore/assets',200,{ids:[first.id]},a.accessToken)).body.count,1);
  assert.equal(assetState(first.id).deleted,null);assert.equal(assetState(first.id).offline,true);checkFiles(first.paths,true);
- sql(`UPDATE asset SET "deletedAt"='1970-01-02T12:00:00Z' WHERE id IN (${uuid(first.id)},${uuid(other.id)});`);
+ sql(`UPDATE asset SET "deletedAt"=now() WHERE id IN (${uuid(first.id)},${uuid(other.id)});`);
  assert.equal((await request('legacy-trash-restore-all-owner','POST','/api/trash/restore',200,undefined,a.accessToken)).body.count,1);
  assert.equal(assetState(first.id).deleted,null);assert(assetState(other.id).deleted);assert.equal(assetState(first.id).offline,true);
  assert.equal((await request('legacy-trash-restore-other-owner','POST','/api/trash/restore/assets',200,{ids:[other.id]},b.accessToken)).body.count,1);
