@@ -5,6 +5,8 @@
 - storage/application/app完整包测试与相关vet通过；合成JPEG/PNG/HEIC/整文件验证逻辑路径缺失时仍精确恢复、独立元数据版本、时间/后缀、工具修改隔离、取消和临时文件清理。此前169请求使用冻结TypeScript worker对照，未覆盖本次Go消费缺口；本轮原生Go worker HTTP验收、部署和定向修复结果另记，不以健康检查代替。
 - 已用真实Go worker在独占内部网络栈完成16次HTTP闭环：JPEG/PNG/HEIC及共享本体的独立元数据版本均metadata completed、两级缩略图生成且原片逐字节一致；临时账号清理为0。已部署worker content-originals-20261210-r1（sha256:3db2bbaa405f338435d381363a0d1e32fe1c4310c649d057d79c4c5b9c1449ca，来源57241aa2e），API与视频消费者ID保持不变。仅重试已归档8个失败ID，8条均completed、各2份缩略图；目标HEIC本地时间已恢复23:46，未增删照片记录。
 - 另以真实详情/时间线HTTP复现日期契约不一致：同一createdAt详情为毫秒UTC、时间线为无时区微秒字符串。Unimich按远端ID和展示版本时间精确合并，差异可使同一照片保留两项。时间线两日期字段现统一为JS Date毫秒UTC，底层数据与排序精度不变；增量同步出口原本已采用毫秒口径，不改其游标或协议。真实失败断言和修复后回归结果分别记录，尚未声称手机真机确认。
+- 时间线修复后原生Go消费者与API共24次HTTP请求通过，详情/时间线同UUID两日期字符串完全相同；旧API在9请求阶段可稳定复现微秒/毫秒差异。已上线API photo-reupload-20261210-r1（sha256:1b2427a36cb38a6575d6d4b47a7c206963541bf6d42a5c816df2d3f5a648274d，来源69953130b），三服务healthy、HTTPS ping正常，照片门禁保留true，API换版未重启worker和视频消费者；原VIDEO扫描持续active。没有修改Swift客户端或要求重新上传原片，手机界面最终合并仍未真机核验。
+- 已独立核验8张照片的16份登记缩略图文件存在且非空；一次性重试工具/清单已从worker删除，操作源码与原始回执仅存私有Backup/immich/diagnostics/photo-reupload-20261210，部署回退资料在Backup/immich/deployments/worker-content-originals-20261210。未向Git写入原片、凭据、真实EXIF或私有报告。新测试流程先后恢复独占栈原冻结worker；不改变生产数据库、Redis或视频任务生命周期。
 - 回退可切回部署前worker镜像并保留全部内容引用；已上传文件仍须通过支持版本读取的消费者处理，回退旧worker不等于缺图问题消失。API与视频回填消费者保持当前镜像与任务身份。
 
 2026-12-10 照片独立上传门禁与指纹方法固定
