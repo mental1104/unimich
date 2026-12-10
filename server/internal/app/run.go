@@ -120,7 +120,11 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		return errors.New("media root unavailable")
 	}
 	defer files.Close()
-	contentCatalog := postgres.NewContentCatalog(pool)
+	contentCatalog, err := postgres.NewUploadContentCatalog(ctx, pool)
+	if err != nil {
+		return errors.New("content lock pool setup failed")
+	}
+	defer contentCatalog.Close()
 	var contentSchema bool
 	if err = pool.QueryRow(ctx, `SELECT to_regclass('public.fork_content_object') IS NOT NULL`).Scan(&contentSchema); err != nil {
 		return errors.New("Content schema check failed")

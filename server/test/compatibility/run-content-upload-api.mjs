@@ -166,6 +166,17 @@ function sql(statement) {
   }).trim());
 }
 
+/** unsealOwnedEmptyInventory 仅为本轮独占空测试库设置未封存状态，核对容器/卷和空库后才写。
+ * 不接受 SQL 参数，不修改资产或生产设置；用于证明照片能力不依赖全库 ready。
+ */
+function unsealOwnedEmptyInventory() {
+  assert(photo); owned('database'); owned('api');
+  assert.equal(sql('SELECT count(*)::integer FROM asset;'), 0);
+  docker(['exec', '-i', identity.project + '-database-1', 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'immich'], {
+    input: 'BEGIN; LOCK TABLE asset IN SHARE MODE; DO $$ BEGIN IF EXISTS(SELECT 1 FROM asset) THEN RAISE EXCEPTION \'Owned empty library required\'; END IF; END $$; UPDATE fork_content_catalog SET ready=false,"verifiedAt"=NULL WHERE "fingerprintVersion"=1; COMMIT;'
+  });
+}
+
 /** uuid 校验 value 是实际 API UUID，返回安全的 SQL 字面量，仅供独立只读结果核验。 */
 function uuid(value) { assert.match(value, /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i); return "'" + value + "'"; }
 
@@ -306,6 +317,8 @@ function pixelVariant(sample) {
   const worker = identity.project + '-worker-1';
   const folder = '/tmp/' + runID;
   const target = folder + '/pixels.jpg';
+  docker(['exec', worker, 'node', '-e', "require('fs').mkdirSync(process.argv[1],{recursive:true,mode:448})", folder]);
+  docker(['cp', resolve(sampleFolder,sample.file), worker + ':' + folder + '/' + sample.file]);
   docker(['exec', '-w', '/usr/src/app/server', worker, 'node', '-e',
     "require('sharp')(process.argv[1]).resize(32,32,{fit:'inside'}).jpeg().toFile(process.argv[2]).catch(()=>process.exit(1))",
     folder + '/' + sample.file, target]);
@@ -359,7 +372,7 @@ try {
     assert(gateEnv.includes('IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED=true'), 'Owned photo gate required');
     assert(gateEnv.includes('IMMICH_FORK_CONTENT_STORAGE_ENABLED=true'), 'Owned content storage required');
     assert.equal(sql('SELECT count(*)::integer FROM asset;'), 0, 'Empty owned library required');
-    sql('UPDATE fork_content_catalog SET ready=false,"verifiedAt"=NULL WHERE "fingerprintVersion"=1;');
+    unsealOwnedEmptyInventory();
     // 先制造一个旧存储照片：门禁关闭时进入原路径；再启用照片模式，验证缺证据失败而视频继续。
     await contentGate(false);
     const oldSample = manifest.samples.find(value => value.format === 'png');
@@ -376,9 +389,11 @@ try {
     immediateEvidence('video-bypasses-incomplete-photo-gate', [oldVideo.id], true);
     await waitForWorker(oldVideo.id);
     // 单照片维护入口只生成真实索引；不封存全库、不触碰视频任务。
-    const refresh = JSON.parse(docker(['exec', identity.project + '-api-1', '/content-inventory', '--refresh-photo', oldPhoto.id]));
+    const refreshRaw = docker(['exec', identity.project + '-api-1', '/content-inventory', '--refresh-photo', oldPhoto.id]);
+    writeFileSync(resolve(output,'single-photo-refresh.json'), refreshRaw, {mode: 0o600});
+    const refresh = JSON.parse(refreshRaw);
     assert.equal(refresh.Verified, 1);
-    assert.equal(sql('SELECT ready FROM fork_content_catalog WHERE "fingerprintVersion"=1;'), false);
+    assert.equal(sql('SELECT to_json(ready) FROM fork_content_catalog WHERE "fingerprintVersion"=1;'), false);
     checks.push({label: 'photo-scope-fails-closed', failedPhotoBlocksPhotos: true, videoUploadContinues: true, globalSealed: false});
     // 同一账号同时首传同一合成编辑版，验证只有一次创建，其他请求返回本人同一个资产。
     const concurrentBytes = pixelVariant(manifest.samples.find(value => value.format === 'jpeg'));
@@ -474,8 +489,8 @@ try {
     await download(sample.format + '-B-after-A-deleted', b, second.id, bytes);
     await synchronize(sample.format + '-B-sync-after-A-deleted', b, [[second.id, sample.sha1]], [first.id]);
   }
-  if (photo) assert.equal(sql('SELECT ready FROM fork_content_catalog WHERE "fingerprintVersion"=1;'), false, 'Photo gate sealed whole library');
-} catch (error) { failure = { message: error.message }; }
+  if (photo) assert.equal(sql('SELECT to_json(ready) FROM fork_content_catalog WHERE "fingerprintVersion"=1;'), false, 'Photo gate sealed whole library');
+} catch (error) { failure = { message: error.message, stack: error.stack }; }
 finally {
   try {
     stopInventory();

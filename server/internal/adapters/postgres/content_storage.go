@@ -15,10 +15,37 @@ import (
 
 // ContentCatalog 管理全局内容目录和版本事务；不自动迁移、启用功能或执行任何文件删除。
 // pool 由进程持有；只有已完成文件验证的同步上传流程可以提交版本。
-type ContentCatalog struct{ pool *pgxpool.Pool }
+type ContentCatalog struct {
+	pool      *pgxpool.Pool
+	locks     *pgxpool.Pool
+	ownsLocks bool
+}
 
 // NewContentCatalog 借用 pool 构造适配器，不启动后台作业或修改数据库。
-func NewContentCatalog(pool *pgxpool.Pool) *ContentCatalog { return &ContentCatalog{pool: pool} }
+func NewContentCatalog(pool *pgxpool.Pool) *ContentCatalog {
+	return &ContentCatalog{pool: pool, locks: pool}
+}
+
+// NewUploadContentCatalog 为 API 指纹会话单独分配有界锁池；ctx 仅控制构造。
+// pool 继续由调用者持有；锁等待不会占满业务事务连接。返回实例必须在请求结束后 Close。
+func NewUploadContentCatalog(ctx context.Context, pool *pgxpool.Pool) (*ContentCatalog, error) {
+	cfg := pool.Config()
+	cfg.MaxConns = 4
+	cfg.MinConns = 0
+	cfg.MinIdleConns = 0
+	locks, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &ContentCatalog{pool: pool, locks: locks, ownsLocks: true}, nil
+}
+
+// Close 只关闭本实例拥有的上传锁池，绝不关闭借用的业务连接池。
+func (s *ContentCatalog) Close() {
+	if s.ownsLocks {
+		s.locks.Close()
+	}
+}
 
 // ContentSession 持有单个指纹的会话锁，文件验证期间不打开数据库事务。
 // 调用者必须串行使用并关闭它；不同指纹可以并发，Close 不能与其他方法并发。
@@ -36,7 +63,7 @@ func (s *ContentCatalog) Lock(ctx context.Context, evidence domain.ContentEviden
 	if evidence.Version != domain.ContentFingerprintVersion || (evidence.Kind != "whole-file" && evidence.Kind != "image-body") || len(evidence.Fingerprint) < 64 || len(evidence.Fingerprint) > 256 {
 		return nil, errors.New("Invalid content identity")
 	}
-	connection, err := s.pool.Acquire(ctx)
+	connection, err := s.locks.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
