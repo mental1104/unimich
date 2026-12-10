@@ -140,7 +140,8 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 		b.conditions = append(b.conditions, truncated+`=`+target+`::timestamptz`)
 	}
 	viewer := b.bind(actor.User.ID) + "::uuid"
-	columns := []string{`asset.duration`, `asset.id`, `asset.visibility`, `(asset."isFavorite" AND asset."ownerId"=` + viewer + `) AS "isFavorite"`, `(asset.type='IMAGE') AS "isImage"`, `(asset."deletedAt" IS NOT NULL) AS "isTrashed"`, `asset."livePhotoVideoId"`, `(SELECT motion."fileSizeInByte"::double precision FROM asset_exif motion WHERE motion."assetId"=asset."livePhotoVideoId") AS "livePhotoVideoFileSize"`, `asset."fileCreatedAt" AT TIME ZONE 'UTC' AS "fileCreatedAt"`, `asset."createdAt" AT TIME ZONE 'UTC' AS "createdAt"`, `asset."ownerId"`, `asset_exif."projectionType"`, `coalesce(CASE WHEN asset.height=0 OR asset.width=0 THEN 1 ELSE round(asset.width::numeric/asset.height::numeric,3) END,1) AS ratio`, `asset.status`, `encode(asset.thumbhash,'base64') AS thumbhash`, `extract(epoch FROM (asset."localDateTime" AT TIME ZONE 'UTC'-asset."fileCreatedAt" AT TIME ZONE 'UTC'))::real/3600 AS "localOffsetHours"`}
+	// 与详情DTO的JS Date毫秒UTC口径一致；客户端以这些时间固定展示版本，微秒差异会拆开同一远端ID。
+	columns := []string{`asset.duration`, `asset.id`, `asset.visibility`, `(asset."isFavorite" AND asset."ownerId"=` + viewer + `) AS "isFavorite"`, `(asset.type='IMAGE') AS "isImage"`, `(asset."deletedAt" IS NOT NULL) AS "isTrashed"`, `asset."livePhotoVideoId"`, `(SELECT motion."fileSizeInByte"::double precision FROM asset_exif motion WHERE motion."assetId"=asset."livePhotoVideoId") AS "livePhotoVideoFileSize"`, `to_char(asset."fileCreatedAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "fileCreatedAt"`, `to_char(asset."createdAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`, `asset."ownerId"`, `asset_exif."projectionType"`, `coalesce(CASE WHEN asset.height=0 OR asset.width=0 THEN 1 ELSE round(asset.width::numeric/asset.height::numeric,3) END,1) AS ratio`, `asset.status`, `encode(asset.thumbhash,'base64') AS thumbhash`, `extract(epoch FROM (asset."localDateTime" AT TIME ZONE 'UTC'-asset."fileCreatedAt" AT TIME ZONE 'UTC'))::real/3600 AS "localOffsetHours"`}
 	names := []string{"duration", "id", "visibility", "isFavorite", "isImage", "isTrashed", "livePhotoVideoId", "livePhotoVideoFileSize", "fileCreatedAt", "localOffsetHours", "createdAt", "ownerId", "projectionType", "ratio", "status", "thumbhash"}
 	if !q.MetadataHidden {
 		columns = append(columns, `asset_exif.city`, `asset_exif.country`)
@@ -178,7 +179,7 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 	}
 	dateOrder := `(asset."localDateTime" AT TIME ZONE 'UTC')::date`
 	if q.OrderBy == "createdAt" {
-		dateOrder = `"createdAt"`
+		dateOrder = `asset."createdAt"`
 	}
 	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + dateOrder + ` ` + direction + `,asset."fileCreatedAt" ` + direction + `,asset."originalFileName" ` + direction + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
 	var raw string

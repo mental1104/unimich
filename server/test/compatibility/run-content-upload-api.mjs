@@ -264,6 +264,19 @@ async function synchronize(label, actor, expected, forbidden = []) {
   assert(!assets.some(value => forbidden.includes(value.id)), 'Foreign or deleted asset leaked into synchronization');
 }
 
+/** displayDates 核对 actor 的 id 在详情和时间线输出相同毫秒UTC日期，防止客户端把同一UUID显示为两项。
+ * 两次GET都在已核验的独占栈；label仅记录格式，不记录私人拍摄时间。
+ */
+async function displayDates(label, actor, id) {
+  const detail = await request(label+'-display-detail','GET','/api/assets/'+id,200,actor.token);
+  const month = (detail.localDateTime ?? detail.fileCreatedAt).slice(0,7)+'-01T00:00:00.000Z';
+  const bucket = await request(label+'-display-bucket','GET','/api/timeline/bucket?timeBucket='+encodeURIComponent(month),200,actor.token);
+  const index = bucket.id.indexOf(id); assert(index >= 0,'Uploaded asset missing from timeline');
+  assert.equal(bucket.createdAt[index],detail.createdAt,'Display revision date precision differs');
+  assert.equal(bucket.fileCreatedAt[index],detail.fileCreatedAt,'Capture date format differs');
+  checks.push({label:label+'-display-date-consistency',sameRemoteID:true,sameMillisecondUTC:true});
+}
+
 /** immediateEvidence 在上传响应后立即核验两个用户独立资产及底层内容，禁止等待后台补做引用。
  * ids 为同一本体的版本资产；global 必须只有一个 ready 内容对象，每条 current 引用的原文件摘要独立保留。
  */
@@ -446,6 +459,7 @@ try {
     assert.equal(second.status, 'created'); assert.notEqual(first.id, second.id);
     immediateEvidence(sample.format + '-cross-user-at-response', [first.id, second.id], sample.format === 'mp4');
     await Promise.all([waitForWorker(first.id), waitForWorker(second.id)]);
+    await displayDates(sample.format, a, first.id);
     await download(sample.format + '-A-original', a, first.id, bytes);
     await download(sample.format + '-B-original', b, second.id, bytes);
     await request(sample.format + '-B-denied-A-original', 'GET', '/api/assets/' + first.id + '/original', 404, b.token, undefined, true);
