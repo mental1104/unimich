@@ -14,14 +14,18 @@ TypeScript worker 的过渡补丁负责按资产版本读取完整内容，保�
 
 ```mermaid
 flowchart LR
-  A[固定 UUID 范围的扫描批次] --> B[覆盖核验]
+  A[内部有序扫描：照片优先、同类时间倒序] --> B[同序覆盖核验及补算]
   B --> C[全库封存]
   C --> D[自动启用同步上传门禁]
 ```
 
 管理员可在 Web「管理 → 任务」的存量指纹面板查看覆盖数量、失败资产及错误码、作业依赖、暂停状态和消费者心跳，并开始、暂停、继续或重试指定失败作业。管理接口为 `GET/PUT /api/admin/fork/content-inventory`，仅管理员可用，不改变官方队列枚举或 SDK。
 
-任务在 `immich_bull` 前缀下使用独立队列 `fork-content-inventory-v1`。专用原生消费者由 `server/Dockerfile.content-index` 构建，启动命令为 `content-inventory --worker`；API 和消费者启动时都不会自行创建全库任务。消费者只读挂载原片，以 nice 15、空闲 I/O 优先级、生产 Go 并行度 1 及 512 MiB 容器内存上限运行。普通 Go worker 与专用内容消费者分开运行。
+任务在 `immich_bull` 前缀下使用独立队列。API 与消费者同时设置 `IMMICH_FORK_CONTENT_INVENTORY_ORDERED=true` 时使用 `fork-content-inventory-v2`：扫描和覆盖补算共用内部文件调度器，先照片、后视频，同类按拍摄时间倒序，缺失时用导入时间，ID 倒序打破并列。一个类型的在途文件全部退出后才领取下一类型；并发只保证分派顺序，完成顺序取决于文件大小。
+
+有序 DAG 依次执行扫描、覆盖核验、封存，一次只运行一个 DAG 节点，节点内部并发计算文件。旧 `fork-content-inventory-v1` 的 UUID 批次保留暂停，不改写任务载荷或清空失败记录。有效文件签名及完整摘要匹配时复用原索引，不重读原片；重试重新取得排序快照并继续复用。单文件失败保留，覆盖不完整时不能封存；网络和数据库错误最多尝试三次。运行期间新加入的资产由下一次覆盖快照补算，仍遵守相同顺序。
+
+专用原生消费者由 `server/Dockerfile.content-index` 构建，启动命令为 `content-inventory --worker`；API 和消费者启动时都不会自行创建全库任务。消费者只读挂载原片，以 nice 15、空闲 I/O 优先级、生产 Go 并行度 1 及 512 MiB 容器内存上限运行。普通 Go worker 与专用内容消费者分开运行。
 
 回填只读取原片，写入已有指纹索引表及 Redis 作业进度，不改照片、EXIF 或文件名。NAS 的私有目录可能需要读取权限：生产消费者丢弃其他 Linux capabilities，仅保留 `DAC_READ_SEARCH`；42 个媒体挂载和容器根目录均为只读，不授予写权限绕过能力。
 
@@ -51,7 +55,7 @@ flowchart LR
 | 变量 | 含义 |
 | --- | --- |
 | `IMMICH_FORK_CONTENT_COMPUTE_ADDRESS` | 已授权 SSH 主机与端口 |
-| `IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY` | 远端批次并发，默认 2，允许 1–16；生产设为 16 |
+| `IMMICH_FORK_CONTENT_COMPUTE_CONCURRENCY` | 远端计算并发，默认 2，允许 1–16；生产设为 8；有序模式为节点内部的文件并发 |
 | `IMMICH_FORK_CONTENT_COMPUTE_READ_CONCURRENCY` | 单个 NAS 消费者原片读取并发，默认 1，允许 1–4；生产先设为 4，按吞吐与热负载观察可降档 |
 | `IMMICH_FORK_CONTENT_COMPUTE_PLATFORM` | 默认 darwin；Windows 设为 windows |
 | `IMMICH_FORK_CONTENT_COMPUTE_USER` | 受信计算机的 SSH 用户 |
@@ -59,7 +63,7 @@ flowchart LR
 | `IMMICH_FORK_CONTENT_COMPUTE_KNOWN_HOSTS` | 已核验主机密钥文件的只读路径；不自动接受新密钥 |
 | `IMMICH_FORK_CONTENT_COMPUTE_EXECUTABLE` | 计算端原生程序的绝对路径（Windows 使用无空格的 C:/...exe 路径），仅允许固定安全字符 |
 
-远端计算并发按配置运行；生产同时允许十六批，单个 NAS 消费者内最多四份原片流读取；若磁盘争用或热负载抵消收益，可单独降低读取并发。计算进程不固定绑定核心，由所在操作系统调度；读取速度不足时不保证多个核心持续满载。NAS 固定文件句柄，计算前后检查本地文件签名，核对既有完整 SHA-1 与回传证据的版本、大小和摘要长度；数据库仍仅在资产版本未变时提交。远端的 inode 不参与 NAS 索引签名。传输截断、断连、取消和主机校验失败均不得提交成功索引。
+远端计算并发按配置运行；生产同时允许八份文件计算，单个 NAS 消费者内最多四份原片流读取；若磁盘争用或热负载抵消收益，可单独降低读取并发。计算进程不固定绑定核心，由所在操作系统调度；读取速度不足时不保证多个核心持续满载。NAS 固定文件句柄，计算前后检查本地文件签名，核对既有完整 SHA-1 与回传证据的版本、大小和摘要长度；数据库仍仅在资产版本未变时提交。远端的 inode 不参与 NAS 索引签名。传输截断、断连、取消和主机校验失败均不得提交成功索引。
 
 生产模式将 NAS 转发进程的 Go 并行度限制为 1，保留低 CPU/I/O 优先级和原内存上限。当前 NAS 内核不支持容器 CFS 硬限额，不能宣称限制到半个 CPU 核。每个远端计算进程并行度 2、软内存上限 512 MiB。NAS 仍需读取完整原片，磁盘发热不会因计算迁移消失；降温幅度和全库吞吐需要同条件实测。
 

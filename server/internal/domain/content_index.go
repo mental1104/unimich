@@ -8,6 +8,12 @@ type ContentIndexRange struct {
 	Sample, Seal   bool
 }
 
+// ContentInventoryOrder 只保存排序快照的资产身份与类型，不携带路径、EXIF 或恢复配方。
+// 顺序由存储层固定为照片、视频、其他类型，各类拍摄时间倒序并用 ID 打破并列。
+type ContentInventoryOrder struct {
+	ID, Type string
+}
+
 // ContentIndexCounts 描述实际数据库覆盖，失败和离线不能当作已完成；不携带路径或 EXIF。
 type ContentIndexCounts struct {
 	Total    int64                 `json:"total"`

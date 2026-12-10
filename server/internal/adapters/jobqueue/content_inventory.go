@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/redis/go-redis/v9"
+	"os"
 	"time"
 
 	bullmq "github.com/taskforcesh/bullmq-go"
@@ -31,6 +32,8 @@ type ContentIndexProcessor func(ctx context.Context, phase string, batch Content
 // ContentIndexQueue 使用现有 Redis/BullMQ 前缀的独立队列，不启动消费者，不触碰已有队列。
 // q/flows 由本对象拥有，调用者最后 Close；任务与失败证据不会自动删除。
 type ContentIndexQueue struct {
+	name    string
+	ordered bool
 	q       *bullmq.Queue
 	flows   *bullmq.FlowProducer
 	backend bullmq.BackendFactory
@@ -38,9 +41,15 @@ type ContentIndexQueue struct {
 }
 
 // NewContentIndexQueue 仅建立 addr 的队列句柄；认证值不进入日志，db 与原服务配置一致。
+// 显式启用有序调度时使用 v2 命名空间，API 与消费者必须同时配置；v1 的任务和依赖保持原样。
 func NewContentIndexQueue(addr, username, password string, db int) (*ContentIndexQueue, error) {
+	ordered := os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_ORDERED") == "true"
+	name := contentInventoryQueue
+	if ordered {
+		name = "fork-content-inventory-v2"
+	}
 	b := redisbackend.New(redisbackend.Options{Addr: addr, Username: username, Password: password, DB: db, Prefix: "immich_bull", PoolSize: 2})
-	q, err := bullmq.NewQueue(contentInventoryQueue, &bullmq.QueueOptions{Backend: b, SkipMetasUpdate: true})
+	q, err := bullmq.NewQueue(name, &bullmq.QueueOptions{Backend: b, SkipMetasUpdate: true})
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +58,7 @@ func NewContentIndexQueue(addr, username, password string, db int) (*ContentInde
 		_ = q.Close()
 		return nil, err
 	}
-	return &ContentIndexQueue{q: q, flows: f, backend: b, control: redis.NewClient(&redis.Options{Addr: addr, Username: username, Password: password, DB: db, PoolSize: 2})}, nil
+	return &ContentIndexQueue{name: name, ordered: ordered, q: q, flows: f, backend: b, control: redis.NewClient(&redis.Options{Addr: addr, Username: username, Password: password, DB: db, PoolSize: 2})}, nil
 }
 
 // Close 释放本实例连接；不移除、重试或取消任何任务。
@@ -72,7 +81,7 @@ func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []Con
 		return "", err
 	}
 	node := func(phase, id string, data ContentIndexBatch) bullmq.FlowJob {
-		return bullmq.FlowJob{Name: phase, QueueName: contentInventoryQueue, Data: data, Opts: &bullmq.JobOptions{JobID: id, Attempts: bullmq.Int64(3), RemoveOnComplete: keep, RemoveOnFail: keep, StackTraceLimit: bullmq.Int64(0)}}
+		return bullmq.FlowJob{Name: phase, QueueName: s.name, Data: data, Opts: &bullmq.JobOptions{JobID: id, Attempts: bullmq.Int64(3), RemoveOnComplete: keep, RemoveOnFail: keep, StackTraceLimit: bullmq.Int64(0)}}
 	}
 	root := node("finish", runID, ContentIndexBatch{Sample: sample})
 	verify := node("coverage", runID+"-coverage", ContentIndexBatch{Sample: sample})
@@ -81,9 +90,17 @@ func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []Con
 		root.Data = ContentIndexBatch{Sample: sample, Seal: true}
 		verify.Data = ContentIndexBatch{Sample: sample, Seal: true}
 	}
-	for i, b := range batches {
-		b.Sample = sample
-		verify.Children = append(verify.Children, node("scan", fmt.Sprintf("%s-%d", runID, i), b))
+	if s.ordered {
+		if sample {
+			return "", errors.New("Ordered inventory requires a complete plan")
+		}
+		// 新调度的 scan 与 coverage 均由同一个文件调度器执行；保留 v1 命名空间供回退。
+		verify.Children = []bullmq.FlowJob{node("scan", runID+"-scan", ContentIndexBatch{})}
+	} else {
+		for i, b := range batches {
+			b.Sample = sample
+			verify.Children = append(verify.Children, node("scan", fmt.Sprintf("%s-%d", runID, i), b))
+		}
 	}
 	root.Children = []bullmq.FlowJob{verify}
 	_, err := s.flows.Add(ctx, root, nil)
@@ -97,7 +114,7 @@ func (s *ContentIndexQueue) WithControl(ctx context.Context, run func(context.Co
 		return err
 	}
 	token := hex.EncodeToString(nonce[:])
-	key := "immich_bull:" + contentInventoryQueue + ":control-lock"
+	key := "immich_bull:" + s.name + ":control-lock"
 	ok, err := s.control.SetNX(ctx, key, token, 30*time.Second).Result()
 	if err != nil {
 		return err
@@ -131,7 +148,7 @@ func (s *ContentIndexQueue) Start(ctx context.Context, ranges []domain.ContentIn
 	if _, err := s.Add(ctx, id, ranges, false, true); err != nil {
 		return err
 	}
-	return s.control.HSet(ctx, "immich_bull:"+contentInventoryQueue+":meta", "contentRunId", id).Err()
+	return s.control.HSet(ctx, "immich_bull:"+s.name+":meta", "contentRunId", id).Err()
 }
 
 // Overview 返回真实 BullMQ 计数、暂停标志及最多二十条失败/执行中作业；不读取或泄露照片路径。
@@ -149,12 +166,12 @@ func (s *ContentIndexQueue) Overview(ctx context.Context) (domain.ContentIndexQu
 	if err != nil {
 		return out, err
 	}
-	alive, cause := s.control.Exists(ctx, "immich_bull:"+contentInventoryQueue+":consumer").Result()
+	alive, cause := s.control.Exists(ctx, "immich_bull:"+s.name+":consumer").Result()
 	if cause != nil {
 		return out, cause
 	}
 	out.WorkerOnline = alive > 0
-	out.RunID, err = s.control.HGet(ctx, "immich_bull:"+contentInventoryQueue+":meta", "contentRunId").Result()
+	out.RunID, err = s.control.HGet(ctx, "immich_bull:"+s.name+":meta", "contentRunId").Result()
 	if err != nil && err != redis.Nil {
 		return out, err
 	}
@@ -231,6 +248,10 @@ func (s *ContentIndexQueue) RunWithConcurrency(ctx context.Context, concurrency 
 	if concurrency < 1 || concurrency > 16 {
 		return errors.New("Inventory concurrency must be between 1 and 16")
 	}
+	if s.ordered {
+		// 有序节点内部并行文件，跨进程仍只允许一个 DAG 节点，不能叠加放大并发或打破类型屏障。
+		concurrency = 1
+	}
 	if err := s.q.SetGlobalConcurrency(ctx, int64(concurrency)); err != nil {
 		return err
 	}
@@ -243,7 +264,7 @@ func (s *ContentIndexQueue) RunWithConcurrency(ctx context.Context, concurrency 
 		defer ticker.Stop()
 		for {
 			write, cancel := context.WithTimeout(heartbeatCtx, 2*time.Second)
-			_ = s.control.Set(write, "immich_bull:"+contentInventoryQueue+":consumer", time.Now().UnixMilli(), 30*time.Second).Err()
+			_ = s.control.Set(write, "immich_bull:"+s.name+":consumer", time.Now().UnixMilli(), 30*time.Second).Err()
 			cancel()
 			select {
 			case <-heartbeatCtx.Done():
@@ -253,7 +274,7 @@ func (s *ContentIndexQueue) RunWithConcurrency(ctx context.Context, concurrency 
 		}
 	}()
 	defer func() { stopHeartbeat(); <-heartbeatDone }()
-	w, err := bullmq.NewWorker(contentInventoryQueue, func(ctx context.Context, j *bullmq.Job) (any, error) {
+	w, err := bullmq.NewWorker(s.name, func(ctx context.Context, j *bullmq.Job) (any, error) {
 		var batch ContentIndexBatch
 		if err := json.Unmarshal(j.Data, &batch); err != nil {
 			return nil, errors.New("Invalid inventory payload")

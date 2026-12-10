@@ -33,3 +33,11 @@ type ContentIndexFiles interface {
 	ContentInventoryFiles
 	InventorySignature(context.Context, domain.ContentInventorySource) (string, error)
 }
+
+// OrderedContentIndexStore 在原核验能力上提供排序身份快照和按 ID 重新读取的当前来源。
+// ctx 取消终止查询；快照不持有事务，RecordInventory 仍负责拒绝扫描中发生的版本变化。
+type OrderedContentIndexStore interface {
+	ContentIndexStore
+	PlanOrderedInventory(context.Context) ([]domain.ContentInventoryOrder, error)
+	InventorySource(context.Context, string) (domain.ContentInventorySource, error)
+}

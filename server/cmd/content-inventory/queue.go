@@ -18,6 +18,7 @@ import (
 	"github.com/mental1104/immich/server/internal/application"
 	"github.com/mental1104/immich/server/internal/config"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
 )
 
 // queueCommand 在显式 --enqueue/--worker 等运维命令下访问独立队列；不挂在上传调用链。
@@ -133,7 +134,33 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 			fmt.Fprintf(os.Stderr, "Content inventory remote computation enabled; local computation disabled; platform=%s concurrency=%d read_concurrency=%d\n", platform, concurrency, readConcurrency)
 		}
 		reads := make(chan struct{}, readConcurrency)
-		err = q.RunWithConcurrency(ctx, concurrency, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
+		queueConcurrency := concurrency
+		ordered := os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_ORDERED") == "true"
+		if ordered {
+			// 每个有序 DAG 节点内部并发处理文件；全局一次只运行一个节点，保持阶段依赖。
+			queueConcurrency = 1
+		}
+		err = q.RunWithConcurrency(ctx, queueConcurrency, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
+			if ordered && (phase == "scan" || phase == "coverage") {
+				fmt.Fprintf(os.Stderr, "Ordered inventory started; images first; capture time descending; concurrency=%d read_concurrency=%d\n", concurrency, readConcurrency)
+				// 每个协程独占 SSH 客户端；读取信号量仍是所有协程共享的四路上限。
+				factory := func(ctx context.Context) (ports.ContentIndexFiles, func()) {
+					if remoteEnabled {
+						computer := contentremote.NewComputer(ctx, remote)
+						return storage.NewRemoteInventoryFiles(files, computer, reads), computer.Close
+					}
+					return files, func() {}
+				}
+				summary, err := application.RunOrderedContentInventory(ctx, catalog, concurrency, factory, checkpoint)
+				if err == nil && phase == "coverage" {
+					pending, e := catalog.InventoryPendingCount(ctx)
+					err = e
+					if err == nil && pending > 0 {
+						err = errors.New("Inventory has unresolved assets")
+					}
+				}
+				return summary, err
+			}
 			// 每批惰性复用一个SSH会话；coverage补算也走远端，不恢复NAS本地解析。
 			if remoteEnabled {
 				computer := contentremote.NewComputer(ctx, remote)

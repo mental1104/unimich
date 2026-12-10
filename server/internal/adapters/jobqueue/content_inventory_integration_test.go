@@ -12,6 +12,77 @@ import (
 	bullmq "github.com/taskforcesh/bullmq-go"
 )
 
+// TestContentIndexOrderedOwnedRedis 在独占 Redis 验证有序 scan/coverage/finish 依赖、三次重试与旧任务保留。
+// t 仅使用合成范围，不连接生产或删除旧队列；内部文件并发由应用层测试覆盖。
+func TestContentIndexOrderedOwnedRedis(t *testing.T) {
+	addr := os.Getenv("UNIMICH_CONTENT_QUEUE_TEST_ADDR")
+	if addr == "" {
+		t.Skip("Owned Redis harness required")
+	}
+	if addr != "127.0.0.1:6379" {
+		t.Fatal("Owned loopback Redis required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	old, err := NewContentIndexQueue(addr, "", "", 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	const run = "00000000000000000000000000f01234"
+	if err = old.Pause(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = old.Add(ctx, run, []ContentIndexBatch{{After: "a", Through: "b"}}, true); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("IMMICH_FORK_CONTENT_INVENTORY_ORDERED", "true")
+	q, err := NewContentIndexQueue(addr, "", "", 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	if _, err = q.Add(ctx, run, nil, false, true); err != nil {
+		t.Fatal(err)
+	}
+	events := make(chan string, 16)
+	var attempts atomic.Int32
+	workerCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	done := make(chan error, 1)
+	// 网络失败仍是有界的原 scan 重试；coverage 不能提前越过扫描依赖。
+	process := func(ctx context.Context, phase string, _ ContentIndexBatch, _ func(any) error) (any, error) {
+		events <- phase
+		if phase == "scan" && attempts.Add(1) < 3 {
+			return nil, errors.New("Synthetic transfer failure")
+		}
+		return true, nil
+	}
+	go func() { done <- q.RunWithConcurrency(workerCtx, 1, process) }()
+	for _, want := range []string{"scan", "scan", "scan", "coverage", "finish"} {
+		select {
+		case got := <-events:
+			if got != want {
+				t.Fatalf("Unexpected stage %s instead of %s", got, want)
+			}
+		case <-ctx.Done():
+			t.Fatal("Ordered DAG stalled")
+		}
+	}
+	if job, err := old.q.Job(ctx, run+"-0"); err != nil || job == nil {
+		t.Fatal("Original range job disappeared")
+	}
+	if paused, err := old.q.IsPaused(ctx); err != nil || !paused {
+		t.Fatal("Legacy queue was resumed")
+	}
+	stop()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal("Worker did not stop")
+	}
+}
+
 // TestContentIndexConcurrencyBounds 验证无效并发在连接Redis前拒绝；t核对边界，不产生队列副作用。
 func TestContentIndexConcurrencyBounds(t *testing.T) {
 	queue := &ContentIndexQueue{}
