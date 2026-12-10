@@ -251,6 +251,10 @@ func (p *heifParser) items(box heifBox) map[int]*heifItem {
 			if c.pos < c.end {
 				heifEnsure(c.text() == "")
 			}
+		} else if kind == "uri " {
+			// URI 类型只描述该内部条目的载荷；不访问网络，也不把未知载荷当可剥离元数据。
+			// 原始 infe、内部 extent 和引用仍参与结构指纹，URI 内容变化必须产生不同身份。
+			heifEnsure(c.text() != "")
 		} else {
 			heifEnsure(metadata || backupHEIFImages[kind])
 		}
@@ -572,7 +576,7 @@ func (p *heifParser) inspect() ([]backupImagePiece, string) {
 		width = 4
 	}
 	primary := items[pitm.uint(width)]
-	heifEnsure(primary != nil && !primary.metadata)
+	heifEnsure(primary != nil && !primary.metadata && backupHEIFImages[primary.kind])
 	pitm.finish()
 	if dinf != nil {
 		p.dataInformation(*dinf)

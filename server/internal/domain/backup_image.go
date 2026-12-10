@@ -15,6 +15,10 @@ import (
 
 const backupImageLimit = 64 * 1024 * 1024
 
+// errBackupRecoveryTooLarge 区分合法图像的恢复配方超限与图像结构损坏。
+// 原压缩配方上限保持不变；内容指纹可对该限制保守退回完整文件身份。
+var errBackupRecoveryTooLarge = errors.New("Backup metadata recovery exceeds size limit")
+
 // backupImagePiece 只引用源文件的连续片段；metadata表示可由恢复配方替换的原元数据。
 type backupImagePiece struct {
 	data     []byte
@@ -131,7 +135,7 @@ func CreateBackupSelfRecovery(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	if compressed.Len() > 1024*1024 {
-		return nil, errors.New("Backup metadata recovery exceeds size limit")
+		return nil, errBackupRecoveryTooLarge
 	}
 	return compressed.Bytes(), nil
 }

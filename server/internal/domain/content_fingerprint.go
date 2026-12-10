@@ -24,10 +24,12 @@ type ContentEvidence struct {
 }
 
 // InspectContent 为只读 data 生成完整摘要与版本化本体指纹，不重新编码或修改源文件。
-// 未识别或超过大小限制的输入按整文件判重；已识别图像解析失败返回错误，不能冒充本体索引已完成。
+// 未识别、超过图像大小限制或恢复配方容量超限的输入按整文件判重；不丢弃任何源字节。
+// 已识别图像结构解析失败仍返回错误，不能冒充本体索引已完成。
 func InspectContent(data []byte) (ContentEvidence, error) {
 	shaOne, shaTwo := sha1.Sum(data), sha256.Sum256(data)
 	evidence := ContentEvidence{Version: ContentFingerprintVersion, Kind: "whole-file", Format: "binary", Fingerprint: hex.EncodeToString(shaTwo[:]), FileSHA1: shaOne[:], FileSHA256: shaTwo[:], Size: int64(len(data))}
+	wholeFile := evidence
 	if len(data) == 0 {
 		return ContentEvidence{}, errors.New("Empty content")
 	}
@@ -72,6 +74,11 @@ func InspectContent(data []byte) (ContentEvidence, error) {
 	}
 	evidence.Kind = "image-body"
 	evidence.Recovery, err = CreateBackupSelfRecovery(data)
+	if errors.Is(err, errBackupRecoveryTooLarge) {
+		// 超限是恢复资料的容量限制，不是原片读取失败。保留完整字节身份和原片，
+		// 不放宽旧配方协议，也不让无法无损恢复的元数据版本共享图像本体。
+		return wholeFile, nil
+	}
 	if err != nil {
 		return ContentEvidence{}, err
 	}

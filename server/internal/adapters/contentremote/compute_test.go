@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -120,7 +121,11 @@ func TestOwnedComputeSSH(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	limit := 45 * time.Second
+	if os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_REPAIR_INPUT") != "" {
+		limit = 2 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	c := NewComputer(ctx, cfg)
 	defer c.Close()
@@ -151,6 +156,7 @@ func TestOwnedComputeSSH(t *testing.T) {
 			count++
 		}
 	}
+	count += verifyRepairSamplesSSH(t, ctx, c)
 	// 连接中断不能返回成功或回落本地计算；重试由NAS队列负责。
 	_ = c.conn.Close()
 	if _, _, err := c.InspectContent(ctx, bytes.NewReader([]byte("disconnect")), 10, nil); err == nil {
@@ -178,6 +184,48 @@ func TestOwnedComputeSSH(t *testing.T) {
 		t.Fatal("Canceled remote accepted")
 	}
 	t.Logf("Remote verified %d original/recovery computations, disconnect, host rejection and cancellation", count)
+}
+
+// verifyRepairSamplesSSH 在显式私有清单下对照本地与真实远端的修复后证据；未设置时不读取任何照片。
+// ctx 约束全部传输，c 由调用方独占；t 仅输出样本序号及通用错误，返回已通过数量。
+func verifyRepairSamplesSSH(t *testing.T, ctx context.Context, c *Computer) int {
+	t.Helper()
+	input := os.Getenv("UNIMICH_CONTENT_COMPUTE_TEST_REPAIR_INPUT")
+	if input == "" {
+		return 0
+	}
+	if !strings.HasPrefix(input, "/tmp/content-failure-evidence-") || filepath.Base(input) != "sources.json" {
+		t.Fatal("Private remote repair fixture required")
+	}
+	raw, err := os.ReadFile(input)
+	if err != nil {
+		t.Fatal("Remote repair fixture unavailable")
+	}
+	var paths []string
+	if json.Unmarshal(raw, &paths) != nil || len(paths) == 0 || len(paths) > 50 {
+		t.Fatal("Invalid remote repair fixture")
+	}
+	for i, path := range paths {
+		file, err := os.Open(path)
+		if err != nil {
+			t.Fatalf("Remote repair sample %d unavailable", i)
+		}
+		data, err := io.ReadAll(io.LimitReader(file, 64*1024*1024+1))
+		_ = file.Close()
+		if err != nil || len(data) > 64*1024*1024 {
+			t.Fatal("Remote repair sample size invalid")
+		}
+		want, err := domain.InspectContent(data)
+		if err != nil {
+			t.Fatalf("Repair sample %d local inspection failed", i)
+		}
+		want.Recovery = nil
+		got, failure, err := c.InspectContent(ctx, bytes.NewReader(data), int64(len(data)), nil)
+		if err != nil || failure != "" || !reflect.DeepEqual(got, want) {
+			t.Fatalf("Repair sample %d remote evidence differs", i)
+		}
+	}
+	return len(paths)
 }
 
 // TestComputeFailedInput 验证原片流读失败不会生成成功回执，及回执长度上限保护。
