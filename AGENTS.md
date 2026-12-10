@@ -74,3 +74,17 @@
 
 执行流程参见 `.agents/skills/immich-fork-development/SKILL.md`。
 上游版本同步与稳定发布遵循 `.agents/fork-upstream-upgrades.md`；保留官方及已发布 Fork 迁移原名，使用 `docker/verify-fork-migrations.mjs` 校验迁移。
+
+## Mac mini 开发与构建主机
+
+- Unimich 的主工作区位于 Mac mini 内置 SSD：`/Users/yezhoufeng/Developer/unimich`。通过原生 code-server 编辑该目录；NAS 原工作区在迁移验证期间仅作回退副本，不允许两端同时修改同一分支后直接覆盖。
+- 服务端、Web、iOS/iPadOS 的开发检查和构建统一在 Mac mini 执行。NAS 负责运行生产容器、保存图库与数据库，不承担日常编译；本次开发主机迁移不迁移生产数据，也不代表授权更新生产镜像。
+- 构建产物、下载缓存、Go build/module cache、Web 包管理缓存、Xcode DerivedData/SourcePackages、镜像缓存与导出文件尽量位于外置 SSD 的 APFS 卷 `/Volumes/AppleBuild`，按项目使用 `Unimich/` 子目录。源码、Git 元数据与编辑器配置保留在内置 SSD。
+- 外置 APFS 卷由 `/Volumes/Extreme SSD/AppleDevelopment/AppleBuild.sparsebundle` 提供。运行构建前调用现有 `~/.local/bin/xcode-ssd-mount` 检查物理卷及 APFS 卷身份；不可只检查目录存在。磁盘缺失、身份不符或不可写时停止构建，禁止悄悄回退到内置 SSD 或在未挂载的 `/Volumes` 下创建缓存。
+- iOS/iPadOS 使用原生 Xcode，遵循 `ios/AGENTS.md`；8 GB 主机默认单个构建、`-jobs 1`，不同时运行多个大内存构建。
+- 服务端镜像使用 Apple Container 构建 OCI 镜像，NAS 目标必须明确为 `linux/amd64`。Mac 为 arm64，不能以本机默认架构替代目标；原生依赖和基础镜像也须匹配目标。安装及实际构建能力须验证后才可宣布完成，不把 OCI 兼容性当作构建成功。
+- 镜像导出至外置 SSD，核对平台、来源提交与文件摘要后传至 NAS，再由 NAS Docker 导入。构建、传输、部署分别记录结果，生产部署仍遵循本文件现有授权及数据安全约束。
+- code-server 原生运行并由 launchd 管理；用户登录启动与系统开机启动必须分别验证。域名入口保留 HTTPS 与既有登录保护，禁止向 LAN 或公网开放无鉴权编辑器。域名、路由与服务配置修改前保留可恢复副本。
+- 用户凭据、SSH 私钥、登录会话、证书私钥及机器专用密钥不进入仓库。机器配置由仓库规则指导，实际密钥存放主机私有配置目录；迁移时保留现有 Git 暂存和未暂存修改。
+
+- NAS 当前 Docker 不能直接载入 Apple Container 的 OCI 归档。Mac 出包使用 `docker/mac-development/export-nas-image.sh`，通过原生 `regctl` 转换为 Docker 可载入格式，并生成可跨主机核验的 SHA-256 清单；转换也在 Mac 外置卷完成。不要用丢失镜像配置的文件系统导入替代镜像导入。

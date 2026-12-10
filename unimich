@@ -1,8 +1,16 @@
 #!/bin/sh
 # Unimich 单仓构建入口。参数为 api/worker/web/ios 与 build/check/image；不部署或迁移数据库。
-# 依赖 Go、pnpm（或 corepack）、macOS Xcode；退出码透传对应工具，产物位于各模块原有目录。
+# 依赖 Go、pnpm（或 corepack）、macOS Xcode；Mac 缓存与主要产物使用已核验的外置卷。
 set -eu
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
+# Mac 入口先挂载并核验外置卷，再通过环境包装器将缓存定位到 APFS。
+if [ "$(uname -s)" = Darwin ]; then
+  "$HOME/.local/bin/xcode-ssd-mount"
+  if [ -z "${UNIMICH_BUILD_ROOT:-}" ]; then
+    exec ./docker/mac-development/build-env.sh "$(pwd)/unimich" "$@"
+  fi
+fi
+unimich_build_dir="${UNIMICH_BUILD_ROOT:-$(pwd)}/build"
 case "${1:-}:${2:-}" in
   api:image)
     if [ "$#" -ne 4 ]; then
@@ -20,15 +28,19 @@ case "${1:-}:${2:-}" in
     ;;
   api:build|worker:build)
     unimich_role=$1
-    mkdir -p build
+    mkdir -p "$unimich_build_dir"
     cd server
+    # 后端依赖 Linux 系统调用；Mac 只负责编译，默认产物仍供 NAS 的 amd64 Linux 运行。
+    if [ "$(uname -s)" = Darwin ]; then
+      export GOOS="${GOOS:-linux}" GOARCH="${GOARCH:-amd64}"
+    fi
     # 去除检出目录差异，使相同源码在本地/CI 路径下生成稳定的业务二进制。
-    CGO_ENABLED=0 "${GO:-go}" build -trimpath -o "../build/unimich-$unimich_role" "./cmd/$unimich_role"
+    CGO_ENABLED=0 "${GO:-go}" build -trimpath -o "$unimich_build_dir/unimich-$unimich_role" "./cmd/$unimich_role"
     ;;
   api:check|worker:check)
     # NAS 的 /tmp 可能禁止执行；测试临时程序放在仓库已忽略的构建目录，保留显式 GOTMPDIR 覆盖。
-    mkdir -p build/go-tmp
-    unimich_go_tmp="$(pwd)/build/go-tmp"
+    mkdir -p "$unimich_build_dir/go-tmp"
+    unimich_go_tmp="$unimich_build_dir/go-tmp"
     export GOTMPDIR="${GOTMPDIR:-$unimich_go_tmp}"
     cd server
     "${GO:-go}" vet ./...
@@ -51,7 +63,7 @@ case "${1:-}:${2:-}" in
     cd ios
     # 保留 Xcode 工程、scheme 与安装身份；构建统一从单仓 ios/ 运行。
     if [ "$action" = build ]; then
-      xcodebuild build-for-testing -project Remmich.xcodeproj -scheme Remmich -destination 'generic/platform=iOS Simulator' -jobs 1 CODE_SIGNING_ALLOWED=NO
+      xcodebuild build-for-testing -project Remmich.xcodeproj -scheme Remmich -destination 'generic/platform=iOS Simulator' -jobs 1 -derivedDataPath "${UNIMICH_BUILD_ROOT}/xcode/DerivedData" -clonedSourcePackagesDirPath "${UNIMICH_BUILD_ROOT}/xcode/SourcePackages" CODE_SIGNING_ALLOWED=NO
     else
       bash Scripts/check-fork-contracts.sh
     fi

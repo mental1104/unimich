@@ -15,6 +15,12 @@ coverage
 
 package/**/build
 
+# 目录迁移后遗留的 Web 和 SDK 构建产物
+/web/.svelte-kit/
+/web/build/
+/packages/plugin-sdk/dist/
+/packages/sdk/build/
+
 vite.config.js.timestamp-*
 .pnpm-store
 .devcontainer/library

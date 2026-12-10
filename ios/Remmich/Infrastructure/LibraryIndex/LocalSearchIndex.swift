@@ -2,18 +2,6 @@ import Darwin
 import Foundation
 import SQLite3
 
-nonisolated enum LocalSearchFailure: LocalizedError {
-    case unavailable, invalidSnapshot, database, changedSnapshot
-    var errorDescription: String? {
-        switch self {
-        case .unavailable: "The local search index is not ready. Refresh it before searching."
-        case .invalidSnapshot: "The search index did not pass verification. Retry the sync."
-        case .database: "The local search index could not be read or saved."
-        case .changedSnapshot: "The search index changed. Search again to refresh these results."
-        }
-    }
-}
-
 nonisolated struct LocalSearchIndexStatus: Sendable {
     let generation: UUID
     let count: Int
@@ -195,14 +183,6 @@ actor LocalSearchIndex {
 }
 
 nonisolated enum LocalSearchIndexSource: CaseIterable, Hashable, Sendable { case timeline, archive, tags, relations }
-
-nonisolated struct LocalSearchRelation: Sendable {
-    let kind: String
-    let key: String
-    let assetID: String
-    let text: String
-    let deleted: Bool
-}
 
 private nonisolated struct LocalSearchRecord {
     let document: String

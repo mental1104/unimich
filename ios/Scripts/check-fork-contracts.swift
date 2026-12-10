@@ -227,6 +227,11 @@ struct ForkContractChecks {
                 let assets = try body(request)["assets"] as! [[String: String]]
                 return .init(status: 200, body: "{\"results\":[{\"id\":\"\(assets[0]["id"]!)\",\"action\":\"accept\"}]}")
             }
+            // 此场景验证旧服务端路径；明确模拟能力接口不存在，随后仍检查真实 multipart 请求。
+            if request.url!.path == "/api/fork/content/capabilities" {
+                precondition(request.httpMethod == "GET")
+                return .init(status: 404, body: "{}")
+            }
             precondition(request.httpMethod == "POST" && request.url!.path == "/api/assets")
             precondition(request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=Remmich-") == true)
             precondition(request.value(forHTTPHeaderField: "x-immich-checksum") == "a9993e364706816aba3e25717850c26c9cd0d89d")

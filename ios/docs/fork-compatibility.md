@@ -1,3 +1,9 @@
+## 2026-12-10：Mac 构建与独立契约检查
+
+独立契约脚本遗漏了新增同步和上传依赖。现已补齐真实输入，并将不依赖 UIKit 的集合模型、搜索记录、上传端口和展示同步协议移至独立文件；保留原声明、状态迁移、API 与安装身份。旧服务端上传场景明确模拟能力接口返回 404，继续检查实际 multipart 上传，不删除原断言。
+
+Mac mini / Xcode 27.2 上 10 组离线契约通过；iOS Simulator arm64 与 x86_64 的 build-for-testing 完成 TEST BUILD SUCCEEDED。构建产物和 Swift 包缓存位于外置 APFS 卷。没有运行 XCTest 套件、签名或安装真机包；iPhone/iPad 的运行界面、升级和真实图库行为仍未验收。
+
 ## 2026-12-08：MacBook Swift 工作区整合
 
 导入来源 HEAD `3fa98baacaecbf18f65189dbc8e01e8b3853a2c6` 及未提交修改，保留本仓库 Unimich 命名和原生产品精简。客户端变更与历史失败/验收边界见下方来源记录。Xcode 27.2、iPadOS 27.3 Beta、物理 iPad arm64/jobs 1 签名测试构建通过；TimelinePhotoDensityTests 与 PhotoBackupQueuePresentationTests 两组共 13 项测试通过，0 失败、0 跳过。严格 codesign 校验及目标设备描述文件核对通过，最终整合包原位安装并恢复无诊断参数的普通启动，随后确认进程存活。两种语言各 1902 个资源键一致、plutil 校验及 git diff --check 通过。未修改服务端 API 定义、SDK 或数据库，未部署 NAS；本轮无 iPhone、真实触摸性能或完整上传闭环认证。原设备数据保留。

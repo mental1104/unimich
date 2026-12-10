@@ -1,33 +1,104 @@
 #!/usr/bin/env bash
 # 用swiftc运行内存契约检查；不读取凭据或访问生产图库，只在临时目录输出测试程序。
-# 依赖现有Xcode的swiftc/Foundation/CryptoKit；新增客户端领域依赖需显式加入清单，不过滤任何契约。
+# 依赖现有Xcode的swiftc/Foundation/CryptoKit/Photos/SQLite3；新增客户端领域依赖需显式加入清单，不过滤任何契约。
 set -euo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build_directory=$(mktemp -d "${TMPDIR:-/tmp}/remmich-contracts.XXXXXX")
+# 客户端新增同步和上传依赖后，契约编译显式加入所需领域模型、Photos 边界和实际存储实现，不包含 UIKit 控制器。
+trap 'rm -rf "$build_directory"' EXIT
 swiftc -swift-version 6 \
-  Remmich/Infrastructure/Management/LibraryMutationClient.swift \
-  Remmich/Domain/Management/ManagedAlbumAccess.swift \
-  Remmich/Infrastructure/Management/AssetEditList+StrictDecoding.swift \
-  Remmich/Domain/Editing/AssetViewerFreshAsset.swift \
+  Remmich/Domain/Albums/AlbumModels.swift \
   Remmich/Domain/Albums/ForkAlbumDirectory.swift \
-  Remmich/Domain/Management/AssetMetadata.swift \
-  Remmich/Domain/Management/AssetTagManagement.swift \
-  Remmich/Domain/Management/AssetTagColor.swift \
-  Remmich/Domain/Management/AlbumDirectoryManagement.swift \
-  Remmich/Domain/Management/AlbumSharing.swift \
-  Remmich/Domain/Management/AlbumPublicLink.swift \
-  Remmich/Domain/Management/PartnerSharing.swift \
+  Remmich/Domain/Backup/PhotoBackupAlbumSelection.swift \
+  Remmich/Domain/Backup/PhotoBackupAlbumSync.swift \
+  Remmich/Domain/Backup/PhotoBackupCandidateSelection.swift \
+  Remmich/Domain/Backup/PhotoBackupContinuity.swift \
+  Remmich/Domain/Backup/PhotoBackupJournal.swift \
+  Remmich/Domain/Backup/PhotoBackupLibraryScan.swift \
+  Remmich/Domain/Backup/PhotoBackupNativeCheckpoint.swift \
+  Remmich/Domain/Backup/PhotoBackupOrigin.swift \
+  Remmich/Domain/Backup/PhotoBackupRawJPEG.swift \
+  Remmich/Domain/Backup/PhotoBackupRawJPEGExistingProof.swift \
+  Remmich/Domain/Editing/AssetEditCropInteraction.swift \
+  Remmich/Domain/Editing/AssetEditDraft.swift \
+  Remmich/Domain/Editing/AssetEditGeometry.swift \
+  Remmich/Domain/Editing/AssetViewerFreshAsset.swift \
+  Remmich/Domain/LibraryIndex/LibraryAssetCollection.swift \
+  Remmich/Domain/LibraryIndex/LibraryCollectionCatalog.swift \
+  Remmich/Domain/LibraryIndex/LibraryIndexFailureDiagnostic.swift \
+  Remmich/Domain/LibraryIndex/LibraryIndexModels.swift \
+  Remmich/Domain/LibraryIndex/LibraryIndexSynchronizer.swift \
+  Remmich/Domain/LibraryIndex/LibraryPlaceCacheModels.swift \
+  Remmich/Domain/LibraryIndex/LibrarySyncPolicy.swift \
+  Remmich/Domain/LibraryIndex/LibraryTimelineBootstrapBuilder.swift \
+  Remmich/Domain/LibraryIndex/PartnerTimelinePolicy.swift \
+  Remmich/Domain/LibraryIndex/PlaceCacheRun.swift \
+  Remmich/Domain/LocalMedia/LocalLivePhotoMotionProof.swift \
+  Remmich/Domain/LocalMedia/LocalLivePhotoRemotePair.swift \
+  Remmich/Domain/LocalMedia/LocalMediaAssociation.swift \
+  Remmich/Domain/LocalMedia/LocalMediaChecksum.swift \
+  Remmich/Domain/LocalMedia/LocalMediaMatch.swift \
   Remmich/Domain/LocalMedia/LocalMediaMetadataStream.swift \
   Remmich/Domain/LocalMedia/LocalPhotoDisplayEvidence.swift \
   Remmich/Domain/LocalMedia/LocalPhotoDisplayIdentityStream.swift \
-  Remmich/Domain/Backup/PhotoBackupOrigin.swift \
-  Remmich/Domain/LocalMedia/LocalMediaMatch.swift \
-  Remmich/Domain/LocalMedia/LocalMediaChecksum.swift \
-  Remmich/Domain/LocalMedia/LocalMediaAssociation.swift \
-  Remmich/Domain/LocalMedia/LocalLivePhotoRemotePair.swift \
-  Remmich/Domain/LocalMedia/LocalLivePhotoMotionProof.swift \
+  Remmich/Domain/LocalMedia/LocalPhotoDisplayLookupTask.swift \
+  Remmich/Domain/LocalMedia/LocalPhotoDisplayReconciliation.swift \
+  Remmich/Domain/Management/AlbumDirectoryManagement.swift \
+  Remmich/Domain/Management/AlbumPublicLink.swift \
+  Remmich/Domain/Management/AlbumSharing.swift \
+  Remmich/Domain/Management/AssetMetadata.swift \
+  Remmich/Domain/Management/AssetMetadataDateProjection.swift \
+  Remmich/Domain/Management/AssetTagColor.swift \
+  Remmich/Domain/Management/AssetTagManagement.swift \
+  Remmich/Domain/Management/BatchAssetManagement.swift \
+  Remmich/Domain/Management/ManagedAlbumAccess.swift \
+  Remmich/Domain/Management/ManagementAlbumReading.swift \
+  Remmich/Domain/Management/PartnerSharing.swift \
+  Remmich/Domain/Media/MediaAccountScope.swift \
+  Remmich/Domain/Media/MediaDownloadOrigin.swift \
+  Remmich/Domain/Media/MediaExportModels.swift \
+  Remmich/Domain/Media/MediaModels.swift \
+  Remmich/Domain/Models/ConnectionModels.swift \
+  Remmich/Domain/Models/FixtureModels.swift \
+  Remmich/Domain/Models/PlaceLocation.swift \
+  Remmich/Domain/Models/PresentationPreferences.swift \
+  Remmich/Domain/Models/SavedAccountEntry.swift \
+  Remmich/Domain/Navigation/EdgeBackPolicy.swift \
+  Remmich/Domain/Navigation/RootPageSwipePolicy.swift \
+  Remmich/Domain/Organization/OrganizationReading.swift \
+  Remmich/Domain/Organization/PeopleManaging.swift \
+  Remmich/Domain/Organization/SceneStackReading.swift \
+  Remmich/Domain/Protocols/ReadOnlyServices.swift \
+  Remmich/Domain/Protocols/SessionStoring.swift \
+  Remmich/Domain/Timeline/DeviceGallery.swift \
+  Remmich/Domain/Timeline/LocalSearchQuery.swift \
+  Remmich/Domain/Timeline/LocalSearchRelationDecoder.swift \
+  Remmich/Domain/Timeline/MemoryDaySearch.swift \
+  Remmich/Domain/Timeline/MemoryProgressSegments.swift \
+  Remmich/Domain/Timeline/MemoryQueryDate.swift \
+  Remmich/Domain/Timeline/NativeCaptureDeviceCatalog.swift \
   Remmich/Domain/Timeline/NativeSearchModels.swift \
   Remmich/Domain/Timeline/NativeSearchPreset.swift \
+  Remmich/Domain/Timeline/NativeSearchPresetCodec.swift \
+  Remmich/Domain/Timeline/OriginalVideoNetworkPolicy.swift \
+  Remmich/Domain/Timeline/PanoramaVideo.swift \
+  Remmich/Domain/Timeline/TimelineCompleteGroupedCatalogBuilder.swift \
+  Remmich/Domain/Timeline/TimelineFrameQueryIndex.swift \
+  Remmich/Domain/Timeline/TimelineGroupedCatalog.swift \
+  Remmich/Domain/Timeline/TimelineModels.swift \
+  Remmich/Domain/Timeline/TimelineRangeCatalog.swift \
+  Remmich/Infrastructure/Management/LibraryMutationClient.swift \
+  Remmich/Infrastructure/Management/AssetEditList+StrictDecoding.swift \
+  Remmich/Infrastructure/Media/LocalMediaAssociationStore.swift \
+  Remmich/Infrastructure/Media/LocalPhotoDisplayReconciliationStore.swift \
+  Remmich/Infrastructure/Media/LocalPhotoDisplayAssociationStore.swift \
+  Remmich/Infrastructure/LibraryIndex/AccountStorageLayout.swift \
+  Remmich/Infrastructure/Media/LocalPhotoInventory.swift \
+  Remmich/Infrastructure/Media/LocalPhotoMetadataSyncCoordinator.swift \
+  Remmich/Infrastructure/Media/LocalPhotoDisplayReconciliationRemote.swift \
+  Remmich/Domain/Backup/PhotoBackupTransferProgress.swift \
+  Remmich/Infrastructure/Management/PhotoBackupUploading.swift \
+  Remmich/Domain/Timeline/LocalSearchContracts.swift \
   Scripts/check-fork-contracts.swift \
   -o "$build_directory/check-contracts"
 "$build_directory/check-contracts"

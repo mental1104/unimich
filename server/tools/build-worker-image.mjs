@@ -18,6 +18,7 @@ function build(tag, context) {
   const repository = path.dirname(server);
   assert(context !== repository && !context.startsWith(repository + path.sep), 'Build context must be outside repository');
   const binary = fs.readFileSync(path.join(context, 'binary'));
+  assert(binary.length >= 20 && binary[4] === 2 && binary[5] === 1 && binary.readUInt16LE(18) === 62, 'Linux amd64 binary required');
   assert(binary.subarray(0, 4).equals(Buffer.from([127, 69, 76, 70])), 'worker ELF binary required');
   for (const name of ['postgres-runtime', 'compression-runtime', 'profile-image-runtime', 'panorama-runtime',
     'search-unicode-runtime', 'photo-edit-metadata-runtime', 'photo-edit-image-runtime', 'restic-runtime',
@@ -31,9 +32,16 @@ function build(tag, context) {
     catch { /* 源码归档保留unknown标记。 */ }
   }
   assert(/^(?:[a-f0-9]{40}|unknown)$/.test(revision), 'Invalid source revision');
-  execFileSync('docker', ['build', '--build-arg', 'UNIMICH_SOURCE_REVISION=' + revision, '-f', path.join(server, 'Dockerfile.worker'), '-t', tag, context], {stdio: 'inherit'});
-  const image = JSON.parse(execFileSync('docker', ['image', 'inspect', tag]))[0];
-  console.log(JSON.stringify({image: image.Id, size: image.Size, layers: image.RootFS.Layers.length}));
+  const builder = process.platform === 'darwin' ? 'container' : 'docker';
+  execFileSync(builder, ['build', '--platform', 'linux/amd64', '--build-arg', 'UNIMICH_SOURCE_REVISION=' + revision, '-f', path.join(server, 'Dockerfile.worker'), '-t', tag, context], {stdio: 'inherit'});
+  const inspected = JSON.parse(execFileSync(builder, ['image', 'inspect', tag]));
+  // Docker 保持原有收据；Apple Container 使用自己的 OCI 描述，不猜测镜像 ID。
+  if (builder === 'docker') {
+    const image = inspected[0];
+    console.log(JSON.stringify({image: image.Id, size: image.Size, layers: image.RootFS.Layers.length}));
+  } else {
+    console.log(JSON.stringify({builder, tag, platform: 'linux/amd64', revision, inspected}));
+  }
 }
 
 build(...process.argv.slice(2));

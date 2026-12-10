@@ -1,3 +1,44 @@
+2026-12-10 Mac 开发工作区收尾复核
+- 来源 codex/fix-mac-development-readiness，基线 24e530a1e；已 fetch 并确认 origin/dev 与本地 dev 一致，本轮无上游同步，保留现有 Fork 差异。
+- 补充 docker/mac-development/README.md，说明统一构建入口、外置卷、镜像上下文与导出流程，以及 Container 用户会话边界。未修改 API、数据库、上传协议和客户端安装身份。
+- 暂存复核发现 core.filemode=false 导致新入口未记录执行位；显式为 unimich、build-env.sh、export-nas-image.sh 和 install-startup.sh 记录 Git 执行位，避免重新检出后无法直接启动；清除三个新 Swift 文件的末尾空行。
+- 重新执行 iOS 离线契约：10 组全部通过；复核已有模拟器构建日志为 TEST BUILD SUCCEEDED。通过 ./unimich api build 和 ./unimich worker build 重新编译成功，产物均为静态 Linux x86-64 ELF；测试镜像导出归档 SHA-256 清单通过；Shell/Node/Ruby 语法及 git diff --check 通过。
+- 当前编辑器回环入口返回 302，匿名网关返回 403。Container 服务实际在 user/501 运行；系统服务会话直接调用 CLI 失败，使用正常本机 SSH 登录认证后镜像列表读取成功。没有更改凭据、授权密钥、权限或系统启动配置。
+- 未验证：完整产品镜像、Web 构建、XCTest 执行、真机、真实重启及登录后浏览器操作；本次不发布镜像、不更新生产图库。回退使用本轮提交前引用恢复源码；主机已有迁移与持久化数据仍按对应历史记录回退。
+
+2026-12-10 Mac 构建验证与项目工作区接入
+- 来源 codex/fix-mac-development-readiness，基于 dev 24e530a1e，官方基线 v3.4.2，无上游同步。本轮继续开发主机迁移，不更新生产相册服务、数据库、协议或客户端安装身份。
+- Apple Container 1.7.1 推荐内核档案已通过固定 SHA-256 核验并安装；构建器镜像先显式拉取后正常启动。Mac 构建 linux/amd64 测试镜像、导出及传输摘要一致；NAS 原 Docker 拒绝直接导入 OCI，改由 Mac 原生 regctl 0.12.0 转换后，NAS Docker 成功载入并在隔离网络、只读根文件系统和移除 capabilities 的条件下运行，输出 unimich-build-smoke linux/amd64。未构建或部署完整产品镜像。
+- 新增 docker/mac-development/export-nas-image.sh，保留镜像配置及目标平台，外置卷中临时转换、拒绝覆盖已有归档并生成摘要清单。API 与 worker 的 Linux/amd64 交叉编译证据沿用上一条记录，不以小型镜像验证代替全产品镜像验收。
+- iOS 独立契约编译清单已补齐真实同步、存储和上传依赖；将现有集合查询枚举、搜索数据模型、上传进度及端口、展示同步远端协议从 UIKit 或后台实现文件移至独立文件，声明及业务行为保持不变。旧服务端上传用例明确模拟新增能力探测返回 404，保留原有 multipart、校验和、路径和状态断言。
+- Mac 上 10 组离线契约全部通过，没有连接生产图库；Xcode 27.2 的 iOS Simulator arm64/x86_64 build-for-testing 完成 TEST BUILD SUCCEEDED，产物及 SourcePackages 位于外置 APFS。未运行 XCTest 套件、未签名或安装真机包，不宣称 iPhone/iPad UI 或升级验收通过。Shell 语法和 git diff --check 均通过。
+- Mac 原生编辑器 Project Manager 现登记六个项目：Unimich 与 Visitor 使用内置 SSD 的 ~/Developer 工作区；common、homelab、PokemonBattleInference、CodexSkill 使用 ~/NAS/workflow 下原生 SMB 挂载，六个项目均完成独占临时文件的读写核验和 Git HEAD 读取，探针已删除。共享登录凭据仅保存在主机私有配置，登录后每 60 秒检查挂载，已挂载时立即退出，不遍历仓库。
+- Visitor 原入口实际是 Ubuntu NFS；按用户后续决定改为 Mac 独立工作副本，保留 bbc3be3 的完整 Git 与未提交源码状态，Git 连通性和迁移前后状态比较通过。撤销本轮 NFS 挂载、系统启动项与 Ubuntu 的 Mac 临时导出权限，NAS 原访问保持不变。未提交或推送 Visitor 的已有修改。
+- 保留工作区既有暂存删除、独立的 .gitignore/日志修改；没有修改 GitHub workflow。回退时恢复编辑器项目登记备份、卸载本轮 SMB 挂载及其用户启动项；保留 Mac 新写入源码，再恢复原工作入口。Swift 声明应整体移回并恢复契约输入清单；不对生产图库执行回退或迁移。
+
+## 2026-12-10 · 忽略旧目录构建产物
+
+- 来源：当前 codex/fix-mac-development-readiness 工作区，HEAD 为 24e530a1e；本次无上游同步。
+- 根 .gitignore 补充 /web/.svelte-kit/、/web/build/、/packages/plugin-sdk/dist/ 和 /packages/sdk/build/，仅忽略旧目录构建输出，保留现有 Fork 源码与其他未提交改动；不删除磁盘文件。
+- API、数据库、客户端及构建行为无变化。通过 git check-ignore 核对产物命中规则及旧目录源码路径不被忽略，通过本次补丁空白检查；无需运行构建或客户端验收。
+- 未解决问题：产物仍占用磁盘，本次只处理 Git 展示。回退时移除本次新增的四条忽略规则即可。
+
+2026-12-10 Mac mini 开发主机迁移与域名切换
+- 来源 codex/feature-mac-development-host，基于 dev 24e530a1e，官方基线 v3.4.2，本轮无上游同步。根及 ios/AGENTS.md 约定 Mac 内置 SSD 保存主工作区、外置 APFS 保存缓存和产物，NAS 保留生产数据及容器运行职责。
+- 主工作区已复制至 Mac ~/Developer/unimich，保留完整 Git 与原暂存/未暂存状态；迁移源文件汇总摘要一致，Git 连通性检查通过。原 NAS 工作区、原编辑器及其余项目保留回退，本轮不修改照片、数据库、API 协议或 iOS 安装身份。
+- Mac 已安装原生 code-server 4.150.0、Project Manager 13.2.0、原主题及 Go 扩展。编辑器仅监听回环 18443，18444 网关验证 Pomerium ES256 身份、受众、签发者及有效期；NAS 通用编辑器路由改为 Mac，保留统一登录及同域专用路由。登录后真实浏览器会话尚未验证。
+- docker/mac-development 保存卷校验环境包装器、鉴权网关、HTTPS 字节转发器及系统启动安装器。用户完成 macOS 管理员认证后，三个 root-owned 系统 LaunchDaemon 已加载：编辑器和鉴权网关以普通用户运行，固定目的地的 HTTPS 字节转发器监听 443。G31 DNS 已持久化为 192.168.31.13，dnsmasq 与 Mac 解析一致；通过 Mac 的 HTTPS 证书验证、统一登录 302 和 JWKS 读取正常，匿名网关返回 403。没有实际重启 Mac，登录后浏览器界面尚未验收。
+- 统一入口 Mac Go 构建默认交叉编译 linux/amd64，主要输出、Go 缓存和 Xcode 构建路径使用外置卷；镜像入口在 Mac 选择 Apple Container，NAS 保留 Docker，并校验输入 ELF 为 amd64。Mac 已编译出 Linux/amd64 静态 API 与 worker 程序，产物共约 142 MiB，Go 缓存约 1.6 GiB，均在外置卷；未构建或部署产品镜像。
+- Apple Container 1.7.1 安装包签名与摘要通过，原生服务已启动，数据目录在外置卷；推荐 Linux 内核下载因 HTTPClientError.remoteConnectionClosed 失败，完整镜像构建和 NAS 导入未验证。iOS 契约检查未通过，报 MediaAccountScope 等类型不可见，未改动或宣称 Swift 客户端构建通过。
+- shell/Node/Ruby 语法检查、git diff --check、9 类拒绝请求、有效签名 HTTP、身份头移除及 WebSocket 升级的隔离检查通过。保留既有暂存删除及其他未提交内容，未修改 GitHub workflow。回退资料位于 NAS 私有 Backup/unimich/mac-development-20261210；路由回退至原 code-server:8443，DNS恢复原值，仅停用本轮新增启动项，不覆盖新写入源码。
+
+## 2026-12-10 · 清理顶层遗留文件
+
+- 基于 dev 的 `24e530a1e`，本次未同步官方版本。
+- 删除下载官方 Immich Compose 的 `install.sh`，以及引用上游维护者和旧目录的 `CODEOWNERS`。保留 Unimich 构建入口、许可证和工具链配置。
+- 仓库内未找到这两个文件的调用。删除 CODEOWNERS 会移除这份所有者映射。未检查 GitHub 远端评审规则。API、数据库和客户端代码无变化，未运行构建或客户端测试。
+- 如需恢复，从 `24e530a1e` 取回相应文件。
+
 ## 2026-12-10 · 精简仓库顶层目录
 
 - 来源：`dev`（起草基线 `cabf3b784`，提交基线 `83fe2576c`），本次未同步官方版本。

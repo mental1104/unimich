@@ -6,3 +6,4 @@
 - This fork is a full client: backup, edits and management are explicitly authorized. Implement narrowly scoped writes with permission-aware contracts, account/endpoint generation checks, cancellation and visible confirmation for destructive actions. Never permanently delete assets or overwrite originals implicitly. Never log credentials or private media.
 - Use existing Swift patterns, focused tests and one build at a time. On the 8 GB Mac prefer `-jobs 1`; preserve build caches and monitor free space. Do not skip global plugin/security checks.
 - Update `change.log` and `docs/fork-compatibility.md` with actual checks and explicitly unverified features. Never claim API compatibility proves real-device acceptance.
+- 主开发目录使用 Mac mini 内置 SSD 的 `~/Developer/unimich/ios`。构建前执行 `~/.local/bin/xcode-ssd-mount`；DerivedData、SourcePackages、归档和导出文件使用外置 APFS 卷 `/Volumes/AppleBuild/Unimich/`，卷缺失时停止，禁止自动改用内置磁盘缓存。此规则与根目录 Mac 开发主机约束共同生效。
