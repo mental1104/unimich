@@ -10,9 +10,11 @@ import (
 )
 
 const emptyAssetTrash = `-- name: EmptyAssetTrash :execrows
-UPDATE public.asset SET status='deleted' WHERE "ownerId"=$1 AND status='trashed'
+UPDATE public.asset SET status='deleted' WHERE "ownerId"=$1
+AND (status='trashed' OR (status='active' AND "deletedAt" IS NOT NULL))
 `
 
+// 仅显式清空时纳入本人已显示在回收站的历史记录；不改变 isOffline 或对其他用户作全局归一化。
 func (q *Queries) EmptyAssetTrash(ctx context.Context, ownerid string) (int64, error) {
 	result, err := q.db.Exec(ctx, emptyAssetTrash, ownerid)
 	if err != nil {
@@ -52,7 +54,8 @@ func (q *Queries) MutableAssetIDs(ctx context.Context, arg MutableAssetIDsParams
 }
 
 const restoreAssets = `-- name: RestoreAssets :execrows
-UPDATE public.asset SET "deletedAt"=NULL,status='active' WHERE "ownerId"=$1::uuid AND id=ANY($2::uuid[]) AND status='trashed'
+UPDATE public.asset SET "deletedAt"=NULL,status='active' WHERE "ownerId"=$1::uuid AND id=ANY($2::uuid[])
+AND (status='trashed' OR (status='active' AND "deletedAt" IS NOT NULL))
 `
 
 type RestoreAssetsParams struct {
@@ -60,6 +63,7 @@ type RestoreAssetsParams struct {
 	Ids    []string
 }
 
+// 历史外部库离线记录可能只有 deletedAt；与公开 isTrashed 投影一致，但不恢复待永久删除的 deleted。
 func (q *Queries) RestoreAssets(ctx context.Context, arg RestoreAssetsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, restoreAssets, arg.UserID, arg.Ids)
 	if err != nil {
@@ -69,7 +73,8 @@ func (q *Queries) RestoreAssets(ctx context.Context, arg RestoreAssetsParams) (i
 }
 
 const restoreTrash = `-- name: RestoreTrash :execrows
-UPDATE public.asset SET "deletedAt"=NULL,status='active' WHERE "ownerId"=$1 AND status='trashed'
+UPDATE public.asset SET "deletedAt"=NULL,status='active' WHERE "ownerId"=$1
+AND (status='trashed' OR (status='active' AND "deletedAt" IS NOT NULL))
 `
 
 func (q *Queries) RestoreTrash(ctx context.Context, ownerid string) (int64, error) {

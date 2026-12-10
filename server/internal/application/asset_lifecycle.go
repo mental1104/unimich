@@ -68,12 +68,14 @@ func (s *AssetLifecycle) Restore(ctx context.Context, actor domain.Actor, ids []
 	return int64(len(ids)), nil
 }
 
-// RestoreAll 在 ctx 下恢复 actor 自己实际 trashed 的记录，返回数据库更新数量。
+// RestoreAll 在 ctx 下恢复 actor 自己的回收站记录，包括历史 active+deletedAt；返回实际更新数量。
+// 只同步删除状态，不修改 isOffline，不将缺失文件误报为在线，也不恢复待永久删除的记录。
 func (s *AssetLifecycle) RestoreAll(ctx context.Context, actor domain.Actor) (int64, error) {
 	return s.store.RestoreTrash(ctx, actor.User.ID)
 }
 
-// Empty 在 ctx 下只标记 actor 的回收站；有状态变化时由原 worker 全局扫描已 deleted 的任务。
+// Empty 在 ctx 下只标记 actor 的回收站（含历史 deletedAt 标记）；不改离线字段或其他用户状态。
+// 有状态变化时仍由原 worker 扫描已 deleted 的任务，不直接在接口中移除原片。
 func (s *AssetLifecycle) Empty(ctx context.Context, actor domain.Actor) (int64, error) {
 	count, e := s.store.EmptyTrash(ctx, actor.User.ID)
 	if e != nil {

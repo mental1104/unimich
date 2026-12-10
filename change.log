@@ -1,3 +1,10 @@
+2026-12-10 回收站接口兼容历史删除时间标记
+- 来源codex/fix-trash-lifecycle-consistency，基于dev 444385662，官方基线v3.4.2，无上游同步。追踪维护标签中的原library服务及当前Go实现：临时离线可使用active+deletedAt，重新在线自动清除时间；这不是应全局强改trashed的数据。显式用户删除原本会同时写状态和时间，本轮保留该行为与离线恢复区别。
+- 读取接口isTrashed按deletedAt映射，但RestoreAssets/RestoreTrash/EmptyAssetTrash只筛选status=trashed，历史记录可能可见却恢复/清空无效。三个查询现在兼容active且deletedAt非空，仅限本人/指定ID；保留isOffline，不复活status=deleted，不改变正常在线资产或他人记录。HTTP路径、DTO、逐项恢复输入计数、鉴权及原worker清理链路不变。
+- SQL源修改后用既有sqlc v1.31.1重新生成；专属空PostgreSQL真实验证单项恢复、全部恢复、清空、重复操作、离线保持、永久删除及跨用户边界通过，相关应用测试及vet通过。扩展现有独立HTTP客户端，在HTTP新建的合成资产上仅用受限SQL模拟旧状态，核对详情、恢复与清空；其执行及上线结果另记，不把数据库测试当成HTTP验收。
+- 仅本轮获授权的维护：单独移出0字节JPG并通过原单资产AssetDelete清理登记，保留回退资料；两个缺失路径记录显式标trashed并保留原删除时间。当前图库文件名遍历及数据库身份查询未找到可核对的替代原片，未把缩略图当原片或猜测改路径。私有维护证据在Backup/immich/maintenance/zero-and-offline-20261210，无真实文件名/资产ID或凭据进入代码。
+- 无生产DDL、全库修复、原片批量改动、worker/消费者改造或门禁开启。API回退使用部署前镜像及配置；仅改了用户明确授权的三个资产状态/删除动作，原有回填和离线自动恢复流程保留。
+
 2026-12-10 修复内容指纹的URI条目与恢复配方容量失败
 - 来源codex/fix-content-fingerprint-failures，基于dev e7b89e82c，官方基线v3.4.2，无上游同步。先只读统计861张失败照片：859条fingerprint-failed、2条offline；21个代表样本复现HEIF白名单拒绝、配方压缩后超过1MiB、1个零字节文件与2个原路径ENOENT。私人路径和原始证据只保存在NAS受保护诊断目录。
 - backup_heif.go只新增非空、正确终止的uri_type内部条目；不访问外部地址，条目信息、载荷、引用仍参与受保护指纹，URI不能充当主图，未知类型与不完整HEVC配置继续拒绝。已有可解析输入的v1指纹与恢复格式保持不变。

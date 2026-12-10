@@ -70,7 +70,7 @@ async function upload(label,token,bytes,filename,expected,extra={},headers={}){
 /** metadata 等待 id 在原 worker 实际完成，ownerID 限定本轮资产；返回独立只读查询的状态、尺寸与任务次数。 */
 async function metadata(id,ownerID){const deadline=Date.now()+60000;while(true){const rows=JSON.parse(sql(`BEGIN READ ONLY; SELECT COALESCE(json_agg(json_build_object('id',a.id,'width',a.width,'height',a.height,'state',t.status,'attempts',t.attempts,'thumbnail',f.path,'size',e."fileSizeInByte")),'[]'::json) FROM asset a JOIN fork_asset_task_status t ON t."assetId"=a.id AND t."taskName"='metadata-extraction' LEFT JOIN asset_exif e ON e."assetId"=a.id LEFT JOIN asset_file f ON f."assetId"=a.id AND f.type='thumbnail' AND NOT f."isEdited" WHERE a.id=${uuid(id)} AND a."ownerId"=${uuid(ownerID)}; COMMIT;`));const row=rows[0];assert(row?.state!=='failed',JSON.stringify(row));if(row?.state==='completed'&&row?.thumbnail){return row};assert(Date.now()<deadline,'Original worker did not complete actual metadata and thumbnail');await new Promise(resolve=>setTimeout(resolve,300));}}
 /** assetState 用独立只读 SQL 查询 id 的实际状态和已登记文件；id 必须为本轮 HTTP 创建的 UUID。 */
-function assetState(id){return JSON.parse(sql(`BEGIN READ ONLY; SELECT row_to_json(x) FROM (SELECT a.id,a.status,a."deletedAt" AS deleted,a."originalPath" AS path,COALESCE((SELECT json_agg(f.path) FROM asset_file f WHERE f."assetId"=a.id),'[]'::json) AS files FROM asset a WHERE a.id=${uuid(id)}) x; COMMIT;`)||'null');}
+function assetState(id){return JSON.parse(sql(`BEGIN READ ONLY; SELECT row_to_json(x) FROM (SELECT a.id,a.status,a."deletedAt" AS deleted,a."isOffline" AS offline,a."originalPath" AS path,COALESCE((SELECT json_agg(f.path) FROM asset_file f WHERE f."assetId"=a.id),'[]'::json) AS files FROM asset a WHERE a.id=${uuid(id)}) x; COMMIT;`)||'null');}
 /** checkFiles 使用原 worker 的只读文件检查，验证 paths 是否仍存在；不删除或修改任何文件。 */
 function checkFiles(paths,present){assert(paths.every(p=>p.startsWith('/data/')));const values=JSON.parse(execFileSync('docker',['exec',`${identity.project}-worker-1`,'node','-e','const fs=require("node:fs");process.stdout.write(JSON.stringify(JSON.parse(process.argv[1]).map(p=>fs.existsSync(p))))',JSON.stringify(paths)],{encoding:'utf8'}));assert(values.every(v=>v===present),`Unexpected file existence; expected ${present}`);}
 /** gone 等待 ids 在原 worker 的数据库和文件系统均完成删除，paths 是删除前只读采集的精确路径。 */
@@ -98,6 +98,17 @@ try{
  assert.equal((await request('lifecycle-restore-already-active-input-count','POST','/api/trash/restore/assets',200,{ids:[first.id]},a.accessToken)).body.count,1);
  assert.equal((await request('lifecycle-restore-empty','POST','/api/trash/restore/assets',200,{ids:[]},a.accessToken)).body.count,0);
  await request('lifecycle-restore-other-denied','POST','/api/trash/restore/assets',400,{ids:[other.id]},a.accessToken);
+ // 只在隔离测试库为本轮资产模拟旧版离线标记，读取DTO与真实HTTP操作必须一致。
+ sql(`UPDATE asset SET status='active',"deletedAt"='1970-01-02T12:00:00Z',"isOffline"=true WHERE id=${uuid(first.id)};`);
+ assert.equal((await request('legacy-trash-info','GET','/api/assets/'+first.id,200,undefined,a.accessToken)).body.isTrashed,true);
+ assert.equal((await request('legacy-trash-selected-restore','POST','/api/trash/restore/assets',200,{ids:[first.id]},a.accessToken)).body.count,1);
+ assert.equal(assetState(first.id).deleted,null);assert.equal(assetState(first.id).offline,true);checkFiles(first.paths,true);
+ sql(`UPDATE asset SET "deletedAt"='1970-01-02T12:00:00Z' WHERE id IN (${uuid(first.id)},${uuid(other.id)});`);
+ assert.equal((await request('legacy-trash-restore-all-owner','POST','/api/trash/restore',200,undefined,a.accessToken)).body.count,1);
+ assert.equal(assetState(first.id).deleted,null);assert(assetState(other.id).deleted);assert.equal(assetState(first.id).offline,true);
+ assert.equal((await request('legacy-trash-restore-other-owner','POST','/api/trash/restore/assets',200,{ids:[other.id]},b.accessToken)).body.count,1);
+ // 消除本测试模拟的离线字段，恢复原有后续物理清理场景；原片始终存在且未改写。
+ sql(`UPDATE asset SET "isOffline"=false WHERE id IN (${uuid(first.id)},${uuid(other.id)});`);
  await request('lifecycle-soft-delete-a2','DELETE','/api/assets',204,{ids:[first.id,second.id]},a.accessToken);
  await request('lifecycle-soft-delete-b1','DELETE','/api/assets',204,{ids:[other.id]},b.accessToken);
  // 即使控制器不使用正文，原全局 JSON 解析仍会在任何写入前拒绝损坏 JSON。
@@ -108,6 +119,9 @@ try{
  assert.equal((await request('lifecycle-force-quota-reduced','GET','/api/users/me',200,undefined,a.accessToken)).body.quotaUsageInBytes,second.bytes.length+locked.bytes.length);
  assert.equal(assetState(second.id).status,'active');assert.equal(assetState(other.id).status,'trashed');checkFiles(second.paths,true);checkFiles(other.paths,true);
  await request('lifecycle-soft-delete-second','DELETE','/api/assets',204,{ids:[second.id]},a.accessToken);
+ // 保留真实删除时间，仅把本人合成资产改回旧active状态，验证清空接口能实际纳入它。
+ sql(`UPDATE asset SET status='active' WHERE id=${uuid(second.id)};`);
+ assert.equal((await request('legacy-trash-before-empty','GET','/api/assets/'+second.id,200,undefined,a.accessToken)).body.isTrashed,true);
  assert.equal((await request('lifecycle-empty-a','POST','/api/trash/empty',200,undefined,a.accessToken)).body.count,1);await gone([second.id],second.paths);assert.equal(assetState(other.id).status,'trashed');checkFiles(other.paths,true);
  await request('lifecycle-locked-delete-denied','DELETE','/api/assets',400,{ids:[locked.id]},a.accessToken);
  await request('lifecycle-pin-create','POST','/api/auth/pin-code',204,{pinCode:'123456'},a.accessToken);await request('lifecycle-pin-unlock','POST','/api/auth/session/unlock',204,{pinCode:'123456'},a.accessToken);
@@ -122,7 +136,7 @@ try{
  await request('lifecycle-key-force-delete','DELETE','/api/assets',204,{ids:[other.id],force:true},undefined,{'x-api-key':deleteKey.secret});await gone([other.id],other.paths);
  assert.equal((await request('lifecycle-other-quota-zero','GET','/api/users/me',200,undefined,b.accessToken)).body.quotaUsageInBytes,0);
  assert.equal(sql(`SELECT count(*) FROM album_asset WHERE "albumId"=${uuid(album.id)};`),'0');
- protocolEvidence.push({kind:'HTTP trash/restore and force deletion -> original AssetEmptyTrash/AssetDelete/FileDelete',createdAssets:media.length,verifiedDeletedAssets:media.length,originalAndDerivedFiles:media.reduce((s,m)=>s+m.paths.length,0),allFilesRemoved:true,quotaBothUsers:0,otherUserTrashedAssetPreservedUntilOwnDeletion:true,fixtureSetup:'All media, users and albums created via HTTP; SQL is read-only'});
+ protocolEvidence.push({kind:'HTTP trash/restore and force deletion -> original AssetEmptyTrash/AssetDelete/FileDelete',createdAssets:media.length,verifiedDeletedAssets:media.length,originalAndDerivedFiles:media.reduce((s,m)=>s+m.paths.length,0),allFilesRemoved:true,quotaBothUsers:0,otherUserTrashedAssetPreservedUntilOwnDeletion:true,fixtureSetup:'All media, users and albums created via HTTP; scoped SQL only simulates legacy trash flags on this run assets'});
 }catch(error){failure={message:error.message};}
 finally{
  try{
