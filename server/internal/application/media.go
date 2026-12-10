@@ -72,7 +72,13 @@ func (s *Media) Upload(ctx context.Context, actor domain.Actor, input domain.Med
 		return domain.MediaResult{}, false, err
 	}
 	useContent := s.content != nil
-	if readiness, ok := s.content.(ports.ContentUploadReadiness); ok {
+	if selection, ok := s.content.(ports.ContentUploadSelection); ok {
+		var err error
+		useContent, err = selection.ReadyFor(ctx, input.File)
+		if err != nil {
+			return domain.MediaResult{}, false, err
+		}
+	} else if readiness, ok := s.content.(ports.ContentUploadReadiness); ok {
 		var err error
 		useContent, err = readiness.Ready(ctx)
 		if err != nil {

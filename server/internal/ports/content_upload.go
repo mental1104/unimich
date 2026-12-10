@@ -17,3 +17,8 @@ type ContentUploadGate interface {
 	// Complete 在资产及旧引用事务提交后回收精确的旧受管副本；失败不能报告上传完成。
 	Complete(ctx context.Context, binding domain.ContentBinding) error
 }
+
+// ContentUploadSelection 按服务端识别的媒体类型选择门禁；false 保留原备份目标，不能只在 Prepare 绕过视频。
+type ContentUploadSelection interface {
+	ReadyFor(ctx context.Context, input domain.StagedMedia) (bool, error)
+}

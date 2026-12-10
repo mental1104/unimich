@@ -29,6 +29,9 @@ func heifSet(values ...string) map[string]bool {
 	return m
 }
 
+// errHEIFMissingConfiguration 只表示完整有界结构中某个 HEVC 条目缺少解码配置；不能生成本体配方。
+var errHEIFMissingConfiguration = errors.New("HEIF item has no decoder configuration")
+
 var backupHEIFBrands = heifSet("heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1", "miaf", "MiHE", "MiPr", "MiHB", "MiHA", "tmap")
 var backupHEIFImages = heifSet("hvc1", "grid", "iden", "iovl", "tmap")
 var backupHEIFReferences = heifSet("dimg", "thmb", "auxl", "prem", "cdsc")
@@ -89,17 +92,19 @@ type heifExtent struct{ start, end, index, container int }
 
 // heifItem 保留条目定义、元数据分类与实际载荷位置。
 type heifItem struct {
-	id       int
-	kind     string
-	metadata bool
-	info     []byte
-	extents  []heifExtent
+	id                    int
+	kind                  string
+	metadata              bool
+	unconfigured, primary bool
+	info                  []byte
+	extents               []heifExtent
 }
 
 // heifParser 只接受冻结原版支持的静态HEIC结构，计数器限制全文件复杂度。
 type heifParser struct {
 	data                                               []byte
 	entries, extentCount, nalUnits, referencedEntities int
+	missingConfiguration                               bool
 }
 
 // boxes 解析[start,end)内完整直接子盒，未知长度或非ASCII类型立即拒绝。
@@ -283,7 +288,7 @@ func (p *heifParser) locations(box heifBox, items map[int]*heifItem, media []hei
 		width = 4
 	}
 	count := r.uint(width)
-	heifEnsure(count == len(items))
+	heifEnsure(count <= len(items))
 	located := map[int]bool{}
 	for i := 0; i < count; i++ {
 		id := r.uint(width)
@@ -326,6 +331,13 @@ func (p *heifParser) locations(box heifBox, items map[int]*heifItem, media []hei
 		}
 	}
 	r.finish()
+	for id, item := range items {
+		if !located[id] {
+			// 某些 HEIC 的缺配置子项也没有载荷位置；只允许完整字节退化，
+			// 不证明子图像可解码；主图或有配置图像缺位置仍然是结构错误。
+			heifEnsure(item.unconfigured && !item.primary)
+		}
+	}
 }
 
 // property 验证box已知解码属性的边界与版本，属性全部原始字节仍参与结构摘要。
@@ -452,7 +464,10 @@ func (p *heifParser) properties(box heifBox, items map[int]*heifItem) {
 				}
 			}
 			if item.kind == "hvc1" {
-				heifEnsure(configs == 1)
+				heifEnsure(configs <= 1)
+				// 缺配置只允许最终退化为整文件；仍继续检查引用、载荷范围和未知结构。
+				item.unconfigured = configs == 0
+				p.missingConfiguration = p.missingConfiguration || item.unconfigured
 			}
 		}
 		r.finish()
@@ -577,6 +592,7 @@ func (p *heifParser) inspect() ([]backupImagePiece, string) {
 	}
 	primary := items[pitm.uint(width)]
 	heifEnsure(primary != nil && !primary.metadata && backupHEIFImages[primary.kind])
+	primary.primary = true
 	pitm.finish()
 	if dinf != nil {
 		p.dataInformation(*dinf)
@@ -713,6 +729,10 @@ func inspectBackupHEIF(source []byte) (pieces []backupImagePiece, fingerprint st
 			err = errors.New("Unsupported backup reference image")
 		}
 	}()
-	returnPieces, hash := (&heifParser{data: source}).inspect()
+	parser := &heifParser{data: source}
+	returnPieces, hash := parser.inspect()
+	if parser.missingConfiguration {
+		return nil, "", errHEIFMissingConfiguration
+	}
 	return returnPieces, hash, nil
 }

@@ -15,7 +15,16 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	if binding == nil {
 		return nil
 	}
-	generation, err := q.LockContentInventoryGeneration(ctx)
+	var generation int64
+	var err error
+	if binding.PhotoOnly {
+		if input.File.Type != "IMAGE" || binding.Legacy != nil {
+			return errors.New("Invalid photo content binding")
+		}
+		generation, err = q.LockPhotoInventoryGeneration(ctx)
+	} else {
+		generation, err = q.LockContentInventoryGeneration(ctx)
+	}
 	if err != nil {
 		return err
 	}
@@ -30,6 +39,16 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	}
 	if _, err := q.InsertContentVersion(ctx, sqlcgen.InsertContentVersionParams{AssetId: id, ContentId: binding.Object.ID, Revision: 1, FileSHA1: binding.Evidence.FileSHA1, FileSHA256: binding.Evidence.FileSHA256, FileSize: binding.Evidence.Size, Recovery: binding.Evidence.Recovery}); err != nil {
 		return err
+	}
+	if binding.PhotoOnly {
+		// 新资产此时已有当前版本，不会被算作缺证据；未知新照片仍使整个事务回滚。
+		pending, cause := q.PhotoInventoryPendingCount(ctx, domain.ContentFingerprintVersion)
+		if cause != nil {
+			return cause
+		}
+		if pending != 0 {
+			return &domain.Fault{Kind: domain.Unavailable, Message: "Photo inventory requires verification; retry later"}
+		}
 	}
 	if legacy := binding.Legacy; legacy != nil {
 		if !legacy.Managed {

@@ -66,7 +66,12 @@ SELECT a.id,sqlc.arg(policy_version)::integer,sqlc.arg(status)::text,sqlc.narg(s
 sqlc.narg(kind)::text,sqlc.narg(format)::text,sqlc.narg(fingerprint)::text,sqlc.narg(file_sha1)::bytea,sqlc.narg(file_sha256)::bytea,sqlc.narg(error_code)::text,now()
 FROM public.asset a WHERE a.id=sqlc.arg(asset_id)::uuid AND a."updateId"=sqlc.arg(update_id)::uuid
 ON CONFLICT ("assetId","fingerprintVersion") DO UPDATE SET status=EXCLUDED.status,signature=EXCLUDED.signature,
-kind=EXCLUDED.kind,format=EXCLUDED.format,fingerprint=EXCLUDED.fingerprint,"fileSHA1"=EXCLUDED."fileSHA1","fileSHA256"=EXCLUDED."fileSHA256","errorCode"=EXCLUDED."errorCode","checkedAt"=EXCLUDED."checkedAt";
+-- 失败保留最后成功的方法及完整摘要；状态仍是 failed，不能冒充本次核验通过。
+kind=COALESCE(EXCLUDED.kind,fork_content_index.kind),format=COALESCE(EXCLUDED.format,fork_content_index.format),fingerprint=COALESCE(EXCLUDED.fingerprint,fork_content_index.fingerprint),
+"fileSHA1"=COALESCE(EXCLUDED."fileSHA1",fork_content_index."fileSHA1"),"fileSHA256"=COALESCE(EXCLUDED."fileSHA256",fork_content_index."fileSHA256"),"errorCode"=EXCLUDED."errorCode","checkedAt"=EXCLUDED."checkedAt"
+-- 同一完整文件、同一规则版本不能在重入时静默换方法或指纹；跨进程同时写入也受此保护。
+WHERE EXCLUDED.status<>'ready' OR fork_content_index."fileSHA256" IS DISTINCT FROM EXCLUDED."fileSHA256"
+OR (fork_content_index.kind,fork_content_index.format,fork_content_index.fingerprint) IS NOT DISTINCT FROM (EXCLUDED.kind,EXCLUDED.format,EXCLUDED.fingerprint);
 
 -- 只报告完整性，不打开全局门禁；指纹完成也不能替代读写/COW/回收入口兼容验收。
 -- name: ContentInventoryPendingCount :one
@@ -130,3 +135,45 @@ FROM public.asset a WHERE a.id>sqlc.arg(after_id)::uuid ORDER BY a.id LIMIT sqlc
 SELECT o.*,v."fileSHA1" AS version_sha1,v."fileSHA256" AS version_sha256,v."fileSize",v.recovery
 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId"
 WHERE v."fileSHA256"=$1 AND v."fileSize"=$2 AND o.state='ready' ORDER BY v.current DESC LIMIT 1;
+
+-- 临时照片范围：不封存全库；回收站和视频不参与候选，在线有效照片必须全部有证据。
+-- name: PhotoInventoryPendingCount :one
+SELECT count(*) FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type='IMAGE' AND a.status='active' AND a."deletedAt" IS NULL AND (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR (i.signature::jsonb ->> 'file') IS NULL OR octet_length(i."fileSHA1") IS DISTINCT FROM 20 OR i.kind IS NULL OR i.format IS NULL OR i.fingerprint IS NULL OR a."isOffline" OR octet_length(i."fileSHA256") IS DISTINCT FROM 32
+ OR (i.signature::jsonb ->> 'path') IS DISTINCT FROM COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")
+ OR (COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END) IS NOT NULL
+ AND i."fileSHA1" IS DISTINCT FROM COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)))
+AND NOT EXISTS (SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready' AND o."fingerprintVersion"=$1);
+
+-- 只加载本次指纹命中的照片，避免每次上传读取并 stat 全库。命中后仍验证实际文件。
+-- name: PhotoLegacyContentInventory :many
+SELECT a.id,a."ownerId",a."updateId",a."isOffline",(a."backupMetadata" IS NOT NULL)::boolean AS has_recovery,(a."libraryId" IS NULL AND a."backupChecksum" IS NULL)::boolean AS managed,
+(a."libraryId" IS NOT NULL AND a."backupChecksum" IS NULL AND a."contentChecksum" IS NULL)::boolean AS initial_checksum,
+COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")::text AS source_path,
+COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)::bytea AS source_checksum,
+i.status,i.signature,i.kind,i.format,i.fingerprint,i."fileSHA1",i."fileSHA256"
+FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type='IMAGE' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+AND i.status='ready' AND i.kind=sqlc.arg(candidate_kind)::text AND i.format=sqlc.arg(candidate_format)::text AND i.fingerprint=sqlc.arg(candidate_fingerprint)::text
+AND NOT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready');
+
+-- 临时照片门禁沿用同一代数行；写入事务另核对照片覆盖，不设置全库 ready。
+-- name: PhotoInventoryGeneration :one
+SELECT generation FROM public.fork_content_catalog WHERE "fingerprintVersion"=1;
+-- name: LockPhotoInventoryGeneration :one
+SELECT generation FROM public.fork_content_catalog WHERE "fingerprintVersion"=1 FOR UPDATE;
+
+-- 完整摘要命中后读取历史方法；只在服务端完整读取上传字节之后使用，不对客户端暴露目录。
+-- name: RecordedContentMethods :many
+SELECT DISTINCT kind,format,fingerprint FROM (
+ SELECT i.kind,i.format,i.fingerprint FROM public.fork_content_index i
+ WHERE i."fingerprintVersion"=1 AND i.status='ready' AND i."fileSHA256"=$1
+ UNION ALL
+ SELECT o.kind,o.format,o.fingerprint FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId"
+ WHERE v."fileSHA256"=$1 AND o."fingerprintVersion"=1 AND o.state='ready'
+) recorded LIMIT 2;
+
+-- 失败记录也保留最后成功的方法，重算不能借失败状态偷偷升级算法。
+-- name: RecordedInventoryMethod :one
+SELECT kind,format,fingerprint FROM public.fork_content_index
+WHERE "assetId"=$1 AND "fingerprintVersion"=1 AND "fileSHA256"=$2 AND kind IS NOT NULL;

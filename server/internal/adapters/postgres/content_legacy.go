@@ -29,6 +29,11 @@ func (s *ContentCatalog) LegacyInventory(ctx context.Context) ([]domain.LegacyCo
 	if err != nil {
 		return nil, err
 	}
+	return legacyContentEvidence(rows), nil
+}
+
+// legacyContentEvidence 把已查询 rows 转为内部候选；未完成的证据保持空值，交由调用方拒绝。
+func legacyContentEvidence(rows []sqlcgen.LegacyContentInventoryRow) []domain.LegacyContentEvidence {
 	result := make([]domain.LegacyContentEvidence, 0, len(rows))
 	for _, r := range rows {
 		entry := domain.LegacyContentEvidence{Managed: r.Managed, HasRecovery: r.HasRecovery, Source: domain.ContentInventorySource{ID: r.ID, UserID: r.OwnerId, UpdateID: r.UpdateId, Path: r.SourcePath, Checksum: r.SourceChecksum, Offline: r.IsOffline, InitialChecksum: r.InitialChecksum}}
@@ -42,7 +47,7 @@ func (s *ContentCatalog) LegacyInventory(ctx context.Context) ([]domain.LegacyCo
 		}
 		result = append(result, entry)
 	}
-	return result, nil
+	return result
 }
 
 // LegacySource 只为发生变化或实际命中的 source 加载恢复配方，稳定全库门禁保持小记录流量。

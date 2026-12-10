@@ -596,6 +596,17 @@ func (q *Queries) LockContentInventoryGeneration(ctx context.Context) (int64, er
 	return generation, err
 }
 
+const lockPhotoInventoryGeneration = `-- name: LockPhotoInventoryGeneration :one
+SELECT generation FROM public.fork_content_catalog WHERE "fingerprintVersion"=1 FOR UPDATE
+`
+
+func (q *Queries) LockPhotoInventoryGeneration(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, lockPhotoInventoryGeneration)
+	var generation int64
+	err := row.Scan(&generation)
+	return generation, err
+}
+
 const lockReadyContent = `-- name: LockReadyContent :one
 SELECT id FROM public.fork_content_object WHERE id=$1 AND state='ready' FOR UPDATE
 `
@@ -608,13 +619,126 @@ func (q *Queries) LockReadyContent(ctx context.Context, id string) (string, erro
 	return id_2, err
 }
 
+const photoInventoryGeneration = `-- name: PhotoInventoryGeneration :one
+SELECT generation FROM public.fork_content_catalog WHERE "fingerprintVersion"=1
+`
+
+// 临时照片门禁沿用同一代数行；写入事务另核对照片覆盖，不设置全库 ready。
+func (q *Queries) PhotoInventoryGeneration(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, photoInventoryGeneration)
+	var generation int64
+	err := row.Scan(&generation)
+	return generation, err
+}
+
+const photoInventoryPendingCount = `-- name: PhotoInventoryPendingCount :one
+SELECT count(*) FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type='IMAGE' AND a.status='active' AND a."deletedAt" IS NULL AND (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR (i.signature::jsonb ->> 'file') IS NULL OR octet_length(i."fileSHA1") IS DISTINCT FROM 20 OR i.kind IS NULL OR i.format IS NULL OR i.fingerprint IS NULL OR a."isOffline" OR octet_length(i."fileSHA256") IS DISTINCT FROM 32
+ OR (i.signature::jsonb ->> 'path') IS DISTINCT FROM COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")
+ OR (COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END) IS NOT NULL
+ AND i."fileSHA1" IS DISTINCT FROM COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)))
+AND NOT EXISTS (SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready' AND o."fingerprintVersion"=$1)
+`
+
+// 临时照片范围：不封存全库；回收站和视频不参与候选，在线有效照片必须全部有证据。
+func (q *Queries) PhotoInventoryPendingCount(ctx context.Context, fingerprintversion int32) (int64, error) {
+	row := q.db.QueryRow(ctx, photoInventoryPendingCount, fingerprintversion)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const photoLegacyContentInventory = `-- name: PhotoLegacyContentInventory :many
+SELECT a.id,a."ownerId",a."updateId",a."isOffline",(a."backupMetadata" IS NOT NULL)::boolean AS has_recovery,(a."libraryId" IS NULL AND a."backupChecksum" IS NULL)::boolean AS managed,
+(a."libraryId" IS NOT NULL AND a."backupChecksum" IS NULL AND a."contentChecksum" IS NULL)::boolean AS initial_checksum,
+COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")::text AS source_path,
+COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)::bytea AS source_checksum,
+i.status,i.signature,i.kind,i.format,i.fingerprint,i."fileSHA1",i."fileSHA256"
+FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type='IMAGE' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+AND i.status='ready' AND i.kind=$2::text AND i.format=$3::text AND i.fingerprint=$4::text
+AND NOT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready')
+`
+
+type PhotoLegacyContentInventoryParams struct {
+	FingerprintVersion   int32
+	CandidateKind        string
+	CandidateFormat      string
+	CandidateFingerprint string
+}
+
+type PhotoLegacyContentInventoryRow struct {
+	ID              string
+	OwnerId         string
+	UpdateId        string
+	IsOffline       bool
+	HasRecovery     bool
+	Managed         bool
+	InitialChecksum bool
+	SourcePath      string
+	SourceChecksum  []byte
+	Status          *string
+	Signature       *string
+	Kind            *string
+	Format          *string
+	Fingerprint     *string
+	FileSHA1        []byte
+	FileSHA256      []byte
+}
+
+// 只加载本次指纹命中的照片，避免每次上传读取并 stat 全库。命中后仍验证实际文件。
+func (q *Queries) PhotoLegacyContentInventory(ctx context.Context, arg PhotoLegacyContentInventoryParams) ([]PhotoLegacyContentInventoryRow, error) {
+	rows, err := q.db.Query(ctx, photoLegacyContentInventory,
+		arg.FingerprintVersion,
+		arg.CandidateKind,
+		arg.CandidateFormat,
+		arg.CandidateFingerprint,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PhotoLegacyContentInventoryRow{}
+	for rows.Next() {
+		var i PhotoLegacyContentInventoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerId,
+			&i.UpdateId,
+			&i.IsOffline,
+			&i.HasRecovery,
+			&i.Managed,
+			&i.InitialChecksum,
+			&i.SourcePath,
+			&i.SourceChecksum,
+			&i.Status,
+			&i.Signature,
+			&i.Kind,
+			&i.Format,
+			&i.Fingerprint,
+			&i.FileSHA1,
+			&i.FileSHA256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordContentInventory = `-- name: RecordContentInventory :execrows
 INSERT INTO public.fork_content_index ("assetId","fingerprintVersion",status,signature,kind,format,fingerprint,"fileSHA1","fileSHA256","errorCode","checkedAt")
 SELECT a.id,$1::integer,$2::text,$3::text,
 $4::text,$5::text,$6::text,$7::bytea,$8::bytea,$9::text,now()
 FROM public.asset a WHERE a.id=$10::uuid AND a."updateId"=$11::uuid
 ON CONFLICT ("assetId","fingerprintVersion") DO UPDATE SET status=EXCLUDED.status,signature=EXCLUDED.signature,
-kind=EXCLUDED.kind,format=EXCLUDED.format,fingerprint=EXCLUDED.fingerprint,"fileSHA1"=EXCLUDED."fileSHA1","fileSHA256"=EXCLUDED."fileSHA256","errorCode"=EXCLUDED."errorCode","checkedAt"=EXCLUDED."checkedAt"
+kind=COALESCE(EXCLUDED.kind,fork_content_index.kind),format=COALESCE(EXCLUDED.format,fork_content_index.format),fingerprint=COALESCE(EXCLUDED.fingerprint,fork_content_index.fingerprint),
+"fileSHA1"=COALESCE(EXCLUDED."fileSHA1",fork_content_index."fileSHA1"),"fileSHA256"=COALESCE(EXCLUDED."fileSHA256",fork_content_index."fileSHA256"),"errorCode"=EXCLUDED."errorCode","checkedAt"=EXCLUDED."checkedAt"
+WHERE EXCLUDED.status<>'ready' OR fork_content_index."fileSHA256" IS DISTINCT FROM EXCLUDED."fileSHA256"
+OR (fork_content_index.kind,fork_content_index.format,fork_content_index.fingerprint) IS NOT DISTINCT FROM (EXCLUDED.kind,EXCLUDED.format,EXCLUDED.fingerprint)
 `
 
 type RecordContentInventoryParams struct {
@@ -632,6 +756,8 @@ type RecordContentInventoryParams struct {
 }
 
 // 写入前再次核对资产版本；扫描中发生替换的资产不能以旧证据标成 ready。
+// 失败保留最后成功的方法及完整摘要；状态仍是 failed，不能冒充本次核验通过。
+// 同一完整文件、同一规则版本不能在重入时静默换方法或指纹；跨进程同时写入也受此保护。
 func (q *Queries) RecordContentInventory(ctx context.Context, arg RecordContentInventoryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, recordContentInventory,
 		arg.PolicyVersion,
@@ -650,6 +776,67 @@ func (q *Queries) RecordContentInventory(ctx context.Context, arg RecordContentI
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const recordedContentMethods = `-- name: RecordedContentMethods :many
+SELECT DISTINCT kind,format,fingerprint FROM (
+ SELECT i.kind,i.format,i.fingerprint FROM public.fork_content_index i
+ WHERE i."fingerprintVersion"=1 AND i.status='ready' AND i."fileSHA256"=$1
+ UNION ALL
+ SELECT o.kind,o.format,o.fingerprint FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId"
+ WHERE v."fileSHA256"=$1 AND o."fingerprintVersion"=1 AND o.state='ready'
+) recorded LIMIT 2
+`
+
+type RecordedContentMethodsRow struct {
+	Kind        *string
+	Format      *string
+	Fingerprint *string
+}
+
+// 完整摘要命中后读取历史方法；只在服务端完整读取上传字节之后使用，不对客户端暴露目录。
+func (q *Queries) RecordedContentMethods(ctx context.Context, filesha256 []byte) ([]RecordedContentMethodsRow, error) {
+	rows, err := q.db.Query(ctx, recordedContentMethods, filesha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecordedContentMethodsRow{}
+	for rows.Next() {
+		var i RecordedContentMethodsRow
+		if err := rows.Scan(&i.Kind, &i.Format, &i.Fingerprint); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recordedInventoryMethod = `-- name: RecordedInventoryMethod :one
+SELECT kind,format,fingerprint FROM public.fork_content_index
+WHERE "assetId"=$1 AND "fingerprintVersion"=1 AND "fileSHA256"=$2 AND kind IS NOT NULL
+`
+
+type RecordedInventoryMethodParams struct {
+	AssetId    string
+	FileSHA256 []byte
+}
+
+type RecordedInventoryMethodRow struct {
+	Kind        *string
+	Format      *string
+	Fingerprint *string
+}
+
+// 失败记录也保留最后成功的方法，重算不能借失败状态偷偷升级算法。
+func (q *Queries) RecordedInventoryMethod(ctx context.Context, arg RecordedInventoryMethodParams) (RecordedInventoryMethodRow, error) {
+	row := q.db.QueryRow(ctx, recordedInventoryMethod, arg.AssetId, arg.FileSHA256)
+	var i RecordedInventoryMethodRow
+	err := row.Scan(&i.Kind, &i.Format, &i.Fingerprint)
+	return i, err
 }
 
 const releaseContentLock = `-- name: ReleaseContentLock :one

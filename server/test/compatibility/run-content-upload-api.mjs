@@ -1,6 +1,6 @@
 /**
  * 用独立 HTTP 客户端重放授权真实样本的两用户上传、EXIF 版本、权限、下载及删除恢复。
- * 参数为所属隔离栈状态目录、私人样本目录、baseline|global。baseline 只记录原存储行为；global 严格检查同步引用。
+ * 参数为所属隔离栈状态目录、私人样本目录、baseline|global|photo。photo 独立验证照片内容共享、视频原路径和全库未封存。baseline 只记录原存储行为；global 严格检查同步引用。
  * 业务操作只走 API；SQL 和文件读取仅核验结果。原始媒体、路径和凭据不进入仓库或标准输出。
  */
 import assert from 'node:assert/strict';
@@ -11,9 +11,10 @@ import { basename, isAbsolute, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
 const [state, sampleFolder, requestedMode = 'global'] = process.argv.slice(2);
+const photo = requestedMode === 'photo';
 const legacy = requestedMode === 'legacy';
 const backfill = requestedMode === 'backfill';
-const mode = legacy || backfill ? 'global' : requestedMode;
+const mode = photo || legacy || backfill ? 'global' : requestedMode;
 assert(isAbsolute(state ?? '') && isAbsolute(sampleFolder ?? ''), 'Absolute private stack and sample directories required');
 assert(['baseline', 'global'].includes(mode), 'Unknown content acceptance mode');
 const identity = JSON.parse(readFileSync(resolve(state, 'identity.json')));
@@ -183,11 +184,11 @@ async function request(label, method, path, expected, token, body, binary = fals
   const bytes = Buffer.from(await response.arrayBuffer());
   const decoded = binary ? undefined : bytes.length ? JSON.parse(bytes) : null;
   records.push({ label, method, path, status: response.status, expected, milliseconds: performance.now() - started,
-    bytes: bytes.length, sha256: digest(bytes), contentRange: response.headers.get('content-range'), passed: response.status === expected,
+    bytes: bytes.length, sha256: digest(bytes), contentRange: response.headers.get('content-range'), passed: Array.isArray(expected) ? expected.includes(response.status) : response.status === expected,
     ...(decoded?.id ? { resourceID: decoded.id } : {}),
     ...(path === '/api/assets' && method === 'POST' ? { uploadResponse: decoded } : {}) });
   save();
-  assert.equal(response.status, expected, label + ': unexpected HTTP status');
+  assert(Array.isArray(expected) ? expected.includes(response.status) : response.status === expected, label + ': unexpected HTTP status');
   return binary ? bytes : decoded;
 }
 
@@ -255,12 +256,12 @@ async function synchronize(label, actor, expected, forbidden = []) {
 /** immediateEvidence 在上传响应后立即核验两个用户独立资产及底层内容，禁止等待后台补做引用。
  * ids 为同一本体的版本资产；global 必须只有一个 ready 内容对象，每条 current 引用的原文件摘要独立保留。
  */
-function immediateEvidence(label, ids) {
+function immediateEvidence(label, ids, video = false) {
   const list = ids.map(uuid).join(',');
   const assets = sql(`SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT id,"ownerId", "originalPath" AS path FROM asset WHERE id IN (${list})) x;`);
   assert.equal(assets.length, ids.length);
   capturedPaths.push(...assets.map(value => value.path));
-  if (mode === 'global') {
+  if (mode === 'global' && !(photo && video)) {
     const versions = sql(`SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT v."assetId",v."contentId",encode(v."fileSHA256",'hex') AS sha256,o.state,o.path FROM fork_asset_version v JOIN fork_content_object o ON o.id=v."contentId" WHERE v.current AND v."assetId" IN (${list})) x;`);
     assert.equal(versions.length, ids.length, 'Upload returned before version references were committed');
     assert.equal(new Set(versions.map(value => value.contentId)).size, 1, 'Duplicate body stored as multiple content objects');
@@ -268,6 +269,7 @@ function immediateEvidence(label, ids) {
     capturedPaths.push(...versions.map(value => value.path));
     checks.push({ label, mode, assets: ids.length, contentObjects: 1, referencesCommittedBeforeResponse: true });
   } else {
+    if (photo && video) assert.equal(sql(`SELECT count(*)::integer FROM fork_asset_version WHERE current AND "assetId" IN (${list});`), 0, 'Video entered photo content storage');
     assert(assets.every(value => value.path.startsWith('/data/')), 'Unexpected owned original path');
     const files = JSON.parse(docker(['exec', identity.project + '-worker-1', 'node', '-e',
       "const fs=require('fs');console.log(JSON.stringify(process.argv.slice(1).map(p=>{const s=fs.statSync(p);return{inode:s.dev+':'+s.ino,size:s.size}})))", ...assets.map(value => value.path)]));
@@ -352,6 +354,42 @@ try {
     await lease('lease-holder-release', a, holder, 'release', false);
     await lease('lease-expired-renew-denied', a, holder, 'renew', false);
   }
+  if (photo) {
+    const gateEnv = api.Config.Env;
+    assert(gateEnv.includes('IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED=true'), 'Owned photo gate required');
+    assert(gateEnv.includes('IMMICH_FORK_CONTENT_STORAGE_ENABLED=true'), 'Owned content storage required');
+    assert.equal(sql('SELECT count(*)::integer FROM asset;'), 0, 'Empty owned library required');
+    sql('UPDATE fork_content_catalog SET ready=false,"verifiedAt"=NULL WHERE "fingerprintVersion"=1;');
+    // 先制造一个旧存储照片：门禁关闭时进入原路径；再启用照片模式，验证缺证据失败而视频继续。
+    await contentGate(false);
+    const oldSample = manifest.samples.find(value => value.format === 'png');
+    const oldBytes = readFileSync(resolve(sampleFolder, oldSample.file));
+    const oldPhoto = await upload('photo-legacy-seed', c, oldBytes, oldSample.file);
+    await waitForWorker(oldPhoto.id);
+    const oldPath = sql(`SELECT to_json("originalPath") FROM asset WHERE id=${uuid(oldPhoto.id)};`);
+    capturedPaths.push(oldPath);
+    await contentGate(true);
+    const blocked = manifest.samples.find(value => value.format === 'jpeg');
+    await upload('photo-incomplete-rejected', b, readFileSync(resolve(sampleFolder, blocked.file)), blocked.file, 503);
+    const movie = manifest.samples.find(value => value.format === 'mp4');
+    const oldVideo = await upload('photo-incomplete-video-continues', c, readFileSync(resolve(sampleFolder, movie.file)), movie.file);
+    immediateEvidence('video-bypasses-incomplete-photo-gate', [oldVideo.id], true);
+    await waitForWorker(oldVideo.id);
+    // 单照片维护入口只生成真实索引；不封存全库、不触碰视频任务。
+    const refresh = JSON.parse(docker(['exec', identity.project + '-api-1', '/content-inventory', '--refresh-photo', oldPhoto.id]));
+    assert.equal(refresh.Verified, 1);
+    assert.equal(sql('SELECT ready FROM fork_content_catalog WHERE "fingerprintVersion"=1;'), false);
+    checks.push({label: 'photo-scope-fails-closed', failedPhotoBlocksPhotos: true, videoUploadContinues: true, globalSealed: false});
+    // 同一账号同时首传同一合成编辑版，验证只有一次创建，其他请求返回本人同一个资产。
+    const concurrentBytes = pixelVariant(manifest.samples.find(value => value.format === 'jpeg'));
+    const results = await Promise.all(Array.from({length: 4}, (_, i) => upload('photo-concurrent-' + i, a, concurrentBytes, 'concurrent.jpg', [200, 201])));
+    assert.equal(results.filter(value => value.status === 'created').length, 1);
+    assert.equal(results.filter(value => value.status === 'duplicate').length, 3);
+    assert.equal(new Set(results.map(value => value.id)).size, 1);
+    immediateEvidence('photo-concurrent-atomic', [results[0].id]);
+    await waitForWorker(results[0].id);
+    await download('photo-concurrent-original', a, results[0].id, concurrentBytes);
+  }
   const seeded = new Map();
   if (legacy) {
     assert.equal(sql('SELECT count(*)::integer FROM asset;'), 0, 'Empty owned media library required for legacy sample plan');
@@ -366,9 +404,9 @@ try {
   }
   if (mode === 'global') {
     const caps = await request('content-capabilities', 'GET', '/api/fork/content/capabilities', 200, c.token);
-    assert.equal(caps.enabled, true); assert.equal(caps.protocol, 1);
+    assert.equal(caps.enabled, !photo); assert.equal(caps.protocol, 1);
     await request('content-capabilities-denied', 'GET', '/api/fork/content/capabilities', 401, undefined, undefined, true);
-    await prove('proof-unknown', c, randomBytes(4096), 'unknown.jpg', false);
+    if (!photo) await prove('proof-unknown', c, randomBytes(4096), 'unknown.jpg', false);
   }
   for (const sample of manifest.samples) {
     assert.equal(basename(sample.file), sample.file, 'Unexpected sample path');
@@ -376,7 +414,7 @@ try {
     assert.equal(digest(bytes), sample.sha256); assert.equal(bytes.length, sample.bytes);
     const first = seeded.get(sample.file) ?? await upload(sample.format + '-A-created', a, bytes, sample.file);
     assert.equal(first.status, 'created');
-    if (mode === 'global') {
+    if (mode === 'global' && !photo) {
       if (sample.format === 'jpeg') await prove('proof-hash-only', c, bytes, sample.file, false, true);
       const proven = await prove(sample.format + '-C-possession', c, bytes, sample.file, true);
       assert.notEqual(proven.id, first.id);
@@ -391,7 +429,7 @@ try {
     assert.equal(before.results[0].action, 'accept');
     const second = await upload(sample.format + '-B-created', b, bytes, sample.file);
     assert.equal(second.status, 'created'); assert.notEqual(first.id, second.id);
-    immediateEvidence(sample.format + '-cross-user-at-response', [first.id, second.id]);
+    immediateEvidence(sample.format + '-cross-user-at-response', [first.id, second.id], sample.format === 'mp4');
     await Promise.all([waitForWorker(first.id), waitForWorker(second.id)]);
     await download(sample.format + '-A-original', a, first.id, bytes);
     await download(sample.format + '-B-original', b, second.id, bytes);
@@ -402,7 +440,7 @@ try {
     assert.equal(after.results[0].action, 'reject'); assert.equal(after.results[0].assetId, second.id);
     await synchronize(sample.format + '-A-sync', a, [[first.id, sample.sha1]], [second.id]);
     await synchronize(sample.format + '-B-sync', b, [[second.id, sample.sha1]], [first.id]);
-    if (['jpeg', 'png', 'heic'].includes(sample.format)) {
+    if (['jpeg', 'png', 'heic'].includes(sample.format) && !sample.wholeFileFallback) {
       const changed = variant(sample);
       const third = await upload(sample.format + '-B-EXIF-created', b, changed.bytes, 'exif-' + sample.file);
       immediateEvidence(sample.format + '-EXIF-at-response', [first.id, second.id, third.id]);
@@ -436,6 +474,7 @@ try {
     await download(sample.format + '-B-after-A-deleted', b, second.id, bytes);
     await synchronize(sample.format + '-B-sync-after-A-deleted', b, [[second.id, sample.sha1]], [first.id]);
   }
+  if (photo) assert.equal(sql('SELECT ready FROM fork_content_catalog WHERE "fingerprintVersion"=1;'), false, 'Photo gate sealed whole library');
 } catch (error) { failure = { message: error.message }; }
 finally {
   try {
@@ -460,7 +499,7 @@ finally {
     cleanup = { remainingTestUsers: 0, remainingTestAssets: 0, remainingCapturedOriginals: 0, sourceAccountMutations: 0 };
   } catch (error) { cleanup = { failed: true }; failure ??= { message: error.message }; }
   const summary = { kind: 'content_real_samples_http', mode, legacySeeded: legacy, backfillLifecycle: backfill, apiImage: identity.api, workerImage: identity.worker,
-    passed: !failure, globalDeduplicationVerified: mode === 'global' && !failure, requests: records.length,
+    passed: !failure, globalDeduplicationVerified: mode === 'global' && !photo && !failure, photoDeduplicationVerified: photo && !failure, requests: records.length,
     formats: manifest.samples.map(value => value.format), checks, failure, cleanup,
     scope: 'Upload/retry/precheck/possession proof/download/Range/permissions/EXIF/pixel variant/AssetV2 synchronization/trash/restore/delete; no delta-ack or in-place editor revision acceptance', evidence: output };
   save(); writeFileSync(resolve(output, 'summary.json'), JSON.stringify(summary, null, 2), { mode: 0o600 });

@@ -1,0 +1,177 @@
+package postgres
+
+import (
+	"context"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
+	"github.com/mental1104/immich/server/internal/adapters/storage"
+	"github.com/mental1104/immich/server/internal/domain"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestPhotoInventoryOwnedDatabase 在专属空 PostgreSQL 验证照片覆盖、回收站/视频排除和提交事务门槛。
+// t 只使用显式 loopback 测试库及本地合成文件；不读取生产资产或修改全库封存标记。
+func TestPhotoInventoryOwnedDatabase(t *testing.T) {
+	address := os.Getenv("UNIMICH_CONTENT_TEST_URL")
+	if address == "" {
+		t.Skip("Owned photo PostgreSQL harness required")
+	}
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Hostname() != "127.0.0.1" || !strings.HasPrefix(parsed.Path, "/unimich_content_test_") {
+		t.Fatal("Owned photo database required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var tables int
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM pg_tables WHERE schemaname='public'`).Scan(&tables); err != nil || tables != 0 {
+		t.Fatal("Empty photo database required")
+	}
+	ddl, err := os.ReadFile(os.Getenv("UNIMICH_CONTENT_TEST_DDL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `CREATE TABLE asset(id uuid PRIMARY KEY,"ownerId" uuid NOT NULL,"updateId" uuid NOT NULL DEFAULT gen_random_uuid(),
+ type text DEFAULT 'IMAGE',status text DEFAULT 'active',"deletedAt" timestamptz,"isOffline" boolean DEFAULT false,
+ "originalPath" text NOT NULL DEFAULT '',checksum bytea,"contentChecksum" bytea,"backupChecksum" bytea,"backupMetadata" bytea,"backupSourceId" uuid,"libraryId" uuid);
+ CREATE TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea,path text);`+string(ddl)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `INSERT INTO fork_content_catalog("fingerprintVersion") VALUES(1);`); err != nil {
+		t.Fatal(err)
+	}
+	catalog := NewContentCatalog(pool)
+	q := sqlcgen.New(pool)
+	dir := t.TempDir()
+	files, err := storage.NewContentFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer files.Close()
+	data := []byte("synthetic photo complete file identity")
+	e, err := domain.InspectContent(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "original.jpg")
+	if err = os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	const original = "00000000-0000-4000-8000-000000000001"
+	const uploaded = "00000000-0000-4000-8000-000000000002"
+	if _, err = pool.Exec(ctx, `INSERT INTO asset(id,"ownerId","originalPath",checksum) VALUES($1,$1,$2,$3);
+ `, original, path, e.FileSHA1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = catalog.PhotoInventoryGeneration(ctx); err == nil {
+		t.Fatal("Unindexed photo accepted")
+	}
+	source, err := catalog.InventorySource(ctx, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := files.InspectInventory(ctx, source)
+	if err != nil || record.Failure != "" {
+		t.Fatal("Synthetic inspection failed")
+	}
+	if ok, err := catalog.RecordInventory(ctx, record); err != nil || !ok {
+		t.Fatal("Synthetic evidence missing")
+	}
+	// 重入时即使自动解析给出本体候选，也必须沿用已落盘的整文件枚举。
+	changed := record
+	changed.Evidence.Kind, changed.Evidence.Format, changed.Evidence.Fingerprint = "image-body", "JPEG", strings.Repeat("a", 64)
+	if ok, cause := catalog.RecordInventory(ctx, changed); cause != nil || !ok {
+		t.Fatal("Recorded whole-file method was not retained")
+	}
+	pinned, cause := catalog.PinEvidence(ctx, changed.Evidence)
+	if cause != nil || pinned.Kind != "whole-file" || pinned.Fingerprint != e.Fingerprint {
+		t.Fatal("Upload silently changed recorded method")
+	}
+	failed := record
+	failed.Failure = "source-unreadable"
+	if ok, cause := catalog.RecordInventory(ctx, failed); cause != nil || !ok {
+		t.Fatal("Failure record was not persisted")
+	}
+	var method, hash string
+	if cause = pool.QueryRow(ctx, `SELECT kind,encode("fileSHA256",'hex') FROM fork_content_index WHERE "assetId"=$1`, original).Scan(&method, &hash); cause != nil || method != "whole-file" || hash == "" {
+		t.Fatal("Failure erased recorded method")
+	}
+	if ok, cause := catalog.RecordInventory(ctx, changed); cause != nil || !ok {
+		t.Fatal("Failed entry lost its previous method on reentry")
+	}
+	generation, err := catalog.PhotoInventoryGeneration(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 未完成视频和已回收的缺失原片不能阻挡有效照片；同样不能成为候选。
+	if _, err = pool.Exec(ctx, `INSERT INTO asset(id,"ownerId",type,status,"deletedAt","isOffline") VALUES
+ ('10000000-0000-4000-8000-000000000001',$1,'VIDEO','active',NULL,false),
+ ('10000000-0000-4000-8000-000000000002',$1,'IMAGE','trashed',now(),true),
+ ('10000000-0000-4000-8000-000000000003',$1,'IMAGE','active',now(),true);`, original); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = catalog.PhotoInventoryGeneration(ctx); err != nil {
+		t.Fatal("Video or trash blocked photo scope")
+	}
+	candidates, err := catalog.PhotoCandidates(ctx, e)
+	if err != nil || len(candidates) != 1 || candidates[0].Source.ID != original {
+		t.Fatal("Photo candidate scope differs")
+	}
+	lease, err := catalog.Lock(ctx, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Close()
+	contentPath, err := files.Publish(ctx, path, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := lease.Publish(ctx, contentPath, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := domain.MediaCreate{File: domain.StagedMedia{Path: path, Name: "uploaded.jpg", Type: "IMAGE", Hash: e.FileSHA1, Size: e.Size}, Content: &domain.ContentBinding{PhotoOnly: true, Generation: generation, Object: *object, Evidence: e}}
+	// 新上传尚未提交版本前算作缺证据；提交方法必须在同一事务先写版本再检查覆盖。
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `INSERT INTO asset(id,"ownerId","originalPath",checksum) VALUES($1,$2,$3,$4)`, uploaded, original, path, e.FileSHA1); err != nil {
+		t.Fatal(err)
+	}
+	if err = commitMediaContent(ctx, sqlcgen.New(tx), uploaded, input); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if sealed, err := catalog.InventorySealed(ctx); err != nil || sealed {
+		t.Fatal("Photo upload forged full-library seal")
+	}
+	// 新有效照片缺失会立即关门；恢复到回收站后覆盖恢复。在线标志不能被跳过。
+	if _, err = pool.Exec(ctx, `UPDATE asset SET status='active',"deletedAt"=NULL WHERE id='10000000-0000-4000-8000-000000000002'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = catalog.PhotoInventoryGeneration(ctx); err == nil {
+		t.Fatal("Offline active photo bypassed coverage")
+	}
+	if _, err = pool.Exec(ctx, `UPDATE asset SET status='trashed',"deletedAt"=now() WHERE id='10000000-0000-4000-8000-000000000002'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = catalog.PhotoInventoryGeneration(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := q.PhotoInventoryPendingCount(ctx, 1); err != nil || pending != 0 {
+		t.Fatal("Committed photo version is not covered")
+	}
+}

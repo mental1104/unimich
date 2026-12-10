@@ -25,7 +25,7 @@ type ContentEvidence struct {
 
 // InspectContent 为只读 data 生成完整摘要与版本化本体指纹，不重新编码或修改源文件。
 // 未识别、超过图像大小限制或恢复配方容量超限的输入按整文件判重；不丢弃任何源字节。
-// 已识别图像结构解析失败仍返回错误，不能冒充本体索引已完成。
+// HEIF 缺解码配置只在其余结构完整时退化为整文件；其他结构解析失败仍返回错误。
 func InspectContent(data []byte) (ContentEvidence, error) {
 	shaOne, shaTwo := sha1.Sum(data), sha256.Sum256(data)
 	evidence := ContentEvidence{Version: ContentFingerprintVersion, Kind: "whole-file", Format: "binary", Fingerprint: hex.EncodeToString(shaTwo[:]), FileSHA1: shaOne[:], FileSHA256: shaTwo[:], Size: int64(len(data))}
@@ -48,6 +48,10 @@ func InspectContent(data []byte) (ContentEvidence, error) {
 		if BackupImageExtension(data) == "png" {
 			evidence.Format = "PNG"
 		}
+	}
+	if errors.Is(err, errHEIFMissingConfiguration) {
+		// 不把缺配置子图像排除出身份，也不生成无法验证的本体恢复配方。
+		return wholeFile, nil
 	}
 	if err != nil {
 		return ContentEvidence{}, err
@@ -119,7 +123,11 @@ func VerifyContentVersion(source []byte, evidence ContentEvidence) ([]byte, erro
 	if evidence.Version != ContentFingerprintVersion || len(evidence.FileSHA256) != sha256.Size || len(evidence.FileSHA1) != sha1.Size {
 		return nil, errors.New("Invalid content evidence")
 	}
-	actual, err := InspectContent(source)
+	method, err := evidence.Method()
+	if err != nil {
+		return nil, err
+	}
+	actual, err := inspectContentForMethod(source, method)
 	if err != nil {
 		return nil, err
 	}

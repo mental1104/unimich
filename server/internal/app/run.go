@@ -334,7 +334,11 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	defer realtime.Close()
 	media := application.NewMedia(mediaStore, files, metadata, workflows, realtime)
 	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {
-		media.UseContentGate(contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory"))
+		if os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") == "true" {
+			media.UseContentGate(contentstorage.NewPhotoUploads(contentCatalog, contentObjects))
+		} else {
+			media.UseContentGate(contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory"))
+		}
 	}
 	// 相簿刷新使用现有房间适配器；跨进程发布失败不应覆盖已提交写入或丢掉本地客户端通知。
 	albums := application.NewAlbums(postgres.NewAlbumStore(pool), mediaStore, realtime, manualProducer)
@@ -503,7 +507,8 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		contentIndex = application.NewContentIndexAdmin(contentCatalog, indexQueue, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true")
 	}
 	var contentProofs *application.ContentProofs
-	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {
+	// 临时照片模式只开放普通上传，不向视频或免传证明宣称全库就绪。
+	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" && os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") != "true" {
 		contentProofs = application.NewContentProofs(ctx, media, contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory"))
 		defer contentProofs.Close()
 	}

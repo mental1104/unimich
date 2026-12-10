@@ -262,7 +262,11 @@ func (s *ContentFiles) OpenVersion(ctx context.Context, object domain.ContentObj
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errors.New("Invalid content object file")
 	}
-	actual, err := domain.InspectContentStream(ctx, file)
+	method, err := object.Evidence.Method()
+	if err != nil {
+		return nil, err
+	}
+	actual, err := domain.InspectContentStreamForMethod(ctx, file, method)
 	if err != nil {
 		return nil, err
 	}

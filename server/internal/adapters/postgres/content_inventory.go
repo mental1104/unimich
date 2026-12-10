@@ -32,7 +32,10 @@ func (s *ContentCatalog) RecordInventory(ctx context.Context, record domain.Cont
 	if record.Failure != "" {
 		params.ErrorCode = &record.Failure
 	} else {
-		e := record.Evidence
+		e, methodError := s.pinInventoryMethod(ctx, record.Source, record.Evidence)
+		if methodError != nil {
+			return false, methodError
+		}
 		if e.Version != domain.ContentFingerprintVersion || record.Signature == "" || e.Size <= 0 || len(e.FileSHA1) != 20 || len(e.FileSHA256) != 32 || e.Fingerprint == "" {
 			return false, errors.New("Incomplete inventory evidence")
 		}
