@@ -44,14 +44,14 @@ jobs:
       - name: Check Server and Web types
         run: |
           pnpm --dir server check
-          pnpm --dir web check:svelte
-          pnpm --dir web check:typescript
+          pnpm --dir webui check:svelte
+          pnpm --dir webui check:typescript
       - name: Server unit tests
         run: pnpm --dir server test --run --maxWorkers=2
       - name: Server and Web lint
         run: |
           pnpm --dir server lint
-          pnpm --dir web exec eslint . --max-warnings 0 --concurrency 1
+          pnpm --dir webui exec eslint . --max-warnings 0 --concurrency 1
       - name: Database upgrade and feature regressions
         run: >-
           pnpm --dir server test:medium --run --maxWorkers=2
@@ -63,4 +63,4 @@ jobs:
           test/medium/specs/services/person.service.spec.ts
           test/medium/specs/sync/sync-asset-face.spec.ts
       - name: Web unit tests
-        run: pnpm --dir web test --run --maxWorkers=2
+        run: pnpm --dir webui test --run --maxWorkers=2

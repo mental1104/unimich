@@ -1,7 +1,7 @@
 cli:
   - changed-files:
       - any-glob-to-any-file:
-          - packages/cli/src/**
+          - package/cli/src/**
 
 documentation:
   - changed-files:
@@ -14,8 +14,8 @@ documentation:
 🖥️web:
   - changed-files:
       - any-glob-to-any-file:
-          - web/src/**
-          - web/static/**
+          - webui/src/**
+          - webui/static/**
 
 📱mobile:
   - changed-files:
@@ -31,7 +31,7 @@ documentation:
 🧠machine-learning:
   - changed-files:
       - any-glob-to-any-file:
-          - machine-learning/**
+          - ml/**
 
 changelog:translation:
   - head-branch: ['^chore/translations$']

@@ -1,4 +1,4 @@
-# web/AGENTS.md
+# webui/AGENTS.md
 
 SvelteKit SPA (SSR off), Svelte 5 runes, Tailwind, `@immich/ui`, `@tanstack/svelte-query`. Talks to the server through the workspace `@immich/sdk`.
 

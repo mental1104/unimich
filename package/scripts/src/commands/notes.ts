@@ -14,8 +14,8 @@ const REPO = 'immich-app/immich';
 
 const Files = {
   Config: join(root, '.github/release.yml'),
-  Template: join(root, 'misc/release/notes.tmpl'),
-  Output: join(root, 'misc/release/notes.md'),
+  Template: join(root, 'package/scripts/release/notes.tmpl'),
+  Output: join(root, 'package/scripts/release/notes.md'),
 };
 
 export type NotesOptions = {

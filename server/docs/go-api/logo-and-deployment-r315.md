@@ -6,7 +6,7 @@ Unimich 的 Web 标志、浏览器图标和 PWA 图标已更新，Go 候选及�
 
 U 形白色相片框代表自托管空间，中心薄荷色菱形表示唯一事实源；底色从靛蓝渐变到青绿。使用可缩放 SVG，沿用现有导航与登录页尺寸接口。Web 页面字标为 Unimich，favicon、Apple Touch 图标、192/512 像素 PWA 图标一并生成。原资源 URL、PWA 安装入口与现有本地存储键不变。iOS 安装身份没有调整；上游购买页商标、版权和许可证保留。
 
-源文件：web/static/icon.svg；组件：web/src/lib/elements/ProductLogo.svelte。登录页浏览器实测标题为“登录 - Unimich”，标志加载，未出现脚本错误。
+源文件：webui/static/icon.svg；组件：webui/src/lib/elements/ProductLogo.svelte。登录页浏览器实测标题为“登录 - Unimich”，标志加载，未出现脚本错误。
 
 ## 部署方案
 

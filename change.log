@@ -1,3 +1,11 @@
+## 2026-12-10 · 精简仓库顶层目录
+
+- 来源：`dev`（起草基线 `cabf3b784`，提交基线 `83fe2576c`），本次未同步官方版本。
+- Web、共享包、OpenAPI、机器学习和顶层文档迁至 `webui/`、`package/`、`openapi/`、`ml/`、`doc/`。文档素材并入 `doc/`，部署配置并入 `docker/deployment/`，发布模板并入 `package/scripts/release/`。
+- 更新 pnpm、Mise、CI 路径、Docker 和生成器引用。保留 API 契约内容、数据库迁移、镜像名、服务名及 e2e 素材子模块路径。移除已删除 Dart 生成文件的 Git 属性规则。
+- 校验：两个 OpenAPI 规范逐字节一致，权限生成器生成 172 项，133 个历史迁移校验通过，主 Compose 和生产 Compose 配置解析通过。开发 Compose 在原基线和迁移后均报告 `immich-app-base` 缺少 image/build。
+- 未验证：Web 构建、镜像构建、GitHub Actions 实跑和客户端验收。回退时整体 revert 本次目录迁移，恢复目录和所有路径引用。
+
 2026-12-10 Go worker读取照片内容版本与上传后元数据恢复
 - 来源codex/fix-worker-content-originals，基于dev cabf3b784，官方基线v3.4.2，无上游同步。用户报告Unimich客户端同一照片在23:46和15:46两处显示；只读核验该时间点候选原片在服务端仅一条记录，不据此认定客户端已经解决重复显示。
 - 生产确认照片门禁启用后8张新增照片均因Go元数据消费者stat已回收上传暂存路径而失败，缩略图为0；文件实际内容版本存在。UTC拍摄时间进入缺失EXIF的本地时间字段，可造成8小时分组偏差。已归档8条记录及任务失败证据；未删除/改写原片、合并资产或清队列。

@@ -1,6 +1,6 @@
 /**
  * 从当前 TypeScript 枚举与实际注册服务生成 worker 迁移清单；不连接 Redis/数据库或启动消费者。
- * 无参数时校验已生成清单，--write 更新清单；仅修改 docs/engineering/go-worker/inventory.json。
+ * 无参数时校验已生成清单，--write 更新清单；仅修改 doc/engineering/go-worker/inventory.json。
  * 依赖服务端已安装的 TypeScript。结构歧义、漏注册、重复处理器或清单漂移均以非零退出。
  */
 import assert from 'node:assert/strict';
@@ -177,7 +177,7 @@ const inventory = {
   lifecycle: lifecycle.sort((a, b) => `${a.event}:${a.service}`.localeCompare(`${b.event}:${b.service}`, 'en')),
   sources: Object.fromEntries([...hashes].sort(([a], [b]) => a.localeCompare(b, 'en'))),
 };
-const output = resolve(root, 'docs/engineering/go-worker/inventory.json');
+const output = resolve(root, 'doc/engineering/go-worker/inventory.json');
 const rendered = JSON.stringify(inventory, null, 2) + '\n';
 assert(process.argv.slice(2).every((argument) => argument === '--write'), 'Usage: worker-inventory.mjs [--write]');
 if (process.argv.includes('--write')) {

@@ -13,7 +13,7 @@ uploads
 coverage
 
 
-packages/**/build
+package/**/build
 
 vite.config.js.timestamp-*
 .pnpm-store
@@ -23,7 +23,7 @@ vite.config.js.timestamp-*
 .panorama-frame-release/
 *.tsbuildinfo
 *.tsbuildInfo
-misc/release/notes.md
+package/scripts/release/notes.md
 
 # Local dependency links and isolated generated release artifacts
 **/node_modules

@@ -43,8 +43,8 @@ run = "tsc --noEmit"
 run = [
   { task = "//:sdk:install" },
   { task = "//:sdk:build" },
-  { task = "//packages/cli:install" },
-  { task = "//packages/cli:build" },
+  { task = "//package/cli:install" },
+  { task = "//package/cli:build" },
   { task = ":install" },
 ]
 

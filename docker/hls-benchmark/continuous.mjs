@@ -15,7 +15,7 @@ page.on('response', async response => {
 page.on('pageerror', e => console.error('PAGEERROR', e.message));
 await page.goto(`${base}/api/server/ping`);
 await page.setContent('<button id="play">Play</button><video id="v" muted playsinline controls style="width:800px;height:450px"></video><pre id="out"></pre>');
-await page.addScriptTag({ path: process.env.HLS_BENCHMARK_HLSJS_PATH || '/workspace/web/node_modules/hls.js/dist/hls.min.js' });
+await page.addScriptTag({ path: process.env.HLS_BENCHMARK_HLSJS_PATH || '/workspace/webui/node_modules/hls.js/dist/hls.min.js' });
 await page.evaluate(({base,assetId,apiKey}) => {
   const video=document.querySelector('#v');
   const b=window.__bench={clickAt:null,firstFrameAt:null,firstMediaTime:null,events:[],errors:[],levels:[],hls:null,video};

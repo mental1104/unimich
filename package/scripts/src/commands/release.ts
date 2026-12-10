@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../../../');
 const Files = {
   PackageJson: {
     Root: join(root, 'package.json'),
-    Rest: ['web', 'packages/cli', 'packages/sdk', 'e2e', 'server'].map(
+    Rest: ['webui', 'package/cli', 'package/sdk', 'e2e', 'server'].map(
       (folder) => join(root, folder, `package.json`),
     ),
   },

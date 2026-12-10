@@ -115,7 +115,7 @@ describe(NotesService.name, () => {
     expect(git.log).toHaveBeenCalledWith('v3.2.4', 'v3.3.0');
   });
 
-  it('should write the notes to misc/release/notes.md', async () => {
+  it('should write the notes to package/scripts/release/notes.md', async () => {
     setup([{ number: 1 }]);
 
     await run();

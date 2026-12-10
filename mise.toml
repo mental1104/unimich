@@ -2,14 +2,14 @@ monorepo_root = true
 
 [monorepo]
 config_roots = [
-  "packages/plugin-core",
+  "package/plugin-core",
   "server",
-  "packages/cli",
-  "deployment",
+  "package/cli",
+  "docker/deployment",
   "e2e",
-  "web",
+  "webui",
   ".github",
-  "machine-learning",
+  "ml",
 ]
 
 [tools]
@@ -66,7 +66,7 @@ run = [
 
 [tasks.open-api-typescript]
 run = [
-  "oazapfts --optimistic --argumentStyle=object --useEnumType --allSchemas open-api/immich-openapi-specs.json packages/sdk/src/fetch-client.ts",
+  "oazapfts --optimistic --argumentStyle=object --useEnumType --allSchemas openapi/immich-openapi-specs.json package/sdk/src/fetch-client.ts",
   { task = "//:sdk:install" },
   { task = "//:sdk:build" },
 ]
@@ -152,11 +152,11 @@ run = "docker compose -f ./docker-compose.dev.yml down --remove-orphans"
 
 # SDK tasks
 [tasks."sdk:install"]
-dir = "packages/sdk"
+dir = "package/sdk"
 run = "pnpm --filter @immich/sdk install --frozen-lockfile"
 
 [tasks."sdk:build"]
-dir = "packages/sdk"
+dir = "package/sdk"
 run = "pnpm build"
 
 # i18n tasks

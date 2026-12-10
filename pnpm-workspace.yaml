@@ -1,12 +1,12 @@
 packages:
-  - packages/**
+  - package/**
   - e2e
   - i18n
   - server/db/history
   - plugins
-  - web
+  - webui
   - .github
-  - packages/*
+  - package/*
 allowBuilds:
   '@nestjs/core': false
   '@parcel/watcher': false

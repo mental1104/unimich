@@ -39,7 +39,7 @@ pnpm build
 node dist/bin/sync-open-api.js
 node dist/bin/sync-open-api.js --full
 cd ..
-node open-api/verify.mjs
+node openapi/verify.mjs
 ```
 
 生成命令使用 Nest preview 模式，不实例化业务服务，不监听端口，也不执行数据库迁移或任务队列。本轮在 `--network none` 的隔离容器中实际执行。`verify.mjs` 对照编译产物中的真实注册控制器检查路由覆盖、操作 ID 和本地引用，生成 coverage.json。

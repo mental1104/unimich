@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | `server/` | API / worker 共用 Go Module，pgx + sqlc + chi；结构见 [后端说明](../server/README.md) | `./unimich api build`、`./unimich worker build`、`./unimich api check` |
 | `server/src/` | TypeScript 参考 API、原 worker、已有数据库迁移 | 保留 `server/mise.toml` 的构建与检查任务 |
-| `web/` | Unimich Web，SvelteKit，使用本仓库 SDK | `./unimich web build`、`./unimich web check` |
+| `webui/` | Unimich Web，SvelteKit，使用本仓库 SDK | `./unimich web build`、`./unimich web check` |
 | `ios/` | Unimich iPhone/iPad 客户端，普通 Git 目录 | `./unimich ios build`、`./unimich ios check` |
-| `packages/sdk/`、`open-api/` | 共享 API 契约和 SDK | Web 入口先构建 SDK；生成链保持原路径 |
+| `package/sdk/`、`openapi/` | 共享 API 契约和 SDK | Web 入口先构建 SDK；生成链使用迁移后的目录 |
 | `server/test/compatibility/` | Go/TypeScript HTTP 对照及验收 | 沿用已有隔离栈和运行器 |
 
 当前仅维护 `ios/` 原生客户端，旧 Flutter 工具链已移除。Go 模块已提升至 `server/`；原 TS worker 和迁移源码继续保留，镜像切换与移除 TS 后端不随本轮目录整理执行。

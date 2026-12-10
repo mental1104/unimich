@@ -5,7 +5,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/immich-app/immich.git",
-    "directory": "packages/cli"
+    "directory": "package/cli"
   },
   "type": "module",
   "exports": "./dist/index.js",

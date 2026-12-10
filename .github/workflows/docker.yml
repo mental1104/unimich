@@ -45,10 +45,10 @@ jobs:
             server:
               - 'server/**'
               - 'openapi/**'
-              - 'web/**'
+              - 'webui/**'
               - 'i18n/**'
             machine-learning:
-              - 'machine-learning/**'
+              - 'ml/**'
           force-filters: |
             - '.github/workflows/docker.yml'
           force-events: 'workflow_dispatch,release'
@@ -167,8 +167,8 @@ jobs:
       packages: write
     with:
       image: ${{ matrix.image }}
-      context: machine-learning
-      dockerfile: machine-learning/Dockerfile
+      context: ml
+      dockerfile: ml/Dockerfile
       platforms: ${{ matrix.platforms }}
       runner-mapping: ${{ matrix.runner-mapping }}
       suffixes: ${{ matrix.suffixes }}

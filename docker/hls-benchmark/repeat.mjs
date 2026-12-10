@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-u
 const page=await browser.newPage();
 await page.goto(`${base}/api/server/ping`);
 await page.setContent('<button id="play">Play</button><video id="v" muted playsinline></video>');
-await page.addScriptTag({path:process.env.HLS_BENCHMARK_HLSJS_PATH||'/workspace/web/node_modules/hls.js/dist/hls.min.js'});
+await page.addScriptTag({path:process.env.HLS_BENCHMARK_HLSJS_PATH||'/workspace/webui/node_modules/hls.js/dist/hls.min.js'});
 const results=[];
 for(let n=0;n<count;n++){
  await page.evaluate(({base,assetId,apiKey})=>{

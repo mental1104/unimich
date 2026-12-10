@@ -23,15 +23,15 @@ services:
       # - ../../ui:/usr/src/ui
       - build_cache:/buildcache
       - server_node_modules:/usr/src/app/server/node_modules
-      - web_node_modules:/usr/src/app/web/node_modules
+      - web_node_modules:/usr/src/app/webui/node_modules
       - github_node_modules:/usr/src/app/.github/node_modules
-      - cli_node_modules:/usr/src/app/packages/cli/node_modules
+      - cli_node_modules:/usr/src/app/package/cli/node_modules
       - docs_node_modules:/usr/src/app/docs/node_modules
       - e2e_node_modules:/usr/src/app/e2e/node_modules
-      - sdk_node_modules:/usr/src/app/packages/sdk/node_modules
+      - sdk_node_modules:/usr/src/app/package/sdk/node_modules
       - app_node_modules:/usr/src/app/node_modules
-      - sveltekit:/usr/src/app/web/.svelte-kit
-      - coverage:/usr/src/app/web/coverage
+      - sveltekit:/usr/src/app/webui/.svelte-kit
+      - coverage:/usr/src/app/webui/coverage
 
   immich-init:
     extends:
@@ -73,7 +73,7 @@ services:
     volumes:
       - ${UPLOAD_LOCATION}/photos:/data
       - /etc/localtime:/etc/localtime:ro
-      - ../packages/plugin-core:/build/plugins/immich-plugin-core
+      - ../package/plugin-core:/build/plugins/immich-plugin-core
     env_file:
       - .env
     environment:
@@ -135,14 +135,14 @@ services:
     #   file: hwaccel.ml.yml
     #   service: cpu # set to one of [armnn, cuda, rocm, openvino, openvino-wsl, rknn] for accelerated inference
     build:
-      context: ../machine-learning
+      context: ../ml
       dockerfile: Dockerfile
       args:
         - DEVICE=cpu # set to one of [armnn, cuda, rocm, openvino, openvino-wsl, rknn] for accelerated inference
     ports:
       - 3003:3003
     volumes:
-      - ../machine-learning/immich_ml:/usr/src/immich_ml
+      - ../ml/immich_ml:/usr/src/immich_ml
       - model_cache:/cache
     env_file:
       - .env

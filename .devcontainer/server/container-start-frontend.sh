@@ -14,7 +14,7 @@ run_cmd pnpm --filter immich-web install
 
 log "Starting Immich Web Frontend"
 log ""
-cd "${IMMICH_WORKSPACE}/web" || (
+cd "${IMMICH_WORKSPACE}/webui" || (
     log "Immich Workspace not found"
     exit 1
 )

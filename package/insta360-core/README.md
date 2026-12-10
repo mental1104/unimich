@@ -24,14 +24,14 @@ C++20 SDK 已实现受限 `p2` 标定读取、双鱼眼几何拼接，以及 INS
 纯核心可直接由其他 CMake 项目 `add_subdirectory` 后链接 `insta360_core`，无需 FFmpeg。独立构建核心时，可关闭测试依赖：
 
 ```sh
-cmake -S packages/insta360-core -B /tmp/insta360-core -DBUILD_TESTING=OFF
+cmake -S package/insta360-core -B /tmp/insta360-core -DBUILD_TESTING=OFF
 cmake --build /tmp/insta360-core
 ```
 
 启用文件导出需要 FFmpeg 6.1 及以上开发库和 pkg-config；测试还需要 GoogleTest、ffmpeg、ffprobe：
 
 ```sh
-cmake -S packages/insta360-core -B /tmp/insta360-media -DINSTA360_BUILD_MEDIA_TOOLS=ON -DCMAKE_BUILD_TYPE=Release
+cmake -S package/insta360-core -B /tmp/insta360-media -DINSTA360_BUILD_MEDIA_TOOLS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/insta360-media -j2
 ctest --test-dir /tmp/insta360-media --output-on-failure
 ```
@@ -73,4 +73,4 @@ HLS 使用约两秒的 EVENT 分片，从开头边生成边播放。可跳转范
 - [Insta360 Media SDK 接口](https://insta360develop.github.io/Insta360-Developer_Docs/en/x/desktop/media/)：输入与导出接口、模板及光流等拼接模式；不是本实现的完整算法规格。
 - [FFmpeg MOV muxer](https://github.com/FFmpeg/FFmpeg/blob/n6.1/libavformat/movenc.c)：球面投影标签需要允许相应 MP4 扩展。
 - [Google 球面视频元数据规范](https://github.com/google/spatial-media/blob/master/docs/spherical-video-rfc.md)：用于旧版读取器兼容的轨道 UUID 与投影 XML。
-- 本仓库 `web/src/lib/components/asset-viewer/x5/x5-insp.ts` 和 `x5-insp-renderer.ts`：已有基础标定布局与几何投影的参考实现。
+- 本仓库 `webui/src/lib/components/asset-viewer/x5/x5-insp.ts` 和 `x5-insp-renderer.ts`：已有基础标定布局与几何投影的参考实现。

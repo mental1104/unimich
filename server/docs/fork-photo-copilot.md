@@ -75,7 +75,7 @@ pnpm start:dev
 ```
 
 ```sh
-# 在 web/ 下启动 Web，API 地址必须是刚才的开发 API。
+# 在 webui/ 下启动 Web，API 地址必须是刚才的开发 API。
 IMMICH_SERVER_URL=http://127.0.0.1:2283 pnpm dev
 ```
 
@@ -124,7 +124,7 @@ PHOTO_COPILOT_LIVE_TEST=1 pnpm exec vitest run --config test/vitest.config.mjs s
 ```
 
 ```sh
-# web/：面板交互、类型/可访问性检查及构建。
+# webui/：面板交互、类型/可访问性检查及构建。
 pnpm exec vitest run src/lib/components/asset-viewer/PhotoCopilotPanel.spec.ts
 pnpm check:svelte
 pnpm check:typescript

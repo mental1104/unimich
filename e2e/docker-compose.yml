@@ -5,7 +5,7 @@ services:
     container_name: immich-e2e-auth-server
     build:
       context: ../
-      dockerfile: packages/e2e-auth-server/Dockerfile
+      dockerfile: package/e2e-auth-server/Dockerfile
     ports:
       - 2286:2286
 

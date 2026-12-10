@@ -76,7 +76,7 @@
     "state_referenced_locally": "ignore"
   },
   "tailwindCSS.experimental.configFile": {
-    "web/src/app.css": "web/src/**"
+    "webui/src/app.css": "webui/src/**"
   },
   "vitest.maximumConfigs": 10,
   "cmake.sourceDirectory": "/volume2/workflow/immich-nas-dev/mobile/android/app"

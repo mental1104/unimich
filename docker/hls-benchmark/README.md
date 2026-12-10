@@ -11,7 +11,7 @@ Environment variables:
 - `HLS_BENCHMARK_ORIGIN`: API origin (default `http://127.0.0.1:2284`).
 - `HLS_BENCHMARK_ASSET_ID`: required UUID of an asset in the isolated test library.
 - `HLS_BENCHMARK_API_KEY_FILE`: path to an isolated test API key file (default `/tmp/hls-benchmark-api-key`).
-- `HLS_BENCHMARK_HLSJS_PATH`: Immich Web Hls.js bundle (default `/workspace/web/node_modules/hls.js/dist/hls.min.js`).
+- `HLS_BENCHMARK_HLSJS_PATH`: Immich Web Hls.js bundle (default `/workspace/webui/node_modules/hls.js/dist/hls.min.js`).
 - `HLS_BENCHMARK_RUNS`: repeat count, including 3 warmups (default 23).
 - `HLS_BENCHMARK_PROXY_ORIGIN`: shared-rate-limit proxy origin (default `http://127.0.0.1:2285`).
 

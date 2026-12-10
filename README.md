@@ -1,6 +1,6 @@
 # Unimich
 
-<img src="web/static/icon.svg" width="96" alt="Unimich 标志" />
+<img src="webui/static/icon.svg" width="96" alt="Unimich 标志" />
 
 以自托管相册为唯一事实源的照片与视频管理平台，当前客户端面向 Web 和原生 iPhone/iPad。服务端、Web 和 iPhone/iPad 客户端在同一仓库维护。服务端与 Web 基于 Immich，iOS 客户端源自 Remmich；上游版权和许可证保留。
 
@@ -12,9 +12,9 @@
 | --- | --- |
 | Go API / worker | [分层与构建](server/README.md) · [验收进度](server/docs/go-api/implementation-progress.md) |
 | Go worker 与历史数据库兼容资料 | [server/](server/) |
-| Web | [web/](web/README.md) |
+| Web | [webui/](webui/README.md) |
 | iOS | [ios/](ios/README.md) |
-| API 契约 | [完整 OpenAPI](open-api/README.md) |
+| API 契约 | [完整 OpenAPI](openapi/README.md) |
 
 后台 worker 已接入完整 Go 运行入口；原 Nest/TypeScript 服务源码和产品启动器已移除，历史迁移及 schema 兼容资料保留在 `server/db/history/`。Web 和共享 SDK 仍使用 TypeScript，不属于旧后端删除范围。独立 Docusaurus 文档站已移除，运维与契约说明随对应组件维护。
 
@@ -36,37 +36,37 @@
 </p>
 
 <p align="center">
-<img src="design/immich-logo-stacked-light.svg" width="300" title="Login With Custom URL">
+<img src="doc/design/immich-logo-stacked-light.svg" width="300" title="Login With Custom URL">
 </p>
 <h3 align="center">High performance self-hosted photo and video management solution</h3>
 <br/>
 <a href="https://immich.app">
-<img src="design/immich-screenshots.png" title="Main Screenshot">
+<img src="doc/design/immich-screenshots.png" title="Main Screenshot">
 </a>
 <br/>
 
 <p align="center">
-  <a href="readme_i18n/README_ca_ES.md">Català</a>
-  <a href="readme_i18n/README_es_ES.md">Español</a>
-  <a href="readme_i18n/README_fr_FR.md">Français</a>
-  <a href="readme_i18n/README_it_IT.md">Italiano</a>
-  <a href="readme_i18n/README_ja_JP.md">日本語</a>
-  <a href="readme_i18n/README_ko_KR.md">한국어</a>
-  <a href="readme_i18n/README_de_DE.md">Deutsch</a>
-  <a href="readme_i18n/README_nl_NL.md">Nederlands</a>
-  <a href="readme_i18n/README_tr_TR.md">Türkçe</a>
-  <a href="readme_i18n/README_zh_CN.md">简体中文</a>
-  <a href="readme_i18n/README_zh_TW.md">正體中文</a>
-  <a href="readme_i18n/README_uk_UA.md">Українська</a>
-  <a href="readme_i18n/README_ru_RU.md">Русский</a>
-  <a href="readme_i18n/README_bg_BG.md">Български</a>
-  <a href="readme_i18n/README_pl_PL.md">Polski</a>
-  <a href="readme_i18n/README_pt_BR.md">Português Brasileiro</a>
-  <a href="readme_i18n/README_sv_SE.md">Svenska</a>
-  <a href="readme_i18n/README_ar_JO.md">العربية</a>
-  <a href="readme_i18n/README_vi_VN.md">Tiếng Việt</a>
-  <a href="readme_i18n/README_th_TH.md">ภาษาไทย</a>
-  <a href="readme_i18n/README_ml_IN.md">മലയാളം</a>
+  <a href="doc/readme_i18n/README_ca_ES.md">Català</a>
+  <a href="doc/readme_i18n/README_es_ES.md">Español</a>
+  <a href="doc/readme_i18n/README_fr_FR.md">Français</a>
+  <a href="doc/readme_i18n/README_it_IT.md">Italiano</a>
+  <a href="doc/readme_i18n/README_ja_JP.md">日本語</a>
+  <a href="doc/readme_i18n/README_ko_KR.md">한국어</a>
+  <a href="doc/readme_i18n/README_de_DE.md">Deutsch</a>
+  <a href="doc/readme_i18n/README_nl_NL.md">Nederlands</a>
+  <a href="doc/readme_i18n/README_tr_TR.md">Türkçe</a>
+  <a href="doc/readme_i18n/README_zh_CN.md">简体中文</a>
+  <a href="doc/readme_i18n/README_zh_TW.md">正體中文</a>
+  <a href="doc/readme_i18n/README_uk_UA.md">Українська</a>
+  <a href="doc/readme_i18n/README_ru_RU.md">Русский</a>
+  <a href="doc/readme_i18n/README_bg_BG.md">Български</a>
+  <a href="doc/readme_i18n/README_pl_PL.md">Polski</a>
+  <a href="doc/readme_i18n/README_pt_BR.md">Português Brasileiro</a>
+  <a href="doc/readme_i18n/README_sv_SE.md">Svenska</a>
+  <a href="doc/readme_i18n/README_ar_JO.md">العربية</a>
+  <a href="doc/readme_i18n/README_vi_VN.md">Tiếng Việt</a>
+  <a href="doc/readme_i18n/README_th_TH.md">ภาษาไทย</a>
+  <a href="doc/readme_i18n/README_ml_IN.md">മലയാളം</a>
 </p>
 
 

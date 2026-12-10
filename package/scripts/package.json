@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/immich-app/immich.git",
-    "directory": "packages/scripts"
+    "directory": "package/scripts"
   },
   "scripts": {
     "cli": "node dist/main.js",

@@ -4,12 +4,12 @@
   "packageRules": [
     {
       "groupName": "machine-learning",
-      "matchFileNames": ["machine-learning/**"],
+      "matchFileNames": ["ml/**"],
       "rangeStrategy": "in-range-only"
     },
     {
       "groupName": null,
-      "matchFileNames": ["machine-learning/**"],
+      "matchFileNames": ["ml/**"],
       "matchPackageNames": ["onnxruntime*", "rknn-toolkit-lite2"]
     },
     {

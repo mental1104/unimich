@@ -302,7 +302,7 @@ function variants(path, method, operation, source) {
 
 /** 无参数；生成可机器核对的完整设计矩阵。@returns 按稳定操作 ID 排序的矩阵与冻结来源。 */
 async function buildMatrix() {
-  const raw = await readFile(new URL('open-api/immich-full-openapi-specs.json', root), 'utf8');
+  const raw = await readFile(new URL('openapi/immich-full-openapi-specs.json', root), 'utf8');
   const document = JSON.parse(raw);
   const inventory = await sourceInventory();
   const operations = [];
@@ -450,7 +450,7 @@ async function buildMatrix() {
     baseline: {
       revision: baselineRevision,
       apiVersion: document.info.version,
-      openapi: 'open-api/immich-full-openapi-specs.json',
+      openapi: 'openapi/immich-full-openapi-specs.json',
       openapiSha256: hash(raw),
       controllerSourceSha256: inventory.sourceDigest,
       maintenanceSourceSha256: maintenance.sourceDigest,

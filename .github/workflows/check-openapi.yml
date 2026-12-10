@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'open-api/**'
+      - 'openapi/**'
       - '.github/workflows/check-openapi.yml'
 
 concurrency:
@@ -27,6 +27,6 @@ jobs:
         uses: oasdiff/oasdiff-action/breaking@5e81b5c380accc6b523f9d32a637ca630e33620b # v0.1.17
         with:
           base: https://raw.githubusercontent.com/${{ github.repository }}/main/open-api/immich-openapi-specs.json
-          revision: open-api/immich-openapi-specs.json
+          revision: openapi/immich-openapi-specs.json
           fail-on: ERR
           review: false

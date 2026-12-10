@@ -7,7 +7,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve, basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-const { chromium, expect } = createRequire(new URL('../../../web/package.json', import.meta.url))('@playwright/test');
+const { chromium, expect } = createRequire(new URL('../../../webui/package.json', import.meta.url))('@playwright/test');
 const [state, samples, base] = process.argv.slice(2);
 const identity = JSON.parse(fs.readFileSync(resolve(state, 'identity.json')));
 assert.equal(identity.project, 'immich-contract-' + createHash('sha256').update(state).digest('hex').slice(0, 10));

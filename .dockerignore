@@ -26,11 +26,10 @@ server/Dockerfile.api
 server/Dockerfile.api.dockerignore
 server/Dockerfile.worker
 
-design/
 docker/
 !docker/scripts
 
-docs/
+doc/
 !docs/package.json
 !docs/package-lock.json
 
@@ -39,14 +38,13 @@ e2e/
 !e2e/package-lock.json
 
 fastlane/
-machine-learning/
-misc/
+ml/
 mobile/
 
-packages/sdk/build/
+package/sdk/build/
 
 server/upload/
 server/src/queries
 server/www/
 
-web/.svelte-kit
+webui/.svelte-kit
