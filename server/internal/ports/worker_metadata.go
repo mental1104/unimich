@@ -146,6 +146,8 @@ type WorkerMetadataReader interface {
 
 // WorkerMetadataAsset 是单资产提取所需的原数据库快照；BackupChecksum存在即走引用原片恢复，不改数据库原片路径。
 type WorkerMetadataAsset struct {
+	// ContentVersion 仅为本任务恢复路径标识，文件时间仍用逻辑资产时间，不写入数据库。
+	ContentVersion                                                    bool
 	ID, OwnerID, ClusterGroupID, Type, OriginalPath, OriginalFileName string
 	FileCreatedAt, FileModifiedAt                                     time.Time
 	Width, Height                                                     *int32

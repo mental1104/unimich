@@ -102,6 +102,16 @@ func (s *WorkerMetadata) HandleWorkerJob(ctx context.Context, job ports.QueuedJo
 		copy := *asset
 		copy.OriginalPath = temporary
 		asset = &copy
+	} else if originals, ok := s.deps.Files.(ports.WorkerContentOriginalFiles); ok {
+		resolved, cleanup, cause := originals.ResolveWorkerContentOriginal(ctx, asset.OriginalPath)
+		if cause != nil {
+			return "", cause
+		}
+		defer func() { err = errors.Join(err, cleanup()) }()
+		copy := *asset
+		copy.ContentVersion = resolved != asset.OriginalPath
+		copy.OriginalPath = resolved
+		asset = &copy
 	}
 	return s.extract(ctx, *asset, policy, data)
 }
@@ -160,7 +170,7 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 	if statError != nil {
 		return "", statError
 	}
-	if asset.BackupChecksum != nil {
+	if asset.BackupChecksum != nil || asset.ContentVersion {
 		stats.ModifiedAt, stats.BirthTime = asset.FileModifiedAt, asset.FileCreatedAt
 	}
 	stats.ModifiedAt = workerMetadataMilliseconds(stats.ModifiedAt)

@@ -63,6 +63,13 @@ func newMediaWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, 
 		return nil, err
 	}
 	w.releases = append(w.releases, files.Close)
+	contentReader, err := useWorkerContentReader(ctx, pool, files, cfg.MediaLocation)
+	if err != nil {
+		return nil, err
+	}
+	if contentReader != nil {
+		w.releases = append(w.releases, contentReader.Close)
+	}
 	renderer, err := workerthumbnails.NewRenderer(tools.Image, tools.ExifTool, tools.Temporary)
 	if err != nil {
 		return nil, err

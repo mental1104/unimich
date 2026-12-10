@@ -88,6 +88,13 @@ func (s *WorkerAssetThumbnails) HandleWorkerJob(ctx context.Context, job ports.Q
 		}
 		defer func() { err = errors.Join(err, release()) }()
 		asset.OriginalPath = restored
+	} else if originals, ok := s.files.(ports.WorkerContentOriginalFiles); ok {
+		resolved, cleanup, cause := originals.ResolveWorkerContentOriginal(ctx, asset.OriginalPath)
+		if cause != nil {
+			return "", cause
+		}
+		defer func() { err = errors.Join(err, cleanup()) }()
+		asset.OriginalPath = resolved
 	}
 	if edited {
 		return s.edit(ctx, *asset, image)

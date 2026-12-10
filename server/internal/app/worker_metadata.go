@@ -67,6 +67,13 @@ func newMetadataWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 		return nil, err
 	}
 	w.closers = append(w.closers, files)
+	contentReader, err := useWorkerContentReader(ctx, pool, files, cfg.MediaLocation)
+	if err != nil {
+		return nil, err
+	}
+	if contentReader != nil {
+		w.closers = append(w.closers, contentReader)
+	}
 	paths, err := storage.NewWorkerMediaPaths(cfg.MediaLocation)
 	if err != nil {
 		return nil, err
