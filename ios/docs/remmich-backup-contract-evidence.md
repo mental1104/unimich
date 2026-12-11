@@ -22,7 +22,7 @@
 | 回收站重复 | `bulkUploadCheck:689–702` 使用deletedAt产生isTrashed；普通上传查重与Fork外部内容查重条件不同，不能靠上传200代替回收站确认。 | client:427–430抛trashedDuplicate；worker:91–99还拒绝主体isTrashed及配对不符，失败暂停后续工作。 | 缺少现有公开HTTP“trash→bulk-check→不上传”的组合证据；本轮未执行。 |
 | Fork行为 | `asset-media.service.ts:195–260` 根据显式配置选择目标外部库，否则原路径；`iphone-backup.service.spec.ts:552–589` 覆盖上传暂停、照片模式503和逻辑配对。 | worker对503/未知结果不计成功、不自动重试；配置开关不由客户端修改。 | 未读取/更改生产开关；不能由源码推断生产允许视频或Live Photo。 |
 
-候选文件完整路径分别在集成 worktree 的 `Remmich/Infrastructure/Management/LibraryMutationClient.swift`、`PhotoBackupWorker.swift`。服务端上表路径均相对于上述服务端 worktree；行号固定于所列SHA。
+候选文件完整路径分别在集成 worktree 的 `Unimich/Infrastructure/Management/LibraryMutationClient.swift`、`PhotoBackupWorker.swift`。服务端上表路径均相对于上述服务端 worktree；行号固定于所列SHA。
 
 ## 现有测试能证明什么
 

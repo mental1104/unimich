@@ -32,7 +32,7 @@ jobs:
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: remmich-test-products
-          path: ${{ runner.temp }}/RemmichBuildArtifact
+          path: ${{ runner.temp }}/UnimichBuildArtifact
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.build_run_id }}
 
@@ -42,10 +42,10 @@ jobs:
         env:
           BUILD_REVISION: ${{ inputs.tested_revision }}
         run: |
-          test_products_path="$RUNNER_TEMP/RemmichTestProducts"
+          test_products_path="$RUNNER_TEMP/UnimichTestProducts"
           mkdir -p "$test_products_path"
           tar -C "$test_products_path" \
-            -xzf "$RUNNER_TEMP/RemmichBuildArtifact/remmich-test-products.tar.gz"
+            -xzf "$RUNNER_TEMP/UnimichBuildArtifact/remmich-test-products.tar.gz"
           tested_revision="$(<"$test_products_path/tested-revision")"
           if [[ ! "$tested_revision" =~ ^[0-9a-f]{40}$ ]]; then
             echo "The downloaded build artifact has an invalid tested revision."
@@ -89,10 +89,10 @@ jobs:
           xcodebuild test-without-building \
             -xctestrun "$XCTESTRUN_PATH" \
             -destination "$IPHONE_DESTINATION" \
-            -resultBundlePath "$RUNNER_TEMP/RemmichUnitTests.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/UnimichUnitTests.xcresult" \
             -jobs 2 \
             -parallel-testing-enabled NO \
-            -only-testing:RemmichTests \
+            -only-testing:UnimichTests \
             COMPILER_INDEX_STORE_ENABLE=NO \
             | xcbeautify
 
@@ -103,7 +103,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, pathlib
-          path = pathlib.Path(os.environ["RUNNER_TEMP"], "RemmichReleaseContext")
+          path = pathlib.Path(os.environ["RUNNER_TEMP"], "UnimichReleaseContext")
           path.mkdir()
           (path / "release-context.json").write_text(json.dumps({
               "build_run_id": int(os.environ["BUILD_RUN_ID"]),
@@ -115,7 +115,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: remmich-release-context
-          path: ${{ runner.temp }}/RemmichReleaseContext/release-context.json
+          path: ${{ runner.temp }}/UnimichReleaseContext/release-context.json
           if-no-files-found: error
           overwrite: true
           retention-days: 30
@@ -123,7 +123,7 @@ jobs:
       - name: Report app logic failures
         if: ${{ failure() }}
         run: |
-          result_path="$RUNNER_TEMP/RemmichUnitTests.xcresult"
+          result_path="$RUNNER_TEMP/UnimichUnitTests.xcresult"
           if [[ -d "$result_path" ]]; then
             xcrun xcresulttool get test-results summary \
               --path "$result_path" --format json
@@ -139,6 +139,6 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: remmich-test-results-${{ inputs.build_run_id }}
-          path: ${{ runner.temp }}/Remmich*.xcresult
+          path: ${{ runner.temp }}/Unimich*.xcresult
           if-no-files-found: ignore
           retention-days: 7

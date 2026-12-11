@@ -10,7 +10,7 @@ Independent branch `codex/test-saved-search-panel-ui`, based on `888e944ef4304ec
 | Replace and delete confirmation | Save Target; change text/favorite/media to After/nonfavorite/video; cancel replacement and verify zero PATCH, then confirm and inspect complete request. Change all three values again before Apply and verify saved values return in actual metadata JSON. Cancel deletion and verify zero DELETE/row retained; confirm deletion and require204-backed row removal. |
 |409 draft and explicit retry | Existing is a preexisting synthetic server record. Attempt to Save that name; require the real409 error, draft retained and Save disabled. Change draft to Unique and prove no write; explicitly Reload, then click Save and verify confirmed new row/request. |
 
-The three methods are in RemmichUITests/SavedSearchPanelAcceptanceUITests.swift. Tests use actual fields, toggles, buttons, menus and confirmation dismissal, bounded scrolling and independently parsed AX-captured HTTP JSON. Every scenario retains screenshots in xcresult. No fixture method performs a user action or marks a UI result complete. Empty metadata responses are deliberate fixtures; search-result rendering remains covered by the unchanged original five tests.
+The three methods are in UnimichUITests/SavedSearchPanelAcceptanceUITests.swift. Tests use actual fields, toggles, buttons, menus and confirmation dismissal, bounded scrolling and independently parsed AX-captured HTTP JSON. Every scenario retains screenshots in xcresult. No fixture method performs a user action or marks a UI result complete. Empty metadata responses are deliberate fixtures; search-result rendering remains covered by the unchanged original five tests.
 
 ## Isolation and real code path
 

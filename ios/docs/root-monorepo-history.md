@@ -11,7 +11,7 @@
 ```sh
 git clone --branch dev https://github.com/mental1104/unimich.git
 cd unimich/ios
-open Remmich.xcodeproj
+open Unimich.xcodeproj
 # 单独运行 API 包测试
 swift test --jobs 1 --package-path Packages/ImmichAPI
 ```

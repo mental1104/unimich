@@ -143,14 +143,14 @@ cd "$REMMICH_UI_ROOT"
 if [ -n "$REMMICH_UI_PREBUILT" ]; then
     # 单个联合清单同时指向AppLogic/UI产品；不回退到其他scheme或任意find首项。
     shopt -s nullglob
-    REMMICH_UI_MANIFESTS=("$REMMICH_UI_PREBUILT"/Build/Products/RemmichSearchUI_*.xctestrun)
+    REMMICH_UI_MANIFESTS=("$REMMICH_UI_PREBUILT"/Build/Products/UnimichSearchUI_*.xctestrun)
     if [ "${#REMMICH_UI_MANIFESTS[@]}" -ne 1 ]; then
-        echo "Expected exactly one prebuilt RemmichSearchUI xctestrun manifest." >&2
+        echo "Expected exactly one prebuilt UnimichSearchUI xctestrun manifest." >&2
         exit 2
     fi
     REMMICH_UI_TEST_ACTION=(test-without-building -xctestrun "${REMMICH_UI_MANIFESTS[0]}")
 else
-    REMMICH_UI_TEST_ACTION=(test -project Remmich.xcodeproj -scheme RemmichSearchUI -configuration Debug
+    REMMICH_UI_TEST_ACTION=(test -project Unimich.xcodeproj -scheme UnimichSearchUI -configuration Debug
         -derivedDataPath "$REMMICH_UI_OUTPUT/DerivedData")
 fi
 
@@ -187,7 +187,7 @@ fi
 xcodebuild "${REMMICH_UI_TEST_ACTION[@]}" \
     -destination "platform=iOS Simulator,id=$REMMICH_UI_UDID" \
     -resultBundlePath "$REMMICH_UI_OUTPUT/SearchUI.xcresult" \
-    -only-testing:RemmichUITests/SearchAcceptanceUITests \
-    -only-testing:RemmichUITests/SavedSearchPanelAcceptanceUITests \
+    -only-testing:UnimichUITests/SearchAcceptanceUITests \
+    -only-testing:UnimichUITests/SavedSearchPanelAcceptanceUITests \
     -parallel-testing-enabled NO -jobs "${REMMICH_UI_BUILD_JOBS:-1}" \
     CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a "$REMMICH_UI_OUTPUT/xcodebuild.log"

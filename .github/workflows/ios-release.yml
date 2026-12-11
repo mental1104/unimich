@@ -56,7 +56,7 @@ jobs:
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: remmich-release-context
-          path: ${{ runner.temp }}/RemmichReleaseContext
+          path: ${{ runner.temp }}/UnimichReleaseContext
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ steps.tests.outputs.tests-run-id }}
 
@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           build_run_id="$(python3 - <<'PY'
           import json, os, pathlib, re
-          receipt = json.loads(pathlib.Path(os.environ["RUNNER_TEMP"], "RemmichReleaseContext/release-context.json").read_text())
+          receipt = json.loads(pathlib.Path(os.environ["RUNNER_TEMP"], "UnimichReleaseContext/release-context.json").read_text())
           assert type(receipt["build_run_id"]) is int and receipt["build_run_id"] > 0, "Invalid Build run ID."
           assert re.fullmatch(r"[0-9a-f]{40}", receipt["tested_revision"]), "Invalid tested revision."
           print(receipt["build_run_id"])
@@ -82,7 +82,7 @@ jobs:
           import json, os, pathlib
           root = pathlib.Path(os.environ["RUNNER_TEMP"])
           tests = json.loads((root / "release-tests-run.json").read_text())
-          receipt = json.loads((root / "RemmichReleaseContext/release-context.json").read_text())
+          receipt = json.loads((root / "UnimichReleaseContext/release-context.json").read_text())
           build = json.loads((root / "release-build-run.json").read_text())
           assert build["path"] == ".github/workflows/ios-build.yml", "Receipt must identify Build."
           assert build["repository"]["full_name"] == os.environ["GH_REPO"], "Wrong Build repository."
@@ -128,14 +128,14 @@ jobs:
           # Match EdgeMark: project changes release automatically; a manual
           # Build run can release the current version without another bump.
           if [[ "$SOURCE_EVENT" != "workflow_dispatch" ]] && git rev-parse HEAD^ >/dev/null 2>&1; then
-            if git diff --quiet HEAD^ HEAD -- Remmich.xcodeproj/project.pbxproj; then
+            if git diff --quiet HEAD^ HEAD -- Unimich.xcodeproj/project.pbxproj; then
               echo "release=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
           python3 - <<'PY'
           import os, pathlib, re
-          project = pathlib.Path("Remmich.xcodeproj/project.pbxproj").read_text()
+          project = pathlib.Path("Unimich.xcodeproj/project.pbxproj").read_text()
           versions = set(re.findall(r"MARKETING_VERSION = ([^;]+);", project))
           builds = set(re.findall(r"CURRENT_PROJECT_VERSION = ([^;]+);", project))
           if len(versions) != 1 or len(builds) != 1:
@@ -185,12 +185,12 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild archive -quiet \
-            -project Remmich.xcodeproj \
-            -scheme Remmich \
+            -project Unimich.xcodeproj \
+            -scheme Unimich \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Remmich.xcarchive" \
-            -derivedDataPath "$RUNNER_TEMP/RemmichReleaseBuild" \
+            -archivePath "$RUNNER_TEMP/Unimich.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/UnimichReleaseBuild" \
             -skipPackagePluginValidation \
             -jobs 2 \
             -parallel-testing-enabled NO \
@@ -212,21 +212,21 @@ jobs:
           RELEASE_BUILD: ${{ needs.release-plan.outputs.build }}
         run: |
           set -euo pipefail
-          app="$RUNNER_TEMP/Remmich.xcarchive/Products/Applications/Remmich.app"
+          app="$RUNNER_TEMP/Unimich.xcarchive/Products/Applications/Unimich.app"
           test -d "$app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "$RELEASE_VERSION"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$RELEASE_BUILD"
           test "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$app/Info.plist")" = "iphoneos"
-          xcrun lipo -archs "$app/Remmich" | grep -w arm64
-          mkdir -p "$RUNNER_TEMP/RemmichIPA/Payload" "$RUNNER_TEMP/RemmichRelease"
-          git log -1 --format=%b > "$RUNNER_TEMP/RemmichRelease/release-notes.md"
-          ditto "$app" "$RUNNER_TEMP/RemmichIPA/Payload/Remmich.app"
-          ditto -c -k --keepParent "$RUNNER_TEMP/RemmichIPA/Payload" \
-            "$RUNNER_TEMP/RemmichRelease/Remmich-${RELEASE_TAG}-unsigned.ipa"
-          test -d "$RUNNER_TEMP/Remmich.xcarchive/dSYMs"
-          ditto -c -k --keepParent "$RUNNER_TEMP/Remmich.xcarchive/dSYMs" \
-            "$RUNNER_TEMP/RemmichRelease/Remmich-${RELEASE_TAG}-dSYMs.zip"
-          cd "$RUNNER_TEMP/RemmichRelease"
+          xcrun lipo -archs "$app/Unimich" | grep -w arm64
+          mkdir -p "$RUNNER_TEMP/UnimichIPA/Payload" "$RUNNER_TEMP/UnimichRelease"
+          git log -1 --format=%b > "$RUNNER_TEMP/UnimichRelease/release-notes.md"
+          ditto "$app" "$RUNNER_TEMP/UnimichIPA/Payload/Unimich.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/UnimichIPA/Payload" \
+            "$RUNNER_TEMP/UnimichRelease/Unimich-${RELEASE_TAG}-unsigned.ipa"
+          test -d "$RUNNER_TEMP/Unimich.xcarchive/dSYMs"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Unimich.xcarchive/dSYMs" \
+            "$RUNNER_TEMP/UnimichRelease/Unimich-${RELEASE_TAG}-dSYMs.zip"
+          cd "$RUNNER_TEMP/UnimichRelease"
           for asset in *.ipa *.zip; do
             shasum -a 256 "$asset" > "$asset.sha256"
           done
@@ -235,7 +235,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: remmich-release-${{ needs.release-plan.outputs.tested-revision }}
-          path: ${{ runner.temp }}/RemmichRelease/*
+          path: ${{ runner.temp }}/UnimichRelease/*
           if-no-files-found: error
           retention-days: 7
 
@@ -310,7 +310,7 @@ jobs:
           (cd "$RUNNER_TEMP/source-ipa" && sha256sum -c ./*.sha256)
           python3 Scripts/update-sidestore-source.py \
             --source source.json --release "$RUNNER_TEMP/release.json" \
-            --ipa "$RUNNER_TEMP/source-ipa/Remmich-${RELEASE_TAG}-unsigned.ipa"
+            --ipa "$RUNNER_TEMP/source-ipa/Unimich-${RELEASE_TAG}-unsigned.ipa"
           if git diff --quiet -- source.json; then
             exit 0
           fi

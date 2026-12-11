@@ -17,7 +17,7 @@
 
 不再增加 `clients/`、第二个 Go 服务目录或重复客户端仓库。2026-12-07 按用户要求，将现有 Go 重构整合到 `main` 和 `dev`。`main` 维护产品稳定版本，`dev` 集成后续开发；原 TypeScript `dev` 固定在维护标签 `unimich-typescript-maintenance-20261207`（`dae0ca73b0a2d6310fa7005c53cac697ff73d7d0`）。分支整合不触发本地生产部署，未上线的 worker 空闲 CPU 优化仍需独立部署。
 
-运行入口需要对应工具：Go 1.27.4（也可通过 `GO` 指定现有工具链）、锁定的 pnpm/Node，以及 iOS 所需的 macOS/Xcode。首次 Web 构建前执行 `corepack pnpm --filter immich-web --filter @immich/sdk install --frozen-lockfile`。Go 二进制输出到 `build/unimich-api`；Web 保留原构建输出目录；iOS 构建使用现有 `Remmich.xcodeproj` 和 `Remmich` scheme，不改变签名设置。检查入口只执行开发检查，不部署、不迁移数据、不清理媒体。
+运行入口需要对应工具：Go 1.27.4（也可通过 `GO` 指定现有工具链）、锁定的 pnpm/Node，以及 iOS 所需的 macOS/Xcode。首次 Web 构建前执行 `corepack pnpm --filter immich-web --filter @immich/sdk install --frozen-lockfile`。Go 二进制输出到 `build/unimich-api`；Web 保留原构建输出目录；iOS 构建使用现有 `Unimich.xcodeproj` 和 `Remmich` scheme，不改变签名设置。检查入口只执行开发检查，不部署、不迁移数据、不清理媒体。
 
 ## 展示品牌与兼容标识
 
@@ -31,7 +31,7 @@ iOS 安装后的显示名称、登录页、个人页与自有界面文案使用 
 | Keychain service、后台任务与后台传输标识、UserDefaults 键 | 保留登录、任务、语言与偏好恢复入口 |
 | `Remmich` 应用支持目录、缓存命名空间、SQLite 布局 | 保留本地索引和缓存，不把品牌更新变成数据迁移 |
 | 系统“照片”中的 `Remmich` 相簿及保存收据 | 保留旧保存、重试与本机浏览的资源定位；界面中提及该相簿时仍显示其实际名称 |
-| `ios/Remmich*` 工程、模块、scheme 与资源名 | 继续兼容现有脚本、测试与 CI，避免仅为改名搬迁数百文件 |
+| `ios/Unimich*` 工程、模块、scheme 与资源名 | 按用户 2026-12-11 确认统一命名；脚本与 CI 同步引用，保留旧 Bundle ID、证书及持久化标识以兼容现有数据 |
 | SideStore source identifier 与 app bundleIdentifier | 保持既有源与安装身份；可见名称及单仓内容 URL 已更新 |
 | 数据库、卷与媒体路径、容器与镜像名、`IMMICH_*` 环境变量 | 与当前部署、原 worker 和既有备份配置兼容 |
 | `/api`、鉴权、Cookie、Redis/BullMQ 键、OpenAPI operationId、SDK 包名与 Go module path | 本轮不改变协议与代码导入契约，HTTP 验收继续沿用 |

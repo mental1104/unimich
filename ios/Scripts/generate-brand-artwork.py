@@ -60,7 +60,7 @@ def transform(value):
 def main():
     scenes = {}
     for name in ("Spiral", "Spaced", "Mosaic"):
-        source = ROOT / f"Remmich/Resources/AppIcons/AppIcon-{name}.icon/Assets/Remmich-{name}.svg"
+        source = ROOT / f"Unimich/Resources/AppIcons/AppIcon-{name}.icon/Assets/Unimich-{name}.svg"
         svg = ET.parse(source).getroot()
         definitions = next(n for n in svg if n.tag == NS + "defs")
         shapes = {n.attrib['id']: n for n in definitions if n.tag == NS + "rect"}
@@ -96,8 +96,8 @@ def main():
                 children = [n for n in local if ('under' if 'filter' in n.attrib else 'fill' if n.tag == NS+'use' and n.attrib.get('fill') != 'none' else 'over') == paint]
                 if not children:
                     continue
-                image = f"Remmich{name}{tile.attrib['data-tile'].title()}{paint.title()}"
-                target = ROOT / f"Remmich/Assets.xcassets/{image}.imageset"
+                image = f"Unimich{name}{tile.attrib['data-tile'].title()}{paint.title()}"
+                target = ROOT / f"Unimich/Assets.xcassets/{image}.imageset"
                 target.mkdir(parents=True, exist_ok=True)
                 output = ET.Element(NS+'svg', width=str(bounds[2]), height=str(bounds[3]), viewBox=' '.join(map(str, bounds)))
                 output.append(copy.deepcopy(definitions))
@@ -111,7 +111,7 @@ def main():
             tiles.append({'id':tile.attrib['data-tile'], 'bounds':bounds, 'anchor':point(world,*nearest),
                           'width':width,'height':height,'center':point(transform(local.attrib.get('transform','')),width/2,height/2), 'layers':layers})
         scenes[name] = {'transform':root, 'tiles':tiles}
-    target = ROOT/'Remmich/Resources/Brand/RemmichBrandArtwork.json'
+    target = ROOT/'Unimich/Resources/Brand/UnimichBrandArtwork.json'
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(scenes, separators=(',', ':'))+'\n')
     print(f"Generated {sum(len(t['layers']) for s in scenes.values() for t in s['tiles'])} native layers from the approved SVGs.")

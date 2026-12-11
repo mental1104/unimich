@@ -58,9 +58,9 @@ jobs:
       - name: Check formatting
         run: |
           swiftformat --lint --config .swiftformat \
-            Remmich \
-            RemmichTests \
-            RemmichUITests \
+            Unimich \
+            UnimichTests \
+            UnimichUITests \
             Packages/ImmichAPI/Sources \
             Packages/ImmichAPI/Tests
 
@@ -75,7 +75,7 @@ jobs:
           scheme_json="$RUNNER_TEMP/remmich-project-schemes.json"
           scheme_log="$RUNNER_TEMP/remmich-project-schemes.log"
           # quiet的JSON stdout单独保存；包解析进度和诊断保留在stderr，避免污染jq输入或隐藏Xcode失败。
-          if ! xcodebuild -list -project Remmich.xcodeproj -json -quiet \
+          if ! xcodebuild -list -project Unimich.xcodeproj -json -quiet \
             > "$scheme_json" 2> "$scheme_log"; then
             cat "$scheme_log" "$scheme_json"
             exit 1
@@ -84,9 +84,9 @@ jobs:
           # PR仍构建SearchUI，但必须由实际Xcode同时发现dev所需的App方案；缺项/坏JSON均保持失败。
           if ! jq -e '.project.schemes as $schemes |
             if ($schemes | type) == "array" and
-               ($schemes | index("Remmich")) != null and
-               ($schemes | index("RemmichSearchUI")) != null
-            then {required: ["Remmich", "RemmichSearchUI"], discovered: $schemes}
+               ($schemes | index("Unimich")) != null and
+               ($schemes | index("UnimichSearchUI")) != null
+            then {required: ["Unimich", "UnimichSearchUI"], discovered: $schemes}
             else error("Required shared schemes are missing") end' "$scheme_json"; then
             cat "$scheme_json"
             exit 1
@@ -96,11 +96,11 @@ jobs:
         id: test-build
         env:
           # PR一次构建逻辑/UI联合产品；dev保留既有Build→Tests产物约定。
-          TEST_BUILD_SCHEME: ${{ github.event_name == 'pull_request' && 'RemmichSearchUI' || 'Remmich' }}
+          TEST_BUILD_SCHEME: ${{ github.event_name == 'pull_request' && 'UnimichSearchUI' || 'Unimich' }}
         run: |
           set -o pipefail
           xcodebuild build-for-testing \
-            -project Remmich.xcodeproj \
+            -project Unimich.xcodeproj \
             -scheme "$TEST_BUILD_SCHEME" \
             -configuration Debug \
             -destination "$IPHONE_DESTINATION" \
@@ -148,7 +148,7 @@ jobs:
         run: |
           set -o pipefail
           swift test --jobs 2 --package-path Packages/ImmichAPI 2>&1 \
-            | tee "$RUNNER_TEMP/RemmichAPITests.log"
+            | tee "$RUNNER_TEMP/UnimichAPITests.log"
 
       # 每阶段立即保留已有输出，避免后续超时丢掉已经结束的阶段；不改变其失败结论。
       - name: Upload API test evidence immediately
@@ -156,7 +156,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: remmich-pr-api-test-evidence
-          path: ${{ runner.temp }}/RemmichAPITests.log
+          path: ${{ runner.temp }}/UnimichAPITests.log
           if-no-files-found: ignore
           retention-days: 3
 
@@ -167,27 +167,27 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building \
-            -project Remmich.xcodeproj \
-            -scheme RemmichSearchUI \
+            -project Unimich.xcodeproj \
+            -scheme UnimichSearchUI \
             -configuration Debug \
             -destination "$IPHONE_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA_PATH" \
-            -resultBundlePath "$RUNNER_TEMP/RemmichBackupTests.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/UnimichBackupTests.xcresult" \
             -jobs 2 \
             -parallel-testing-enabled NO \
-            -only-testing:RemmichTests/PhotoBackupServerMatchingTests \
-            -only-testing:RemmichTests/PhotoBackupOriginTests \
-            -only-testing:RemmichTests/PhotoBackupContinuityTests \
-            -only-testing:RemmichTests/PhotoBackupWorkerTests \
-            -only-testing:RemmichTests/PhotoBackupICloudMarkerHTTPTests \
-            -only-testing:RemmichTests/LocalMediaMetadataStreamTests \
-            -only-testing:RemmichTests/LocalMediaMetadataHTTPTests \
+            -only-testing:UnimichTests/PhotoBackupServerMatchingTests \
+            -only-testing:UnimichTests/PhotoBackupOriginTests \
+            -only-testing:UnimichTests/PhotoBackupContinuityTests \
+            -only-testing:UnimichTests/PhotoBackupWorkerTests \
+            -only-testing:UnimichTests/PhotoBackupICloudMarkerHTTPTests \
+            -only-testing:UnimichTests/LocalMediaMetadataStreamTests \
+            -only-testing:UnimichTests/LocalMediaMetadataHTTPTests \
             COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
-            | tee "$RUNNER_TEMP/RemmichBackupTests.log" \
+            | tee "$RUNNER_TEMP/UnimichBackupTests.log" \
             | xcbeautify
           # 防止筛选拼写错误造成零用例假通过；仍以原始测试退出码和真实套件完成行为准。
-          grep -F 'Suite "Server iCloud backup matching without imports" passed' "$RUNNER_TEMP/RemmichBackupTests.log"
-          grep -F 'Suite "Backup iCloud origin and cross-client metadata" passed' "$RUNNER_TEMP/RemmichBackupTests.log"
+          grep -F 'Suite "Server iCloud backup matching without imports" passed' "$RUNNER_TEMP/UnimichBackupTests.log"
+          grep -F 'Suite "Backup iCloud origin and cross-client metadata" passed' "$RUNNER_TEMP/UnimichBackupTests.log"
 
       - name: Upload backup and matching evidence immediately
         if: ${{ always() && github.event_name == 'pull_request' && steps.backup-tests.outcome != 'skipped' }}
@@ -195,8 +195,8 @@ jobs:
         with:
           name: remmich-pr-backup-test-evidence
           path: |
-            ${{ runner.temp }}/RemmichBackupTests.log
-            ${{ runner.temp }}/RemmichBackupTests.xcresult
+            ${{ runner.temp }}/UnimichBackupTests.log
+            ${{ runner.temp }}/UnimichBackupTests.xcresult
           if-no-files-found: ignore
           retention-days: 3
 
@@ -206,17 +206,17 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building \
-            -project Remmich.xcodeproj \
-            -scheme RemmichSearchUI \
+            -project Unimich.xcodeproj \
+            -scheme UnimichSearchUI \
             -configuration Debug \
             -destination "$IPHONE_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA_PATH" \
-            -resultBundlePath "$RUNNER_TEMP/RemmichPRTests.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/UnimichPRTests.xcresult" \
             -jobs 2 \
             -parallel-testing-enabled NO \
-            -only-testing:RemmichTests \
+            -only-testing:UnimichTests \
             COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
-            | tee "$RUNNER_TEMP/RemmichPRTests.log" \
+            | tee "$RUNNER_TEMP/UnimichPRTests.log" \
             | xcbeautify
 
       - name: Upload app logic evidence immediately
@@ -225,8 +225,8 @@ jobs:
         with:
           name: remmich-pr-app-test-evidence
           path: |
-            ${{ runner.temp }}/RemmichPRTests.log
-            ${{ runner.temp }}/RemmichPRTests.xcresult
+            ${{ runner.temp }}/UnimichPRTests.log
+            ${{ runner.temp }}/UnimichPRTests.xcresult
           if-no-files-found: ignore
           retention-days: 3
 
@@ -234,7 +234,7 @@ jobs:
       - name: Test search UI on iPhone before PR merge
         id: search-ui-phone
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.test-build.outcome == 'success' }}
-        run: bash Scripts/test-search-ui.sh phone "$RUNNER_TEMP/RemmichSearchUI-phone" "$DERIVED_DATA_PATH"
+        run: bash Scripts/test-search-ui.sh phone "$RUNNER_TEMP/UnimichSearchUI-phone" "$DERIVED_DATA_PATH"
 
       - name: Upload iPhone search evidence immediately
         if: ${{ always() && github.event_name == 'pull_request' && steps.search-ui-phone.outcome != 'skipped' }}
@@ -242,16 +242,16 @@ jobs:
         with:
           name: remmich-pr-search-phone-evidence
           path: |
-            ${{ runner.temp }}/RemmichSearchUI-phone/SearchUI.xcresult
-            ${{ runner.temp }}/RemmichSearchUI-phone/device.json
-            ${{ runner.temp }}/RemmichSearchUI-phone/xcodebuild.log
+            ${{ runner.temp }}/UnimichSearchUI-phone/SearchUI.xcresult
+            ${{ runner.temp }}/UnimichSearchUI-phone/device.json
+            ${{ runner.temp }}/UnimichSearchUI-phone/xcodebuild.log
           if-no-files-found: ignore
           retention-days: 3
 
       - name: Test search UI on iPad before PR merge
         id: search-ui-tablet
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.test-build.outcome == 'success' }}
-        run: bash Scripts/test-search-ui.sh tablet "$RUNNER_TEMP/RemmichSearchUI-tablet" "$DERIVED_DATA_PATH"
+        run: bash Scripts/test-search-ui.sh tablet "$RUNNER_TEMP/UnimichSearchUI-tablet" "$DERIVED_DATA_PATH"
 
       - name: Upload iPad search evidence immediately
         if: ${{ always() && github.event_name == 'pull_request' && steps.search-ui-tablet.outcome != 'skipped' }}
@@ -259,9 +259,9 @@ jobs:
         with:
           name: remmich-pr-search-tablet-evidence
           path: |
-            ${{ runner.temp }}/RemmichSearchUI-tablet/SearchUI.xcresult
-            ${{ runner.temp }}/RemmichSearchUI-tablet/device.json
-            ${{ runner.temp }}/RemmichSearchUI-tablet/xcodebuild.log
+            ${{ runner.temp }}/UnimichSearchUI-tablet/SearchUI.xcresult
+            ${{ runner.temp }}/UnimichSearchUI-tablet/device.json
+            ${{ runner.temp }}/UnimichSearchUI-tablet/xcodebuild.log
           if-no-files-found: ignore
           retention-days: 3
 
@@ -276,21 +276,21 @@ jobs:
         with:
           name: remmich-pr-test-results
           path: |
-            ${{ runner.temp }}/RemmichAPITests.log
-            ${{ runner.temp }}/RemmichBackupTests.log
-            ${{ runner.temp }}/RemmichBackupTests.xcresult
-            ${{ runner.temp }}/RemmichPRTests.log
-            ${{ runner.temp }}/RemmichPRTests.xcresult
-            ${{ runner.temp }}/RemmichSearchUI-phone/SearchUI.xcresult
-            ${{ runner.temp }}/RemmichSearchUI-phone/device.json
-            ${{ runner.temp }}/RemmichSearchUI-phone/xcodebuild.log
-            ${{ runner.temp }}/RemmichSearchUI-phone/attachments
-            ${{ runner.temp }}/RemmichSearchUI-phone/attachment-export.log
-            ${{ runner.temp }}/RemmichSearchUI-tablet/SearchUI.xcresult
-            ${{ runner.temp }}/RemmichSearchUI-tablet/device.json
-            ${{ runner.temp }}/RemmichSearchUI-tablet/xcodebuild.log
-            ${{ runner.temp }}/RemmichSearchUI-tablet/attachments
-            ${{ runner.temp }}/RemmichSearchUI-tablet/attachment-export.log
+            ${{ runner.temp }}/UnimichAPITests.log
+            ${{ runner.temp }}/UnimichBackupTests.log
+            ${{ runner.temp }}/UnimichBackupTests.xcresult
+            ${{ runner.temp }}/UnimichPRTests.log
+            ${{ runner.temp }}/UnimichPRTests.xcresult
+            ${{ runner.temp }}/UnimichSearchUI-phone/SearchUI.xcresult
+            ${{ runner.temp }}/UnimichSearchUI-phone/device.json
+            ${{ runner.temp }}/UnimichSearchUI-phone/xcodebuild.log
+            ${{ runner.temp }}/UnimichSearchUI-phone/attachments
+            ${{ runner.temp }}/UnimichSearchUI-phone/attachment-export.log
+            ${{ runner.temp }}/UnimichSearchUI-tablet/SearchUI.xcresult
+            ${{ runner.temp }}/UnimichSearchUI-tablet/device.json
+            ${{ runner.temp }}/UnimichSearchUI-tablet/xcodebuild.log
+            ${{ runner.temp }}/UnimichSearchUI-tablet/attachments
+            ${{ runner.temp }}/UnimichSearchUI-tablet/attachment-export.log
           if-no-files-found: ignore
           retention-days: 3
 

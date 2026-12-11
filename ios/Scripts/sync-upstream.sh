@@ -8,7 +8,7 @@ if ! git help -a | grep -Eq '^[[:space:]]+subtree[[:space:]]'; then
     echo 'Install git-subtree or run this helper on a Mac with git-subtree available' >&2
     exit 1
 fi
-test -d ios/Remmich.xcodeproj || { echo 'Run in the Immich monorepo containing ios/' >&2; exit 1; }
+test -d ios/Unimich.xcodeproj || { echo 'Run in the Immich monorepo containing ios/' >&2; exit 1; }
 test -z "$(git status --porcelain)" || { echo 'Working tree must be clean' >&2; exit 1; }
 git fetch origin dev
 git fetch https://github.com/Ender-Wang/Remmich.git main

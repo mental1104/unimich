@@ -30,7 +30,7 @@ ExifTool作者维护的[Apple.pm](https://github.com/exiftool/exiftool/blob/mast
 
 ## 已实现的执行路径与收口
 
-`RemmichTests/SyntheticLivePhotoFixture.swift`只在唯一 `NativeLiveFixture-UUID` temp目录生成文件。工厂返回MainActor lease，其 `native: PHLivePhoto`、`stillURL/motionURL`、`identifier`、`pixels`、`stillDigest/motionDigest`（真实输入SHA1/base64/字节数）、SHA256/metadata收据可供后续host正例复用；`close()`只删除该目录且可重复关闭。实际native/host使用完成前必须保留lease。
+`UnimichTests/SyntheticLivePhotoFixture.swift`只在唯一 `NativeLiveFixture-UUID` temp目录生成文件。工厂返回MainActor lease，其 `native: PHLivePhoto`、`stillURL/motionURL`、`identifier`、`pixels`、`stillDigest/motionDigest`（真实输入SHA1/base64/字节数）、SHA256/metadata收据可供后续host正例复用；`close()`只删除该目录且可重复关闭。实际native/host使用完成前必须保留lease。
 
 编码与验证使用不同读取入口：ImageIO重新解码JPEG尺寸和Maker UUID；AVURLAsset异步加载movie全局UUID/时长/轨；AVAssetImageGenerator公开async [image(at:)](https://developer.apple.com/documentation/avfoundation/avassetimagegenerator/image(at:))实际解码1.5秒帧并核actualTime；AVAssetReaderOutputMetadataAdaptor读取唯一timed样本，公开async [load(.numberValue)](https://developer.apple.com/documentation/avfoundation/avpartialasyncproperty/numbervalue)核其值为-1，另核类型/时间。文件校验通过后实际调用Photos request；仅真正native成功后核 `PHAssetResource.assetResources(for:)` 包含一个photo/fullSizePhoto和一个pairedVideo/fullSizePairedVideo。**不要求PHAssetResourceManager能读取未入库重建对象**；源文件摘要独立核对，不伪称已证明native内部字节或真实PHAsset current来源。
 

@@ -1,21 +1,34 @@
 # Mac 开发与构建
 
-从仓库根目录使用 `./unimich api build`、`./unimich worker build`、`./unimich ios check` 和 `./unimich ios build`。入口先调用主机已有的 `xcode-ssd-mount` 校验外置卷，再将缓存、临时目录和主要产物放到 `/Volumes/AppleBuild/Unimich`。Go 产物默认面向 NAS 的 Linux/amd64；iOS 构建使用单任务、模拟器目标，不签名或安装真机包。
+从仓库根目录运行 `./unimich api build`、`./unimich worker build`、`./unimich web check` 或 `./unimich ios check`。默认缓存位于内置 SSD 上的仓库 `.cache/`，按组件分为 `server/`、`web/`、`ios/`，整个目录由 Git 忽略，不再挂载外置卷。Go 产物仍默认面向 NAS 的 Linux/amd64。
 
-镜像入口为 `./unimich api image unimich-api:TAG /absolute/prepared-context`，worker 对应使用 `worker image`。上下文须按现有服务端工具准备，位于仓库外，包含 Linux/amd64 静态程序和完整运行时；小型测试镜像不能代替完整产品镜像验证。
+## iOS 快速迭代与多聊天并行
 
-## Container 会话
+```sh
+# 自动使用 CODEX_THREAD_ID；手动使用时可指定稳定的会话名称。
+./unimich ios build --session feature-a
+./unimich ios test --session feature-a --only-testing UnimichTests/PhotoBackupNativeAutomaticTests
+# 相同代码直接重跑测试；输入不匹配时拒绝使用旧测试包。
+./unimich ios test-built --session feature-a --only-testing UnimichTests/PhotoBackupWorkerTests
+# 真机测试沿用现有 Bundle ID、Team 与签名身份。
+./unimich ios test --session feature-a --platform device --device DEVICE_UDID
+# 完成并导出必要证据后，清理本会话缓存及工具创建的临时模拟器。
+./unimich ios clean --session feature-a
+```
 
-Apple Container 的 API 服务当前注册在 `user/501`，数据位于外置卷。应在该用户的正常终端或 SSH 登录会话中运行镜像构建和导出。系统 LaunchDaemon 启动的 code-server 终端可能报告 `XPC connection error: Connection invalid`，即使服务仍在运行；先核对执行会话，不重复启动服务、不创建第二份内置磁盘缓存，也不据此判断桌面被锁定。
+- `.cache/ios/sessions/<会话>/<平台>/DerivedData`：会话、模拟器与真机分别隔离构建数据库，避免 `build.db` 争用；包工作目录也按会话隔离。
+- `.cache/ios/shared/`：共享下载缓存与模块缓存，避免重复下载，保留 Xcode/SwiftPM 自身的验证机制。
+- `.cache/ios/results/<会话>/<平台>/`：默认保留最近两轮测试结果；必要发布验收证据另行导出。
+- linked worktree 共享主仓库 `.cache/ios/locks/` 下的设备锁和构建名额，其余缓存保留在各工作区。
+- 同一会话串行；独立会话可以并行编译，默认每轮 `-jobs 1`，内存至少 16 GiB 时最多两个构建，否则一个。可用 `UNIMICH_IOS_MAX_BUILDS` 和 `--jobs` 显式调整，但应先比较计时与内存结果。同一设备的安装测试单独串行，模拟器按会话创建。
+- `build-for-testing` 与 `test-without-building` 分离。源码、资源、工程或构建入口变化会使测试收据失效；相同输入重跑测试不会重新编译。构建期间源码变化时拒绝发布收据，应使用独立 worktree 避免聊天交叉修改源码。
+- Xcode、SDK、平台或工程位置不兼容时，先清理本会话上一轮的 DerivedData 再构建；普通代码修改保留增量产物。`clean` 不删除其他会话、共享缓存或已保留的测试结果。
+- 本机模拟器只编译主机架构，真机只编译 arm64，避免通用模拟器目标额外生成另一套架构。构建日志启用 `-showBuildTimingSummary`，分别记录编译和测试耗时。全局插件、宏、安全及代码签名检查继续生效。
 
-## 导出至 NAS
+构建脚本回归可运行 `ruby docker/mac-development/ios-build-tests.rb`。它使用合成命令桩验证隔离、复用、锁、失败恢复和清理边界，不充当 iOS 模拟器或真机验收。
 
-使用 `docker/mac-development/export-nas-image.sh unimich-api:TAG /Volumes/AppleBuild/Unimich/artifacts/NAME.tar`，worker 标签同理。该脚本使用 Mac 原生 `regctl` 转换 OCI 为 NAS 当前 Docker 可载入的格式，并生成 `.sha256` 清单，拒绝覆盖已有归档。它不传输、不部署、不访问业务卷。
+## NAS 镜像导出
 
-传输后在目标目录核对清单，再单独执行获授权的导入和隔离验收。不要以文件系统导入替代镜像导入，否则会丢失镜像配置。
+从用户正常登录会话运行 Apple Container。实际镜像构建前核对其数据位置，遵循内置 SSD 与产物清理规则；系统服务的 XPC 连接错误应先检查执行会话，不重复启动构建服务。
 
-## 验证边界
-
-已记录的本机验证包括 Go API/worker 交叉编译、10 组 iOS 离线契约，以及 iOS Simulator arm64/x86_64 的测试构建。小型 Linux/amd64 镜像已完成构建、格式转换和 NAS 隔离运行验证；完整产品镜像尚未构建。模拟器测试构建不等于运行 XCTest 或真机验收。
-
-编辑器、鉴权网关和 HTTPS 转发器使用系统启动项；当前运行和匿名拒绝已检查。真实重启后的可用性与登录后的浏览器操作仍待验收。系统启动安装器需要正常管理员认证，不应通过放宽登录或签名规则绕过验证。
+使用 `docker/mac-development/export-nas-image.sh unimich-api:TAG "$(pwd)/.cache/server/artifacts/NAME.tar"`，worker 标签同理。脚本使用原生 `regctl` 转换为 NAS 当前 Docker 可载入的格式，并生成 `.sha256` 清单，拒绝覆盖归档。构建、导出、传输与部署按各自授权执行。

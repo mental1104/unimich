@@ -12,9 +12,9 @@ The post-merge dev build fails before Swift compilation because Xcode cannot dis
 
 ## Minimal repair and verification boundary
 
-`Remmich.xcscheme` is shared under `Remmich.xcodeproj/xcshareddata/xcschemes`. Its Build action includes the App and `RemmichTests`, with only the latter enabled in its Debug Test action; the existing app is the macro/launch/profile target. Debug launch/analysis and Release profile/archive retain the App configuration and product. No UI bundle is substituted into the dev build.
+`Remmich.xcscheme` is shared under `Unimich.xcodeproj/xcshareddata/xcschemes`. Its Build action includes the App and `RemmichTests`, with only the latter enabled in its Debug Test action; the existing app is the macro/launch/profile target. Debug launch/analysis and Release profile/archive retain the App configuration and product. No UI bundle is substituted into the dev build.
 
-The existing Build gains one pre-build discovery step: actual `xcodebuild -list -project Remmich.xcodeproj -json -quiet`, followed by jq requiring an array containing both exact scheme names. JSON stdout and progress/diagnostic stderr are separate; failures expose the original output. Unexpected non-JSON stdout fails instead of being filtered into a false success. Triggers, runner, draft gate, business tests, artifact/revision contracts and Tests remain unchanged.
+The existing Build gains one pre-build discovery step: actual `xcodebuild -list -project Unimich.xcodeproj -json -quiet`, followed by jq requiring an array containing both exact scheme names. JSON stdout and progress/diagnostic stderr are separate; failures expose the original output. Unexpected non-JSON stdout fails instead of being filtered into a false success. Triggers, runner, draft gate, business tests, artifact/revision contracts and Tests remain unchanged.
 
 The PR path continues to compile `RemmichSearchUI`. Its new discovery step directly covers the missing-scheme boundary, **but does not build the new App scheme**. After a successful PR, the original dev `Remmich` build-for-testing and downstream Tests must still establish the actual App-scheme build, generated xctestrun and test-product compatibility before promotion. NAS has no Xcode/Swift, so none of those runtime checks ran here.
 

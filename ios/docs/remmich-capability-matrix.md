@@ -151,6 +151,6 @@ PR #4头eabc102已通过完整CI45346238915（编译、59项API测试、模拟�
 ## 证据入口
 
 - 服务端：根 change.log、README.md 的 Mobile 功能表、mobile/lib/presentation/pages 与 actions、server/src/controllers 的 album-category/search-preset/scene-stack/photo-copilot/photo-edit-advice/iphone-backup/pipeline、docs/fork-*.md。
-- 客户端：clients/remmich/README.md、docs/fork-compatibility.md、Remmich/Features/Search/SearchView.swift、Features/Management、Remmich.xcodeproj/project.pbxproj、Packages/ImmichAPI/Package.swift。
+- 客户端：clients/remmich/README.md、docs/fork-compatibility.md、Unimich/Features/Search/SearchView.swift、Features/Management、Unimich.xcodeproj/project.pbxproj、Packages/ImmichAPI/Package.swift。
 - 官方说明：[移动备份](https://docs.immich.app/features/mobile-backup/)、[伙伴共享](https://docs.immich.app/features/partner-sharing/)。
 - 设备系统范围：[Apple iPhone兼容列表](https://support.apple.com/guide/iphone/iphone-models-compatible-with-ios-27-iphe3fa5df43/ios)、[Apple iPad兼容列表](https://support.apple.com/en-by/guide/ipad/ipad213a25b2/ipados)。

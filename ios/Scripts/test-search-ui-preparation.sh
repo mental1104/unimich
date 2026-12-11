@@ -6,7 +6,7 @@ set -euo pipefail
 script=${1:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-search-ui.sh"}
 root=$(mktemp -d "${TMPDIR:-/tmp}/remmich-ui-preparation.XXXXXX")
 mkdir -p "$root/bin" "$root/prebuilt/Build/Products"
-touch "$root/prebuilt/Build/Products/RemmichSearchUI_fixture.xctestrun"
+touch "$root/prebuilt/Build/Products/UnimichSearchUI_fixture.xctestrun"
 cat > "$root/bin/xcrun" <<'STUB'
 #!/bin/bash
 # 仅返回固定设备清单及有限状态/失败；hang使用exec让受测脚本拥有的PID就是被等待进程。
@@ -165,9 +165,9 @@ new_case test-exit-preserved Booted Booted
 run_case phone false '' '' 19 "$ci_phone"; expect_status "$actual" 19
 rg -q 'Simulator preparation:' "$current/output/xcodebuild.log"
 rg -q 'mock xcodebuild exit 19' "$current/output/xcodebuild.log"
-rg -q '^-only-testing:| -only-testing:RemmichUITests/SearchAcceptanceUITests ' "$current/calls"; passed
+rg -q '^-only-testing:| -only-testing:UnimichUITests/SearchAcceptanceUITests ' "$current/calls"; passed
 # 两个真实UI类必须同时进入xcodebuild参数，避免新增面板用例只编进bundle却未运行。
-rg -q ' -only-testing:RemmichUITests/SavedSearchPanelAcceptanceUITests ' "$current/calls"; passed
+rg -q ' -only-testing:UnimichUITests/SavedSearchPanelAcceptanceUITests ' "$current/calls"; passed
 
 new_case ci-missing-id Booted Booted
 run_case tablet true '' '' 0 ''; expect_status "$actual" 2

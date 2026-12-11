@@ -14,11 +14,11 @@
 
 证据入口：
 
-- `Remmich/Features/Photos/TimelineSemanticCollectionView.swift`：TimelineSemanticCollectionCell、setHostedContent、configureCell 单张路径。
-- `Remmich/Features/Shared/Media/ImmichThumbnail.swift`：NativeGridThumbnail、NativeGridThumbnailView。
-- `Remmich/Infrastructure/Media/MediaLibraryController.swift`：imageRequest、localPhotoImageRequest、updateTimelineResidency、makePipeline。
-- `Remmich/Infrastructure/LibraryIndex/SQLiteLibraryIndexStore.swift`、`Remmich/Domain/LibraryIndex/LibraryIndexSynchronizer.swift`。
-- `Remmich/Infrastructure/Media/MediaDiskCache.swift`、`Remmich/Infrastructure/LibraryIndex/LibraryThumbnailCache.swift`。
+- `Unimich/Features/Photos/TimelineSemanticCollectionView.swift`：TimelineSemanticCollectionCell、setHostedContent、configureCell 单张路径。
+- `Unimich/Features/Shared/Media/ImmichThumbnail.swift`：NativeGridThumbnail、NativeGridThumbnailView。
+- `Unimich/Infrastructure/Media/MediaLibraryController.swift`：imageRequest、localPhotoImageRequest、updateTimelineResidency、makePipeline。
+- `Unimich/Infrastructure/LibraryIndex/SQLiteLibraryIndexStore.swift`、`Unimich/Domain/LibraryIndex/LibraryIndexSynchronizer.swift`。
+- `Unimich/Infrastructure/Media/MediaDiskCache.swift`、`Unimich/Infrastructure/LibraryIndex/LibraryThumbnailCache.swift`。
 
 ## 目标边界
 

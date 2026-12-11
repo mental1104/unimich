@@ -40,3 +40,6 @@ package/scripts/release/notes.md
 
 # Unified local Go build output
 /build/
+
+# 各组件的本地构建缓存与验证产物，不进入版本库。
+/.cache/
