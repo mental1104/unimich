@@ -27,8 +27,13 @@
   }
 
   /** @param models 设备别名的OR集合；只改设备，不连带切换照片/视频或清空其他筛选。 */
-  function select(models?: string[]) {
-    searchManager.filter.deviceModels = models;
+  function isSelected(models: string[]) {
+    const selected = searchManager.filter.deviceModels;
+    return selected?.length === models.length && models.every((model) => selected.includes(model));
+  }
+
+  function select(models: string[]) {
+    searchManager.filter.deviceModels = isSelected(models) ? undefined : models;
   }
 
   onMount(() => handlePromiseError(load()));
@@ -36,9 +41,6 @@
 
 <div id="device-selection" aria-busy={loading}>
   <Text class="pb-5">{$t('capture_device_description')}</Text>
-  <SearchButton checked active={!searchManager.filter.deviceModels?.length} onclick={() => select()}
-    >{$t('all')}</SearchButton
-  >
   {#each groups as group (group.id)}
     {const items = $derived(options.filter((option) => option.group === group.id))}
     {#if items.length}
@@ -46,13 +48,7 @@
         <Text class="pb-3">{group.title ?? $t('other_capture_devices')}</Text>
         <div class="flex flex-wrap gap-2">
           {#each items as option (option.label)}
-            <SearchButton
-              checked
-              active={Boolean(searchManager.filter.deviceModels?.length) &&
-                searchManager.filter.deviceModels?.length === option.models.length &&
-                option.models.every((model) => searchManager.filter.deviceModels?.includes(model))}
-              onclick={() => select(option.models)}
-            >
+            <SearchButton checked active={isSelected(option.models)} onclick={() => select(option.models)}>
               {option.label}
             </SearchButton>
           {/each}

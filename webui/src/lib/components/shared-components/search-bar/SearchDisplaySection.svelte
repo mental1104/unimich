@@ -40,13 +40,16 @@
   <fieldset>
     <Text class="py-5" fontWeight="medium">{$t('albums')}</Text>
     <div class="flex flex-wrap gap-2">
-      <SearchButton checked active={filters.albumStatus === 'all'} onclick={() => (filters.albumStatus = 'all')}
-        >{$t('search_filter_display_option_all_albums')}</SearchButton
-      >
-      <SearchButton checked active={filters.albumStatus === 'in'} onclick={() => (filters.albumStatus = 'in')}
+      <SearchButton
+        checked
+        active={filters.albumStatus === 'in'}
+        onclick={() => (filters.albumStatus = filters.albumStatus === 'in' ? 'all' : 'in')}
         >{$t('search_filter_display_option_in_album')}</SearchButton
       >
-      <SearchButton checked active={filters.albumStatus === 'notIn'} onclick={() => (filters.albumStatus = 'notIn')}
+      <SearchButton
+        checked
+        active={filters.albumStatus === 'notIn'}
+        onclick={() => (filters.albumStatus = filters.albumStatus === 'notIn' ? 'all' : 'notIn')}
         >{$t('search_filter_display_option_not_in_album')}</SearchButton
       >
     </div>

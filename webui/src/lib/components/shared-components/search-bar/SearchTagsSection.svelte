@@ -38,7 +38,11 @@
       return;
     }
 
-    selectedTags.add(option.value);
+    if (selectedTags.has(option.value)) {
+      selectedTags.delete(option.value);
+    } else {
+      selectedTags.add(option.value);
+    }
     selectedOption = undefined;
     title = getSearchTagsTitle(allTags, selectedTags);
   };

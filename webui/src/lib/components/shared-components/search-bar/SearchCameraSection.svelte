@@ -77,18 +77,21 @@
   }
 
   function selectMake(value?: string) {
-    prepare();
-    searchManager.filter.camera = { make: value };
+    const next = make === value ? undefined : value;
+    if (next) prepare();
+    searchManager.filter.camera = { make: next };
   }
 
   function selectModel(value?: string) {
-    prepare();
-    searchManager.filter.camera = { make: filters.make, model: value };
+    const next = model === value ? undefined : value;
+    if (next) prepare();
+    searchManager.filter.camera = { make: filters.make, model: next };
   }
 
   function selectLens(value?: string) {
-    prepare();
-    filters.lensModel = value;
+    const next = filters.lensModel === value ? undefined : value;
+    if (next) prepare();
+    filters.lensModel = next;
   }
 </script>
 
@@ -97,7 +100,6 @@
   <fieldset>
     <Text class="pb-3">{$t('make')}</Text>
     <div class="flex flex-wrap gap-2">
-      <SearchButton checked active={!make} onclick={() => selectMake()}>{$t('all')}</SearchButton>
       {#each makes as value (value)}
         <SearchButton checked active={make === value} onclick={() => selectMake(value)}>{value}</SearchButton>
       {/each}
@@ -106,7 +108,6 @@
   <fieldset class="mt-5">
     <Text class="pb-3">{$t('model')}</Text>
     <div class="flex flex-wrap gap-2">
-      <SearchButton checked active={!model} onclick={() => selectModel()}>{$t('all')}</SearchButton>
       {#each models as value (value)}
         <SearchButton checked active={model === value} onclick={() => selectModel(value)}
           >{cameraLabel(value)}</SearchButton
@@ -117,7 +118,6 @@
   <fieldset class="mt-5">
     <Text class="pb-3">{$t('lens_model')}</Text>
     <div class="flex flex-wrap gap-2">
-      <SearchButton checked active={!filters.lensModel} onclick={() => selectLens()}>{$t('all')}</SearchButton>
       {#each lensModels as value (value)}
         <SearchButton checked active={filters.lensModel === value} onclick={() => selectLens(value)}
           >{value}</SearchButton

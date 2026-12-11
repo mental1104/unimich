@@ -26,5 +26,6 @@
   variant="outline"
   class="{active ? '' : 'bg-transparent'} {className}"
   leadingIcon={checked && active ? mdiCheck : leadingIcon}
+  aria-pressed={active}
   {...rest}>{@render children()}</Button
 >

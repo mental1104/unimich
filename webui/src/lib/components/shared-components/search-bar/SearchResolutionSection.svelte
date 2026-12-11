@@ -10,18 +10,13 @@
   <fieldset>
     <Text class="pb-5">{$t('resolution')}</Text>
     <div class="flex flex-wrap gap-2">
-      <SearchButton
-        checked
-        active={!searchManager.filter.resolution}
-        onclick={() => (searchManager.filter.resolution = undefined)}
-      >
-        {$t('all')}
-      </SearchButton>
       {#each resolutionPresets as preset (preset.value)}
         <SearchButton
           checked
           active={searchManager.filter.resolution === preset.value}
-          onclick={() => (searchManager.filter.resolution = preset.value)}
+          onclick={() =>
+            (searchManager.filter.resolution =
+              searchManager.filter.resolution === preset.value ? undefined : preset.value)}
         >
           {preset.label} · {preset.dimensions}
         </SearchButton>

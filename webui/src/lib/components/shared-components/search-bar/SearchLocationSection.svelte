@@ -88,7 +88,7 @@
     <div class="w-full">
       <Combobox
         label={$t('country')}
-        onSelect={(option) => (filters.country = option?.value)}
+        onSelect={(option) => (filters.country = filters.country === option?.value ? undefined : option?.value)}
         options={countryOptions}
         placeholder={$t('search_country')}
         selectedOption={countryOptions.find((option) => option.value === filters.country)}
@@ -98,7 +98,7 @@
     <div class="w-full">
       <Combobox
         label={$t('state')}
-        onSelect={(option) => (filters.state = option?.value)}
+        onSelect={(option) => (filters.state = filters.state === option?.value ? undefined : option?.value)}
         options={stateOptions}
         placeholder={$t('search_state')}
         selectedOption={stateOptions.find((option) => option.value === filters.state)}
@@ -108,7 +108,7 @@
     <div class="w-full">
       <Combobox
         label={$t('city')}
-        onSelect={(option) => (filters.city = option?.value)}
+        onSelect={(option) => (filters.city = filters.city === option?.value ? undefined : option?.value)}
         options={cityOptions}
         placeholder={$t('search_city')}
         selectedOption={cityOptions.find((option) => option.value === filters.city)}

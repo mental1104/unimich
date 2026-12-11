@@ -1,3 +1,13 @@
+2026-12-11 Web 搜索筛选再次点击取消与移除冗余全部选项
+
+- 来源 dev a95b2b2cf 的隔离 worktree codex/search-filter-toggle；核对官方 v3.4.2 SearchMediaSection 的单向选择实现，沿用官方 v3.4.2，没有上游同步。保留既有原子条件、已保存搜索、设备别名与相机建议机制。
+- SearchMediaSection、SearchDeviceSection、SearchCameraSection、SearchResolutionSection、SearchDisplaySection 统一再次点击已选项取消，无选择表示不限；移除这些实际入口中的“全部”。相机品牌取消会清除型号/镜头，型号取消会清除镜头，镜头取消保留品牌/型号；保持既有选中时的媒体与设备联动，取消不额外改写其他筛选。未接入当前搜索入口的旧 SearchMediaCategorySection 不变。
+- SearchLocationSection 的国家/省州/城市（包含未知空字符串）与 SearchTagsSection 的标签候选同样支持再次选择取消；保留原有清除按钮及日期、评分、方向、人物、全景等已有取消逻辑。SearchButton 增加 aria-pressed，实际选择状态可由辅助技术读取。搜索方式仍为必选模式，保留既有默认选择规则。
+- 新增实际搜索入口浏览器单测，验证媒体切换/取消、分辨率、相簿、设备别名、相机层级、地点未知值、标签，以及取消后的条件摘要和请求参数。Mac mini 内置 SSD 复用既有锁定依赖和 SDK，仅生成本轮隔离 Web 构建；17 项定向测试、TypeScript、Svelte（0 错误/0 警告）、定向 ESLint、Prettier、git diff --check 通过；初轮测试定位器重复名称及隐藏标签定位修正后重跑通过。
+- 新增 medium filter-toggle.spec.ts；本地生产构建宽屏 1440px、窄屏 640px 共 2/2，NAS 实际部署资源复验 2/2。使用合成 Mock API，不写生产图库；真实账号人工操作、Safari/Firefox、官方移动客户端未验证。HTTP/API、SDK、鉴权与数据库不变，无性能优化或性能结论。
+- 已上线 1305 个静态文件，NAS 逐文件 SHA-256 核验全部通过；沿用现有 Web 挂载，保留旧 immutable 资源，原子替换入口，重启 immich_server 刷新 SPA 缓存。API 镜像仍为 sha256:93dbc500f376b495d993202ea97bac5b0f745a38a2867c66cb6ddfb6550a4dae，healthy、零重启计数，ping 返回 pong；worker 未改动。
+- 构建、来源补丁、摘要、测试日志与宽窄屏截图保存在主仓库 .cache/web/search-toggle-20261211；本轮没有可复用的旧目标产物，复用依赖并只构建一次，收尾清理临时工作区生成物和 NAS 已完成校验的 staging 副本，保留交付包、回退包和共享依赖。回退只需撤销本轮 Web 改动；NAS Backup/immich/deployments/search-toggle-20261211/previous-web.tar.gz 可恢复旧资源与入口并重启 API，无数据迁移。
+
 2026-12-11 照片工作台原地 COW 与历史精确副本数据块收敛
 
 - 来源 dev 623a2de7c，worker 构建来源包含 7c4c2da58，最终 API 包含 e5aae8e2f，独立 Web 构建包含 1fceea19a 加本轮补丁；保留搜索保存和侧栏排序修复。沿用官方 v3.4.2，没有上游同步；复用既有 fork_asset_version、内容对象、工作台和回收机制，不新增数据库迁移，不恢复 TypeScript 后端。

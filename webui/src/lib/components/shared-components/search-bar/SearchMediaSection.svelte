@@ -9,7 +9,7 @@
 
   /** @param type 独立的照片/视频条件；保留其他条件，避免隐式删除登记项中的来源规则。 */
   function selectMedia(type: MediaType) {
-    searchManager.filter.mediaType = type;
+    searchManager.filter.mediaType = filteredMedia === type ? MediaType.All : type;
   }
 </script>
 
@@ -18,9 +18,6 @@
     <Text class="pb-5">{$t('media_type_description')}</Text>
 
     <div class="flex flex-wrap gap-2">
-      <SearchButton checked active={filteredMedia === MediaType.All} onclick={() => selectMedia(MediaType.All)}>
-        {$t('all')}
-      </SearchButton>
       <SearchButton checked active={filteredMedia === MediaType.Image} onclick={() => selectMedia(MediaType.Image)}>
         {$t('image')}
       </SearchButton>
