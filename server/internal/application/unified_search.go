@@ -25,7 +25,7 @@ type unifiedCursor struct {
 }
 
 // UnifiedSearch 只在本进程保留有界待办ID；会话、锁和智能结果都由Valkey的TTL管理。
-// 后台一次只编码/生成一个快照，List每256个ID写入，前台每页最多取101个ID。
+// 后台一次只扩展一批近邻候选，List去重追加，前台每页最多取101个ID。
 type UnifiedSearch struct {
 	smart  *SmartSearch
 	store  ports.UnifiedSearchStore
@@ -33,21 +33,27 @@ type UnifiedSearch struct {
 	encode func(context.Context, domain.SmartSearchRequest) (string, bool, error)
 	ctx    context.Context
 	cancel context.CancelFunc
-	queue  chan string
+	queue  chan unifiedWork
 	wg     sync.WaitGroup
 }
 
 func NewUnifiedSearch(parent context.Context, smart *SmartSearch, store ports.UnifiedSearchStore, cache ports.UnifiedSearchCache) *UnifiedSearch {
 	ctx, cancel := context.WithCancel(parent)
-	s := &UnifiedSearch{smart: smart, store: store, cache: cache, encode: smart.unifiedEmbedding, ctx: ctx, cancel: cancel, queue: make(chan string, 16)}
+	s := &UnifiedSearch{smart: smart, store: store, cache: cache, encode: smart.unifiedEmbedding, ctx: ctx, cancel: cancel, queue: make(chan unifiedWork, 16)}
 	s.wg.Add(1)
 	go s.work()
 	return s
 }
 func (s *UnifiedSearch) Close() { s.cancel(); s.wg.Wait() }
-func (s *UnifiedSearch) schedule(id string) {
+
+type unifiedWork struct {
+	id         string
+	candidates int64
+}
+
+func (s *UnifiedSearch) schedule(id string, candidates int64) {
 	select {
-	case s.queue <- id:
+	case s.queue <- unifiedWork{id, candidates}:
 	default:
 	}
 }
@@ -58,19 +64,19 @@ func (s *UnifiedSearch) work() {
 		case <-s.ctx.Done():
 			return
 		case id := <-s.queue:
-			s.prepare(id)
+			s.prepare(id.id, id.candidates)
 		}
 	}
 }
-func (s *UnifiedSearch) prepare(id string) {
+func (s *UnifiedSearch) prepare(id string, expected int64) {
 	ctx, cancel := context.WithTimeout(s.ctx, 3*time.Minute)
 	defer cancel()
 	j, e := s.cache.Load(ctx, id)
-	if e != nil || j == nil || j.Status != "pending" {
+	if e != nil || j == nil || (j.Status != "pending" && j.Status != "ready") || j.Complete || j.Candidates != expected {
 		return
 	}
 	lease := domain.NewFutoUUID()
-	claimed, e := s.cache.Claim(ctx, id, lease)
+	claimed, e := s.cache.Claim(ctx, id, lease, expected)
 	if e != nil || !claimed {
 		return
 	}
@@ -101,25 +107,28 @@ func (s *UnifiedSearch) prepare(id string) {
 	if !enabled && e == nil {
 		status = "disabled"
 	} else if e == nil {
-		batch := make([]string, 0, 256)
-		var offset int64
-		e = s.store.UnifiedSnapshot(ctx, j.Owner, j.Elevated, j.Query, embedding, func(assetID string) error {
-			if len(assetID) != 36 || strings.ContainsAny(assetID, "\r\n") {
-				return errors.New("invalid search snapshot identifier")
+		limit := j.Candidates * 2
+		if limit == 0 {
+			limit = 512
+		}
+		if limit > 1100001 {
+			limit = 1100001
+		}
+		var batch domain.UnifiedCandidates
+		batch, e = s.store.UnifiedCandidates(ctx, j.Owner, j.Elevated, j.Query, embedding, limit)
+		if e == nil {
+			for start := 0; start < len(batch.IDs); start += 256 {
+				end := start + 256
+				if end > len(batch.IDs) {
+					end = len(batch.IDs)
+				}
+				if e = s.cache.Append(ctx, id, lease, batch.IDs[start:end]); e != nil {
+					break
+				}
 			}
-			batch = append(batch, assetID)
-			if len(batch) < 256 {
-				return nil
-			}
-			err := s.cache.Append(ctx, id, lease, offset, batch)
-			if err == nil {
-				offset += int64(len(batch))
-			}
-			batch = batch[:0]
-			return err
-		})
-		if e == nil && len(batch) > 0 {
-			e = s.cache.Append(ctx, id, lease, offset, batch)
+		}
+		if e == nil {
+			e = s.cache.Advance(ctx, id, lease, batch.Candidates, batch.Complete)
 		}
 	}
 	if e != nil {
@@ -193,7 +202,7 @@ func (s *UnifiedSearch) session(ctx context.Context, actor domain.Actor, q domai
 		if e := s.cache.Create(ctx, *j); e != nil {
 			return nil, unifiedCursor{}, e
 		}
-		s.schedule(j.ID)
+		s.schedule(j.ID, j.Candidates)
 		return j, unifiedCursor{Session: j.ID, Phase: "text", Rank: 4}, nil
 	}
 	j, c, e := s.cursor(ctx, actor, token)
@@ -262,7 +271,7 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 	}
 	if retry && c.Phase == "semantic" && j.Status == "failed" {
 		// Claim允许显式重试failed；只由当前持有租约的工作者清理旧的部分列表。
-		claimed, err := s.cache.Claim(ctx, j.ID, "retry")
+		claimed, err := s.cache.Claim(ctx, j.ID, "retry", j.Candidates)
 		if err != nil {
 			return domain.UnifiedPage{}, err
 		}
@@ -272,7 +281,7 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 		}
 	}
 	if j.Status == "pending" {
-		s.schedule(j.ID)
+		s.schedule(j.ID, j.Candidates)
 	}
 	out := domain.UnifiedPage{Phase: c.Phase, SemanticStatus: j.Status, Page: domain.SearchPage{Items: []domain.AssetDetail{}}}
 	if c.Phase == "text" {
@@ -300,17 +309,28 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 	if c.Phase != "semantic" || c.Offset < 0 {
 		return out, fault(domain.Invalid, "Invalid search cursor")
 	}
-	if j.Status == "pending" || j.Status == "failed" {
+	if (j.Status == "pending" && c.Offset >= j.Published) || j.Status == "failed" {
 		out.NextCursor = unifiedToken(j, c)
 		return out, nil
 	}
 	if j.Status == "disabled" {
 		return out, nil
 	}
-	ids, e := s.cache.Read(ctx, j.ID, c.Offset, size+1)
+	available := size + 1
+	if j.Status == "pending" && available > j.Published-c.Offset {
+		available = j.Published - c.Offset
+	}
+	ids, e := s.cache.Read(ctx, j.ID, c.Offset, available)
 	if e != nil {
 		return out, e
 	}
+	if int64(len(ids)) < size && !j.Complete {
+		s.schedule(j.ID, j.Candidates)
+		out.SemanticStatus = "pending"
+		out.NextCursor = unifiedToken(j, c)
+		return out, nil
+	}
+	out.SemanticStatus = "ready"
 	more := int64(len(ids)) > size
 	if more {
 		ids = ids[:size]
@@ -319,7 +339,10 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 	if e != nil {
 		return out, e
 	}
-	if more {
+	if more || !j.Complete {
+		if !more {
+			s.schedule(j.ID, j.Candidates)
+		}
 		c.Offset += int64(len(ids))
 		out.NextCursor = unifiedToken(j, c)
 	}

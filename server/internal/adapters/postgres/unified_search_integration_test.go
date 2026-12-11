@@ -29,7 +29,7 @@ func TestUnifiedDatabase(t *testing.T) {
 	defer pool.Close()
 	var name string
 	var count int
-	if e = pool.QueryRow(ctx, `SELECT current_database(),(SELECT count(*)FROM asset)`).Scan(&name, &count); e != nil || name != "unimich_search_test" || count != 0 {
+	if e = pool.QueryRow(ctx, `SELECT current_database(),(SELECT count(*)FROM asset)`).Scan(&name, &count); e != nil || (name != "unimich_search_test" && name != "unimich_search_test_small") || count != 0 {
 		t.Fatal("empty owned database required", e)
 	}
 	store := NewWorkerMediaStore(pool, config.IphoneBackup{})
@@ -140,8 +140,9 @@ func TestUnifiedDatabase(t *testing.T) {
 	if e != nil || len(items) != len(expected) || items[0].EXIF == nil || items[0].EXIF.Description != "needle" {
 		t.Fatal("batch details", len(items), e)
 	}
-	snapshot := []string{}
-	if e = store.UnifiedSnapshot(ctx, users[0], false, q, embedding, func(id string) error { snapshot = append(snapshot, id); return nil }); e != nil {
+	batch, e := store.UnifiedCandidates(ctx, users[0], false, q, embedding, 512)
+	snapshot := batch.IDs
+	if e != nil {
 		t.Fatal(e)
 	}
 	if strings.Join(snapshot, ",") != strings.Join([]string{ids[6], ids[11]}, ",") {
@@ -160,8 +161,8 @@ func TestUnifiedDatabase(t *testing.T) {
 	if err != nil || len(constrained.IDs) != 1 || constrained.IDs[0] != ids[0] {
 		t.Fatal("text OR escaped exposure AND bounds", constrained, err)
 	}
-	constrainedSnapshot := []string{}
-	err = store.UnifiedSnapshot(ctx, users[0], false, structured, embedding, func(id string) error { constrainedSnapshot = append(constrainedSnapshot, id); return nil })
+	constrainedBatch, err := store.UnifiedCandidates(ctx, users[0], false, structured, embedding, 512)
+	constrainedSnapshot := constrainedBatch.IDs
 	if err != nil || len(constrainedSnapshot) != 1 || constrainedSnapshot[0] != ids[6] {
 		t.Fatal("semantic escaped exposure AND bounds", constrainedSnapshot, err)
 	}

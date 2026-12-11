@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
@@ -70,14 +71,16 @@ func (r unifiedRoute) match(b *searchSQL) string { return r.wrap(r.predicate(b))
 func (r unifiedRoute) scan(b *searchSQL) string {
 	return r.wrap("strpos(lower(public.f_unaccent(" + r.column + "))," + b.bind(r.term) + "::text)>0")
 }
+
+// 有界候选/详情已经按ID定位，排除文字使用简单包含判断，避免为几百行构造完整短词gram数组。
 func (s *MediaStore) unifiedMatches(ctx context.Context, b *searchSQL, text string) ([]string, error) {
 	routes, e := s.unifiedRoutes(ctx, text)
 	if e != nil {
 		return nil, e
 	}
-	matches := []string{}
+	matches := make([]string, 0, len(routes))
 	for _, route := range routes {
-		matches = append(matches, route.match(b))
+		matches = append(matches, route.scan(b))
 	}
 	return matches, nil
 }
@@ -173,54 +176,43 @@ func (s *MediaStore) UnifiedText(ctx context.Context, user string, elevated bool
 	return result, nil
 }
 
-// UnifiedSnapshot 一条只读SELECT固定本次召回顺序；只由有界后台工作者执行，不长期持有跨请求事务。
-// 快照显式按完整距离表达式(+0.0)排序，避免VectorChord把排序替换成有限probes的ANN扫描。
-// 这仅在有界后台任务执行一次，不改变其他搜索的索引/规划器设置。
-func (s *MediaStore) UnifiedSnapshot(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest, embedding string, emit func(string) error) error {
+// UnifiedCandidates 只对有限近邻候选应用完整筛选；扩大候选池时已发布顺序由Valkey保留。
+// MATERIALIZED使LIMIT位于权限/文本过滤之前，避免稀疏条件触发全量距离排序。
+func (s *MediaStore) UnifiedCandidates(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest, embedding string, limit int64) (domain.UnifiedCandidates, error) {
+	out := domain.UnifiedCandidates{Candidates: limit}
+	if limit < 1 || limit > 1100001 {
+		return out, errors.New("search candidate capacity exceeded")
+	}
 	b, e := unifiedBase(user, elevated, q)
 	if e != nil {
-		return e
+		return out, e
 	}
-	routes, e := s.unifiedRoutes(ctx, *q.Query)
+	matches, e := s.unifiedMatches(ctx, &b, *q.Query)
 	if e != nil {
-		return e
+		return out, e
 	}
-	// 字面命中先利用渠道索引计算一次；避免在每个向量行上反复反查OCR/执行unaccent。
-	literal := make([]string, 0, len(routes))
-	for _, route := range routes {
-		literal = append(literal, "SELECT "+route.id+" AS id FROM "+route.table+" WHERE "+route.predicate(&b))
-	}
-	b.conditions = append(b.conditions, "NOT EXISTS(SELECT 1 FROM text_ids WHERE text_ids.id=asset.id)")
+	b.conditions = append(b.conditions, "NOT("+unifiedTextUnion(matches)+")")
+	vector := b.bind(embedding)
+	bound := b.bind(limit)
 	tx, e := s.pool.Begin(ctx)
 	if e != nil {
-		return e
+		return out, e
 	}
 	defer tx.Rollback(ctx)
-	if _, e = tx.Exec(ctx, "SET LOCAL enable_indexscan=off; SET LOCAL enable_indexonlyscan=off; SET LOCAL max_parallel_workers_per_gather=0; SET LOCAL statement_timeout='90s'"); e != nil {
-		return e
+	// probes沿用已有智能搜索的单层索引设置。
+	if _, e = tx.Exec(ctx, "SET LOCAL vchordrq.probes=1; SET LOCAL enable_seqscan=off; SET LOCAL statement_timeout='5s'"); e != nil {
+		return out, e
 	}
-	sql := `WITH text_ids AS MATERIALIZED (` + strings.Join(literal, " UNION ") + `) SELECT asset.id::text FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id JOIN smart_search s ON s."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY (s.embedding<=>` + b.bind(embedding) + `::vector)+0.0,asset.id`
-	rows, e := tx.Query(ctx, sql, b.args...)
-	if e != nil {
-		return e
+	sql := `WITH candidates AS MATERIALIZED (SELECT "assetId",embedding<=>` + vector + `::vector AS distance FROM smart_search ORDER BY embedding<=>` + vector + `::vector LIMIT ` + bound + `), eligible AS (SELECT asset.id,c.distance FROM candidates c JOIN asset ON asset.id=c."assetId" LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + `) SELECT ARRAY(SELECT id::text FROM eligible ORDER BY distance,id),(SELECT count(*) FROM candidates)`
+	var count int64
+	if e = tx.QueryRow(ctx, sql, b.args...).Scan(&out.IDs, &count); e != nil {
+		return out, e
 	}
-	for rows.Next() {
-		var id string
-		if e = rows.Scan(&id); e != nil {
-			rows.Close()
-			return e
-		}
-		if e = emit(id); e != nil {
-			rows.Close()
-			return e
-		}
+	out.Complete = count < limit
+	if !out.Complete && limit == 1100001 {
+		return out, errors.New("search candidate capacity exceeded")
 	}
-	e = rows.Err()
-	rows.Close()
-	if e != nil {
-		return e
-	}
-	return tx.Commit(ctx)
+	return out, tx.Commit(ctx)
 }
 
 // UnifiedItems 每页重新限定当前权限，防止旧会话缓存延长共享或锁定权限；详情/EXIF/stack均批量读取。

@@ -55,27 +55,27 @@ func TestUnifiedCacheTTLIdempotentAppendAndPages(t *testing.T) {
 	if e != nil || saved.Owner != j.Owner || string(saved.Key) != string(j.Key) {
 		t.Fatal(saved, e)
 	}
-	ok, e := c.Claim(ctx, j.ID, "lease")
+	ok, e := c.Claim(ctx, j.ID, "lease", 0)
 	if e != nil || !ok {
 		t.Fatal(ok, e)
 	}
-	if ok, _ = c.Claim(ctx, j.ID, "other"); ok {
+	if ok, _ = c.Claim(ctx, j.ID, "other", 0); ok {
 		t.Fatal("two workers claimed same snapshot")
 	}
-	if ok, e := c.Claim(ctx, j.ID, "lease"); e != nil || !ok {
+	if ok, e := c.Claim(ctx, j.ID, "lease", 0); e != nil || !ok {
 		t.Fatal("claim replay failed", ok, e)
 	}
 	ids := []string{domain.NewFutoUUID(), domain.NewFutoUUID(), domain.NewFutoUUID()}
-	if e = c.Append(ctx, j.ID, "lease", 0, ids); e != nil {
+	if e = c.Append(ctx, j.ID, "lease", ids); e != nil {
 		t.Fatal(e)
 	}
-	if e = c.Append(ctx, j.ID, "lease", 0, ids); e != nil {
+	if e = c.Append(ctx, j.ID, "lease", ids); e != nil {
 		t.Fatal("network replay not idempotent", e)
 	}
 	if n := c.client.LLen(ctx, c.keys(j.ID)[1]).Val(); n != 3 {
 		t.Fatal("append replay duplicated results", n)
 	}
-	if e = c.Append(ctx, j.ID, "other", 3, ids); e == nil {
+	if e = c.Append(ctx, j.ID, "other", ids); e == nil {
 		t.Fatal("foreign lease wrote")
 	}
 	ttl := c.client.PTTL(ctx, c.keys(j.ID)[1]).Val()
@@ -102,11 +102,11 @@ func TestUnifiedCacheExpiryAndLostLeaseDoNotResurrect(t *testing.T) {
 	if e := c.Create(ctx, j); e != nil {
 		t.Fatal(e)
 	}
-	if ok, e := c.Claim(ctx, j.ID, "old"); e != nil || !ok {
+	if ok, e := c.Claim(ctx, j.ID, "old", 0); e != nil || !ok {
 		t.Fatal(ok, e)
 	}
 	_ = c.client.Del(ctx, c.keys(j.ID)[2]).Err()
-	if ok, e := c.Claim(ctx, j.ID, "new"); e != nil || !ok {
+	if ok, e := c.Claim(ctx, j.ID, "new", 0); e != nil || !ok {
 		t.Fatal(ok, e)
 	}
 	if e := c.Finish(ctx, j.ID, "old", "ready"); e != nil {
@@ -117,7 +117,7 @@ func TestUnifiedCacheExpiryAndLostLeaseDoNotResurrect(t *testing.T) {
 		t.Fatal("stale worker published")
 	}
 	_ = c.client.Del(ctx, c.keys(j.ID)[0]).Err()
-	if e := c.Append(ctx, j.ID, "new", 0, []string{domain.NewFutoUUID()}); e == nil {
+	if e := c.Append(ctx, j.ID, "new", []string{domain.NewFutoUUID()}); e == nil {
 		t.Fatal("expired session resurrected")
 	}
 	if _, e := c.Read(ctx, j.ID, 0, 100); e == nil {
@@ -134,20 +134,20 @@ func TestUnifiedCacheFailureAndOwnerEviction(t *testing.T) {
 	if e := c.Create(ctx, first); e != nil {
 		t.Fatal(e)
 	}
-	ok, e := c.Claim(ctx, first.ID, "lease")
+	ok, e := c.Claim(ctx, first.ID, "lease", 0)
 	if e != nil || !ok {
 		t.Fatal(ok, e)
 	}
-	if e = c.Append(ctx, first.ID, "lease", 0, []string{domain.NewFutoUUID()}); e != nil {
+	if e = c.Append(ctx, first.ID, "lease", []string{domain.NewFutoUUID()}); e != nil {
 		t.Fatal(e)
 	}
 	if e = c.Finish(ctx, first.ID, "lease", "failed"); e != nil {
 		t.Fatal(e)
 	}
-	if n := c.client.LLen(ctx, c.keys(first.ID)[1]).Val(); n != 0 {
-		t.Fatal("partial failed snapshot retained", n)
+	if n := c.client.LLen(ctx, c.keys(first.ID)[1]).Val(); n != 1 {
+		t.Fatal("failed extension lost cached results", n)
 	}
-	if ok, e = c.Claim(ctx, first.ID, "retry"); e != nil || !ok {
+	if ok, e = c.Claim(ctx, first.ID, "retry", 0); e != nil || !ok {
 		t.Fatal("explicit retry could not claim", ok, e)
 	}
 	// 固定更早的score，避免同秒创建时UUID排序影响选出的最旧会话。
@@ -174,7 +174,7 @@ func TestUnifiedCacheMillionIDs(t *testing.T) {
 	if e := c.Create(ctx, j); e != nil {
 		t.Fatal(e)
 	}
-	if ok, e := c.Claim(ctx, j.ID, "million"); e != nil || !ok {
+	if ok, e := c.Claim(ctx, j.ID, "million", 0); e != nil || !ok {
 		t.Fatal(ok, e)
 	}
 	start := time.Now()
@@ -183,7 +183,7 @@ func TestUnifiedCacheMillionIDs(t *testing.T) {
 		for len(batch) < 256 && offset+int64(len(batch)) < 1000000 {
 			batch = append(batch, fmt.Sprintf("00000000-0000-4000-8000-%012d", offset+int64(len(batch))))
 		}
-		if e := c.Append(ctx, j.ID, "million", offset, batch); e != nil {
+		if e := c.Append(ctx, j.ID, "million", batch); e != nil {
 			t.Fatal(e)
 		}
 		offset += int64(len(batch))
@@ -211,4 +211,56 @@ func TestUnifiedCacheMillionIDs(t *testing.T) {
 		t.Fatal(e)
 	}
 	t.Logf("million_ids=1000000 list_memory_bytes=%d total_write_time=%s deep_page_100_p95=%s", bytes, time.Since(start), samples[28])
+}
+
+func TestUnifiedCacheExpansionKeepsPrefixDeduplicatesAndRejectsStaleWork(t *testing.T) {
+	c := isolatedSearchCache(t)
+	ctx := context.Background()
+	j := searchCacheSession()
+	if e := c.Create(ctx, j); e != nil {
+		t.Fatal(e)
+	}
+	ids := []string{domain.NewFutoUUID(), domain.NewFutoUUID(), domain.NewFutoUUID()}
+	if ok, e := c.Claim(ctx, j.ID, "first", 0); e != nil || !ok {
+		t.Fatal(ok, e)
+	}
+	if e := c.Append(ctx, j.ID, "first", ids[:2]); e != nil {
+		t.Fatal(e)
+	}
+	if e := c.Advance(ctx, j.ID, "first", 512, false); e != nil {
+		t.Fatal(e)
+	}
+	if ok, e := c.Claim(ctx, j.ID, "stale", 0); e != nil || ok {
+		t.Fatal("stale work expanded cache", ok, e)
+	}
+	if ok, e := c.Claim(ctx, j.ID, "second", 512); e != nil || !ok {
+		t.Fatal(ok, e)
+	}
+	for i := 0; i < 2; i++ {
+		if e := c.Append(ctx, j.ID, "second", []string{ids[1], ids[2], ids[0]}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if saved, e := c.Load(ctx, j.ID); e != nil || saved.Published != 2 {
+		t.Fatal("unpublished extension leaked", saved, e)
+	}
+	if e := c.Advance(ctx, j.ID, "second", 1024, true); e != nil {
+		t.Fatal(e)
+	}
+	if saved, e := c.Load(ctx, j.ID); e != nil || saved.Published != 3 || !saved.Complete {
+		t.Fatal("publication incomplete", saved, e)
+	}
+	page, e := c.Read(ctx, j.ID, 0, 100)
+	if e != nil || fmt.Sprint(page) != fmt.Sprint(ids) {
+		t.Fatal(page, e)
+	}
+	if ok, e := c.Claim(ctx, j.ID, "done", 1024); e != nil || ok {
+		t.Fatal("completed cache restarted", ok, e)
+	}
+	if e := c.Delete(ctx, j.ID); e != nil {
+		t.Fatal(e)
+	}
+	if c.client.Exists(ctx, c.prefix+j.ID+":seen").Val() != 0 {
+		t.Fatal("dedup set leaked")
+	}
 }

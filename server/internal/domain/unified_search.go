@@ -17,7 +17,16 @@ type UnifiedPage struct {
 }
 
 // UnifiedSession 只存放在私有Valkey命名空间；Key用于绑定游标，Query固定会话条件。
+type UnifiedCandidates struct {
+	IDs        []string
+	Candidates int64
+	Complete   bool
+}
+
 type UnifiedSession struct {
+	Candidates                     int64
+	Published                      int64
+	Complete                       bool
 	ID, Owner, Fingerprint, Status string
 	Key                            []byte
 	Query                          SmartSearchRequest

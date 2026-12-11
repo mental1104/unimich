@@ -35,17 +35,16 @@ func (c *unifiedFakeCache) Load(_ context.Context, id string) (*domain.UnifiedSe
 	}
 	return &j, nil
 }
-func (c *unifiedFakeCache) Claim(_ context.Context, id, lease string) (bool, error) {
+func (c *unifiedFakeCache) Claim(_ context.Context, id, lease string, expected int64) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	j, ok := c.sessions[id]
-	if !ok || c.leases[id] != "" || j.Status == "ready" || j.Status == "disabled" {
+	if !ok || c.leases[id] != "" || j.Complete || j.Candidates != expected || j.Status == "disabled" {
 		return false, nil
 	}
 	c.leases[id] = lease
 	j.Status = "pending"
 	c.sessions[id] = j
-	c.lists[id] = nil
 	return true, nil
 }
 func (c *unifiedFakeCache) Renew(_ context.Context, id, lease string) (bool, error) {
@@ -53,13 +52,24 @@ func (c *unifiedFakeCache) Renew(_ context.Context, id, lease string) (bool, err
 	defer c.mu.Unlock()
 	return c.leases[id] == lease, nil
 }
-func (c *unifiedFakeCache) Append(_ context.Context, id, lease string, offset int64, ids []string) error {
+func (c *unifiedFakeCache) Append(_ context.Context, id, lease string, ids []string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.leases[id] != lease || int64(len(c.lists[id])) != offset {
+	if c.leases[id] != lease {
 		return errors.New("bad append")
 	}
-	c.lists[id] = append(c.lists[id], ids...)
+	for _, idvalue := range ids {
+		exists := false
+		for _, old := range c.lists[id] {
+			if old == idvalue {
+				exists = true
+				break
+			}
+		}
+		if !exists {
+			c.lists[id] = append(c.lists[id], idvalue)
+		}
+	}
 	return nil
 }
 func (c *unifiedFakeCache) Finish(_ context.Context, id, lease, status string) error {
@@ -75,6 +85,24 @@ func (c *unifiedFakeCache) Finish(_ context.Context, id, lease, status string) e
 	}
 	j.Status = status
 	c.sessions[id] = j
+	return nil
+}
+func (c *unifiedFakeCache) Advance(_ context.Context, id, lease string, candidates int64, complete bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.leases[id] != lease {
+		return nil
+	}
+	j, ok := c.sessions[id]
+	if !ok {
+		return nil
+	}
+	j.Candidates = candidates
+	j.Published = int64(len(c.lists[id]))
+	j.Complete = complete
+	j.Status = "ready"
+	c.sessions[id] = j
+	delete(c.leases, id)
 	return nil
 }
 func (c *unifiedFakeCache) Read(_ context.Context, id string, offset, size int64) ([]string, error) {
@@ -104,6 +132,8 @@ type unifiedFakeStore struct {
 	textCalls []domain.UnifiedPosition
 	scopes    []string
 	fail      bool
+	total     int
+	budgets   []int64
 }
 
 func (s *unifiedFakeStore) UnifiedText(_ context.Context, _ string, _ bool, _ domain.SmartSearchRequest, p domain.UnifiedPosition) (domain.UnifiedTextPage, error) {
@@ -115,16 +145,26 @@ func (s *unifiedFakeStore) UnifiedText(_ context.Context, _ string, _ bool, _ do
 	}
 	return domain.UnifiedTextPage{IDs: []string{"text3"}, Last: domain.UnifiedPosition{Rank: 1, AfterID: "text3"}}, nil
 }
-func (s *unifiedFakeStore) UnifiedSnapshot(ctx context.Context, _ string, _ bool, _ domain.SmartSearchRequest, _ string, emit func(string) error) error {
+func (s *unifiedFakeStore) UnifiedCandidates(ctx context.Context, _ string, _ bool, _ domain.SmartSearchRequest, _ string, limit int64) (domain.UnifiedCandidates, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.budgets = append(s.budgets, limit)
 	if s.fail {
-		return errors.New("snapshot failed")
+		return domain.UnifiedCandidates{}, errors.New("candidates failed")
 	}
-	for i := 0; i < 5; i++ {
-		if e := emit(fmt.Sprintf("00000000-0000-4000-8000-%012d", i)); e != nil {
-			return e
-		}
+	total := s.total
+	if total == 0 {
+		total = 5
 	}
-	return nil
+	count := total
+	if int64(count) > limit {
+		count = int(limit)
+	}
+	batch := domain.UnifiedCandidates{Candidates: limit, Complete: int64(total) < limit}
+	for i := 0; i < count; i++ {
+		batch.IDs = append(batch.IDs, fmt.Sprintf("00000000-0000-4000-8000-%012d", i))
+	}
+	return batch, nil
 }
 func (s *unifiedFakeStore) UnifiedItems(_ context.Context, user string, _ bool, _ domain.SmartSearchRequest, ids []string, semantic bool) ([]domain.AssetDetail, error) {
 	s.mu.Lock()
@@ -366,5 +406,121 @@ func TestUnifiedBlankTextDoesNotCreateSession(t *testing.T) {
 	defer cache.mu.Unlock()
 	if len(cache.sessions) != 0 {
 		t.Fatal("blank text created semantic work")
+	}
+}
+
+func TestUnifiedCandidatesExpandOnlyAtTailAndKeepPublishedOrder(t *testing.T) {
+	s, cache, store, actor, q, gate := unifiedFixture(t)
+	store.total = 1200
+	q.Legacy.Size = 100
+	close(gate)
+	first, e := s.Search(context.Background(), actor, q, "", false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	text, e := s.Search(context.Background(), actor, q, *first.NextCursor, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	cursor := *text.NextCursor
+	seen := map[string]bool{}
+	deadline := time.Now().Add(3 * time.Second)
+	var replay string
+	for time.Now().Before(deadline) {
+		page, e := s.Search(context.Background(), actor, q, cursor, false)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if len(page.Page.Items) == 0 && page.NextCursor != nil {
+			time.Sleep(time.Millisecond)
+			continue
+		}
+		if len(seen) == 0 {
+			replay = cursor
+			store.mu.Lock()
+			if len(store.budgets) != 1 || store.budgets[0] != 512 {
+				t.Fatal("eagerly expanded", store.budgets)
+			}
+			store.mu.Unlock()
+		}
+		for _, item := range page.Page.Items {
+			if seen[item.ID] {
+				t.Fatal("duplicate after overlapping expansion", item.ID)
+			}
+			seen[item.ID] = true
+		}
+		if page.NextCursor == nil {
+			break
+		}
+		cursor = *page.NextCursor
+	}
+	if len(seen) != 1200 {
+		t.Fatal("lost candidate pages", len(seen))
+	}
+	again, e := s.Search(context.Background(), actor, q, replay, false)
+	if e != nil || len(again.Page.Items) != 100 || again.Page.Items[0].ID != "00000000-0000-4000-8000-000000000000" {
+		t.Fatal("published prefix changed", again, e)
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if fmt.Sprint(store.budgets) != "[512 1024 2048]" {
+		t.Fatal("stale jobs or unbounded expansion", store.budgets)
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	for _, j := range cache.sessions {
+		if !j.Complete {
+			t.Fatal("not exhausted")
+		}
+	}
+}
+
+func TestUnifiedPublishedPagesStayReadableWhileExtensionIsUnpublished(t *testing.T) {
+	s, cache, store, actor, q, gate := unifiedFixture(t)
+	store.total = 1200
+	q.Legacy.Size = 100
+	close(gate)
+	first, e := s.Search(context.Background(), actor, q, "", false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	text, e := s.Search(context.Background(), actor, q, *first.NextCursor, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	token := *text.NextCursor
+	deadline := time.Now().Add(time.Second)
+	var page domain.UnifiedPage
+	for time.Now().Before(deadline) {
+		page, e = s.Search(context.Background(), actor, q, token, false)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if len(page.Page.Items) > 0 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if len(page.Page.Items) != 100 {
+		t.Fatal(page)
+	}
+	j, c, e := s.cursor(context.Background(), actor, token)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if ok, e := cache.Claim(context.Background(), j.ID, "held-extension", 512); e != nil || !ok {
+		t.Fatal(ok, e)
+	}
+	for i := 0; i < 100; i++ {
+		_ = cache.Append(context.Background(), j.ID, "held-extension", []string{fmt.Sprintf("00000000-0000-4000-8000-%012d", 10000+i)})
+	}
+	replay, e := s.Search(context.Background(), actor, q, token, false)
+	if e != nil || len(replay.Page.Items) != 100 || replay.Page.Items[0].ID != page.Page.Items[0].ID {
+		t.Fatal("published page blocked or changed", replay, e)
+	}
+	c.Offset = 500
+	tail, e := s.Search(context.Background(), actor, q, *unifiedToken(j, c), false)
+	if e != nil || len(tail.Page.Items) != 0 || tail.SemanticStatus != "pending" {
+		t.Fatal("unpublished rows escaped", tail, e)
 	}
 }
