@@ -1,5 +1,6 @@
 import { MediaType, QueryType } from '#lib/constants.ts';
 import type { SearchExifCondition, SearchFilter } from '#lib/types.ts';
+import type { DirectoryRule, FileNameRule } from '#lib/utils/file-search-rules.ts';
 import { mediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
 import type { MediaResolution } from '@immich/sdk';
 import { DateTime } from 'luxon';
@@ -31,6 +32,8 @@ export interface SearchPresetConditions {
   orientation?: SearchFilter['orientation'];
   rating?: number | null;
   exifConditions?: SearchExifCondition[];
+  fileName?: FileNameRule;
+  directory?: DirectoryRule;
 }
 
 /** 登记项里的一个可单独勾选或移除的条件，id按字段和运算符稳定识别。 */
@@ -45,6 +48,8 @@ export function captureSearchConditions(filter: SearchFilter): SearchPresetCondi
   return {
     query: filter.query.trim() ? { value: filter.query.trim(), type: QueryType.SMART } : undefined,
     queryAssetId: filter.queryAssetId,
+    fileName: filter.fileName ? { ...filter.fileName, values: [...filter.fileName.values] } : undefined,
+    directory: filter.directory ? { ...filter.directory } : undefined,
     personIds: filter.personIds.size > 0 ? [...filter.personIds] : undefined,
     tagIds: filter.tagIds === null ? null : filter.tagIds.size > 0 ? [...filter.tagIds] : undefined,
     ...filter.location,
@@ -72,6 +77,8 @@ export function getSearchConditionAtoms(
   t: MessageFormatter,
 ): SearchConditionAtom[] {
   const labels: Record<Exclude<keyof SearchPresetConditions, 'exifConditions'>, string> = {
+    fileName: t('search_file_name'),
+    directory: t('search_directory'),
     query: t('search'),
     queryAssetId: t('search'),
     personIds: t('people'),
@@ -101,6 +108,16 @@ export function getSearchConditionAtoms(
     if (value === undefined) continue;
     let detail: string;
     switch (key) {
+      case 'fileName': {
+        const rule = conditions.fileName!;
+        detail = `${t(({ contains: 'search_file_contains', startsWith: 'search_file_starts', endsWith: 'search_file_ends' } as const)[rule.operator])} ${rule.values.join(' / ')}`;
+        break;
+      }
+      case 'directory': {
+        const rule = conditions.directory!;
+        detail = `${rule.path} · ${t(rule.recursive ? 'search_directory_recursive' : 'search_directory_direct')}`;
+        break;
+      }
       case 'query': {
         detail = conditions.query!.value;
         break;
@@ -133,6 +150,8 @@ export function getSearchConditionAtoms(
 
 /** @param target 当前编辑状态，会按所含字段修改。@param conditions 已校验登记项。@returns 无；仅替换指定字段，其余条件及不同EXIF运算符保留。 */
 export function applySearchConditions(target: SearchFilter, conditions: SearchPresetConditions): void {
+  if (conditions.fileName) target.fileName = { ...conditions.fileName, values: [...conditions.fileName.values] };
+  if (conditions.directory) target.directory = { ...conditions.directory };
   if (conditions.query) {
     target.query = conditions.query.value;
     target.queryType = conditions.query.type;

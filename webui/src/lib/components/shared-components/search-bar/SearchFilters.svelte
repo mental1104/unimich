@@ -70,6 +70,16 @@
 
   // 只有数值编辑器需要显式提交；普通选择立即生效，已保存条件在编辑前按现有机制展平。
   export function commitPendingCondition() {
+    const controls = editorElement?.querySelectorAll('input, textarea, select') ?? [];
+    for (const control of controls) {
+      if (
+        (control instanceof HTMLInputElement ||
+          control instanceof HTMLTextAreaElement ||
+          control instanceof HTMLSelectElement) &&
+        !control.reportValidity()
+      )
+        return false;
+    }
     return !searchExifSection?.hasDraft() || searchExifSection.addCondition();
   }
   async function openFilter(item: SearchFilterDefinition) {

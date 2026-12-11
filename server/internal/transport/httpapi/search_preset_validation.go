@@ -97,6 +97,10 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 	}
 	for key, value := range object {
 		switch key {
+		case "fileName", "directory":
+			if e := presetFileRule(key, value); e != nil {
+				return nil, e
+			}
 		case "query":
 			q, e := presetObject(value)
 			if e != nil {

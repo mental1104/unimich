@@ -24,6 +24,8 @@ import type { MessageFormatter } from 'svelte-i18n';
 import SearchCameraSection from './SearchCameraSection.svelte';
 import SearchDateSection from './SearchDateSection.svelte';
 import SearchDeviceSection from './SearchDeviceSection.svelte';
+import SearchDirectorySection from './SearchDirectorySection.svelte';
+import SearchFileNameSection from './SearchFileNameSection.svelte';
 import SearchLocationSection from './SearchLocationSection.svelte';
 import SearchPeopleFilter from './SearchPeopleFilter.svelte';
 import SearchResolutionSection from './SearchResolutionSection.svelte';
@@ -71,6 +73,24 @@ export function getSearchFilterDefinitions(
     },
   });
   return [
+    {
+      id: 'fileName',
+      title: t('search_file_name'),
+      description: t('search_file_hint'),
+      group: 'organization',
+      icon: mdiImage,
+      fields: ['fileName'],
+      editor: { kind: 'custom', component: SearchFileNameSection },
+    },
+    {
+      id: 'directory',
+      title: t('search_directory'),
+      description: t('search_directory_hint'),
+      group: 'organization',
+      icon: mdiFolderImage,
+      fields: ['directory'],
+      editor: { kind: 'custom', component: SearchDirectorySection },
+    },
     {
       id: 'media',
       title: t('media'),
@@ -291,5 +311,10 @@ export function describeSearchAtom(atom: SearchConditionAtom, t: MessageFormatte
 
 /** 关系字段沿用实际请求形状：统一文字不改变平铺元数据的 all，曝光结构化与参考图保持 any。 */
 export function searchRelationshipMode(filter: SearchFilter, clipEnabled: boolean): 'any' | 'all' {
-  return filter.exifConditions.length > 0 || (clipEnabled && Boolean(filter.queryAssetId)) ? 'any' : 'all';
+  return Boolean(filter.fileName) ||
+    Boolean(filter.directory) ||
+    filter.exifConditions.length > 0 ||
+    (clipEnabled && Boolean(filter.queryAssetId))
+    ? 'any'
+    : 'all';
 }

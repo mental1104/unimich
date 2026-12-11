@@ -1,4 +1,5 @@
 import { MediaType } from '#lib/constants.ts';
+import type { DirectoryRule, FileNameRule } from '#lib/utils/file-search-rules.ts';
 import type { MediaCategory } from '#lib/utils/media-categories.ts';
 import type { MetadataSearchDto, QueueResponseDto } from '@immich/sdk';
 import type { ActionItem } from '@immich/ui';
@@ -84,6 +85,8 @@ export type SearchFilter = {
   rating?: number | null;
   /** 曝光与镜头参数的结构化数值条件。 */
   exifConditions: SearchExifCondition[];
+  fileName?: FileNameRule;
+  directory?: DirectoryRule;
 };
 
 export type SearchExifCondition = {

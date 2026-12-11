@@ -7,6 +7,7 @@
     type SearchPresetFolder,
   } from '#lib/queries/search-preset.query.ts';
   import type { SearchExifCondition } from '#lib/types.ts';
+  import type { FileNameRule } from '#lib/utils/file-search-rules.ts';
   import {
     combineSearchConditions,
     getSearchConditionAtoms,
@@ -30,6 +31,8 @@
   let atoms = $state(getSearchConditionAtoms(preset?.conditions ?? conditions, $t));
   let field = $state<SearchRuleField>('mediaType');
   let value = $state('image');
+  let fileOperator = $state<FileNameRule['operator']>('startsWith');
+  let recursive = $state(true);
   let operator = $state<SearchExifCondition['operator']>('eq');
   let busy = $state(false);
   let deleting = $state(false);
@@ -39,6 +42,8 @@
   const date = $derived(field === 'takenAfter' || field === 'takenBefore');
   const fields = [
     ['mediaType', 'media'],
+    ['fileName', 'search_file_name'],
+    ['directory', 'search_directory'],
     ['query', 'search'],
     ['isFavorite', 'favorites'],
     ['isArchive', 'archive'],
@@ -60,7 +65,10 @@
   /** @returns 校验输入后按稳定原子ID替换同字段槽位；EXIF上下界保持独立。无效输入保留旧条件。 */
   function add() {
     try {
-      const added = getSearchConditionAtoms(createSearchRule(field, value, operator, QueryType.SMART), $t);
+      const added = getSearchConditionAtoms(
+        createSearchRule(field, value, operator, QueryType.SMART, { operator: fileOperator, recursive }),
+        $t,
+      );
       atoms = [...atoms.filter((atom) => added.every(({ id }) => id !== atom.id)), ...added];
       error = false;
     } catch {
@@ -184,7 +192,23 @@
               ><option value="lt">&lt;</option>
             </select>
           {/if}
-          {#if field === 'mediaType'}
+          {#if field === 'fileName'}
+            <select
+              class="rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
+              bind:value={fileOperator}
+              aria-label={$t('search_file_operator')}
+            >
+              <option value="startsWith">{$t('search_file_starts')}</option><option value="endsWith"
+                >{$t('search_file_ends')}</option
+              ><option value="contains">{$t('search_file_contains')}</option>
+            </select>
+            <textarea
+              class="w-full rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
+              rows="3"
+              bind:value
+              aria-label={$t('saved_searches_condition_value')}
+              placeholder={$t('search_file_example')}></textarea>
+          {:else if field === 'mediaType'}
             <select
               class="rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
               bind:value
@@ -213,8 +237,16 @@
               placeholder={field === 'exposureTime' ? '0.008 s (1/125)' : ''}
             />
           {/if}
+          {#if field === 'directory'}<label class="flex items-center gap-2 text-sm"
+              ><input type="checkbox" bind:checked={recursive} />{$t('search_directory_recursive')}</label
+            >{/if}
           <Button type="submit" variant="outline" disabled={busy}>{$t('saved_searches_add_condition')}</Button>
         </div>
+        {#if field === 'fileName'}<p class="text-xs text-gray-500">
+            {$t('search_file_hint')}
+            {$t('search_file_literal')}
+          </p>{/if}
+        {#if field === 'directory'}<p class="text-xs text-gray-500">{$t('search_directory_boundary')}</p>{/if}
       </form>
       {#if error}<p role="alert" class="text-sm text-red-500">{$t('saved_searches_invalid')}</p>{/if}
       {#if deleting}<div role="alert" class="flex flex-wrap items-center gap-2 text-sm">

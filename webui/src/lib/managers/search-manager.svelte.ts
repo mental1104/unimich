@@ -2,6 +2,7 @@ import { MediaType, QueryType } from '#lib/constants.ts';
 import { Route } from '#lib/route.ts';
 import type { SearchExifCondition, SearchFilter } from '#lib/types.ts';
 import { asLocalTimeISO, parseUtcDate } from '#lib/utils/date-time.ts';
+import { fileSearchFilter, readFileSearchRules } from '#lib/utils/file-search-rules.ts';
 import { mediaCategories } from '#lib/utils/media-categories.ts';
 import { getDefaultSearchMode } from '#lib/utils/search-mode.ts';
 import {
@@ -89,7 +90,9 @@ class SearchManager {
       filter.resolution ||
       filter.orientation ||
       filter.rating !== undefined ||
-      filter.exifConditions.length > 0,
+      filter.exifConditions.length > 0 ||
+      Boolean(filter.fileName) ||
+      Boolean(filter.directory),
     );
   }
 
@@ -179,6 +182,8 @@ class SearchManager {
       model: source.camera.model === undefined ? target.camera.model : source.camera.model,
       lensModel: source.camera.lensModel === undefined ? target.camera.lensModel : source.camera.lensModel,
     };
+    if (source.fileName) target.fileName = { ...source.fileName, values: [...source.fileName.values] };
+    if (source.directory) target.directory = { ...source.directory };
     target.deviceModels = source.deviceModels?.length ? source.deviceModels : target.deviceModels;
     target.date = {
       takenAfter: source.date.takenAfter || target.date.takenAfter,
@@ -208,6 +213,7 @@ class SearchManager {
   /** 从 URL 搜索参数恢复面板状态；全景条件缺省时关闭，不修改输入参数。 */
   #fromQuery(searchQuery: MetadataSearchDto | SmartSearchDto): SearchFilter {
     // 含EXIF的请求使用结构化字段；刷新后也要还原其余原子条件，不能只恢复曝光值。
+    const fileRules = readFileSearchRules(searchQuery.filter);
     const structured = searchQuery.filter;
     if (structured) {
       searchQuery = {
@@ -280,6 +286,7 @@ class SearchManager {
     }
 
     return {
+      ...fileRules,
       query,
       ocr: searchQuery.ocr,
       queryType,
@@ -348,7 +355,7 @@ class SearchManager {
 
     const query = filter.query.trim() || undefined;
 
-    const exifFilter: ApiSearchFilter = {};
+    const exifFilter: ApiSearchFilter = fileSearchFilter(filter);
     for (const { field, operator, value } of filter.exifConditions) {
       const numericFilters = exifFilter as unknown as Record<string, Record<string, number>>;
       numericFilters[field] = { ...numericFilters[field], [operator]: value };

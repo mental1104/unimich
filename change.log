@@ -1,3 +1,16 @@
+2026-12-11 已保存搜索新增文件名字面匹配与所属目录
+
+- 来源 dev ba7118ab8 的独立 worktree codex/search-file-rules，沿用官方 v3.4.2，无上游同步。复用官方 structured originalFileName/originalPath 与 OR 分支、鉴权目录建议、统一文字搜索和原子条件保存，不更改官方 HTTP/SDK/OpenAPI、鉴权或数据库迁移。
+- 新增独立 fileName（contains/startsWith/endsWith、多值任一满足）与 directory（图库绝对路径、是否包含子目录）；两者和其他条件 AND，支持摘要、逐项移除、保存/刷新恢复及已保存搜索编辑器替换。文件名最多 20 项、每项 256 UTF-16 字符，目录最多 4096 字符；拒绝 NUL、非法类型、路径 . / .. 与未知子字段。Fork 保存 API 仅扩展两个条件白名单，旧规则保持可读写。
+- file-search-rules.ts 在客户端转义反斜杠、_、%，保留官方旧 LIKE 语义；文件名放独立 OR 组，避免包含条件被统一文字入口提升为跨备注/路径/OCR 的关键词。目录带完整斜杠边界，并以额外排除条件区分直接子文件；不会误匹配 SteamBackup。恢复仅解释本界面规范形状，不改写任意旧通配符/复杂 OR。匹配沿用现有不区分大小写及重音的文本语义。
+- 新文件入库并完成索引后，下次打开/刷新同一保存入口可纳入，不保存资产 ID 快照，不依赖固定日期/分辨率；本轮没有后台标签、机器学习分类、扫描任务或队列整改。真实截图的初步评估只读，测试、仓库与公开文档均使用合成路径/样本，不保存私人截图或真实 EXIF。
+- Mac mini 内置 SSD，独立 PostgreSQL 17.11 完整空 schema、Valkey、媒体目录及 linux/amd64 API：32 项真实 HTTP 检查通过，覆盖字面通配字符/反斜杠、多前缀、目录边界、递归、4K、跨用户、旧/非法保存规则、新入库与统一文字 AND；包含并行大文件免传协议保留断言。Go HTTP 包测试、内容/原片相关定向测试与 HTTP 包 vet 通过，无性能优化或性能结论。
+- Web 最终组合源 58 项定向浏览器单测通过（本轮规则/搜索及并行上传预检），生产构建、TypeScript、Svelte 0 错误/0 警告、定向 ESLint、代码 Prettier/翻译 JSON、git diff --check 通过。本地/线上各 16 项 medium 场景通过：保存与刷新、编辑替换/取消、严格条件/统一搜索共存、中文 1440px 浅色与 390px 深色实际渲染。初轮独立编辑器缺 QueryClient、测试定位器及依赖预优化重载已修正或预热后重跑；未把失败轮次当成通过。真实账号人工操作、Safari/Firefox、官方移动客户端未验证。
+- 上线前来源门禁发现另一会话已部署 large-proof-20261211-r2（dfbef7b7），停止旧基线替换；读取并归档该会话 9 个服务端/Web 文件的摘要，组合构建保留已上线免传行为，其待提交修改不进入本轮提交。组合二进制基于 ba7118ab8 加本轮及归档的并行源；来源补丁、哈希及测试证据单独保存在主仓库 .cache/server/file-rules-20261211/parallel-source，不提交其他会话代码。
+- 原生 Apple Container 构建 file-rules-20261211-r2，regctl 转 Docker 格式、Mac/NAS 核对 SHA-256 后导入；最终 API 镜像 sha256:207b37ebe286e12ea07c3230a1f147303b7cb9d9a6810560ae40ff9dfed09a35，linux/amd64，healthy、零重启计数、ping=pong。原随系统 Compose 无法识别其他服务的 gw_priority，配置已恢复且未切换运行实例；改用该主机既有新版 Compose 正常校验，通过既定 Docker API 流程保留实际环境、挂载、网络、端口和安全配置后重建 API，未绕过门禁。worker 身份保持不变，未清队列或迁移图库。
+- Web 1305 文件逐项摘要核验，保留旧 immutable 资源、原子更新入口；本轮私有交付位于主仓库 .cache/web/file-rules-20261211 与 .cache/server/file-rules-20261211，最终镜像归档位于 .cache/server/artifacts。重建复用同一目录、冻结基础层及依赖；已清理被组合版本替代的本轮旧镜像/450 MiB 归档，工具报告回收约 1.23 GB；收尾移除三个自有隔离容器、NAS staging 与本轮临时 worktree 构建/生成物，保留必要交付、源码记录和共享缓存。
+- 回退包及部署前 large-proof 配置保存在 NAS Backup/immich/deployments/file-rules-20261211；回退应成对恢复 API/Web、保留新规则 JSON，旧界面不用于编辑新字段。无数据库迁移，不删原片、不清队列；详见 server/docs/fork-file-search-rules.md 和 webui/docs/search-filter-panel.md。
+
 2026-12-11 Web 统一文字搜索、智能异步补充与 Valkey 游标分页
 
 - 来源 dev a95b2b2cf 开始的独立 worktree codex/unified-search，已整合 dev 123da9cbb/772141346 的新分组条件面板及并行记录；官方基线沿用 v3.4.2，本轮没有上游同步。保留既有内容存储/COW、侧栏已保存搜索、条件保存及其他 Fork 功能。
