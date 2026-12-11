@@ -1,3 +1,15 @@
+# 视频上传去重与免传开启（2026-12-11）
+
+来源 dev `772141346`，沿用官方 v3.4.2，没有同步上游。本轮仅更新 NAS 既有 API Compose 配置的 `IMMICH_FORK_CONTENT_VIDEO_UPLOAD_ENABLED` 与 `IMMICH_FORK_CONTENT_VIDEO_PROOF_ENABLED` 为 true；照片两项保持 true。没有代码、API/SDK 或数据库迁移，不重新构建镜像。保留部署时的线上 API 镜像、Web 挂载、数据卷、网络与安全配置；worker、原回填消费者、数据库及 Redis 容器身份不变。
+
+开启前执行与现有 `MediaInventoryPendingCount` 一致的只读 SQL，VIDEO 有效缺口为 0。开启后线上 `/api/fork/content/capabilities` 返回 photos=true、videos=true、enabled=true、protocol=1、maxBytes=67108864；未知合成视频挑战可签发，错误证明统一返回 upload-required，没有写入生产媒体。最终 API healthy、RestartCount=0。
+
+先对当时线上镜像做隔离验收，因另一会话在切换期间更新 API，保留其镜像后，再对最终生产 API `sha256:c5285e1ae0e5ddf11690db4dfaf379d003c07bb2196d454da0f3689bb68a3c08` 与既有 Go worker `sha256:5c3365e04428b26e4e41c2a789bd9a27f1f12764ffb66c18fd258dcd37de855f` 复验。独立空 schema PostgreSQL、Valkey、内部网络及媒体卷，不复制生产行或挂载生产媒体；合成 H.264 MP4 完成 34 次 HTTP 检查：跨用户完整持有证明创建独立资产且共用内容、免传未提交原片请求、同账号重复、未知/错误/重放证明回退、挑战账号绑定、不同完整字节形成独立对象、原片与 Range、越权拒绝、回收站保留引用、删除一方后他人仍能读，以及最后引用消失后数据库和真实物理文件回收。自有测试容器、媒体卷和网络已清理。
+
+免传仅适用于支持该 Fork 协议的客户端及不超过 64 MiB 的完整文件；更大文件普通上传并在服务端做内容去重。本次没有验证真实 iPhone/iPad 或官方客户端采用持有证明，也不表示元数据不同的历史副本已迁移。关闭新的视频上传共享和证明开关可停止后续使用，但必须保留既有版本读取、恢复及引用回收支持，不回滚已持久化引用。
+
+---
+
 # 共享图库维护补充（2026-12-11）
 
 来源 dev `123da9cbb`，补充 `a95b2b2cf` 的实际维护结果；沿用官方 v3.4.2，没有同步上游。本次不改变 API、数据库、客户端或运行镜像。
