@@ -10,6 +10,7 @@
     @MainActor final class NativeBackupDeviceProbe {
         private static var claimed = Set<UUID>()
         static func runIfRequested(backup: PhotoBackupController, manager: LibraryManagementController) async {
+            await OriginalBackupRecoveryProbe.runIfRequested(backup: backup, manager: manager)
             let args = ProcessInfo.processInfo.arguments
             guard let flag = args.firstIndex(of: "-remmich-backup-fixture"), flag + 1 < args.count,
                   let run = UUID(uuidString: args[flag + 1]), claimed.insert(run).inserted else { return }

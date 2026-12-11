@@ -10,7 +10,7 @@ struct PhotoBackupWorkerTests {
     @Test @MainActor func persistsEachCheckpointAndVerifiesTheCompletePair() async throws {
         let fixture = try await BackupWorkerFixture(kind: .livePhoto)
         defer { fixture.removeFiles() }
-        let digest = Data(repeating: 7, count: 20).base64EncodedString()
+        let digest = Data(Insecure.SHA1.hash(data: Data("synthetic primary".utf8))).base64EncodedString()
         let transport = fixture.transport(checksum: digest)
         let result = try await fixture.worker.run(scope: fixture.scope, userID: "synthetic", allowCloud: false,
                                                   client: transport, validateContext: {}, progress: { _, _ in })
@@ -26,7 +26,7 @@ struct PhotoBackupWorkerTests {
     }
 
     /// 主体已确认正确配对，但动态资源最后回读已回收/身份/类型/拥有者错误，不能完成或重试上传。
-    @Test(arguments: [BackupMotionResponse.trashed, .wrongID, .wrongType, .wrongOwner])
+    @Test(arguments: [BackupMotionResponse.trashed, .wrongID, .wrongType, .wrongOwner, .wrongChecksum, .missingChecksum, .offline])
     @MainActor func rejectsInvalidMotionAtFinalRead(_ response: BackupMotionResponse) async throws {
         let fixture = try await BackupWorkerFixture(kind: .livePhoto, secondJob: true)
         defer { fixture.removeFiles() }
@@ -243,7 +243,7 @@ struct PhotoBackupWorkerTests {
 }
 
 /// 动态资源仅在最终GET中改变状态，模拟上传/查重之后的变化，不伪造主体关联或绕过真实worker。
-nonisolated enum BackupMotionResponse: Equatable, Sendable { case valid, archived, trashed, wrongID, wrongType, wrongOwner }
+nonisolated enum BackupMotionResponse: Equatable, Sendable { case valid, archived, trashed, wrongID, wrongType, wrongOwner, wrongChecksum, missingChecksum, offline }
 nonisolated enum BackupPrimaryResponse: Equatable, Sendable { case valid, wrongChecksum, offline, missingChecksum, unknownOffline }
 
 /// 注入上传回执/网络失败和等待门；真实worker、SQLite及状态转换都不替换。
@@ -315,7 +315,11 @@ private actor BackupWorkerTransport: PhotoBackupUploading {
                          ownerId: motionResponse == .wrongOwner ? "other-synthetic" : "synthetic",
                          isFavorite: false, visibility: motionResponse == .archived ? "archive" : "hidden",
                          isTrashed: motionResponse == .trashed, type: motionResponse == .wrongType ? "IMAGE" : "VIDEO",
-                         originalFileName: "synthetic.mov", livePhotoVideoId: nil, exifInfo: nil)
+                         originalFileName: "synthetic.mov", livePhotoVideoId: nil, exifInfo: nil,
+                         checksum: motionResponse == .missingChecksum ? nil : motionResponse == .wrongChecksum
+                             ? Data(repeating: 9, count: 20).base64EncodedString()
+                             : Data(Insecure.SHA1.hash(data: Data("synthetic motion".utf8))).base64EncodedString(),
+                         isOffline: motionResponse == .offline)
         }
         return .init(id: id, ownerId: "synthetic", isFavorite: false, visibility: "timeline", isTrashed: false,
                      type: kind == .video ? "VIDEO" : "IMAGE", originalFileName: "synthetic.jpg",

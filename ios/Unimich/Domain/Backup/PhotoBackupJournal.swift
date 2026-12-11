@@ -282,6 +282,13 @@ nonisolated struct PhotoBackupJob: Codable, Identifiable, Sendable {
         failure = nil
     }
 
+    /// 当前源已重新导出并得到完整回执后，旧版本只退役，不伪造旧版本上传成功。
+    mutating func retireVerifiedReplacement() {
+        guard stage == .failed, failure == .sourceChanged || failure == .historyNeedsReview else { return }
+        stage = .cancelled
+        failure = .sourceChanged
+    }
+
     /// 只用于日志冷恢复，不会自动重发任何上传。
     mutating func recoverInterrupted() {
         guard stage.isInFlight else { return }
@@ -314,8 +321,8 @@ nonisolated struct PhotoBackupUnattemptedSummary: Sendable {
             case .failed: failed += 1; blocked.insert(job.source.localID)
             case .cancelled:
                 cancelled += 1
-                // 仅本轮首次导出前安全退役的任务允许重新核对；其他取消与未知历史仍阻断。
-                if !job.canRefreshBeforeUpload {
+                // 已验证替代版本的退役不是用户取消；用户取消与未知中断仍阻断后续自动重放。
+                if job.failure != .sourceChanged {
                     blocked.insert(job.source.localID)
                 }
             default:
@@ -687,30 +694,73 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
     }
 
     /// User-triggered execution rechecks the native current inventory. Historical states are not changed by scanning alone.
-    mutating func resumeLibraryForVerification(_ scan: PhotoBackupLibraryScan, only id: UUID? = nil, unattemptedOnly: Bool = false,
-                                               candidateLocalIDs: Set<String>? = nil) throws
+    @discardableResult mutating func resumeLibraryForVerification(_ scan: PhotoBackupLibraryScan, only id: UUID? = nil, unattemptedOnly: Bool = false,
+                                                                  candidateLocalIDs: Set<String>? = nil) throws -> Set<UUID>
     {
         try validate(namespace: namespace)
         guard scanSource == .nativeLibrary, !jobs.contains(where: \.stage.isInFlight) else { throw PhotoBackupStateError.invalidTransition }
         let current = Set(scan.sources), safeIDs = PhotoBackupUnattemptedSummary(jobs: jobs).eligibleJobIDs
+        var selectedID = id
         if let id {
-            guard jobs.contains(where: { $0.id == id && current.contains($0.source)
-                    && (candidateLocalIDs?.contains($0.source.localID) ?? true)
-                    && [.queued, .paused, .failed].contains($0.stage)
-            }) else { throw PhotoBackupStateError.invalidTransition }
+            guard let selected = jobs.first(where: { $0.id == id }),
+                  [.queued, .paused, .failed].contains(selected.stage) else { throw PhotoBackupStateError.invalidTransition }
+            guard let source = scan.sources.first(where: { $0.localID == selected.source.localID }) else {
+                // 明确完整扫描后仍不可访问的源给出具体原因，保留原始描述及回执，不伪装成完成或删除。
+                for index in jobs.indices {
+                    if jobs[index].id == id {
+                        jobs[index].fail(.sourceMissing)
+                    } else if jobs[index].stage == .queued {
+                        jobs[index].pause()
+                    }
+                }
+                return []
+            }
+            guard source.modifiedAt != nil,
+                  candidateLocalIDs?.contains(source.localID) ?? true else { throw PhotoBackupStateError.invalidTransition }
+            if source != selected.source {
+                // 明确单项重试跟随当前Photos版本；旧任务和部分回执保留到新版本验证完成。
+                if let index = jobs.firstIndex(where: { $0.source == source }) {
+                    guard jobs[index].stage != .cancelled else { throw PhotoBackupStateError.invalidTransition }
+                    jobs[index].queueForVerification()
+                    selectedID = jobs[index].id
+                } else {
+                    let replacement = PhotoBackupJob(source: source)
+                    jobs.append(replacement)
+                    selectedID = replacement.id
+                }
+            }
         }
+        var queued = Set<UUID>()
         for index in jobs.indices {
             let job = jobs[index]
-            if current.contains(job.source), id == nil || job.id == id, [.queued, .paused, .failed].contains(job.stage),
+            if current.contains(job.source), selectedID == nil || job.id == selectedID, [.queued, .paused, .failed].contains(job.stage),
                candidateLocalIDs?.contains(job.source.localID) ?? true,
                !unattemptedOnly || safeIDs.contains(job.id)
             {
                 jobs[index].queueForVerification()
+                queued.insert(job.id)
             } else if job.stage == .queued {
                 // Out-of-scope queued work is retained as paused, never promoted to an existing/completed backup.
                 jobs[index].pause()
             }
         }
+        return queued
+    }
+
+    /// 仅本次明确重试且经Worker完整回读的当前源可收敛旧失败；existing身份匹配和用户取消均不充当证明。
+    mutating func retireVerifiedSupersededFailures(_ verifiedIDs: Set<UUID>) throws {
+        try validate(namespace: namespace)
+        let verified = jobs.filter { verifiedIDs.contains($0.id) && $0.stage == .completed && $0.primaryChecksum != nil }
+        for index in jobs.indices where jobs[index].stage == .failed {
+            let source = jobs[index].source
+            guard verified.contains(where: { job in
+                let compatible = job.source.kind == source.kind || (source.kind == .livePhoto && job.source.kind == .photo && job.requiresMotion)
+                return job.source.localID == source.localID && job.source != source && compatible
+                    && (!job.requiresMotion || job.motionAssetID != nil)
+            }) else { continue }
+            jobs[index].retireVerifiedReplacement()
+        }
+        try validate(namespace: namespace)
     }
 
     /// expected为当前认证账号namespace；拒绝跨账号、未知版本或重复任务ID的日志，不静默清空。

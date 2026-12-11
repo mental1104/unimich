@@ -20,9 +20,7 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 		shared = `asset."ownerId"<>` + viewer + ` AND EXISTS(SELECT 1 FROM album_asset timeline_aa JOIN album timeline_album ON timeline_album.id=timeline_aa."albumId" AND timeline_album."deletedAt" IS NULL JOIN album_user timeline_user ON timeline_user."albumId"=timeline_album.id AND timeline_user."userId"=` + viewer + ` WHERE timeline_aa."assetId"=asset.id)`
 	}
 	from := ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
-	if detail {
-		from = ` FROM asset JOIN asset_exif ON asset_exif."assetId"=asset.id`
-	}
+	// 外部库资源可能尚无EXIF行；明细与月计数保留同一资产集合，缺失可选元数据返回null。
 	if q.Trashed {
 		b.conditions = append(b.conditions, `asset."deletedAt" IS NOT NULL`, `asset.status!='deleted'`)
 	} else {

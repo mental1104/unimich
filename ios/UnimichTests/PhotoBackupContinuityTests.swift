@@ -6,6 +6,24 @@ import Testing
 /// 接续链路使用真实SQLite、生产Importer/Checker/Worker；只替换Photos观察与只读网络端口，禁止访问生产媒体。
 @Suite("Backup continuity before original export")
 struct PhotoBackupContinuityTests {
+    /// 明确核查不能被旧身份/历史短路；仍拒绝缺失源和不属于本轮的授权。
+    @Test @MainActor func explicitOriginalCheckRequiresCurrentBytesInsteadOfIdentityMatch() async throws {
+        let root = continuityRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SQLiteLibraryIndexStore(databaseURL: root.appending(path: "index.sqlite"))
+        let photos = ContinuityPhotos(), client = ContinuityQueries()
+        let source = continuitySource("current", modified: 200)
+        let job = PhotoBackupJob(source: source)
+        photos.values[source.localID] = continuitySnapshot(source.localID, created: 150, cloud: true)
+        let checker = PhotoBackupContinuityChecker(store: store, metadata: photos, originalVerificationIDs: [job.id])
+        let plan = try await checker.plan(jobs: [job], scope: continuityScope(), client: client, verificationIDs: [job.id], progress: { _, _ in }, validateContext: {})
+        #expect(plan.allowed == [source] && plan.existing.isEmpty && plan.review.isEmpty)
+        #expect(client.batches.isEmpty && client.savedMatches.isEmpty)
+        photos.values.removeAll()
+        let absent = try await checker.plan(jobs: [job], scope: continuityScope(), client: client, verificationIDs: [job.id], progress: { _, _ in }, validateContext: {})
+        #expect(absent.allowed.isEmpty && absent.review == [source])
+    }
+
     /// 读取已安装Mac候选写入的真实旧枚举形状；保留已有/待核查状态，未知未来格式仍拒绝，不清空队列。
     @Test func retainsInstalledCandidateHistoryStates() throws {
         let legacy = #"[{"id":"11111111-1111-4111-8111-111111111111","source":{"localID":"legacy-existing","kind":"photo"},"stage":"existing","attempts":0,"primaryWasDuplicate":false},{"id":"22222222-2222-4222-8222-222222222222","source":{"localID":"legacy-review","kind":"photo"},"stage":"failed","attempts":0,"primaryWasDuplicate":false,"failure":"historyNeedsReview"}]"#

@@ -14,7 +14,7 @@ type TimelineQuery struct {
 	SharedAlbums bool
 }
 
-// TimelineBucketCount 是原月桶标识及实际计数，桶内无 EXIF 的资源仍可能计入此处。
+// TimelineBucketCount 是月桶标识及实际计数，与明细共同保留缺少可选EXIF的合法资源。
 type TimelineBucketCount struct {
 	Bucket string `json:"timeBucket"`
 	Count  int64  `json:"count"`

@@ -206,19 +206,14 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                                                transferProgress: transferProgress, progress: { progress($0, result) })
                     } else {
                         // 普通原片的字节证明独立于可选云身份；不能因缺cloudID/creationDate跳过fresh校验。
-                        let originalChecksum: String?
-                        if job.source.kind == .photo || job.source.kind == .video {
-                            if let downloadedDigest {
-                                originalChecksum = downloadedDigest
-                            } else {
-                                originalChecksum = try await Self.originalChecksum(resources.primary.file)
-                            }
-                            try checkContext(validateContext)
+                        let originalChecksum: String? = if let downloadedDigest {
+                            downloadedDigest
                         } else {
-                            originalChecksum = nil
+                            try await Self.originalChecksum(resources.primary.file)
                         }
+                        try checkContext(validateContext)
                         let motionChecksum: String?
-                        if job.hasOriginalPairedVideo == true, let motion = resources.motion {
+                        if let motion = resources.motion {
                             motionChecksum = try await Self.originalChecksum(motion.file)
                             try checkContext(validateContext)
                         } else {

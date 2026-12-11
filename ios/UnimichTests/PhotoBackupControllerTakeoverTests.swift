@@ -34,9 +34,9 @@ private nonisolated let takeoverPrimaryID = UUID(uuidString: "22222222-2222-4222
 private nonisolated let takeoverUserID = "99999999-9999-4999-8999-999999999999"
 private nonisolated let takeoverMotionBytes = Data("synthetic takeover motion\n".utf8)
 private nonisolated let takeoverPrimaryBytes = Data("synthetic takeover primary\n".utf8)
-private nonisolated let takeoverAssetJSON = #"{"id":"22222222-2222-4222-8222-222222222222","ownerId":"99999999-9999-4999-8999-999999999999","isFavorite":false,"visibility":"timeline","isTrashed":false,"type":"IMAGE","originalFileName":"synthetic.jpg","livePhotoVideoId":"11111111-1111-4111-8111-111111111111","exifInfo":null}"#
+private nonisolated let takeoverAssetJSON = #"{"id":"22222222-2222-4222-8222-222222222222","ownerId":"99999999-9999-4999-8999-999999999999","isFavorite":false,"visibility":"timeline","isTrashed":false,"type":"IMAGE","isOffline":false,"checksum":"q3Gf+TeeUbmeOGwKFv1PLgBHThM=","originalFileName":"synthetic.jpg","livePhotoVideoId":"11111111-1111-4111-8111-111111111111","exifInfo":null}"#
 /// 动态回读使用独立VIDEO对象；不能把still的正确关联当作动态资源存在/非回收站的证据。
-private nonisolated let takeoverMotionAssetJSON = #"{"id":"11111111-1111-4111-8111-111111111111","ownerId":"99999999-9999-4999-8999-999999999999","isFavorite":false,"visibility":"hidden","isTrashed":false,"type":"VIDEO","originalFileName":"synthetic.mov","livePhotoVideoId":null,"exifInfo":null}"#
+private nonisolated let takeoverMotionAssetJSON = #"{"id":"11111111-1111-4111-8111-111111111111","ownerId":"99999999-9999-4999-8999-999999999999","isFavorite":false,"visibility":"hidden","isTrashed":false,"type":"VIDEO","isOffline":false,"checksum":"jPcW0dwbmEuzKiWhmvx+IMzbONk=","originalFileName":"synthetic.mov","livePhotoVideoId":null,"exifInfo":null}"#
 
 /// 每例拥有随机账号namespace、独立SQLite连接、两个真实manager/controller和有限HTTP响应脚本。
 @MainActor private final class BackupTakeoverFixture {
@@ -132,6 +132,7 @@ private nonisolated let takeoverMotionAssetJSON = #"{"id":"11111111-1111-4111-81
         let confirmed = try #require(completed.jobs.first)
         #expect(confirmed.id == liveJobID && confirmed.stage == .completed && confirmed.attempts == 2)
         #expect(confirmed.motionAssetID == takeoverMotionID && confirmed.primaryAssetID == takeoverPrimaryID && confirmed.primaryWasDuplicate)
+        #expect(confirmed.primaryChecksum == "q3Gf+TeeUbmeOGwKFv1PLgBHThM=")
         #expect(confirmed.failure == nil && waiting.completed == 1 && waiting.duplicates == 1 && waiting.failed == 0)
         #expect(!first.running && !waiting.running && !firstManager.busy && !waitingManager.busy)
         #expect(first.completed == 0 && firstManager.revision == 0 && waitingManager.revision == 1)

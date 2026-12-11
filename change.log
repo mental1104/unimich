@@ -1,3 +1,14 @@
+2026-12-12 修复原生备份收敛与缺 EXIF 资源的月份同步
+
+- 来源 dev fe9ed430e，沿用官方 v3.4.2，无上游同步。iOS 修改 PhotoBackupJournal、PhotoBackupController、PhotoBackupContinuityChecker、PhotoBackupWorker 与定向 DEBUG 核查入口；Go 修改 server/internal/adapters/postgres/timeline.go 及说明、隔离数据库回归测试。无 HTTP 路径、鉴权、响应字段、SDK 或数据库迁移变化。
+- 单项明确重试跟随当前 Photos 版本，保留旧失败和部分回执；仅当前原片完整回读成功后，将旧 sourceChanged/historyNeedsReview 退役为取消，不伪造旧版本备份成功。缺失源保留 sourceMissing，用户取消仍阻断自动重放。明确核验不以展示别名/旧历史短路，Live Photo 静帧和动态文件均核对 SHA-1、fresh 在线回执与配对关系。
+- iPhone 15 Pro / iOS 27.3 原位安装 Unimich 0.7.1 (5)，保留 Bundle ID、签名身份及应用数据 UUID；签名设备增量构建 19.53 秒，严格深度验签通过。Apple 在线验证经蜂窝网络完成后恢复原 Wi-Fi。7 条失败中，用户明确放弃的一组缺失 RAW+JPEG 走正常取消；其余 6 条对应 5 个当前 Photos 源均经正常导出、查重、fresh 回读完成。结束诊断 running=false，队列总数 90,919、已上传或匹配 90,831、失败 0、待处理 0、待核查 0；重启后核验结果保留。取消的缺失 RAW+JPEG 不计作已备份。
+- NAS 在线期间，相关 8 个资产均完成定向原片字节核验：4 个普通文件流式 SHA-1 一致，4 个当前内容对象经现有 ContentFiles.OpenVersion 完整恢复并核对对象及原版本摘要、大小；手机 8 个原始资源的摘要与大小逐项一致。旧逻辑路径缺失不代表内容存储丢片；临时补回的一份旧路径副本已在内容存储复读验证后移入私有恢复目录，未覆盖/删除既有原片、修改数据库或重启生产服务。只读核查工具、容器和陈旧 SQLite 副本已清理，私有字节证据及必要恢复副本保留，不进入 Git。
+- 最新照片复查发现图库索引在 157,763 / 157,799 后失败：36 条已有外部视频没有 asset_exif 行，月计数 LEFT JOIN 仍包含，明细 INNER JOIN 却遗漏。已核对 v3.4.2 上游同样使用 INNER JOIN，但本 Fork 的存量外部资源需要保留缺少可选元数据的合法资产。明细改为与计数相同的 LEFT JOIN，缺失可选值仍为 null，owner/visibility/回收站/堆叠/坐标过滤不放宽，不删除资产或伪造 EXIF。
+- Xcode 27.2 / iOS 27.2 arm64 Simulator 10 个相关 suite 共 114 项、参数化 192 次执行通过；接管夹具补充真实合成字节对应的 SHA-1/在线回执及摘要断言。离线契约、SwiftFormat 0.64.5 的 10 个 Swift 文件、diff 空白检查通过。隔离 Mac Apple Container PostgreSQL 17 的真实月份查询 4 个场景由失败转通过，覆盖无 EXIF 视频、默认/堆叠与可空字段、越权/隐藏过滤和回收站；相关 postgres/application/httpapi 包 go vet 通过。iPad Pro 11-inch (M5) / iPadOS 27.2 专用模拟器运行同包合成状态界面，非 iPad 真实账号备份验收。
+- Go linux/amd64 静态二进制与 Apple Container 镜像 unimich-api:timeline-exif-20261212 构建、标准 Docker 归档导出完成。复用当前 r4 精确基础镜像，只叠加 API 二进制，保留 Web、原生工具和运行配置；镜像配置摘要 d7d1ab9ec0e6e54ae285654270b501ffddcc29e7aeaeb5e4de6b3a8cd9e635a9，归档 SHA-256 2ee73c68fd67f224a85fda5cf16c135cb69f7cef7701a37f0728a361e5b086d8。部署前 NAS 断开，首次 SSH 连接即失败，未成功传输或替换生产镜像；用户确认关机/断电并要求暂时不开机、保留成果，停止唤醒和部署。36 条索引修复尚未上线，最新照片的手机显示复验尚未完成，不能宣称整库同步正常。
+- 本轮不构成全图库原片完整性审计或原片 HTTP/Range 验收；官方移动端、本轮 iPad 真实账号上传未验收。回退保留日志、回执与原片，旧客户端对 sourceChanged 取消记录可能恢复保守阻断，须再明确核验；Go 修复未部署，生产仍为原 r4，不需数据回退。恢复部署前重新核对 NAS 当前镜像与配置，保留 r4 回退资料，不覆盖并发部署或清空队列。
+
 2026-12-11 完成批量预检状态回收版本上线复验
 
 - 来源 dev 07fc159ef 的干净源码，沿用官方 v3.4.2，无上游同步；仅补充最终部署、独立验收与交付记录，API/数据库/客户端代码无新增变更。

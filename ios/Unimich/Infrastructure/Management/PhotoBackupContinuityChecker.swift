@@ -46,6 +46,10 @@ import OSLog
     {
         try check(validateContext)
         Self.logger.info("Preflight started jobs=\(jobs.count)")
+        let ids = Set(jobs.map(\.id))
+        if !ids.isEmpty, ids.isSubset(of: originalVerificationIDs), ids.isSubset(of: verificationIDs) {
+            return try await planExplicitOriginals(jobs: jobs, client: client, progress: progress, validateContext: validateContext)
+        }
         if let displayAliases {
             return try await planWithDisplayAliases(jobs: jobs, scope: scope, client: client, verificationIDs: verificationIDs,
                                                     provider: displayAliases, progress: progress, validateContext: validateContext)
@@ -142,6 +146,47 @@ import OSLog
                                             uploadMetadata: uploadMetadata.filter { allowed.contains($0.key) }, checkpointedExisting: checkpointed)
         try plan.validate(sources: Set(jobs.map(\.source)))
         try check(validateContext)
+        return plan
+    }
+
+    /// 明确原片核查必须经过真实导出、摘要查重和fresh回读，不能被旧历史或展示别名短路成existing。
+    /// 只授予本次选中且版本仍一致的源；下载标记保持隔离，权限/来源变化不默许上传。
+    private func planExplicitOriginals(jobs: [PhotoBackupJob], client: any PhotoBackupContinuityQuerying,
+                                       progress: @MainActor (Int, Int) -> Void,
+                                       validateContext: @MainActor () throws -> Void) async throws -> PhotoBackupPreflightPlan
+    {
+        var allowed = Set<PhotoBackupSource>(), review = Set<PhotoBackupSource>()
+        var uploadMetadata: [PhotoBackupSource: LocalMediaMobileMetadata] = [:]
+        for offset in stride(from: 0, to: jobs.count, by: 64) {
+            try check(validateContext)
+            let batch = Array(jobs[offset ..< min(offset + 64, jobs.count)])
+            let ids = Array(Set(batch.map(\.source.localID)))
+            let snapshots = try await metadata.snapshots(for: ids, validateContext: validateContext)
+            try check(validateContext)
+            guard Set(snapshots.map(\.identity.localIdentifier)).count == snapshots.count,
+                  snapshots.allSatisfy({ ids.contains($0.identity.localIdentifier) }) else { throw PhotoBackupContinuityError.incompleteResponse }
+            let byID = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.identity.localIdentifier, $0) })
+            for job in batch {
+                let source = job.source
+                guard let snapshot = byID[source.localID], let modified = source.modifiedAt, modified.timeIntervalSince1970.isFinite,
+                      snapshot.identity.modificationDate == modified,
+                      (source.kind == .photo || source.kind == .rawJPEG) && snapshot.identity.mediaKind == .image
+                      || source.kind == .video && snapshot.identity.mediaKind == .video
+                      || source.kind == .livePhoto && snapshot.identity.mediaKind == .livePhoto,
+                      !snapshot.resources.contains(where: { MediaDownloadOrigin.marker(in: $0.originalFilename) })
+                else { review.insert(source); continue }
+                allowed.insert(source)
+                if snapshot.supportsCurrentMetadataMatch, let value = try snapshot.mobileMetadata() {
+                    uploadMetadata[source] = value
+                }
+            }
+            progress(offset + batch.count, jobs.count)
+        }
+        var plan = PhotoBackupPreflightPlan(allowed: allowed, existing: [], review: review, uploadMetadata: uploadMetadata)
+        plan.downloadOrigins = try await client.downloadOriginsSnapshot()
+        try check(validateContext)
+        plan.downloadOriginsVerified = true
+        try plan.validate(sources: Set(jobs.map(\.source)))
         return plan
     }
 

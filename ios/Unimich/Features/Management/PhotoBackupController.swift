@@ -992,6 +992,7 @@ import Photos
             // AppShell feeds back into automaticLibraryChanged. Preserve refreshes
             // on errors or actual original work, including uncertain remote writes.
             var shouldPublishChanges = true
+            var explicitVerificationIDs = Set<UUID>()
             let screenLease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
             screenLease.acquire()
             defer { screenLease.release() }
@@ -1131,7 +1132,13 @@ import Photos
                             nil // Explicit single-item verification is never silently deferred by display identity.
                         }
                         if !mode.isNativeAutomatic {
-                            try journal.resumeLibraryForVerification(scan, only: onlyID, unattemptedOnly: mode.onlyUnattempted, candidateLocalIDs: candidateIDs)
+                            let selected = try journal.resumeLibraryForVerification(scan, only: onlyID, unattemptedOnly: mode.onlyUnattempted, candidateLocalIDs: candidateIDs)
+                            if onlyID != nil {
+                                originalPairVerificationIDs.formUnion(selected)
+                            }
+                            if onlyID != nil {
+                                explicitVerificationIDs = selected
+                            }
                         }
                     } else {
                         switch mode {
@@ -1181,7 +1188,7 @@ import Photos
                     return try await manager.perform(publishChange: false) { [journal] _ in
                         let verificationIDs: Set<UUID> = if case let .verification(id) = mode {
                             // 明确“匹配并备份”包含选中的整批恢复；仍逐项重新导出/查重，不自动重放未知上传。
-                            id.map { Set([$0]) } ?? Set(journal.jobs.filter { $0.stage == .queued }.map(\.id))
+                            id.map { Set([$0]).union(originalPairIDs) } ?? Set(journal.jobs.filter { $0.stage == .queued }.map(\.id))
                         } else {
                             originalPairIDs
                         }
@@ -1232,8 +1239,14 @@ import Photos
                         self.automaticRequested = true
                     }
                 }
-                let current = try await store.loadPhotoBackups(scope: scope)
+                var current = try await store.loadPhotoBackups(scope: scope)
                 try Self.validate(manager, owner: owner, scope: scope)
+                if case let .verification(id) = mode, id != nil {
+                    // 当前明确重试完成后再退役同来源旧版本；失败/取消时不改变历史失败状态。
+                    try current.retireVerifiedSupersededFailures(explicitVerificationIDs)
+                    try await store.savePhotoBackups(current, scope: scope)
+                    try Self.validate(manager, owner: owner, scope: scope)
+                }
                 apply(current, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan))
                 statusMessage = result.stopped ? "已暂停；先处理连接、权限或未确认结果，再明确继续。" : "本轮新备份 \(result.completed) 项（重复 \(result.duplicates)），已匹配 \(result.skipped)，备份未确认 \(result.review)，失败 \(result.failed) 项。"
                 if mode.isBackground {
