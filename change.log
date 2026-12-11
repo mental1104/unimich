@@ -8,17 +8,9 @@
 - Mac mini 内置 SSD，真实 PostgreSQL 17.11/vector 0.8.1/vchord 0.4.3 schema 的独立百万资产库（20% 视频、百万 EXIF、333333 OCR），Apple Container linux/amd64/Rosetta，数据库 2CPU/2GiB。初始热门年份词 P95 1263ms，调整后六类词热态每词 30 次 P95 约 6..31ms；四账号共享百万范围 120/120 成功、P95 30.3ms，未缓存搜索结果。重启首次稀有词曾达 1119ms，不能承诺每次 <=200ms。百万 ID Valkey List 约 18.1MB，深页 100 项 P95 约 0.30ms；不是完整接口延迟。
 - 补测百万条768维合成向量：真实SQL/Valkey完整快照49.7秒、100万ID、两个语义页与重放顺序一致；恒定向量编码器排除真实模型耗时。同时3账号90/90文字请求成功，P95 165.7ms、最大676.5ms。初版逐行OCR排除触发90秒SQL期限，改为索引预计算文字集合后完成；2CPU/2GiB数据库采样RSS约1.90GiB、API约109MiB。该后台完整排序有I/O成本，不承诺每次200ms。
 - 验证：应用统一/智能搜索 race 测试、真实 Valkey 四组测试（含百万 ID）、小型 PostgreSQL 源优先级/去重/权限撤销/无 EXIF/中英短词/字面通配符/曝光 AND、百万库三页与独立全量 SQL 对照通过。Web 整合后26项相关单测、17项搜索浏览器场景、TypeScript、Svelte 0 错误/0 警告、定向 ESLint、生产构建通过；133 个既有迁移完整性验证通过。全应用测试原有 worker inventory.json 缺失，排除此已知用例其余通过；jobqueue 在 macOS 原生编译被既有 Linux 存储 API 阻塞，使用 linux/amd64 二进制在隔离 Valkey 容器实际执行，不将失败写成全量通过。
-- 已上线 API unified-search-20261211-r2/Web，NAS 实际静态资源的14项搜索浏览器场景通过，整合新面板后17项场景另行复验（Mock API，不写生产数据），保留旧镜像、旧 Web 和 compose 配置；生产真实接口：未鉴权 401、空白 400、12 次年份词最大约 19ms、文字叠加 ISO 800..1600 首屏约 90..107ms、纯 ISO metadata 200；真实模型补充约 0.76..2.27 秒后 ready 且曝光范围验证通过。未修改 iOS；官方移动客户端、真实冷盘与真实模型首次编码没有完整验收。
+- 已上线 API unified-search-20261211-r2/Web，NAS 最终静态资源的17项搜索浏览器场景全部通过（Mock API，不写生产数据），保留旧镜像、旧 Web 和 compose 配置；生产真实接口：未鉴权 401、空白 400、12 次年份词最大约 19ms、文字叠加 ISO 800..1600 首屏约 90..107ms、纯 ISO metadata 200；真实模型补充约 0.76..2.27 秒后 ready 且曝光范围验证通过。未修改 iOS；官方移动客户端、真实冷盘与真实模型首次编码没有完整验收。
 - 并行整合保留新面板的条件目录、已选项、保存分组与曝光草稿提交，文字区域仅展示统一来源说明；关系字段提示按实际平铺/结构化请求区分 all/any，不受隐藏的旧文字模式或CLIP开关误导。
 - 回退先恢复旧 API/Web 与 compose；附加索引可保留，确需清理时再运行专用 rollback SQL，不清队列、不删除照片。交付源码、索引脚本与实测记录用于复现，性能结果不能推广为任何硬件/条件下的 200ms 保证。
-
-2026-12-11 开启视频上传内容去重与持有证明免传
-
-- 来源 dev 772141346，沿用官方 v3.4.2，无上游同步。NAS 既有 unimich-go.override.yml 中 VIDEO_UPLOAD_ENABLED、VIDEO_PROOF_ENABLED 两个内容开关改为 true；照片两项保持 true，按媒体类型独立门禁。仓库仅更新 server/docs/fork-global-content.md、fork-shared-library-acceptance.md 和本日志，无运行代码、API/SDK 或数据库迁移，不重新构建镜像。
-- 开启前按 MediaInventoryPendingCount 原查询只读核对有效视频缺口为 0；Compose 解析验证后原位重建 API，保留当时线上镜像、Web/媒体挂载、网络和安全配置。worker、原回填消费者、PostgreSQL、Redis 容器身份不变，不重启视频回填、不清队列、不重新扫描照片。
-- 线上能力 photos=true、videos=true、enabled=true、maxBytes=67108864，API healthy、零重启。真实线上仅使用现有测试账号读取能力并测试未知合成视频挑战及错误证明回退，不创建生产媒体；普通测试账号读取管理员进度接口返回 403，覆盖门禁使用只读 SQL 核验。
-- 先验收当时线上 API 922d23ab；另一会话期间更新 API 后，本轮保留最终镜像 c5285e1ae0e5ddf11690db4dfaf379d003c07bb2196d454da0f3689bb68a3c08 并再次隔离验收，同版 Go worker 5c3365e0。最终 34 项 HTTP 检查通过：跨用户视频完整持有证明、独立资产及共用内容、同用户重复、未知/错误/重放/账号绑定、不同字节独立对象、原片/Range/越权、回收站与删除一方保护另一方、最后引用及真实物理文件回收。样本为自有 worker 生成的一秒 H.264 MP4，空 schema 独立 PostgreSQL/Valkey/媒体卷；无生产行或媒体挂载，自有容器、卷、网络已移除，无性能结论。
-- 验收脚本、最终回执和日志归档到内置 SSD unimich-deliveries/20261211-cow/evidence/video-enable；复用现有镜像，无新增编译产物。免传沿用支持 Fork 协议及完整文件不超过 64 MiB 的限制，更大文件普通上传后服务端判重；真实 iPhone/iPad、官方客户端免传未验证，元数据不同历史副本仍未迁移。回退只关闭后续视频两个开关，仍须保留已持久化版本的读取、恢复及回收能力。
 
 2026-12-11 开启视频上传内容去重与持有证明免传
 
