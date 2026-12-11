@@ -22,6 +22,13 @@
   import SearchResultAlbumModal from '#lib/modals/SearchResultAlbumModal.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import {
+    UnifiedSearchError,
+    cancelUnifiedSearch,
+    fetchUnifiedSearch,
+    unifiedTextQuery,
+    type UnifiedResponse,
+  } from '#lib/queries/unified-search.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { lang, locale } from '#lib/stores/preferences.store.ts';
@@ -60,8 +67,9 @@
     mdiPlusBoxOutline,
     mdiSelectAll,
   } from '@mdi/js';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
 
@@ -81,10 +89,23 @@
   let previousRoute = $state<string>(Route.explore());
 
   let nextPage = $state(1);
+  let unifiedCursor: string | undefined;
+  let semanticStatus = $state<UnifiedResponse['semanticStatus']>();
+  let semanticPhase = $state(false);
+  let searchExpired = $state(false);
+  let generation = 0;
+  let searchAbort = new AbortController();
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => {
+    if (unifiedCursor) void cancelUnifiedSearch(unifiedCursor).catch(() => {});
+    generation++;
+    searchAbort.abort();
+    if (pollTimer) clearTimeout(pollTimer);
+  });
   let searchResultAlbums: AlbumResponseDto[] = $state([]);
   let searchResultAssets: AssetResponseDto[] = $state([]);
   let allSearchResultAssets: AssetResponseDto[] = $state([]);
-  let stackAssetIds = $derived(new Set(allSearchResultAssets.map(({ id }) => id)));
+  let stackAssetIds = $derived(new SvelteSet(allSearchResultAssets.map(({ id }) => id)));
   let isLoading = $state(true);
   let scrollY = $state(0);
   let embeddedScrollTop = $state(0);
@@ -151,15 +172,15 @@
 
   const onAssetDelete = (assetIds: string[]) => {
     assetMultiSelectManager.clear();
-    const assetIdSet = new Set(assetIds);
+    const assetIdSet = new SvelteSet(assetIds);
     allSearchResultAssets = allSearchResultAssets.filter((asset) => !assetIdSet.has(asset.id));
     searchResultAssets = collapseStackedAssets(allSearchResultAssets);
   };
 
   const collapseStackedAssets = (assets: AssetResponseDto[]): AssetResponseDto[] => {
     const collapsed: AssetResponseDto[] = [];
-    const stackIndexes = new Map<string, number>();
-    const stackCounts = new Map<string, number>();
+    const stackIndexes = new SvelteMap<string, number>();
+    const stackCounts = new SvelteMap<string, number>();
 
     for (const asset of assets) {
       const stackId = asset.stack?.id;
@@ -194,7 +215,7 @@
       return;
     }
 
-    const assetIdSet = new Set(assetIds);
+    const assetIdSet = new SvelteSet(assetIds);
     allSearchResultAssets = allSearchResultAssets.map((asset) =>
       assetIdSet.has(asset.id) ? { ...asset, visibility, isArchived: visibility === AssetVisibility.Archive } : asset,
     );
@@ -207,11 +228,7 @@
   };
 
   const handleViewerAction = (action: Action) => {
-    if (
-      action.type === AssetAction.ARCHIVE ||
-      action.type === AssetAction.DELETE ||
-      action.type === AssetAction.TRASH
-    ) {
+    if ([AssetAction.ARCHIVE, AssetAction.DELETE, AssetAction.TRASH].includes(action.type)) {
       onAssetDelete([action.asset.id]);
     }
   };
@@ -221,7 +238,7 @@
   };
 
   const getSelectedSearchAssetIdsForAlbum = (): string[] => {
-    const assetIds = new Set<string>();
+    const assetIds = new SvelteSet<string>();
 
     for (const selectedAsset of assetMultiSelectManager.assets) {
       const result = searchResultAssets.find(({ id }) => id === selectedAsset.id);
@@ -250,19 +267,32 @@
   const createAlbumFromSearchResults = async (albumName: string): Promise<boolean> => {
     const searchTerms = { ...terms };
     const smartSearch =
-      ('query' in searchTerms || 'queryAssetId' in searchTerms) && config.machineLearning.clip.enabled;
+      Boolean(searchTerms.query?.trim() || searchTerms.queryAssetId) && config.machineLearning.clip.enabled;
     const assetIds: string[] = [];
     const seenAssetIds: Record<string, true> = Object.create(null);
     let pageNumber = 1;
+    let albumCursor: string | undefined;
+    const albumGeneration = generation;
 
     try {
       while (pageNumber > 0) {
         const searchDto: SearchTerms = { ...searchTerms, page: pageNumber, withExif: false };
-        const { assets } = smartSearch
-          ? await searchSmart({
-              smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }),
-            })
-          : await searchAssets({ metadataSearchDto: withTimelineVisibility(searchDto) });
+        if (albumGeneration !== generation) throw new Error('Search changed');
+        const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
+        const result = unified
+          ? await fetchUnifiedSearch(unified, albumCursor, searchAbort.signal)
+          : smartSearch
+            ? await searchSmart({ smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) })
+            : await searchAssets({ metadataSearchDto: withTimelineVisibility(searchDto) });
+        const { assets } = result;
+        if ('semanticStatus' in result) {
+          if (result.semanticStatus === 'failed') throw new Error('Semantic search failed');
+          albumCursor = assets.nextCursor ?? undefined;
+          pageNumber = albumCursor ? 1 : 0;
+          if (result.phase === 'semantic' && result.semanticStatus === 'pending') {
+            await new Promise<void>((resolve) => setTimeout(resolve, 750));
+          }
+        } else pageNumber = Number(result.assets.nextPage) || 0;
 
         for (const asset of assets.items) {
           if (seenAssetIds[asset.id]) {
@@ -272,8 +302,6 @@
           seenAssetIds[asset.id] = true;
           assetIds.push(asset.id);
         }
-
-        pageNumber = Number(assets.nextPage) || 0;
       }
 
       if (assetIds.length === 0) {
@@ -295,6 +323,16 @@
     modalManager.show(SearchResultAlbumModal, { onCreate: createAlbumFromSearchResults });
 
   async function onSearchQueryUpdate() {
+    if (unifiedCursor) void cancelUnifiedSearch(unifiedCursor).catch(() => {});
+    generation++;
+    searchAbort.abort();
+    searchAbort = new AbortController();
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = undefined;
+    unifiedCursor = undefined;
+    semanticStatus = undefined;
+    semanticPhase = false;
+    searchExpired = false;
     assetMultiSelectManager.clear();
     nextPage = 1;
     searchResultAssets = [];
@@ -303,11 +341,14 @@
     await loadNextPage(true);
   }
 
-  export const loadNextPage = async (force?: boolean) => {
+  export const loadNextPage = async (force?: boolean, retrySemantic = false) => {
     if (!nextPage || (isLoading && !force)) {
       return;
     }
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = undefined;
     isLoading = true;
+    const requestGeneration = generation;
 
     const searchDto: SearchTerms = {
       page: nextPage,
@@ -316,22 +357,62 @@
     };
 
     try {
-      const { albums, assets } =
-        ('query' in searchDto || 'queryAssetId' in searchDto) && config.machineLearning.clip.enabled
-          ? await searchSmart({
-              smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }),
-            })
-          : await searchAssets({ metadataSearchDto: withTimelineVisibility(searchDto) });
-
+      const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
+      const result = unified
+        ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
+        : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
+          ? await searchSmart(
+              { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
+              { signal: searchAbort.signal },
+            )
+          : await searchAssets(
+              { metadataSearchDto: withTimelineVisibility(searchDto) },
+              { signal: searchAbort.signal },
+            );
+      if (requestGeneration !== generation) return;
+      const { albums, assets } = result;
       searchResultAlbums.push(...albums.items);
-      allSearchResultAssets.push(...assets.items);
+      const seen = new SvelteSet(allSearchResultAssets.map(({ id }) => id));
+      allSearchResultAssets.push(
+        ...assets.items.filter(({ id }) => {
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        }),
+      );
       searchResultAssets = collapseStackedAssets(allSearchResultAssets);
-
-      nextPage = Number(assets.nextPage) || 0;
+      if ('semanticStatus' in result) {
+        semanticStatus = result.semanticStatus;
+        semanticPhase = result.phase === 'semantic';
+        unifiedCursor = result.assets.nextCursor ?? undefined;
+        nextPage = unifiedCursor ? 1 : 0;
+        // 文字尚未翻完时不轮询；越过文字尾部后才等待后台结果，已显示照片不重排。
+        if (result.phase === 'text' && assets.items.length < 100 && unifiedCursor) {
+          pollTimer = setTimeout(() => {
+            pollTimer = undefined;
+            handlePromiseError(loadNextPage());
+          }, 0);
+        } else if (
+          (semanticPhase && semanticStatus === 'pending') ||
+          (assets.items.length === 0 && unifiedCursor && semanticStatus !== 'failed')
+        ) {
+          pollTimer = setTimeout(() => {
+            pollTimer = undefined;
+            handlePromiseError(loadNextPage());
+          }, 750);
+        }
+      } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
     } catch (error) {
-      handleError(error, $t('loading_search_results_failed'));
+      if (requestGeneration === generation && !searchAbort.signal.aborted) {
+        if (error instanceof UnifiedSearchError && error.status === 409) {
+          searchExpired = true;
+          nextPage = 0;
+          if (pollTimer) clearTimeout(pollTimer);
+          semanticStatus = undefined;
+        } else handleError(error, $t('loading_search_results_failed'));
+      }
     } finally {
-      isLoading = false;
+      if (requestGeneration === generation) isLoading = false;
     }
   };
 
@@ -366,7 +447,7 @@
       isInAlbum: $t('search_filter_display_option_in_album'),
       orientation: $t('orientation'),
       type: $t('media_type'),
-      query: $t('context'),
+      query: $t('search'),
       city: $t('city'),
       country: $t('country'),
       state: $t('state'),
@@ -434,7 +515,7 @@
     assetMultiSelectManager.clear();
 
     if (terms.isNotInAlbum) {
-      const assetIdSet = new Set(assetIds);
+      const assetIdSet = new SvelteSet(assetIds);
       allSearchResultAssets = allSearchResultAssets.filter((asset) => !assetIdSet.has(asset.id));
       searchResultAssets = collapseStackedAssets(allSearchResultAssets);
     }
@@ -560,7 +641,7 @@
         onReload={onSearchQueryUpdate}
         slidingWindowOffset={searchResultsElement.offsetTop}
       />
-    {:else if !isLoading}
+    {:else if !isLoading && nextPage === 0 && !searchExpired}
       <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
         <div class="flex flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3.5em" />
@@ -570,7 +651,30 @@
       </div>
     {/if}
 
-    {#if isLoading}
+    {#if searchExpired}
+      <div role="alert" class="flex items-center justify-center gap-2 p-4 text-sm">
+        <span>{$t('search_expired')}</span>
+        <button
+          type="button"
+          class="rounded-lg border px-3 py-2"
+          onclick={() => handlePromiseError(onSearchQueryUpdate())}>{$t('search_restart')}</button
+        >
+      </div>
+    {:else if semanticPhase && semanticStatus === 'failed'}
+      <div role="alert" class="flex items-center justify-center gap-2 p-4 text-sm">
+        <span>{$t('search_semantic_failed')}</span>
+        <button
+          type="button"
+          class="rounded-lg border px-3 py-2"
+          onclick={() => handlePromiseError(loadNextPage(true, true))}>{$t('retry')}</button
+        >
+      </div>
+    {:else if semanticPhase && semanticStatus === 'pending'}
+      <div role="status" class="flex items-center justify-center gap-2 p-4 text-sm">
+        <LoadingSpinner size="small" /><span>{$t('search_semantic_pending')}</span>
+      </div>
+    {/if}
+    {#if isLoading && !(semanticPhase && semanticStatus === 'pending')}
       <div class="flex items-center justify-center py-16">
         <LoadingSpinner size="giant" />
       </div>

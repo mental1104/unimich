@@ -346,7 +346,7 @@ class SearchManager {
       type = AssetTypeEnum.Video;
     }
 
-    const query = filter.query || undefined;
+    const query = filter.query.trim() || undefined;
 
     const exifFilter: ApiSearchFilter = {};
     for (const { field, operator, value } of filter.exifConditions) {
@@ -355,7 +355,7 @@ class SearchManager {
     }
 
     // 明确的照片备注文字使用结构化条件，避免与旧版平铺 description 语义入口混淆。
-    if (Object.keys(exifFilter).length > 0 || filter.queryType === QueryType.DESCRIPTION) {
+    if (Object.keys(exifFilter).length > 0) {
       const structuredFilter = exifFilter as unknown as Record<string, unknown>;
       const addEquals = (field: string, value: unknown) => {
         if (value !== undefined) {
@@ -409,30 +409,18 @@ class SearchManager {
       } else if (filter.tagIds.size > 0) {
         structuredFilter.tagIds = { any: [...filter.tagIds] };
       }
-      if (filter.queryType === 'ocr' && query) {
-        structuredFilter.ocr = { matches: query };
-      } else if (filter.queryType === 'metadata' && query) {
-        structuredFilter.originalFileName = { like: query };
-      } else if (filter.queryType === 'description' && query) {
-        structuredFilter.description = { like: query };
-      } else if (filter.queryType === 'fullPath' && query) {
-        structuredFilter.originalPath = { like: query.trim() };
-      }
 
       return {
-        query: filter.queryType === 'smart' ? query : undefined,
+        query,
         queryAssetId: filter.queryAssetId || undefined,
         filter: structuredFilter as ApiSearchFilter,
       } as SearchQuery;
     }
 
-    // 备注文字模式已在结构化分支返回；这里保留其余平铺搜索合同。
+    // 所有文字统一为query，筛选条件继续保留既有协议。
     return {
-      query: filter.queryType === 'smart' ? query : undefined,
+      query,
       queryAssetId: filter.queryAssetId || undefined,
-      ocr: filter.queryType === 'ocr' ? query : undefined,
-      originalFileName: filter.queryType === 'metadata' ? query : undefined,
-      originalPath: filter.queryType === 'fullPath' ? filter.query.trim() || undefined : undefined,
       country: this.#emptyStringToNull(filter.location.country),
       state: this.#emptyStringToNull(filter.location.state),
       city: this.#emptyStringToNull(filter.location.city),

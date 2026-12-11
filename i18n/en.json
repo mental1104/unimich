@@ -2813,5 +2813,11 @@
     "loading": "Loading backfill progress",
     "stale": "Could not refresh progress or apply command. Last known values may be out of date.",
     "worker_offline": "Backfill worker is offline. Tasks are retained and will resume when the worker is available."
-  }
+  },
+  "search_unified_placeholder": "Search text or describe a photo",
+  "search_unified_sources": "Search photo notes, filenames, full paths or folders, and OCR, with visual search as a supplement.",
+  "search_semantic_pending": "Preparing related visual results",
+  "search_semantic_failed": "Related visual results are unavailable. Text matches are still available.",
+  "search_expired": "This search has expired. Start a new search.",
+  "search_restart": "Search again"
 }

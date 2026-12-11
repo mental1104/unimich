@@ -14,6 +14,7 @@ import (
 
 // MediaStore 使用原 schema 保存上传事务，不向上层泄漏 pgx 或 sqlc 类型。
 type MediaStore struct {
+	unifiedIndexed  bool
 	backup          config.IphoneBackup
 	pool            *pgxpool.Pool
 	backupLocks     *pgxpool.Pool

@@ -2789,5 +2789,11 @@
     "loading": "正在读取回填进度",
     "stale": "无法刷新进度或执行命令，当前显示可能已过期。",
     "worker_offline": "回填消费者离线，任务已保留，消费者恢复后继续执行。"
-  }
+  },
+  "search_unified_placeholder": "搜索文字，或描述你想找的照片",
+  "search_unified_sources": "搜索照片备注、文件名、完整路径或文件夹及 OCR，智能搜图作为补充。",
+  "search_semantic_pending": "正在准备智能补充结果",
+  "search_semantic_failed": "智能补充暂时不可用，文字结果仍可查看。",
+  "search_expired": "搜索会话已过期，请重新搜索。",
+  "search_restart": "重新搜索"
 }

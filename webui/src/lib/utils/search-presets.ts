@@ -1,4 +1,4 @@
-import { MediaType } from '#lib/constants.ts';
+import { MediaType, QueryType } from '#lib/constants.ts';
 import type { SearchExifCondition, SearchFilter } from '#lib/types.ts';
 import { mediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
 import type { MediaResolution } from '@immich/sdk';
@@ -43,7 +43,7 @@ export interface SearchConditionAtom {
 /** @param filter 当前实际生效条件，不修改。@returns 没有Set/DateTime的独立快照；未选条件保持缺省。 */
 export function captureSearchConditions(filter: SearchFilter): SearchPresetConditions {
   return {
-    query: filter.query ? { value: filter.query, type: filter.queryType } : undefined,
+    query: filter.query.trim() ? { value: filter.query.trim(), type: QueryType.SMART } : undefined,
     queryAssetId: filter.queryAssetId,
     personIds: filter.personIds.size > 0 ? [...filter.personIds] : undefined,
     tagIds: filter.tagIds === null ? null : filter.tagIds.size > 0 ? [...filter.tagIds] : undefined,

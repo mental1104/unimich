@@ -137,15 +137,15 @@ describe('SearchManager', () => {
 });
 
 /** 已保存的备注文字明确使用结构化匹配，不被旧description地址的画面搜索迁移影响。 */
-it('keeps saved photo-note rules structured without changing temporary search', () => {
+it('unifies saved photo-note text without changing temporary search', () => {
   searchManager.filter.query = 'temporary';
   const request = getSearchPresetQuery({
     query: { type: QueryType.DESCRIPTION, value: 'harbor notes' },
     mediaType: MediaType.Image,
   });
-  expect(request.filter).toMatchObject({ description: { like: 'harbor notes' }, type: { eq: AssetTypeEnum.Image } });
+  expect(request.type).toBe(AssetTypeEnum.Image);
   expect('description' in request).toBe(false);
-  expect('query' in request ? request.query : undefined).toBeUndefined();
+  expect('query' in request ? request.query : undefined).toBe('harbor notes');
   expect(searchManager.filter.query).toBe('temporary');
 });
 
@@ -155,4 +155,26 @@ it('omits undefined semantic keys from saved filter-only rules', () => {
   expect(request.type).toBe(AssetTypeEnum.Image);
   expect('query' in request).toBe(false);
   expect('queryAssetId' in request).toBe(false);
+});
+
+it('omits blank text while preserving AND exposure filters', () => {
+  searchManager.reset();
+  searchManager.filter.query = '  \n  ';
+  searchManager.addExifCondition({ field: 'iso', operator: 'gte', value: 800 });
+  searchManager.addExifCondition({ field: 'iso', operator: 'lte', value: 1600 });
+  expect(searchManager.query.filter).toMatchObject({ iso: { gte: 800, lte: 1600 } });
+  expect('query' in searchManager.query ? searchManager.query.query : undefined).toBeUndefined();
+});
+
+it('uses the same text query for every legacy mode', () => {
+  for (const mode of Object.values(QueryType)) {
+    searchManager.reset();
+    searchManager.setQueryType(mode);
+    searchManager.filter.query = 'travel';
+    const dto = searchManager.query;
+    expect('query' in dto ? dto.query : undefined).toBe('travel');
+    expect('originalFileName' in dto ? dto.originalFileName : undefined).toBeUndefined();
+    expect('originalPath' in dto ? dto.originalPath : undefined).toBeUndefined();
+    expect(dto.ocr).toBeUndefined();
+  }
 });

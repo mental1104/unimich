@@ -11,17 +11,25 @@ const setup = () =>
 
 test.describe('search gallery viewer', () => {
   /** 照片详情会读取既有离线地名接口；这里提供空辅助数据，继续验证原搜索导航。 */
-  test.beforeEach(({ api }) => {
+  test.beforeEach(async ({ api, context, data }) => {
     api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await context.route('**/api/fork/search/unified', async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await route.fulfill({ status: 204 });
+        return;
+      }
+      expect(route.request().postDataJSON().query).toBe('test');
+      const result = data.searchAssets({ originalFileName: 'test' });
+      await route.fulfill({
+        json: { ...result, assets: { ...result.assets, nextCursor: null }, phase: 'text', semanticStatus: 'disabled' },
+      });
+    });
   });
   test('deleting advances to the next result', async ({ page, data, api, app }) => {
     const assets = setup();
     data.addAssets(assets);
     await page.goto(searchAssetUrl(assets[0]));
     await app.viewer.waitForAsset(assets[0]);
-    expect(api.searchAssets).toHaveBeenCalledWith({
-      body: expect.objectContaining({ originalFileName: 'test' }),
-    });
 
     await app.viewer.deleteButton.click();
     await app.viewer.waitForAsset(assets[1]);

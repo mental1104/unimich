@@ -157,7 +157,7 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
 });
 
 /** 第一条规则响应迟到，也不能覆盖第二条规则的照片或混入结果集合。 */
-test('keeps the selected rules photos when a previous response arrives late', async ({
+test('keeps the selected rules photos when the previous request is cancelled', async ({
   page,
   context,
   api,
@@ -193,14 +193,14 @@ test('keeps the selected rules photos when a previous response arrives late', as
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(Route.savedSearches({ ruleId: firstId }));
     await expect.poll(() => api.searchAssets.calls.length).toBe(1);
+    const cancelled = page.waitForEvent(
+      'requestfailed',
+      (request) => request.url().includes('/api/search/metadata') && request.postDataJSON()?.city === 'Kyoto',
+    );
     await page.getByRole('link', { name: 'Current rule', exact: true }).click();
     await expect(app.timeline.thumbnail(second)).toBeVisible();
-    const lateResponse = page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/search/metadata') && response.request().postDataJSON()?.city === 'Kyoto',
-    );
+    await cancelled;
     release();
-    await lateResponse;
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     );
@@ -214,7 +214,11 @@ test('keeps the selected rules photos when a previous response arrives late', as
 });
 
 /** 在真实浏览器拖动规则，验证组内顺序、空组、移回未分组、刷新及保存失败时不显示假成功。 */
-test('drags rules between ordered positions and folders without changing conditions', async ({ page, context, logger }) => {
+test('drags rules between ordered positions and folders without changing conditions', async ({
+  page,
+  context,
+  logger,
+}) => {
   const first = '11111111-1111-4111-8111-111111111111';
   const second = '22222222-2222-4222-8222-222222222222';
   const third = '33333333-3333-4333-8333-333333333333';

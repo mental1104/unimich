@@ -31,7 +31,6 @@
   let field = $state<SearchRuleField>('mediaType');
   let value = $state('image');
   let operator = $state<SearchExifCondition['operator']>('eq');
-  let queryType = $state(QueryType.SMART);
   let busy = $state(false);
   let deleting = $state(false);
   let error = $state(false);
@@ -61,7 +60,7 @@
   /** @returns 校验输入后按稳定原子ID替换同字段槽位；EXIF上下界保持独立。无效输入保留旧条件。 */
   function add() {
     try {
-      const added = getSearchConditionAtoms(createSearchRule(field, value, operator, queryType), $t);
+      const added = getSearchConditionAtoms(createSearchRule(field, value, operator, QueryType.SMART), $t);
       atoms = [...atoms.filter((atom) => added.every(({ id }) => id !== atom.id)), ...added];
       error = false;
     } catch {
@@ -130,7 +129,7 @@
         <label class="flex flex-col gap-2 text-sm"
           >{$t('saved_searches_folder')}
           <select
-            class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-3"
+            class="rounded-lg border bg-gray-100 p-3 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={folder}
             disabled={busy}
           >
@@ -165,7 +164,7 @@
         <div class="flex flex-wrap items-end gap-2">
           <select
             id="search-rule-field"
-            class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 min-w-32 rounded-lg border p-2.5"
+            class="min-w-32 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={field}
             onchange={() => {
               value = field === 'mediaType' ? 'image' : field === 'rating' ? '5' : '';
@@ -174,22 +173,9 @@
           >
             {#each fields as [id, label] (id)}<option value={id}>{$t(label)}</option>{/each}
           </select>
-          {#if field === 'query'}
-            <select
-              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
-              bind:value={queryType}
-              aria-label={$t('search_type')}
-            >
-              <option value={QueryType.SMART}>{$t('context')}</option>
-              <option value={QueryType.METADATA}>{$t('filename')}</option>
-              <option value={QueryType.DESCRIPTION}>{$t('description')}</option>
-              <option value={QueryType.FULL_PATH}>{$t('path')}</option>
-              <option value={QueryType.OCR}>OCR</option>
-            </select>
-          {/if}
           {#if numeric}
             <select
-              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              class="rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
               bind:value={operator}
               aria-label={$t('saved_searches_operator')}
             >
@@ -200,7 +186,7 @@
           {/if}
           {#if field === 'mediaType'}
             <select
-              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              class="rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
               bind:value
               aria-label={$t('saved_searches_condition_value')}
             >
@@ -210,7 +196,7 @@
             </select>
           {:else if field === 'rating'}
             <select
-              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 rounded-lg border p-2.5"
+              class="rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
               bind:value
               aria-label={$t('saved_searches_condition_value')}
             >
@@ -219,7 +205,7 @@
             </select>
           {:else if !boolean}
             <input
-              class="bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-100 min-w-0 flex-1 rounded-lg border p-2.5"
+              class="min-w-0 flex-1 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
               type={date ? 'date' : 'text'}
               inputmode={numeric ? 'decimal' : 'text'}
               bind:value

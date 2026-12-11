@@ -2590,5 +2590,11 @@
   "saved_searches_folder_name": "資料夾名稱",
   "saved_searches_delete_folder": "刪除資料夾",
   "saved_searches_rename_folder": "重新命名資料夾",
-  "saved_searches_select_rule": "從左側選擇一條搜尋規則。"
+  "saved_searches_select_rule": "從左側選擇一條搜尋規則。",
+  "search_unified_placeholder": "搜尋文字，或描述你想找的照片",
+  "search_unified_sources": "搜尋照片備註、檔案名稱、完整路徑或資料夾及 OCR，智慧搜圖作為補充。",
+  "search_semantic_pending": "正在準備智慧補充結果",
+  "search_semantic_failed": "智慧補充暫時無法使用，仍可查看文字結果。",
+  "search_expired": "搜尋工作階段已過期，請重新搜尋。",
+  "search_restart": "重新搜尋"
 }

@@ -22,6 +22,7 @@ import (
 
 // Server 把 HTTP 请求转换为应用用例；不持有数据库或 Redis 的具体连接。
 type Server struct {
+	unifiedSearch      *application.UnifiedSearch
 	backupSync         *application.BackupSync
 	contentProofs      *application.ContentProofs
 	contentIndex       *application.ContentIndexAdmin
@@ -149,6 +150,8 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	// 扩展仅由启动装配提供，不能从 HTTP 动态注册；旧调用仍保持缺省停用。
 	for _, extension := range extensions {
 		switch value := extension.(type) {
+		case *application.UnifiedSearch:
+			s.unifiedSearch = value
 		case *application.ContentProofs:
 			s.contentProofs = value
 		case *application.ContentIndexAdmin:
@@ -172,6 +175,10 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	s.contentIndexRoutes(r)
 	s.route(r, "POST", "/api/search/smart", "asset.read", false, s.searchSmart)
 	s.route(r, "POST", "/api/fork/search/smart", "asset.read", false, s.searchForkSmart)
+	if s.unifiedSearch != nil {
+		s.route(r, "POST", "/api/fork/search/unified", "asset.read", false, s.searchUnified)
+		s.route(r, "DELETE", "/api/fork/search/unified", "asset.read", false, s.cancelUnifiedSearch)
+	}
 	s.route(r, "POST", "/api/fork/scene-stacks/query", "asset.read", false, s.querySceneStacks)
 	s.route(r, "GET", "/api/admin/fork/pipeline", "queue.read", true, s.getPipelinePolicy)
 	s.route(r, "PUT", "/api/admin/fork/pipeline/{name}", "queue.update", true, s.commandPipeline)
