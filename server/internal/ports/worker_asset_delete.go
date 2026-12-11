@@ -21,16 +21,17 @@ type WorkerDeletionStack struct {
 
 // WorkerDeletionAsset 是删除前单语句快照；Size 按原 to_json→JS Number 转换，Backup 包含空 bytea 的存在性。
 type WorkerDeletionAsset struct {
-	ID           string               `json:"id"`
-	OwnerID      string               `json:"ownerId"`
-	OriginalPath string               `json:"originalPath"`
-	LibraryID    *string              `json:"libraryId"`
-	MotionID     *string              `json:"livePhotoVideoId"`
-	Offline      bool                 `json:"isOffline"`
-	Backup       bool                 `json:"backup"`
-	Size         float64              `json:"size"`
-	Stack        *WorkerDeletionStack `json:"stack"`
-	Files        []WorkerDeletionFile `json:"files"`
+	ID                   string               `json:"id"`
+	OwnerID              string               `json:"ownerId"`
+	OriginalPath         string               `json:"originalPath"`
+	RetainedOriginalPath string               `json:"retainedOriginalPath,omitempty"`
+	LibraryID            *string              `json:"libraryId"`
+	MotionID             *string              `json:"livePhotoVideoId"`
+	Offline              bool                 `json:"isOffline"`
+	Backup               bool                 `json:"backup"`
+	Size                 float64              `json:"size"`
+	Stack                *WorkerDeletionStack `json:"stack"`
+	Files                []WorkerDeletionFile `json:"files"`
 }
 
 // WorkerAssetDeletionStore 保留删除路径每个独立提交及原筛选；不得跨整个任务开启新事务。

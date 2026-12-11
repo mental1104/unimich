@@ -1,4 +1,6 @@
 {
+  "photo_edit_apply_original": "套用至原照片",
+  "photo_edit_apply_original_confirm": "將此版本套用至這張照片？舊原片會保留，其他使用者的照片不受影響。",
   "scene_stacks": "相似疊放",
   "expand_scene_stack": "展開相似照片",
   "collapse_scene_stack": "收起",

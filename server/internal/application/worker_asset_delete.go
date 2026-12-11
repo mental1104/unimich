@@ -49,6 +49,9 @@ func workerDeletionPaths(asset *ports.WorkerDeletionAsset, physical bool) []stri
 		if asset.OriginalPath != "" {
 			paths = append(paths, asset.OriginalPath)
 		}
+		if asset.LibraryID == nil && asset.RetainedOriginalPath != "" {
+			paths = append(paths, asset.RetainedOriginalPath)
+		}
 	}
 	return paths
 }
@@ -105,6 +108,21 @@ func (s *WorkerAssetDeletion) HandleWorkerJob(ctx context.Context, job ports.Que
 	}
 	if err := s.store.RemoveWorkerAsset(ctx, payload.ID); err != nil {
 		return "", err
+	}
+	if asset.RetainedOriginalPath != "" {
+		if guard, ok := s.store.(interface {
+			WorkerRetainedOriginalInUse(context.Context, string) (bool, error)
+		}); ok {
+			used, err := guard.WorkerRetainedOriginalInUse(ctx, asset.RetainedOriginalPath)
+			if err != nil {
+				return "", err
+			}
+			if used {
+				asset.RetainedOriginalPath = ""
+			}
+		} else {
+			asset.RetainedOriginalPath = ""
+		}
 	}
 	if asset.LibraryID == nil {
 		if err := s.store.DecrementWorkerAssetUsage(ctx, asset.OwnerID, asset.Size, s.clock().Truncate(time.Millisecond)); err != nil {

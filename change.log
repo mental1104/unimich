@@ -1,3 +1,15 @@
+2026-12-11 照片工作台原地 COW 与历史精确副本数据块收敛
+
+- 来源 dev 623a2de7c，worker 构建来源包含 7c4c2da58，最终 API 包含 e5aae8e2f，独立 Web 构建包含 1fceea19a 加本轮补丁；保留搜索保存和侧栏排序修复。沿用官方 v3.4.2，没有上游同步；复用既有 fork_asset_version、内容对象、工作台和回收机制，不新增数据库迁移，不恢复 TypeScript 后端。
+- 照片工作台新增独立确认的“应用到原片”，同资产原子切换内容引用，保留旧原版。新增 Fork revision/apply-original 接口，按本人权限、期望 revision、旧源 sourceVersion、资源作用域幂等 UUID 和配额校验；格式变化使用真实后缀，is_raw 由既有生成列计算。外部图库按实际 clientChecksum 投影做 CAS，并同步更新 contentChecksum，详情/增量同步与新原片一致。普通非破坏性编辑、入栈、官方上传/同步协议及 SDK 保留。Live Photo 原片替换仍拒绝。
+- 旧未绑定原片先保存非当前恢复检查点，成功应用才发布独立逻辑路径，共用旧源的其他资产不被重定向。库扫描、已排队导入、unlink、离线和校验和写入在锁内保护 COW 结果；已有手机备份引用缺少快照时拒绝源替换。删除登记后重新检查受管旧路径引用，只有最后持有者回收旧文件，外部来源保留。
+- 新增 content-dedupe 维护 CLI、私有恢复日志、flock、只读 DB、真实完整 SHA-256 前后校验和 Btrfs 内核字节比较。保留路径、inode、权限、时间及字节，通过文件系统 COW 隔离后续写入；不删除/硬链接外部原片，不把主体相同但元数据不同的旧文件冒充已统一。生产累计 1145 个目标共享成功，6 个源因执行用户权限不足保留；最终只读审计可处理 Candidates=0、Failed=6，不能宣称全库零残留或据逻辑共享字节宣称释放容量。
+- 实际 NAS 监视事件使相关指纹变为 changed；仅逐项复核受影响的 1103、2 及迟到事件的 22 项有效照片，全部成功，保留其他已核验照片及原视频作业，消费者未重启、Mac 计算/读取并发保持 2/2。照片门禁复核后恢复；没有直接改 ready 状态、清队列或重跑全部照片。
+- Mac mini 内置 SSD 构建 linux/amd64 API/worker，原生 Apple Container 出包、regctl 转 Docker 格式并在 NAS 校验 SHA-256。最终同版 API/worker 在完整空 schema、独立 PostgreSQL/Valkey/媒体及工作台卷完成 69 次 HTTP 检查，含其他用户原片、CAS/并发/重放/配额、JPEG MIME、旧照片首次 COW、原片保留、受管旧文件和最后引用物理回收。定向 PostgreSQL 行锁/扫描/引用测试、真实 NAS Btrfs 后续写入隔离测试、应用测试、相关 Go vet、Web 实际确认按钮浏览器测试、TypeScript、Svelte（0 错误/0 警告）、生产构建及新测试 ESLint 通过。页面原有 @const lint 基线保留；初轮生成列赋值问题修正后重跑。
+- 已上线 API cow-20261211-r6、worker cow-20261211-r5，Web 1305 文件与线上入口/脚本摘要一致，保留侧栏及搜索保存改动。最终 healthy、零重启，photos=true/videos=false，有效照片与视频缺口均为 0；35,690 条视频 ready，两个全局失败与待确认均指向同两张回收站离线照片。上线尝试的门禁失败自动回退并补核迟到事件后通过，另一次启动阶段退出原因未取得完整日志；最终同镜像运行复验通过。
+- 最终交付及验收摘要归档到 Mac mini 内置 SSD unimich-deliveries/20261211-cow；清理本轮旧出包、重复 OCI 输入与失败工具约 1.998 GB，NAS 旧测试出包约 2.695 GB，保留当前可复用构建上下文、测试、依赖缓存、最终安装包和回退资料，不清理其他会话。
+- 实现和验收细节见 server/docs/fork-shared-library-acceptance.md、fork-content-dedupe.md。真实 iPhone/iPad 操作、Apple Live Photo 自动配对/播放、元数据不同旧文件的全量引用迁移未验证或未实现；不扩大为所有共享图库要求全部达成。回退需保留当前内容读取与版本引用支持，不能恢复会忽略 COW 版本的旧 worker 后继续外部库扫描；共享的数据块保持字节有效，后续正常写入自动 COW，不靠删原片撤销去重。
+
 2026-12-11 Web 侧栏一体化与导航排序
 
 - 来源 dev e5aae8e2f 的隔离 worktree codex/web-sidebar-order；沿用官方 v3.4.2，没有上游同步。核对官方 UserSidebar.svelte，复用 NavbarItem；移除资源库分组标题及留白，顺序为照片、随机照片、视频、探索、已保存搜索、收藏夹、相簿、待整理，其余入口随后保持原相对顺序与显隐条件。

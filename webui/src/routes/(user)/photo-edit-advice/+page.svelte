@@ -41,6 +41,10 @@
   let busy = $state(false);
   let showUpload = $state(false);
   let confirmId = $state<string | null>(null);
+  let applyOriginal = $state(false);
+  let applyOperationId = $state<string | null>(null);
+  let originalRevision = $state<number | null>(null);
+  let originalSourceVersion = $state<string | null>(null);
   let editor = $state<PhotoEditEditor>('lightroom');
   let note = $state('');
   let direction = $state('');
@@ -78,6 +82,15 @@
         const history = await photoEditRequest<PhotoEditProject>(photoEditUrl(id), { signal });
         if (signal.aborted) return;
         project = history;
+        const revision = await photoEditRequest<{ revision: number; sourceVersion?: string }>(
+          `${photoEditUrl(id)}/content-revision`,
+          {
+            signal,
+          },
+        ).catch(() => null);
+        if (signal.aborted) return;
+        originalRevision = revision?.revision ?? null;
+        originalSourceVersion = revision?.sourceVersion ?? null;
         selectedId = history.versions.at(-1)?.id ?? null;
       }
     } catch (error_) {
@@ -97,10 +110,11 @@
     againstParent = false;
     resultView = 'annotation';
     confirmId = null;
+    applyOriginal = false;
   }
 
   /** @param action 后期生成、上传、重试或提交。上传使用当前选中的父节点。 */
-  async function mutate(action: 'generate' | 'upload' | 'retry' | 'commit') {
+  async function mutate(action: 'generate' | 'upload' | 'retry' | 'commit' | 'apply-original') {
     const id = assetId;
     if (!id || busy) return;
     const revisionId = selectedId;
@@ -123,6 +137,14 @@
       } else {
         if (!revisionId) return;
         url += `/versions/${revisionId}/${action}`;
+        if (action === 'apply-original') {
+          if (originalRevision === null) return;
+          body = JSON.stringify({
+            expectedRevision: originalRevision,
+            operationId: applyOperationId,
+            sourceVersion: originalSourceVersion,
+          });
+        }
       }
       const version = await photoEditRequest<PhotoEditVersion>(url, {
         method: 'POST',
@@ -131,6 +153,15 @@
       });
       if (assetId !== id) return;
       await refresh(id);
+      if (action === 'apply-original') {
+        const revision = await photoEditRequest<{ revision: number; sourceVersion?: string }>(
+          `${photoEditUrl(id)}/content-revision`,
+        );
+        if (assetId === id) {
+          originalRevision = revision.revision;
+          originalSourceVersion = revision.sourceVersion ?? null;
+        }
+      }
       if (assetId !== id) return;
       select(version.id);
       if (action === 'upload') {
@@ -516,16 +547,37 @@
               {#if selected.committedAt}
                 <a class={control} href={Route.viewAsset({ id: assetId })}>{$t('photo_edit_view_stack')}</a>
               {:else if selected.kind === 'upload'}
-                <button class={primary} type="button" disabled={busy} onclick={() => (confirmId = selected?.id ?? null)}
-                  >{$t('photo_edit_commit')}</button
+                <button
+                  class={primary}
+                  type="button"
+                  disabled={busy}
+                  onclick={() => {
+                    applyOriginal = false;
+                    confirmId = selected?.id ?? null;
+                  }}>{$t('photo_edit_commit')}</button
+                >
+              {/if}
+              {#if selected.kind === 'upload' && originalRevision !== null}
+                <button
+                  class={control}
+                  type="button"
+                  disabled={busy}
+                  onclick={() => {
+                    applyOriginal = true;
+                    applyOperationId = crypto.randomUUID();
+                    confirmId = selected?.id ?? null;
+                  }}>{$t('photo_edit_apply_original')}</button
                 >
               {/if}
             </div>
             {#if confirmId === selected.id}
               <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
-                <span>{$t('photo_edit_confirm')}</span>
-                <button class={primary} type="button" disabled={busy} onclick={() => mutate('commit')}
-                  >{$t('confirm')}</button
+                <span>{$t(applyOriginal ? 'photo_edit_apply_original_confirm' : 'photo_edit_confirm')}</span>
+                <button
+                  class={primary}
+                  type="button"
+                  disabled={busy}
+                  onclick={() => mutate(applyOriginal ? 'apply-original' : 'commit')}>{$t('confirm')}</button
                 >
                 <button class={control} type="button" disabled={busy} onclick={() => (confirmId = null)}
                   >{$t('cancel')}</button

@@ -1856,6 +1856,8 @@
   "photo_edit_annotation": "后期标注图",
   "photo_edit_based_on": "基于 {name}",
   "photo_edit_codex_preview": "Codex 效果图",
+  "photo_edit_apply_original": "应用到原照片",
+  "photo_edit_apply_original_confirm": "将此版本应用到这张照片？旧原片会保留，其他用户的照片不受影响。",
   "photo_edit_commit": "提交到叠放",
   "photo_edit_committed": "已提交",
   "photo_edit_compare": "对比照片版本",

@@ -115,7 +115,33 @@ func (s *MediaStore) AssetFile(ctx context.Context, id, kind string, edited bool
 	switch kind {
 	case "original":
 		r, e := s.q.AssetOriginal(ctx, sqlcgen.AssetOriginalParams{ID: id, Edited: edited})
-		return domain.AssetFileSelection{OriginalPath: r.OriginalPath, OriginalName: r.OriginalFileName, Type: r.Type, Path: r.Path, RestoreRequired: r.RestoreRequired, BackupMetadata: r.BackupMetadata}, databaseError(e)
+		selection := domain.AssetFileSelection{OriginalPath: r.OriginalPath, OriginalName: r.OriginalFileName, Type: r.Type, Path: r.Path, RestoreRequired: r.RestoreRequired, BackupMetadata: r.BackupMetadata}
+		if e != nil {
+			return selection, databaseError(e)
+		}
+		var installed bool
+		if e = s.pool.QueryRow(ctx, `SELECT to_regclass('public.fork_asset_version') IS NOT NULL`).Scan(&installed); e != nil {
+			return selection, e
+		}
+		if installed {
+			var logical, name string
+			var isEdited bool
+			e = s.pool.QueryRow(ctx, `SELECT a."originalPath",a."originalFileName",a."isEdited" FROM asset a WHERE a.id=$1::uuid AND EXISTS(SELECT 1 FROM fork_asset_version v WHERE v."assetId"=a.id AND v.current)`, id).Scan(&logical, &name, &isEdited)
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return selection, e
+			}
+			if e == nil {
+				selection.OriginalPath = logical
+				selection.OriginalName = name
+				selection.RestoreRequired = false
+				selection.BackupMetadata = nil
+				selection.ContentOriginal = true
+				if !isEdited {
+					selection.Path = nil
+				}
+			}
+		}
+		return selection, nil
 	case "video":
 		r, e := s.q.AssetVideo(ctx, id)
 		return domain.AssetFileSelection{OriginalPath: r.OriginalPath, OriginalName: r.OriginalFileName, Type: r.Type, Path: r.Path}, databaseError(e)

@@ -1875,6 +1875,8 @@
   "photo_edit_annotation": "Edit annotations",
   "photo_edit_based_on": "Based on {name}",
   "photo_edit_codex_preview": "Codex effect preview",
+  "photo_edit_apply_original": "Apply to original photo",
+  "photo_edit_apply_original_confirm": "Apply this version to this photo? The previous original is retained, and other users’ photos stay unchanged.",
   "photo_edit_commit": "Commit to stack",
   "photo_edit_committed": "Committed",
   "photo_edit_compare": "Compare photo versions",

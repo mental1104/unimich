@@ -58,6 +58,7 @@ type AssetFileSelection struct {
 	Path                             *string
 	RestoreRequired                  bool
 	BackupMetadata                   []byte
+	ContentOriginal                  bool
 }
 
 // MediaFileStat 保存已打开文件的大小及修改时间，供 HTTP Range/条件请求使用。

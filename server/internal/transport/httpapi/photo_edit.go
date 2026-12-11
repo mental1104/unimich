@@ -53,6 +53,8 @@ func (s *Server) photoEditRoutes(r chi.Router) {
 	s.route(r, "POST", "/api/fork/photo-edit-advice/assets/{id}/versions", "asset.read", false, s.photoEditUpload)
 	s.route(r, "POST", "/api/fork/photo-edit-advice/assets/{assetId}/versions/{id}/retry", "asset.read", false, s.photoEditRetry)
 	s.route(r, "POST", "/api/fork/photo-edit-advice/assets/{assetId}/versions/{id}/commit", "asset.upload", false, s.photoEditCommit)
+	s.route(r, "POST", "/api/fork/photo-edit-advice/assets/{assetId}/versions/{id}/apply-original", "asset.upload", false, s.photoEditApplyOriginal)
+	s.route(r, "GET", "/api/fork/photo-edit-advice/assets/{id}/content-revision", "asset.read", false, s.photoEditContentRevision)
 	for _, method := range []string{"GET", "HEAD"} {
 		s.route(r, method, "/api/fork/photo-edit-advice", "asset.read", false, s.photoEditProjects)
 		s.route(r, method, "/api/fork/photo-edit-advice/assets/{id}", "asset.read", false, s.photoEditList)
@@ -189,6 +191,43 @@ func (s *Server) photoEditCommit(w http.ResponseWriter, r *http.Request, actor d
 	row, e := s.photoEditCommitter.Commit(r.Context(), actor, chi.URLParam(r, "assetId"), chi.URLParam(r, "id"))
 	if e != nil {
 		return panoramaError(e, "Failed to commit")
+	}
+	return writePhotoEditJSON(w, 201, photoEditVersionDTO(row))
+}
+
+// photoEditContentRevision 为明确替换操作返回 CAS 版本，不改变原工作台列表契约。
+func (s *Server) photoEditContentRevision(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	if err := hlsUUIDs(r, "id"); err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	revision, sourceVersion, err := s.photoEditCommitter.OriginalRevision(r.Context(), actor, chi.URLParam(r, "id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, map[string]any{"revision": revision, "sourceVersion": sourceVersion})
+	return nil
+}
+
+// photoEditApplyOriginal 只接受明确的期望版本；旧编辑/入栈入口继续保持原语义。
+func (s *Server) photoEditApplyOriginal(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	if err := photoEditParams(r, false); err != nil {
+		return err
+	}
+	var body struct {
+		ExpectedRevision *int64 `json:"expectedRevision" required:"true"`
+		OperationID      string `json:"operationId" required:"true"`
+		SourceVersion    string `json:"sourceVersion"`
+	}
+	if err := decode(r, &body); err != nil {
+		return err
+	}
+	if body.ExpectedRevision == nil || *body.ExpectedRevision < 0 || !presetUUIDPattern.MatchString(body.OperationID) {
+		return invalidBody()
+	}
+	row, err := s.photoEditCommitter.ReplaceOriginal(r.Context(), actor, chi.URLParam(r, "assetId"), chi.URLParam(r, "id"), body.OperationID, body.SourceVersion, *body.ExpectedRevision)
+	if err != nil {
+		return err
 	}
 	return writePhotoEditJSON(w, 201, photoEditVersionDTO(row))
 }

@@ -99,7 +99,21 @@ func (s *IdentityStore) WorkerLibrarySyncAssets(ctx context.Context, ids []strin
 	if err != nil {
 		return nil, workerStoreFailure(err)
 	}
-	return workerLibraryRows[ports.WorkerLibraryAsset](raw)
+	assets, cause := workerLibraryRows[ports.WorkerLibraryAsset](raw)
+	if cause != nil {
+		return nil, cause
+	}
+	protected, cause := s.workerLibraryRetainedOriginals(ctx, ids)
+	if cause != nil {
+		return nil, cause
+	}
+	out := make([]ports.WorkerLibraryAsset, 0, len(assets))
+	for _, asset := range assets {
+		if !protected[asset.ID] {
+			out = append(out, asset)
+		}
+	}
+	return out, nil
 }
 
 // WorkerLibraryPathAsset 按原library/path取第一项，不额外过滤external或backup字段。
@@ -114,6 +128,13 @@ func (s *IdentityStore) WorkerLibraryPathAsset(ctx context.Context, library, pat
 	var asset ports.WorkerLibraryAsset
 	if err = json.Unmarshal(raw, &asset); err != nil {
 		return nil, err
+	}
+	protected, cause := s.workerLibraryRetainedOriginals(ctx, []string{asset.ID})
+	if cause != nil {
+		return nil, cause
+	}
+	if protected[asset.ID] {
+		return nil, nil
 	}
 	return &asset, nil
 }
@@ -142,7 +163,14 @@ func (s *IdentityStore) FilterWorkerLibraryNewPaths(ctx context.Context, library
 	if err != nil {
 		return nil, workerStoreFailure(err)
 	}
+	retained, err := retainedLibraryPaths(ctx, s.pool, library, paths)
+	if err != nil {
+		return nil, err
+	}
 	known := make(map[string]bool, len(existing))
+	for path := range retained {
+		known[path] = true
+	}
 	for _, path := range existing {
 		known[path] = true
 	}
@@ -170,9 +198,35 @@ func (s *IdentityStore) PublishWorkerLibraryAssets(ctx context.Context, assets [
 			pending.Add(1)
 			go func() {
 				defer pending.Done()
-				raw, err := json.Marshal(assets[index*4000 : min((index+1)*4000, len(assets))])
+				batch := assets[index*4000 : min((index+1)*4000, len(assets))]
+				tx, err := s.pool.Begin(ctx)
 				if err == nil {
-					created[index], err = s.queries.InsertWorkerLibraryAssets(ctx, raw)
+					defer tx.Rollback(ctx)
+					_, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(851)`)
+					paths := make([]string, len(batch))
+					for i, a := range batch {
+						paths[i] = a.OriginalPath
+					}
+					var retained map[string]string
+					if err == nil {
+						retained, err = retainedLibraryPaths(ctx, tx, batch[0].LibraryID, paths)
+					}
+					filtered := make([]ports.WorkerLibraryImport, 0, len(batch))
+					for _, a := range batch {
+						if retained[a.OriginalPath] == "" {
+							filtered = append(filtered, a)
+						}
+					}
+					var raw []byte
+					if err == nil {
+						raw, err = json.Marshal(filtered)
+					}
+					if err == nil {
+						created[index], err = s.queries.WithTx(tx).InsertWorkerLibraryAssets(ctx, raw)
+					}
+					if err == nil {
+						err = tx.Commit(ctx)
+					}
 				}
 				failures <- err
 			}()
@@ -214,7 +268,19 @@ func (s *IdentityStore) PublishWorkerLibraryAssets(ctx context.Context, assets [
 	if _, err = queries.CheckWorkerLibraryPublication(ctx, sqlcgen.CheckWorkerLibraryPublicationParams{LibraryID: library, OwnerID: owner}); err != nil {
 		return result, workerStoreFailure(err)
 	}
+	paths := make([]string, len(assets))
+	for i, a := range assets {
+		paths[i] = a.OriginalPath
+	}
+	retained, err := retainedLibraryPaths(ctx, tx, library, paths)
+	if err != nil {
+		return result, err
+	}
 	for _, asset := range assets {
+		if id := retained[asset.OriginalPath]; id != "" {
+			result.Present = append(result.Present, id)
+			continue
+		}
 		existing, readErr := queries.WorkerLibraryPublishedPath(ctx, sqlcgen.WorkerLibraryPublishedPathParams{LibraryID: library, Path: asset.OriginalPath})
 		if readErr == nil {
 			result.Present = append(result.Present, existing.ID)
@@ -274,13 +340,18 @@ func (s *IdentityStore) PatchWorkerLibraryAssets(ctx context.Context, ids []stri
 	if len(fields) == 0 {
 		return errors.New("empty worker library update")
 	}
-	_, err := s.pool.Exec(ctx, `UPDATE asset SET `+strings.Join(fields, ",")+` WHERE id=ANY($1::uuid[])`, arguments...)
-	return workerStoreFailure(err)
+	return s.withWorkerLibrarySources(ctx, ids, func(tx pgx.Tx, active []string) error {
+		arguments[0] = active
+		_, err := tx.Exec(ctx, `UPDATE asset SET `+strings.Join(fields, ",")+` WHERE id=ANY($1::uuid[])`, arguments...)
+		return workerStoreFailure(err)
+	})
 }
 
 // SetWorkerLibraryAssetChecksum 保留原单资产update同值id赋值，nil表示撤销指纹，空bytea仍是有效非NULL值。
 func (s *IdentityStore) SetWorkerLibraryAssetChecksum(ctx context.Context, id string, checksum []byte) error {
-	return workerStoreFailure(s.queries.SetWorkerLibraryAssetChecksum(ctx, sqlcgen.SetWorkerLibraryAssetChecksumParams{ID: id, Checksum: checksum}))
+	return s.withWorkerLibrarySources(ctx, []string{id}, func(tx pgx.Tx, ids []string) error {
+		return workerStoreFailure(s.queries.WithTx(tx).SetWorkerLibraryAssetChecksum(ctx, sqlcgen.SetWorkerLibraryAssetChecksumParams{ID: ids[0], Checksum: checksum}))
+	})
 }
 
 // MarkWorkerLibraryDeleted 独立软标记库全部资产；后续只生产deleteOnDisk:false，不删除原片。
@@ -295,7 +366,9 @@ func (s *IdentityStore) DeleteWorkerLibrary(ctx context.Context, id string) erro
 
 // RemoveWorkerLibraryAsset 仅执行原登记DELETE，数据库维护版本引用与审计，外部原片无写入。
 func (s *IdentityStore) RemoveWorkerLibraryAsset(ctx context.Context, id string) error {
-	return workerStoreFailure(s.queries.RemoveWorkerLibraryAsset(ctx, id))
+	return s.withWorkerLibrarySources(ctx, []string{id}, func(tx pgx.Tx, ids []string) error {
+		return workerStoreFailure(s.queries.WithTx(tx).RemoveWorkerLibraryAsset(ctx, ids[0]))
+	})
 }
 
 // RefreshWorkerLibrary 在ctx下保存原毫秒refreshedAt，库并发消失保留no-result错误。
@@ -351,7 +424,14 @@ func (s *IdentityStore) OfflineWorkerLibraryOutsideScope(ctx context.Context, li
 			break
 		}
 		if len(ids) > 0 {
-			tag, updateErr := tx.Exec(ctx, `UPDATE asset SET "isOffline"=true,"deletedAt"=$2 WHERE id=ANY($1::uuid[])AND "isOffline"=false`, ids, now)
+			active, cause := workerLibrarySourceIDs(ctx, tx, ids)
+			if cause != nil {
+				return count, cause
+			}
+			if len(active) == 0 {
+				continue
+			}
+			tag, updateErr := tx.Exec(ctx, `UPDATE asset SET "isOffline"=true,"deletedAt"=$2 WHERE id=ANY($1::uuid[])AND "isOffline"=false`, active, now)
 			if updateErr != nil {
 				return count, workerStoreFailure(updateErr)
 			}
@@ -386,3 +466,124 @@ func (s *IdentityStore) SaveWorkerLibraryContentHash(ctx context.Context, id str
 }
 
 var _ ports.WorkerLibraryStore = (*IdentityStore)(nil)
+
+// workerLibraryRetainedOriginals 保护已经显式 COW 的云端版本，不让外部源扫描覆盖或unlink已保留的内容。
+// 无内容表的旧隔离库保持原行为；单纯索引/首次引用 revision=1 不改变外部库同步规则。
+func (s *IdentityStore) workerLibraryRetainedOriginals(ctx context.Context, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var installed bool
+	if err := s.pool.QueryRow(ctx, `SELECT to_regclass('public.fork_asset_version') IS NOT NULL`).Scan(&installed); err != nil {
+		return nil, err
+	}
+	if !installed {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT "assetId"::text FROM fork_asset_version WHERE "assetId"=ANY($1::uuid[]) AND current AND revision>1`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// workerLibrarySourceIDs 先按固定顺序持有资产锁，再在新语句快照重核版本，避免扫描与 COW 并发覆盖。
+func workerLibrarySourceIDs(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT id::text FROM asset WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE`, ids)
+	if err != nil {
+		return nil, err
+	}
+	locked := []string{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		locked = append(locked, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	var installed bool
+	if err = tx.QueryRow(ctx, `SELECT to_regclass('public.fork_asset_version') IS NOT NULL`).Scan(&installed); err != nil {
+		return nil, err
+	}
+	if !installed {
+		return locked, nil
+	}
+	rows, err = tx.Query(ctx, `SELECT a.id::text FROM asset a WHERE a.id=ANY($1::uuid[]) AND NOT EXISTS(SELECT 1 FROM fork_asset_version v WHERE v."assetId"=a.id AND v.current AND v.revision>1)`, locked)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// withWorkerLibrarySources 只在锁定且尚未切换到独立云端内容的源上运行原同步写入。
+func (s *IdentityStore) withWorkerLibrarySources(ctx context.Context, ids []string, apply func(pgx.Tx, []string) error) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	active, err := workerLibrarySourceIDs(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	if len(active) == 0 {
+		return nil
+	}
+	if err = apply(tx, active); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// retainedLibraryPaths 保留已经应用 COW 的外部源身份，防止目录重扫把旧原片再次导入。
+// 发布和 COW 共用 851 锁，使预先读取过文件的导入任务也必须重新核对。
+func retainedLibraryPaths(ctx context.Context, db sqlcgen.DBTX, library string, paths []string) (map[string]string, error) {
+	result := map[string]string{}
+	var available bool
+	if err := db.QueryRow(ctx, `SELECT to_regclass('public.fork_asset_version') IS NOT NULL`).Scan(&available); err != nil {
+		return nil, err
+	}
+	if !available {
+		return result, nil
+	}
+	rows, err := db.Query(ctx, `SELECT a."backupOriginalPath",a.id FROM asset a WHERE a."libraryId"=$1::uuid AND a."backupOriginalPath"=ANY($2::text[]) AND EXISTS(SELECT 1 FROM fork_asset_version v WHERE v."assetId"=a.id AND v.current AND v.revision>1)`, library, paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var path, id string
+		if err = rows.Scan(&path, &id); err != nil {
+			return nil, err
+		}
+		result[path] = id
+	}
+	return result, rows.Err()
+}
