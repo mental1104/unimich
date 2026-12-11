@@ -10,12 +10,16 @@ nonisolated struct DeviceGalleryIdentity: Codable, Hashable, Sendable {
     var presentationID: String {
         "photos-local|" + localID
     }
+
+    static func currentAssociation(_ links: [LocalMediaAssociation], modifiedAt: Date?) -> LocalMediaAssociation? {
+        links.filter { $0.localIdentity.modificationDate == modifiedAt }.max { $0.remoteRevision < $1.remoteRevision }
+    }
 }
 
 /// 图库同步状态只投影已有队列，不创建任务，也不把显示匹配提升为成功回执。
 nonisolated enum GallerySyncState: Equatable, Sendable {
     case pending, uploading(PhotoBackupJob.Stage), synced, paused, failed(PhotoBackupFailure?)
-    case remoteOnly, linked
+    case remoteOnly, linked, both, checking
 
     var title: String {
         switch self {
@@ -28,6 +32,8 @@ nonisolated enum GallerySyncState: Equatable, Sendable {
         case .failed: "Sync failed"
         case .remoteOnly: "Only in Immich"
         case .linked: "In Immich; backup not confirmed"
+        case .both: "On device and in Immich"
+        case .checking: "Checking photo status"
         }
     }
 
@@ -39,13 +45,51 @@ nonisolated enum GallerySyncState: Equatable, Sendable {
         case .paused: "pause.circle"
         case .failed: "exclamationmark.icloud"
         case .remoteOnly, .linked: "icloud"
+        case .both: "checkmark.icloud"
+        case .checking: "ellipsis"
         }
     }
 
     var showsBadge: Bool {
         switch self {
-        case .synced, .remoteOnly, .linked: false
+        case .synced, .both: false
         default: true
+        }
+    }
+
+    /// 存在关系与完整原片备份分开。已接受的同版本关联跨离线/重启有效，调度条件不撤销事实。
+    static func presentation(identity: DeviceGalleryIdentity?, job: PhotoBackupJob?,
+                             remoteID: String?, remoteRevision: Date?, remoteOnlyConfirmed: Bool,
+                             enabled: Bool, connected: Bool, active: Bool, isExecuting: Bool) -> Self
+    {
+        let state = resolve(identity: identity, job: job, enabled: enabled, connected: connected,
+                            active: active, isExecuting: isExecuting)
+        if case .uploading = state {
+            return state
+        }
+        if case .failed = state {
+            return state
+        }
+        guard let identity else { return remoteOnlyConfirmed ? .remoteOnly : .checking }
+        let sameRemote = remoteID == nil || identity.remoteID?.lowercased() == remoteID?.lowercased()
+        let changedRemote: Bool = if let remoteRevision, let linkedRevision = identity.remoteDisplayRevision {
+            !RemoteDisplayRevision.matches(linkedRevision, remoteRevision)
+        } else {
+            false
+        }
+        if sameRemote, !changedRemote, identity.remoteID != nil, identity.remoteDisplayRevision != nil {
+            return .both
+        }
+        // 完整回读的当前版本回执本身是云端存在证据；已发现展示版本变化则必须撤销旧结论。
+        if state == .synced, sameRemote, !changedRemote {
+            return .synced
+        }
+        guard let job, job.source.localID == identity.localID, job.source.modifiedAt == identity.modifiedAt else {
+            return .checking
+        }
+        switch state {
+        case .linked, .synced: return .checking
+        default: return state
         }
     }
 
@@ -110,7 +154,7 @@ nonisolated enum DeviceGalleryMerge {
             guard let identity = local.deviceIdentity else { continue }
             let remoteID = identity.remoteID?.lowercased()
             if let remoteID, let cloud = remoteByID[remoteID], !claimed.contains(remoteID),
-               identity.remoteDisplayRevision == nil || identity.remoteDisplayRevision == cloud.thumbnailRevision
+               identity.remoteDisplayRevision.map({ RemoteDisplayRevision.matches($0, cloud.thumbnailRevision) }) ?? true
             {
                 // API 身份沿用服务器 UUID；UI 身份、拍摄排序和本机来源仍属于原照片。
                 var merged = cloud

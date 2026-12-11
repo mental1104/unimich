@@ -17,6 +17,10 @@ import Photos
     @ObservationIgnored private var associations: [LocalMediaAssociation] = []
     @ObservationIgnored private var states: [String: GallerySyncState] = [:]
     @ObservationIgnored private var checkpoints: [String: PhotoBackupJob] = [:]
+    @ObservationIgnored private var openingAliases: [String: DeviceGalleryIdentity] = [:]
+    @ObservationIgnored private var remoteVersions: [String: Date] = [:]
+    @ObservationIgnored private var remoteCatalogTask: Task<Void, Never>?
+    @ObservationIgnored private var remoteCatalogEpoch = UUID()
 
     /// 注册元数据发布回调；不弹权限框，授权由图库显式入口触发。
     init() {
@@ -29,6 +33,9 @@ import Photos
         scope = next; epoch = UUID(); task?.cancel(); task = nil
         summaries = [:]; remoteAliases = [:]; jobs = []; associations = []
         states = [:]; syncCounts = [:]; checkpoints = [:]
+        openingAliases = [:]
+        remoteVersions = [:]
+        remoteCatalogTask?.cancel(); remoteCatalogEpoch = UUID()
         library.reset()
         revision &+= 1
         didChange?([])
@@ -42,11 +49,20 @@ import Photos
     }
 
     /// jobs 来自同账号持久队列；associations 为完整有效目录，nil 在索引准备期间保留上一份已接受关联。
-    func update(jobs: [PhotoBackupJob], associations: [LocalMediaAssociation]?, scope: MediaAccountScope) {
+    func update(jobs: [PhotoBackupJob], associations: [LocalMediaAssociation]?, scope: MediaAccountScope,
+                invalidatedRemoteIDs: Set<UUID> = [])
+    {
         guard self.scope == scope else { return }
         self.jobs = jobs
         if let associations {
-            self.associations = associations
+            // 恢复中的空页不是撤销证据；仅已明确失效的远端 ID、Photos 当前版本或权限变化能撤销事实。
+            let saved = Dictionary(self.associations.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })
+            let fresh = Dictionary(associations.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })
+            self.associations = Array(saved.merging(fresh) { _, new in new }.values)
+        }
+        self.associations.removeAll { invalidatedRemoteIDs.contains($0.remoteID) }
+        for id in invalidatedRemoteIDs {
+            openingAliases[id.uuidString.lowercased()] = nil
         }
         // 完整任务索引已在 build 的后台遍历中构造；这里只保存构建期间到达的窄检查点。
         checkpoints.removeAll(keepingCapacity: true)
@@ -82,6 +98,8 @@ import Photos
         case .synced: "synced"
         case .linked: "linked"
         case .remoteOnly: "remote"
+        case .both: "linked"
+        case .checking: "checking"
         }
     }
 
@@ -101,7 +119,71 @@ import Photos
     /// id 为任一图库身份；只查内存，不读取资源或发起网络请求。
     func identity(assetID: String) -> DeviceGalleryIdentity? {
         _ = revision
-        return summaries[assetID]?.deviceIdentity ?? remoteAliases[assetID.lowercased()]
+        if let identity = summaries[assetID]?.deviceIdentity ?? remoteAliases[assetID.lowercased()] {
+            return identity
+        }
+        guard let saved = openingAliases[assetID.lowercased()] else { return nil }
+        if let current = summaries[saved.presentationID]?.deviceIdentity {
+            return current.modifiedAt == saved.modifiedAt ? saved : nil
+        }
+        return library.hasCompleteInventory ? nil : saved
+    }
+
+    /// 只接受实际发布的远端正向版本变化；部分目录缺项不构成删除证据。
+    func observeRemoteAssets(_ assets: [TimelineAssetSummary]) {
+        var changed = false
+        for asset in assets where !asset.isDeviceOnly {
+            let id = asset.id.lowercased()
+            if remoteVersions[id] != asset.thumbnailRevision {
+                remoteVersions[id] = asset.thumbnailRevision
+                changed = true
+            }
+        }
+        if changed {
+            revision &+= 1
+        }
+    }
+
+    func remoteRevision(for identity: DeviceGalleryIdentity) -> Date? {
+        _ = revision
+        return identity.remoteID.flatMap { remoteVersions[$0.lowercased()] }
+    }
+
+    /// 完整目录的版本索引在后台构造；主线程只原子替换，不逐项遍历大型图库。
+    func observeRemoteCatalog(_ snapshot: TimelineBootstrapSnapshot) {
+        remoteCatalogTask?.cancel()
+        let epoch = UUID(); remoteCatalogEpoch = epoch
+        remoteCatalogTask = Task { [weak self] in
+            let operation = Task.detached(priority: .utility) {
+                var versions: [String: Date] = [:]
+                for asset in snapshot.assetsByBucket.values.joined() {
+                    try Task.checkCancellation()
+                    versions[asset.id.lowercased()] = asset.thumbnailRevision
+                }
+                return versions
+            }
+            do {
+                let versions = try await withTaskCancellationHandler { try await operation.value } onCancel: { operation.cancel() }
+                guard let self, !Task.isCancelled, remoteCatalogEpoch == epoch else { return }
+                remoteVersions = versions
+                revision &+= 1
+            } catch { /* 取消/账号退役不发布部分版本目录。 */ }
+        }
+    }
+
+    /// 首屏只读恢复已有版本证据；PhotoKit 当前版本已由调用方批量核对，不等待网络或全库扫描。
+    func restoreOpeningAssociations(_ links: [LocalMediaAssociation], scope: MediaAccountScope) {
+        guard self.scope == scope, !links.isEmpty else { return }
+        for link in links {
+            openingAliases[link.remoteID.uuidString.lowercased()] = .init(
+                localID: link.localIdentity.localIdentifier, modifiedAt: link.localIdentity.modificationDate,
+                remoteID: link.remoteID.uuidString.lowercased(), remoteDisplayRevision: link.displayRevision ?? link.remoteRevision
+            )
+        }
+        let byID = Dictionary(associations.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })
+        associations = Array(byID.merging(Dictionary(links.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })) { _, new in new }.values)
+        rebuild()
+        revision &+= 1
     }
 
     /// 在后台构建元数据投影；epoch 只接受最新目录和账号，取消不会发布半份图库。
@@ -141,9 +223,7 @@ import Photos
         let jobsByID = Dictionary(jobs.map { ($0.source.localID, $0) }, uniquingKeysWith: { older, newer in
             (older.source.modifiedAt ?? .distantPast) > (newer.source.modifiedAt ?? .distantPast) ? older : newer
         })
-        let links = Dictionary(associations.map { ($0.localIdentity.localIdentifier, $0) }, uniquingKeysWith: { older, newer in
-            older.remoteRevision > newer.remoteRevision ? older : newer
-        })
+        let links = Dictionary(grouping: associations, by: { $0.localIdentity.localIdentifier })
         var summaries: [String: TimelineAssetSummary] = [:]
         var aliases: [String: DeviceGalleryIdentity] = [:]
         var states: [String: GallerySyncState] = [:]
@@ -151,7 +231,8 @@ import Photos
         for item in items {
             try Task.checkCancellation()
             var identity = DeviceGalleryIdentity(localID: item.id, modifiedAt: item.revision)
-            if let link = links[item.id], link.localIdentity.modificationDate == item.revision {
+            // 先按当前本机版本筛选，避免另一旧版本的较新远端时间盖掉有效关联。
+            if let link = DeviceGalleryIdentity.currentAssociation(links[item.id] ?? [], modifiedAt: item.revision) {
                 identity.remoteID = link.remoteID.uuidString.lowercased()
                 identity.remoteDisplayRevision = link.displayRevision ?? link.remoteRevision
             }

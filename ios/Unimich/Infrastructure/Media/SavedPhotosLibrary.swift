@@ -113,6 +113,8 @@ final class SavedPhotosLibrary: NSObject {
     private(set) var limited = false
     private(set) var albumTitle = "Remmich"
     private(set) var catalogRevision = 0
+    /// 有界首屏不是完整目录，不能据其缺项认定照片已删除。
+    private(set) var hasCompleteInventory = false
     /// 设备主图库复用同一 PhotoKit 枚举；仅发布元数据变化，不发放上传权限。
     @ObservationIgnored var catalogDidChange: (() -> Void)?
     @ObservationIgnored private var itemsByTimelineID: [String: SavedPhoto] = [:]
@@ -267,6 +269,7 @@ final class SavedPhotosLibrary: NSObject {
     }
 
     private func invalidateInventory() {
+        hasCompleteInventory = false
         generation = UUID()
         loadedAuthorization = nil
         inventoryLoad?.task.cancel()
@@ -319,6 +322,7 @@ final class SavedPhotosLibrary: NSObject {
                     guard let self, !Task.isCancelled, generation == owner,
                           PHPhotoLibrary.authorizationStatus(for: .readWrite) == authorization else { return }
                     publishedAuthorization = authorization
+                    hasCompleteInventory = true
                     publishItems(snapshot.items, preparedIndex: index, changed: changed)
                     albumTitle = snapshot.title
                     resolvedAlbumID = snapshot.albumID

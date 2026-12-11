@@ -5,6 +5,20 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct TimelineAssetOverlayTests {
+    @Test func savedPhotoDoesNotShowRedundantCheckmarkButDownloadRemainsVisible() throws {
+        let base = Self.asset(video: false)
+        let asset = TimelineAssetSummary(
+            id: base.id, ownerID: base.ownerID, capturedAt: base.capturedAt, uploadedAt: base.uploadedAt,
+            localOffsetHours: 0, mediaKind: .image, durationMilliseconds: nil, aspectRatio: 1,
+            isFavorite: false, visibility: .timeline, livePhotoVideoID: nil, stack: nil,
+            projectionType: nil, thumbhash: nil, thumbnailRevision: base.thumbnailRevision
+        )
+        #expect(!TimelineAssetOverlay.isVisible(for: asset, savedToPhotos: true))
+        #expect(try coverage(TimelineAssetOverlay(asset: asset, savedToPhotos: true).frame(width: 120, height: 120)) == 0)
+        #expect(TimelineAssetOverlay.isVisible(for: asset, savedToPhotos: true, isDownloading: true))
+        #expect(try coverage(TimelineAssetOverlay(asset: asset, savedToPhotos: true, isDownloading: true).frame(width: 120, height: 120)) > 0)
+    }
+
     @Test(arguments: [false, true], [false, true])
     func openingOverlayFadesContinuouslyInsteadOfDisappearing(video: Bool, favorite: Bool) throws {
         let asset = Self.asset(video: video, favorite: favorite)

@@ -191,7 +191,7 @@ import UIKit
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(asset: TimelineAssetSummary, saved: Bool, downloading: Bool,
+    func configure(asset: TimelineAssetSummary, saved _: Bool, downloading: Bool,
                    syncState: GallerySyncState?, hiddenLivePhoto: Bool = false)
     {
         favorite.isHidden = !asset.isFavorite
@@ -243,9 +243,10 @@ import UIKit
         } else {
             duration.text = nil
         }
-        transfer.isHidden = !saved && !downloading
-        transfer.image = UIImage(systemName: downloading ? "arrow.down.circle" : "checkmark")
-        transfer.accessibilityLabel = L10n.string(downloading ? "Download in progress" : "Saved to Photos")
+        // 本机关联由图库身份处理，不再重复显示“已保存”勾；保留实际下载提示。
+        transfer.isHidden = !downloading
+        transfer.image = UIImage(systemName: "arrow.down.circle")
+        transfer.accessibilityLabel = L10n.string("Download in progress")
         setNeedsLayout()
     }
 

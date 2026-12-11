@@ -273,17 +273,24 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
     }
 
     /// 与备份检查点同事务保存的显示关联；仅供同账号、当前Photos授权/版本的Reader再次核证。
-    func loadPhotoSyncAssociations(scope: MediaAccountScope) throws -> [LocalMediaAssociation] {
+    func loadPhotoSyncAssociations(scope: MediaAccountScope, remoteIDs: [UUID]? = nil) throws -> [LocalMediaAssociation] {
+        if let remoteIDs, remoteIDs.isEmpty {
+            return []
+        }
+        if let remoteIDs, remoteIDs.count > 64 {
+            throw LocalMediaMetadataError.invalidBatch
+        }
         guard try canRead(scope) else { return [] }
         let db = try preparedDatabase(scope: scope)
         guard try db.scalarInt64("SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='photo_sync_associations'") == 1 else { return [] }
         let generation = try db.scalarInt64("SELECT accepted_generation FROM main.sync_state WHERE scope=?", [.text(scope.cacheNamespace)]) ?? -1
+        let filter = remoteIDs.map { " AND m.remote_id IN (" + Array(repeating: "?", count: $0.count).joined(separator: ",") + ")" } ?? ""
         return try db.query("""
         SELECT m.payload,a.updated_at,a.checksum,a.owner_id,a.is_trashed,a.is_offline,a.kind
         FROM main.photo_sync_associations m
         LEFT JOIN main.assets a ON a.scope=m.scope AND a.generation=? AND a.asset_id=lower(m.remote_id)
         WHERE m.scope=?
-        """, [.int64(generation), .text(scope.cacheNamespace)]) { row in
+        """ + filter, [.int64(generation), .text(scope.cacheNamespace)] + (remoteIDs ?? []).map { .text($0.uuidString) }) { row in
             let value = try Self.decode(LocalMediaAssociation.self, from: row.text(0))
             guard value.displayRevision == nil,
                   let version = row.optionalDouble(1), version.isFinite,

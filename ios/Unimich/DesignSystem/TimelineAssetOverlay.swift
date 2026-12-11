@@ -23,10 +23,10 @@ struct TimelineAssetOverlay: View {
     var isDownloading = false
     var syncState: GallerySyncState?
 
-    static func isVisible(for asset: TimelineAssetSummary, savedToPhotos: Bool = false, isDownloading: Bool = false,
+    static func isVisible(for asset: TimelineAssetSummary, savedToPhotos _: Bool = false, isDownloading: Bool = false,
                           syncState: GallerySyncState? = nil) -> Bool
     {
-        syncState?.showsBadge == true || savedToPhotos || isDownloading || asset.isFavorite || TimelineAssetBadgeOverlay.isVisible(for: asset) || asset.mediaKind == .video
+        syncState?.showsBadge == true || isDownloading || asset.isFavorite || TimelineAssetBadgeOverlay.isVisible(for: asset) || asset.mediaKind == .video
     }
 
     var body: some View {
@@ -60,21 +60,20 @@ struct TimelineAssetOverlay: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .shadow(radius: 3)
             }
-            if savedToPhotos || isDownloading {
-                Image(systemName: isDownloading ? "arrow.down.circle" : "checkmark")
+            if isDownloading {
+                Image(systemName: "arrow.down.circle")
                     .font(.caption2.weight(.semibold)).foregroundStyle(.white)
                     .padding([.bottom, .trailing], 3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .shadow(radius: 3)
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                    .accessibilityLabel(isDownloading ? "Download in progress" : "Saved to Photos")
+                    .accessibilityLabel("Download in progress")
             }
         }
         .opacity(isHidden ? 0 : 1)
         // UIKit-hosted cells do not inherit the presenting SwiftUI transaction.
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: isHidden)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: isDownloading)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: savedToPhotos)
         .allowsHitTesting(false)
     }
 

@@ -1,5 +1,15 @@
 import Foundation
 
+/// 服务端展示版本使用毫秒 UTC。不同 Foundation 日期解析器会为同一毫秒产生不同的 Double 尾数。
+/// 仅归一化远端展示键；Photos 修改版本和备份摘要仍使用各自的严格验证。
+nonisolated enum RemoteDisplayRevision {
+    static func matches(_ lhs: Date, _ rhs: Date) -> Bool {
+        let left = (lhs.timeIntervalSince1970 * 1000).rounded()
+        let right = (rhs.timeIntervalSince1970 * 1000).rounded()
+        return left.isFinite && right.isFinite && left == right
+    }
+}
+
 /// 新鲜官方资源详情的只读安全子集；缺少状态保持未知，不能用旧服务端缺字段推断可替代媒体。
 nonisolated struct LocalMediaRemoteAsset: Decodable, Equatable, Sendable {
     let id: UUID
@@ -75,7 +85,7 @@ nonisolated struct LocalMediaAssociation: Codable, Equatable, Sendable {
     }
 
     func matchesDisplayRevision(_ revision: Date) -> Bool {
-        (displayRevision ?? remoteRevision).timeIntervalSince1970 == revision.timeIntervalSince1970
+        RemoteDisplayRevision.matches(displayRevision ?? remoteRevision, revision)
     }
 
     /// 显式编码本机身份，避免为历史领域模型添加跨文件隐式Codable合成；不写任何token或服务器凭据。

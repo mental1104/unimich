@@ -352,6 +352,24 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         return Array(result.values)
     }
 
+    /// 冷启动首屏仅恢复已有只读凭据，不启动匹配，也不为图片读取授予许可。
+    func savedGalleryAssociations(remoteIDs: [UUID], scope requestedScope: MediaAccountScope) async throws -> [LocalMediaAssociation] {
+        guard remoteIDs.count <= 64, scope == requestedScope else { return [] }
+        let access = inventory.authorization, run = generation
+        guard access == .full || access == .limited else { return [] }
+        let links = try await displayPersistence.lookup(remoteIDs: remoteIDs, scope: requestedScope, access: access)
+        guard !Task.isCancelled, scope == requestedScope, generation == run, inventory.authorization == access else { throw CancellationError() }
+        return links.filter { !rejectedDisplayAssociationIDs.contains($0.remoteID) }
+    }
+
+    func acceptsSavedGalleryAssociation(_ value: LocalMediaAssociation, scope: MediaAccountScope) -> Bool {
+        self.scope == scope && !rejectedDisplayAssociationIDs.contains(value.remoteID)
+    }
+
+    var galleryInvalidatedRemoteIDs: Set<UUID> {
+        rejectedDisplayAssociationIDs
+    }
+
     /// Captures authority separately from the bounded hot cache; eviction cannot revoke an in-flight image.
     func beginDisplayRead(association: LocalMediaAssociation, using manager: LibraryManagementController) throws -> LocalPhotoDisplayReadLease {
         try Task.checkCancellation()

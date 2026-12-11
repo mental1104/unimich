@@ -46,6 +46,43 @@ struct DeviceGalleryTests {
     }
 
     /// 远端编辑版本与原显示关联不符时，两份不同内容不得被静默折叠。
+    @Test func sameMillisecondFromDifferentDateDecodersMergesIntoOneRow() throws {
+        let value = "2030-02-03T04:05:06.716Z"
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timelineVersion = try #require(formatter.date(from: value))
+        let detailVersion = try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)
+        var local = asset("photos-local|camera")
+        local.deviceIdentity?.remoteID = remoteID
+        local.deviceIdentity?.remoteDisplayRevision = detailVersion
+        let base = asset(remoteID, local: false)
+        let cloud = TimelineAssetSummary(id: base.id, ownerID: base.ownerID, capturedAt: base.capturedAt,
+                                         uploadedAt: base.uploadedAt, localOffsetHours: 0, mediaKind: .image,
+                                         durationMilliseconds: nil, aspectRatio: 1, isFavorite: false, visibility: .timeline,
+                                         livePhotoVideoID: nil, projectionType: nil, thumbhash: nil, thumbnailRevision: timelineVersion)
+        let merged = try DeviceGalleryMerge.snapshot(remote: snapshot([cloud]), device: [local])
+        let all = Array(merged.assetsByBucket.values.joined())
+        #expect(all.count == 1)
+        #expect(all.first?.id == remoteID)
+        #expect(all.first?.presentationID == local.presentationID)
+        let state = GallerySyncState.presentation(identity: local.deviceIdentity, job: nil,
+                                                  remoteID: remoteID, remoteRevision: timelineVersion,
+                                                  remoteOnlyConfirmed: false, enabled: false, connected: false,
+                                                  active: true, isExecuting: false)
+        #expect(state == .both && !state.showsBadge)
+    }
+
+    @Test func millisecondRevisionComparisonDoesNotMergeRealChanges() throws {
+        let first = try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse("2030-02-03T04:05:06.716Z")
+        let next = try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse("2030-02-03T04:05:06.717Z")
+        #expect(!RemoteDisplayRevision.matches(first, next))
+        #expect(!RemoteDisplayRevision.matches(first, first.addingTimeInterval(0.001)))
+        #expect(RemoteDisplayRevision.matches(first, Date(timeIntervalSince1970: first.timeIntervalSince1970)))
+        let recovered = try JSONDecoder().decode(Date.self, from: JSONEncoder().encode(first))
+        #expect(RemoteDisplayRevision.matches(first, recovered))
+    }
+
+    /// 远端编辑版本与原显示关联不符时，两份不同内容不得被静默折叠。
     @Test func mismatchedRemoteDisplayVersionIsNotCollapsed() throws {
         var local = asset("photos-local|camera")
         local.deviceIdentity?.remoteID = remoteID
@@ -190,6 +227,108 @@ struct GallerySyncStateTests {
     /// job 可为当前队列记录或 nil；采用允许运行的固定条件以只测试任务本身的语义。
     private func resolve(_ job: PhotoBackupJob?) -> GallerySyncState {
         GallerySyncState.resolve(identity: identity, job: job, enabled: true, connected: true, active: true)
+    }
+}
+
+/// 验证实际时间线存储的异步发布和换号取消，不只测试纯合并函数。
+@Suite("Confirmed gallery presence")
+struct GalleryPresenceTests {
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    let remote = UUID(uuidString: "10000000-0000-0000-0000-000000000001")!
+
+    var identity: DeviceGalleryIdentity {
+        .init(localID: "synthetic-current", modifiedAt: date, remoteID: remote.uuidString, remoteDisplayRevision: date)
+    }
+
+    @Test(arguments: [false, true]) func confirmedPresenceSurvivesOfflineAndDisabledUpload(online: Bool) {
+        let state = presentation(identity, online: online)
+        #expect(state == .both && !state.showsBadge)
+    }
+
+    @Test func coldDecodedEvidenceDoesNotFlashChecking() throws {
+        let saved = try JSONEncoder().encode(identity)
+        let restored = try JSONDecoder().decode(DeviceGalleryIdentity.self, from: saved)
+        #expect(presentation(restored, online: false) == .both)
+    }
+
+    @Test @MainActor func earlyEmptyRestoreCannotEraseOpeningEvidenceAndSignOutRetiresIt() {
+        let gallery = DeviceGalleryController()
+        let scope = MediaAccountScope(session: .fixture)
+        gallery.configure(scope)
+        gallery.update(jobs: [], associations: [], scope: scope)
+        let link = LocalMediaAssociation(remoteID: remote, remoteRevision: date,
+                                         localIdentity: .init(localIdentifier: identity.localID, modificationDate: date, mediaKind: .image),
+                                         checksum: Data(repeating: 1, count: 20).base64EncodedString(), source: .checksum, displayRevision: date)
+        gallery.restoreOpeningAssociations([link], scope: scope)
+        #expect(gallery.identity(assetID: remote.uuidString) == identity)
+        gallery.update(jobs: [], associations: [], scope: scope)
+        #expect(gallery.identity(assetID: remote.uuidString) == identity)
+        gallery.update(jobs: [], associations: nil, scope: scope, invalidatedRemoteIDs: [remote])
+        #expect(gallery.identity(assetID: remote.uuidString) == nil)
+        gallery.restoreOpeningAssociations([link], scope: scope)
+        gallery.configure(nil)
+        #expect(gallery.identity(assetID: remote.uuidString) == nil)
+        gallery.restoreOpeningAssociations([link], scope: scope)
+        #expect(gallery.identity(assetID: remote.uuidString) == nil)
+    }
+
+    @Test func changedRemoteVersionRevokesBlankBadge() {
+        let state = presentation(identity, revision: date.addingTimeInterval(1))
+        #expect(state == .checking && state.showsBadge)
+    }
+
+    @Test func newerRemoteTimestampCannotShadowCurrentLocalVersion() {
+        func link(localVersion: Date, remoteVersion: Date) -> LocalMediaAssociation {
+            .init(remoteID: remote, remoteRevision: remoteVersion,
+                  localIdentity: .init(localIdentifier: identity.localID, modificationDate: localVersion, mediaKind: .image),
+                  checksum: Data(repeating: 1, count: 20).base64EncodedString(), source: .checksum, displayRevision: date)
+        }
+        let current = link(localVersion: date, remoteVersion: date)
+        let old = link(localVersion: date.addingTimeInterval(-1), remoteVersion: date.addingTimeInterval(1))
+        #expect(DeviceGalleryIdentity.currentAssociation([old, current], modifiedAt: date) == current)
+        #expect(DeviceGalleryIdentity.currentAssociation([old], modifiedAt: date) == nil)
+    }
+
+    @Test func bareAssociationAndIncompleteInventoryNeverClaimBothOrRemoteOnly() {
+        var bare = identity; bare.remoteDisplayRevision = nil
+        #expect(presentation(bare) == .checking)
+        #expect(presentation(nil) == .checking)
+        #expect(presentation(nil, absent: true) == .remoteOnly)
+        #expect(GallerySyncState.remoteOnly.showsBadge)
+        #expect(GallerySyncState.linked.showsBadge)
+    }
+
+    @Test func failedAndExecutingWorkRemainVisible() throws {
+        var job = PhotoBackupJob(source: .init(localID: identity.localID, modifiedAt: date, kind: .photo))
+        try job.begin()
+        #expect(presentation(identity, job: job) == .uploading(.exporting))
+        job.fail(.network)
+        #expect(presentation(identity, job: job) == .failed(.network))
+    }
+
+    @Test func boundedPersistedLookupRestoresOnlyRequestedAccountAndAsset() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let scope = MediaAccountScope(session: .fixture)
+        let url = root.appending(path: "catalog.sqlite")
+        let store = SQLiteLibraryIndexStore(databaseURL: url)
+        try await store.prepare(scope: scope)
+        let link = LocalMediaAssociation(remoteID: remote, remoteRevision: date,
+                                         localIdentity: .init(localIdentifier: identity.localID, modificationDate: date, mediaKind: .image),
+                                         checksum: Data(repeating: 1, count: 20).base64EncodedString(), source: .checksum, displayRevision: date)
+        try await store.cachePhotoSyncAssociations([link], scope: scope)
+        let cold = SQLiteLibraryIndexStore(databaseURL: url)
+        #expect(try await cold.loadPhotoSyncAssociations(scope: scope, remoteIDs: [remote]) == [link])
+        #expect(try await cold.loadPhotoSyncAssociations(scope: scope, remoteIDs: [UUID()]).isEmpty)
+        #expect(try await cold.loadPhotoSyncAssociations(scope: scope, remoteIDs: []).isEmpty)
+    }
+
+    private func presentation(_ identity: DeviceGalleryIdentity?, job: PhotoBackupJob? = nil, online: Bool = true,
+                              revision: Date? = nil, absent: Bool = false) -> GallerySyncState
+    {
+        GallerySyncState.presentation(identity: identity, job: job, remoteID: remote.uuidString,
+                                      remoteRevision: revision ?? date, remoteOnlyConfirmed: absent,
+                                      enabled: false, connected: online, active: true, isExecuting: online)
     }
 }
 

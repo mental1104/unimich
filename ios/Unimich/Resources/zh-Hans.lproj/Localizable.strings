@@ -1949,6 +1949,9 @@
 "Verifying backup" = "正在核验备份";
 "Syncing" = "同步中";
 "Synced" = "已同步";
+"On device and in Immich" = "本机和云端均有";
+"Checking photo status" = "正在核对照片状态";
+"Not connected — showing last confirmed photo status" = "未连接服务器，保留上次确认的照片状态";
 "Sync paused" = "同步暂停";
 "Sync failed" = "同步失败";
 "Only in Immich" = "仅云端";

@@ -234,6 +234,7 @@ final class MediaLibraryController {
 
     private var session: AccountSession?
     let management: LibraryManagementController
+    @ObservationIgnored private let libraryIndexStore: SQLiteLibraryIndexStore
     let photoBackups = PhotoBackupController.production()
     /// 页面和自动驱动持有同一组织Controller，避免关闭页面后丢失前台自动化或另造成员队列。
     @ObservationIgnored lazy var photoBackupAlbumSync = PhotoBackupAlbumSyncController(matching: localMediaMatches)
@@ -280,14 +281,16 @@ final class MediaLibraryController {
 
     /// 默认沿用现有网络/导出依赖；profileImageSession隔离头像，localLivePhotoReader/remote仅替换本机读取与fresh详情来源。
     /// imageDataLoader/exports提供原图片与导出服务，localMediaMatches/localPhotoReader保留普通本机路由；remote为nil时使用当前鉴权client。
+    /// libraryIndexStore仅为图库首屏恢复使用会话现有账号索引，不修改备份存储的既有所有权。
     init(imageDataLoader: (any DataLoading)? = nil, exports: MediaExportController? = nil,
          localMediaMatches: LocalMediaMatchController? = nil,
          localPhotoReader: any LocalPhotoMediaReading = PhotoKitLocalPhotoMediaReader(), profileImageSession: URLSession = .shared,
          localLivePhotoReader: any LocalLivePhotoMediaReading = PhotoKitLocalLivePhotoMediaReader(), remote: (any LocalMediaMatchingReading)? = nil,
-         management: LibraryManagementController = LibraryManagementController())
+         management: LibraryManagementController = LibraryManagementController(), libraryIndexStore: SQLiteLibraryIndexStore = .init())
     {
         self.imageDataLoader = imageDataLoader
         self.management = management
+        self.libraryIndexStore = libraryIndexStore
         self.exports = exports ?? MediaExportController()
         self.localMediaMatches = localMediaMatches ?? LocalMediaMatchController.production()
         self.localPhotoReader = localPhotoReader
@@ -311,6 +314,7 @@ final class MediaLibraryController {
     /// Saved Photos仍由独立库和scope提供媒体；专用远端配对helper在此模式直接miss，不复用原片导出。
     init(savedPhotosLibrary: SavedPhotosLibrary, scope: MediaAccountScope) {
         management = LibraryManagementController()
+        libraryIndexStore = .init()
         self.savedPhotosLibrary = savedPhotosLibrary
         self.scope = scope
         localMediaMatches = LocalMediaMatchController.production()
@@ -1799,6 +1803,8 @@ final class MediaLibraryController {
         residencyLoadTask = Task { [weak self] in
             await residency.updatePlan(plan, scopeGeneration: scopeGeneration)
             guard !Task.isCancelled, let self, residencyPreloadGeneration == generation else { return }
+            await prepareGalleryPresence(Array(plan.viewportAssets.prefix(64)))
+            guard !Task.isCancelled, residencyPreloadGeneration == generation else { return }
             try? await localMediaMatches.warmDisplaySources(warm, using: management)
         }
         updateThumbnailPreloading(plan, targetPixels: targetPixels)
@@ -2254,7 +2260,9 @@ final class MediaLibraryController {
                         galleryLinksRequested = !Task.isCancelled && galleryLinksEpoch == epoch
                         continue
                     }
-                    deviceGallery.update(jobs: latestJobs, associations: links, scope: scope)
+                    deviceGallery.update(jobs: latestJobs,
+                                         associations: localMediaMatches.enabled && localMediaMatches.sourcePolicyReady ? links : nil, scope: scope,
+                                         invalidatedRemoteIDs: localMediaMatches.galleryInvalidatedRemoteIDs)
                 } catch {
                     // 账号/授权变化不撤回设备照片；新的有效索引发布会再次请求投影。
                     guard !Task.isCancelled, galleryLinksEpoch == epoch else { return }
@@ -2288,15 +2296,64 @@ final class MediaLibraryController {
         let savedIdentity = savedPhotosLibrary?.item(timelineID: asset.id).map {
             DeviceGalleryIdentity(localID: $0.id, modifiedAt: $0.revision)
         }
-        let identity = asset.deviceIdentity ?? deviceGallery.identity(assetID: asset.id) ?? savedIdentity
+        let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let permitsPhotos = access == .authorized || access == .limited
+        // 新目录一旦接受就以它为准，旧网格携带的身份不能越过编辑/删除/权限变化复活。
+        let retainedIdentity = !deviceGallery.library.hasCompleteInventory ? asset.deviceIdentity : nil
+        let identity = permitsPhotos ? (deviceGallery.identity(assetID: asset.id) ?? retainedIdentity ?? savedIdentity) : nil
         let job = identity.flatMap { identity in
             photoBackups.queue.accountScope == scope ? photoBackups.queue.job(localID: identity.localID) : nil
         }
-        return GallerySyncState.resolve(identity: identity, job: job,
-                                        enabled: !photoBackups.waitingForUploadWiFi
-                                            && (photoBackups.nativeForegroundBackupEnabled || photoBackups.running || photoBackups.automaticRunning),
-                                        connected: activeAPIURL != nil, active: galleryIsActive,
-                                        isExecuting: galleryActiveUploadID != nil && job.map { photoBackups.queue.isActive($0.id) } == true)
+        return GallerySyncState.presentation(identity: identity, job: job,
+                                             remoteID: asset.isDeviceOnly ? nil : asset.id,
+                                             remoteRevision: asset.isDeviceOnly ? identity.flatMap { deviceGallery.remoteRevision(for: $0) } : asset.thumbnailRevision,
+                                             remoteOnlyConfirmed: access == .authorized && deviceGallery.library.hasCompleteInventory
+                                                 && localMediaMatches.sourcePolicyReady && localMediaMatches.fullLibraryReconciler?.state == .completed,
+                                             enabled: !photoBackups.waitingForUploadWiFi
+                                                 && (photoBackups.nativeForegroundBackupEnabled || photoBackups.running || photoBackups.automaticRunning),
+                                             connected: activeAPIURL != nil, active: galleryIsActive,
+                                             isExecuting: galleryActiveUploadID != nil && job.map { photoBackups.queue.isActive($0.id) } == true)
+    }
+
+    /// 先恢复首屏已有证据再发布缩略图；不访问网络、不下载原片、不重新匹配整库。
+    func prepareGalleryPresence(_ assets: [TimelineAssetSummary]) async {
+        guard let scope else { return }
+        deviceGallery.observeRemoteAssets(assets)
+        let ids = Array(Set(assets.filter { deviceGallery.identity(assetID: $0.id) == nil }.compactMap { UUID(uuidString: $0.id) })).sorted { $0.uuidString < $1.uuidString }
+        let epoch = playbackSessionGeneration
+        for start in stride(from: 0, to: ids.count, by: 64) {
+            guard !Task.isCancelled, self.scope == scope, playbackSessionGeneration == epoch else { return }
+            let batch = Array(ids[start ..< min(start + 64, ids.count)])
+            do {
+                let saved = try await localMediaMatches.savedGalleryAssociations(remoteIDs: batch, scope: scope)
+                let strong = try await libraryIndexStore.loadPhotoSyncAssociations(scope: scope, remoteIDs: batch)
+                let links = Dictionary((saved + strong).filter { localMediaMatches.acceptsSavedGalleryAssociation($0, scope: scope) }.map { ($0.remoteID, $0) }, uniquingKeysWith: { old, new in
+                    old.remoteRevision > new.remoteRevision ? old : new
+                })
+                let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+                guard access == .authorized || access == .limited else { return }
+                let current = await Self.currentGalleryAssociations(Array(links.values))
+                guard !Task.isCancelled, self.scope == scope, playbackSessionGeneration == epoch,
+                      PHPhotoLibrary.authorizationStatus(for: .readWrite) == access else { return }
+                deviceGallery.restoreOpeningAssociations(current, scope: scope)
+            } catch {
+                // 无凭据/读取失败保持未确认；不能把异常解释为“仅云端”，也不擦除已接受的事实。
+                return
+            }
+        }
+    }
+
+    @concurrent private nonisolated static func currentGalleryAssociations(_ links: [LocalMediaAssociation]) async -> [LocalMediaAssociation] {
+        guard !links.isEmpty else { return [] }
+        let result = PHAsset.fetchAssets(withLocalIdentifiers: Array(Set(links.map(\.localIdentity.localIdentifier))), options: nil)
+        var versions: [String: Date] = [:]
+        for index in 0 ..< result.count {
+            let asset = result.object(at: index)
+            if let date = asset.modificationDate {
+                versions[asset.localIdentifier] = date
+            }
+        }
+        return links.filter { versions[$0.localIdentity.localIdentifier] == $0.localIdentity.modificationDate }
     }
 
     /// item 是当前授权目录中的对象；请求只读取 Photos current，缓存身份独立于服务器上传过程。

@@ -41,7 +41,7 @@ final class AppSessionController {
         returnAccount != nil
     }
 
-    let media = MediaLibraryController()
+    let media: MediaLibraryController
     let locations: AssetLocationStore
     let timeline: ImmichTimelineRepository
     let assetDetails: any AssetDetailReading
@@ -100,6 +100,8 @@ final class AppSessionController {
         libraryIndexFailureReporter: LibraryIndexFailureReporter? = nil
     ) {
         self.timeline = timeline
+        // 首屏关联从会话现有账号索引恢复，不另读默认库或串入其他账号。
+        media = MediaLibraryController(libraryIndexStore: libraryIndexStore)
         locations = AssetLocationStore(defaults: libraryIndexPreferences, client: PhotonPlaceClient(transfers: transfers), store: libraryIndexStore)
         libraryTransfers = transfers
         self.libraryIndexStore = libraryIndexStore
@@ -181,6 +183,7 @@ final class AppSessionController {
         }
         libraryIndex.acceptedBootstrapDidChange = { [weak self] bootstrap in
             guard let self else { return }
+            media.deviceGallery.observeRemoteCatalog(bootstrap.photos)
             photos.bootstrap(bootstrap.photos)
             videos.bootstrap(bootstrap.videos)
             let isReachable = routeStatus == .connected
@@ -1218,6 +1221,8 @@ final class AppSessionController {
            let opening = await libraryIndex.prepareOpeningTimeline(session: session, limit: TimelineGridOrder.openingWindowLimit()),
            preparationIsCurrent(generation)
         {
+            await media.prepareGalleryPresence(Array(opening.assetsByBucket.values.joined()))
+            guard preparationIsCurrent(generation) else { return }
             let events = media.openingPhotosEvents()
             photos.bootstrap(opening, openingWindow: true)
             foregroundResourcesReady = true
@@ -1233,6 +1238,7 @@ final class AppSessionController {
               let bootstrap = await libraryIndex.bootstrap(session: session),
               preparationIsCurrent(generation)
         else { return }
+        media.deviceGallery.observeRemoteCatalog(bootstrap.photos)
         photos.bootstrap(bootstrap.photos)
         videos.bootstrap(bootstrap.videos)
         libraryIndex.completeBootstrapGroupedCatalogs(bootstrap)
@@ -1250,6 +1256,8 @@ final class AppSessionController {
             let opening = await libraryIndex.prepareOpeningTimeline(session: session, limit: TimelineGridOrder.openingWindowLimit(),
                                                                     mediaScope: .videos)
             guard let opening, preparationIsCurrent(generation), isAppInForeground, videos.loadState == .idle else { return }
+            await media.prepareGalleryPresence(Array(opening.assetsByBucket.values.joined()))
+            guard preparationIsCurrent(generation), isAppInForeground else { return }
             videos.bootstrap(opening, openingWindow: true)
         }
         videoOpeningTask = task

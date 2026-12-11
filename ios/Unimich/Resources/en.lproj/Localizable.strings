@@ -1949,6 +1949,9 @@
 "Verifying backup" = "Verifying backup";
 "Syncing" = "Syncing";
 "Synced" = "Synced";
+"On device and in Immich" = "On device and in Immich";
+"Checking photo status" = "Checking photo status";
+"Not connected — showing last confirmed photo status" = "Not connected — showing last confirmed photo status";
 "Sync paused" = "Sync paused";
 "Sync failed" = "Sync failed";
 "Only in Immich" = "Only in Immich";
