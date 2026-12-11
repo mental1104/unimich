@@ -1,3 +1,13 @@
+2026-12-11 搜索条件保存入口与侧栏分组衔接
+
+- 来源 dev 7c4c2da58 的隔离 worktree codex/search-save-flow；沿用官方 v3.4.2，无上游同步。核对官方 web/src/lib/components/shared-components/search-bar/SearchBar.svelte，官方未提供 Fork 登记入口；复用当前有效条件、账号目录查询及写入/缓存刷新机制。
+- SearchBar.svelte 移除搜索图标左侧的常驻“登记条件”按钮并回收留白；SearchFilters.svelte 仅在存在有效条件时显示“保存”。SearchPresetModal.svelte 改为名称、分组（含未分组）、只读条件确认与保存，不再混合登记、应用、编辑、删除和内置规则管理；侧栏原管理能力保留。成功后展开已保存搜索和目标分组，取消或保存失败保留搜索，目录读取失败可重试且禁止直接保存。
+- 不改 HTTP/API、鉴权、SDK、Go 服务、数据库/迁移或官方客户端；保留全部 Fork 条件、EXIF 校验与现有侧栏管理功能。保存包含已添加条件与当前编辑的有效条件，不会自动发起搜索。
+- Mac mini 内置 SSD 复用既有锁定依赖、SDK 构建与匹配版本 Chromium；定向浏览器单测 5/5（入口显隐、分组、取消、目录失败重试、保存失败重试），生产构建页面宽屏/窄屏 2/2，NAS 已部署资源同场景 2/2 通过。TypeScript、Svelte（0 错误/0 警告）、定向 ESLint、Prettier 和 git diff --check 通过。早期依赖路径、浏览器位置和夹具断言问题已修正；不将这些失败记为通过。
+- Web 构建来源为上述 HEAD 加本条 Web 补丁；1305 文件、37,871,251 字节，归档 SHA-256 723cdf4db3cd5d943044b5ca445f4a7304a67bfc03dd6f3cd09347b12d55d8ea。Mac/NAS 逐文件核对成功，旧 immutable 资源保留；沿用 /volume2/docker/immich/web-sidebar-20261211 只读挂载，以临时文件原子替换入口。Go 启动时缓存 SPA 入口，首次线上检查仍见旧按钮；重启 immich_server 后 /photos 入口与构建一致，两场景重跑通过。API 镜像仍为 sha256:9d344be20550ececd29d53764f336bf68f731169c50ce6782efe2d796a5e5485，ping 返回 pong；worker 未重启。
+- 浏览器验收只使用合成资料和 Mock API，没有写入生产账号；真实账号持久化、跨浏览器同步与官方客户端本轮未验证。中文实际页面截图、源码补丁和必要日志/归档保存在主仓库 .cache/web/search-save-20261211；NAS 旧资源回退包与摘要在私人 Backup/immich/deployments/search-save-20261211-1638。回退恢复该旧包的入口/资源并重启 API，保留照片、数据库与已保存搜索。
+- 独立工作区仅生成一轮生产构建，完成后移除本轮工作区缓存、误生成的根目录 .svelte-kit 与临时截图脚本，保留必要交付包、截图和日志；不清理其他会话产物。
+
 2026-12-11 窄窗口侧栏遮挡图片时的鼠标穿透修复
 
 - 来源 dev 68899caee 的隔离 worktree；沿用官方 v3.4.2 基线，本轮没有同步上游。核对官方 web/src/lib/components/layouts/UserPageLayout.svelte，仍为未隔离的 relative 主内容区；保留现有 Fork 图片、侧栏、随机浏览和右键功能。

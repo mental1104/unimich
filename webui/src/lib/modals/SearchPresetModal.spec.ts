@@ -1,84 +1,133 @@
 import { MediaType } from '#lib/constants.ts';
+import { savedSearchSidebarManager } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
 import SearchPresetModal from '#lib/modals/SearchPresetModal.svelte';
-import type { SearchPreset } from '#lib/queries/search-preset.query.ts';
+import { queryClient } from '#lib/queries/client.ts';
+import { searchCatalogQueryKey } from '#lib/queries/search-preset.query.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
-let saved: SearchPreset[];
-/** Fork隐藏接口由独立HTTP桩保存；其余API仍由共享夹具校验，模拟重新打开时从账号读取。 */
+let writes: unknown[];
+let readFails: boolean;
+let writeFails: boolean;
 beforeEach(() => {
   searchManager.reset();
-  saved = [];
+  queryClient.removeQueries({ queryKey: searchCatalogQueryKey });
+  writes = [];
+  readFails = writeFails = false;
   const original = fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
     if (!path.startsWith('/api/fork/search-presets')) return original(input, init);
-    if (request.method === 'GET') return Response.json(saved);
+    if (request.method === 'GET') {
+      return readFails
+        ? new Response(null, { status: 403 })
+        : Response.json({ presets: [], folders: [{ id: 'trips', name: 'Trips' }] });
+    }
     if (request.method === 'POST') {
       const body = await request.json();
-      saved.push({ id: crypto.randomUUID(), name: body.name, conditions: body.conditions });
-      return Response.json(saved.at(-1), { status: 201 });
+      writes.push(body);
+      return writeFails
+        ? new Response(null, { status: 500 })
+        : Response.json({ id: 'saved', ...body }, { status: 201 });
     }
     throw new Error('Unexpected preset operation');
   });
 });
-/** 关闭弹框的焦点锁，恢复原有HTTP桩，避免污染后续页面测试。 */
 afterEach(async () => {
   await userEvent.keyboard('{Escape}');
   vi.restoreAllMocks();
   searchManager.reset();
+  savedSearchSidebarManager.expanded = false;
+  savedSearchSidebarManager.folders.clear();
 });
 
-/** 登记只包含勾选的两项，复用后覆盖它们，同时保留当前城市与文字。 */
-test('registers only selected atoms and reuses them without clearing other conditions', async ({ settle }) => {
+test('saves all effective criteria into the chosen sidebar folder', async ({ settle }) => {
   searchManager.filter.mediaType = MediaType.Video;
+  searchManager.addCurrentCondition('Video');
   searchManager.filter.location.country = 'Japan';
   searchManager.addExifCondition({ field: 'iso', operator: 'gte', value: 800 });
+  const conditions = searchManager.conditionAtoms;
   const onClose = vi.fn();
-  const onApply = vi.fn();
-  await render(SearchPresetModal, { onClose, onApply });
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill('Low light');
-  await dialog.getByRole('checkbox', { name: 'country · Japan', exact: true }).click();
-  await dialog.getByRole('button', { name: 'save', exact: true }).click();
+  await render(SearchPresetModal, { onClose });
+  await page.getByRole('textbox').fill('  Low light  ');
+  const folder = page.getByRole('combobox');
+  await expect.element(folder).toBeEnabled();
+  await folder.selectOptions('trips');
+  await page.getByRole('button', { name: 'save', exact: true }).click();
   await settle();
-  expect(saved).toHaveLength(1);
-  expect(saved[0].conditions).toEqual({
-    mediaType: 'video',
-    exifConditions: [{ field: 'iso', operator: 'gte', value: 800 }],
-  });
-  searchManager.reset();
-  searchManager.filter.location.country = 'France';
-  searchManager.filter.query = 'flowers';
-  searchManager.filter.mediaType = MediaType.Image;
-  await dialog
-    .getByRole('region', { name: 'search_presets_custom' })
-    .getByRole('button', { name: 'search_preset_apply' })
-    .click();
-  expect(searchManager.filter.mediaType).toBe(MediaType.Video);
-  expect(searchManager.filter.location.country).toBe('France');
-  expect(searchManager.filter.query).toBe('flowers');
-  expect(searchManager.filter.exifConditions).toEqual([{ field: 'iso', operator: 'gte', value: 800 }]);
+  expect(writes).toEqual([
+    {
+      method: 'POST',
+      name: 'Low light',
+      folderId: 'trips',
+      conditions: {
+        mediaType: 'video',
+        country: 'Japan',
+        exifConditions: [{ field: 'iso', operator: 'gte', value: 800 }],
+      },
+    },
+  ]);
   expect(onClose).toHaveBeenCalledOnce();
-  expect(onApply).toHaveBeenCalledOnce();
+  expect(searchManager.conditionAtoms).toEqual(conditions);
+  expect(savedSearchSidebarManager.expanded).toBe(true);
+  expect(savedSearchSidebarManager.folders.has('trips')).toBe(true);
+  await expect.element(page.getByRole('button', { name: 'search_preset_apply' })).not.toBeInTheDocument();
 });
 
-/** 内置项只改变其定义字段；它们不可编辑/删除，原有精确识别规则继续使用。 */
-test('offers read-only built-in registrations and preserves unrelated criteria', async () => {
-  searchManager.filter.query = 'trip';
-  searchManager.filter.display.isFavorite = true;
+test('cancel preserves the search without writing', async () => {
+  searchManager.filter.location.country = 'Japan';
   const onClose = vi.fn();
-  await render(SearchPresetModal, { onClose, onApply: vi.fn() });
-  const builtin = page.getByRole('region', { name: 'search_presets_builtin' });
-  expect(builtin.getByRole('button').elements()).toHaveLength(6);
-  await builtin.getByRole('button', { name: 'search_preset_apply' }).nth(3).click();
-  expect(searchManager.filter.mediaCategory).toBe('steam-screenshot');
-  expect(searchManager.filter.mediaType).toBe(MediaType.Image);
-  expect(searchManager.filter.query).toBe('trip');
-  expect(searchManager.filter.display.isFavorite).toBe(true);
-  expect(builtin.getByRole('button', { name: 'delete', exact: true }).elements()).toHaveLength(0);
+  await render(SearchPresetModal, { onClose });
+  await page.getByRole('textbox').fill('Trip');
+  await page.getByRole('button', { name: 'cancel', exact: true }).click();
+  expect(writes).toEqual([]);
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(searchManager.filter.location.country).toBe('Japan');
+});
+
+test('requires a loaded catalog and supports ungrouped saves', async ({ settle }) => {
+  readFails = true;
+  searchManager.filter.query = 'trip';
+  const onClose = vi.fn();
+  await render(SearchPresetModal, { onClose });
+  await page.getByRole('textbox').fill('Trip');
+  const save = page.getByRole('button', { name: 'save', exact: true });
+  await expect.element(save).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'retry', exact: true })).toBeVisible();
+  readFails = false;
+  await page.getByRole('button', { name: 'retry', exact: true }).click();
+  await expect.element(save).toBeEnabled();
+  await save.click();
+  await settle();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ folderId: null, name: 'Trip' });
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+test('failed saves retain the name, folder and search for retry', async ({ settle, logger }) => {
+  writeFails = true;
+  searchManager.filter.location.country = 'Japan';
+  const onClose = vi.fn();
+  await render(SearchPresetModal, { onClose });
+  await page.getByRole('textbox').fill('Trip');
+  const folder = page.getByRole('combobox');
+  await expect.element(folder).toBeEnabled();
+  await folder.selectOptions('trips');
+  const save = page.getByRole('button', { name: 'save', exact: true });
+  await save.click();
+  await settle();
+  expect(logger.error).toHaveBeenCalledWith(/Search preset update failed: 500/);
+  expect(onClose).not.toHaveBeenCalled();
+  await expect.element(page.getByRole('textbox')).toHaveValue('Trip');
+  await expect.element(folder).toHaveValue('trips');
+  expect(searchManager.filter.location.country).toBe('Japan');
+  writeFails = false;
+  await save.click();
+  await settle();
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(writes).toHaveLength(2);
 });

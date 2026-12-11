@@ -220,12 +220,12 @@
     onKeepOpen();
   };
 
-  /** @returns 无；先提交有效的EXIF编辑值，再打开登记弹框，避免遗漏还未点击添加的数值。 */
-  export function openPresetRegistry() {
+  /** @returns 无；先提交有效的EXIF编辑值，再打开保存弹框，避免遗漏还未点击添加的数值。 */
+  function saveCurrentSearch() {
     if (activeFilter === 'exif' && searchExifSection?.hasPendingCondition() && !searchExifSection.addCondition())
       return;
     onKeepOpen();
-    void modalManager.show(SearchPresetModal, { onApply: onKeepOpen });
+    void modalManager.show(SearchPresetModal, {});
   }
 
   onMount(() => {
@@ -387,9 +387,9 @@
           class="bg-transparent"
           onclick={() => clear()}>{$t('clear_all')}</Button
         >
-        <Button size="small" shape="round" variant="outline" onclick={openPresetRegistry}
-          >{$t('search_preset_register')}</Button
-        >
+        {#if searchManager.conditionAtoms.length > 0}
+          <Button size="small" shape="round" variant="outline" onclick={saveCurrentSearch}>{$t('save')}</Button>
+        {/if}
         <Button size="small" shape="round" onclick={() => onSearch()}>{$t('search')}</Button>
       </div>
     </div>

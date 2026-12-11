@@ -2,36 +2,32 @@ import SearchBarHost from '#lib/components/shared-components/search-bar/SearchBa
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 
-/** 从实际入口打开登记弹框，确认组合项已移出原子菜单，登记按钮排在搜索按钮左边。 */
-test('opens registrations from the button immediately before search', async () => {
+test('shows save only for effective criteria and removes the registry shortcut', async () => {
   await authManager.load();
   searchManager.reset();
-  const original = fetch;
-  const stub = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    const request = new Request(input, init);
-    return new URL(request.url).pathname === '/api/fork/search-presets'
-      ? Promise.resolve(Response.json([]))
-      : original(input, init);
-  });
   try {
     await page.viewport(1280, 800);
     await render(SearchBarHost);
-    const register = page.getByRole('button', { name: 'search_preset_register', exact: true });
-    const search = page.getByRole('button', { name: 'search', exact: true });
-    await expect.element(register).toBeVisible();
-    expect(register.element().getBoundingClientRect().x).toBeLessThan(search.element().getBoundingClientRect().x);
-    await register.click();
-    await expect.element(page.getByRole('dialog')).toBeVisible();
-    await expect.element(page.getByRole('region', { name: 'search_presets_builtin' })).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
-    await expect.element(page.getByRole('button', { name: 'media_categories', exact: true })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'search_preset_register', exact: true }))
+      .not.toBeInTheDocument();
+    const input = page.getByRole('combobox');
+    await input.click();
+    const save = page.getByRole('button', { name: 'save', exact: true });
+    await expect.element(save).not.toBeInTheDocument();
+    await input.fill('IMG_1234');
+    await expect.element(save).toBeVisible();
+    await input.fill('');
+    await expect.element(save).not.toBeInTheDocument();
+    searchManager.filter.location.country = 'Japan';
+    await expect.element(save).toBeVisible();
+    await page.getByRole('button', { name: 'clear_all', exact: true }).click();
+    await expect.element(save).not.toBeInTheDocument();
   } finally {
-    stub.mockRestore();
     searchManager.reset();
   }
 });
