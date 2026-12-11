@@ -1185,7 +1185,7 @@ struct PhotoBackupAlbumSyncTests {
             let upload = try #require(background.runSystemBackground(using: fixture.manager))
             await withTaskCancellationHandler { await upload.value } onCancel: { upload.cancel() }
             try Task.checkCancellation()
-            #expect(background.backgroundLastResult == true && !background.running && !fixture.manager.busy)
+            #expect(background.backgroundLastResult == true && !background.running && !fixture.manager.busy, "status=\(background.status)")
             let afterUpload = try await fixture.store.loadPhotoBackups(scope: fixture.scope)
             #expect(afterUpload.jobs.map(\.stage) == [.completed] && afterUpload.backgroundAutomaticEnabled == true)
             #expect(afterUpload.jobs.first?.primaryChecksum == "qZk+NkcGgWq6PiVxeFDCbJzQ2J0=")
@@ -1539,9 +1539,29 @@ private actor AlbumSyncHTTPServer {
     }
 
     /// 真实请求鉴权/路径/JSON经过有限路由；PUT未知结果/取消可在server已写关系后发生。
+    private var metadataAcknowledged = false
+
     func response(_ request: AlbumSyncRequest) async throws -> Reply {
         active += 1
         guard !aborted, request.authorization == "Bearer album-sync-fixture", request.url.host == endpoint.host else { throw URLError(.userAuthenticationRequired) }
+        // 旧服务端不支持证明能力，不能用未识别路由提前阻断后续组织关系验证。
+        if request.method == "GET", request.url.path == "/api/fork/content/capabilities" {
+            return .init(status: 404, data: Data())
+        }
+        if request.method == "GET", request.url.path == "/api/sync/ack" {
+            let rows = metadataAcknowledged ? [["type": "SyncCompleteV1", "ack": "SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] : []
+            return try json(rows)
+        }
+        if request.method == "POST", request.url.path == "/api/sync/stream" {
+            return .init(status: 200, data: Data((#"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n").utf8))
+        }
+        if request.method == "POST", request.url.path == "/api/sync/ack" {
+            guard let body = request.body,
+                  try JSONSerialization.jsonObject(with: body) as? [String: [String]] == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]]
+            else { throw URLError(.cannotDecodeContentData) }
+            metadataAcknowledged = true
+            return .init(status: 204, data: Data())
+        }
         events.append((request.method, request.url.path))
         let path = request.url.path
         let targets = [albumSyncTarget1, albumSyncTarget2] + created.keys.sorted { $0.uuidString < $1.uuidString }
@@ -1748,7 +1768,7 @@ private final nonisolated class AlbumSyncURLProtocol: URLProtocol, @unchecked Se
                 do {
                     let reply = try await server.response(captured)
                     if let self, !Task.isCancelled, !loading.withLock({ $0.stopped }) {
-                        guard let response = HTTPURLResponse(url: captured.url, statusCode: reply.status, httpVersion: nil, headerFields: ["Content-Type": "application/json"]) else { throw URLError(.badServerResponse) }
+                        guard let response = HTTPURLResponse(url: captured.url, statusCode: reply.status, httpVersion: nil, headerFields: ["Content-Type": captured.url.path == "/api/sync/stream" ? "application/jsonlines+json" : "application/json"]) else { throw URLError(.badServerResponse) }
                         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed); client?.urlProtocol(self, didLoad: reply.data); client?.urlProtocolDidFinishLoading(self)
                     }
                 } catch {

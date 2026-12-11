@@ -39,8 +39,9 @@ private struct LensTransport: ClientTransport {
         let nextCursor: String
         if mode == .smart {
             #expect(operationID == "searchSmart")
-            #expect(json["lensModel"] as? String == "Synthetic Lens")
-            #expect(json["filter"] == nil)
+            let filter = try #require(json["filter"] as? [String: Any])
+            #expect((filter["lensModel"] as? [String: String])?["eq"] == "Synthetic Lens")
+            #expect(json["lensModel"] == nil)
             let page = try #require(json["page"] as? Int)
             #expect(page == 1 || page == 2)
             nextPage = page == 1 ? "\"2\"" : "null"

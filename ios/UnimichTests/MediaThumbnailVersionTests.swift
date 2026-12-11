@@ -14,7 +14,7 @@ struct MediaThumbnailVersionTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let old = Date(timeIntervalSince1970: 100.1), current = Date(timeIntervalSince1970: 100.2)
         #expect(old.ISO8601Format() == current.ISO8601Format())
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         defer { media.clearAll() }
         let oldFile = directory.appending(path: LibraryThumbnailCache.displayThumbnailFilename(assetID: "synthetic", updatedAt: old))

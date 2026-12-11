@@ -565,6 +565,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                     if let items = controller.tabBar.items, items.count == controller.tabs.count {
                         for (item, tab) in zip(items, controller.tabs) {
                             item.title = tab.title
+                            item.accessibilityLabel = tab.title
                         }
                     }
                     controller.setTabs(controller.tabs, animated: false)

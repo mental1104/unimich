@@ -72,7 +72,7 @@ struct PhotosSceneGeometryTests {
     }
 
     /// 实际UICollectionView反复折叠/展开保持封面屏幕Y；原始隐藏目标可跳转，选择模式恢复所有原片。
-    @Test @MainActor func controllerAnchorsCoverAndUsesOriginalSelectionAndViewerNeighbors() throws {
+    @Test @MainActor func controllerAnchorsCoverAndUsesOriginalSelectionAndViewerNeighbors() async throws {
         let assets = photosSceneAssets(240)
         let catalog = TimelineSemanticCatalog(assets: assets)
         let runtime = TimelineSemanticRuntime()
@@ -102,7 +102,9 @@ struct PhotosSceneGeometryTests {
         for iteration in 0 ..< 4 {
             #expect(controller.toggleSceneGroup(at: cover))
             input.scenePlan = photosScenePlan(assets, expanded: iteration % 2 == 0, revision: UInt64(iteration + 2))
-            controller.update(input); collection.layoutIfNeeded()
+            controller.update(input)
+            try await waitForScene { source.snapshot().itemIdentifiers.contains(assets[20].id) == (iteration % 2 == 0) }
+            collection.layoutIfNeeded()
             let currentY = try photosSceneFrame(cover, collection: collection, source: source).midY - collection.contentOffset.y
             #expect(abs(currentY - screenY) < 1)
         }
@@ -110,9 +112,16 @@ struct PhotosSceneGeometryTests {
         runtime.prepareRootReturn(assetID: assets[20].id)
         controller.update(input); collection.layoutIfNeeded()
         let targetY = try photosSceneFrame(cover, collection: collection, source: source).midY - collection.contentOffset.y
-        #expect(abs(targetY - collection.bounds.height * 0.5) < 1)
+        let targetFrame = try photosSceneFrame(cover, collection: collection, source: source)
+        // 折叠后封面可能成为第一格，居中目标须遵守原生滚动边界，不能滚到内容之外。
+        let centeredOffset = targetFrame.midY - collection.bounds.height * 0.5
+        let maximumOffset = max(-collection.contentInset.top, collection.contentSize.height - collection.bounds.height + collection.contentInset.bottom)
+        let expectedOffset = min(maximumOffset, max(-collection.contentInset.top, centeredOffset))
+        #expect(abs(targetY - (targetFrame.midY - expectedOffset)) < 1)
         input.scenePlan = photosScenePlan(assets, expanded: true, revision: 8)
-        controller.update(input); collection.layoutIfNeeded()
+        controller.update(input)
+        try await waitForScene { source.snapshot().itemIdentifiers.contains(assets[20].id) }
+        collection.layoutIfNeeded()
         controller.activateAsset(assets[20].id)
         #expect(selected == assets[20])
         #expect(neighbors == Array(assets[0 ..< 101].reversed()))
@@ -122,7 +131,9 @@ struct PhotosSceneGeometryTests {
         controller.activateAsset(cover)
         #expect(selected == assets[80] && toggles.count == 4)
         input.assetSelectionActive = false; input.scenePlan = photosScenePlan(assets, expanded: false, revision: 9)
-        controller.update(input); collection.layoutIfNeeded()
+        controller.update(input)
+        try await waitForScene { !source.snapshot().itemIdentifiers.contains(assets[20].id) }
+        collection.layoutIfNeeded()
         #expect(!source.snapshot().itemIdentifiers.contains(assets[20].id))
     }
 }
@@ -189,6 +200,17 @@ private nonisolated func photosScenePlan(_ assets: [TimelineAssetSummary], expan
 /// 只创建几何，不使用缩略图网络或新过滤catalog。
 private nonisolated func photosSceneGeometry(_ catalog: TimelineSemanticCatalog) -> TimelineSemanticProjection {
     .complete(catalog: catalog, scale: .square, size: photosSceneSize, isPhone: true, dark: true)
+}
+
+/// 等待真实后台几何准备安装后的数据源事实，不用一次同步 layout 读取上一轮场景。
+@MainActor private func waitForScene(_ condition: () -> Bool) async throws {
+    for _ in 0 ..< 200 {
+        if condition() {
+            return
+        }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    try #require(condition(), "Scene geometry did not finish installing")
 }
 
 /// 实际diffable datasource与UICollectionViewLayout共同决定目标坐标，不能用待测算法自行计算预期Y。

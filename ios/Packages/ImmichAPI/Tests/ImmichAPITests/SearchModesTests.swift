@@ -88,8 +88,8 @@ private struct ModeTransport: ClientTransport {
             #expect(json["page"] as? Int == 2)
             #expect(json["filter"] != nil && json["cursor"] == nil)
             if expectRegions {
-                #expect((json["filter"] as? [String: [String: String]])?["country"]?["eq"] == "Synthetic Country")
-                #expect((json["filter"] as? [String: [String: String]])?["state"]?["eq"] == "Synthetic State")
+                #expect(((json["filter"] as? [String: Any])?["country"] as? [String: String])?["eq"] == "Synthetic Country")
+                #expect(((json["filter"] as? [String: Any])?["state"] as? [String: String])?["eq"] == "Synthetic State")
             }
         } else {
             #expect(operationID == "searchAssets")

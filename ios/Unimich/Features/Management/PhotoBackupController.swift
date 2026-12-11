@@ -1532,14 +1532,19 @@ import Photos
     }
 
     private func retryingUploader(_ client: LibraryMutationClient, manager: LibraryManagementController, owner: UUID,
-                                  scope: MediaAccountScope, keepWaiting: Bool = true) -> PhotoSyncRetryingUploader
+                                  scope: MediaAccountScope, keepWaiting: Bool = true, retryTransientFailures: Bool = true) -> PhotoSyncRetryingUploader
     {
-        .init(base: client, retry: .init(keepWaiting: keepWaiting, validate: {
+        var retry = PhotoSyncRetry(keepWaiting: keepWaiting, validate: {
             try Self.validate(manager, owner: owner, scope: scope)
             try self.requireUploadNetwork()
         }, status: { [weak self] message in self?.continuityMessage = message }, onRetry: { [weak self] error, attempt in
             self?.observeRetry(error, attempt: attempt, phase: "retryingUpload")
-        }), wifiOnly: transferSettings.wifiOnly == true)
+        })
+        if !retryTransientFailures {
+            // 已保存的旧相簿网络恢复策略由外层接管；单轮失败保留日志并等待明确的新路线事件。
+            retry.delays = []
+        }
+        return .init(base: client, retry: retry, wifiOnly: transferSettings.wifiOnly == true)
     }
 
     private func retryingExporter(_ base: any PhotoBackupResourceExporting, manager: LibraryManagementController, owner: UUID,
@@ -2040,7 +2045,7 @@ extension PhotoBackupController {
                             let plan = try await prepareContinuity(journal, manager: manager, owner: owner, scope: scope, client: client, verificationIDs: verificationIDs)
                             try await validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
                             return try await PhotoBackupWorker(store: store, exporter: exporter).run(
-                                scope: scope, userID: client.userID, allowCloud: cloud, client: retryingUploader(client, manager: manager, owner: owner, scope: scope),
+                                scope: scope, userID: client.userID, allowCloud: cloud, client: retryingUploader(client, manager: manager, owner: owner, scope: scope, keepWaiting: false, retryTransientFailures: false),
                                 preflight: plan,
                                 downloadedMatch: { self.didConfirmDownloadedCopy?($0) },
                                 // cleanup仍须在Task取消后保存安全暂停；正常Worker检查点先检查Task取消。

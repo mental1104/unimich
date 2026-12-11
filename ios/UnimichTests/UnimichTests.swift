@@ -9,6 +9,7 @@ import AVFoundation
 import AVKit
 import Foundation
 import Nuke
+import Photos
 import SwiftUI
 import Testing
 import UIKit
@@ -352,10 +353,13 @@ struct UnimichTests {
             return (Data("[]".utf8), response)
         })
         let service = RouteRestoreService(reachableEndpoints: [endpoint])
+        // 路由交付测试不读取真机 Photos，也不由设备已有授权或图库变化触发待扫描保护。
         let controller = AppSessionController(transfers: nil, service: service, sessionStore: MemorySessionStore(session: session),
                                               profileStore: ConnectionProfileStore(suiteName: suite),
                                               libraryIndexStore: .init(databaseURL: root.appending(path: "index.sqlite")), libraryIndexPreferences: preferences,
-                                              networkMonitoringEnabled: false, pathChangeDebounce: .zero, timeline: source)
+                                              networkMonitoringEnabled: false, pathChangeDebounce: .zero, timeline: source,
+                                              photoBackups: .init(store: .init(databaseURL: root.appending(path: "backup.sqlite")),
+                                                                  authorizationStatus: { .denied }, observeAutomaticPhotos: false))
         do {
             await controller.start()
             let backup = controller.media.photoBackups
@@ -1059,7 +1063,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func mediaIdentitySurvivesRouteSwitchAndExcludesCredential() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         try media.configure(session: .fixture, activeEndpoint: url("http://immich.local/api"))
         let descriptor = MediaRequestDescriptor(
             assetID: "asset-1",
@@ -1080,7 +1084,7 @@ struct UnimichTests {
 
     /// 缺失本机缓存回退到已编辑展示缩略图；精确检查两个参数，不能退回旧未编辑响应。
     @Test @MainActor func missingIndexedThumbnailFallsBackToActiveRoute() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         let endpoint = try url("http://immich.local/api")
         media.configure(session: .fixture, activeEndpoint: endpoint)
         let revision = Date(timeIntervalSince1970: 1000)
@@ -1111,7 +1115,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func warmedThumbnailUsesManagedFileAndDecodedMemoryCacheOnly() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         try media.configure(session: .fixture, activeEndpoint: url("http://immich.local/api"))
         let revision = Date(timeIntervalSince1970: 1000)
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -1189,7 +1193,7 @@ struct UnimichTests {
 
     /// 查看器预览保留目标像素和preview规格，同时明确请求服务端已编辑版本。
     @Test @MainActor func viewerPreviewUsesTheSizedPreviewDerivative() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let asset = Self.timelineAsset(id: "viewer-preview-asset")
         let targetPixels = MediaPixelSize(width: 1206, height: 2622)
@@ -1244,7 +1248,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func viewerOriginalUsesTheOriginalDownloadEndpoint() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let asset = Self.timelineAsset(id: "viewer-full-asset")
         let descriptor = MediaLibraryController.viewerOriginalDescriptor(for: asset)
@@ -1258,7 +1262,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func viewerOriginalCacheIsRemovedAtSessionEnd() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let asset = Self.timelineAsset(id: "viewer-full-cache-asset")
         let descriptor = MediaLibraryController.viewerOriginalDescriptor(for: asset)
@@ -1861,7 +1865,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func viewerPreviewCanSeedRecreatedPageFromMemory() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let asset = Self.timelineAsset(id: "viewer-memory-asset")
         let targetPixels = MediaPixelSize(width: 1206, height: 2622)
@@ -1890,7 +1894,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func alreadyCachedVideoPosterCanSeedSystemArtworkWithoutAnotherLoad() async throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let asset = Self.timelineAsset(id: "already-loaded-video-poster", mediaKind: .video)
         let targetPixels = MediaPixelSize(width: 1206, height: 2622)
@@ -1912,6 +1916,12 @@ struct UnimichTests {
         session.updateNowPlayingTitle(filename: "Video.mov", caption: nil)
         let cached = try #require(media.cachedViewerTransitionImage(for: asset, targetPixels: targetPixels))
         session.updateNowPlayingArtwork(cached, onlyIfMissing: true)
+        for _ in 0 ..< 200 {
+            if item.externalMetadata.contains(where: { $0.identifier == .commonIdentifierArtwork }) {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
 
         let metadata = try #require(item.externalMetadata.first { $0.identifier == .commonIdentifierArtwork })
         let artworkData = try await metadata.load(.dataValue)
@@ -1922,7 +1932,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func progressiveViewerPreviewDoesNotSuppressFinalLoad() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let asset = Self.timelineAsset(id: "viewer-progressive-asset")
         let targetPixels = MediaPixelSize(width: 1206, height: 2622)
@@ -1949,7 +1959,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func viewerCanLoadManagedThumbnailWithoutActiveRoute() async throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: nil)
         let asset = Self.timelineAsset(id: "offline-viewer-asset")
         let image = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 18)).image { context in
@@ -1987,7 +1997,7 @@ struct UnimichTests {
     }
 
     @Test @MainActor func reusedThumbnailRequestHasDistinctIdentityAndBoundedDecode() throws {
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         media.configure(session: .fixture, activeEndpoint: AccountSession.fixture.apiURL)
         let first = MediaRequestDescriptor(
             assetID: "first",

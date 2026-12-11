@@ -207,6 +207,9 @@ nonisolated struct PartnerTimelineIndexTests {
         _ = try await LibraryIndexSynchronizer(source: source, store: store).fullSyncAndVerify(scope: fixture.scope)
         let suite = "PartnerIndex-\(UUID().uuidString)"; let preferences = try #require(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
+        // 本例只验证索引 worker；使用已完成迁移且明确关闭缩略图的隔离账号偏好。
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: fixture.scope)
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: fixture.scope)
         let controller = LibraryIndexController(source: source, store: store, cacheRootURL: fixture.root.appending(path: "cache"), preferences: preferences)
         let manager = LibraryManagementController(); manager.configure(session: partnerIndexSession(), endpoint: partnerIndexSession().apiURL)
         let gate = PartnerIndexGate(); await source.holdNormalNewest(gate)
@@ -247,6 +250,9 @@ nonisolated struct PartnerTimelineIndexTests {
         let beforeValue = try await store.snapshot(scope: fixture.scope); let before = try #require(beforeValue)
         let suite = "PartnerRetirement-\(UUID().uuidString)"; let preferences = try #require(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
+        // 本例只验证索引 worker；使用已完成迁移且明确关闭缩略图的隔离账号偏好。
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: fixture.scope)
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: fixture.scope)
         let controller = LibraryIndexController(source: source, store: store, cacheRootURL: fixture.root.appending(path: "cache"), preferences: preferences)
         let gate = PartnerIndexGate(); try await source.replace(buckets: partnerIndexBuckets(partnerEnabled: true), enabled: true)
         await source.holdFreshOld(gate)
@@ -530,6 +536,8 @@ nonisolated struct PartnerTimelineIndexTests {
         let returned = try [partnerIndexAsset(kept, month: "2026-11"), partnerIndexAsset(photo, month: "2026-11"),
                             partnerIndexAsset(video, month: "2026-11", kind: .video)]
         await source.replace(buckets: [partnerIndexRecentMonth: returned], enabled: false)
+        // 本例验证当前成员响应数量失配；先退休旧缓存，避免旧同数量快照遮住待测输入。
+        try await source.retirePartnerTimelineIndexReads(scope: fixture.scope)
         await source.overrideSummaryResponse([.init(id: .init(rawValue: partnerIndexRecentMonth), assetCount: overfull ? 2 : 4)])
         let result = try await sync.synchronizeRecent(scope: fixture.scope)
         let cold = SQLiteLibraryIndexStore(databaseURL: fixture.database)

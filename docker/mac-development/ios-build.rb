@@ -167,7 +167,7 @@ class UnimichIOSBuild
         execute(args, File.join(@platform, 'test.log'))
       ensure
         # 默认仅保留最近两轮测试证据；发布验收证据另行导出。
-        Dir.glob(File.join(results, '*.xcresult')).sort.reverse.drop(2).each { |p| FileUtils.rm_rf(p) }
+        Dir.glob(File.join(results, '*.xcresult')).sort_by { |path| [File.mtime(path), path] }.reverse.drop(2).each { |p| FileUtils.rm_rf(p) }
       end
     end
   end

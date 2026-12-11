@@ -167,25 +167,20 @@ import UIKit
         #expect(fixture.loader.requests.isEmpty)
     }
 
-    @Test func speculativeKnownPhotosRequestsCannotOccupyVisibleCloudLoadingSlots() async throws {
+    /// 已确认本机来源可预热解码缓存；后续可见请求保持同一来源，不回源到云端。
+    @Test func knownPhotosSpeculationWarmsVisibleCacheWithoutCloudFallback() async throws {
         let fixture = try await routingFixture()
         defer { fixture.close() }
+        fixture.reader.thumbnailVersion = "stable-speculative-source"
         let pipeline = try #require(fixture.media.pipeline)
         let speculative = try #require(fixture.media.imageRequest(for: fixture.descriptor(.thumbnail), priority: .low, isSpeculative: true))
-        #expect(speculative.options.contains(.returnCacheDataDontLoad))
-        do {
-            _ = try await pipeline.imageTask(with: speculative).response
-            Issue.record("A cold speculative Photos request must not start a cloud read.")
-        } catch {
-            guard case .dataMissingInCache = try #require(error as? ImagePipeline.Error) else {
-                Issue.record("Expected a cache-only miss before the producer starts."); return
-            }
-        }
-        #expect(fixture.reader.imageReads == 0 && fixture.loader.requests.isEmpty)
+        #expect(!speculative.options.contains(.returnCacheDataDontLoad))
+        let warmed = try await pipeline.imageTask(with: speculative).response
+        #expect(warmed.image.size == CGSize(width: 3, height: 2))
+        #expect(fixture.reader.imageReads == 1 && fixture.loader.requests.isEmpty)
         let lowPriorityVisible = try #require(fixture.media.imageRequest(for: fixture.descriptor(.thumbnail), priority: .low))
         #expect(!lowPriorityVisible.options.contains(.returnCacheDataDontLoad))
         let visible = try #require(fixture.media.imageRequest(for: fixture.descriptor(.thumbnail), priority: .normal))
-        #expect(!visible.options.contains(.returnCacheDataDontLoad))
         let result = try await pipeline.imageTask(with: visible).response
         #expect(result.image.size == CGSize(width: 3, height: 2))
         #expect(fixture.reader.imageReads == 1 && fixture.loader.requests.isEmpty)

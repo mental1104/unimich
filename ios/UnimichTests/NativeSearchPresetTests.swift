@@ -87,6 +87,7 @@ struct NativeSearchPresetTests {
     /// 文件名登记使用服务端metadata类型，空查询不创建无意义登记。
     @Test func capturesFilenameAndRejectsEmptyQuery() throws {
         var query = NativeSearchQuery()
+        query.mode = .fileName
         #expect(throws: NativeSearchPresetConversionError.self) { try NativeSearchPresetCodec.capture(query) }
         query.text = "  Synthetic.JPG  "
         let conditions = try NativeSearchPresetCodec.capture(query)

@@ -18,13 +18,15 @@ import Testing
     }
 
     /// 拖拽越过接缝仍可旋转，极点与 FOV 有界；非法倍率不能污染着色器输入。
-    @Test func viewportStaysFiniteAndPerspective() {
+    @Test func viewportStaysFiniteAcrossProjectionTransition() {
         let initial = PanoramaViewport()
         let rotated = initial.dragged(x: 0.25, y: 2)
         #expect(abs(rotated.yaw + .pi / 2) < 0.001)
         #expect(rotated.pitch == 1.48)
         #expect(rotated.zoomed(scale: 100).fieldOfView == 35)
-        #expect(rotated.zoomed(scale: 0.01).fieldOfView == 100)
+        #expect(rotated.zoomed(scale: 0.01).fieldOfView == 240)
+        #expect(rotated.zoomed(scale: 0.01).isLittlePlanet)
+        #expect(!rotated.zoomed(scale: 0.01).zoomed(scale: 4).isLittlePlanet)
         #expect(rotated.zoomed(scale: .nan) == rotated)
         #expect(rotated.zoomed(scale: 2).yaw == rotated.yaw)
     }

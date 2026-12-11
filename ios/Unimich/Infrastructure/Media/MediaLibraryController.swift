@@ -235,7 +235,7 @@ final class MediaLibraryController {
     private var session: AccountSession?
     let management: LibraryManagementController
     @ObservationIgnored private let libraryIndexStore: SQLiteLibraryIndexStore
-    let photoBackups = PhotoBackupController.production()
+    let photoBackups: PhotoBackupController
     /// 页面和自动驱动持有同一组织Controller，避免关闭页面后丢失前台自动化或另造成员队列。
     @ObservationIgnored lazy var photoBackupAlbumSync = PhotoBackupAlbumSyncController(matching: localMediaMatches)
     @ObservationIgnored lazy var photoBackupAlbumAutomation = PhotoBackupAlbumAutomation(sync: photoBackupAlbumSync, backup: photoBackups, matching: localMediaMatches)
@@ -286,8 +286,10 @@ final class MediaLibraryController {
          localMediaMatches: LocalMediaMatchController? = nil,
          localPhotoReader: any LocalPhotoMediaReading = PhotoKitLocalPhotoMediaReader(), profileImageSession: URLSession = .shared,
          localLivePhotoReader: any LocalLivePhotoMediaReading = PhotoKitLocalLivePhotoMediaReader(), remote: (any LocalMediaMatchingReading)? = nil,
-         management: LibraryManagementController = LibraryManagementController(), libraryIndexStore: SQLiteLibraryIndexStore = .init())
+         management: LibraryManagementController = LibraryManagementController(), libraryIndexStore: SQLiteLibraryIndexStore = .init(),
+         photoBackups: PhotoBackupController? = nil)
     {
+        self.photoBackups = photoBackups ?? .production()
         self.imageDataLoader = imageDataLoader
         self.management = management
         self.libraryIndexStore = libraryIndexStore
@@ -313,6 +315,7 @@ final class MediaLibraryController {
 
     /// Saved Photos仍由独立库和scope提供媒体；专用远端配对helper在此模式直接miss，不复用原片导出。
     init(savedPhotosLibrary: SavedPhotosLibrary, scope: MediaAccountScope) {
+        photoBackups = .production()
         management = LibraryManagementController()
         libraryIndexStore = .init()
         self.savedPhotosLibrary = savedPhotosLibrary
@@ -853,6 +856,10 @@ final class MediaLibraryController {
         }
         let id = Self.displayCacheKey(for: descriptor, scope: scope) + "|device-current|\(localKey)|context:\(accountGeneration.uuidString)|display:\(localMediaMatches.displayReadGeneration.uuidString)|ready:\(localMediaMatches.sourcePolicyReady)|knownPhotos:\(knownPhotosIdentity)|source:\(thumbnailSource ?? "unchecked")"
         var options: ImageRequest.Options = [.skipDataLoadingQueue, .disableDiskCache]
+        if activeAPIURL == nil, association == nil, !knownPhotosIdentity {
+            // 无确认本机来源且路线不可用时只读缓存；已确认本机来源仍可离线读取 PhotoKit。
+            options.insert(.returnCacheDataDontLoad)
+        }
         if thumbnailSource == nil {
             options.insert(.disableMemoryCacheReads)
         }

@@ -144,6 +144,20 @@ class UnimichIOSBuildTests < Minitest::Test
     assert_equal 2, Dir.glob(File.join(@root, '.cache/ios/results/a/simulator/*.xcresult')).length
   end
 
+  def test_result_retention_uses_time_across_unit_and_ui_bundle_names
+    run_build('test', '--session', 'a')
+    results = File.join(@root, '.cache/ios/results/a/simulator')
+    older_ui = %w[ui-first.xcresult ui-second.xcresult].map { |name| File.join(results, name) }
+    older_ui.each do |path|
+      FileUtils.mkdir_p(path)
+      File.utime(Time.at(1), Time.at(1), path)
+    end
+    run_build('test', '--session', 'a')
+    retained = Dir.glob(File.join(results, '*.xcresult'))
+    assert_equal 2, retained.length
+    assert retained.none? { |path| older_ui.include?(path) }, 'Older UI names must not evict newer unit evidence.'
+  end
+
   def test_session_path_traversal_is_rejected
     assert_raises(RuntimeError) { run_build('clean', '--session', '../source') }
     assert File.exist?(File.join(@root, 'ios/Unimich/App.swift'))

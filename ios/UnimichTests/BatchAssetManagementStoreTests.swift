@@ -374,7 +374,8 @@ private actor BatchHTTPScript {
         guard exchanges.indices.contains(index) else { throw URLError(.badServerResponse) }
         let exchange = exchanges[index]
         guard request.method == exchange.method, request.url == endpoint.appending(path: exchange.path),
-              request.authorization == "Bearer synthetic-owner", request.contentType == "application/json" else { throw URLError(.badServerResponse) }
+              request.authorization == "Bearer synthetic-owner",
+              request.contentType == (request.body == nil ? nil : "application/json") else { throw URLError(.badServerResponse) }
         if exchange.held {
             await withCheckedContinuation { continuation in
                 pending = continuation; observed = true

@@ -365,6 +365,10 @@ private actor RawJPEGBackupHTTPServer {
     /// request必须带本例Bearer并命中唯一允许路由；严格检查原始multipart完整字节、文件名、校验和及无额外身份方案。
     func response(_ request: RawJPEGBackupRequest) async throws -> RawJPEGBackupReply {
         guard request.authorization == "Bearer raw-jpeg-fixture" else { throw URLError(.userAuthenticationRequired) }
+        // 旧后端能力回退独立于下方逐份原片观察，仍走真实官方上传和回读。
+        if request.method == "GET", request.path == "/api/fork/content/capabilities" {
+            return try reply([:], status: 404)
+        }
         let journal = try await store.loadPhotoBackups(scope: scope)
         guard let job = journal.jobs.first else { throw PhotoBackupStateError.invalidJournal }
         observations.append(.init(request: request, job: job))

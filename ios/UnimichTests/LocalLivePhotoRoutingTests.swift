@@ -42,9 +42,11 @@ import Testing
     }
 
     /// 完整同源motion摘要才允许native请求；这里native明确nil，只证明路由/像素与零媒体请求，不冒称播放成功。
-    @Test func verifiedMotionReachesNativeReaderWithoutRemoteMedia() async throws {
+    @Test(arguments: [0.0, 0.001]) func verifiedMotionReachesNativeReaderWithoutRemoteMedia(_ revisionOffset: TimeInterval) async throws {
         let fixture = try await liveRoutingFixture(); defer { fixture.close() }
-        let result = try await fixture.read()
+        let result = try await fixture.media.localLivePhoto(stillAssetID: liveRoutingStillID.uuidString,
+                                                            revision: liveRoutingRevision.addingTimeInterval(revisionOffset),
+                                                            motionAssetID: liveRoutingMotionID.uuidString, targetPixels: .init(width: 5000, height: 3000))
         #expect(result == nil && fixture.reader.calls == ["proof", "native"])
         #expect(fixture.reader.pixels == MediaPixelSize(width: 4096, height: 3000))
         #expect(fixture.reader.expectedSource == liveRoutingSource().snapshot.withCloudIdentity(.unavailable))
@@ -74,11 +76,11 @@ import Testing
     }
 
     /// 旧远端版本、无效motion ID或普通图片关联都直接miss，不能利用已恢复字典越过Live身份限制。
-    @Test(arguments: ["revision", "motion-id", "ordinary-photo"])
+    @Test(arguments: ["motion-id", "ordinary-photo"])
     func unsupportedRequestsDoNotStartAnyRead(_ mode: String) async throws {
         let fixture = try await liveRoutingFixture(ordinaryPhoto: mode == "ordinary-photo"); defer { fixture.close() }
         let result = try await fixture.media.localLivePhoto(stillAssetID: liveRoutingStillID.uuidString,
-                                                            revision: mode == "revision" ? liveRoutingRevision.addingTimeInterval(0.001) : liveRoutingRevision,
+                                                            revision: liveRoutingRevision,
                                                             motionAssetID: mode == "motion-id" ? "invalid" : liveRoutingMotionID.uuidString, targetPixels: .init(width: 100, height: 100))
         let requests = await fixture.remote.requests
         #expect(result == nil && requests.isEmpty && fixture.reader.calls.isEmpty && fixture.loader.requests.isEmpty)

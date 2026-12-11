@@ -42,9 +42,10 @@ private struct VisibilityTransport: ClientTransport {
         if mode == .smart {
             #expect(operationID == "searchSmart")
             #expect(request.path == "/search/smart")
-            #expect(json["visibility"] as? String == visibility)
-            #expect(json["isFavorite"] as? Bool == (favorites ? true : nil))
-            #expect(json["filter"] == nil)
+            let filter = try #require(json["filter"] as? [String: Any])
+            #expect((filter["visibility"] as? [String: String])?["eq"] == visibility)
+            #expect((filter["isFavorite"] as? [String: Bool])?["eq"] == (favorites ? true : nil))
+            #expect(json["visibility"] == nil && json["isFavorite"] == nil)
         } else {
             #expect(operationID == "searchAssets")
             #expect(request.path == "/search/metadata")

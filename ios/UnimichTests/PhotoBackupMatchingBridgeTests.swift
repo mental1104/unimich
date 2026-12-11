@@ -9,14 +9,14 @@ import Testing
     @Test func completedOriginalEvidenceRefreshesTerminalMatchingOnce() async throws {
         try await withMatchingBridge { fixture in
             let initialRequests = fixture.http.counts
-            #expect(initialRequests.streams == 1 && initialRequests.acks == 1)
+            #expect(initialRequests.streams == 1 && initialRequests.acks == 1 && initialRequests.ackWrites == 1)
             let ordinary = try #require(fixture.matches.resumeFullLibraryMatching(using: fixture.manager, userInitiated: false))
             await ordinary.value
             #expect(fixture.http.counts.streams == 1)
             let refresh = try #require(fixture.matches.originalBackupEvidenceDidChange(using: fixture.manager))
             await refresh.value
             let progress = try await fixture.store.progress(scope: fixture.scope)
-            #expect(fixture.http.counts.streams == 2 && fixture.http.counts.acks == 2 && fixture.http.counts.unexpected == 0)
+            #expect(fixture.http.counts.streams == 2 && fixture.http.counts.acks == 2 && fixture.http.counts.ackWrites == 1 && fixture.http.counts.unexpected == 0)
             #expect(fixture.matches.fullLibraryReconciler?.state == .needsReview)
             #expect(progress.phase == .needsReview && progress.totalLocal == 1 && progress.processedLocal == 1 && progress.pendingLocal == 1)
             #expect(fixture.inventory.authorizationRequests == 1 && fixture.checksum.calls == 0)
@@ -114,7 +114,7 @@ import Testing
         #expect(matches.fullLibraryReconciler?.state == .needsReview)
         let progress = try await store.progress(scope: scope)
         #expect(progress.totalLocal == 1 && progress.processedLocal == 1 && progress.pendingLocal == 1)
-        #expect(http.counts.streams == 1 && http.counts.acks == 1 && http.counts.unexpected == 0)
+        #expect(http.counts.streams == 1 && http.counts.acks == 1 && http.counts.ackWrites == 1 && http.counts.unexpected == 0, "HTTP counts: \(String(describing: http.counts))")
     }
 
     func close() async {
@@ -173,21 +173,44 @@ private nonisolated func matchingBridgeAccount(endpoint: URL) -> AccountSession 
 }
 
 private final nonisolated class MatchingBridgeHTTPState: Sendable {
-    struct Counts: Sendable { var acks = 0; var streams = 0; var unexpected = 0 }
+    struct Counts: Sendable { var acks = 0; var streams = 0; var unexpected = 0; var acknowledged = false; var ackWrites = 0 }
     private let values = Mutex(Counts())
     var counts: Counts {
         values.withLock { $0 }
     }
 
-    func response(to request: URLRequest) throws -> (String, Data) {
+    func response(to request: URLRequest) throws -> (Int, String, Data) {
         switch (request.httpMethod, request.url?.path) {
         case ("GET", "/api/sync/ack"):
             values.withLock { $0.acks += 1 }
-            return ("application/json", Data("[]".utf8))
+            let rows = values.withLock { $0.acknowledged } ? [["type": "SyncCompleteV1", "ack": "SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] : []
+            return try (200, "application/json", JSONSerialization.data(withJSONObject: rows))
         case ("POST", "/api/sync/stream"):
             values.withLock { $0.streams += 1 }
             let complete = #"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n"
-            return ("application/jsonlines+json", Data(complete.utf8))
+            return (200, "application/jsonlines+json", Data(complete.utf8))
+        case ("POST", "/api/sync/ack"):
+            let body: Data
+            if let bytes = request.httpBody {
+                body = bytes
+            } else if let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var data = Data(), buffer = [UInt8](repeating: 0, count: 1024)
+                while true {
+                    let count = stream.read(&buffer, maxLength: buffer.count)
+                    guard count >= 0, data.count + count <= 65536 else { throw URLError(.cannotDecodeContentData) }
+                    if count == 0 {
+                        break
+                    }
+                    data.append(contentsOf: buffer.prefix(count))
+                }
+                body = data
+            } else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            guard try JSONSerialization.jsonObject(with: body) as? [String: [String]] == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] else { throw URLError(.cannotDecodeContentData) }
+            values.withLock { $0.acknowledged = true; $0.ackWrites += 1 }
+            return (204, "application/json", Data())
         default:
             values.withLock { $0.unexpected += 1 }
             throw URLError(.unsupportedURL)
@@ -219,8 +242,8 @@ private final nonisolated class MatchingBridgeURLProtocol: URLProtocol, @uncheck
             guard let host = request.url?.host, let state = Self.states.withLock({ $0[host] }), let url = request.url else {
                 throw URLError(.unsupportedURL)
             }
-            let (mime, data) = try state.response(to: request)
-            guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": mime]) else {
+            let (status, mime, data) = try state.response(to: request)
+            guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": mime]) else {
                 throw URLError(.badServerResponse)
             }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

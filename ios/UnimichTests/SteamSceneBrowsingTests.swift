@@ -41,7 +41,7 @@
             #expect(viewer.selectedAssetID == steamA && Set(viewer.assets.map(\.id)) == Set(originals.map(\.id)))
             #expect(viewer.assets.allSatisfy { asset in originals.contains { $0.id == asset.id && $0.capturedAt == asset.capturedAt && $0.stack == asset.stack } })
             let requests = await fixture.script.requests()
-            #expect(requests.count == 5)
+            try #require(requests.count == 5)
             try fixture.assertSearch(requests[0]); try fixture.assertSearch(requests[2], cursor: "opaque/+next="); try fixture.assertSearch(requests[4])
             try fixture.assertScene(requests[1], ids: [steamA]); try fixture.assertScene(requests[3], ids: [steamA, steamB, steamC])
         }
@@ -63,7 +63,7 @@
                 await store.loadMore(source: fixture.repository, scenes: fixture.repository, ownerID: steamOwner)
                 #expect(store.tiles(groupingEnabled: true).map(\.id) == [steamA] && !store.hasMore)
                 let requests = await fixture.script.requests()
-                #expect(requests.count == 3); try fixture.assertSearch(requests[1], cursor: "next")
+                try #require(requests.count == 3); try fixture.assertSearch(requests[1], cursor: "next")
             }
         }
 
@@ -112,7 +112,7 @@
             await store.loadMore(source: fixture.repository, scenes: fixture.repository, ownerID: steamOwner)
             #expect(store.error == nil && !store.hasMore && store.assets.map(\.id) == [steamA, steamB, steamC])
             #expect(store.tiles(groupingEnabled: true).map(\.id) == [steamA, steamC])
-            let requests = await fixture.script.requests(); #expect(requests.count == 5)
+            let requests = await fixture.script.requests(); try #require(requests.count == 5)
             try fixture.assertSearch(requests[2], cursor: "same-next"); try fixture.assertSearch(requests[3], cursor: "same-next")
         }
 
@@ -219,7 +219,8 @@
 
     /// path/status/json/held是固定有限HTTP剧本；只允许公开读取POST，鉴权沿用合成测试身份。
     private nonisolated func steamExchange(_ path: String, _ json: String, status: Int = 200, held: Bool = false) -> ChecksumLookupExchange {
-        .init(method: "POST", path: path, status: status, json: json, held: held)
+        .init(method: "POST", path: path, status: status, json: json, held: held,
+              requestContentTypePrefix: path == "search/metadata" ? "application/json; charset=utf-8" : nil)
     }
 
     /// 同一受限URLSession供真实metadata SDK与Scene loader；未知请求全部失败，绝不回落真实网络。

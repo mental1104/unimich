@@ -3784,9 +3784,7 @@ nonisolated enum AssetViewerVerticalDragRouting {
         if showsInfo, !mediaRect.contains(startLocation), infoScrollDismissalBlocked {
             return .infoScroll
         }
-        if showsInfo {
-            return .infoPanel
-        }
+        // 起点在图片内的下拉仍关闭查看器，详情区域的滚动/面板操作保持独立。
         guard translationHeight > 0
             || (allowsUpwardDismissal && translationHeight < 0)
         else { return .infoPanel }

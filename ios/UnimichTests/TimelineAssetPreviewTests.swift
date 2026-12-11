@@ -197,7 +197,10 @@ struct TimelineAssetPreviewTests {
         drag.update(CGSize(width: 2, height: 16))
         #expect(drag.translation == CGSize(width: 2, height: 16))
         #expect(!drag.shouldDismiss(translation: drag.translation, predictedEnd: CGSize(width: 2, height: 30)))
-        #expect(drag.shouldDismiss(translation: drag.translation, predictedEnd: CGSize(width: 2, height: 90)))
+        // 轻触的预测位移不足以关闭；达到 Viewer 的真实拖动下限后才接受快速甩动。
+        #expect(!drag.shouldDismiss(translation: drag.translation, predictedEnd: CGSize(width: 2, height: 90)))
+        drag.update(CGSize(width: 2, height: 44))
+        #expect(drag.shouldDismiss(translation: drag.translation, predictedEnd: CGSize(width: 2, height: 180)))
         drag.update(CGSize(width: 10, height: 80))
         #expect(drag.shouldDismiss(translation: drag.translation, predictedEnd: drag.translation))
     }

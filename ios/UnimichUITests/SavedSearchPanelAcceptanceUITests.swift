@@ -129,6 +129,16 @@ final class SavedSearchPanelAcceptanceUITests: XCTestCase {
         app.launchEnvironment["REMMICH_UI_TEST_PREFERENCES_SUITE"] = "saved-search-ui-\(UUID().uuidString)"
         app.launch()
         assertLabel("ready", identifier: "saved-search-test-ready", in: app)
+        // 本组验证文件名的 metadata 登记合同；通过真实控件选择模式，不依赖产品的 smart 默认值。
+        let filters = app.buttons["Filters"]
+        reveal(filters, in: app)
+        filters.tap()
+        let mode = app.buttons["search-mode"]
+        reveal(mode, in: app)
+        mode.tap()
+        let fileName = app.buttons["File name"].firstMatch
+        XCTAssertTrue(fileName.waitForExistence(timeout: 5))
+        fileName.tap()
         return app
     }
 
@@ -215,11 +225,14 @@ final class SavedSearchPanelAcceptanceUITests: XCTestCase {
     @MainActor private func cancelConfirmation(_ confirmation: String, in app: XCUIApplication) {
         let confirm = element(confirmation, in: app)
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        let cancel = app.buttons["Cancel"]
+        capture("saved-search-cancel-dialog", app: app)
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
         if cancel.exists, cancel.isHittable {
             cancel.tap()
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.05)).tap()
+            let dismiss = element("PopoverDismissRegion", in: app)
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
+            dismiss.tap()
         }
         waitUntilGone(confirm)
     }

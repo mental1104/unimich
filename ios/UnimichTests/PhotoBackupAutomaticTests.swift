@@ -1007,6 +1007,10 @@ private final nonisolated class AutomaticBackupHTTPServer: Sendable {
     /// request为URLSession真实请求；仅接受官方查重与fresh GET，未知方法/路径/认证/校验和均失败。
     func reply(_ request: URLRequest) throws -> (Int, Data) {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer foreground-fixture", let url = request.url else { throw URLError(.userAuthenticationRequired) }
+        // 合成旧后端明确不支持内容证明；能力探测不计入原片查重、上传和回读。
+        if request.httpMethod == "GET", url == endpoint.appending(path: "fork/content/capabilities") {
+            return (404, Data())
+        }
         // 与生产已有下载来源核查一致，提供完整同步终止帧及真实 ACK 往返；未知路由仍失败。
         if request.httpMethod == "GET", url == endpoint.appending(path: "sync/ack") {
             let rows = metadataAcknowledged.withLock { $0 } ? [["type": "SyncCompleteV1", "ack": "SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] : []

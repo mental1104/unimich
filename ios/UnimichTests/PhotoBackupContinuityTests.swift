@@ -583,6 +583,7 @@ struct PhotoBackupServerMatchingTests {
         var exchanges = continuityEmptyStream()
         exchanges.append(continuityOriginalCheck(id: id, duplicate: mode == "duplicate"))
         if mode != "duplicate" {
+            exchanges.append(.init(method: "GET", path: "fork/content/capabilities", status: 404, json: "{}"))
             exchanges.append(.init(method: "POST", path: "assets", status: 201, json: "{\"id\":\"\(id)\",\"status\":\"created\"}",
                                    requestContentTypePrefix: "multipart/form-data; boundary="))
         }
@@ -594,7 +595,7 @@ struct PhotoBackupServerMatchingTests {
         }
         let firstRequestCount = exchanges.count
         if mode == "metadata-failure" {
-            exchanges += continuityEmptyStream()
+            exchanges += continuityEmptyStream(acknowledged: true)
             exchanges.append(continuityOriginalCheck(id: id, duplicate: true))
             exchanges.append(.init(method: "GET", path: "assets/" + id, status: 200, json: continuityUploadedAsset(id: id, checksum: digest, kind: kind)))
             exchanges.append(continuityOriginWrite())
@@ -679,13 +680,14 @@ struct PhotoBackupServerMatchingTests {
         let stale = try LocalMediaMobileMetadata(cloudId: origin.metadata.cloudId, createdAt: origin.metadata.createdAt?.addingTimeInterval(1),
                                                  adjustmentTime: origin.metadata.adjustmentTime, latitude: origin.metadata.latitude, longitude: origin.metadata.longitude)
         var oldEvent = event
+        oldEvent["ack"] = "AssetMetadataV1|33333333-3333-4333-8333-333333333333"
         oldEvent["data"] = try ["assetId": assetID, "key": "mobile-app", "value": JSONSerialization.jsonObject(with: JSONEncoder().encode(stale))]
         let oldLine = try String(decoding: JSONSerialization.data(withJSONObject: oldEvent), as: UTF8.self) + "\n"
-        let empty = continuityEmptyStream()
-        let http = ChecksumLookupHTTPFixture(exchanges: [empty[0],
-                                                         .init(method: "POST", path: "sync/stream", status: 200, json: oldLine + line + empty[1].json, contentType: "application/jsonlines+json"),
-                                                         .init(method: "GET", path: "assets/" + assetID, status: 200, json: continuityUploadedAsset(id: assetID, checksum: origin.checksum, kind: kind)),
-                                                         continuityOriginWrite()])
+        let snapshot = continuityEmptyStream(rows: oldLine + line, metadataAck: "AssetMetadataV1|22222222-2222-4222-8222-222222222222")
+        let http = ChecksumLookupHTTPFixture(exchanges: snapshot + [
+            .init(method: "GET", path: "assets/" + assetID, status: 200, json: continuityUploadedAsset(id: assetID, checksum: origin.checksum, kind: kind)),
+            continuityOriginWrite(),
+        ])
         defer { http.close() }
         let client = try #require(http.manager.client)
         let scope = MediaAccountScope(session: checksumLookupSession(endpoint: http.endpoint))
@@ -708,7 +710,7 @@ struct PhotoBackupServerMatchingTests {
         let requests = await http.script.requests()
         #expect(result.skipped == 1 && result.completed == 0 && exporter.calls == 0)
         #expect(cold.jobs.first?.stage == .existing && cold.jobs.first?.attempts == 0 && cold.jobs.first?.primaryAssetID == nil)
-        #expect(requests.count == 4 && !requests.contains { $0.url.path.hasSuffix("/bulk-upload-check") || $0.url.path.hasSuffix("/assets") })
+        #expect(requests.count == 7 && !requests.contains { $0.url.path.hasSuffix("/bulk-upload-check") || $0.url.path.hasSuffix("/assets") })
         let request = try #require(requests.last)
         let body = try #require(request.body)
         let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
@@ -1001,10 +1003,29 @@ struct PhotoBackupServerMatchingTests {
 }
 
 /// 合成完整空元数据快照；真实客户端必须先读取ack再消费终止行，不能把失败/半条流当作未命中。
-private nonisolated func continuityEmptyStream() -> [ChecksumLookupExchange] {
-    [.init(method: "GET", path: "sync/ack", status: 200, json: "[]"),
-     .init(method: "POST", path: "sync/stream", status: 200,
-           json: "{\"type\":\"SyncCompleteV1\",\"data\":{},\"ack\":\"SyncCompleteV1|11111111-1111-4111-8111-111111111111\"}\n", contentType: "application/jsonlines+json")]
+private nonisolated func continuityEmptyStream(acknowledged: Bool = false, rows: String = "", metadataAck: String? = nil) -> [ChecksumLookupExchange] {
+    let completeAck = "SyncCompleteV1|11111111-1111-4111-8111-111111111111"
+    let complete = #"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n"
+    let acks = [metadataAck, completeAck].compactMap(\.self)
+    let acknowledgedJSON = "[" + acks.map { ack in
+        #"{"type":"\#(ack.components(separatedBy: "|")[0])","ack":"\#(ack)"}"#
+    }.joined(separator: ",") + "]"
+    var exchanges: [ChecksumLookupExchange] = [
+        .init(method: "GET", path: "sync/ack", status: 200, json: acknowledged ? acknowledgedJSON : "[]"),
+        .init(method: "POST", path: "sync/stream", status: 200, json: rows + complete, contentType: "application/jsonlines+json"),
+    ]
+    if !acknowledged {
+        exchanges.append(.init(method: "POST", path: "sync/ack", status: 204, json: "", responseJSON: { request in
+            guard let body = request.body,
+                  let value = try JSONSerialization.jsonObject(with: body) as? [String: [String]],
+                  Set(value["acks"] ?? []) == Set(acks), Set(value.keys) == ["acks"] else { throw URLError(.badServerResponse) }
+            return ""
+        }))
+    }
+    // Checker 的下载来源与备份来源分别消费同一持久字典；第二次增量保留已接受行。
+    exchanges += [.init(method: "GET", path: "sync/ack", status: 200, json: acknowledgedJSON),
+                  .init(method: "POST", path: "sync/stream", status: 200, json: complete, contentType: "application/jsonlines+json")]
+    return exchanges
 }
 
 /// id为合成服务端主体，duplicate选择字节重复或真正未命中；nonce必须读取实际请求，不能预先猜测。

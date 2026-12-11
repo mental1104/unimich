@@ -1077,9 +1077,12 @@ struct LibraryIndexSynchronizationTests {
     @Test @MainActor func indexFailurePublishesCopyableDiagnosticsWithoutCredentials() async throws {
         let fixture = try IndexFixture()
         defer { fixture.cleanup() }
+        let suite = "IndexFailureDiagnostics-\(UUID().uuidString)"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
         let controller = LibraryIndexController(
             source: FailingIndexSource(),
-            store: SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+            store: SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL), preferences: preferences
         )
 
         controller.start(session: .fixture, endpoint: AccountSession.fixture.apiURL)

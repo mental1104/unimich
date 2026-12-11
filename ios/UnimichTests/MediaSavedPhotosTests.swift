@@ -145,7 +145,7 @@ struct MediaSavedPhotosTests {
         let photos = SavedPhotosFixtureWriter(data: local)
         let exports = MediaExportController(store: store, photos: photos)
         let loader = SavedPhotosFixtureLoader()
-        let media = MediaLibraryController(imageDataLoader: loader, exports: exports)
+        let media = MediaLibraryController(imageDataLoader: loader, exports: exports, localMediaMatches: .init(observeChanges: false))
         media.configure(session: session, activeEndpoint: connected ? session.apiURL : nil)
         for _ in 0 ..< 200 {
             if exports.savedReceipt(assetID: "asset", revision: revision, tier: tier) != nil {

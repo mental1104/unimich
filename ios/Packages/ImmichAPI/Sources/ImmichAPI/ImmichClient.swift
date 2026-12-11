@@ -1166,7 +1166,8 @@ public actor ImmichClient {
                                    aspectRatio: Double(max(1, asset.width ?? 1)) / Double(max(1, asset.height ?? 1)),
                                    isFavorite: asset.isFavorite, isTrashed: asset.isTrashed,
                                    visibility: .init(serverValue: asset.visibility.rawValue), livePhotoVideoID: asset.livePhotoVideoId,
-                                   stack: nil, projectionType: nil, thumbhash: asset.thumbhash,
+                                   stack: asset.stack.map { .init(id: $0.value1.id, assetCount: $0.value1.assetCount) },
+                                   projectionType: nil, thumbhash: asset.thumbhash,
                                    city: asset.exifInfo?.city, country: asset.exifInfo?.country,
                                    latitude: asset.exifInfo?.latitude, longitude: asset.exifInfo?.longitude,
                                    thumbnailRevision: thumbnailRevision(createdAt: asset.createdAt, fileCreatedAt: asset.fileCreatedAt))

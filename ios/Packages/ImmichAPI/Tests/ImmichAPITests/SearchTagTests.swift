@@ -147,7 +147,7 @@ private struct TagFilterTransport: ClientTransport {
         let nextCursor: String
         if mode == .smart, tags == .any {
             #expect(operationID == "searchSmart" && request.path == "/search/smart")
-            #expect((json["filter"] as? [String: [String: String]])?["city"]?["eq"] == "Synthetic City")
+            #expect(((json["filter"] as? [String: Any])?["city"] as? [String: String])?["eq"] == "Synthetic City")
             #expect(json["tagIds"] == nil && (json["filter"] as? [String: Any])?["tagIds"] == nil)
             let page = try #require(json["page"] as? Int)
             #expect(page == 1 || page == 2)

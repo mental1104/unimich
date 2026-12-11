@@ -456,7 +456,10 @@ struct TimelineRangeCatalogTests {
         let yearRoute = PhotosRangeRoute.year(2027)
         #expect(PhotosRangeAssetCatalog.bucketIDs(for: yearRoute, summaries: summaries) == [january])
         #expect(yearRoute.navigationTitle == "2027")
-        #expect(monthRoute.navigationTitle == "January 2027")
+        var format = Date.FormatStyle().month(.wide).year()
+        format.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let monthDate = try #require(january.displayDate)
+        #expect(monthRoute.navigationTitle == monthDate.formatted(format))
     }
 
     private func bucket(_ id: String, count: Int) -> TimelineBucketSummary {

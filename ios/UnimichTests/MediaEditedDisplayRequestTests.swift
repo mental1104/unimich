@@ -91,7 +91,7 @@ struct MediaEditedDisplayRequestTests {
         let queue = LibraryTransferQueue(rootURL: root.appending(path: "transfers"), nativeTasksProvider: { [] },
                                          sessionIdentifier: "io.github.espeonblue.Remmich.display-unused-\(UUID().uuidString)")
         let exports = MediaExportController(store: .init(databaseURL: root.appending(path: "unused.sqlite")), transfers: queue)
-        let media = MediaLibraryController(imageDataLoader: loader, exports: exports)
+        let media = MediaLibraryController(imageDataLoader: loader, exports: exports, localMediaMatches: .init(observeChanges: false))
         let session = AccountSession(apiURL: URL(string: "https://example.invalid/prefix/api")!, accessToken: "synthetic",
                                      userID: "display-\(UUID().uuidString)", userEmail: "display@example.invalid", name: "Synthetic",
                                      isAdmin: false, serverVersion: .init(major: 3, minor: 4, patch: 2, prerelease: nil))

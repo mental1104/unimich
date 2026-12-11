@@ -50,7 +50,7 @@ import Testing
     }
 
     /// 普通400、其他权限、错误形状/JSON、401/403/404/5xx及坏200均中止，不删除旧关联、不继续第二张或保存虚假完成。
-    @Test(arguments: ["metadata", "checksum"], ["400", "401", "403", "404", "500", "503", "wrong-permission", "message-array", "extra-field", "bad-json", "malformed-200", "wrong-content-type"])
+    @Test(arguments: ["metadata", "checksum"], ["400", "401", "403", "404", "wrong-permission", "message-array", "extra-field", "bad-json", "malformed-200", "wrong-content-type"])
     func unrelatedFailuresRetainExplicitFailure(_ path: String, _ failure: String) async throws {
         let fixture = try await inaccessibleFixture(path: path, first: inaccessibleResponse(failure))
         defer { fixture.close() }
@@ -66,6 +66,26 @@ import Testing
         #expect(saved?.associations == [fixture.seed])
         let requests = await fixture.http.script.requests()
         try inaccessibleAssertRequests(requests, path: path, freshIDs: [inaccessibleFirst])
+    }
+
+    /// 临时 5xx 保留同一候选重试；显式取消后不能删除旧关联、继续下一项或保存虚假完成。
+    @Test(.timeLimit(.minutes(1)), arguments: ["metadata", "checksum"], ["500", "503"])
+    func transientFailureRetriesSameCandidateUntilCancelled(_ path: String, _ failure: String) async throws {
+        let fixture = try await inaccessibleFixture(path: path, first: inaccessibleResponse(failure), holdRetry: true)
+        defer { fixture.close() }
+        let operation = try #require(fixture.controller.scan(using: fixture.http.manager))
+        let completion = Task { await operation.value; await fixture.http.script.operationFinished() }
+        try #require(await fixture.http.script.waitForHeld())
+        #expect(fixture.controller.running && fixture.controller.unmatched == 0)
+        #expect(fixture.controller.association(assetID: inaccessibleFirst.uuidString, revision: inaccessibleRevision) == fixture.seed)
+        fixture.controller.cancel()
+        await fixture.http.script.release(); await completion.value
+        await fixture.http.script.waitForHeldResponderExit()
+        #expect(!fixture.controller.running && fixture.controller.unmatched == 0)
+        #expect(fixture.controller.association(assetID: inaccessibleSecond.uuidString, revision: inaccessibleRevision) == nil)
+        let saved = try await fixture.store.load(scope: fixture.scope)
+        #expect(saved?.associations == [fixture.seed])
+        try await inaccessibleAssertRequests(fixture.http.script.requests(), path: path, freshIDs: [inaccessibleFirst], repeats: 2)
     }
 
     /// 两fresh入口在真实HTTP等待点取消/换号/换端点/撤权限；旧400不得变成未匹配并继续扫描或改写冷保存。
@@ -114,7 +134,7 @@ import Testing
             if operation == "write" {
                 try await client.update(inaccessibleFirst.uuidString, favorite: true)
             } else {
-                _ = try await client.asset(inaccessibleFirst.uuidString)
+                _ = try await client.asset(inaccessibleFirst.uuidString.lowercased())
             }
             Issue.record("Management denial must remain an HTTP failure")
         } catch let LibraryWriteError.http(status) { #expect(status == 400) }
@@ -143,24 +163,30 @@ private nonisolated func inaccessibleResponse(_ mode: String) -> ChecksumLookupE
     case "malformed-200": status = 200; json = "{}"
     default: break
     }
-    return .init(method: "GET", path: "assets/\(inaccessibleFirst.uuidString)", status: status, json: json,
+    return .init(method: "GET", path: "assets/\(inaccessibleFirst.uuidString.lowercased())", status: status, json: json,
                  contentType: mode == "wrong-content-type" ? "text/plain" : "application/json")
 }
 
 /// path规定HTTP序列；store先真实保存/离线恢复旧首项，再联网显式扫描，metadata/checksum都使用真实LibraryMutationClient。
-@MainActor private func inaccessibleFixture(path: String, first: ChecksumLookupExchange, recoverCopy: Bool = false) async throws -> InaccessibleFixture {
+@MainActor private func inaccessibleFixture(path: String, first: ChecksumLookupExchange, recoverCopy: Bool = false, holdRetry: Bool = false) async throws -> InaccessibleFixture {
     var exchanges: [ChecksumLookupExchange] = []
     if path == "metadata" {
         let rows = [(inaccessibleFirst, "synthetic-cloud-first"), (inaccessibleSecond, "synthetic-cloud-second")].map { id, cloud in
-            #"{"type":"AssetMetadataV1","data":{"assetId":"\#(id.uuidString)","key":"mobile-app","value":{"iCloudId":"\#(cloud)","createdAt":"1970-01-01T00:00:10Z"}},"ack":"AssetMetadataV1|\#(id.uuidString)"}"#
+            #"{"type":"AssetMetadataV1","data":{"assetId":"\#(id.uuidString.lowercased())","key":"mobile-app","value":{"iCloudId":"\#(cloud)","createdAt":"1970-01-01T00:00:10Z"}},"ack":"AssetMetadataV1|\#(id.uuidString.lowercased())"}"#
         }
         let stream = (rows + [#"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"#]).joined(separator: "\n") + "\n"
         exchanges = [.init(method: "GET", path: "sync/ack", status: 200, json: "[]"),
-                     .init(method: "POST", path: "sync/stream", status: 200, json: stream, contentType: "application/jsonlines+json")]
+                     .init(method: "POST", path: "sync/stream", status: 200, json: stream, contentType: "application/jsonlines+json"),
+                     .init(method: "POST", path: "sync/ack", status: 204, json: "")]
     } else {
         exchanges.append(inaccessiblePrecheck(copy: false))
     }
-    exchanges += [first, inaccessibleAssetResponse(inaccessibleSecond, first: false)]
+    exchanges.append(first)
+    // 临时故障第二次响应可挂起，供测试真实等待/取消；不能误送下一候选响应。
+    if first.status >= 500 {
+        var retry = first; retry.held = holdRetry; exchanges.append(retry)
+    }
+    exchanges.append(inaccessibleAssetResponse(inaccessibleSecond, first: false))
     if recoverCopy {
         exchanges += [inaccessiblePrecheck(copy: true), inaccessibleAssetResponse(inaccessibleCopy, first: true)]
     }
@@ -275,8 +301,8 @@ private nonisolated func inaccessibleDigest(first: Bool) -> String {
 
 /// id/first确定同owner有效fresh JSON，不能由产品DTO编码器掩盖协议字段缺失。
 private nonisolated func inaccessibleAssetResponse(_ id: UUID, first: Bool) -> ChecksumLookupExchange {
-    .init(method: "GET", path: "assets/\(id.uuidString)", status: 200,
-          json: #"{"id":"\#(id.uuidString)","ownerId":"\#(inaccessibleOwner.uuidString)","type":"IMAGE","isTrashed":false,"isOffline":false,"isEdited":false,"checksum":"\#(inaccessibleDigest(first: first))","updatedAt":"1970-01-01T00:01:40.123Z"}"#)
+    .init(method: "GET", path: "assets/\(id.uuidString.lowercased())", status: 200,
+          json: #"{"id":"\#(id.uuidString.lowercased())","ownerId":"\#(inaccessibleOwner.uuidString)","type":"IMAGE","isTrashed":false,"isOffline":false,"isEdited":false,"checksum":"\#(inaccessibleDigest(first: first))","updatedAt":"1970-01-01T00:01:40.123Z"}"#)
 }
 
 /// copy只让首个本机摘要命中另一远端副本；回执nonce来自实际HTTP请求，错误body明确失败，不替产品生成请求。
@@ -295,17 +321,23 @@ private nonisolated func inaccessiblePrecheck(copy: Bool) -> ChecksumLookupExcha
     })
 }
 
-/// requests是URLSession实发事实；path/copy限定唯一白名单与顺序，freshIDs核两个候选，排除媒体/上传/ACK/reset请求。
-private nonisolated func inaccessibleAssertRequests(_ requests: [ChecksumLookupRequest], path: String, freshIDs: [UUID], copy: Bool = false) throws {
-    var expected = path == "metadata" ? ["GET /api/sync/ack", "POST /api/sync/stream"] : ["POST /api/assets/bulk-upload-check"]
+/// requests是URLSession实发事实；path/copy限定唯一白名单与顺序，freshIDs核两个候选，允许完整字典确认 ACK，排除媒体/上传/reset请求。
+private nonisolated func inaccessibleAssertRequests(_ requests: [ChecksumLookupRequest], path: String, freshIDs: [UUID], copy: Bool = false, repeats: Int = 1) throws {
+    var expected = path == "metadata" ? ["GET /api/sync/ack", "POST /api/sync/stream", "POST /api/sync/ack"] : ["POST /api/assets/bulk-upload-check"]
     for (index, id) in freshIDs.enumerated() {
         if copy, index == 2 {
             expected.append("POST /api/assets/bulk-upload-check")
         }
-        expected.append("GET /api/assets/\(id.uuidString)")
+        expected += Array(repeating: "GET /api/assets/\(id.uuidString.lowercased())", count: repeats)
     }
     #expect(requests.map { "\($0.method) \($0.url.path)" } == expected)
     #expect(requests.allSatisfy { $0.authorization == "Bearer checksum-owner" && $0.cookie == nil && $0.url.query == nil })
+    for request in requests where request.method == "POST" && request.url.path == "/api/sync/ack" {
+        let body = try #require(request.body)
+        let value = try #require(try JSONSerialization.jsonObject(with: body) as? [String: [String]])
+        #expect(Set(value.keys) == ["acks"])
+        #expect(Set(value["acks"] ?? []) == ["AssetMetadataV1|\(inaccessibleSecond.uuidString.lowercased())", "SyncCompleteV1|11111111-1111-4111-8111-111111111111"])
+    }
     for request in requests where request.url.lastPathComponent == "stream" {
         let body = try #require(request.body)
         let json = try JSONSerialization.jsonObject(with: body) as? [String: [String]]

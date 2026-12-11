@@ -97,11 +97,12 @@ final class AppSessionController {
         networkMonitoringEnabled: Bool = true,
         pathChangeDebounce: Duration = .milliseconds(400),
         timeline: ImmichTimelineRepository = .init(),
-        libraryIndexFailureReporter: LibraryIndexFailureReporter? = nil
+        libraryIndexFailureReporter: LibraryIndexFailureReporter? = nil,
+        photoBackups: PhotoBackupController? = nil
     ) {
         self.timeline = timeline
         // 首屏关联从会话现有账号索引恢复，不另读默认库或串入其他账号。
-        media = MediaLibraryController(libraryIndexStore: libraryIndexStore)
+        media = MediaLibraryController(libraryIndexStore: libraryIndexStore, photoBackups: photoBackups)
         locations = AssetLocationStore(defaults: libraryIndexPreferences, client: PhotonPlaceClient(transfers: transfers), store: libraryIndexStore)
         libraryTransfers = transfers
         self.libraryIndexStore = libraryIndexStore

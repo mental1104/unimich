@@ -77,7 +77,7 @@ final class SteamSceneStore {
     /// 当前筛选或下一页缺少任何成员时服务端不返回该组；跨5000块/坏组/失败也一律保留原照片。
     private func load(replacing: Bool, source: any NativeSearchReading, scenes: any SceneStackProviding, ownerID: String, owner: UUID) async {
         if replacing {
-            var query = NativeSearchQuery(); query.media = .image; query.mediaCategory = .steamScreenshot
+            var query = NativeSearchQuery(); query.mode = .fileName; query.media = .image; query.mediaCategory = .steamScreenshot
             await search.search(query, source: source)
         } else {
             await search.loadMore(source: source)

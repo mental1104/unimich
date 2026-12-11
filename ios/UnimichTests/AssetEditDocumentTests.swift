@@ -35,7 +35,7 @@ struct AssetEditDocumentTests {
     @Test func mismatchedResponseIdentityIsRejectedAtReadBoundary() async throws {
         let assetID = UUID()
         let url = try #require(URL(string: "https://edits-\(assetID.uuidString).example.invalid/api"))
-        let endpoint = url.appending(path: "assets/\(assetID.uuidString)/edits")
+        let endpoint = url.appending(path: "assets/\(assetID.uuidString.lowercased())/edits")
         EditReceiptURLProtocol.responses.withLock { $0[endpoint] = Data("{\"assetId\":\"\(UUID())\",\"edits\":[]}".utf8) }
         defer { EditReceiptURLProtocol.responses.withLock { $0.removeValue(forKey: endpoint) } }
         let configuration = URLSessionConfiguration.ephemeral
@@ -52,7 +52,8 @@ private final nonisolated class EditReceiptURLProtocol: URLProtocol, @unchecked 
     /// request只在本测试已登记URL时拦截，不能访问真实网络。
     override class func canInit(with request: URLRequest) -> Bool {
         guard let url = request.url else { return false }
-        return responses.withLock { $0[url] != nil }
+        // 合成域名的未登记路径也必须留在夹具内失败，不能泄漏到真实 DNS/网络。
+        return url.host?.hasSuffix(".example.invalid") == true
     }
 
     /// request不改写，便于真实客户端保留URL及鉴权语义。

@@ -30,9 +30,9 @@ struct AlbumOverviewContainerResizeTests {
         let originalHeight = try #require(state.headerFrame).height
 
         // 改真实UIWindow尺寸及宿主traits；state不含width，GeometryReader必须从AutoLayout后的实际bounds读取。
-        fixture.resize(to: CGSize(width: 320, height: 640), horizontal: .compact, category: .accessibilityLarge)
+        fixture.resize(to: CGSize(width: 240, height: 640), horizontal: .compact, category: .accessibilityLarge)
         try await waitUntil {
-            fixture.hasSettled(width: 320, category: .accessibilityLarge)
+            fixture.hasSettled(width: 240, category: .accessibilityLarge)
                 && state.layout?.stacked == true && (state.headerFrame?.height ?? 0) > originalHeight
                 && ((control.titleTextAttributes(for: .normal)?[.font] as? UIFont)?.pointSize ?? 0) > originalFont.pointSize
         }
@@ -97,14 +97,14 @@ struct AlbumOverviewContainerResizeTests {
     }
 
     /// condition只观察真实布局/trait回调，有限等待仍失败就让测试失败，不用超时冒充布局完成。
-    private func waitUntil(_ condition: () -> Bool) async throws {
+    private func waitUntil(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {
         for _ in 0 ..< 150 {
             if condition() {
                 return
             }
             try await Task.sleep(for: .milliseconds(20))
         }
-        try #require(condition(), "Actual album container layout did not settle")
+        try #require(condition(), "Actual album container layout did not settle", sourceLocation: sourceLocation)
     }
 
     /// view来自真实UIHostingController；只寻找产品UISegmentedControl，不创建替代控件或改其frame。

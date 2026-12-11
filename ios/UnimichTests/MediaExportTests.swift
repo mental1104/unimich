@@ -202,7 +202,7 @@ struct MediaExportTests {
         let store = SQLiteLibraryIndexStore(databaseURL: root.appending(path: "library.sqlite3"))
         let photos = ExportAuthorizationGate()
         let exports = MediaExportController(store: store, photos: photos)
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         defer { exports.reset(); withExtendedLifetime(media) {} }
         let first = Self.scope()
         let second = Self.scope(userID: "other")
@@ -242,7 +242,7 @@ struct MediaExportTests {
         try transfers.save(to: transferRoot.appending(path: "journal.json"))
         let queue = LibraryTransferQueue(rootURL: transferRoot, nativeTasksProvider: { [] }, sessionIdentifier: UUID().uuidString)
         let exports = MediaExportController(store: store, photos: ExportAuthorizationGate(), transfers: queue)
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         defer { exports.reset(); withExtendedLifetime(media) {} }
         exports.configure(media: media, scope: scope)
         try await wait { exports.ready }
@@ -267,7 +267,7 @@ struct MediaExportTests {
                                          photosID: "saved", albumID: "album", savedAt: .now)
         try await store.saveMediaExports(.init(jobs: [interrupted], receipts: [receipt], albumID: "album"), scope: scope)
         let exports = MediaExportController(store: store, photos: ExportAuthorizationGate())
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         defer { exports.reset(); withExtendedLifetime(media) {} }
         exports.configure(media: media, scope: scope)
         try await wait { exports.ready }
@@ -295,7 +295,7 @@ struct MediaExportTests {
                                          photosID: "photos-first", albumID: "album", savedAt: .now)
         try await store.saveMediaExports(.init(jobs: [first, second, uncertain], receipts: [receipt], albumID: "album"), scope: scope)
         let exports = MediaExportController(store: store, photos: ExportAuthorizationGate())
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         defer { exports.reset(); withExtendedLifetime(media) {} }
         exports.configure(media: media, scope: scope)
         try await wait { exports.ready }
@@ -360,7 +360,7 @@ struct MediaExportTests {
         let photos = ExportAuthorizationGate()
         let exports = MediaExportController(store: store, photos: photos)
         let scope = Self.scope()
-        let media = MediaLibraryController()
+        let media = MediaLibraryController(localMediaMatches: .init(observeChanges: false))
         defer { exports.reset(); withExtendedLifetime(media) {} }
         exports.configure(media: media, scope: scope)
         try await wait { exports.ready }

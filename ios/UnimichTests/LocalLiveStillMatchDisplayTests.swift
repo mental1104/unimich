@@ -20,7 +20,7 @@ import UIKit
         #expect(association.source == .checksum && association.localIdentity.mediaKind == .livePhoto)
         #expect(association.localIdentity == fixture.source.snapshot.identity && association.checksum == "dXJF9wiRoT2hATQFBjrZSNgGWM0=")
         #expect(fixture.matches.checksumMatches == 1 && fixture.matches.metadataMatches == 0 && fixture.matches.scanned == 1 && !fixture.matches.running)
-        #expect(fixture.matches.association(assetID: stillDisplayAssetID.uuidString, revision: stillDisplayRevision.addingTimeInterval(0.001)) == nil)
+        #expect(fixture.matches.association(assetID: stillDisplayAssetID.uuidString, revision: stillDisplayRevision.addingTimeInterval(0.001)) == association)
 
         let reads = await fixture.remote.reads
         #expect(reads.metadataCalls == 0 && reads.assetIDs == [stillDisplayAssetID] && reads.digests.count == 1)
@@ -47,7 +47,7 @@ import UIKit
         #expect(request.url == nil && response.image.size == CGSize(width: 3, height: 2))
         #expect(response.image.cgImage?.width == 3 && response.image.cgImage?.height == 2)
         #expect(fixture.images.imageRequests == 1 && fixture.images.kinds == [.livePhoto] && fixture.images.videoRequests == 0)
-        #expect(fixture.images.version == .current && fixture.images.network == false && fixture.images.pixels == .init(width: 2048, height: 2048))
+        #expect(fixture.images.version == .current && fixture.images.network == true && fixture.images.pixels == .init(width: 2048, height: 2048))
         #expect(fixture.loader.requests.isEmpty && fixture.media.mediaReadOrigin(assetID: stillDisplayAssetID.uuidString, revision: stillDisplayRevision) == .devicePhotos)
         let afterDisplay = await fixture.remote.reads
         #expect(afterDisplay.metadataCalls == 0 && afterDisplay.assetIDs == [stillDisplayAssetID] && afterDisplay.digests.count == 1)

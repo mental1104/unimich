@@ -233,6 +233,9 @@ nonisolated struct MetadataDateIndexRefreshTests {
         let source = DateIndexSource(buckets: buckets)
         let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
         _ = try await LibraryIndexSynchronizer(source: source, store: store).fullSyncAndVerify(scope: fixture.scope)
+        // 本例只验证索引 worker；使用已完成迁移且明确关闭缩略图的隔离账号偏好。
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: fixture.scope)
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: fixture.scope)
         let controller = LibraryIndexController(source: source, store: store, cacheRootURL: fixture.cacheURL, preferences: preferences)
         let manager = LibraryManagementController()
         manager.configure(session: dateIndexSession(), endpoint: dateIndexSession().apiURL)
@@ -287,6 +290,9 @@ nonisolated struct MetadataDateIndexRefreshTests {
         let source = DateIndexSource(buckets: buckets)
         let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
         _ = try await LibraryIndexSynchronizer(source: source, store: store).fullSyncAndVerify(scope: fixture.scope)
+        // 本例只验证索引 worker；使用已完成迁移且明确关闭缩略图的隔离账号偏好。
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: fixture.scope)
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: fixture.scope)
         let controller = LibraryIndexController(source: source, store: store, cacheRootURL: fixture.cacheURL, preferences: preferences)
         let manager = LibraryManagementController()
         let originalSession = dateIndexSession()
@@ -320,6 +326,9 @@ nonisolated struct MetadataDateIndexRefreshTests {
                 let second = try dateIndexAsset(dateIndexSecondAssetID, instant: "2026-11-25T12:00:00.000Z", owner: dateIndexSecondOwner)
                 await source.replace(with: [dateIndexRecentMonth: [second]])
             }
+            let nextScope = MediaAccountScope(session: nextSession)
+            _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: nextScope)
+            AccountCachePreferences(enabled: false).save(to: preferences, scope: nextScope)
             controller.start(session: nextSession, endpoint: nextEndpoint)
             await gate.release()
             for _ in 0 ..< 3 {

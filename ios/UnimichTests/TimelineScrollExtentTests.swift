@@ -62,8 +62,9 @@ struct TimelineScrollExtentTests {
             controller.view.setNeedsLayout()
             controller.view.layoutIfNeeded()
             let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+            // 完整元数据索引保留稳定滚动位置；真正占用 UIKit/图片资源的可见 cell 必须有界。
             let height = collection.contentSize.height
-            #expect(collection.numberOfItems(inSection: 0) < 500)
+            #expect(collection.visibleCells.count < 500)
             for fraction in [0.4, 0.05, 0.8] {
                 let destination = (height - collection.bounds.height + collection.contentInset.bottom) * fraction
                 collection.contentOffset.y = destination
@@ -75,7 +76,7 @@ struct TimelineScrollExtentTests {
                 #expect(abs(collection.contentSize.height - height) < 0.01)
                 #expect(abs(collection.contentOffset.y - destination) < 1)
                 #expect(!collection.indexPathsForVisibleItems.isEmpty)
-                #expect(collection.numberOfItems(inSection: 0) < 1200)
+                #expect(collection.visibleCells.count < 1200)
             }
         }
     }

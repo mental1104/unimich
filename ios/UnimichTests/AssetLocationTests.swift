@@ -367,6 +367,10 @@ struct AssetLocationTests {
         var settings = locations.preferences
         settings.endpoint = "https://places.example"
         try locations.save(settings)
+        // 模拟已采用新缓存偏好且用户已关闭自动缓存，地点与图片手动意图分别恢复。
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: defaults, scope: actualScope)
+        AccountCachePreferences(enabled: false, placesEnabled: false).save(to: defaults, scope: actualScope)
+        defaults.set(true, forKey: "library-transfer-place-intent-\(actualScope.cacheNamespace)")
         defaults.set(intent, forKey: "library-transfer-cache-intent-\(actualScope.cacheNamespace)")
         var conditions = LibraryCacheResourceConditions(lowPowerMode: true, thermalState: .nominal)
         let controller = LibraryIndexController(source: EmptyPlaceTimeline(), store: fixture.store,
@@ -465,6 +469,8 @@ struct AssetLocationTests {
         }
         _ = try await fixture.store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: 2, scope: account)
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: defaults, scope: account)
+        AccountCachePreferences(enabled: false).save(to: defaults, scope: account)
         let client = CacheLifecyclePlaceClient(paused: true)
         let locations = AssetLocationStore(defaults: defaults, client: client, store: fixture.store)
         locations.configure(scope: account)

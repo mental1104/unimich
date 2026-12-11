@@ -71,7 +71,7 @@ nonisolated struct AssetEditCropMagnificationSession {
     mutating func updated(crop: AssetEditPixelCrop, magnification: Double, imageRect: CGRect,
                           source: AssetEditPixelSize) -> AssetEditPixelCrop
     {
-        guard magnification.isFinite, magnification > 0,
+        guard magnification.isFinite, magnification > 0, !imageRect.isInfinite, !imageRect.isNull,
               [imageRect.minX, imageRect.minY, imageRect.width, imageRect.height].allSatisfy(\.isFinite),
               imageRect.width > 0, imageRect.height > 0 else { return crop }
         guard let anchor, anchor.imageRect == imageRect, anchor.source == source, latest == crop else {

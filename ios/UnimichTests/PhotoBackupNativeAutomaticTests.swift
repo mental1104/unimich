@@ -26,7 +26,7 @@ import Testing
             await f.activate()?.value
             let saved = try await f.journal()
             let latest = try #require(saved.jobs.first { $0.source == current.source })
-            #expect(latest.stage == .completed)
+            #expect(latest.stage == .completed, "failure=\(String(describing: latest.failure)); status=\(f.controller.status); requests=\(f.server.counts)")
             #expect(f.port.scans == 2 && f.exporter.observations.count == 2)
             #expect(saved.jobs.allSatisfy { $0.stage != .failed })
             #expect(f.server.counts == [1, 1, 1, 0])
@@ -1040,6 +1040,10 @@ private final nonisolated class NativeAutomaticServer: Sendable {
     /// request 仅接受本夹具账号的固定路由；返回状态码及响应字节，其他路径/正文形状一律抛错。
     func reply(_ request: URLRequest) throws -> (Int, Data) {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer native-automatic-fixture", let url = request.url else { throw URLError(.userAuthenticationRequired) }
+        // 合成旧后端明确不支持内容证明；能力探测不计入原片查重、上传和回读。
+        if request.httpMethod == "GET", url == endpoint.appending(path: "fork/content/capabilities") {
+            return (404, Data())
+        }
         // 注入的旧预检仍由控制器补充完整下载来源快照；只返回无来源的完整合成同步流。
         if request.httpMethod == "GET", url == endpoint.appending(path: "sync/ack") {
             // 与真实服务端一致回读已确认的完成游标，不能每次假装远端没有检查点。

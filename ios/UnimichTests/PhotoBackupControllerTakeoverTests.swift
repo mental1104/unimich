@@ -273,7 +273,7 @@ private nonisolated struct TakeoverRequest: Sendable {
 private nonisolated struct TakeoverHTTPObservation: Sendable { let request: TakeoverRequest; let job: PhotoBackupJob }
 
 /// 固定HTTP回执及序号；序号用于确认旧响应真正退出，而不是仅释放了continuation。
-private nonisolated struct TakeoverReply: Sendable { let step: Int; let data: Data }
+private nonisolated struct TakeoverReply: Sendable { let step: Int; let data: Data; var status = 200; var contentType = "application/json" }
 
 /// 真实查重请求的小型边界DTO；correlation由客户端生成，响应只原样关联该一次请求。
 private nonisolated struct TakeoverCheck: Decodable {
@@ -295,6 +295,7 @@ private actor TakeoverHTTPScript {
     private let scope: MediaAccountScope
     private let liveJobID: UUID
     private var observations: [TakeoverHTTPObservation] = []
+    private var metadataAcknowledged = false
     private var oldPrimary: CheckedContinuation<Void, Never>?
     private var gateObservers: [CheckedContinuation<Bool, Never>] = []
     private var exitObservers: [CheckedContinuation<Bool, Never>] = []
@@ -311,6 +312,23 @@ private actor TakeoverHTTPScript {
     /// request为真实Bearer请求，endpoint为隔离API根；四次查重后依次GET still/motion，不跳过动态核对。
     func response(_ request: TakeoverRequest, endpoint: URL) async throws -> TakeoverReply {
         guard !aborted else { throw CancellationError() }
+        guard request.authorization == "Bearer takeover-fixture", request.cookie == nil else { throw URLError(.badServerResponse) }
+        // 连续性预检使用真实完整元数据流及 ACK，不计入接管时序的六次媒体查重/回读。
+        if request.method == "GET", request.url == endpoint.appending(path: "sync/ack") {
+            let rows = metadataAcknowledged ? #"[{"type":"SyncCompleteV1","ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}]"# : "[]"
+            return .init(step: -1, data: Data(rows.utf8))
+        }
+        if request.method == "POST", request.url == endpoint.appending(path: "sync/stream") {
+            guard let body = request.body,
+                  try JSONSerialization.jsonObject(with: body) as? [String: [String]] == ["types": ["AssetMetadataV1"]] else { throw URLError(.badServerResponse) }
+            return .init(step: -1, data: Data((#"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n").utf8), contentType: "application/jsonlines+json")
+        }
+        if request.method == "POST", request.url == endpoint.appending(path: "sync/ack") {
+            guard let body = request.body,
+                  try JSONSerialization.jsonObject(with: body) as? [String: [String]] == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] else { throw URLError(.badServerResponse) }
+            metadataAcknowledged = true
+            return .init(step: -1, data: Data(), status: 204)
+        }
         let step = observations.count
         guard step < 6, request.authorization == "Bearer takeover-fixture", request.cookie == nil else { throw URLError(.badServerResponse) }
         let journal = try await store.loadPhotoBackups(scope: scope)
@@ -449,8 +467,8 @@ private final nonisolated class TakeoverURLProtocol: URLProtocol, @unchecked Sen
                     let reply = try await entry.script.response(capturedRequest, endpoint: entry.endpoint)
                     completedStep = reply.step
                     if let self, !Task.isCancelled, !self.loading.withLock({ $0.stopped }) {
-                        guard let response = HTTPURLResponse(url: capturedRequest.url, statusCode: 200, httpVersion: nil,
-                                                             headerFields: ["Content-Type": "application/json"]) else { throw URLError(.badServerResponse) }
+                        guard let response = HTTPURLResponse(url: capturedRequest.url, statusCode: reply.status, httpVersion: nil,
+                                                             headerFields: ["Content-Type": reply.contentType]) else { throw URLError(.badServerResponse) }
                         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                         client?.urlProtocol(self, didLoad: reply.data)
                         client?.urlProtocolDidFinishLoading(self)

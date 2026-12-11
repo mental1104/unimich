@@ -125,7 +125,7 @@ private struct MediaSearchTransport: ClientTransport {
                 #expect(filter[key] == nil)
             }
         }
-        #expect(object["page"] == nil)
+        #expect(object["page"] as? Int == (query.requiresForkSmartSearch && object["cursor"] == nil ? 1 : nil))
         if !query.deviceModels.isEmpty {
             let model = try #require(filter["model"] as? [String: Any])
             #expect(model["in"] as? [String] == query.deviceModels)

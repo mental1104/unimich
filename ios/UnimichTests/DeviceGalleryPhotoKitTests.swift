@@ -4,11 +4,14 @@ import UIKit
 import XCTest
 @testable import Unimich
 
-/// 仅模拟器上的真实 PhotoKit 验收；创建并清理唯一合成照片，不接触真机图库或服务器。
+/// 仅本轮专用模拟器上的真实 PhotoKit 验收；合成数据由宿主删除该模拟器统一清理。
 @MainActor final class DeviceGalleryPhotoKitTests: XCTestCase {
     /// 枚举启动后新增照片，必须由系统变更观察器自动进入时间线，并可离线读取缩略图。
     func testNewPhotoAppearsThroughRealPhotoKitObserverWithoutRemote() async throws {
         #if targetEnvironment(simulator)
+            guard ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Unimich ") == true else {
+                throw XCTSkip("Use a disposable Unimich session simulator; its library is removed by host cleanup.")
+            }
             guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else {
                 throw XCTSkip("Grant simulator Photos access to the test host before running this opt-in integration test.")
             }
@@ -25,7 +28,7 @@ import XCTest
                 UIColor.systemBlue.setFill(); context.fill(.init(x: 0, y: 0, width: 40, height: 40))
             }.jpegData(compressionQuality: 0.8))
             let created = Mutex<String?>(nil)
-            try await PHPhotoLibrary.shared().performChanges {
+            try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 let request = PHAssetCreationRequest.forAsset()
                 request.creationDate = Date()
                 request.addResource(with: .photo, data: data, options: nil)
@@ -45,10 +48,8 @@ import XCTest
                 XCTAssertNotNil(image)
                 gallery.configure(nil)
                 XCTAssertNil(gallery.item(assetID: asset.id))
-                try await removeSyntheticPhoto(localID)
             } catch {
                 gallery.configure(nil)
-                try? await removeSyntheticPhoto(localID)
                 throw error
             }
         #else
@@ -56,11 +57,8 @@ import XCTest
         #endif
     }
 
-    /// id 仅来自本测试创建回执；不按名称或日期批量删除任何其他对象。
-    private func removeSyntheticPhoto(_ id: String) async throws {
-        let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
-        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
-    }
+    // PhotoKit 删除会弹出系统确认，不能由 App 单元测试自动批准。
+    // 宿主只删除本轮登记的专用模拟器，连同此处创建的合成照片一起清理。
 
     /// predicate 等待真实系统事件和异步目录发布；最多等待十秒，超时抛出断言失败。
     private func wait(_ predicate: () -> Bool) async throws {

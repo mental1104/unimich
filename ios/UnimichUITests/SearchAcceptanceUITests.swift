@@ -7,7 +7,7 @@ final class SearchAcceptanceUITests: XCTestCase {
         let app = launchProfile(language: "en")
         XCTAssertTrue(primaryTab("Me", in: app).waitForExistence(timeout: 10))
         // iPad原生顶部标签会公开重复父子Button；按五个唯一标题核对入口，仍逐项验证顺序与真实操作。
-        let titles = ["Photos", "Videos", "Library", "Search", "Me"]
+        let titles = ["Photos", "Videos", "Library", "Explore", "Me"]
         XCTAssertEqual(Set(app.buttons.allElementsBoundByIndex.map(\.label)), Set(titles))
         for (left, right) in zip(titles, titles.dropFirst()) {
             XCTAssertLessThan(primaryTab(left, in: app).frame.midX, primaryTab(right, in: app).frame.midX)
@@ -29,7 +29,7 @@ final class SearchAcceptanceUITests: XCTestCase {
         let suite = "profile-language-ui-" + UUID().uuidString
         let app = launchProfile(language: "zh-Hans", preferencesSuite: suite)
         XCTAssertTrue(primaryTab("我的", in: app).waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(primaryTab("我的", in: app).frame.midX, primaryTab("搜索", in: app).frame.midX)
+        XCTAssertGreaterThan(primaryTab("我的", in: app).frame.midX, primaryTab("探索", in: app).frame.midX)
         primaryTab("我的", in: app).tap()
         element("my-language", in: app).tap()
         XCTAssertTrue(element("app-language-picker", in: app).waitForExistence(timeout: 5))
@@ -38,6 +38,7 @@ final class SearchAcceptanceUITests: XCTestCase {
         let english = app.buttons["English"]
         XCTAssertTrue(english.waitForExistence(timeout: 5))
         english.tap()
+        capture("profile-language-after-selection", app: app)
         XCTAssertTrue(primaryTab("Me", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(primaryTab("Me", in: app).isSelected)
         XCTAssertTrue(element("app-language-settings", in: app).exists)

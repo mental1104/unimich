@@ -31,7 +31,7 @@ struct PhotoBackupNetworkRecoveryTests {
         await fixture.activate()
         let partial = try await fixture.coldJournal()
         let failed = try #require(partial.jobs.first)
-        #expect(failed.stage == .failed && failed.failure == .network && failed.attempts == 1 && failed.primaryAssetID == nil)
+        #expect(failed.stage == .failed && failed.failure == .network && failed.attempts == 1 && failed.primaryAssetID == nil, "stage=\(failed.stage); failure=\(String(describing: failed.failure)); status=\(fixture.controller.status); counts=\(fixture.server.counts)")
         #expect(failed.motionAssetID == (live ? UUID(uuidString: recoveryMotionID) : nil))
         #expect(partial.foregroundAutomaticEnabled == true && partial.foregroundNetworkRecoveryEnabled == true)
         #expect(fixture.server.counts.upload == 1)
@@ -348,7 +348,7 @@ private nonisolated let recoveryMotionID = "33333333-3333-4333-8333-333333333333
 
 /// 只响应合成查重/上传/fresh详情；timeout模式记录真实POST已到达，再给URLSession传输错误。
 private final nonisolated class NetworkRecoveryHTTPServer: Sendable {
-    struct Counts: Sendable { var check = 0; var upload = 0; var fresh = 0; var committed = false }
+    struct Counts: Sendable { var check = 0; var upload = 0; var fresh = 0; var committed = false; var metadataAcknowledged = false }
     let endpoint: URL
     let live: Bool
     let failure: URLError.Code?
@@ -366,6 +366,23 @@ private final nonisolated class NetworkRecoveryHTTPServer: Sendable {
     /// request为真实客户端请求；未知路径/身份失败，不提供任何真实网络后备。
     func reply(_ request: URLRequest) throws -> (Int, Data) {
         guard request.value(forHTTPHeaderField: "Authorization") == "Bearer network-recovery", let url = request.url else { throw URLError(.userAuthenticationRequired) }
+        if request.httpMethod == "GET", url == endpoint.appending(path: "sync/ack") {
+            let rows = state.withLock { $0.metadataAcknowledged } ? [["type": "SyncCompleteV1", "ack": "SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] : []
+            return try (200, JSONSerialization.data(withJSONObject: rows))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "sync/stream") {
+            return (200, Data((#"{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|11111111-1111-4111-8111-111111111111"}"# + "\n").utf8))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "sync/ack") {
+            let body = try JSONSerialization.jsonObject(with: networkRecoveryBody(request)) as? [String: [String]]
+            guard body == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] else { throw URLError(.cannotDecodeContentData) }
+            state.withLock { $0.metadataAcknowledged = true }
+            return (204, Data())
+        }
+        // 合成旧后端明确不支持内容证明；能力探测不计入原片查重、上传和回读。
+        if request.httpMethod == "GET", url == endpoint.appending(path: "fork/content/capabilities") {
+            return (404, Data())
+        }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets/bulk-upload-check") {
             state.withLock { $0.check += 1 }
             if let failure {
@@ -427,7 +444,9 @@ private final nonisolated class NetworkRecoveryURLProtocol: URLProtocol, @unchec
 
     /// 默认同步有限响应；显式gate使用可取消实际Task等待响应门，取消后不发布成功。
     override func startLoading() {
-        if let host = request.url?.host, let server = Self.servers.withLock({ $0[host] }), let gate = server.gate {
+        if request.url?.path == "/api/assets/bulk-upload-check", let host = request.url?.host,
+           let server = Self.servers.withLock({ $0[host] }), let gate = server.gate
+        {
             let request = request
             // 显式可发送闭包只捕获已有线程安全边界；取消及响应退役握手继续真实执行。
             let task = Task { @Sendable [self] in
@@ -470,7 +489,7 @@ private final nonisolated class NetworkRecoveryURLProtocol: URLProtocol, @unchec
 
     /// status/data只来自本例有限HTTP对端，url为原请求；取消后不发布成功。
     private func deliver(status: Int, data: Data, url: URL) {
-        guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"]) else { return }
+        guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": url.path == "/api/sync/stream" ? "application/jsonlines+json" : "application/json"]) else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed); client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
     }
 }
