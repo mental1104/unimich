@@ -2,44 +2,35 @@
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import type { SearchFilter } from '#lib/types.ts';
   import { Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
-  import SearchButton from './SearchButton.svelte';
   import { getSearchTypeTitle } from './search-bar-utils';
 
+  let { compact = false }: { compact?: boolean } = $props();
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
-
-  let queryType = $derived(searchManager.filter.queryType);
-
-  const setType = (type: 'smart' | 'metadata' | 'description' | 'fullPath' | 'ocr') => {
-    searchManager.setQueryType(type);
-  };
+  const types = $derived([
+    ...(config.machineLearning.clip.enabled ? ['smart' as const] : []),
+    'metadata' as const,
+    'description' as const,
+    'fullPath' as const,
+    ...(config.machineLearning.ocr.enabled ? ['ocr' as const] : []),
+  ] satisfies SearchFilter['queryType'][]);
 </script>
 
-<section>
-  <fieldset>
-    <Text class="mb-5">{$t('search_type_description')}</Text>
-    <div class="flex flex-wrap gap-2">
-      {#if config.machineLearning.clip.enabled}
-        <SearchButton checked active={queryType === 'smart'} onclick={() => setType('smart')}>
-          {$t('search_smart_visual')}
-        </SearchButton>
-      {/if}
-      <SearchButton checked active={queryType === 'metadata'} onclick={() => setType('metadata')}>
-        {getSearchTypeTitle('metadata')}
-      </SearchButton>
-      <SearchButton checked active={queryType === 'description'} onclick={() => setType('description')}>
-        {getSearchTypeTitle('description')}
-      </SearchButton>
-      <SearchButton checked active={queryType === 'fullPath'} onclick={() => setType('fullPath')}>
-        {getSearchTypeTitle('fullPath')}
-      </SearchButton>
-      {#if config.machineLearning.ocr.enabled}
-        <SearchButton checked active={queryType === 'ocr'} onclick={() => setType('ocr')}>
-          {getSearchTypeTitle('ocr')}
-        </SearchButton>
-      {/if}
-    </div>
-  </fieldset>
-</section>
+<fieldset>
+  <legend class="mb-2 text-xs font-medium text-immich-fg/50 dark:text-immich-dark-fg/50">{$t('search_type')}</legend>
+  {#if !compact}<Text class="mb-5">{$t('search_type_description')}</Text>{/if}
+  <div class="flex flex-wrap gap-1">
+    {#each types as type (type)}
+      <button
+        type="button"
+        aria-pressed={searchManager.filter.queryType === type}
+        class="min-h-8 rounded-md px-2.5 py-1 text-xs text-immich-fg/60 transition-colors hover:bg-light-100 focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary dark:text-immich-dark-fg/60 dark:hover:bg-dark-600 dark:aria-pressed:text-immich-dark-primary"
+        onclick={() => searchManager.setQueryType(type)}
+        >{type === 'smart' ? $t('search_smart_visual') : getSearchTypeTitle(type)}</button
+      >
+    {/each}
+  </div>
+</fieldset>

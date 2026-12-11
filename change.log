@@ -1,3 +1,15 @@
+2026-12-11 Web 搜索条件面板自解释与可扩展交互
+
+- 来源 dev 9f5add512 的隔离 worktree codex/search-panel；核对官方 v3.4.2 SearchFilters/SearchMediaSection 并复用现有编辑组件、searchManager 与条件原子，无上游同步。保留上一轮再次点击取消、已保存搜索和 Fork 筛选能力。
+- SearchFilters 改为输入附近的搜索方式、集中已选摘要、首层照片/视频/收藏快捷切换及人物/日期/地点入口、可检索的分组条件目录与固定底部操作栏。分类名称固定，aria-expanded 仅表示展开，条件计数单独显示；已选标签可直接移除。目录按面板可用宽度排列，英文/简繁中文新增 27 个文案键，保留既有翻译顺序。
+- 新增 search-filter-definitions.ts，以稳定 ID、标题、说明、分组、条件字段、常用标记和有辨识类型的编辑器描述驱动目录检索、计数与渲染；单选、布尔和评分共用 choices，日期/地点/相机/设备等使用已有专用组件，人物/标签以薄包装复用。新增常规条件无需继续增加面板渲染分支；webui/docs/search-filter-panel.md 记录扩展与边界。
+- 普通选择即时生效，编辑已保存条件前沿用 applyPreset 展平现有有效值，避免第二次点击只修改空白草稿。曝光保留独立的添加数值操作，搜索/保存/切换前校验草稿并纳入有效值，无效分数留在编辑器提示；目录检索回车不再误提交整次搜索。SearchBar 只增加草稿校验和弹层辅助语义，API/SDK/鉴权、持久化条件格式、数据库及服务端实现未改动。
+- 已选摘要将方向、相簿状态、设备别名、未知地点及曝光单位显示为可读内容。核对 Go search.go/search_structured.go 与 smart_search_filter.go：人物/标签在旧平铺元数据与智能/结构化路径的 all/any 提示按实际请求路径显示，不更改既有匹配语义；无性能优化或性能结论。
+- Mac mini 内置 SSD 复用锁定依赖、SDK 和同一工作区增量输出；29 项定向浏览器单测、TypeScript、Svelte（0 错误/0 警告）、定向 ESLint、代码 Prettier、翻译 JSON 校验及 git diff --check 通过。初轮捕获目录模板局部值未随检索更新，已改为派生值并重跑；修正弹层定位器与视觉测试上下文后最终通过。翻译文件保留既有非全局排序基线，未为格式化重排无关文案。
+- 生产构建与 medium 本地 7/7：宽窄屏筛选取消、保存到侧栏分组，中文 1440px/640px 浅色与 390px 深色实际渲染、横向溢出和固定操作栏边界。NAS 部署资源相同 7/7；使用合成 Mock API，不读写生产账号。真实账号人工操作、Safari/Firefox 与官方移动客户端未验证。
+- 已更新 NAS 原有只读 Web 挂载，1305 个文件逐项 SHA-256 核验通过；保留旧 immutable 文件，原子替换入口并重启 immich_server 刷新缓存，未更换 API 镜像或修改 worker。API 镜像保持 sha256:93dbc500f376b495d993202ea97bac5b0f745a38a2867c66cb6ddfb6550a4dae，最终健康与 ping 另存交付摘要。
+- 交付包、源码补丁、摘要、日志与真实渲染截图保存在主仓库 .cache/web/search-panel-20261211。每次构建复用同一输出和依赖，中间产物原位覆盖，收尾移除本轮临时 worktree 的 118 MiB 构建/生成文件与 NAS staging，保留最终交付及共享依赖，不清理其他会话资料。回退仅撤销本轮 Web/i18n 改动；NAS Backup/immich/deployments/search-panel-20261211/previous-web.tar.gz 保存上线前资源，恢复入口/资源并重启 API，无数据迁移。
+
 2026-12-11 Web 搜索筛选再次点击取消与移除冗余全部选项
 
 - 来源 dev a95b2b2cf 的隔离 worktree codex/search-filter-toggle；核对官方 v3.4.2 SearchMediaSection 的单向选择实现，沿用官方 v3.4.2，没有上游同步。保留既有原子条件、已保存搜索、设备别名与相机建议机制。

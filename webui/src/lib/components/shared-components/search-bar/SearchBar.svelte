@@ -45,6 +45,7 @@
   });
 
   const handleSearch = async () => {
+    if (searchFilters && !searchFilters.commitPendingCondition()) return;
     closeDropdown();
     searchStore.isSearchEnabled = false;
     await searchManager.submit();
@@ -227,6 +228,7 @@
         onkeydown={onEnter}
         role="combobox"
         aria-controls={listboxId}
+        aria-haspopup="dialog"
         aria-activedescendant={selectedId ?? ''}
         aria-expanded={showSuggestions}
         aria-autocomplete="list"

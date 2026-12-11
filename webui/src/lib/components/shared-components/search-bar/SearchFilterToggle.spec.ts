@@ -18,7 +18,6 @@ test('toggles media, resolution and album criteria without all buttons', async (
   try {
     await render(SearchBarHost);
     await page.getByRole('combobox').click();
-    await button('media').click();
     await expect.element(button('all')).not.toBeInTheDocument();
     await page.getByRole('button', { name: 'image', exact: true }).last().click();
     await expect
@@ -31,6 +30,7 @@ test('toggles media, resolution and album criteria without all buttons', async (
     await expect
       .element(page.getByRole('button', { name: 'video', exact: true }).last())
       .toHaveAttribute('aria-pressed', 'false');
+    await button('search_panel_more').click();
     await button('resolution').click();
     await expect.element(button('all')).not.toBeInTheDocument();
     const resolution = page.getByRole('button', { name: /1080P.*1920/ });
@@ -38,7 +38,7 @@ test('toggles media, resolution and album criteria without all buttons', async (
     expect(searchManager.filter.resolution).toBe('1080p');
     await resolution.click();
     expect(searchManager.filter.resolution).toBeUndefined();
-    await button('advanced_filters').click();
+    await button('albums').click();
     await expect.element(button('search_filter_display_option_all_albums')).not.toBeInTheDocument();
     for (const [name, value] of [
       ['search_filter_display_option_in_album', 'in'],
@@ -79,6 +79,7 @@ test('toggles device aliases and camera hierarchy while preserving unrelated cri
   try {
     await render(SearchBarHost);
     await page.getByRole('combobox').click();
+    await button('search_panel_more').click();
     await button('capture_device').click();
     await expect.element(button('all')).not.toBeInTheDocument();
     const device = button('DJI Action 5 Pro');
@@ -131,6 +132,7 @@ test('toggles location options including unknown and toggles tags from the picke
       }
     }
     expect(searchManager.filter.location).toEqual({ country: undefined, state: undefined, city: undefined });
+    await button('search_panel_more').click();
     await button('tags').click();
     const tags = page.getByRole('combobox').last();
     await tags.click();

@@ -2,51 +2,25 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import SearchPresetModal from '#lib/modals/SearchPresetModal.svelte';
-  import { cameraLabel, selectedDeviceLabel } from '#lib/utils/capture-devices.ts';
-  import { resolutionPresets } from '#lib/utils/media-categories.ts';
-  import { getAllTags, type PersonResponseDto, type TagResponseDto } from '@immich/sdk';
-  import { Button, Text, modalManager } from '@immich/ui';
-  import {
-    mdiAccount,
-    mdiAspectRatio,
-    mdiCalendarBlank,
-    mdiCamera,
-    mdiCellphone,
-    mdiChevronDown,
-    mdiChevronUp,
-    mdiImage,
-    mdiMagnify,
-    mdiMapMarker,
-    mdiTagMultiple,
-    mdiTune,
-  } from '@mdi/js';
-  import { onMount } from 'svelte';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { Button, Icon, modalManager } from '@immich/ui';
+  import { mdiCheck, mdiChevronDown, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
+  import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { fly } from 'svelte/transition';
   import SearchButton from './SearchButton.svelte';
-  import SearchCameraSection from './SearchCameraSection.svelte';
-  import SearchDateSection from './SearchDateSection.svelte';
-  import SearchDeviceSection from './SearchDeviceSection.svelte';
-  import SearchDisplaySection from './SearchDisplaySection.svelte';
   import SearchExifSection from './SearchExifSection.svelte';
   import SearchHistorySection from './SearchHistorySection.svelte';
-  import SearchLocationSection from './SearchLocationSection.svelte';
-  import SearchMediaSection from './SearchMediaSection.svelte';
-  import SearchPeopleSection from './SearchPeopleSection.svelte';
-  import SearchRatingsSection from './SearchRatingsSection.svelte';
-  import SearchResolutionSection from './SearchResolutionSection.svelte';
-  import SearchTagsSection from './SearchTagsSection.svelte';
   import SearchTextSection from './SearchTextSection.svelte';
   import {
-    getPeople,
-    getSearchDatePreset,
-    getSearchDateTitle,
-    getSearchMediaTitle,
-    getSearchPeopleTitle,
-    getSearchPlacesTitle,
-    getSearchTagsTitle,
-    getSearchTypeTitle,
-  } from './search-bar-utils';
+    countSearchFilter,
+    describeSearchAtom,
+    getSearchFilterDefinitions,
+    matchesSearchFilter,
+    searchRelationshipMode,
+    type SearchChoice,
+    type SearchFilterDefinition,
+  } from './search-filter-definitions.ts';
 
   interface Props {
     id: string;
@@ -58,7 +32,6 @@
     onSearch: () => void;
     onKeepOpen: () => void;
   }
-
   let {
     id,
     isOpen = false,
@@ -70,215 +43,265 @@
     onKeepOpen,
   }: Props = $props();
 
+  const config = createPreloadedQuery(getUserConfigQuery);
   let searchHistory = $state<SearchHistorySection>();
   let searchExifSection = $state<ReturnType<typeof SearchExifSection>>();
-
-  let activeFilter = $state('type');
-  let showAdvanced = $state(false);
-  let peoplePromise = $state<Promise<PersonResponseDto[]>>();
-  let people = $state<PersonResponseDto[]>();
-  let tagsPromise = $state<Promise<TagResponseDto[]>>();
-  let tags = $state<TagResponseDto[]>();
-
-  let typeTitle = $derived(getSearchTypeTitle(searchManager.filter.queryType));
-  let peopleTitle = $state<string>();
-  let dateTitle = $derived(
-    getSearchDateTitle(
-      getSearchDatePreset(searchManager.filter.date.takenAfter, searchManager.filter.date.takenBefore),
-      searchManager.filter.date.takenAfter,
-      searchManager.filter.date.takenBefore,
-    ),
+  let editorElement = $state<HTMLElement>();
+  let activeFilter = $state<string>();
+  let showMore = $state(false);
+  let filterQuery = $state('');
+  let definitions = $derived(
+    getSearchFilterDefinitions($t, {
+      tags: authManager.authenticated && authManager.preferences.tags.enabled,
+      ratings: authManager.authenticated && authManager.preferences.ratings.enabled,
+    }),
   );
-  let placesTitle = $derived(
-    getSearchPlacesTitle(
-      searchManager.filter.location.city,
-      searchManager.filter.location.state,
-      searchManager.filter.location.country,
-    ),
-  );
-  let tagsTitle = $state<string>();
-  let mediaTitle = $derived(getSearchMediaTitle(searchManager.filter.mediaType));
-  let resolutionTitle = $derived(
-    resolutionPresets.find((preset) => preset.value === searchManager.filter.resolution)?.label,
-  );
-  let canAddCondition = $derived(
-    searchManager.hasPendingCondition() ||
-      (activeFilter === 'exif' && (searchExifSection?.hasPendingCondition() ?? false)),
-  );
-  let exifTitle = $derived.by(() => {
-    const conditions = searchManager.filter.exifConditions;
-    if (conditions.length === 0) return undefined;
-    const first = conditions[0];
-    const label = { iso: 'ISO', fNumber: '光圈', exposureTime: '快门', focalLength: '焦段' }[first.field];
-    const operator = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' }[first.operator];
-    return `${label} ${operator} ${first.value}${conditions.length > 1 ? ` +${conditions.length - 1}` : ''}`;
-  });
+  let atoms = $derived(searchManager.conditionAtoms);
+  let effective = $derived(searchManager.effectiveFilter);
+  let active = $derived(definitions.find((item) => item.id === activeFilter));
+  let visibleDefinitions = $derived(definitions.filter((item) => matchesSearchFilter(item, filterQuery)));
+  let quickChoices = $derived(definitions.filter((item) => item.id === 'media' || item.id === 'favorites'));
+  let groups = $derived([
+    { id: 'content', title: $t('search_panel_content') },
+    { id: 'time-place', title: $t('search_panel_time_place') },
+    { id: 'capture', title: $t('search_panel_capture') },
+    { id: 'organization', title: $t('search_panel_organization') },
+  ]);
 
-  let deviceTitle = $derived(selectedDeviceLabel(searchManager.filter.deviceModels));
-  let cameraTitle = $derived(
-    [
-      searchManager.filter.camera.model
-        ? cameraLabel(searchManager.filter.camera.model)
-        : searchManager.filter.camera.make,
-      searchManager.filter.camera.lensModel,
-    ]
-      .filter(Boolean)
-      .join(' · ') || undefined,
-  );
-
-  let filters = [
-    {
-      name: 'type',
-      icon: mdiMagnify,
-      title: $t('search_type'),
-      activeTitle: () => typeTitle,
-    },
-    {
-      name: 'people',
-      icon: mdiAccount,
-      title: $t('people'),
-      activeTitle: () => peopleTitle,
-    },
-    {
-      name: 'date',
-      icon: mdiCalendarBlank,
-      title: $t('date'),
-      activeTitle: () => dateTitle,
-    },
-    {
-      name: 'places',
-      icon: mdiMapMarker,
-      title: $t('places'),
-      activeTitle: () => placesTitle,
-    },
-    ...(authManager.authenticated && authManager.preferences.tags.enabled
-      ? [
-          {
-            name: 'tags',
-            icon: mdiTagMultiple,
-            title: $t('tags'),
-            activeTitle: () => tagsTitle,
-          },
-        ]
-      : []),
-    {
-      name: 'media',
-      icon: mdiImage,
-      title: $t('media'),
-      activeTitle: () => mediaTitle,
-    },
-    {
-      name: 'device',
-      icon: mdiCellphone,
-      title: $t('capture_device'),
-      activeTitle: () => deviceTitle,
-    },
-    {
-      name: 'camera',
-      icon: mdiCamera,
-      title: $t('camera_lens'),
-      activeTitle: () => cameraTitle,
-    },
-    {
-      name: 'exif',
-      icon: mdiTune,
-      title: '曝光与镜头',
-      activeTitle: () => exifTitle,
-    },
-    {
-      name: 'resolution',
-      icon: mdiAspectRatio,
-      title: $t('resolution'),
-      activeTitle: () => resolutionTitle,
-    },
-  ];
-
-  const advancedFiltersSet = $derived(
-    searchManager.filter.display.isArchive ||
-      searchManager.filter.display.isFavorite ||
-      searchManager.filter.display.albumStatus !== 'all' ||
-      searchManager.filter.orientation ||
-      searchManager.filter.camera.make !== undefined ||
-      searchManager.filter.camera.model !== undefined ||
-      searchManager.filter.camera.lensModel !== undefined ||
-      searchManager.filter.rating,
-  );
-
-  const clear = () => {
+  // 只有数值编辑器需要显式提交；普通选择立即生效，已保存条件在编辑前按现有机制展平。
+  export function commitPendingCondition() {
+    return !searchExifSection?.hasDraft() || searchExifSection.addCondition();
+  }
+  async function openFilter(item: SearchFilterDefinition) {
+    if (!commitPendingCondition()) return;
+    searchManager.applyPreset({});
+    activeFilter = activeFilter === item.id ? undefined : item.id;
+    onKeepOpen();
+    await tick();
+    editorElement?.scrollIntoView({ block: 'nearest' });
+  }
+  function toggleChoice(choice: SearchChoice) {
+    if (!commitPendingCondition()) return;
+    searchManager.applyPreset({});
+    choice.toggle(searchManager.filter);
+    onKeepOpen();
+  }
+  function clear() {
     searchManager.reset();
     searchExifSection?.clearPendingCondition();
-    peopleTitle = tagsTitle = undefined;
-  };
-
-  const addCondition = () => {
-    if (activeFilter === 'exif' && searchExifSection?.hasPendingCondition() && !searchExifSection.addCondition())
-      return;
-
-    const active = filters.find((item) => item.name === activeFilter);
-    const label = active?.activeTitle() ?? (activeFilter === 'type' ? '筛选条件' : active?.title) ?? '筛选条件';
-    searchManager.addCurrentCondition(label);
     onKeepOpen();
-  };
-
-  /** @returns 无；先提交有效的EXIF编辑值，再打开保存弹框，避免遗漏还未点击添加的数值。 */
+  }
   function saveCurrentSearch() {
-    if (activeFilter === 'exif' && searchExifSection?.hasPendingCondition() && !searchExifSection.addCondition())
-      return;
+    if (!commitPendingCondition()) return;
     onKeepOpen();
     void modalManager.show(SearchPresetModal, {});
   }
-
-  onMount(() => {
-    if (searchManager.filter.personIds.size > 0 && !peoplePromise) {
-      peoplePromise = getPeople(searchManager.filter.personIds);
-      void peoplePromise.then((res) => (people = res));
-    }
-
-    if (searchManager.filter.tagIds?.size && !tagsPromise) {
-      tagsPromise = getAllTags();
-      void tagsPromise.then((res) => (tags = res));
-    }
-  });
-
-  $effect(() => {
-    if (people) {
-      peopleTitle = getSearchPeopleTitle(people, searchManager.filter.personIds);
-    }
-  });
-
-  $effect(() => {
-    if (searchManager.filter.tagIds === null) {
-      tagsTitle = $t('untagged');
-    } else if (tags) {
-      tagsTitle = getSearchTagsTitle(tags, searchManager.filter.tagIds);
-    }
-  });
-
   export function moveSelection(increment: 1 | -1) {
-    if (searchHistory) {
-      searchHistory.moveSelection(increment);
-    }
+    searchHistory?.moveSelection(increment);
   }
-
   export function clearSelection() {
-    if (searchHistory) {
-      searchHistory.clearSelection();
-    }
+    searchHistory?.clearSelection();
   }
-
   export function selectActiveOption() {
-    if (searchHistory) {
-      searchHistory.selectActiveOption();
-    }
+    searchHistory?.selectActiveOption();
   }
 </script>
 
-<div role="listbox" {id}>
-  {#if isOpen}
-    <div
-      transition:fly={{ y: 25, duration: 250 }}
-      class="absolute z-1 max-h-[80svh] w-full overflow-y-auto rounded-b-3xl bg-white shadow-[0_8px_20px_rgba(0,0,0,0.12)] transition-all dark:bg-immich-dark-gray dark:text-gray-300"
-    >
+{#if isOpen}
+  <div
+    {id}
+    role="dialog"
+    aria-label={$t('filter_by')}
+    class="absolute z-1 flex max-h-[min(80svh,760px)] w-full flex-col overflow-hidden rounded-b-2xl border border-t-0 border-light-200 bg-white text-immich-fg shadow-xl dark:border-dark-600 dark:bg-immich-dark-gray dark:text-immich-dark-fg"
+    data-testid="search-filter-panel"
+  >
+    <div class="min-h-0 overflow-y-auto overscroll-contain" data-testid="search-filter-scroll">
+      <div class="border-b border-light-200 px-4 py-3 sm:px-5 dark:border-dark-600">
+        <SearchTextSection compact />
+      </div>
+      <section class="p-4 sm:px-5" aria-label={$t('search_panel_selected')}>
+        <div class="mb-2 flex items-center justify-between gap-3">
+          <h2 class="text-xs font-semibold text-immich-fg/60 dark:text-immich-dark-fg/60">
+            {$t('search_panel_selected')}{#if atoms.length}<span class="ms-1.5 tabular-nums">{atoms.length}</span>{/if}
+          </h2>
+          {#if atoms.length}
+            <span class="text-xs text-immich-fg/50 dark:text-immich-dark-fg/50">{$t('search_panel_match_all')}</span>
+          {/if}
+        </div>
+        {#if atoms.length}
+          <div class="flex flex-wrap gap-2" aria-live="polite">
+            {#each atoms as atom (atom.id)}
+              {const label = $derived(describeSearchAtom(atom, $t))}
+              <button
+                type="button"
+                class="flex max-w-full items-center gap-2 rounded-lg bg-primary/10 px-2.5 py-1.5 text-start text-xs text-primary transition-colors hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-primary dark:text-immich-dark-primary"
+                aria-label={$t('search_panel_remove', { values: { condition: label } })}
+                onclick={() => {
+                  searchManager.removeConditionAtom(atom.id);
+                  onKeepOpen();
+                }}
+                ><span class="min-w-0 wrap-anywhere">{label}</span><Icon
+                  icon={mdiClose}
+                  size="14"
+                  class="shrink-0"
+                /></button
+              >
+            {/each}
+          </div>
+        {:else}
+          <p class="text-sm text-immich-fg/50 dark:text-immich-dark-fg/50">{$t('search_panel_unrestricted')}</p>
+        {/if}
+      </section>
+
+      <section class="px-4 pb-4 sm:px-5" aria-label={$t('search_panel_common')}>
+        <h2 class="mb-2 text-xs font-semibold text-immich-fg/60 dark:text-immich-dark-fg/60">
+          {$t('search_panel_common')}
+        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          {#each quickChoices as item (item.id)}
+            {#if item.editor.kind === 'choices'}
+              <div class="flex gap-1 rounded-xl bg-light-100 p-1 dark:bg-dark-700" role="group" aria-label={item.title}>
+                {#each item.editor.choices as choice (choice.id)}
+                  <button
+                    type="button"
+                    aria-pressed={choice.selected(effective)}
+                    class="flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-white aria-pressed:text-primary aria-pressed:shadow-sm dark:hover:bg-dark-600 dark:aria-pressed:bg-dark-500 dark:aria-pressed:text-immich-dark-primary"
+                    onclick={() => toggleChoice(choice)}
+                    >{#if choice.selected(effective)}<Icon icon={mdiCheck} size="14" />{/if}{choice.label}</button
+                  >
+                {/each}
+              </div>
+            {/if}
+          {/each}
+          {#each definitions.filter((item) => item.common) as item (item.id)}
+            {@render categoryButton(item)}
+          {/each}
+        </div>
+      </section>
+
+      <section class="px-4 pb-4 sm:px-5" aria-label={$t('search_panel_more')}>
+        <button
+          type="button"
+          class="flex min-h-9 w-full items-center gap-2 rounded-lg text-start text-sm font-medium text-immich-fg/70 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary dark:text-immich-dark-fg/70"
+          aria-expanded={showMore}
+          aria-controls={`${id}-catalog`}
+          onclick={() => (showMore = !showMore)}
+        >
+          <Icon icon={mdiTune} size="18" /><span>{$t('search_panel_more')}</span>
+          <Icon
+            icon={mdiChevronDown}
+            size="16"
+            class={`ms-auto transition-transform ${showMore ? 'rotate-180' : ''}`}
+          />
+        </button>
+        {#if showMore}
+          <div id={`${id}-catalog`} class="mt-2 rounded-xl bg-light-100/70 p-3 dark:bg-dark-700/50">
+            <label
+              class="flex items-center gap-2 rounded-lg border border-light-200 bg-white px-3 dark:border-dark-500 dark:bg-immich-dark-gray"
+            >
+              <Icon icon={mdiMagnify} size="18" class="shrink-0 text-immich-fg/40 dark:text-immich-dark-fg/40" />
+              <input
+                type="search"
+                onkeydown={(event) => {
+                  if (event.key === 'Enter') event.preventDefault();
+                }}
+                class="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-hidden"
+                bind:value={filterQuery}
+                aria-label={$t('search_panel_find')}
+                placeholder={$t('search_panel_find')}
+              />
+            </label>
+            {#each groups as group (group.id)}
+              {const items = $derived(visibleDefinitions.filter((item) => item.group === group.id))}
+              {#if items.length}
+                <div class="mt-4" role="group" aria-label={group.title}>
+                  <h3 class="mb-1 px-1 text-xs font-medium text-immich-fg/50 dark:text-immich-dark-fg/50">
+                    {group.title}
+                  </h3>
+                  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1">
+                    {#each items as item (item.id)}
+                      <button
+                        type="button"
+                        aria-label={item.title}
+                        aria-expanded={activeFilter === item.id}
+                        class="flex min-w-0 items-start gap-2.5 rounded-lg p-2.5 text-start transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-primary aria-expanded:bg-white dark:hover:bg-dark-600 dark:aria-expanded:bg-dark-600"
+                        onclick={() => openFilter(item)}
+                      >
+                        <Icon
+                          icon={item.icon}
+                          size="18"
+                          class="mt-0.5 shrink-0 text-immich-fg/60 dark:text-immich-dark-fg/60"
+                        />
+                        <span class="min-w-0 flex-1"
+                          ><span class="flex items-center gap-2 text-sm font-medium"
+                            >{item.title}
+                            {#if countSearchFilter(item, atoms)}<span
+                                class="rounded-sm bg-primary/10 px-1.5 text-xs text-primary dark:text-immich-dark-primary"
+                                >{countSearchFilter(item, atoms)}</span
+                              >{/if}
+                          </span><span class="mt-1 block text-xs/relaxed text-immich-fg/50 dark:text-immich-dark-fg/50"
+                            >{item.description}</span
+                          ></span
+                        >
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            {/each}
+            {#if visibleDefinitions.length === 0}<p
+                class="p-4 text-center text-sm text-immich-fg/60 dark:text-immich-dark-fg/60"
+              >
+                {$t('search_panel_no_filters')}
+              </p>{/if}
+          </div>
+        {/if}
+      </section>
+
+      {#if active}
+        <section
+          class="mx-4 mb-4 rounded-xl border border-light-200 p-4 sm:mx-5 dark:border-dark-500"
+          aria-label={active.title}
+          data-testid="search-filter-editor"
+          bind:this={editorElement}
+        >
+          <div class="mb-3 flex items-center gap-2">
+            <Icon icon={active.icon} size="18" />
+            <h2 class="text-sm font-semibold">{active.title}</h2>
+            <button
+              type="button"
+              class="ms-auto rounded-md p-1 text-immich-fg/50 hover:bg-light-100 dark:text-immich-dark-fg/50 dark:hover:bg-dark-600"
+              aria-label={$t('search_panel_close_editor')}
+              onclick={() => {
+                if (commitPendingCondition()) activeFilter = undefined;
+              }}><Icon icon={mdiClose} size="18" /></button
+            >
+          </div>
+          {#if active.combination === 'search-mode'}
+            <p class="mb-3 text-xs text-immich-fg/60 dark:text-immich-dark-fg/60">
+              {$t(
+                searchRelationshipMode(effective, config.data.machineLearning.clip.enabled) === 'any'
+                  ? 'search_panel_match_any'
+                  : 'search_panel_match_group_all',
+              )}
+            </p>
+          {/if}
+          {#if active.editor.kind === 'choices'}
+            <p class="mb-3 text-sm text-immich-fg/60 dark:text-immich-dark-fg/60">{active.description}</p>
+            <div class="flex flex-wrap gap-2">
+              {#each active.editor.choices as choice (choice.id)}
+                <SearchButton checked active={choice.selected(effective)} onclick={() => toggleChoice(choice)}
+                  >{choice.label}</SearchButton
+                >
+              {/each}
+            </div>
+          {:else if active.editor.kind === 'custom'}
+            <active.editor.component />
+          {:else}
+            <SearchExifSection bind:this={searchExifSection} />
+          {/if}
+        </section>
+      {/if}
       <SearchHistorySection
         bind:this={searchHistory}
         {onSelectSearchTerm}
@@ -286,112 +309,39 @@
         {onClearAllSearchTerms}
         {onActiveSelectionChange}
       />
-      <div class="px-5">
-        <Text class="py-5" fontWeight="medium" aria-hidden={true}>{$t('filter_by')}</Text>
-        {#if searchManager.conditionAtoms.length > 0}
-          <div class="mb-4 flex flex-wrap items-center gap-2" aria-label="已添加的筛选条件">
-            <span class="text-xs text-immich-fg/60 dark:text-immich-dark-fg/60">已添加条件</span>
-            {#each searchManager.conditionAtoms as atom (atom.id)}
-              <span
-                class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-xs text-primary dark:text-immich-dark-primary"
-              >
-                {atom.label}
-                <button
-                  type="button"
-                  class="ms-1 rounded-full hover:bg-primary/15"
-                  aria-label={`移除${atom.label}`}
-                  onclick={() => searchManager.removeConditionAtom(atom.id)}>×</button
-                >
-              </span>
-            {/each}
-          </div>
-        {/if}
-        <div class="flex flex-wrap gap-2">
-          {#each filters as item (item.name)}
-            <SearchButton
-              active={activeFilter === item.name || Boolean(item.activeTitle())}
-              leadingIcon={item.icon}
-              class={activeFilter === item.name ? 'border-2' : undefined}
-              onclick={() => (activeFilter = item.name)}
-            >
-              {item.activeTitle() ?? item.title}
-            </SearchButton>
-          {/each}
-          <SearchButton
-            checked
-            active={searchManager.filter.isPanorama ?? false}
-            onclick={() => (searchManager.filter.isPanorama = !searchManager.filter.isPanorama)}
-          >
-            {$t('panorama')}
-          </SearchButton>
-        </div>
-      </div>
-      {#if activeFilter}
-        <div class="px-5 pt-5">
-          {#if activeFilter === 'type'}
-            <SearchTextSection />
-          {:else if activeFilter === 'people'}
-            <SearchPeopleSection bind:title={peopleTitle} parentPromise={peoplePromise} />
-          {:else if activeFilter === 'date'}
-            <SearchDateSection />
-          {:else if activeFilter === 'places'}
-            <SearchLocationSection />
-          {:else if activeFilter === 'tags'}
-            <SearchTagsSection bind:title={tagsTitle} parentPromise={tagsPromise} />
-          {:else if activeFilter === 'media'}
-            <SearchMediaSection />
-          {:else if activeFilter === 'device'}
-            <SearchDeviceSection />
-          {:else if activeFilter === 'camera'}
-            <SearchCameraSection />
-          {:else if activeFilter === 'exif'}
-            <SearchExifSection bind:this={searchExifSection} />
-          {:else if activeFilter === 'resolution'}
-            <SearchResolutionSection />
-          {/if}
-        </div>
-      {/if}
-      <div
-        class="grid transition-[grid-template-rows] duration-200 ease-in-out {showAdvanced
-          ? 'grid-rows-[1fr]'
-          : 'grid-rows-[0fr]'}"
-        inert={!showAdvanced}
-      >
-        <div class="overflow-hidden">
-          <div class="my-5 h-px w-full bg-light-200 dark:bg-dark-600"></div>
-          <div class="px-5">
-            {#if authManager.authenticated && authManager.preferences.ratings.enabled}
-              <SearchRatingsSection />
-            {/if}
-            <SearchDisplaySection />
-          </div>
-        </div>
-      </div>
-      <div class="my-5 h-px w-full bg-light-200 dark:bg-dark-600"></div>
-      <div class="flex flex-wrap gap-2 px-5 pb-5">
-        <Button
-          size="small"
-          variant={advancedFiltersSet ? 'outline' : 'ghost'}
-          leadingIcon={mdiTune}
-          trailingIcon={showAdvanced ? mdiChevronUp : mdiChevronDown}
-          onclick={() => (showAdvanced = !showAdvanced)}>{$t('advanced_filters')}</Button
-        >
-        <div class="flex-1"></div>
-        <Button size="small" variant="outline" disabled={!canAddCondition} onclick={addCondition}>添加条件</Button>
-        <div class="flex-1"></div>
-        <Button
-          size="small"
-          shape="round"
-          variant="outline"
-          color="secondary"
-          class="bg-transparent"
-          onclick={() => clear()}>{$t('clear_all')}</Button
-        >
-        {#if searchManager.conditionAtoms.length > 0}
-          <Button size="small" shape="round" variant="outline" onclick={saveCurrentSearch}>{$t('save')}</Button>
-        {/if}
-        <Button size="small" shape="round" onclick={() => onSearch()}>{$t('search')}</Button>
-      </div>
     </div>
-  {/if}
-</div>
+    <div
+      class="flex shrink-0 items-center gap-2 border-t border-light-200 bg-white px-4 py-3 sm:px-5 dark:border-dark-600 dark:bg-immich-dark-gray"
+      data-testid="search-filter-actions"
+    >
+      <Button
+        size="small"
+        variant="ghost"
+        color="secondary"
+        disabled={atoms.length === 0 && !searchExifSection?.hasDraft()}
+        onclick={clear}>{$t('clear_all')}</Button
+      >
+      <div class="flex-1"></div>
+      {#if atoms.length}<Button size="small" variant="ghost" onclick={saveCurrentSearch}
+          >{$t('search_panel_save')}</Button
+        >{/if}
+      <Button size="small" onclick={onSearch}>{$t('search')}</Button>
+    </div>
+  </div>
+{/if}
+
+{#snippet categoryButton(item: SearchFilterDefinition)}
+  <button
+    type="button"
+    aria-expanded={activeFilter === item.id}
+    class="flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-immich-fg/70 transition-colors hover:bg-light-100 focus-visible:outline-2 focus-visible:outline-primary aria-expanded:bg-light-100 aria-expanded:text-primary dark:text-immich-dark-fg/70 dark:hover:bg-dark-600 dark:aria-expanded:bg-dark-600 dark:aria-expanded:text-immich-dark-primary"
+    aria-label={item.title}
+    onclick={() => openFilter(item)}
+  >
+    <Icon icon={item.icon} size="16" />{item.title}
+    {#if countSearchFilter(item, atoms)}<span
+        class="rounded-sm bg-primary/10 px-1 text-xs text-primary dark:text-immich-dark-primary"
+        >{countSearchFilter(item, atoms)}</span
+      >{/if}
+  </button>
+{/snippet}
