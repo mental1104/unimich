@@ -4,7 +4,7 @@ import { addAssetsToAlbumsMutation } from '#lib/queries/album.query.ts';
 import { executeMutation } from '#lib/queries/client.ts';
 import { uploadAssetsStore } from '#lib/stores/upload.ts';
 import { UploadState } from '#lib/types.ts';
-import { uploadRequest } from '#lib/utils.ts';
+import { trackUpload, uploadRequest } from '#lib/utils.ts';
 import { ExecutorQueue } from '#lib/utils/executor-queue.ts';
 import { asQueryString } from '#lib/utils/shared-links.ts';
 import {
@@ -19,6 +19,7 @@ import { toastManager } from '@immich/ui';
 import { tick } from 'svelte';
 import { t } from 'svelte-i18n';
 import { get } from 'svelte/store';
+import { contentPreflight } from './content-preflight';
 import { handleError } from './handle-error';
 
 export const uploadExecutionQueue = new ExecutorQueue({ concurrency: 2 });
@@ -194,6 +195,26 @@ async function fileUploader({
         }
       } catch (error) {
         console.error(`Error calculating sha1 file=${assetFile.name})`, error);
+      }
+    }
+
+    if (!responseData && authManager.authenticated && !authManager.isSharedLink) {
+      const owner = authManager.user.id;
+      const controller = new AbortController();
+      const untrack = trackUpload(() => controller.abort());
+      try {
+        responseData = await contentPreflight(
+          assetFile,
+          controller.signal,
+          () => {
+            if (!authManager.authenticated || authManager.isSharedLink || authManager.user.id !== owner) {
+              throw new Error('Account changed during upload preflight');
+            }
+          },
+          isLockedAssets ? AssetVisibility.Locked : undefined,
+        );
+      } finally {
+        untrack();
       }
     }
 

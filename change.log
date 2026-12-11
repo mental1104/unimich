@@ -1,3 +1,13 @@
+2026-12-11 大视频上传前完整指纹与异步持有证明
+
+- 来源 dev ba7118ab8，集成期间 dev 前进至 65b208cb3，保留统一搜索、文件名/目录条件和现有 Web/COW 功能；沿用官方 v3.4.2，无上游同步。修改 server/internal/application/content_proof*.go、transport/httpapi/content_proof.go、Web 上传工具与 Unimich LibraryMutationClient；新增断言明确的 Go、Chromium 与 Swift 测试，更新共享内容及客户端兼容说明。
+- 新增 Fork 协议 2，客户端发送原片前流式计算完整 SHA-256、新鲜 nonce HMAC 和大小；移除新流程的 64 MiB 跳过条件及 250 ms 验证截止。验证改为账号绑定、容量受限的异步任务与短 HTTP 轮询，同挑战幂等；仅明确 upload-required 可开始原片传输，繁忙/IO/超时/重启/未知提交结果必须重新预检。成功仅返回本人的独立资产，复用原内容事务、配额、恢复、引用与物理回收；不是公开哈希存在查询。协议 1 的 maxBytes 为兼容保留，协议 2 使用 JSON 安全整数范围 maxFileBytes，既有官方 HTTP/鉴权/SDK 契约不变，无数据库迁移。
+- Web 和 iOS 都在普通原片上传前接入；iOS 在原 SHA-1 扫描同一遍增加 SHA-256/大小，分块重读 HMAC；Web 保留上传取消及账号校验、锁定可见性。两端将本实例/页面的持有证明串行排队，避免批量视频争抢单账号名额；取消等待者不放行后续请求越过前驱。旧官方服务的兼容路径保留，既有安装必须更新，不能声称开服务端开关就使旧客户端自动免传大视频。
+- Mac mini 构建 linux/amd64 API、Apple Container 出包并核验摘要。首轮 r2 真实隔离环境 80 MiB 合成 MP4 完成 75 项 HTTP 检查：一次原片上传、跨用户 JSON 证明及独立资产共享一个对象、完整 SHA-256、超过 64 MiB Range、幂等/越权/错误与未知证明/锁定语义、删除一方及最后引用物理回收；另有 1,073,743,776 字节合成 MP4 以 1 MiB 缓冲完成同版端到端，第二账号未传原片，8.534 秒验证，完整恢复摘要、超过 1 GiB Range 及物理回收通过。耗时仅为该样本记录，无冷缓存/实际 DJI 4K/并发性能结论，测试容器、卷、网络及样本均清理，不挂载生产媒体。
+- Go 定向内容/COW 与新增文件搜索测试、相关 vet、Web 15 项 Chromium 测试（65 MiB、仅小 JSON、错误不传原片、取消、批量排队）、TypeScript、Svelte 0 错误/0 警告、ESLint、生产构建通过；扩展 application 只因既有 worker inventory.json 缺失失败，不扩大修复。iOS 完整模拟器构建与 65 MiB 真正客户端 HTTP 构造、并发证明串行和繁忙不传原片两例通过，现有离线契约通过；真实 DJI 4K/Apple 共享图库设备流程未验证。
+- 首轮上线验证 photos/videos=true、协议 2 可用，12 GiB 合成身份挑战可签发（仅准入，不冒充 12 GiB 文件实读）；媒体/网络/环境/端口/安全配置和 worker/消费者/数据库/Redis 身份保留。其他会话上线文件筛选替换 API 后，镜像断言拦住旧包继续写入，未覆盖其搜索功能。本轮验收记录区分首轮镜像、最终集成与客户端设备更新，不将待完成项冒充通过。
+- 交付、镜像和私有验收资料归档于 Mac mini 内置 SSD unimich-deliveries/20261211-large-proof。复用服务器/Web 缓存，清理 Mac 与 NAS 未用 r1 归档各 410,367,582 字节；保留现有回退资料和共享依赖。回退新客户端/入口前必须停止其新的协议 2 请求；保留已经持久化版本的读取、恢复与回收。历史元数据不同的物理副本仍未迁移。
+
 2026-12-11 已保存搜索新增文件名字面匹配与所属目录
 
 - 来源 dev ba7118ab8 的独立 worktree codex/search-file-rules，沿用官方 v3.4.2，无上游同步。复用官方 structured originalFileName/originalPath 与 OR 分支、鉴权目录建议、统一文字搜索和原子条件保存，不更改官方 HTTP/SDK/OpenAPI、鉴权或数据库迁移。

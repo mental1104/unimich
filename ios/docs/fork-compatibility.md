@@ -1,3 +1,9 @@
+## 2026-12-11 大视频上传前持有证明
+
+LibraryMutationClient 的上传前扫描同一遍生成 SHA-1、SHA-256 和大小，移除 64 MiB 跳过及 HMAC 读取上限。服务端声明 proofProtocols 包含 2 时，发送 protocol=2 挑战并使用异步 verify/轮询；只有明确 upload-required 才传原片，忙碌、IO、网络、超时和不确定结果继续抛错，不静默传完整大视频。现有 bulk-upload-check、回执本机 checksum、Live Photo 关系、hidden/收藏/日期、账号与网络策略保留。旧服务端/协议仍按能力协商，未修改官方 API 或 SDK。
+
+Xcode 27.2、iOS 27.2 arm64 Simulator 的完整应用与测试构建通过；LargeContentPreflightTests 用 65 MiB 稀疏文件验证真实客户端构造的完整 SHA-256/HMAC、协议 2、202 轮询以及 503 拒绝上传，两例均未发 POST /assets。现有离线契约通过。服务端 80 MiB 与 1 GiB 同版隔离端到端另验证跨用户免传与完整原片/Range/物理回收。真机 DJI 4K 或 Apple 共享图库未验收；本轮未覆盖安装主工作区另一会话正在修改的设备版本。不存在“仅服务端开关一开，旧客户端就自动免传大视频”的保证。
+
 ## 2026-12-11：dev 全量回归与 iPad 原位验收
 
 本轮以 dev 9d87548f6 为集成基线，在独立工作区修复相簿自动网络恢复、离线路由、详情打开时的图片下拉及无穷大裁剪输入，并补齐 Steam 搜索模式与既有原生 stack 映射。没有上游同步、HTTP 协议或数据库迁移；保留 Bundle ID、签名身份、账号存储和备份回执。
