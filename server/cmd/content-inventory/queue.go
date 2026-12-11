@@ -151,7 +151,24 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 					}
 					return files, func() {}
 				}
-				summary, err := application.RunOrderedContentInventory(ctx, catalog, concurrency, factory, checkpoint)
+				// 已知仍有未解决项时，先保留封存失败，不为必然失败的完整覆盖重读全部照片。
+				if phase == "coverage" && batch.Seal && !batch.Sample && os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_RESUME_VERIFIED") == "true" {
+					pending, cause := catalog.InventoryPendingCount(ctx)
+					if cause != nil {
+						return nil, cause
+					}
+					if pending > 0 {
+						return nil, errors.New("Inventory has unresolved assets; full coverage deferred")
+					}
+				}
+				var summary application.ContentInventorySummary
+				var err error
+				if resumeVerifiedInventory(os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_RESUME_VERIFIED") == "true", batch) {
+					fmt.Fprintln(os.Stderr, "Resuming unresolved inventory; verified records retained; sealing disabled")
+					summary, err = application.RunPendingContentInventory(ctx, catalog, concurrency, factory, checkpoint)
+				} else {
+					summary, err = application.RunOrderedContentInventory(ctx, catalog, concurrency, factory, checkpoint)
+				}
 				if err == nil && phase == "coverage" {
 					pending, e := catalog.InventoryPendingCount(ctx)
 					err = e
@@ -240,4 +257,9 @@ func verifyInventoryCoverage(ctx context.Context, pool *pgxpool.Pool, catalog *p
 		return fmt.Errorf("Inventory has %d unresolved assets", pending)
 	}
 	return nil
+}
+
+// resumeVerifiedInventory 只允许未封存、非样本运行复用持久进度，完整封存仍严格全扫。
+func resumeVerifiedInventory(enabled bool, batch jobqueue.ContentIndexBatch) bool {
+	return enabled && !batch.Sample && !batch.Seal
 }

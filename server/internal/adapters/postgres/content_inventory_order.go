@@ -46,3 +46,31 @@ LEFT JOIN public.fork_content_object o ON o.id=v."contentId" WHERE a.id=$1::uuid
 		&out.ID, &out.UserID, &out.UpdateID, &out.Path, &out.Checksum, &out.Recovery, &out.Offline, &out.InitialChecksum)
 	return out, err
 }
+
+// PlanPendingInventory 复用覆盖谓词，排除已持久核验的源和有效不可变版本，不读取原片。
+// 仅供显式恢复未封存运行；严格全库扫描仍逐一校验实际文件签名。
+func (s *ContentCatalog) PlanPendingInventory(ctx context.Context) ([]domain.ContentInventoryOrder, error) {
+	rows, err := s.pool.Query(ctx, `SELECT a.id::text,a.type::text FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR coalesce(i.signature::jsonb->>'file','')='' OR a."isOffline" OR octet_length(i."fileSHA256") IS DISTINCT FROM 32
+ OR (i.signature::jsonb ->> 'path') IS DISTINCT FROM COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")
+ OR (COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END) IS NOT NULL
+ AND i."fileSHA1" IS DISTINCT FROM COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)))
+AND NOT EXISTS (SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready' AND o."fingerprintVersion"=$1)
+ORDER BY CASE a.type::text WHEN 'IMAGE' THEN 0 WHEN 'VIDEO' THEN 1 ELSE 2 END, COALESCE(a."fileCreatedAt",a."createdAt") DESC NULLS LAST,a.id DESC LIMIT 500001`, domain.ContentFingerprintVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.ContentInventoryOrder
+	for rows.Next() {
+		var item domain.ContentInventoryOrder
+		if err = rows.Scan(&item.ID, &item.Type); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+		if len(out) > 500000 {
+			return nil, errors.New("Pending inventory exceeds supported size")
+		}
+	}
+	return out, rows.Err()
+}

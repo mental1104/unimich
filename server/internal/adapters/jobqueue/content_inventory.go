@@ -232,7 +232,8 @@ func (s *ContentIndexQueue) Retry(ctx context.Context, id string) error {
 	if j == nil {
 		return errors.New("Inventory job missing")
 	}
-	return j.Retry(ctx, bullmq.JobState("failed"), nil)
+	// 只有显式人工重试才重新授予有界预算；自动重试仍为原三次，任务ID和依赖不变。
+	return j.Retry(ctx, bullmq.JobState("failed"), &bullmq.RetryOptions{ResetAttemptsMade: true, ResetAttemptsStarted: true})
 }
 
 // Run 创建双并发原生消费者，Redis 全局上限防止多个副本放大磁盘争用。

@@ -4,6 +4,7 @@ package domain
 // Checksum 是逻辑完整文件 SHA-1，不能用外部库路径摘要代替。UpdateID 用于提交前的并发检查。
 type ContentInventorySource struct {
 	ID, UserID, UpdateID, Path string
+	Filesystem                 string
 	Checksum, Recovery         []byte
 	Offline                    bool
 	// InitialChecksum 仅用于没有完整文件摘要的普通外部库资产，稳定读取建立初始基线，不能用于旧恢复版本。
@@ -16,4 +17,5 @@ type ContentInventoryRecord struct {
 	Source             ContentInventorySource
 	Evidence           ContentEvidence
 	Signature, Failure string
+	Filesystem         string
 }

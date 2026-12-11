@@ -159,3 +159,36 @@ func TestOrderedInventoryOrderReuseAndCancel(t *testing.T) {
 		}
 	}
 }
+
+// pendingStoreFixture 把既有持久成功项排除，不把失败记录或已变化的源算作成功。
+type pendingStoreFixture struct{ orderedStoreFixture }
+
+func (s *pendingStoreFixture) PlanPendingInventory(ctx context.Context) ([]domain.ContentInventoryOrder, error) {
+	var pending []domain.ContentInventoryOrder
+	for _, item := range s.plan {
+		if !s.valid[item.ID] {
+			pending = append(pending, item)
+		}
+	}
+	return pending, ctx.Err()
+}
+
+// TestPendingInventoryRetainsCompletedMedia 验证恢复不读已完成照片/视频，失败保留但不饿死视频。
+func TestPendingInventoryRetainsCompletedMedia(t *testing.T) {
+	store := &pendingStoreFixture{orderedStoreFixture: orderedStoreFixture{indexStoreFixture: indexStoreFixture{valid: map[string]bool{"photo": true, "old-video": true}, sources: []domain.ContentInventorySource{{ID: "photo"}, {ID: "failed-photo"}, {ID: "old-video"}, {ID: "video"}}}, plan: []domain.ContentInventoryOrder{{ID: "photo", Type: "IMAGE"}, {ID: "failed-photo", Type: "IMAGE"}, {ID: "old-video", Type: "VIDEO"}, {ID: "video", Type: "VIDEO"}}}}
+	started := make(chan string, 10)
+	factory := func(context.Context) (ports.ContentIndexFiles, func()) {
+		return &orderedFilesFixture{started: started, bad: "failed-photo"}, func() {}
+	}
+	summary, err := RunPendingContentInventory(context.Background(), store, 1, factory, func(any) error { return nil })
+	if err != nil || summary.Scanned != 2 || summary.Failed != 1 || summary.Verified != 1 {
+		t.Fatal("Resume lost failures or repeated completed work", summary, err)
+	}
+	if first, second := <-started, <-started; first != "failed-photo" || second != "video" || len(started) != 0 {
+		t.Fatal("Completed media was recalculated", first, second)
+	}
+	summary, err = RunPendingContentInventory(context.Background(), store, 1, factory, func(any) error { return nil })
+	if err != nil || summary.Scanned != 1 || summary.Failed != 1 || <-started != "failed-photo" || len(started) != 0 || store.seals != 0 {
+		t.Fatal("Restart repeated a completed video or hid failure", summary, err)
+	}
+}

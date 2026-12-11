@@ -121,6 +121,12 @@ func RunContentIndexNode(ctx context.Context, store ports.ContentIndexStore, fil
 			signature, statErr := files.InventorySignature(ctx, source)
 			valid := false
 			if statErr == nil {
+				if files, ok := files.(ports.ContentIndexFilesystem); ok {
+					source.Filesystem, err = files.InventoryFilesystem(ctx, source)
+					if err != nil {
+						return nil, err
+					}
+				}
 				valid, err = store.ContentIndexSignature(ctx, source, signature)
 				if err != nil {
 					return nil, err

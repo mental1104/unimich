@@ -188,4 +188,59 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 		t.Fatal("Unknown media scope accepted")
 	}
 
+	// 已核验照片和当前版本不进入恢复计划，未知视频及离线失败项仍保留。
+	if _, err = pool.Exec(ctx, `ALTER TABLE asset ADD COLUMN "fileCreatedAt" timestamptz DEFAULT now(),ADD COLUMN "createdAt" timestamptz DEFAULT now()`); err != nil {
+		t.Fatal(err)
+	}
+	pendingPlan, err := catalog.PlanPendingInventory(ctx)
+	if err != nil || len(pendingPlan) != 3 {
+		t.Fatal("Pending plan repeated verified sources or omitted failures", len(pendingPlan), err)
+	}
+	for _, item := range pendingPlan {
+		if item.ID == original || item.ID == uploaded {
+			t.Fatal("Verified source selected again")
+		}
+	}
+	// 模拟同一文件系统重挂后设备号变化；卷身份、inode、大小和纳秒时间全部相同才复用。
+	fs, err := files.InventoryFilesystem(ctx, source)
+	if err != nil || fs == "" {
+		t.Fatal(err)
+	}
+	originalSignature := record.Signature
+	_, suffix, ok := strings.Cut(originalSignature, ":")
+	if !ok {
+		t.Fatal("Invalid fixture signature")
+	}
+	record.Signature = "0:" + suffix
+	record.Filesystem = fs
+	if ok, err = catalog.RecordInventory(ctx, record); err != nil || !ok {
+		t.Fatal(err)
+	}
+	source.Filesystem = fs
+	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || !valid {
+		t.Fatal("Device-only change invalidated same filesystem", err)
+	}
+	source.Filesystem = "fs1:other-volume"
+	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || valid {
+		t.Fatal("Different filesystem reused evidence", err)
+	}
+	source.Filesystem = fs
+	parts := strings.Split(originalSignature, ":")
+	parts[3] += "0"
+	if valid, err := catalog.ContentIndexSignature(ctx, source, strings.Join(parts, ":")); err != nil || valid {
+		t.Fatal("Changed timestamp reused evidence", err)
+	}
+	record.Filesystem = ""
+	if ok, err = catalog.RecordInventory(ctx, record); err != nil || !ok {
+		t.Fatal(err)
+	}
+	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || valid {
+		t.Fatal("Legacy unknown filesystem guessed device equivalence", err)
+	}
+	record.Signature = originalSignature
+	record.Filesystem = fs
+	if ok, err = catalog.RecordInventory(ctx, record); err != nil || !ok {
+		t.Fatal(err)
+	}
+
 }

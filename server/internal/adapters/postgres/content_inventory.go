@@ -40,10 +40,11 @@ func (s *ContentCatalog) RecordInventory(ctx context.Context, record domain.Cont
 			return false, errors.New("Incomplete inventory evidence")
 		}
 		raw, err := json.Marshal(struct {
-			UpdateID string `json:"updateId"`
-			Path     string `json:"path"`
-			File     string `json:"file"`
-		}{record.Source.UpdateID, record.Source.Path, record.Signature})
+			UpdateID   string `json:"updateId"`
+			Path       string `json:"path"`
+			File       string `json:"file"`
+			Filesystem string `json:"filesystem,omitempty"`
+		}{record.Source.UpdateID, record.Source.Path, record.Signature, record.Filesystem})
 		if err != nil {
 			return false, err
 		}

@@ -48,6 +48,11 @@ func (s *ContentFiles) InspectInventory(ctx context.Context, source domain.Conte
 		return result, nil
 	}
 	defer file.Close()
+	result.Filesystem, err = contentFilesystem(file)
+	if err != nil {
+		return result, err
+	}
+
 	var evidence domain.ContentEvidence
 	if len(source.Recovery) == 0 {
 		evidence, err = domain.InspectContentStream(ctx, file)

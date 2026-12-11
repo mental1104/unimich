@@ -27,6 +27,24 @@ func RunOrderedContentInventory(ctx context.Context, store ports.OrderedContentI
 	if err != nil {
 		return summary, err
 	}
+	return runOrderedInventory(ctx, store, parallelism, factory, checkpoint, plan)
+}
+
+// RunPendingContentInventory 从持久证据接续未封存运行，不重新遍历已核验照片或视频。
+// 不设置目录ready；缺失/失败/变化项仍处理并保留失败，不能用于全库封存。
+func RunPendingContentInventory(ctx context.Context, store ports.PendingOrderedContentIndexStore, parallelism int, factory ContentInventoryFilesFactory, checkpoint func(any) error) (ContentInventorySummary, error) {
+	if parallelism < 1 || parallelism > 16 {
+		return ContentInventorySummary{}, errors.New("Invalid ordered inventory concurrency")
+	}
+	plan, err := store.PlanPendingInventory(ctx)
+	if err != nil {
+		return ContentInventorySummary{}, err
+	}
+	return runOrderedInventory(ctx, store, parallelism, factory, checkpoint, plan)
+}
+
+func runOrderedInventory(ctx context.Context, store ports.OrderedContentIndexStore, parallelism int, factory ContentInventoryFilesFactory, checkpoint func(any) error, plan []domain.ContentInventoryOrder) (ContentInventorySummary, error) {
+	var summary ContentInventorySummary
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var mu sync.Mutex
@@ -85,7 +103,7 @@ func RunOrderedContentInventory(ctx context.Context, store ports.OrderedContentI
 		if firstErr != nil {
 			return summary, firstErr
 		}
-		if err = ctx.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			return summary, err
 		}
 	}
@@ -103,6 +121,12 @@ func inspectOrderedSource(ctx context.Context, store ports.OrderedContentIndexSt
 	signature, statErr := files.InventorySignature(ctx, source)
 	valid := false
 	if statErr == nil {
+		if files, ok := files.(ports.ContentIndexFilesystem); ok {
+			source.Filesystem, err = files.InventoryFilesystem(ctx, source)
+			if err != nil {
+				return result, err
+			}
+		}
 		valid, err = store.ContentIndexSignature(ctx, source, signature)
 		if err != nil {
 			return result, err

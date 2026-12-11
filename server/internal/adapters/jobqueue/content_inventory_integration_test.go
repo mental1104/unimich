@@ -309,3 +309,88 @@ func TestContentIndexOwnedRedis(t *testing.T) {
 		t.Fatal("Worker shutdown timeout")
 	}
 }
+
+// TestExplicitInventoryRetryOwnedRedis 验证人工重试能恢复耗尽预算的原节点，自动重试仍有上限。
+func TestExplicitInventoryRetryOwnedRedis(t *testing.T) {
+	addr := os.Getenv("UNIMICH_CONTENT_QUEUE_TEST_ADDR")
+	if addr == "" {
+		t.Skip("Owned Redis harness required")
+	}
+	if addr != "127.0.0.1:6379" {
+		t.Fatal("Owned loopback Redis required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	t.Setenv("IMMICH_FORK_CONTENT_INVENTORY_ORDERED", "true")
+	q, err := NewContentIndexQueue(addr, "", "", 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	job, err := q.q.Add(ctx, "scan", ContentIndexBatch{}, &bullmq.JobOptions{JobID: "explicit-retry-owned", Attempts: bullmq.Int64(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workerCtx, stop := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() {
+		done <- q.RunWithConcurrency(workerCtx, 1, func(context.Context, string, ContentIndexBatch, func(any) error) (any, error) {
+			return nil, errors.New("Synthetic stopped run")
+		})
+	}()
+	for {
+		state, err := job.State(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state == bullmq.StateFailed {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("Owned failure not reached")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	stop()
+	<-done
+	// 本测试Redis完全独占；把原节点置为已耗尽启动预算，模拟多次中断后的现场。
+	if err = q.control.HSet(ctx, "immich_bull:fork-content-inventory-v2:"+job.ID, "ats", 10, "atm", 3).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if err = q.Retry(ctx, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	current, err := q.q.Job(ctx, job.ID)
+	if err != nil || current == nil || current.AttemptsStarted != 0 || current.AttemptsMade != 0 {
+		t.Fatal("Explicit retry did not reset bounded budget", err)
+	}
+	workerCtx, stop = context.WithCancel(ctx)
+	defer stop()
+	var runs atomic.Int32
+	go func() {
+		done <- q.RunWithConcurrency(workerCtx, 1, func(context.Context, string, ContentIndexBatch, func(any) error) (any, error) {
+			runs.Add(1)
+			return true, nil
+		})
+	}()
+	for {
+		state, err := job.State(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state == bullmq.StateCompleted {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("Owned retry could not complete")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	stop()
+	<-done
+	if runs.Load() != 1 {
+		t.Fatal("Explicit retry duplicated work")
+	}
+}

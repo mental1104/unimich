@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
+	"strings"
 )
 
 // PlanContentIndex 通过 UUID 索引一次生成每百条一个的范围，规划阶段不加载原片和恢复配方。
@@ -81,9 +82,14 @@ func (s *ContentCatalog) ContentIndexCounts(ctx context.Context) (domain.Content
 // ContentIndexSignature 在 ctx 下同时核对源版本、完整摘要和真实文件签名；不可变版本可直接复用。
 func (s *ContentCatalog) ContentIndexSignature(ctx context.Context, source domain.ContentInventorySource, signature string) (bool, error) {
 	var valid bool
+	filesystem, suffix := "", ""
+	if strings.HasPrefix(source.Filesystem, "fs1:") && len(strings.Split(signature, ":")) == 5 {
+		filesystem = source.Filesystem
+		_, suffix, _ = strings.Cut(signature, ":")
+	}
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fork_asset_version v JOIN fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=$1 AND v.current AND o.state='ready') OR EXISTS(
  SELECT 1 FROM fork_content_index i JOIN asset a ON a.id=i."assetId" WHERE a.id=$1 AND a."updateId"=$4 AND i."fingerprintVersion"=1 AND i.status='ready'
- AND i.signature::jsonb->>'path'=$2 AND i.signature::jsonb->>'file'=$3
- AND ($5::bytea IS NULL OR i."fileSHA1"=$5::bytea) AND octet_length(i."fileSHA256")=32)`, source.ID, source.Path, signature, source.UpdateID, source.Checksum).Scan(&valid)
+ AND i.signature::jsonb->>'path'=$2 AND (i.signature::jsonb->>'file'=$3 OR ($6::text<>'' AND i.signature::jsonb->>'filesystem'=$6 AND i.signature::jsonb->>'file' ~ '^[0-9]+:[0-9]+:[0-9]+:-?[0-9]+:-?[0-9]+$' AND substring(i.signature::jsonb->>'file' FROM position(':' IN i.signature::jsonb->>'file')+1)=$7))
+ AND ($5::bytea IS NULL OR i."fileSHA1"=$5::bytea) AND octet_length(i."fileSHA256")=32)`, source.ID, source.Path, signature, source.UpdateID, source.Checksum, filesystem, suffix).Scan(&valid)
 	return valid, err
 }

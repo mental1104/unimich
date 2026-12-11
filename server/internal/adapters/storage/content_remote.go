@@ -60,6 +60,11 @@ func (s *RemoteInventoryFiles) InspectInventory(ctx context.Context, source doma
 		return result, nil
 	}
 	defer file.Close()
+	result.Filesystem, err = contentFilesystem(file)
+	if err != nil {
+		return result, err
+	}
+
 	info, err := file.Stat()
 	if err != nil {
 		result.Failure = "source-unreadable"

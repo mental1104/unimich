@@ -7,7 +7,7 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 if [ -z "${UNIMICH_BUILD_ROOT:-}" ]; then exec "$script_dir/build-env.sh" "$0" "$@"; fi
 image=$1
 output=$2
-case "$image" in unimich-api:*|unimich-worker:*|unimich-build-smoke:*) ;; *) echo 'Unimich image tag required.' >&2; exit 2;; esac
+case "$image" in unimich-api:*|unimich-worker:*|unimich-content-index:*|unimich-build-smoke:*) ;; *) echo 'Unimich image tag required.' >&2; exit 2;; esac
 case "$output" in "$UNIMICH_BUILD_ROOT"/artifacts/*.tar) ;; *) echo 'Project artifact output path required.' >&2; exit 2;; esac
 command -v regctl >/dev/null || { echo 'Native regctl required for NAS Docker archive compatibility.' >&2; exit 1; }
 [ ! -e "$output" ] || { echo 'Output archive already exists.' >&2; exit 1; }
