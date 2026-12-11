@@ -8,7 +8,7 @@
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
   import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
-  import { NavbarGroup, NavbarItem } from '@immich/ui';
+  import { NavbarItem } from '@immich/ui';
   import {
     mdiAccount,
     mdiAccountOutline,
@@ -45,24 +45,6 @@
   <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
   <SavedSearchesSidebar />
 
-  {#if config.map.enabled}
-    <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
-  {/if}
-
-  {#if authManager.preferences.memories.enabled && authManager.preferences.memories.sidebarWeb}
-    <NavbarItem title={$t('memories')} href={Route.memories()} icon={mdiCardsOutline} activeIcon={mdiCards} />
-  {/if}
-
-  {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
-    <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
-  {/if}
-
-  {#if authManager.preferences.sharedLinks.enabled && authManager.preferences.sharedLinks.sidebarWeb}
-    <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
-  {/if}
-
-  <NavbarGroup title={$t('library')} size="tiny" />
-
   <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
 
   <NavbarItem
@@ -79,6 +61,22 @@
   </NavbarItem>
 
   <NavbarItem title={$t('pending_albums')} href={Route.pendingAlbums()} icon={mdiInboxArrowDownOutline} />
+
+  {#if config.map.enabled}
+    <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
+  {/if}
+
+  {#if authManager.preferences.memories.enabled && authManager.preferences.memories.sidebarWeb}
+    <NavbarItem title={$t('memories')} href={Route.memories()} icon={mdiCardsOutline} activeIcon={mdiCards} />
+  {/if}
+
+  {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
+    <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
+  {/if}
+
+  {#if authManager.preferences.sharedLinks.enabled && authManager.preferences.sharedLinks.sidebarWeb}
+    <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
+  {/if}
 
   {#if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
     <NavbarItem title={$t('tags')} href={Route.tags()} icon={{ icon: mdiTagMultipleOutline, flipped: true }} />

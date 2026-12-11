@@ -1,3 +1,12 @@
+2026-12-11 Web 侧栏一体化与导航排序
+
+- 来源 dev e5aae8e2f 的隔离 worktree codex/web-sidebar-order；沿用官方 v3.4.2，没有上游同步。核对官方 UserSidebar.svelte，复用 NavbarItem；移除资源库分组标题及留白，顺序为照片、随机照片、视频、探索、已保存搜索、收藏夹、相簿、待整理，其余入口随后保持原相对顺序与显隐条件。
+- 仅修改 webui/src/lib/components/shared-components/side-bar/UserSidebar.svelte；保留已保存搜索管理、最近相簿和所有 Fork 导航。HTTP/API、SDK、鉴权、数据库及官方客户端无变化。
+- Mac mini 内置 SSD 复用锁定依赖与 SDK，单轮生产构建成功；TypeScript、Svelte（0 错误/0 警告）、定向 ESLint、Prettier、git diff --check 通过。临时浏览器验收宽屏 1440px、窄屏 640px，本地生产构建 2/2、NAS 部署资源 2/2，通过位置断言确认八项顺序及资源库标题消失。初轮共享依赖目录导致生成类型路径不匹配，隔离目录重新同步后通过；NAS 浏览器直连不可达，改用 SSH 本地转发后通过。
+- 已部署 1305 个 Web 静态文件，Mac/NAS 逐文件 SHA-256 核对通过；沿用既有只读 Web 挂载，保留旧 immutable 资源，原子替换入口后重启 immich_server 刷新缓存。API 镜像仍为 sha256:9d344be20550ececd29d53764f336bf68f731169c50ce6782efe2d796a5e5485，healthy，ping 返回 pong；worker 未重启。
+- 浏览器验收使用合成 Mock API，未写生产图库。真实账号手动交互、Safari/Firefox 与官方客户端未验证，无性能结论。交付包、摘要、源码补丁、检查日志和宽窄屏截图保存在主仓库 .cache/web/sidebar-order-20261211；无可复用的本轮旧构建，完成后移除临时工作区生成物，保留共享依赖与必要证据。
+- 回退仅撤销本条侧栏修改；NAS 私有 Backup/immich/deployments/sidebar-order-20261211/previous-web.tar.gz 保存更新前资源，恢复旧入口及资源并重启 API 即可，无数据迁移。保护其他会话的工作区、暂存及运行任务。
+
 2026-12-11 搜索条件保存入口与侧栏分组衔接
 
 - 来源 dev 7c4c2da58 的隔离 worktree codex/search-save-flow；沿用官方 v3.4.2，无上游同步。核对官方 web/src/lib/components/shared-components/search-bar/SearchBar.svelte，官方未提供 Fork 登记入口；复用当前有效条件、账号目录查询及写入/缓存刷新机制。
