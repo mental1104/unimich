@@ -17,7 +17,7 @@ test('shows save only for effective criteria and removes the registry shortcut',
       .not.toBeInTheDocument();
     const input = page.getByRole('combobox');
     await input.click();
-    const save = page.getByRole('button', { name: 'save', exact: true });
+    const save = page.getByRole('button', { name: 'search_panel_save', exact: true });
     await expect.element(save).not.toBeInTheDocument();
     await input.fill('IMG_1234');
     await expect.element(save).toBeVisible();

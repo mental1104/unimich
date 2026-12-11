@@ -29,13 +29,13 @@ for (const width of [1440, 640]) {
     const input = page.getByRole('combobox', { name: 'search_your_photos' });
     await input.click();
     await expect(page.getByRole('button', { name: 'search_preset_register', exact: true })).toHaveCount(0);
-    const save = page.getByRole('button', { name: 'save', exact: true });
+    const save = page.getByRole('button', { name: 'search_panel_save', exact: true });
     await expect(save).toHaveCount(0);
     await input.fill('IMG_1234');
     await expect(save).toBeVisible();
     await page.screenshot({ path: info.outputPath('selected-conditions.png') });
     await save.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.locator('[role="dialog"][aria-modal="true"]');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('textbox').fill('Trip photos');
     await dialog.getByRole('combobox').selectOption('trips');
