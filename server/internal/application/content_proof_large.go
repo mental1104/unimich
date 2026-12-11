@@ -46,7 +46,8 @@ func (s *ContentProofs) StartVerification(ctx context.Context, actor domain.Acto
 		return ContentProofProgress{}, fault(domain.Missing, "Content challenge unavailable")
 	}
 	if s.closing || s.active[actor.User.ID] || len(s.active) >= 2 {
-		return ContentProofProgress{}, fault(domain.Unavailable, "Content verification busy; retry verification")
+		delete(s.challenges, id)
+		return ContentProofProgress{}, fault(domain.Unavailable, "Content verification busy; retry preflight")
 	}
 	claimed, err := hex.DecodeString(proof)
 	if err != nil || len(claimed) != 32 {

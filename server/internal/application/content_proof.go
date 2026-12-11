@@ -61,6 +61,7 @@ type contentChallengeState struct {
 	size            int64
 	nonce           []byte
 	expires         time.Time
+	issued          time.Time
 	large           bool
 }
 
@@ -108,11 +109,16 @@ func (s *ContentProofs) Issue(ctx context.Context, actor domain.Actor, digest st
 	ttl := 30 * time.Second
 	if isLarge {
 		maximum = ContentProofMaxFileBytes
-		ttl = 24 * time.Hour
 	}
 	raw, err := hex.DecodeString(digest)
 	if err != nil || len(raw) != 32 || size <= 0 || size > maximum || len(filename) == 0 || len(filename) > 1024 || domain.MediaType(filepath.Ext(filename)) == "" {
 		return ContentChallenge{}, fault(domain.Invalid, "Invalid content challenge")
+	}
+	if isLarge {
+		ttl = verificationBudget(size)
+		if ttl < 5*time.Minute {
+			ttl = 5 * time.Minute
+		}
 	}
 	enabled, err := s.MediaEnabled(ctx, domain.MediaType(filepath.Ext(filename)))
 	if err != nil {
@@ -130,22 +136,38 @@ func (s *ContentProofs) Issue(ctx context.Context, actor domain.Actor, digest st
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	count := 0
+	oldestJob := ""
 	for key, job := range s.jobs {
 		if !job.expires.After(now) {
 			delete(s.jobs, key)
+		} else if job.reply.Status != "processing" && (oldestJob == "" || job.expires.Before(s.jobs[oldestJob].expires)) {
+			oldestJob = key
 		}
 	}
+	oldestChallenge := ""
 	for key, value := range s.challenges {
 		if !value.expires.After(now) {
 			delete(s.challenges, key)
 		} else if value.actor == actor.User.ID {
 			count++
+			if value.large && (oldestChallenge == "" || value.issued.Before(s.challenges[oldestChallenge].issued)) {
+				oldestChallenge = key
+			}
 		}
+	}
+	// 新协议取消读盘后可能未提交证明；只替换本人的最旧未提交挑战，容量仍不超过八个。
+	if isLarge && count >= 8 && oldestChallenge != "" {
+		delete(s.challenges, oldestChallenge)
+		count--
+	}
+	// 结果缓存不能阻断第 1025 个文件；回收后的旧请求必须重新预检，不得转为普通上传。
+	if len(s.challenges)+len(s.jobs) >= 1024 && oldestJob != "" {
+		delete(s.jobs, oldestJob)
 	}
 	if s.closing || len(s.challenges)+len(s.jobs) >= 1024 || count >= 8 {
 		return ContentChallenge{}, fault(domain.Unavailable, "Content verification unavailable")
 	}
-	s.challenges[id] = contentChallengeState{actor: actor.User.ID, filename: filename, digest: raw, size: size, nonce: nonce, expires: now.Add(ttl), large: isLarge}
+	s.challenges[id] = contentChallengeState{actor: actor.User.ID, filename: filename, digest: raw, size: size, nonce: nonce, expires: now.Add(ttl), issued: now, large: isLarge}
 	return ContentChallenge{ID: id, Nonce: base64.StdEncoding.EncodeToString(nonce), ExpiresIn: int(ttl.Seconds()), Algorithm: "hmac-sha256-file-v1"}, nil
 }
 
