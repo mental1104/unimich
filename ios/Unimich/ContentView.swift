@@ -18,7 +18,9 @@ struct ContentView: View {
 
     @ViewBuilder private var localizedContent: some View {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-ui-testing-gallery-status") {
+            if ProcessInfo.processInfo.arguments.contains("-ui-testing-gallery-uploads") {
+                GalleryUploadUITestHost()
+            } else if ProcessInfo.processInfo.arguments.contains("-ui-testing-gallery-status") {
                 GalleryStatusUITestHost()
             } else if ProcessInfo.processInfo.arguments.contains("-ui-testing-profile") {
                 ProfileNavigationUITestHost()

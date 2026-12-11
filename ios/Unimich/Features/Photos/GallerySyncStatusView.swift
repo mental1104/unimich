@@ -128,90 +128,82 @@ struct GallerySyncSummaryView: View {
     @State private var changingSync = false
 
     var body: some View {
-        let counts = media.gallerySyncCounts
-        HStack(spacing: 10) {
-            if media.deviceGallery.library.state == .permission {
-                Button("Connect device photos") { Task { await media.deviceGallery.library.requestAccess() } }
-            } else if media.deviceGallery.library.state == .denied {
-                Button("Allow Photos access") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
+        GallerySyncToolbarButton { showsSync = true }
+            .sheet(isPresented: $showsSync) {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            if media.deviceGallery.library.state == .permission {
+                                Button("Connect device photos") { Task { await media.deviceGallery.library.requestAccess() } }
+                            } else if media.deviceGallery.library.state == .denied {
+                                Button("Allow Photos access") {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                                        openURL(url)
+                                    }
+                                }
+                            }
+                            Toggle("Automatically sync device photos", isOn: Binding(
+                                get: { media.photoBackups.nativeForegroundBackupEnabled },
+                                set: { enabled in Task { await setSyncEnabled(enabled) } }
+                            ))
+                            .disabled(changingSync || media.photoBackups.configuringAutomatic
+                                || (media.photoBackups.running && !media.photoBackups.nativeForegroundBackupEnabled))
+                            if changingSync {
+                                ProgressView("Saving sync settings")
+                            } else if media.photoBackups.preparingNativeSources {
+                                ProgressView(L10n.string(media.photoBackups.nativePreparationTitle))
+                            } else if media.photoBackups.preflighting {
+                                ProgressView("Checking existing backups")
+                            }
+                            if !media.photoBackups.nativeForegroundBackupEnabled {
+                                Text("Automatic sync is paused. Enable it to back up device photos.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            } else if media.photoBackups.waitingForUploadWiFi {
+                                Text("Waiting for Wi-Fi. Upload tasks and receipts are retained.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            } else if media.management.client == nil {
+                                Text("Server unavailable. Saved automatic sync waits for a connection.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Text("Keep Unimich in the foreground while backing up device photos.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            if let issue = media.photoBackups.syncIssue {
+                                Text(issue).font(.footnote).foregroundStyle(.orange)
+                            }
+                            GalleryUploadCompletionView(isComplete: uploadsComplete)
+                            if let scope = media.photoBackups.queue.accountScope, scope == media.scope {
+                                PhotoBackupQueueColumns(controller: media.management, backup: media.photoBackups, scope: scope,
+                                                        retry: { id in _ = media.photoBackups.resume(using: media.management, jobID: id) },
+                                                        cancel: { id in media.photoBackups.cancelJob(id, using: media.management) })
+                            } else {
+                                ProgressView("Loading Backup Queue")
+                            }
+                        }
+                        .padding()
+                    }
+                    .navigationTitle("Library sync")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsSync = false } } }
+                    .task(id: media.scope) {
+                        if media.photoBackups.queue.accountScope != media.scope {
+                            await media.photoBackups.load(using: media.management)
+                        }
                     }
                 }
-            } else {
-                Image(systemName: media.photoBackups.nativeForegroundBackupEnabled ? "icloud" : "pause.circle")
-                if media.activeAPIURL == nil {
-                    Text("Not connected — showing last confirmed photo status").lineLimit(2)
-                } else {
-                    Text("\(counts["pending", default: 0]) waiting · \(counts["uploading", default: 0]) syncing · \(counts["paused", default: 0]) paused · \(counts["failed", default: 0]) failed")
-                        .lineLimit(2)
-                }
             }
-            Spacer(minLength: 8)
-            Button {
-                showsSync = true
-            } label: {
-                Label("Library sync", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .accessibilityIdentifier("gallery-library-sync")
-        }
-        .font(.caption)
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.regularMaterial)
-        .sheet(isPresented: $showsSync) {
-            NavigationStack {
-                VStack(alignment: .leading, spacing: 18) {
-                    let counts = media.gallerySyncCounts
-                    Toggle("Automatically sync device photos", isOn: Binding(
-                        get: { media.photoBackups.nativeForegroundBackupEnabled },
-                        set: { enabled in Task { await setSyncEnabled(enabled) } }
-                    ))
-                    .disabled(changingSync || media.photoBackups.configuringAutomatic
-                        || (media.photoBackups.running && !media.photoBackups.nativeForegroundBackupEnabled))
-                    if changingSync {
-                        ProgressView("Saving sync settings")
-                    } else if media.photoBackups.preparingNativeSources {
-                        ProgressView(L10n.string(media.photoBackups.nativePreparationTitle))
-                    } else if media.photoBackups.preflighting {
-                        ProgressView("Checking existing backups")
-                    }
-                    if !media.photoBackups.nativeForegroundBackupEnabled {
-                        Text("Automatic sync is paused. Enable it to back up device photos.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else if media.photoBackups.waitingForUploadWiFi {
-                        Text("Waiting for Wi-Fi. Upload tasks and receipts are retained.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else if media.management.client == nil {
-                        Text("Server unavailable. Saved automatic sync waits for a connection.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Text("Keep Unimich in the foreground while backing up device photos.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if let issue = media.photoBackups.syncIssue {
-                        Text(issue).font(.footnote).foregroundStyle(.orange)
-                    }
-                    LabeledContent("Waiting to sync", value: "\(counts["pending", default: 0])")
-                    LabeledContent("Sync paused", value: "\(counts["paused", default: 0])")
-                    LabeledContent("Sync failed", value: "\(counts["failed", default: 0])")
-                    LabeledContent("Syncing", value: "\(counts["uploading", default: 0])")
-                    LabeledContent("Synced", value: "\(counts["synced", default: 0])")
-                    LabeledContent("In Immich; backup not confirmed", value: "\(counts["linked", default: 0])")
-                    if media.galleryActiveUploadID != nil, let stage = media.photoBackups.queue.currentStage {
-                        Label(L10n.string(GallerySyncState.uploading(stage).title), systemImage: "arrow.triangle.2.circlepath")
-                        ProgressView()
-                    }
-                    NavigationLink("Upload queue") {
-                        PhotoBackupQueueView(controller: media.management, backup: media.photoBackups,
-                                             retry: { id in _ = media.photoBackups.resume(using: media.management, jobID: id) },
-                                             cancel: { id in media.photoBackups.cancelJob(id, using: media.management) })
-                    }
-                    Spacer()
-                }
-                .padding()
-                .navigationTitle("Library sync")
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsSync = false } } }
-            }
-        }
+    }
+
+    private var uploadsComplete: Bool {
+        let backup = media.photoBackups
+        return GalleryUploadCompletion.isComplete(
+            counts: media.gallerySyncCounts,
+            hasConfirmedUploads: backup.queue.completed > 0,
+            hasOutstandingJobs: backup.queue.pending > 0 || backup.queue.failed > 0 || backup.queue.activeCount > 0,
+            isChecking: changingSync || backup.preparingNativeSources || backup.preflighting
+                || backup.configuringAutomatic || backup.running || backup.automaticRunning
+                || backup.requiresSelectionScan || backup.deferredNativeCount > 0 || backup.review > 0,
+            isAvailable: backup.queue.accountScope == media.scope && media.activeAPIURL != nil
+                && backup.syncIssue == nil && media.deviceGallery.library.state == .ready
+        )
     }
 
     /// enabled 来自用户开关；首次开启先准备当前授权目录，再由原控制器保存同意并调度上传。
@@ -225,5 +217,130 @@ struct GallerySyncSummaryView: View {
         }
         guard media.scope == owner, media.management.generation == epoch else { return }
         await media.photoBackups.setNativeForegroundBackupEnabled(enabled, using: media.management)
+    }
+}
+
+/// 完成只来自确认回执；空队列、待核对或被暂停的照片都不能宣告全部上传完成。
+nonisolated enum GalleryUploadCompletion {
+    static func isComplete(counts: [String: Int], hasConfirmedUploads: Bool,
+                           hasOutstandingJobs: Bool, isChecking: Bool, isAvailable: Bool) -> Bool
+    {
+        isAvailable && hasConfirmedUploads && !hasOutstandingJobs && !isChecking
+            && ["pending", "uploading", "paused", "failed", "checking", "linked"].allSatisfy { counts[$0, default: 0] == 0 }
+    }
+}
+
+struct GalleryUploadCompletionView: View {
+    let isComplete: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+
+    var body: some View {
+        if isComplete {
+            VStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.green)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : appeared)
+                    .scaleEffect(appeared || reduceMotion ? 1 : 0.7)
+                    .opacity(appeared || reduceMotion ? 1 : 0)
+                Text("All uploads complete").font(.headline)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 20)
+            .accessibilityIdentifier("gallery-uploads-complete")
+            .onAppear {
+                if reduceMotion {
+                    appeared = true
+                } else {
+                    withAnimation(.spring(duration: 0.45)) { appeared = true }
+                }
+            }
+            .onDisappear { appeared = false }
+        }
+    }
+}
+
+#if DEBUG
+    /// 无账号和网络写入的合成验收宿主，复用产品队列列、任务行和完成动效。
+    struct GalleryUploadUITestHost: View {
+        @State private var backup = PhotoBackupController()
+        @State private var controller = LibraryManagementController()
+        @State private var presented = false
+        private let complete = ProcessInfo.processInfo.arguments.contains("-gallery-uploads-complete")
+        private let scope = MediaAccountScope(session: .init(apiURL: URL(string: "https://sync.invalid/api")!,
+                                                             accessToken: "synthetic", userID: "sync-ui", userEmail: "synthetic@example.invalid", name: "Synthetic",
+                                                             isAdmin: false, serverVersion: .init(major: 3, minor: 4, patch: 2, prerelease: nil)))
+
+        var body: some View {
+            NavigationStack {
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                        ForEach(0 ..< 18) { _ in
+                            ZStack {
+                                LinearGradient(colors: [.mint.opacity(0.5), .blue.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                Image(systemName: "mountain.2.fill").font(.largeTitle).foregroundStyle(.white)
+                            }.aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                    }.padding(12)
+                }
+                .navigationTitle("Photos")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        HStack(spacing: 12) {
+                            GallerySyncToolbarButton { presented = true }
+                            Button("Select") {}.buttonStyle(.glass).buttonBorderShape(.capsule)
+                                .accessibilityIdentifier("timeline-select-toggle")
+                        }
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+                .sheet(isPresented: $presented) {
+                    NavigationStack {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 18) {
+                                Toggle("Automatically sync device photos", isOn: .constant(true))
+                                GalleryUploadCompletionView(isComplete: complete)
+                                PhotoBackupQueueColumns(controller: controller, backup: backup, scope: scope,
+                                                        retry: { id in
+                                                            var jobs = backup.queue.items.map(\.job)
+                                                            if let index = jobs.firstIndex(where: { $0.id == id }) {
+                                                                jobs[index] = PhotoBackupJob(source: jobs[index].source)
+                                                            }
+                                                            backup.queue.restore(jobs, scope: scope)
+                                                        })
+                            }.padding()
+                        }
+                        .navigationTitle("Library sync")
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { presented = false } } }
+                    }
+                }
+                .task {
+                    var pending = PhotoBackupJob(source: .init(localID: "synthetic-waiting", modifiedAt: nil, kind: .photo))
+                    var failed = PhotoBackupJob(source: .init(localID: "synthetic-failed", modifiedAt: nil, kind: .video))
+                    if complete {
+                        try? pending.confirmExistingMatch()
+                        backup.queue.restore([pending], scope: scope)
+                    } else {
+                        failed.fail(.network)
+                        backup.queue.restore([pending, failed], scope: scope)
+                    }
+                }
+            }
+        }
+    }
+#endif
+
+struct GallerySyncToolbarButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.body.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.glass).buttonBorderShape(.circle)
+        .accessibilityLabel("Library sync")
+        .accessibilityIdentifier("gallery-library-sync")
     }
 }

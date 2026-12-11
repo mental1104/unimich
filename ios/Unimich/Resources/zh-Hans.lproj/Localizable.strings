@@ -2027,3 +2027,6 @@
 "Waiting for Wi-Fi. Upload tasks and receipts are retained." = "正在等待 Wi-Fi，上传任务与回执已保留。";
 
 "Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled." = "开启后禁止通过蜂窝网络上传。保持自动同步开启，连接 Wi-Fi 后会继续等待中的任务。";
+
+"All uploads complete" = "所有照片已上传";
+"No failed uploads" = "没有上传失败的项目";

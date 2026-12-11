@@ -2027,3 +2027,6 @@
 "Waiting for Wi-Fi. Upload tasks and receipts are retained." = "Waiting for Wi-Fi. Upload tasks and receipts are retained.";
 
 "Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled." = "Cellular uploads are blocked when enabled. Waiting tasks resume on Wi-Fi with automatic sync enabled.";
+
+"All uploads complete" = "All uploads complete";
+"No failed uploads" = "No failed uploads";

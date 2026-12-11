@@ -806,8 +806,15 @@ struct PhotosView: View {
                     .sharedBackgroundVisibility(.hidden)
             }
             if showsSelectionControl {
-                ToolbarItem(placement: .topBarTrailing) { selectionToggle }
-                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 12) {
+                        if tabDestination == .photos {
+                            GallerySyncSummaryView(media: media)
+                        }
+                        selectionToggle
+                    }
+                }
+                .sharedBackgroundVisibility(.hidden)
             } else if let showAccount, !showsSelectionControl {
                 AccountToolbarButton {
                     dismissPreview()
@@ -1329,9 +1336,6 @@ struct PhotosView: View {
         .ignoresSafeArea(.container, edges: libraryTimelineClearance == nil ? .all : [])
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                if collectionTitle == nil, libraryMemories == nil, libraryRange == .all, tabDestination == .photos {
-                    GallerySyncSummaryView(media: media)
-                }
                 if semanticScale.isPhotoDensity, let visiblePhotoDates {
                     HStack {
                         TimelineVisiblePhotoDateLabel(dates: visiblePhotoDates)
