@@ -8,12 +8,13 @@ nonisolated enum LocalMediaCandidateError: Error, Sendable {
 
 /// 只缓存当前客户端实例的协议能力，不缓存任何文件是否存在；换账号/端点会创建新的客户端实例。
 private actor ContentUploadCapabilityCache {
+    struct Capability: Sendable { let version: Int; let maximumBytes: Int64 }
     private var expires = Date.distantPast
-    private var limit: Int64?
-    private var loading: Task<Int64?, Error>?
+    private var limit: Capability?
+    private var loading: Task<Capability?, Error>?
 
-    /// load使用本实例鉴权读取能力，返回最大证明字节数或不支持；失败不缓存，正常结果保留一分钟。
-    func maximumBytes(load: @escaping @Sendable () async throws -> Int64?) async throws -> Int64? {
+    /// load使用本实例鉴权读取能力，返回证明协议及最大字节数或不支持；失败不缓存，正常结果保留一分钟。
+    func capability(load: @escaping @Sendable () async throws -> Capability?) async throws -> Capability? {
         if expires > Date() {
             return limit
         }
@@ -27,6 +28,39 @@ private actor ContentUploadCapabilityCache {
             limit = value; expires = Date().addingTimeInterval(60); loading = nil
             return value
         } catch { loading = nil; throw error }
+    }
+}
+
+/// 同一客户端的证明串行提交，避免批量视频争抢服务端单账号核验名额后误报失败。
+private actor ContentUploadProofQueue {
+    private var occupied = false
+    private var waiters: [(UUID, CheckedContinuation<Void, Error>)] = []
+
+    func perform<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await acquire(UUID())
+        defer { release() }
+        try Task.checkCancellation()
+        return try await operation()
+    }
+
+    private func acquire(_ id: UUID) async throws {
+        try Task.checkCancellation()
+        if !occupied { occupied = true; return }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in waiters.append((id, continuation)) }
+        } onCancel: {
+            Task { await self.cancel(id) }
+        }
+    }
+
+    private func cancel(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.0 == id }) else { return }
+        waiters.remove(at: index).1.resume(throwing: CancellationError())
+    }
+
+    private func release() {
+        if waiters.isEmpty { occupied = false }
+        else { waiters.removeFirst().1.resume() }
     }
 }
 
@@ -203,6 +237,7 @@ final nonisolated class LibraryMutationClient: Sendable {
     private let token: String
     private let session: URLSession
     private let contentUploadCapabilities = ContentUploadCapabilityCache()
+    private let contentUploadProofQueue = ContentUploadProofQueue()
     private let identitySyncScope: MediaAccountScope?
     private let identitySyncDirectory: URL?
     /// 隔离故障检查与真机冷恢复通过后，两端正常启动默认启用同一实现。
@@ -1344,9 +1379,11 @@ final nonisolated class LibraryMutationClient: Sendable {
             return try UploadResult(id: validID(id), status: "duplicate", checksum: digests.base64)
         }
         guard result.action == "accept" else { throw LibraryWriteError.malformedResponse }
-        if let verified = try await tryContentUploadProof(file: file, filename: filename, created: created, modified: modified,
-                                                          favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
-                                                          allowsCellularAccess: allowsCellularAccess)
+        if let verified = try await contentUploadProofQueue.perform({ [self] in
+            try await tryContentUploadProof(file: file, filename: filename, created: created, modified: modified,
+                                            favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
+                                            allowsCellularAccess: allowsCellularAccess, digest: digests.sha256, bytes: digests.size)
+        })
         {
             return .init(id: verified.id, status: verified.status, checksum: digests.base64)
         }
@@ -1396,41 +1433,44 @@ final nonisolated class LibraryMutationClient: Sendable {
         return .init(id: uploaded.id, status: uploaded.status, checksum: digests.base64)
     }
 
-    /// 对file尝试新鲜的完整文件持有证明；缺少协议、明确要求普通上传或挑战繁忙时返回nil。
+    /// 对file尝试新鲜的完整文件持有证明；缺少协议或明确要求普通上传时返回nil；新协议繁忙必须重试预检。
     /// filename/日期/收藏/hidden/Live Photo关系保持本次上传属性；取消、换号和不确定的提交响应继续抛错，由原重试流程先查本人checksum。
     @concurrent private func tryContentUploadProof(file: URL, filename: String, created: Date, modified: Date,
                                                    favorite: Bool, hidden: Bool, livePhotoVideoID: String?,
-                                                   allowsCellularAccess: Bool) async throws -> UploadResult?
+                                                   allowsCellularAccess: Bool, digest: String, bytes: Int64) async throws -> UploadResult?
     {
-        let bytes = try Int64(file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
-        guard bytes > 0, bytes <= 64 * 1024 * 1024 else { return nil }
-        let maximum = try await contentUploadCapabilities.maximumBytes { [self] in
-            struct Capabilities: Decodable { let enabled: Bool; let `protocol`: Int; let maxBytes: Int64 }
+        guard bytes > 0 else { throw LibraryWriteError.malformedResponse }
+        let capability = try await contentUploadCapabilities.capability { [self] in
+            struct Capabilities: Decodable { let enabled: Bool; let `protocol`: Int; let maxBytes: Int64; let maxFileBytes: Int64?; let proofProtocols: [Int]? }
             do {
                 let (data, status) = try await contentProofJSON("GET", ["fork", "content", "capabilities"], allowsCellularAccess: allowsCellularAccess)
                 guard status == 200 else { throw LibraryWriteError.malformedResponse }
                 let value = try JSONDecoder().decode(Capabilities.self, from: data)
-                return value.enabled && value.protocol == 1 && value.maxBytes > 0 ? min(value.maxBytes, 64 * 1024 * 1024) : nil
+                if !value.enabled, value.proofProtocols?.contains(2) == true { throw LibraryWriteError.busy }
+                guard value.enabled, value.protocol == 1 else { return nil }
+                if value.proofProtocols?.contains(2) == true, let limit = value.maxFileBytes, limit > 0 { return .init(version: 2, maximumBytes: limit) }
+                return value.maxBytes > 0 ? .init(version: 1, maximumBytes: value.maxBytes) : nil
             } catch let LibraryWriteError.http(code) where [404, 405, 501].contains(code) { return nil }
         }
-        guard let maximum, bytes <= maximum else { return nil }
+        guard let capability else { return nil }
+        guard bytes <= capability.maximumBytes else { throw LibraryWriteError.unavailable }
+        let asynchronous = capability.version == 2
         try requireMetadataSyncCurrent()
-        let digest = try Self.contentProofBytes(file, nonce: nil)
-        struct ChallengeInput: Encodable { let sha256: String; let size: Int64; let filename: String }
+        struct ChallengeInput: Encodable { let sha256: String; let size: Int64; let filename: String; let `protocol`: Int }
         struct Challenge: Decodable { let id: String; let nonce: String; let expiresIn: Int; let algorithm: String }
         let challenge: Challenge
         do {
-            let body = try JSONEncoder().encode(ChallengeInput(sha256: digest.sha256, size: bytes, filename: filename))
+            let body = try JSONEncoder().encode(ChallengeInput(sha256: digest, size: bytes, filename: filename, protocol: asynchronous ? 2 : 1))
             let (data, status) = try await contentProofJSON("POST", ["fork", "content", "challenges"], body: body, allowsCellularAccess: allowsCellularAccess)
             guard status == 201 else { throw LibraryWriteError.malformedResponse }
             challenge = try JSONDecoder().decode(Challenge.self, from: data)
-        } catch let LibraryWriteError.http(code) where [404, 405, 429, 501, 503].contains(code) { return nil }
-        guard challenge.algorithm == "hmac-sha256-file-v1", (1 ... 60).contains(challenge.expiresIn),
+        } catch let LibraryWriteError.http(code) where !asynchronous && [404, 405, 429, 501, 503].contains(code) { return nil }
+        guard challenge.algorithm == "hmac-sha256-file-v1", (1 ... (asynchronous ? 86400 : 60)).contains(challenge.expiresIn),
               let nonce = Data(base64Encoded: challenge.nonce), nonce.count == 32
         else { throw LibraryWriteError.malformedResponse }
         let id = try validID(challenge.id)
         let possession = try Self.contentProofBytes(file, nonce: nonce)
-        guard digest.sha256 == possession.sha256, digest.size == bytes, possession.size == bytes,
+        guard digest == possession.sha256, possession.size == bytes,
               let proof = possession.proof else { throw LibraryWriteError.malformedResponse }
         try requireMetadataSyncCurrent()
         struct ProofInput: Encodable {
@@ -1441,14 +1481,27 @@ final nonisolated class LibraryMutationClient: Sendable {
         let body = try JSONEncoder().encode(ProofInput(proof: proof, fileCreatedAt: created.ISO8601Format(),
                                                        fileModifiedAt: modified.ISO8601Format(), isFavorite: favorite,
                                                        hidden: hidden, livePhotoVideoId: livePhotoVideoID.map(validID)))
-        let (data, status) = try await contentProofJSON("POST", ["fork", "content", "challenges", id, "complete"], body: body, allowsCellularAccess: allowsCellularAccess)
+        let path = ["fork", "content", "challenges", id, asynchronous ? "verify" : "complete"]
+        var (data, status) = try await contentProofJSON("POST", path, body: body, allowsCellularAccess: allowsCellularAccess)
+        if asynchronous {
+            let deadline = Date().addingTimeInterval(86400)
+            while status == 202 {
+                let pending = try JSONDecoder().decode(ProofReply.self, from: data)
+                guard pending.status == "processing", pending.id == nil else { throw LibraryWriteError.malformedResponse }
+                guard Date() < deadline else { throw LibraryWriteError.busy }
+                try await Task.sleep(for: .milliseconds(500))
+                try requireMetadataSyncCurrent()
+                (data, status) = try await contentProofJSON("GET", path, allowsCellularAccess: allowsCellularAccess)
+            }
+        }
         try requireMetadataSyncCurrent()
         let reply = try JSONDecoder().decode(ProofReply.self, from: data)
+        if asynchronous, reply.status == "retry-required", reply.id == nil { throw LibraryWriteError.busy }
         if status == 200, reply.status == "upload-required", reply.id == nil {
             return nil
         }
         guard let assetID = reply.id,
-              (status == 201 && reply.status == "created") || (status == 200 && reply.status == "duplicate")
+              ((status == 201 || (asynchronous && status == 200)) && reply.status == "created") || (status == 200 && reply.status == "duplicate")
         else { throw LibraryWriteError.malformedResponse }
         return try UploadResult(id: validID(assetID), status: reply.status)
     }
@@ -1469,7 +1522,7 @@ final nonisolated class LibraryMutationClient: Sendable {
     }
 
     /// 流式读取file；nonce存在时以其为HMAC密钥、完整文件字节为消息，同时重算摘要拒绝读取中变化的导出文件。
-    /// 返回完整SHA-256、小写十六进制证明及实际字节数；取消或超过协议上限时终止，不记录私有内容。
+    /// 返回完整SHA-256、小写十六进制证明及实际字节数；取消时终止，不记录私有内容。
     private static func contentProofBytes(_ file: URL, nonce: Data?) throws -> (sha256: String, proof: String?, size: Int64) {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
@@ -1479,7 +1532,6 @@ final nonisolated class LibraryMutationClient: Sendable {
         while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
             try Task.checkCancellation()
             size += Int64(chunk.count)
-            guard size <= 64 * 1024 * 1024 else { throw LibraryWriteError.malformedResponse }
             hash.update(data: chunk); mac?.update(data: chunk)
         }
         return (hash.finalize().map { String(format: "%02x", $0) }.joined(),
@@ -1492,16 +1544,18 @@ final nonisolated class LibraryMutationClient: Sendable {
     }
 
     /// file为调用方现有导出文件；只流式读一次，以同一SHA1同时输出原查重hex和组织证明Base64。
-    private static func checksumValues(_ file: URL) throws -> (hex: String, base64: String) {
+    private static func checksumValues(_ file: URL) throws -> (hex: String, base64: String, sha256: String, size: Int64) {
         var hash = Insecure.SHA1()
+        var full = SHA256()
+        var size: Int64 = 0
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
             try Task.checkCancellation()
-            hash.update(data: chunk)
+            hash.update(data: chunk); full.update(data: chunk); size += Int64(chunk.count)
         }
         let digest = hash.finalize()
-        return (digest.map { String(format: "%02x", $0) }.joined(), Data(digest).base64EncodedString())
+        return (digest.map { String(format: "%02x", $0) }.joined(), Data(digest).base64EncodedString(), full.finalize().map { String(format: "%02x", $0) }.joined(), size)
     }
 }
 

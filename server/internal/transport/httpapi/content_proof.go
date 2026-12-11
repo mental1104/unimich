@@ -6,6 +6,7 @@ import (
 	"github.com/mental1104/immich/server/internal/application"
 	"github.com/mental1104/immich/server/internal/domain"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -17,6 +18,8 @@ func (s *Server) contentProofRoutes(r chi.Router) {
 	s.route(r, "GET", "/api/fork/content/capabilities", "asset.upload", false, s.contentCapabilities)
 	s.route(r, "POST", "/api/fork/content/challenges", "asset.upload", false, s.contentChallenge)
 	s.route(r, "POST", "/api/fork/content/challenges/{id}/complete", "asset.upload", false, s.contentComplete)
+	s.route(r, "POST", "/api/fork/content/challenges/{id}/verify", "asset.upload", false, s.contentComplete)
+	s.route(r, "GET", "/api/fork/content/challenges/{id}/verify", "asset.upload", false, s.contentVerification)
 }
 
 // contentCapabilities 只报告协议是否启用，actor 不能借分享链接查询；不包含任何文件存在性。
@@ -45,12 +48,14 @@ func (s *Server) contentCapabilities(w http.ResponseWriter, r *http.Request, act
 		}
 	}
 	writeJSON(w, 200, struct {
-		Photos   bool  `json:"photos"`
-		Videos   bool  `json:"videos"`
-		Enabled  bool  `json:"enabled"`
-		Protocol int   `json:"protocol"`
-		MaxBytes int64 `json:"maxBytes"`
-	}{photos, videos, enabled, 1, application.ContentProofMaxBytes})
+		Photos         bool  `json:"photos"`
+		Videos         bool  `json:"videos"`
+		Enabled        bool  `json:"enabled"`
+		Protocol       int   `json:"protocol"`
+		MaxBytes       int64 `json:"maxBytes"`
+		MaxFileBytes   int64 `json:"maxFileBytes"`
+		ProofProtocols []int `json:"proofProtocols"`
+	}{photos, videos, enabled, 1, application.ContentProofMaxBytes, application.ContentProofMaxFileBytes, []int{1, 2}})
 	return nil
 }
 
@@ -68,11 +73,15 @@ func (s *Server) contentChallenge(w http.ResponseWriter, r *http.Request, actor 
 		SHA256   string `json:"sha256"`
 		Size     int64  `json:"size"`
 		Filename string `json:"filename"`
+		Protocol int    `json:"protocol"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&input) != nil {
 		return invalidBody()
 	}
-	challenge, err := s.contentProofs.Issue(r.Context(), actor, input.SHA256, input.Size, input.Filename)
+	if input.Protocol != 0 && input.Protocol != 1 && input.Protocol != 2 {
+		return invalidBody()
+	}
+	challenge, err := s.contentProofs.Issue(r.Context(), actor, input.SHA256, input.Size, input.Filename, input.Protocol == 2)
 	if err != nil {
 		return err
 	}
@@ -86,12 +95,13 @@ func (s *Server) contentComplete(w http.ResponseWriter, r *http.Request, actor d
 		return &domain.Fault{Kind: domain.Unavailable, Message: "Content verification unavailable"}
 	}
 	var input struct {
-		Proof    string  `json:"proof"`
-		Created  string  `json:"fileCreatedAt"`
-		Modified string  `json:"fileModifiedAt"`
-		Favorite bool    `json:"isFavorite"`
-		Hidden   bool    `json:"hidden"`
-		MotionID *string `json:"livePhotoVideoId"`
+		Proof      string  `json:"proof"`
+		Created    string  `json:"fileCreatedAt"`
+		Modified   string  `json:"fileModifiedAt"`
+		Favorite   bool    `json:"isFavorite"`
+		Hidden     bool    `json:"hidden"`
+		Visibility string  `json:"visibility"`
+		MotionID   *string `json:"livePhotoVideoId"`
 	}
 	id := chi.URLParam(r, "id")
 	if !validID(id) || json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&input) != nil {
@@ -108,6 +118,18 @@ func (s *Server) contentComplete(w http.ResponseWriter, r *http.Request, actor d
 	if input.MotionID != nil && !validID(*input.MotionID) {
 		return invalidBody()
 	}
+	if strings.HasSuffix(r.URL.Path, "/verify") {
+		progress, err := s.contentProofs.StartVerification(r.Context(), actor, id, input.Proof, created, modified, input.Favorite, input.Hidden, input.MotionID, input.Visibility)
+		if err != nil {
+			return err
+		}
+		status := 200
+		if progress.Status == "processing" {
+			status = 202
+		}
+		writeJSON(w, status, progress)
+		return nil
+	}
 	result, err := s.contentProofs.Complete(r.Context(), actor, id, input.Proof, created, modified, input.Favorite, input.Hidden, input.MotionID)
 	if err != nil {
 		return err
@@ -123,5 +145,21 @@ func (s *Server) contentComplete(w http.ResponseWriter, r *http.Request, actor d
 		status = 200
 	}
 	writeJSON(w, status, result)
+	return nil
+}
+
+func (s *Server) contentVerification(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	if s.contentProofs == nil {
+		return &domain.Fault{Kind: domain.Unavailable, Message: "Content verification unavailable"}
+	}
+	progress, err := s.contentProofs.Verification(actor, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	status := 200
+	if progress.Status == "processing" {
+		status = 202
+	}
+	writeJSON(w, status, progress)
 	return nil
 }

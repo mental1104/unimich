@@ -8,9 +8,11 @@ import { test } from '#test/unit/fixtures.ts';
 import { AssetMediaStatus, type AssetMediaResponseDto } from '@immich/sdk';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, vi } from 'vitest';
+import { contentPreflight } from './content-preflight';
 import { fileUploadHandler } from './file-uploader';
 
 vi.mock('#lib/utils.ts', { spy: true });
+vi.mock('./content-preflight', () => ({ contentPreflight: vi.fn() }));
 
 describe('fileUploader error handling', () => {
   const newFile = () => new File(['content'], `${crypto.randomUUID()}.jpg`, { type: 'image/jpeg' });
@@ -72,5 +74,23 @@ describe('fileUploader error handling', () => {
     const items = get(uploadAssetsStore);
     expect(items.length).toBe(1);
     expect(items[0].state).toBe(UploadState.STARTED);
+  });
+  test('does not send the original when preflight is busy or uncertain', async ({ logger }) => {
+    authManager.setUser(mockUserObject);
+    authManager.setPreferences(factory.preferences());
+    vi.mocked(contentPreflight).mockRejectedValueOnce(new Error('Retry preflight'));
+    await fileUploadHandler({ files: [newFile()] });
+    expect(uploadRequest).not.toHaveBeenCalled();
+    expect(get(uploadAssetsStore)[0].state).toBe(UploadState.ERROR);
+    expect(logger.error).toHaveBeenCalledWith(/Retry preflight/);
+  });
+
+  test('uses the cross-user preflight asset without sending the original', async () => {
+    authManager.setUser(mockUserObject);
+    authManager.setPreferences(factory.preferences());
+    vi.mocked(contentPreflight).mockResolvedValueOnce({ id: crypto.randomUUID(), status: AssetMediaStatus.Created });
+    await fileUploadHandler({ files: [newFile()] });
+    expect(uploadRequest).not.toHaveBeenCalled();
+    expect(get(uploadAssetsStore)[0].state).toBe(UploadState.DONE);
   });
 });
