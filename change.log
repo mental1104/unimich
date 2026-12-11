@@ -1,3 +1,13 @@
+2026-12-11 窄窗口侧栏遮挡图片时的鼠标穿透修复
+
+- 来源 dev 68899caee 的隔离 worktree；沿用官方 v3.4.2 基线，本轮没有同步上游。核对官方 web/src/lib/components/layouts/UserPageLayout.svelte，仍为未隔离的 relative 主内容区；保留现有 Fork 图片、侧栏、随机浏览和右键功能。
+- UserPageLayout.svelte 的 main 增加 z-0，建立低于侧栏 z-1 的层叠上下文，限制缩略图 z-2/z-3 的悬停、选择按钮和覆盖层。旧代码在随机照片页 320px 场景实际触发隐藏缩略图 :hover，回归断言失败；时间线已有局部 contain 隔离，同场景未复现。
+- 新增 sidebar-hit-test.spec.ts：240/320/480/800px 的随机页与时间线共 8 个 Chromium 场景，检查两处遮挡区的实际 DOM 命中、隐藏照片不悬停、Control 点击不选择、不打开图片，Escape 收起后图片仍可打开。侧栏坐标点击拦截链接默认跳转，仅用于检查照片无误操作。
+- Mac mini 内置 SSD 复用既有锁定依赖，最终匹配版本 Chromium Headless Shell 156.0.8078.4：本地生产构建 8/8、NAS 已部署静态资源 8/8 通过；NAS 浏览器验收经 SSH 本地端口转发，API 与照片均为合成 Mock，未写真实图库。初轮浏览器缺失和 worktree 类型路径问题排除后，最终 TypeScript、Svelte（0 错误/0 警告）、定向 ESLint、Prettier、git diff --check 通过。
+- 已单独部署 Web：1305 个新构建静态文件共 37,876,245 字节，逐文件 SHA-256 在 NAS 核对通过。保留旧 immutable 资源供已有页面继续加载，通过 /volume2/docker/immich/web-sidebar-20261211 只读挂载 /build/www；仅重建 immich-server 容器，原 API 镜像 sha256:9d344be20550ececd29d53764f336bf68f731169c50ce6782efe2d796a5e5485、worker 与业务配置保留。健康状态 healthy、ping 返回 pong，线上 index 与交付包字节一致。
+- 不改 HTTP/API、SDK、鉴权、数据库、原片或官方客户端；真实账号手动交互、Safari/Firefox 与官方移动端未验证，无性能结论。构建及浏览器缓存位于主仓库 .cache/web/，最终产物、测试日志、截图、逐文件摘要与原静态包/Compose 回退资料保存在内置盘 unimich-deliveries/2026-12-11-sidebar。
+- 回退：撤销本条布局及测试提交；部署恢复 unimich-go.override.yml.before-sidebar-20261211 后，仅重建 immich-server 即恢复原镜像内置 Web，无需数据迁移或删除图库。其他会话源码、暂存及运行任务保持。
+
 2026-12-11 dev iOS 全量回归修复与 iPad 验收
 
 - 来源：dev 9d87548f6 及本会话独立补丁；没有同步官方版本。隔离工作区验证，保留其他会话文件与运行任务。

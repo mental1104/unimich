@@ -63,7 +63,8 @@
     <UserSidebar />
   {/if}
 
-  <main class="relative">
+  <!-- 将内容浮层限制在侧栏下方，避免窄窗口展开侧栏时缩略图穿透导航。 -->
+  <main class="relative z-0">
     <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" {...rest}>
       {@render children?.()}
     </div>
