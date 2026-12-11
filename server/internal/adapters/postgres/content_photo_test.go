@@ -139,6 +139,9 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = pool.Exec(ctx, `UPDATE fork_content_catalog SET generation=generation+1`); err != nil {
+		t.Fatal(err)
+	}
 	input := domain.MediaCreate{File: domain.StagedMedia{Path: path, Name: "uploaded.jpg", Type: "IMAGE", Hash: e.FileSHA1, Size: e.Size}, Content: &domain.ContentBinding{PhotoOnly: true, Generation: generation, Object: *object, Evidence: e}}
 	// 新上传尚未提交版本前算作缺证据；提交方法必须在同一事务先写版本再检查覆盖。
 	tx, err := pool.Begin(ctx)
@@ -174,4 +177,15 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 	if pending, err := q.PhotoInventoryPendingCount(ctx, 1); err != nil || pending != 0 {
 		t.Fatal("Committed photo version is not covered")
 	}
+	// 分类型门禁不把另一类的缺口当作本类型失败，也不伪造全库封存。
+	if _, err = catalog.MediaInventoryGeneration(ctx, "IMAGE"); err != nil {
+		t.Fatal("Video gap disabled image coverage", err)
+	}
+	if _, err = catalog.MediaInventoryGeneration(ctx, "VIDEO"); err == nil {
+		t.Fatal("Unverified video considered ready")
+	}
+	if _, err = catalog.MediaInventoryGeneration(ctx, "AUDIO"); err == nil {
+		t.Fatal("Unknown media scope accepted")
+	}
+
 }

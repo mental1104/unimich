@@ -177,3 +177,42 @@ SELECT DISTINCT kind,format,fingerprint FROM (
 -- name: RecordedInventoryMethod :one
 SELECT kind,format,fingerprint FROM public.fork_content_index
 WHERE "assetId"=$1 AND "fingerprintVersion"=1 AND "fileSHA256"=$2 AND kind IS NOT NULL;
+
+-- 图片与视频分别核验覆盖；候选必须属于已开放的媒体类型。
+-- name: MediaInventoryPendingCount :one
+SELECT count(*) FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type::text=sqlc.arg(media_type)::text AND a.status='active' AND a."deletedAt" IS NULL AND (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR (i.signature::jsonb ->> 'file') IS NULL OR octet_length(i."fileSHA1") IS DISTINCT FROM 20 OR i.kind IS NULL OR i.format IS NULL OR i.fingerprint IS NULL OR a."isOffline" OR octet_length(i."fileSHA256") IS DISTINCT FROM 32
+ OR (i.signature::jsonb ->> 'path') IS DISTINCT FROM COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")
+ OR (COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END) IS NOT NULL
+ AND i."fileSHA1" IS DISTINCT FROM COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)))
+AND NOT EXISTS (SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready' AND o."fingerprintVersion"=$1);
+
+
+-- name: MediaLegacyContentInventory :many
+SELECT a.id,a."ownerId",a."updateId",a."isOffline",(a."backupMetadata" IS NOT NULL)::boolean AS has_recovery,(a."libraryId" IS NULL AND a."backupChecksum" IS NULL)::boolean AS managed,
+(a."libraryId" IS NOT NULL AND a."backupChecksum" IS NULL AND a."contentChecksum" IS NULL)::boolean AS initial_checksum,
+COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")::text AS source_path,
+COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)::bytea AS source_checksum,
+i.status,i.signature,i.kind,i.format,i.fingerprint,i."fileSHA1",i."fileSHA256"
+FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type::text=sqlc.arg(media_type)::text AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+AND i.status='ready' AND i.kind=sqlc.arg(candidate_kind)::text AND i.format=sqlc.arg(candidate_format)::text AND i.fingerprint=sqlc.arg(candidate_fingerprint)::text
+AND NOT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready');
+
+
+-- name: MediaPossessionVersion :one
+SELECT o.*,v."fileSHA1" AS version_sha1,v."fileSHA256" AS version_sha256,v."fileSize",v.recovery
+FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" JOIN public.asset a ON a.id=v."assetId"
+WHERE a.type::text=sqlc.arg(media_type)::text AND v."fileSHA256"=$1 AND v."fileSize"=$2 AND o.state='ready' ORDER BY v.current DESC LIMIT 1;
+
+
+-- name: MediaPossessionInventory :many
+SELECT a.id,a."ownerId",a."updateId",a."isOffline",(a."backupMetadata" IS NOT NULL)::boolean AS has_recovery,(a."libraryId" IS NULL AND a."backupChecksum" IS NULL)::boolean AS managed,
+(a."libraryId" IS NOT NULL AND a."backupChecksum" IS NULL AND a."contentChecksum" IS NULL)::boolean AS initial_checksum,
+COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")::text AS source_path,
+COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)::bytea AS source_checksum,
+i.status,i.signature,i.kind,i.format,i.fingerprint,i."fileSHA1",i."fileSHA256"
+FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type::text=sqlc.arg(media_type)::text AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+AND i.status='ready' AND i."fileSHA256"=sqlc.arg(file_sha256)::bytea
+AND NOT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready') ORDER BY a.id LIMIT 1;

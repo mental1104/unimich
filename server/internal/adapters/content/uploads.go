@@ -17,6 +17,8 @@ type Uploads struct {
 	files            *storage.ContentFiles
 	deferUntilSealed bool
 	photoOnly        bool
+	mediaScoped      bool
+	photos, videos   bool
 }
 
 // PossessionSource 在 ctx 下准备完整原文件候选，不返回来源身份；最终证明仍须验证完整摘要、大小和新鲜 HMAC。
@@ -66,8 +68,8 @@ func (s *Uploads) Ready(ctx context.Context) (bool, error) {
 // Prepare 在 ctx 下先确认全部旧文件仍与封存证据一致，再验证 input 并固定独立内容对象。
 // 即使匹配其他用户也只返回内部 binding；完整文件恢复验证通过后才允许上传事务提交。
 func (s *Uploads) Prepare(ctx context.Context, input domain.StagedMedia) (*domain.ContentBinding, func() error, error) {
-	if s.photoOnly {
-		return s.preparePhoto(ctx, input)
+	if s.photoOnly || s.mediaScoped {
+		return s.prepareMedia(ctx, input)
 	}
 	ready, err := s.Ready(ctx)
 	if err != nil {

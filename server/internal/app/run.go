@@ -157,6 +157,9 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		}
 		defer contentObjects.Close()
 		files.UseContentReader(contentCatalog, contentObjects)
+		if !probe {
+			defer startContentCollection(ctx, contentCatalog, contentObjects)()
+		}
 	}
 	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" && !contentSchema {
 		return errors.New("Content migration required")
@@ -337,13 +340,16 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	}
 	defer realtime.Close()
 	media := application.NewMedia(mediaStore, files, metadata, workflows, realtime)
+	var mediaUploads *contentstorage.Uploads
 	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {
-		if os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") == "true" {
-			media.UseContentGate(contentstorage.NewPhotoUploads(contentCatalog, contentObjects))
+		if os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") != "" || os.Getenv("IMMICH_FORK_CONTENT_VIDEO_UPLOAD_ENABLED") != "" {
+			mediaUploads = contentstorage.NewMediaUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") == "true", os.Getenv("IMMICH_FORK_CONTENT_VIDEO_UPLOAD_ENABLED") == "true")
 		} else {
-			media.UseContentGate(contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory"))
+			mediaUploads = contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory")
 		}
+		media.UseContentGate(mediaUploads)
 	}
+
 	// 相簿刷新使用现有房间适配器；跨进程发布失败不应覆盖已提交写入或丢掉本地客户端通知。
 	albums := application.NewAlbums(postgres.NewAlbumStore(pool), mediaStore, realtime, manualProducer)
 	realtime.OnRestart(requestRestart)
@@ -511,11 +517,16 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		contentIndex = application.NewContentIndexAdmin(contentCatalog, indexQueue, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true")
 	}
 	var contentProofs *application.ContentProofs
-	// 临时照片模式只开放普通上传，不向视频或免传证明宣称全库就绪。
-	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" && os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") != "true" {
-		contentProofs = application.NewContentProofs(ctx, media, contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory"))
+	// 图片、视频的免传与上传开关分别配置；旧未分类型部署保留原兼容门禁。
+	if mediaUploads != nil {
+		if os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") != "" || os.Getenv("IMMICH_FORK_CONTENT_VIDEO_UPLOAD_ENABLED") != "" {
+			contentProofs = application.NewContentProofs(ctx, media, contentstorage.NewMediaProofSources(mediaUploads, os.Getenv("IMMICH_FORK_CONTENT_PHOTO_PROOF_ENABLED") == "true", os.Getenv("IMMICH_FORK_CONTENT_VIDEO_PROOF_ENABLED") == "true"))
+		} else {
+			contentProofs = application.NewContentProofs(ctx, media, mediaUploads)
+		}
 		defer contentProofs.Close()
 	}
+
 	apiHandler := httpapi.New(photoEditWriter, photoEditCommitter, photoEditService, panoramaService, smartSearch, iphonePreparation, timelineDates, application.NewSceneStacks(os.Getenv("IMMICH_FORK_SCENE_STACK_DIR") != "", &storage.SceneEvidenceFiles{Root: os.Getenv("IMMICH_FORK_SCENE_STACK_DIR")}, mediaStore), futoJobs, onboarding, application.NewFutoFilesystem(&storage.FutoFilesystemFiles{}), futoSchedules, futoRepositories, futoIntegrations, futoBackends, futoConfig, application.NewPasskeys(store, info), application.NewOAuth(store, store, oidcprovider.New(cfg.OAuthExtraCA), info, realtime, application.NewUserImages(store, files, jobs, info)), application.NewGeodata(mediaStore, geodatafiles.NewCountryNames(cfg.BuildData)), application.NewLicenses(store, store, licenseVerifier), application.NewAssetCopy(mediaStore, files, assetOperations), assetOperations, application.NewAssetFiles(mediaStore, assetRead, files, jobs), identity, albums, media, assetRead, download, application.NewAssetLifecycle(mediaStore, jobs, realtime), search, application.NewSync(postgres.NewSyncStore(pool)), assetUpdate, application.NewAssetMetadata(mediaStore, assetRead, assetUpdate), application.NewTags(mediaStore, mediaStore, sidecar, workflows), application.NewStacks(mediaStore, assetUpdate, realtime), sharedLinks, info, hls, application.NewActivities(mediaStore, albums), application.NewPartners(mediaStore), application.NewMemories(mediaStore), application.NewTimeline(mediaStore, albums, application.NewTags(mediaStore, mediaStore, sidecar, workflows)), application.NewNotifications(mediaStore), application.NewSearchPresets(mediaStore), application.NewAlbumCategories(mediaStore), application.NewDuplicates(mediaStore, sidecar, jobs, info, realtime), application.NewFolders(mediaStore), application.NewLibraries(mediaStore, files, libraryJobs, configBus), application.NewManualJobs(manualProducer, mediaStore, cfg.ExternalContentHashIndex, pauses), people, application.NewFaces(mediaStore, people, assetRead, assetUpdate), application.NewPeopleRelations(mediaStore, people, mediaStore, configBus, manualProducer), application.NewAssetEdits(mediaStore, assetRead, assetUpdate, manualProducer), workflows, application.NewOCR(mediaStore, assetRead), application.NewPlugins(mediaStore), application.NewDatabaseBackups(files), maintenance, application.NewUserImages(store, files, jobs, info), application.NewIntegrity(mediaStore, files, realtime), application.NewEmailPreviews(info, &email.Templates{}), application.NewTestEmails(store, info, &email.Templates{}, &email.SMTP{}), application.NewFutoAuth(store, futoProvider, info, futoRealtime, futoProvider, &futosession.Verifier{}), cfg.ExperimentalHLS, application.NewBackupSync(configBus), contentProofs, contentIndex)
 	// Engine.IO 独立处理协议路径，其余仍走原 chi 路由；不把握手当普通 API 鉴权失败。
 

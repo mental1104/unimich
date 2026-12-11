@@ -619,6 +619,235 @@ func (q *Queries) LockReadyContent(ctx context.Context, id string) (string, erro
 	return id_2, err
 }
 
+const mediaInventoryPendingCount = `-- name: MediaInventoryPendingCount :one
+SELECT count(*) FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type::text=$2::text AND a.status='active' AND a."deletedAt" IS NULL AND (i.status IS DISTINCT FROM 'ready' OR i.signature IS NULL OR (i.signature::jsonb ->> 'file') IS NULL OR octet_length(i."fileSHA1") IS DISTINCT FROM 20 OR i.kind IS NULL OR i.format IS NULL OR i.fingerprint IS NULL OR a."isOffline" OR octet_length(i."fileSHA256") IS DISTINCT FROM 32
+ OR (i.signature::jsonb ->> 'path') IS DISTINCT FROM COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")
+ OR (COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END) IS NOT NULL
+ AND i."fileSHA1" IS DISTINCT FROM COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)))
+AND NOT EXISTS (SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready' AND o."fingerprintVersion"=$1)
+`
+
+type MediaInventoryPendingCountParams struct {
+	FingerprintVersion int32
+	MediaType          string
+}
+
+// 图片与视频分别核验覆盖；候选必须属于已开放的媒体类型。
+func (q *Queries) MediaInventoryPendingCount(ctx context.Context, arg MediaInventoryPendingCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, mediaInventoryPendingCount, arg.FingerprintVersion, arg.MediaType)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const mediaLegacyContentInventory = `-- name: MediaLegacyContentInventory :many
+SELECT a.id,a."ownerId",a."updateId",a."isOffline",(a."backupMetadata" IS NOT NULL)::boolean AS has_recovery,(a."libraryId" IS NULL AND a."backupChecksum" IS NULL)::boolean AS managed,
+(a."libraryId" IS NOT NULL AND a."backupChecksum" IS NULL AND a."contentChecksum" IS NULL)::boolean AS initial_checksum,
+COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")::text AS source_path,
+COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)::bytea AS source_checksum,
+i.status,i.signature,i.kind,i.format,i.fingerprint,i."fileSHA1",i."fileSHA256"
+FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type::text=$2::text AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+AND i.status='ready' AND i.kind=$3::text AND i.format=$4::text AND i.fingerprint=$5::text
+AND NOT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready')
+`
+
+type MediaLegacyContentInventoryParams struct {
+	FingerprintVersion   int32
+	MediaType            string
+	CandidateKind        string
+	CandidateFormat      string
+	CandidateFingerprint string
+}
+
+type MediaLegacyContentInventoryRow struct {
+	ID              string
+	OwnerId         string
+	UpdateId        string
+	IsOffline       bool
+	HasRecovery     bool
+	Managed         bool
+	InitialChecksum bool
+	SourcePath      string
+	SourceChecksum  []byte
+	Status          *string
+	Signature       *string
+	Kind            *string
+	Format          *string
+	Fingerprint     *string
+	FileSHA1        []byte
+	FileSHA256      []byte
+}
+
+func (q *Queries) MediaLegacyContentInventory(ctx context.Context, arg MediaLegacyContentInventoryParams) ([]MediaLegacyContentInventoryRow, error) {
+	rows, err := q.db.Query(ctx, mediaLegacyContentInventory,
+		arg.FingerprintVersion,
+		arg.MediaType,
+		arg.CandidateKind,
+		arg.CandidateFormat,
+		arg.CandidateFingerprint,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MediaLegacyContentInventoryRow{}
+	for rows.Next() {
+		var i MediaLegacyContentInventoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerId,
+			&i.UpdateId,
+			&i.IsOffline,
+			&i.HasRecovery,
+			&i.Managed,
+			&i.InitialChecksum,
+			&i.SourcePath,
+			&i.SourceChecksum,
+			&i.Status,
+			&i.Signature,
+			&i.Kind,
+			&i.Format,
+			&i.Fingerprint,
+			&i.FileSHA1,
+			&i.FileSHA256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mediaPossessionInventory = `-- name: MediaPossessionInventory :many
+SELECT a.id,a."ownerId",a."updateId",a."isOffline",(a."backupMetadata" IS NOT NULL)::boolean AS has_recovery,(a."libraryId" IS NULL AND a."backupChecksum" IS NULL)::boolean AS managed,
+(a."libraryId" IS NOT NULL AND a."backupChecksum" IS NULL AND a."contentChecksum" IS NULL)::boolean AS initial_checksum,
+COALESCE((SELECT path FROM public.fork_iphone_source_snapshot WHERE "sourceId"=COALESCE(a."backupSourceId",a.id) AND checksum=a."contentChecksum"),a."originalPath")::text AS source_path,
+COALESCE(a."backupChecksum",CASE WHEN a."libraryId" IS NULL THEN a.checksum ELSE a."contentChecksum" END)::bytea AS source_checksum,
+i.status,i.signature,i.kind,i.format,i.fingerprint,i."fileSHA1",i."fileSHA256"
+FROM public.asset a LEFT JOIN public.fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+WHERE a.type::text=$2::text AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+AND i.status='ready' AND i."fileSHA256"=$3::bytea
+AND NOT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=a.id AND v.current AND o.state='ready') ORDER BY a.id LIMIT 1
+`
+
+type MediaPossessionInventoryParams struct {
+	FingerprintVersion int32
+	MediaType          string
+	FileSha256         []byte
+}
+
+type MediaPossessionInventoryRow struct {
+	ID              string
+	OwnerId         string
+	UpdateId        string
+	IsOffline       bool
+	HasRecovery     bool
+	Managed         bool
+	InitialChecksum bool
+	SourcePath      string
+	SourceChecksum  []byte
+	Status          *string
+	Signature       *string
+	Kind            *string
+	Format          *string
+	Fingerprint     *string
+	FileSHA1        []byte
+	FileSHA256      []byte
+}
+
+func (q *Queries) MediaPossessionInventory(ctx context.Context, arg MediaPossessionInventoryParams) ([]MediaPossessionInventoryRow, error) {
+	rows, err := q.db.Query(ctx, mediaPossessionInventory, arg.FingerprintVersion, arg.MediaType, arg.FileSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MediaPossessionInventoryRow{}
+	for rows.Next() {
+		var i MediaPossessionInventoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerId,
+			&i.UpdateId,
+			&i.IsOffline,
+			&i.HasRecovery,
+			&i.Managed,
+			&i.InitialChecksum,
+			&i.SourcePath,
+			&i.SourceChecksum,
+			&i.Status,
+			&i.Signature,
+			&i.Kind,
+			&i.Format,
+			&i.Fingerprint,
+			&i.FileSHA1,
+			&i.FileSHA256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mediaPossessionVersion = `-- name: MediaPossessionVersion :one
+SELECT o.id, o."fingerprintVersion", o.kind, o.format, o.fingerprint, o.path, o."fileSHA256", o."byteSize", o.state, o."createdAt",v."fileSHA1" AS version_sha1,v."fileSHA256" AS version_sha256,v."fileSize",v.recovery
+FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" JOIN public.asset a ON a.id=v."assetId"
+WHERE a.type::text=$3::text AND v."fileSHA256"=$1 AND v."fileSize"=$2 AND o.state='ready' ORDER BY v.current DESC LIMIT 1
+`
+
+type MediaPossessionVersionParams struct {
+	FileSHA256 []byte
+	FileSize   int64
+	MediaType  string
+}
+
+type MediaPossessionVersionRow struct {
+	ID                 string
+	FingerprintVersion int32
+	Kind               string
+	Format             string
+	Fingerprint        string
+	Path               string
+	FileSHA256         []byte
+	ByteSize           int64
+	State              string
+	CreatedAt          time.Time
+	VersionSha1        []byte
+	VersionSha256      []byte
+	FileSize           int64
+	Recovery           []byte
+}
+
+func (q *Queries) MediaPossessionVersion(ctx context.Context, arg MediaPossessionVersionParams) (MediaPossessionVersionRow, error) {
+	row := q.db.QueryRow(ctx, mediaPossessionVersion, arg.FileSHA256, arg.FileSize, arg.MediaType)
+	var i MediaPossessionVersionRow
+	err := row.Scan(
+		&i.ID,
+		&i.FingerprintVersion,
+		&i.Kind,
+		&i.Format,
+		&i.Fingerprint,
+		&i.Path,
+		&i.FileSHA256,
+		&i.ByteSize,
+		&i.State,
+		&i.CreatedAt,
+		&i.VersionSha1,
+		&i.VersionSha256,
+		&i.FileSize,
+		&i.Recovery,
+	)
+	return i, err
+}
+
 const photoInventoryGeneration = `-- name: PhotoInventoryGeneration :one
 SELECT generation FROM public.fork_content_catalog WHERE "fingerprintVersion"=1
 `

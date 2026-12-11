@@ -32,11 +32,25 @@ func (s *Server) contentCapabilities(w http.ResponseWriter, r *http.Request, act
 			return err
 		}
 	}
+	photos, videos := false, false
+	if s.contentProofs != nil {
+		var err error
+		photos, err = s.contentProofs.MediaEnabled(r.Context(), "IMAGE")
+		if err != nil {
+			return err
+		}
+		videos, err = s.contentProofs.MediaEnabled(r.Context(), "VIDEO")
+		if err != nil {
+			return err
+		}
+	}
 	writeJSON(w, 200, struct {
+		Photos   bool  `json:"photos"`
+		Videos   bool  `json:"videos"`
 		Enabled  bool  `json:"enabled"`
 		Protocol int   `json:"protocol"`
 		MaxBytes int64 `json:"maxBytes"`
-	}{enabled, 1, application.ContentProofMaxBytes})
+	}{photos, videos, enabled, 1, application.ContentProofMaxBytes})
 	return nil
 }
 

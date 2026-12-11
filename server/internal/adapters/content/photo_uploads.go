@@ -18,21 +18,21 @@ func NewPhotoUploads(catalog *postgres.ContentCatalog, files *storage.ContentFil
 // ReadyFor 在 ctx 下选择 input 的上传路径；照片始终进入严格核验，覆盖失败不能偷偷退回旧路径。
 // 非临时模式沿用原封存门槛；input.Type 由服务端暂存阶段判定，不读取客户端自定义开关。
 func (s *Uploads) ReadyFor(ctx context.Context, input domain.StagedMedia) (bool, error) {
-	if s.photoOnly {
-		return input.Type == "IMAGE", nil
+	if s.photoOnly || s.mediaScoped {
+		return s.mediaAllowed(input.Type), nil
 	}
 	return s.Ready(ctx)
 }
 
-// preparePhoto 为 input 准备独立不可变版本，ctx 控制读取和锁等待。
-// 返回 binding 和必调释放函数；视频返回空绑定。历史照片只读核对，旧文件和引用不搬迁或删除。
-func (s *Uploads) preparePhoto(ctx context.Context, input domain.StagedMedia) (*domain.ContentBinding, func() error, error) {
-	if input.Type != "IMAGE" {
+// prepareMedia 为 input 准备独立不可变版本，ctx 控制读取和锁等待。
+// 返回 binding 和必调释放函数；关闭的类型返回空绑定。旧文件和引用不搬迁或删除。
+func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*domain.ContentBinding, func() error, error) {
+	if !s.mediaAllowed(input.Type) {
 		return nil, func() error { return nil }, nil
 	}
-	generation, err := s.catalog.PhotoInventoryGeneration(ctx)
+	generation, err := s.catalog.MediaInventoryGeneration(ctx, input.Type)
 	if err != nil {
-		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Photo inventory requires verification; retry later"}
+		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory requires verification; retry later"}
 	}
 	evidence, _, err := s.files.Inspect(ctx, input.Path)
 	if err != nil {
@@ -55,16 +55,16 @@ func (s *Uploads) preparePhoto(ctx context.Context, input domain.StagedMedia) (*
 			_ = lease.Close()
 		}
 	}()
-	current, err := s.catalog.PhotoInventoryGeneration(ctx)
-	if err != nil || current != generation {
-		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Photo inventory changed; retry later"}
+	_, err = s.catalog.MediaInventoryGeneration(ctx, input.Type)
+	if err != nil {
+		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory changed; retry later"}
 	}
 	object, err := lease.Find(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	if object == nil {
-		candidates, cause := s.catalog.PhotoCandidates(ctx, evidence)
+		candidates, cause := s.catalog.MediaCandidates(ctx, input.Type, evidence)
 		if cause != nil {
 			return nil, nil, cause
 		}
@@ -86,7 +86,7 @@ func (s *Uploads) preparePhoto(ctx context.Context, input domain.StagedMedia) (*
 			}
 			// 只验证命中源；签名变化或无法恢复均阻断本次请求，不靠旧索引认定相同。
 			if record.Failure != "" || record.Signature != candidate.Signature || record.Evidence.Kind != evidence.Kind || record.Evidence.Format != evidence.Format || record.Evidence.Fingerprint != evidence.Fingerprint || !bytes.Equal(record.Evidence.FileSHA256, candidate.Evidence.FileSHA256) {
-				return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Photo source changed; retry after verification"}
+				return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media source changed; retry after verification"}
 			}
 		}
 		// 临时能力从本次已验证上传复制代表文件；历史原片全部保留，不引入跨用户脆弱路径。
@@ -107,5 +107,17 @@ func (s *Uploads) preparePhoto(ctx context.Context, input domain.StagedMedia) (*
 		return nil, nil, err
 	}
 	keep = true
-	return &domain.ContentBinding{PhotoOnly: true, Generation: generation, Object: *object, Evidence: evidence}, lease.Close, nil
+	return &domain.ContentBinding{MediaType: input.Type, PhotoOnly: input.Type == "IMAGE", Generation: generation, Object: *object, Evidence: evidence}, lease.Close, nil
+}
+
+// NewMediaUploads 按图片、视频独立选择同步门禁；关闭的一类保留原上传路径。
+func NewMediaUploads(catalog *postgres.ContentCatalog, files *storage.ContentFiles, photos, videos bool) *Uploads {
+	return &Uploads{catalog: catalog, files: files, mediaScoped: true, photos: photos, videos: videos}
+}
+
+func (s *Uploads) mediaAllowed(kind string) bool {
+	if s.photoOnly {
+		return kind == "IMAGE"
+	}
+	return kind == "IMAGE" && s.photos || kind == "VIDEO" && s.videos
 }

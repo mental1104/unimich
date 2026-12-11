@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
 )
 
@@ -46,6 +47,20 @@ func (s *ContentCatalog) ContentIndexCounts(ctx context.Context) (domain.Content
  coalesce((SELECT ready FROM fork_content_catalog WHERE "fingerprintVersion"=1),false) FROM coverage`).Scan(&out.Total, &out.Ready, &out.Failed, &out.Pending, &out.Offline, &out.Sealed)
 	if err != nil {
 		return out, err
+	}
+	out.Media = map[string]domain.ContentMediaCoverage{}
+	for key, kind := range map[string]string{"photos": "IMAGE", "videos": "VIDEO"} {
+		var coverage domain.ContentMediaCoverage
+		if err = s.pool.QueryRow(ctx, `SELECT count(*) FROM asset WHERE type::text=$1 AND status='active' AND "deletedAt" IS NULL`, kind).Scan(&coverage.Total); err != nil {
+			return out, err
+		}
+		coverage.Pending, err = sqlcgen.New(s.pool).MediaInventoryPendingCount(ctx, sqlcgen.MediaInventoryPendingCountParams{FingerprintVersion: domain.ContentFingerprintVersion, MediaType: kind})
+		if err != nil {
+			return out, err
+		}
+		coverage.Ready = coverage.Total - coverage.Pending
+		coverage.Verified = coverage.Pending == 0
+		out.Media[key] = coverage
 	}
 	out.Failures = []domain.ContentIndexFailure{}
 	rows, err := s.pool.Query(ctx, `SELECT "assetId"::text,coalesce("errorCode",'verification-failed') FROM fork_content_index WHERE "fingerprintVersion"=1 AND status='failed' ORDER BY "checkedAt" DESC LIMIT 20`)

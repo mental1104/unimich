@@ -17,9 +17,13 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	}
 	var generation int64
 	var err error
-	if binding.PhotoOnly {
-		if input.File.Type != "IMAGE" || binding.Legacy != nil {
-			return errors.New("Invalid photo content binding")
+	mediaType := binding.MediaType
+	if mediaType == "" && binding.PhotoOnly {
+		mediaType = "IMAGE"
+	}
+	if mediaType != "" {
+		if (mediaType != "IMAGE" && mediaType != "VIDEO") || input.File.Type != mediaType || binding.Legacy != nil {
+			return errors.New("Invalid media content binding")
 		}
 		generation, err = q.LockPhotoInventoryGeneration(ctx)
 	} else {
@@ -28,7 +32,8 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	if err != nil {
 		return err
 	}
-	if generation != binding.Generation {
+	// 分类型提交在同一目录锁内重核本类型覆盖；另一类的代数变化不关闭本类型。
+	if mediaType == "" && generation != binding.Generation {
 		return &domain.Fault{Kind: domain.Unavailable, Message: "Content inventory changed; retry later"}
 	}
 	if input.LibraryID != nil || binding.Evidence.Size != input.File.Size || !bytes.Equal(binding.Evidence.FileSHA1, input.File.Hash) {
@@ -40,14 +45,14 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	if _, err := q.InsertContentVersion(ctx, sqlcgen.InsertContentVersionParams{AssetId: id, ContentId: binding.Object.ID, Revision: 1, FileSHA1: binding.Evidence.FileSHA1, FileSHA256: binding.Evidence.FileSHA256, FileSize: binding.Evidence.Size, Recovery: binding.Evidence.Recovery}); err != nil {
 		return err
 	}
-	if binding.PhotoOnly {
+	if mediaType != "" {
 		// 新资产此时已有当前版本，不会被算作缺证据；未知新照片仍使整个事务回滚。
-		pending, cause := q.PhotoInventoryPendingCount(ctx, domain.ContentFingerprintVersion)
+		pending, cause := q.MediaInventoryPendingCount(ctx, sqlcgen.MediaInventoryPendingCountParams{FingerprintVersion: domain.ContentFingerprintVersion, MediaType: mediaType})
 		if cause != nil {
 			return cause
 		}
 		if pending != 0 {
-			return &domain.Fault{Kind: domain.Unavailable, Message: "Photo inventory requires verification; retry later"}
+			return &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory requires verification; retry later"}
 		}
 	}
 	if legacy := binding.Legacy; legacy != nil {

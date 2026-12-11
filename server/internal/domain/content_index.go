@@ -16,13 +16,14 @@ type ContentInventoryOrder struct {
 
 // ContentIndexCounts 描述实际数据库覆盖，失败和离线不能当作已完成；不携带路径或 EXIF。
 type ContentIndexCounts struct {
-	Total    int64                 `json:"total"`
-	Ready    int64                 `json:"ready"`
-	Failed   int64                 `json:"failed"`
-	Pending  int64                 `json:"pending"`
-	Offline  int64                 `json:"offline"`
-	Sealed   bool                  `json:"sealed"`
-	Failures []ContentIndexFailure `json:"failures"`
+	Media    map[string]ContentMediaCoverage `json:"media,omitempty"`
+	Total    int64                           `json:"total"`
+	Ready    int64                           `json:"ready"`
+	Failed   int64                           `json:"failed"`
+	Pending  int64                           `json:"pending"`
+	Offline  int64                           `json:"offline"`
+	Sealed   bool                            `json:"sealed"`
+	Failures []ContentIndexFailure           `json:"failures"`
 }
 
 // ContentIndexFailure 仅向管理员定位未通过的资产和通用失败码，不返回来源路径、指纹或 EXIF。
@@ -59,4 +60,12 @@ type ContentIndexProgress struct {
 	Queue         ContentIndexQueueState `json:"queue"`
 	GateRequested bool                   `json:"gateRequested"`
 	GateReady     bool                   `json:"gateReady"`
+}
+
+// ContentMediaCoverage 独立展示一类有效媒体的覆盖，不用全库sealed代替类型就绪。
+type ContentMediaCoverage struct {
+	Total    int64 `json:"total"`
+	Ready    int64 `json:"ready"`
+	Pending  int64 `json:"pending"`
+	Verified bool  `json:"verified"`
 }

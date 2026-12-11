@@ -5,6 +5,7 @@ import "time"
 // ContentBinding 是本次请求已验证的内部内容引用，不从 HTTP 输入读取。
 type ContentBinding struct {
 	// PhotoOnly 只由临时照片门禁设置；提交时独立复核照片覆盖，不冒充全库已封存。
+	MediaType  string
 	PhotoOnly  bool
 	Generation int64
 	Object     ContentObject

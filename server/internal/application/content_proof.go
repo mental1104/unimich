@@ -18,10 +18,26 @@ import (
 
 // Enabled 检查可选的首次封存门禁；不查询任何文件存在性，读取失败传播给请求。
 func (s *ContentProofs) Enabled(ctx context.Context) (bool, error) {
+	if _, ok := s.sources.(ports.ContentMediaPossessionSources); ok {
+		photos, err := s.MediaEnabled(ctx, "IMAGE")
+		if err != nil {
+			return false, err
+		}
+		videos, err := s.MediaEnabled(ctx, "VIDEO")
+		return photos || videos, err
+	}
 	if ready, ok := s.sources.(ports.ContentUploadReadiness); ok {
 		return ready.Ready(ctx)
 	}
 	return true, nil
+}
+
+// MediaEnabled 报告一类媒体是否可免传，旧实现仍沿用其原门禁。
+func (s *ContentProofs) MediaEnabled(ctx context.Context, kind string) (bool, error) {
+	if sources, ok := s.sources.(ports.ContentMediaPossessionSources); ok {
+		return sources.ReadyMedia(ctx, kind)
+	}
+	return s.Enabled(ctx)
 }
 
 // ContentProofMaxBytes 限制可选免传验证的单次读取；更大文件继续使用兼容的原上传 API。
@@ -88,6 +104,13 @@ func (s *ContentProofs) Issue(ctx context.Context, actor domain.Actor, digest st
 	raw, err := hex.DecodeString(digest)
 	if err != nil || len(raw) != 32 || size <= 0 || size > ContentProofMaxBytes || len(filename) == 0 || len(filename) > 1024 || domain.MediaType(filepath.Ext(filename)) == "" {
 		return ContentChallenge{}, fault(domain.Invalid, "Invalid content challenge")
+	}
+	enabled, err := s.MediaEnabled(ctx, domain.MediaType(filepath.Ext(filename)))
+	if err != nil {
+		return ContentChallenge{}, err
+	}
+	if !enabled {
+		return ContentChallenge{}, fault(domain.Unavailable, "Media verification is awaiting inventory")
 	}
 	nonce := make([]byte, 32)
 	if _, err = rand.Read(nonce); err != nil {
@@ -204,7 +227,14 @@ func (s *ContentProofs) Complete(ctx context.Context, actor domain.Actor, id, pr
 // verify 在 ctx 截止前将候选完整字节固定到本请求暂存文件；错误、未命中和证明不符不留下文件。
 // state 的 nonce 只能用作 HMAC 密钥，消息必须是文件本身；公开整文件摘要不能构成持有证明。
 func (s *ContentProofs) verify(ctx context.Context, actor domain.Actor, state contentChallengeState, claimed []byte) *domain.StagedMedia {
-	source, err := s.sources.PossessionSource(ctx, state.digest, state.size)
+	kind := domain.MediaType(filepath.Ext(state.filename))
+	var err error
+	var source io.ReadCloser
+	if scoped, ok := s.sources.(ports.ContentMediaPossessionSources); ok {
+		source, err = scoped.PossessionSourceFor(ctx, kind, state.digest, state.size)
+	} else {
+		source, err = s.sources.PossessionSource(ctx, state.digest, state.size)
+	}
 	if err != nil || source == nil {
 		return nil
 	}

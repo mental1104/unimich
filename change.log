@@ -1,3 +1,19 @@
+2026-12-11 图片/视频独立内容门禁、照片免传与无引用内容回收（已部署）
+- 来源 codex/feature-content-media-gates，独立 worktree 从本地 dev ba030af33 创建；origin/dev 实际为 24e530a1e，本地 dev 保留其后 Mac 准备工作。沿用官方 v3.4.2，无上游同步；已定位上游 asset-media.service.ts 原上传/判重入口，不恢复旧后端。原 iOS 工作区及其未提交修改不动，本轮按主工作区最新的会话提交约定，独立 commit、推送 Fork 并按分支流程汇入 dev；不混入其他会话改动。
+- 图片、视频分别配置普通上传内容门禁及完整文件持有证明免传；能力接口增加 photos/videos，管理员进度增加两类有效覆盖。沿用原完整摘要、账号隔离、单次限时HMAC、原片/Range和上传回执；不改官方HTTP路径/鉴权/SDK或数据库迁移。旧未分类型部署保留原兼容模式。候选按媒体与完整摘要选择，图片不会查视频或等待视频覆盖；提交在原目录锁内复核本类型，不因另一类型代数变化拒绝。
+- 相关文件：application/content_proof.go、transport/httpapi/content_proof.go、adapters/content/{media_proofs,photo_uploads,uploads}.go、adapters/postgres/{content_photo,content_read,content_binding,content_index}.go、domain/ports、db/queries/content_storage.sql及sqlc生成文件；相关测试与server/docs/fork-global-content.md同步更新。
+- API 接入有界无引用对象回收（adapters/content/collection.go、adapters/postgres/content_collection.go及app/content_collection.go/run.go）：每30秒最多32项/10秒，与上传共用指纹锁；所有保留版本/回收站引用解除后才删除物理内容。中断保留deleting并可继续，不回收历史原片，不以切旧镜像代替数据恢复。
+- 已通过7项内容/证明/排序应用测试、独占PostgreSQL的照片范围与目录/COW/回收事务两项测试、HTTP分类型能力1项测试；相关5包go vet通过，Linux/amd64 API编译通过，sqlc 1.31.1从查询源重新生成且无无关生成差异。完整镜像、两项真实HTTP复测与部署证据见下；未执行真机/WebUI端到端验收，未宣称视频回填完成。
+- 用户授权本次Go使用内置SSD独立缓存 UnimichMediaGates-20261211，因外置缓存读取持续等待；主卷身份检查仍通过，Apple Container存储仍在外置卷。镜像归档、来源摘要、补丁/新文件及验收证据已归档至外置卷；本次内置临时目录已完整清除，其他任务缓存未动。镜像复用生产工具/Web完整配置和各层，仅在Mac原生Apple Container追加本轮静态API，目标明确linux/amd64；没有NAS编译。
+- 原回填任务在Mac mini有线端恢复；原ID和依赖保留。恢复后遇Remote inventory transfer failed，独立256MiB合成流摘要核验通过（约1.03秒，单次链路测试不等于全库性能）；消费者仅把远端计算/读取并发由8/4调为2/2后接续原ID，原镜像、挂载和安全配置保留。未清队列、重建全库树或强制封存，尚未确认视频阶段实际增长。
+- 新增真实目录/物理文件的无引用回收集成测试，通过有引用保留、单方删除保护、最后引用归零及标记deleting/文件已删后的中断接续。初轮测试夹具将两条带参数SQL合成prepared statement而失败，拆开夹具语句后通过；未以该夹具失败推断产品故障。本轮共11项定向自动测试通过，不等于全量或手机验收。
+- 完整候选镜像在独立PostgreSQL/Valkey/媒体卷中完成35次HTTP检查通过：照片能力开/视频关，跨账号仅传HMAC证明创建本人资产、同用户duplicate、未知/错误/重放回退、挑战账号绑定、独立元数据恢复、Range、越权404、回收站/其他账号引用跨30秒回收周期保留，以及最后引用删除后目录与物理文件归零。测试使用12,457字节合成PNG，无生产媒体挂载；本次测试容器、专属媒体卷、数据库匿名卷和内部网络已清理。
+- Mac Apple Container完整构建unimich-api:media-proof-20261211-r1（linux/amd64），镜像config为sha256:9d344be20550ececd29d53764f336bf68f731169c50ce6782efe2d796a5e5485；静态API SHA-256为4151c4edb537bd1daf57a92b3c6c34b32041c82d7f7ae501318f195f453c8d04。按仓库regctl转换入口导出，归档SHA-256 ef1514b42014ea1adfc259a71bb7de53bd380e5bff17f6146c6881d1876c1824在Mac与NAS一致；未使用文件系统导入代替镜像导入。
+- 已上线该API镜像，部署前有效照片pending=0；使用既有普通测试账号正常登录读回photos=true/videos=false/enabled=true/protocol=1/maxBytes=67108864，临时会话已注销。42项挂载、网络/端口和安全配置保持一致；API部署期间worker、内容消费者、数据库和Redis容器ID不变，无新数据库迁移或清队列。API普通HTTP及最终Docker健康检查通过，重启数0；只读观察无引用内容对象0、保留26条版本引用、全库ready仍false。本次内置临时缓存已清理。
+- 部署配置仅更新既有NAS服务覆盖文件的API镜像及四项媒体开关，并持久化消费者2/2配置；完整原配置快照及回退镜像保留，不提交其他工程。NAS系统Compose 2.20.1不识别既有gw_priority和env_file对象语法；使用本次私人目录中经官方SHA-256核验的Compose 2.39.4完成总入口完整config校验，不升级系统Compose、不删除其他服务字段、不绕过配置检查。开始几次配置校验失败均已恢复修改，生产API在校验通过前未替换。
+- 回退先关闭对应免传开关，保留当前版本/目录与读适配；可恢复部署前API镜像及私有配置快照。没有新数据库结构；有引用对象不得手动删除。未测量全库性能，未对生产照片执行删除验收。
+- 最终收尾：生产API/worker/内容消费者均healthy且0重启，临时验证会话已注销；全局内容目录仍未封存。Mac mini原任务当前仍在照片复核阶段，视频ready快照仍26443，不能写成视频已继续增长；原任务保持active、2/2并发，保留已算索引和既有失败。外置exports/media-proof-20261211保存来源及HTTP/部署证据，外置artifacts保存可加载镜像及SHA清单；本次内置Go/镜像中间件缓存已清除。系统Go模块只读目录的清理权限已在本次专属缓存内恢复，无其他目录权限变更。
+
 2026-12-10 Mac 开发工作区收尾复核
 - 来源 codex/fix-mac-development-readiness，基线 24e530a1e；已 fetch 并确认 origin/dev 与本地 dev 一致，本轮无上游同步，保留现有 Fork 差异。
 - 补充 docker/mac-development/README.md，说明统一构建入口、外置卷、镜像上下文与导出流程，以及 Container 用户会话边界。未修改 API、数据库、上传协议和客户端安装身份。
