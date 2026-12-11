@@ -1,3 +1,8 @@
+2026-12-11 iPhone 与 iPad 实际效果截图交付约束
+- 来源 dev 623a2de7c；沿用官方 v3.4.2 基线，没有上游同步，保留现有 Fork 约束。
+- AGENTS.md 要求涉及 iOS/iPadOS 的改动完成 commit、push 后，在标准输出（交付回复）直接展示 iPhone 与 iPad 实际运行截图并注明设备和场景，不能仅提供路径或文字说明。
+- 仅修改开发文档，无 API、数据库或客户端运行行为变化；检查文档差异与 git diff --check，不运行构建或设备验收，无产品部署需求。回退仅撤销本条记录与对应规则。
+
 2026-12-11 共享图库 Live Photo、编辑器与历史副本补充验收
 - 来源 dev bf65aac47，沿用官方 v3.4.2，没有上游同步。本次只增补 server/docs/fork-shared-library-acceptance.md 与验收记录，不修改产品代码、SDK、客户端、配置或数据库，无构建/部署需求。
 - 生产同版 media-proof API/content-originals worker 在自有 PostgreSQL、Valkey、内部网络和媒体卷完成55次HTTP检查，使用合成PNG及一秒H.264视频，无生产媒体挂载。Live Photo显式配对、跨用户照片内容共享、各自视频隐藏、原片/Range、越权与错误关联拒绝、同账号重试、回收站恢复和删除一组保护另一组均通过；当前视频按关闭共享的配置独立保留。Apple内容标识自动配对、真实HEIC/JPEG+MOV、设备和播放界面仍未验收。

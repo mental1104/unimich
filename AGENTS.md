@@ -101,3 +101,7 @@
 - 用户凭据、SSH 私钥、登录会话、证书私钥及机器专用密钥不进入仓库。机器配置由仓库规则指导，实际密钥存放主机私有配置目录；迁移时保留现有 Git 暂存和未暂存修改。
 
 - NAS 当前 Docker 不能直接载入 Apple Container 的 OCI 归档。Mac 出包使用 `docker/mac-development/export-nas-image.sh`，通过原生 `regctl` 转换为 Docker 可载入格式，并生成可跨主机核验的 SHA-256 清单；转换也在 Mac 内置 SSD 完成。不要用丢失镜像配置的文件系统导入替代镜像导入。
+
+## iPhone 与 iPad 效果展示
+
+- 涉及 iOS 或 iPadOS 的改动，完成后除 commit 和 push 外，还必须在标准输出（交付回复）中直接展示 iPhone 和 iPad 改动后的实际运行效果截图，并注明设备和场景；不能仅提供截图文件路径或文字说明。
