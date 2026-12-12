@@ -2910,5 +2910,12 @@
   "saved_searches_cover_hint": "Click a matching photo to use it as the cover.",
   "saved_searches_overview_hint": "Your saved rules, grouped by folder. Open a rule to browse its latest matches.",
   "saved_searches_custom_cover": "Custom cover",
-  "saved_searches_latest_cover": "Latest photo"
+  "saved_searches_latest_cover": "Latest photo",
+  "saved_searches_toggle_folder": "Expand or collapse folder",
+  "saved_searches_drag_folder": "Drag to reorder folders",
+  "saved_searches_folder_up": "Move folder up",
+  "saved_searches_folder_down": "Move folder down",
+  "saved_searches_folder_hint": "Browse the saved rules in this folder.",
+  "saved_searches_empty_folder": "This folder has no rules yet. Create a rule to get started.",
+  "saved_searches_folder_missing": "This folder no longer exists."
 }

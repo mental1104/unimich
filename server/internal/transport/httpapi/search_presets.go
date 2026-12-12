@@ -34,6 +34,7 @@ func (s *Server) searchPresetRoutes(r chi.Router) {
 	s.route(r, "POST", base+"/cover-preview", "asset.read", false, s.presetCoverPreview)
 	s.route(r, "GET", base+"/catalog", "userPreference.read", false, s.presetCatalog)
 	s.route(r, "POST", base+"/folders", "userPreference.update", false, s.presetFolderCreate)
+	s.route(r, "PATCH", base+"/folders/{id}/position", "userPreference.update", false, s.presetFolderMove)
 	s.route(r, "PATCH", base+"/folders/{id}", "userPreference.update", false, s.presetFolderUpdate)
 	s.route(r, "DELETE", base+"/folders/{id}", "userPreference.update", false, s.presetFolderDelete)
 	s.route(r, "PATCH", base+"/{id}/cover", "userPreference.update", false, s.presetCover)
@@ -272,5 +273,29 @@ func (s *Server) presetCoverPreview(w http.ResponseWriter, r *http.Request, acto
 	writeJSON(w, 200, struct {
 		AssetID *string `json:"assetId"`
 	}{id})
+	return nil
+}
+
+// presetFolderMove 的正文仅接受可空 beforeId，不能夹带名称、归属或条件。
+func (s *Server) presetFolderMove(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	id, e := notificationID(r)
+	if e != nil {
+		return e
+	}
+	var object map[string]json.RawMessage
+	if e = decode(r, &object); e != nil {
+		return e
+	}
+	if len(object) != 1 {
+		return invalidBody()
+	}
+	beforeID, e := presetUUID(object["beforeId"], true)
+	if e != nil {
+		return e
+	}
+	if e = s.presets.MoveFolder(r.Context(), actor, id, beforeID); e != nil {
+		return e
+	}
+	w.WriteHeader(204)
 	return nil
 }

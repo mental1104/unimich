@@ -3,7 +3,10 @@ SELECT * FROM public.fork_search_preset WHERE "userId"=sqlc.arg(user_id)
 ORDER BY CASE WHEN sqlc.arg(by_position)::boolean THEN "sortOrder" END,name,CASE WHEN sqlc.arg(by_position)::boolean THEN id END;
 
 -- name: SearchPresetFolders :many
-SELECT id,name FROM public.fork_search_preset_folder WHERE "userId"=$1 ORDER BY name;
+SELECT f.id,f.name FROM public.fork_search_preset_folder f
+LEFT JOIN public.user_metadata m ON m."userId"=f."userId" AND m.key='fork-search-folder-order'
+WHERE f."userId"=$1
+ORDER BY coalesce(array_position(ARRAY(SELECT jsonb_array_elements_text(m.value->'ids')),f.id::text),2147483647),f.name,f.id;
 
 -- name: SearchPresetFolderExists :one
 SELECT EXISTS(SELECT 1 FROM public.fork_search_preset_folder WHERE "userId"=$1 AND id=$2)::boolean;

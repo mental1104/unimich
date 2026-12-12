@@ -14,6 +14,7 @@
   interface Props {
     hideNavbar?: boolean;
     title?: string | undefined;
+    truncateTitle?: boolean;
     description?: string | undefined;
     scrollbar?: boolean;
     actions?: Array<HeaderButtonActionItem | MenuItemType>;
@@ -25,6 +26,7 @@
   let {
     hideNavbar = false,
     title = undefined,
+    truncateTitle = false,
     description = undefined,
     scrollbar = true,
     actions = [],
@@ -71,9 +73,17 @@
 
     {#if title || buttons}
       <div class="absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2" class:min-w-0={truncateTitle}>
           {#if title}
-            <div class="pe-8 outline-none" tabindex="-1" id={headerId}>{title}</div>
+            <div
+              class="pe-8 outline-none"
+              class:truncate={truncateTitle}
+              title={truncateTitle ? title : undefined}
+              tabindex="-1"
+              id={headerId}
+            >
+              {title}
+            </div>
           {/if}
           {#if description}
             <p class="text-sm text-gray-400 dark:text-gray-600">{description}</p>

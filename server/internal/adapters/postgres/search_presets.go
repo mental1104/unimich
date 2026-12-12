@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -50,7 +51,7 @@ func (s *MediaStore) SearchPresets(ctx context.Context, userID string, byPositio
 	return result, nil
 }
 
-// SearchPresetFolders 在 ctx 下按名称读取 userID 的一级目录。
+// SearchPresetFolders 在 ctx 下按个人顺序读取 userID 的一级目录，未排序时按名称。
 func (s *MediaStore) SearchPresetFolders(ctx context.Context, userID string) ([]domain.SearchPresetFolder, error) {
 	rows, e := s.q.SearchPresetFolders(ctx, userID)
 	result := make([]domain.SearchPresetFolder, 0, len(rows))
@@ -116,8 +117,34 @@ func (s *MediaStore) SaveSearchPresetFolder(ctx context.Context, userID, id, nam
 
 // DeleteSearchPresetFolder 在 ctx 下删除 userID/id，由真实 FK 将成员归回未分组。
 func (s *MediaStore) DeleteSearchPresetFolder(ctx context.Context, userID, id string) (bool, error) {
-	n, e := s.q.DeleteSearchPresetFolder(ctx, sqlcgen.DeleteSearchPresetFolderParams{UserId: userID, ID: id})
-	return n == 1, e
+
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return false, e
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	if _, e = q.LockSearchPresetOwner(ctx, userID); e != nil {
+		return false, e
+	}
+	n, e := q.DeleteSearchPresetFolder(ctx, sqlcgen.DeleteSearchPresetFolderParams{UserId: userID, ID: id})
+	if e != nil {
+		return false, e
+	}
+	if n == 1 {
+		rows, e := q.SearchPresetFolders(ctx, userID)
+		if e != nil {
+			return false, e
+		}
+		ids := []string{}
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		if e = saveFolderOrder(ctx, q, userID, ids); e != nil {
+			return false, e
+		}
+	}
+	return n == 1, tx.Commit(ctx)
 }
 
 // samePresetFolder 对 a/b 做原 JS 严格可空字符串比较，不折叠 UUID 大小写。
@@ -227,6 +254,69 @@ func (s *MediaStore) SetSearchPresetCover(ctx context.Context, userID, id string
 		}
 	}
 	if e != nil {
+		return false, e
+	}
+	return true, tx.Commit(ctx)
+}
+
+// saveFolderOrder 使用已有个人展示元数据，不执行 DDL 或写入任何规则条件。
+func saveFolderOrder(ctx context.Context, q *sqlcgen.Queries, userID string, ids []string) error {
+	value, e := json.Marshal(struct {
+		IDs []string `json:"ids"`
+	}{ids})
+	if e != nil {
+		return e
+	}
+	return q.PutUserMetadata(ctx, sqlcgen.PutUserMetadataParams{UserId: userID, Key: "fork-search-folder-order", Value: value})
+}
+
+// MoveSearchPresetFolder 与规则移动共用 owner 锁，删除或并发移动不会留下半次排序。
+func (s *MediaStore) MoveSearchPresetFolder(ctx context.Context, userID, id string, beforeID *string) (bool, error) {
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return false, e
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	if _, e = q.LockSearchPresetOwner(ctx, userID); e != nil {
+		return false, e
+	}
+	rows, e := q.SearchPresetFolders(ctx, userID)
+	if e != nil {
+		return false, e
+	}
+	ids := []string{}
+	found := false
+	for _, row := range rows {
+		if row.ID == id {
+			found = true
+			continue
+		}
+		ids = append(ids, row.ID)
+	}
+	if !found {
+		return false, nil
+	}
+	if beforeID != nil && *beforeID == id {
+		return true, nil
+	}
+	index := len(ids)
+	if beforeID != nil {
+		index = -1
+		for i, v := range ids {
+			if v == *beforeID {
+				index = i
+				break
+			}
+		}
+	}
+	if index < 0 {
+		return false, nil
+	}
+	ids = append(ids, "")
+	copy(ids[index+1:], ids[index:])
+	ids[index] = id
+	if e = saveFolderOrder(ctx, q, userID, ids); e != nil {
 		return false, e
 	}
 	return true, tx.Commit(ctx)

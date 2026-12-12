@@ -173,7 +173,10 @@ func (q *Queries) SearchPresetFolderExists(ctx context.Context, arg SearchPreset
 }
 
 const searchPresetFolders = `-- name: SearchPresetFolders :many
-SELECT id,name FROM public.fork_search_preset_folder WHERE "userId"=$1 ORDER BY name
+SELECT f.id,f.name FROM public.fork_search_preset_folder f
+LEFT JOIN public.user_metadata m ON m."userId"=f."userId" AND m.key='fork-search-folder-order'
+WHERE f."userId"=$1
+ORDER BY coalesce(array_position(ARRAY(SELECT jsonb_array_elements_text(m.value->'ids')),f.id::text),2147483647),f.name,f.id
 `
 
 type SearchPresetFoldersRow struct {

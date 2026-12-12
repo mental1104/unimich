@@ -2701,5 +2701,12 @@
   "saved_searches_cover_hint": "點擊一張符合的照片，將它設為此規則的封面。",
   "saved_searches_overview_hint": "按資料夾瀏覽已儲存的規則，開啟後查看持續更新的符合照片。",
   "saved_searches_custom_cover": "自訂封面",
-  "saved_searches_latest_cover": "最新照片"
+  "saved_searches_latest_cover": "最新照片",
+  "saved_searches_toggle_folder": "展開或收起資料夾",
+  "saved_searches_drag_folder": "拖曳調整分組順序",
+  "saved_searches_folder_up": "上移分組",
+  "saved_searches_folder_down": "下移分組",
+  "saved_searches_folder_hint": "瀏覽此資料夾下的規則，開啟卡片查看符合照片。",
+  "saved_searches_empty_folder": "此資料夾還沒有規則，可以新增一條規則。",
+  "saved_searches_folder_missing": "此資料夾已不存在。"
 }

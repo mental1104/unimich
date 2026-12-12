@@ -92,7 +92,7 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
   await page.goto(Route.photos());
   await page.getByRole('button', { name: '展开或收起已保存搜索', exact: true }).click();
   await expect(page).toHaveURL(Route.photos());
-  await page.getByRole('button', { name: '旅行与生活', exact: true }).click();
+  await page.getByRole('button', { name: '展开或收起文件夹: 旅行与生活', exact: true }).click();
   await page.getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
   await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId }));
   await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
@@ -258,18 +258,18 @@ test('drags rules between ordered positions and folders without changing conditi
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.photos());
   await page.getByRole('button', { name: '展开或收起已保存搜索', exact: true }).click();
-  await page.getByRole('button', { name: '测试相机', exact: true }).click();
+  await page.getByRole('button', { name: '展开或收起文件夹: 测试相机', exact: true }).click();
   const tree = page.locator('#saved-search-rule-tree');
-  const links = tree.getByRole('link');
+  const links = tree.locator('a[href*="ruleId="]');
   const one = page.getByRole('link', { name: '拖拽规则1', exact: true });
   const two = page.getByRole('link', { name: '拖拽规则2', exact: true });
   const three = page.getByRole('link', { name: '拖拽规则3', exact: true });
   await three.dragTo(one, { targetPosition: { x: 20, y: 3 } });
   await expect(links).toHaveText(['拖拽规则3', '拖拽规则1', '拖拽规则2']);
   expect(moves.at(-1)).toEqual({ id: third, folderId: folderA, beforeId: first });
-  await one.dragTo(page.getByRole('button', { name: '空文件夹', exact: true }));
+  await one.dragTo(page.getByRole('link', { name: '空文件夹', exact: true }));
   await expect(one).toHaveCount(0);
-  await page.getByRole('button', { name: '空文件夹', exact: true }).click();
+  await page.getByRole('button', { name: '展开或收起文件夹: 空文件夹', exact: true }).click();
   await expect(one).toBeVisible();
   expect(moves.at(-1)).toEqual({ id: first, folderId: folderB, beforeId: null });
   // “未分组”仅在拖动期间出现，需要先启动鼠标拖动再定位落点。
@@ -282,7 +282,7 @@ test('drags rules between ordered positions and folders without changing conditi
   await expect(one).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: '展开或收起已保存搜索', exact: true }).click();
-  await page.getByRole('button', { name: '测试相机', exact: true }).click();
+  await page.getByRole('button', { name: '展开或收起文件夹: 测试相机', exact: true }).click();
   await expect(one).toBeVisible();
   await expect(links).toHaveText(['拖拽规则1', '拖拽规则3', '拖拽规则2']);
   fail = true;

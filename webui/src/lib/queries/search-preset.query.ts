@@ -196,3 +196,21 @@ export const getSearchPresetCoverQuery = (preset: SearchPreset) =>
       return result.assets.items[0]?.id ?? null;
     },
   });
+
+/** 移动目录只提交一个锚点，保留其他浏览器编辑的名称及目录内规则。 */
+export const searchFolderMoveMutation = () =>
+  asMutation(
+    async ({ id, beforeId }: { id: string; beforeId: string | null }) => {
+      const response = await fetch(`${getBaseUrl()}/fork/search-presets/folders/${id}/position`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ beforeId }),
+      });
+      if (!response.ok) throw new Error(`Search folder move failed: ${response.status}`);
+    },
+    {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
+      meta: { error: { toast: 'errors.something_went_wrong' } },
+    },
+  );

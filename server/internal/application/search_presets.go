@@ -118,3 +118,15 @@ func (s *SearchPresets) SetCover(ctx context.Context, actor domain.Actor, id str
 	}
 	return nil
 }
+
+// MoveFolder 仅调整 actor 的目录顺序，未知目录和无效锚点统一返回 404。
+func (s *SearchPresets) MoveFolder(ctx context.Context, actor domain.Actor, id string, beforeID *string) error {
+	ok, e := s.store.MoveSearchPresetFolder(ctx, actor.User.ID, id, beforeID)
+	if e != nil {
+		return e
+	}
+	if !ok {
+		return fault(domain.Missing, "Search folder position not found")
+	}
+	return nil
+}

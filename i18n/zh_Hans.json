@@ -2886,5 +2886,12 @@
   "saved_searches_cover_hint": "点击一张匹配的照片，将它设为此规则的封面。",
   "saved_searches_overview_hint": "按文件夹浏览已保存的规则，打开后查看持续更新的匹配照片。",
   "saved_searches_custom_cover": "自定义封面",
-  "saved_searches_latest_cover": "最新照片"
+  "saved_searches_latest_cover": "最新照片",
+  "saved_searches_toggle_folder": "展开或收起文件夹",
+  "saved_searches_drag_folder": "拖动调整分组顺序",
+  "saved_searches_folder_up": "上移分组",
+  "saved_searches_folder_down": "下移分组",
+  "saved_searches_folder_hint": "浏览此文件夹下的规则，打开卡片查看匹配照片。",
+  "saved_searches_empty_folder": "此文件夹还没有规则，可以新建一条规则。",
+  "saved_searches_folder_missing": "此文件夹已不存在。"
 }

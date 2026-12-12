@@ -5,6 +5,7 @@
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import {
     getSearchCatalogQuery,
+    searchFolderMoveMutation,
     searchPresetMoveMutation,
     type SearchPreset,
   } from '#lib/queries/search-preset.query.ts';
@@ -31,6 +32,9 @@
   );
   const folders = $derived(catalog.data?.folders ?? []);
   const presets = $derived(catalog.data?.presets ?? []);
+  const selectedFolderId = $derived(
+    isSavedSearch && !page.url.searchParams.has('ruleId') ? page.url.searchParams.get('folderId') : null,
+  );
   const selectedId = $derived(isSavedSearch ? page.url.searchParams.get('ruleId') : null);
 
   $effect(() => {
@@ -40,6 +44,9 @@
     if (folderId) tree.folders.add(folderId);
   });
 
+  const folderDragType = 'application/x-immich-search-folder';
+  let draggingFolderId = $state<string | null>(null);
+  let folderDropTarget = $state<{ id: string; beforeId: string | null; after: boolean } | null>(null);
   const dragType = 'application/x-immich-search-rule';
   let draggingId = $state<string | null>(null);
   let moving = $state(false);
@@ -53,6 +60,7 @@
       event.preventDefault();
       return;
     }
+    endDrag();
     draggingId = rule.id;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData(dragType, rule.id);
@@ -61,6 +69,8 @@
   function endDrag() {
     draggingId = null;
     dropTarget = null;
+    draggingFolderId = null;
+    folderDropTarget = null;
   }
   /** @param event 拖拽事件。@returns 只接收当前规则树的拖动，文件及外部链接仍走原逻辑。 */
   function acceptDrag(event: DragEvent): boolean {
@@ -86,11 +96,38 @@
   }
   /** @param event 拖拽事件。@param folderId 目标文件夹，空表示未分组。@returns 设置组末落点，支持空文件夹和关闭的文件夹。 */
   function hoverFolder(event: DragEvent, folderId: string | null) {
+    if (draggingFolderId && folderId && acceptFolderDrag(event)) {
+      if (folderId === draggingFolderId) {
+        folderDropTarget = null;
+        return;
+      }
+      const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      const after = event.clientY > bounds.top + bounds.height / 2;
+      const siblings = folders.filter((folder) => folder.id !== draggingFolderId);
+      const index = siblings.findIndex((folder) => folder.id === folderId);
+      folderDropTarget = { id: folderId, beforeId: after ? (siblings[index + 1]?.id ?? null) : folderId, after };
+      return;
+    }
     if (!acceptDrag(event)) return;
     dropTarget = { folderId, beforeId: null, id: folderId ?? 'ungrouped', after: false };
   }
   /** @param event 最终释放事件。@returns 仅提交规则位置，失败保留服务器原顺序，避免覆盖并发编辑的条件。 */
   async function dropRule(event: DragEvent) {
+    if (draggingFolderId && acceptFolderDrag(event)) {
+      if (!folderDropTarget) {
+        endDrag();
+        return;
+      }
+      const command = { id: draggingFolderId, beforeId: folderDropTarget.beforeId };
+      endDrag();
+      moving = true;
+      try {
+        await executeMutation(searchFolderMoveMutation, [command]);
+      } finally {
+        moving = false;
+      }
+      return;
+    }
     if (!acceptDrag(event) || !dropTarget || !draggingId) return;
     const command = { id: draggingId, folderId: dropTarget.folderId, beforeId: dropTarget.beforeId };
     endDrag();
@@ -102,6 +139,24 @@
     }
   }
 
+  /** 目录与规则使用独立拖拽类型，不能把规则移动误判为分组排序。 */
+  function startFolderDrag(event: DragEvent, id: string) {
+    if (!event.dataTransfer || moving) {
+      event.preventDefault();
+      return;
+    }
+    endDrag();
+    draggingFolderId = id;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(folderDragType, id);
+  }
+  function acceptFolderDrag(event: DragEvent) {
+    if (!draggingFolderId || moving || !event.dataTransfer?.types.includes(folderDragType)) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    return true;
+  }
   /** @param folderId 新建规则的默认一级文件夹，可省略。@returns 保存成功后直接打开其照片；取消不改变页面。 */
   async function create(folderId?: string) {
     const id = await modalManager.show(SavedSearchEditor, { folders, folderId });
@@ -132,9 +187,9 @@
 <div class="flex items-center rounded-e-full hover:bg-subtle">
   <a
     href={Route.savedSearches()}
-    aria-current={isSavedSearch && !selectedId ? 'page' : undefined}
+    aria-current={isSavedSearch && !selectedId && !selectedFolderId ? 'page' : undefined}
     class="flex min-w-0 grow items-center gap-4 rounded-e-full py-3 ps-5 text-sm font-medium hover:text-primary"
-    class:text-primary={isSavedSearch && !selectedId}
+    class:text-primary={isSavedSearch && !selectedId && !selectedFolderId}
   >
     <Icon icon={mdiBookmarkMultipleOutline} size="1.375em" class="shrink-0" />
     <span class="truncate">{$t('saved_searches')}</span>
@@ -165,10 +220,10 @@
           <div class="flex items-center">
             <button
               type="button"
-              class="flex min-w-0 grow items-center gap-2 rounded-e-full px-3 py-2 text-left hover:bg-subtle"
+              class="shrink-0 rounded-full p-2 hover:bg-subtle"
+              aria-label={`${$t('saved_searches_toggle_folder')}: ${folder.name}`}
               aria-expanded={tree.folders.has(folder.id)}
-              class:ring-2={dropTarget?.id === folder.id}
-              class:ring-primary={dropTarget?.id === folder.id}
+              aria-controls={`saved-search-folder-${folder.id}`}
               ondragover={(event) => hoverFolder(event, folder.id)}
               ondrop={dropRule}
               onclick={() => {
@@ -176,11 +231,31 @@
                 else tree.folders.add(folder.id);
               }}
             >
-              <Icon icon={tree.folders.has(folder.id) ? mdiChevronDown : mdiChevronRight} size="14" /><Icon
-                icon={mdiFolderOutline}
-                size="16"
-              /><span class="truncate">{folder.name}</span>
+              <Icon icon={tree.folders.has(folder.id) ? mdiChevronDown : mdiChevronRight} size="14" class="shrink-0" />
             </button>
+            <a
+              href={Route.savedSearches({ folderId: folder.id })}
+              class="flex min-w-0 grow items-center gap-2 rounded-lg py-2 pr-1 text-sm font-medium hover:bg-subtle"
+              class:text-primary={selectedFolderId === folder.id}
+              class:bg-subtle={selectedFolderId === folder.id}
+              class:opacity-40={draggingFolderId === folder.id}
+              class:border-t-2={folderDropTarget?.id === folder.id && !folderDropTarget.after}
+              class:border-b-2={folderDropTarget?.id === folder.id && folderDropTarget.after}
+              class:border-primary={folderDropTarget?.id === folder.id}
+              class:ring-2={dropTarget?.id === folder.id}
+              class:ring-primary={dropTarget?.id === folder.id}
+              aria-current={selectedFolderId === folder.id ? 'page' : undefined}
+              draggable={!moving}
+              title={folder.name + ' · ' + $t('saved_searches_drag_folder')}
+              ondragstart={(event) => startFolderDrag(event, folder.id)}
+              ondragend={endDrag}
+              ondragover={(event) => hoverFolder(event, folder.id)}
+              ondrop={dropRule}
+            >
+              <Icon icon={mdiFolderOutline} size="18" class="shrink-0" /><span class="min-w-0 truncate"
+                >{folder.name}</span
+              >
+            </a>
             <button
               type="button"
               class="shrink-0 rounded-sm p-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
@@ -190,7 +265,7 @@
             >
           </div>
           {#if tree.folders.has(folder.id)}
-            <div class="ps-6">
+            <div id={`saved-search-folder-${folder.id}`} class="ps-6">
               {#each presets.filter((preset) => preset.folderId === folder.id) as preset (preset.id)}
                 {@render ruleLink(preset)}
               {/each}

@@ -52,6 +52,17 @@ beforeEach(async () => {
     const body = request.method === 'DELETE' ? undefined : await request.json();
     writes.push({ method: request.method, path, body });
     const id = path.split('/').at(-1)!;
+    if (path.includes('/folders/') && path.endsWith('/position')) {
+      const folderId = path.split('/').at(-2)!;
+      const moved = catalog.folders.find((folder) => folder.id === folderId)!;
+      catalog.folders = catalog.folders.filter((folder) => folder.id !== folderId);
+      const index =
+        body.beforeId === null
+          ? catalog.folders.length
+          : catalog.folders.findIndex((folder) => folder.id === body.beforeId);
+      catalog.folders.splice(index, 0, moved);
+      return new Response(null, { status: 204 });
+    }
     if (path.includes('/folders/')) {
       if (request.method === 'DELETE') {
         catalog.folders = catalog.folders.filter((folder) => folder.id !== id);
@@ -227,4 +238,42 @@ test('restores the automatic cover without changing search conditions', async ({
     { method: 'PATCH', path: `/api/fork/search-presets/${ruleId}/cover`, body: { assetId: null } },
   ]);
   expect(catalog.presets[0].conditions).toEqual(conditions);
+});
+
+/** 文件夹入口只显示该组；折叠不会丢失选中的目录或查询其他分组。 */
+test('shows only the requested folder and keeps an empty folder isolated', async ({ render, settle, router }) => {
+  await router.goto(Route.savedSearches({ folderId }));
+  await render(Page, load);
+  await settle();
+  const cards = document.querySelectorAll('article');
+  expect(cards.length).toBe(1);
+  await expect.element(page.getByRole('heading', { name: 'Kyoto favorites', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('heading', { name: 'Videos', exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('link', { name: 'Travel', exact: true })).toHaveAttribute('aria-current', 'page');
+  expect(writes).toEqual([]);
+});
+/** 排序只更新目录锚点，规则条件和所属文件夹保持原样。 */
+test('moves a folder without rewriting its rules', async ({ render, settle, router }) => {
+  const second = '77777777-7777-4777-8777-777777777777';
+  catalog.folders.push({ id: second, name: 'Steam games' });
+  const rules = structuredClone(catalog.presets);
+  await router.goto(Route.savedSearches({ folderId: second }));
+  await render(Page, load);
+  await settle();
+  await expect.element(page.getByText('saved_searches_empty_folder', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'saved_searches_folder_up', exact: true }).click();
+  await settle();
+  expect(writes).toEqual([
+    { method: 'PATCH', path: `/api/fork/search-presets/folders/${second}/position`, body: { beforeId: folderId } },
+  ]);
+  expect(catalog.folders.map((folder) => folder.id)).toEqual([second, folderId]);
+  expect(catalog.presets).toEqual(rules);
+});
+/** 无效目录不退回到全部规则，避免展示无关结果。 */
+test('does not fall back to all rules for an unknown folder', async ({ render, settle, router }) => {
+  await router.goto(Route.savedSearches({ folderId: 'missing' }));
+  await render(Page, load);
+  await settle();
+  await expect.element(page.getByText('saved_searches_folder_missing', { exact: true })).toBeVisible();
+  expect(document.querySelectorAll('article').length).toBe(0);
 });

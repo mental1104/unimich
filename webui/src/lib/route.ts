@@ -107,7 +107,7 @@ export const Route = {
 
   // search
   /** @param params 可选规则ID；省略时打开首条自有规则。@returns 已保存搜索的照片页URL。 */
-  savedSearches: (params?: { ruleId?: string }) => '/saved-searches' + asQueryString(params),
+  savedSearches: (params?: { ruleId?: string; folderId?: string }) => '/saved-searches' + asQueryString(params),
   search: (dto?: MetadataSearchDto | SmartSearchDto) => {
     const metadata = omitBy(dto ?? {}, (value) => value === undefined);
     const query = Object.keys(metadata).length === 0 ? undefined : JSON.stringify(metadata);
