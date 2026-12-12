@@ -109,7 +109,7 @@
       {/if}
 
       <div class="grid grid-cols-3 gap-2 text-sm tabular-nums">
-        {#each [[$t('waiting'), statistics.waiting], [$t('active'), statistics.active], [$t('completed'), statistics.completed]] as [label, count] (label)}
+        {#each [[$t('waiting'), statistics.waiting], [$t('active'), statistics.active], [$t('pipeline.retained'), statistics.completed]] as [label, count] (label)}
           <div>
             <p class="text-xs text-gray-600 dark:text-gray-300">{label}</p>
             <strong>{count.toLocaleString($locale)}</strong>

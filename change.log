@@ -1,3 +1,8 @@
+2026-12-12 区分任务队列历史覆盖、加载和无记录
+- 来源 dev fb7cbf9a8，沿用官方 v3.4.2，无上游同步。Web 3.4.2 的 pipeline-runtime、PipelineNode、QueueGraph、QueueCard 和中英文文案将数据库历史覆盖前置，区分队列成功留存、等待统计和读取失败。pipeline-history 仅在当前标签页按管理员保存最近一份 metadataProgress 及接收时间。旧汇总不提供实时队列操作，不替代单资产任务账本。保留 Fork 各分支和控制，API、SDK、数据库、worker、移动端不变。
+- 只读核对历史任务状态聚合。Mac 内置 SSD 复用依赖与 Chromium 156，tsc、svelte-check、相关 ESLint/Prettier、Vite 构建通过，既有 alias 和 paths 提示保留。定向 13 项及 Playwright 2 项通过，含无数据重载时恢复覆盖且不显示旧控制。已登录的 Mac Safari Web App 验证上线后首次加载、真实覆盖、留存及再次刷新时显示带时间的历史覆盖。未验证全套回归、生产写操作及移动客户端。首次打开仍需等数据库统计，不能由现存任务记录还原历次执行明细。
+- Web 归档 SHA-256 2a08dc7ca284159645d84a6c76191e16ae977db0dc9a336b042c80760293d1a9，NAS 1308 个文件核验通过，重启 immich_server 后域名入口摘要一致，ping pong、healthy。清理 40 MiB 中转目录和临时 pnpm 入口。异常时从 NAS /volume2/docker/immich/web-queue-history-20261212/previous 恢复原 Web 内容并重启服务。
+
 2026-12-12 任务队列入口不再等待全库统计
 - 来源 dev 175c9d98c，沿用官方 v3.4.2，未同步上游。Web 3.4.2 admin/queues 保留管理员验证、Fork DAG 和节点操作，移除路由阻塞式 getQueues 和首次重复读取，统计异步回填，错误可重试。图库维护展开后加载。queue-manager 在请求完成后再安排下一次轮询，最后一个页面退出时停止定时器。API、SDK、数据库、worker 和移动端无改动。
 - 生产旧页点击后停留在设置，重载卡在启动画面，/api/queues 观察到多次 60 秒取消。Mac 内置 SSD 复用依赖和浏览器。tsc、svelte-check、相关 ESLint/Prettier、Vite 构建通过，保留既有 alias、paths 提示。Chromium 156 定向 13 项与 Playwright 2 项通过，覆盖挂起统计时打开详情、7 秒内不重复请求、回填和关闭。已登录的 Mac Safari Web App 实测新版加载中可打开元数据、跳转日期固化、关闭，真实统计回填后缩略图详情显示并发数与暂停入口。未运行生产写命令、全量测试及移动端验收。全库统计本身仍可能较慢，未改变其查询逻辑。

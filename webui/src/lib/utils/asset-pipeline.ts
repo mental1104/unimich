@@ -47,7 +47,18 @@ export const pipelineEdges: PipelineEdge[] = [
 ];
 
 export type PipelineState =
-  'completed' | 'queued' | 'running' | 'failed' | 'skipped' | 'unknown' | 'idle' | 'paused' | 'disabled' | 'present';
+  | 'loading'
+  | 'unavailable'
+  | 'completed'
+  | 'queued'
+  | 'running'
+  | 'failed'
+  | 'skipped'
+  | 'unknown'
+  | 'idle'
+  | 'paused'
+  | 'disabled'
+  | 'present';
 
 export function getPipelineState(
   node: PipelineNode,

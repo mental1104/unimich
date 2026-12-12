@@ -77,6 +77,19 @@ describe('pipeline presentation', () => {
       },
     };
     const snapshot = { queues: [queue], timelineStale: false, iphoneStale: false };
+    const offline = { ...snapshot, queues: [], previous: queue.metadataProgress };
+    expect(pipelineRuntime(metadata, { ...offline, pending: true }, false)).toMatchObject({
+      state: 'loading',
+      coverage: { completed: 100, total: 100 },
+    });
+    expect(pipelineRuntime(metadata, offline, false)).toMatchObject({
+      state: 'unavailable',
+      active: undefined,
+      coverage: { completed: 100, total: 100 },
+    });
+    expect(
+      pipelineRuntime(metadata, { ...offline, asset: { taskStatuses: [] } as unknown as AssetResponseDto }, false),
+    ).toEqual({ state: 'unknown' });
     expect(pipelineRuntime(metadata, snapshot, false)).toMatchObject({
       state: 'running',
       waiting: 20,

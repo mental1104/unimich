@@ -105,6 +105,16 @@ test('opens the canvas and inspector while queue statistics are pending', async 
         {
           name: QueueName.MetadataExtraction,
           isPaused: false,
+          metadataProgress: {
+            completed: 458,
+            running: 2,
+            queued: 18,
+            skipped: 0,
+            notStarted: 121,
+            failed: 1,
+            total: 600,
+            pipeline: { thumbnailGeneration: { completed: 400, total: 600 } },
+          },
           statistics: { active: 2, waiting: 18, paused: 0, delayed: 0, completed: 50, failed: 1 },
         },
       ],
@@ -115,6 +125,8 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     await page.clock.install();
     await page.goto(Route.queues());
     const node = page.getByRole('button', { name: /metadata_extraction_job/ });
+    await expect(node).toContainText('loading');
+    await expect(node).not.toContainText('pipeline.state.unknown');
     await node.click();
     const panel = page.locator('aside').filter({ hasText: 'pipeline.up' });
     await expect(panel).toBeVisible();
@@ -126,6 +138,15 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     await expect(panel).toContainText('18');
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
+    await expect(node).toContainText('458 / 600');
+    await page.route('**/api/queues', (route) => route.fulfill({ json: [] }));
+    await page.reload();
+    await expect(page.getByText('pipeline.previous')).toBeVisible();
+    await expect(node).toContainText('458 / 600');
+    await expect(node).not.toContainText('pipeline.retained');
+    await expect(page.getByRole('button', { name: /thumbnail_generation_job/ })).toContainText('400 / 600');
+    await node.click();
+    await expect(panel.getByRole('button', { name: 'pause', exact: true })).toHaveCount(0);
   } finally {
     release();
   }

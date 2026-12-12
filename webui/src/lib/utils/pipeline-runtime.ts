@@ -9,6 +9,7 @@ export type Runtime = {
   waiting?: number;
   active?: number;
   completed?: number;
+  retained?: boolean;
   failed?: number;
   coverage?: { completed: number; total: number; failed?: number };
   stale?: boolean;
@@ -16,6 +17,8 @@ export type Runtime = {
 
 type Snapshot = {
   queues: QueueResponseDto[];
+  pending?: boolean;
+  previous?: QueueResponseDto['metadataProgress'];
   asset?: AssetResponseDto;
   timeline?: TimelineDateProgress;
   iphone?: IphoneBackupProgress;
@@ -30,7 +33,7 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {
     return {
-      state: timeline?.state ?? 'unknown',
+      state: timeline?.state ?? 'loading',
       waiting: timeline?.queued,
       active: timeline?.running,
       completed: timeline?.completed,
@@ -41,7 +44,7 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   }
   if (id === 'iphone') {
     return {
-      state: iphone?.state ?? 'unknown',
+      state: iphone?.state ?? 'loading',
       waiting: iphone?.pending,
       completed: iphone?.ready,
       coverage: iphone && { completed: iphone.ready, total: iphone.total },
@@ -49,20 +52,28 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
     };
   }
   const queue = queues.find((q) => q.name === id);
-  const metadata = queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress;
+  const metadata = queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress ?? snapshot.previous;
   const coverage = id === QueueName.MetadataExtraction ? metadata : metadata?.pipeline[id];
   const counts = queue?.statistics;
   return {
-    state: getPipelineState(node, queue, undefined, disabled),
+    state:
+      queue || disabled
+        ? getPipelineState(node, queue, undefined, disabled)
+        : snapshot.pending
+          ? 'loading'
+          : 'unavailable',
     waiting: counts?.waiting,
     active: counts?.active,
     completed: counts?.completed,
+    retained: true,
     failed: counts?.failed,
     coverage,
   };
 }
 
 export const stateKeys = {
+  loading: 'loading',
+  unavailable: 'pipeline.stale',
   completed: 'asset_task_status.completed',
   queued: 'asset_task_status.queued',
   running: 'asset_task_status.running',

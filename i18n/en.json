@@ -2702,6 +2702,8 @@
   "your_wifi_name": "Your Wi-Fi name",
   "zoom_image": "Zoom Image",
   "pipeline": {
+    "previous": "Library coverage last received {time}. Live statistics are unavailable.",
+    "retained": "Retained",
     "title": "Asset processing flow",
     "asset_id": "Enter an asset UUID to trace its processing",
     "trace": "Trace asset",
@@ -2712,7 +2714,7 @@
     "trace_summary": "{recorded} task types have recorded states; {completed} completed. Missing records do not mean a step never ran. Other nodes do not yet have complete per-asset tracking.",
     "insv": "INSV metadata extraction is disabled. Existing successful records are preserved.",
     "asset_legend": "Asset states come from PostgreSQL task records. Unrecorded steps are not inferred as successful or failed.",
-    "global_legend": "Queue counts show retained jobs. Bars show database coverage. Branches end independently.",
+    "global_legend": "Bars show historical library coverage. Retained counts include only completed jobs still in the queue.",
     "zoom_out": "Zoom out",
     "zoom_in": "Zoom in",
     "canvas": "Directed asset processing graph; scroll and select nodes",

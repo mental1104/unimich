@@ -2678,6 +2678,8 @@
   "your_wifi_name": "您的 Wi-Fi 名称",
   "zoom_image": "缩放图像",
   "pipeline": {
+    "previous": "上次图库统计于 {time} 获取，当前实时统计尚不可用。",
+    "retained": "完成留存",
     "title": "资产处理流程",
     "asset_id": "输入资产 UUID，查看这个文件的处理轨迹",
     "trace": "查看轨迹",
@@ -2688,7 +2690,7 @@
     "trace_summary": "已记录 {recorded} 类任务状态，其中 {completed} 类已成功。暂无记录不代表未执行，其他节点尚无完整的单资产状态记录。",
     "insv": "INSV 元数据提取目前已禁用；已有成功记录仍会保留。",
     "asset_legend": "单资产状态来自 PostgreSQL 任务记录；未记录的步骤不推断为成功或失败。",
-    "global_legend": "队列计数为保留的作业，进度条为数据库覆盖率。各分支独立结束。",
+    "global_legend": "进度条显示图库历史覆盖。完成留存仅统计队列仍保留的成功作业。",
     "zoom_out": "缩小流程图",
     "zoom_in": "放大流程图",
     "canvas": "资产处理有向图，可滚动浏览并选择节点",

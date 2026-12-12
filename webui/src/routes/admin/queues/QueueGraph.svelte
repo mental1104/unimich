@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
@@ -20,9 +21,21 @@
   import PipelineCanvas from './PipelineCanvas.svelte';
   import PipelineDetails from './PipelineDetails.svelte';
   import QueuePanel from './QueuePanel.svelte';
+  import { readHistory, saveHistory } from './pipeline-history.ts';
   import { watchProgress } from './pipeline-progress.svelte.ts';
 
   let { queues }: { queues: QueueResponseDto[] } = $props();
+  const historyKey = 'pipeline:coverage:v1:' + authManager.user.id;
+  let history = $state.raw(readHistory(historyKey));
+  const live = $derived(queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress);
+  const pending = $derived(queues.length === 0 && (queueManager.snapshots.length === 0 || queueManager.loading));
+  $effect(() => {
+    const timestamp = queueManager.snapshots.at(-1)?.timestamp;
+    if (live && timestamp) {
+      history = { timestamp, progress: live };
+      saveHistory(historyKey, { timestamp, progress: live });
+    }
+  });
   let selected = $state<NodeId>();
   const iphone = watchProgress(requestIphoneBackupProgress);
   const dates = watchProgress(requestTimelineDate);
@@ -98,6 +111,8 @@
             {
               asset,
               queues,
+              pending,
+              previous: history?.progress,
               timeline: dates.data,
               iphone: iphone.data,
               timelineStale: dates.stale,
@@ -110,9 +125,7 @@
   );
   const current = $derived(nodes.find((node) => node.queue === selected));
   const selectedTask = $derived(asset?.taskStatuses?.find((task) => task.taskName === current?.taskName));
-  const stage = $derived(
-    selected && queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress?.pipeline[selected],
-  );
+  const stage = $derived(selected && (live ?? history?.progress)?.pipeline[selected]);
   const hash = $derived(queues.find((q) => q.name === QueueName.Library)?.externalContentHashProgress);
   function select(id: NodeId) {
     selected = id;
@@ -239,8 +252,13 @@
   {/if}
 
   {#if iphone.stale && !iphone.data?.enabled}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
+  {#if !live && history && !asset}
+    <p role="status" class="px-2 text-sm text-amber-700 dark:text-amber-300">
+      {$t('pipeline.previous', { values: { time: new Date(history.timestamp).toLocaleString() } })}
+    </p>
+  {/if}
   {#if queues.length === 0}
-    {#if queueManager.snapshots.length === 0 || queueManager.loading}
+    {#if pending}
       <p role="status" class="px-2 py-1 text-sm">{$t('admin.queues')} · {$t('loading')}</p>
     {:else}
       <p role="alert" class="px-2 py-1 text-sm">
@@ -338,6 +356,16 @@
                 value={hash.indexed}
                 max={hash.total}
               ></progress>
+            {/if}
+            {#if !live && history}
+              <p>{$t('pipeline.previous', { values: { time: new Date(history.timestamp).toLocaleString() } })}</p>
+              {#if selected === QueueName.MetadataExtraction}
+                <p>
+                  {$t('pipeline.assets_count', {
+                    values: { completed: history.progress.completed, total: history.progress.total },
+                  })}
+                </p>
+              {/if}
             {/if}
             {#if stage && selected !== QueueName.MetadataExtraction}
               <p>

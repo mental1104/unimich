@@ -2610,9 +2610,11 @@
   "your_wifi_name": "您的 Wi-Fi 名稱",
   "zoom_image": "縮放圖片",
   "pipeline": {
+    "previous": "上次圖庫統計於 {time} 取得，目前即時統計尚不可用。",
+    "retained": "完成留存",
     "faces_count": "已歸組 {completed} / {total} 張人臉",
     "remaining_count": "待處理 {pending} · 失敗 {failed} · 阻塞 {blocked}",
-    "global_legend": "佇列計數為保留的作業，進度條為資料庫覆蓋率。各分支獨立結束。",
+    "global_legend": "進度條顯示圖庫歷史覆蓋。完成留存僅統計佇列仍保留的成功作業。",
     "main": "主流程",
     "parallel": "並行分析",
     "branch": "旁路",

@@ -39,7 +39,7 @@
     [
       { label: $t('waiting'), value: runtime.waiting, color: 'text-amber-700 dark:text-amber-300' },
       { label: $t('active'), value: runtime.active, color: 'text-blue-700 dark:text-blue-300' },
-      { label: $t('completed'), value: runtime.completed, color: '' },
+      { label: $t(runtime.retained ? 'pipeline.retained' : 'completed'), value: runtime.completed, color: '' },
       { label: $t('failed'), value: runtime.failed, color: 'text-red-600 dark:text-red-300' },
     ].filter((item) => item.value !== undefined),
   );
@@ -67,8 +67,23 @@
         >{coverageLabel} · {$t('failed')} {coverage.failed.toLocaleString($locale)}</span
       >{/if}</span
   >
+  {#if coverage && coverage.total >= 0 && coverage.completed <= coverage.total}
+    <span class="w-full text-xs tabular-nums">
+      <span class="flex justify-between gap-1 font-semibold"
+        ><span class="truncate">{coverageLabel}</span><span
+          >{coverage.completed.toLocaleString($locale)} / {coverage.total.toLocaleString($locale)}</span
+        ></span
+      >
+      {#if coverage.total > 0}<progress
+          class="block h-1.5 w-full overflow-hidden rounded-full"
+          aria-label={coverageLabel}
+          value={coverage.completed}
+          max={coverage.total}
+        ></progress>{/if}</span
+    >
+  {/if}
   {#if metrics.length}
-    <span class="flex w-full justify-between gap-1 tabular-nums">
+    <span class="mt-auto flex w-full justify-between gap-1 tabular-nums">
       {#each metrics as metric (metric.label)}
         <span class="flex min-w-0 flex-col"
           ><span class="truncate text-xs text-gray-600 dark:text-gray-300">{metric.label}</span>
@@ -79,22 +94,7 @@
         >
       {/each}
     </span>
-  {:else}<span class="line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{hint}</span>{/if}
-  {#if coverage && coverage.total > 0 && coverage.completed <= coverage.total}
-    <span class="mt-auto w-full text-xs tabular-nums">
-      <span class="flex justify-between gap-1"
-        ><span class="truncate">{coverageLabel}</span><span
-          >{coverage.completed.toLocaleString($locale)} / {coverage.total.toLocaleString($locale)}</span
-        ></span
-      >
-      <progress
-        class="block h-1.5 w-full overflow-hidden rounded-full"
-        aria-label={coverageLabel}
-        value={coverage.completed}
-        max={coverage.total}
-      ></progress></span
-    >
-  {/if}
+  {:else if !coverage}<span class="line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{hint}</span>{/if}
 </button>
 
 <style>
