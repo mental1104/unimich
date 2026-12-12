@@ -1,3 +1,7 @@
+2026-12-12 统一主流程资产覆盖范围
+- 来源 dev aa86c3e14，沿用官方 v3.4.2，未同步上游。queue_progress.sql、sqlc 生成查询及 MetadataQueueProgress 共用同一快照，接入、元数据和缩略图覆盖排除软删除及 hidden 资产。保留旧账本回退和接入待导入路径，原始任务计数、调度、API 结构、数据库及客户端无需改动。
+- Mac mini 复用缓存，sqlc 1.31.1 生成、Linux 隔离 PostgreSQL 17 TestQueueProgressScope、amd64 API vet 与构建通过。NAS 同一只读快照主线三项均为 162012，照片配对 142562；真实队列可能另含待导入路径。API visiblecounts-1212-r2 双端 SHA 校验、容器健康与公网 ping 通过。未使用管理员登录态验收。清理已替换的 r1 镜像及归档和测试容器。统计回归恢复 visiblecounts-1212/api-r2.previous 并重建 API。
+
 2026-12-12 接入旁路统一内容指纹节点
 - 源自 dev aa86c3e14，部署构建包含现网相册导航变更（04dc5dca4），沿用官方 v3.4.2，未同步上游。Web QueueGraph 将全库索引、外部哈希和手机匹配集中在接入后的条件分支，移除维护区重复入口。pipeline-runtime 分开统计重叠范围并防止未就绪时显示完成。保留本体指纹忽略可编辑 EXIF 的规则及原有独立控制。仅调整展示和轮询，未改调度、API、客户端协议或数据库，未启动生产回填。
 - Mac 复用依赖。Web tsc、Svelte、相关 ESLint、Prettier、构建、Vitest 13 项和 Chromium 队列 8 项通过。NAS 校验 1302 个文件、公网入口及 ping，未验证生产写操作与移动端。异常可恢复 web-fingerprint-node-20261212/previous。保留校验清单和日志，清理本轮临时构建、约 41 MiB 传输包及 NAS 暂存。

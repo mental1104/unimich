@@ -23,7 +23,7 @@ type PipelineStage struct {
 	Unit       string `json:"unit"`
 }
 
-// MetadataProgress 统计全部未软删除资产，兼容新任务账本和旧 metadataExtractedAt；Pipeline 还包含待导入路径。
+// MetadataProgress 统计未软删除且非 hidden 的资产，兼容新任务账本和旧 metadataExtractedAt；Pipeline 还包含待导入路径。
 type MetadataProgress struct {
 	Total      int64                    `json:"total"`
 	Completed  int64                    `json:"completed"`

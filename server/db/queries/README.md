@@ -50,4 +50,4 @@ album_categories.sql 操作个人目录表，组归属在事务内检查可见�
 
 `libraries.sql` 使用原库表和原统计规则；`RegisteredExternalMedia` 只认可数据库登记的外部原片/派生文件路径，资源鉴权在应用层先执行。`schema/libraries.sql` 仅供 sqlc 分析，不用于迁移或执行 DDL。
 
-queue_progress.sql 保留原全局元数据和流水线统计：新旧任务账本兼容，先按就绪条件分类，再按失败/排队/执行计数；同一查询快照排除已经入库或备份暂存的候选导入路径。为 sqlc 展开 LATERAL VALUES 和并行 unnest，六份实际 HTTP 进度另与原始 SQL 对照。这里没有业务写入或迁移，尚未做性能对照。
+queue_progress.sql 在同一快照按未软删除且非 hidden 的资产统计接入、元数据和缩略图覆盖率：新旧任务账本兼容，先按就绪条件分类，再按失败/排队/执行计数；同一查询快照排除已经入库或备份暂存的候选导入路径。为 sqlc 展开 LATERAL VALUES 和并行 unnest，六份实际 HTTP 进度另与原始 SQL 对照。这里没有业务写入或迁移，尚未做性能对照。
