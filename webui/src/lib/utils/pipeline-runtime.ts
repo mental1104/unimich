@@ -78,7 +78,12 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   return {
     state:
       current || disabled
-        ? coverageState(getPipelineState(node, current, undefined, disabled), id, live && coverage)
+        ? coverageState(
+            getPipelineState(node, current, undefined, disabled),
+            id,
+            live && coverage,
+            Boolean(!live && coverage),
+          )
         : snapshot.pending
           ? 'loading'
           : 'unavailable',
@@ -99,9 +104,12 @@ function coverageState(
   state: PipelineState,
   id: PipelineNode['queue'],
   progress?: Progress['pipeline'][string] & { skipped?: number },
+  cached = false,
 ): PipelineState {
+  if (state === 'idle' && cached) return 'loading';
   if (state !== 'idle' || !progress || progress.total <= 0) return state;
   if (progress.failed) return 'failed';
+  if (id !== QueueName.FacialRecognition && progress.notStarted) return 'backfill';
   if (progress.blocked) return 'blocked';
   if (
     id !== QueueName.MetadataExtraction &&
@@ -127,6 +135,7 @@ function coverageState(
 export const stateKeys = {
   source: 'pipeline.source',
   blocked: 'pipeline.blocked',
+  backfill: 'pipeline.backfill',
   incomplete: 'pipeline.incomplete',
   ungrouped: 'pipeline.ungrouped',
   loading: 'loading',

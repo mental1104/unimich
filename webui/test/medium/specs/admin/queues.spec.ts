@@ -284,6 +284,23 @@ test('previews photo pairs without writing until confirmation', async ({ page, a
     route.fulfill({
       json: [
         {
+          name: QueueName.MetadataExtraction,
+          isPaused: false,
+          statistics: { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 },
+          metadataProgress: {
+            completed: 100,
+            total: 100,
+            skipped: 0,
+            queued: 0,
+            running: 0,
+            notStarted: 0,
+            failed: 0,
+            pipeline: {
+              nikonPairing: { completed: 22, total: 100, notStarted: 78, blocked: 0, failed: 0, running: 0, queued: 0 },
+            },
+          },
+        },
+        {
           name: QueueName.NikonPairing,
           isPaused: false,
           statistics: { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 },
@@ -316,7 +333,9 @@ test('previews photo pairs without writing until confirmation', async ({ page, a
     });
   });
   await page.goto(Route.queues());
-  await page.getByRole('button', { name: /raw_pairing_job/ }).click();
+  const pairing = page.getByRole('button', { name: /raw_pairing_job/ });
+  await expect(pairing).toContainText('pipeline.backfill 78');
+  await pairing.click();
   await page.getByText('photo_pairs.preview').click();
   await expect(page.getByText('frame.dng')).toBeVisible();
   await page.getByText('photo_pairs.pair', { exact: true }).click();

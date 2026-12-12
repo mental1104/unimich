@@ -1,3 +1,9 @@
+2026-12-12 资产流水线按前置条件自动补齐
+- 基于 dev ac61f9a3b，沿用官方 v3.4.2，未同步上游。对照原 JobService.onDone，保留事件派发、队列名、暂停、配置和手工操作。Go worker_role 增加随维护租约退出的巡检，pipeline_backfill.sql 与 SQLC 读取资产、阶段结果和任务状态，覆盖元数据、照片配对、缩略图、智能搜索、人脸检测、OCR、重复检测。未归组人脸不自动重试，日期与历史匹配沿用现有发现器。单次最多扫描 4096 个主键并投递 64 个稳定 ID，队列忙时让路，完整扫描结束后等待 10 分钟。仅恢复无记录及超时 30 分钟未尝试的首次排队项，不重跑失败、跳过、运行中或已完成的任务。重启重新读库，事务锁协调发现器，不预写完成或排队数。
+- Web pipeline-runtime 和 PipelineNode 在有实时缺口时显示待补齐及未开始数量，缓存快照不判完成。没有数据库迁移、HTTP 或 SDK 变更。Web 构建保留并行智能相册变更，已对照 dev 1a6bc0f40；本提交仅含本轮改动。
+- Mac 内置盘复用缓存，SQLC 生成、Linux Go vet、amd64 Worker 构建通过。独立 PostgreSQL 17 与 Valkey 9 验证暂停、64 条上限、重复调用、重启与完成过滤，2 项通过。Web TypeScript、Svelte、相关 ESLint/Prettier、Vite、11 项单测与 6 项队列 Playwright 通过。NAS 校验备份及镜像，home Compose 部署 unimich-worker:dag-fill-20261212-r1，运行二进制 SHA-256 17d6abe3f6c88f9b8ab363b1033191aa465f5a4336a976e58613a27045da4d99，Web 1302 个文件与入口校验通过，API 与 Worker 健康。配对缺口由 78785 降至 78529，失败 0。全量收敛、其他节点真实新增缺口和移动客户端未验证。
+- 异常时暂停对应队列或设 UNIMICH_PIPELINE_BACKFILL=false 重建 Worker。回退用 NAS dag-fill-20261212/worker.prev 及 web-dag-fill-20261212/previous；已入队作业和已建堆叠不会随镜像回滚，按 before.csv.gz 中成员和封面与当前状态差异逐项审查，保护后续手动操作。清理本轮约 157 MiB 的临时服务端构建与 Web 传输包、独立测试容器及 NAS 44 MiB 的 Web 暂存，保留已校验归档、证据及回退副本。
+
 2026-12-12 Web 相册合并智能相册入口
 - 基于 dev ac61f9a3b，沿用官方 v3.4.2，无上游同步。WebUI 的 UserSidebar、相册与 saved-searches 路由共用 AlbumCategories、AlbumViewToggle。全部相册展示智能相册并匹配名称和分组，智能相册支持分组、搜索、标题排序、封面、列表、规则编辑和批量移动。保留原规则、深链和动态匹配，普通相册分享、删除及照片平铺仍限普通相册。英简繁文案同步调整。
 - 复用 Fork 原有规则及位置接口，移动逐项提交，部分成功时保留未移动选项。未改 API、数据库、SDK 或原生客户端。Mac 内置盘复用 Web 依赖和 Chromium 缓存。Prettier、ESLint、Svelte、TypeScript、Vite 构建通过，Vitest 32 项及 Playwright Chromium 19 项通过，含 390px、1440px 和图库返回。

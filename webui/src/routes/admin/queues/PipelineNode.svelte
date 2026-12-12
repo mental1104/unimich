@@ -30,7 +30,7 @@
       ? 'text-red-600 dark:text-red-300'
       : runtime.state === 'running'
         ? 'text-blue-700 dark:text-blue-300'
-        : ['queued', 'paused', 'blocked', 'incomplete', 'ungrouped'].includes(runtime.state)
+        : ['queued', 'paused', 'blocked', 'backfill', 'incomplete', 'ungrouped'].includes(runtime.state)
           ? 'text-amber-700 dark:text-amber-300'
           : completed || runtime.devices || runtime.state === 'present'
             ? 'text-emerald-700 dark:text-emerald-300'
@@ -102,7 +102,9 @@
           ? $t('pipeline.stale')
           : $t(stateKeys[runtime.state])}{/if}</span
     >
-    {#if gap}
+    {#if runtime.state === 'backfill' && coverage?.notStarted}
+      <span>{coverage.notStarted.toLocaleString($locale)}</span>
+    {:else if gap}
       <span>{gap.toLocaleString($locale)}</span>
       <span class="ms-auto truncate text-xs text-gray-600 dark:text-gray-300">{$t('pipeline.state.idle')}</span>
     {/if}

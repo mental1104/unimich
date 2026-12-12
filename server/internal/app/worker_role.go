@@ -31,6 +31,7 @@ type workerRoleOptions struct {
 // workerRole 拥有标准及三个自定义队列、配置订阅、watch/cron与负载门；数据库租约由外层持有。
 // 构造不开放标准消费；调用Start完成配置，再Run监督，退出并排空后才可Close或释放外层pool。
 type workerRole struct {
+	backfill      func(context.Context) error
 	standard      *standardWorker
 	consumers     *standardConsumers
 	timeline      *workerTimelineRuntime
@@ -78,6 +79,9 @@ func newWorkerRole(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, c
 		return nil, err
 	}
 	w.releases = append(w.releases, w.standard.Close)
+	w.backfill = func(ctx context.Context) error {
+		return runPipelineBackfill(ctx, pool, client, w.standard.background.configuration)
+	}
 	w.consumers, err = newStandardConsumers(ctx, cfg, w.standard.execution.Run)
 	if err != nil {
 		return nil, err
@@ -187,18 +191,19 @@ func (w *workerRole) Run(ctx context.Context) error {
 		name string
 		err  error
 	}
-	done := make(chan outcome, 5)
-	for _, task := range []struct {
+	tasks := []struct {
 		name string
 		run  func(context.Context) error
 	}{
-		{"standard", w.consumers.Run}, {"timeline", w.timeline.Run}, {"references", w.references.Run}, {"fingerprints", w.fingerprints.Run},
+		{"pipeline-backfill", w.backfill}, {"standard", w.consumers.Run}, {"timeline", w.timeline.Run}, {"references", w.references.Run}, {"fingerprints", w.fingerprints.Run},
 		{"video-load", func(ctx context.Context) error { return w.consumers.RunVideoGate(ctx, w.loads) }},
-	} {
+	}
+	done := make(chan outcome, len(tasks))
+	for _, task := range tasks {
 		go func() { done <- outcome{task.name, task.run(child)} }()
 	}
 	var result error
-	for range 5 {
+	for range tasks {
 		item := <-done
 		if ctx.Err() == nil && child.Err() == nil {
 			if item.err == nil {

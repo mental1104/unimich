@@ -93,7 +93,9 @@ describe('pipeline presentation', () => {
     expect(read({ completed: 3, failed: 1 }).state).toBe('failed');
     expect(read({}, { ...queue, isPaused: true }).state).toBe('paused');
     expect(read({}, { ...queue, statistics: { ...queue.statistics, delayed: 1 } }).state).toBe('queued');
-    expect(pipelineRuntime(metadata, { ...snapshot, previous: progress }, false).state).toBe('idle');
+    expect(pipelineRuntime(metadata, { ...snapshot, previous: progress }, false).state).toBe('loading');
+    expect(read({ completed: 3, notStarted: 1 }).state).toBe('backfill');
+    expect(read({ completed: 3, notStarted: 1 }, { ...queue, isPaused: true }).state).toBe('paused');
   });
 
   it('distinguishes blocked assets from faces without a group', () => {
