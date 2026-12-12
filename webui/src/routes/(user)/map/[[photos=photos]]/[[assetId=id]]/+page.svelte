@@ -26,6 +26,7 @@
 
   let { data }: Props = $props();
   let selectedClusterIds = $state.raw(new Set<string>());
+  let city = $state<string>();
   let selectedClusterBBox = $state.raw<SelectionBBox>();
   let isTimelinePanelVisible = $state(false);
 
@@ -50,7 +51,8 @@
     closeTimelinePanel();
   }
 
-  function onClusterSelect(assetIds: string[], bbox: SelectionBBox) {
+  function onClusterSelect(assetIds: string[], bbox: SelectionBBox, name?: string) {
+    city = name;
     selectedClusterIds = new Set(assetIds);
     selectedClusterBBox = bbox;
     isTimelinePanelVisible = true;
@@ -88,6 +90,7 @@
           <MapTimelinePanel
             bbox={selectedClusterBBox}
             {selectedClusterIds}
+            {city}
             assetCount={selectedClusterIds.size}
             onClose={closeTimelinePanel}
           />

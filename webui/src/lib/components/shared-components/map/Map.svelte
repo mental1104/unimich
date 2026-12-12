@@ -53,6 +53,7 @@
     ScaleControl,
   } from 'svelte-maplibre';
   import { afterNavigate } from '$app/navigation';
+  import CityMapLayer from './CityMapLayer.svelte';
   import PhotoMapControls from './PhotoMapControls.svelte';
   import PhotoMapPin from './PhotoMapPin.svelte';
   import { readClusterSelection } from './cluster-selection.ts';
@@ -72,7 +73,7 @@
     useLocationPin?: boolean;
     onOpenInMapView?: (() => Promise<void> | void) | undefined;
     onSelect?: (assetIds: string[]) => void;
-    onClusterSelect?: (assetIds: string[], bbox: SelectionBBox) => void;
+    onClusterSelect?: (assetIds: string[], bbox: SelectionBBox, city?: string) => void;
     onViewportClose?: () => void;
     viewportGridActive?: boolean;
     autoOpenPanel?: boolean;
@@ -129,9 +130,24 @@
   const styleUrl = $derived(mapTheme === Theme.Dark ? publicConfig.map.darkStyle : publicConfig.map.lightStyle);
 
   const explorer = $derived(!!onClusterSelect);
-  let mode = $state<'photos' | 'counts' | 'heat'>('photos');
+  const usePhotoStyle = $derived(
+    explorer &&
+      styleUrl === 'https://tiles.immich.cloud/v1/style/' + (mapTheme === Theme.Dark ? 'dark' : 'light') + '.json',
+  );
+  let mode = $state<'photos' | 'counts' | 'heat' | 'city'>('photos');
   let mapZoom = $state(0);
   let selectedCluster = $state<number>();
+  let selectedCity = $state<string>();
+  const markerMinZoom = $derived(mode === 'city' ? 24 : mode === 'heat' ? 13 : 0);
+
+  function selectCity(ids: string[], bbox: SelectionBBox, name: string, code: string) {
+    selectionVersion++;
+    viewportSelectionActive = false;
+    selectedCluster = undefined;
+    selectedCity = code;
+    onClusterSelect?.(ids, bbox, name);
+  }
+
   const showHeat = $derived(mode === 'heat');
   const showCovers = $derived(mode !== 'counts' && mapZoom >= 3);
   const filtering = $derived(
@@ -198,6 +214,7 @@
 
     const { ids, bbox } = selection;
     if (onClusterSelect && ids.length > 1) {
+      selectedCity = undefined;
       selectedCluster = clusterId;
       onClusterSelect(ids, bbox);
       return;
@@ -367,19 +384,22 @@
   $effect(() => {
     const language = $lang;
     const dark = mapTheme === Theme.Dark;
-    const usePhotoStyle =
-      explorer && styleUrl === 'https://tiles.immich.cloud/v1/style/' + (dark ? 'dark' : 'light') + '.json';
+    const adjustStyle = usePhotoStyle;
     map?.setStyle(styleUrl, {
       transformStyle: (previousStyle, incomingStyle) => {
-        const nextStyle = usePhotoStyle ? photoMapStyle(incomingStyle, dark, language) : incomingStyle;
+        const nextStyle = adjustStyle ? photoMapStyle(incomingStyle, dark, language) : incomingStyle;
         if (previousStyle) {
           // Preserves the custom map markers from the previous style when the theme is switched
           // Required until https://github.com/dimfeld/svelte-maplibre/issues/146 is fixed
           const customLayers = previousStyle.layers.filter(
             (l) =>
-              (l.type === 'fill' && l.source === 'geojson') || (l.type === 'heatmap' && l.source === 'geojson-heat'),
+              (l.type === 'fill' && l.source === 'geojson') ||
+              (l.type === 'heatmap' && l.source === 'geojson-heat') ||
+              ('source' in l && l.source === 'geojson-cities'),
           );
-          const layers = nextStyle.layers.concat(customLayers);
+          const layers = [...nextStyle.layers];
+          const symbol = layers.findIndex((layer) => layer.type === 'symbol');
+          layers.splice(symbol === -1 ? layers.length : symbol, 0, ...customLayers);
           const sources = nextStyle.sources;
 
           for (const [key, value] of Object.entries(previousStyle.sources || {})) {
@@ -414,6 +434,7 @@
     }
     selectionVersion++;
     selectedCluster = undefined;
+    selectedCity = undefined;
     viewportSelectionActive = true;
     const bounds = map.getBounds();
     const west = bounds.getWest();
@@ -445,6 +466,7 @@
     if (!viewportGridActive) {
       selectionVersion++;
       selectedCluster = undefined;
+      selectedCity = undefined;
       viewportSelectionActive = false;
     }
   });
@@ -521,6 +543,16 @@
         </Control>
       {/if}
 
+      {#if mode === 'city'}
+        <CityMapLayer
+          {map}
+          {usePhotoStyle}
+          markers={mapMarkers}
+          selected={selectedCity}
+          onSelect={selectCity}
+          zoom={mapZoom}
+        />
+      {/if}
       {#if showHeat}
         <GeoJSON data={densityData} id="geojson-heat" cluster={{ radius: 14, maxZoom: 18 }}>
           <HeatmapLayer
@@ -562,7 +594,7 @@
         <MarkerLayer
           applyToClusters
           offset={explorer && showCovers ? [0, -53] : [0, 0]}
-          minzoom={mode === 'heat' ? 13 : 0}
+          minzoom={markerMinZoom}
           asButton
           onclick={({ feature }) =>
             handlePromiseError(
@@ -589,7 +621,7 @@
         <MarkerLayer
           applyToClusters={false}
           offset={explorer && showCovers ? [0, -53] : [0, 0]}
-          minzoom={mode === 'heat' ? 13 : 0}
+          minzoom={markerMinZoom}
           asButton
           onclick={(event) => {
             if (!popup) {

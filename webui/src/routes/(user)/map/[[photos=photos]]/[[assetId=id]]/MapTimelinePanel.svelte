@@ -30,10 +30,11 @@
     bbox: SelectionBBox;
     selectedClusterIds: Set<string>;
     assetCount: number;
+    city?: string | undefined;
     onClose: () => void;
   }
 
-  let { bbox, selectedClusterIds, assetCount, onClose }: Props = $props();
+  let { bbox, selectedClusterIds, assetCount, city, onClose }: Props = $props();
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   let selectedAssets = $derived(assetMultiSelectManager.assets);
@@ -93,6 +94,7 @@
   <div class="flex items-center justify-between border-b border-gray-200 pe-1 pb-1 dark:border-immich-dark-gray">
     <div class="flex items-center gap-2">
       <Icon icon={mdiImageMultiple} size="20" />
+      {#if city}<strong class="text-sm">{city}</strong>{/if}
       <p class="text-sm font-medium text-immich-fg dark:text-immich-dark-fg">
         {$t('assets_count', { values: { count: assetCount } })}
       </p>

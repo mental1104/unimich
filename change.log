@@ -1,3 +1,9 @@
+2026-12-12 Web 地图按市域点亮拍摄足迹
+- 来源 dev 6f457ed16 隔离构建，至 8af4da5eb 的 Web 与翻译基线一致，沿用官方 v3.4.2，未同步上游。Map、PhotoMapControls 新增城市模式，保留照片、数量和热力。CityMapLayer 显示市域、按数量降序排列的列表和 1、100、1000、5000、10000、30000 六档色阶。点市域、标签或列表后缩放到市界，地图页和 MapTimelinePanel 按该市成员 ID 固定时间线。筛选变更重新统计，移动和缩放保持整市数量。
+- city-map Worker 按需读取本站 static/map-data 内的 CTAmap 2.0（2026-01-01，CC BY 4.0，随附署名和改编说明），city-coverage 用经纬度网格、纬度分带及多边形判定匹配 371 个中国市级单元，含直辖市、港澳及部分直管县级单位。未含台湾市级细分和国外城市。简化边界及海岸附近可能错分，未命中单列。沿用现有有权查看的地图标记，包含带定位的视频，坐标在浏览器内分组。API、SDK、数据库、原生客户端无修改。
+- Mac mini 内置盘复用依赖与浏览器，Prettier、ESLint、TypeScript、Svelte、生产构建和 13 项单测通过。Chromium 156 本地及 NAS 线上 Web 各通过 8 项地图测试，含跨区归属、选中排除邻市、模拟深圳 30000 项、边界加载失败重试和三种旧视图。使用模拟账号及 API，1600 px 浅色和 390 px 深色预览加载真实底图。首次线上测试的路径筛选误匹配整个目录，5 个管理及相簿用例缺少原有地名或相簿分类模拟接口，停止后限定三份地图测试文件复测。未验收完整 Web 套件、真实私人图库、Safari、Firefox 或百万级性能。
+- NAS 更新静态文件并重启 immich_server，1299 个文件 SHA-256 校验通过，ping 返回 pong，容器 healthy，公网 /map 与市界文件摘要开头分别为 538709dd、0627569f。清理 NAS 暂存与传输包及本机约 181 MiB 快照、归档和重复预览，保留验收记录及市界生成脚本。异常时回退本提交重建，或恢复 NAS deployments/web-city-map-20261212/previous.tar.gz 并重启服务。
+
 2026-12-12 本机原片自动备份按活动任务及照片标识增量处理
 - 来源 dev eee487c4d，最终验证基于 9c0c75d07，沿用官方 v3.4.2，无上游同步。原生 Swift 专属模块，服务端、上游客户端及 HTTP 契约不变。SQLiteLibraryIndexStore 按账号、阶段读取未结束任务，首次为本机 ID 建表达式索引并初始化分阶段计数，后续由同库触发器维护。自动扫描仅把变动或活跃来源的相关终态回执带入原有版本、取消与组合原片判断。核对当前任务原值后，变动行、新增行与游标一次提交，不以部分窗口替换整库。手动全库核查、首次建库、失效游标、受限授权和旧格式保留原路径。
 - PhotoBackupController、PhotoBackupJournal、PhotoBackupQueuePresentation 分离历史计数与可执行任务，保留失败和中断恢复。MediaLibraryController 按可见标识补查历史角标。小批量自动查重复用 LocalPhotoDisplayReconciliationStore 已验收快照的 cloud_id 索引，保留原解码和查重许可。首次建索引、Photos 和服务端同步、活动积压本身仍有成本。

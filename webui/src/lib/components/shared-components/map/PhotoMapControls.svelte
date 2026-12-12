@@ -2,6 +2,7 @@
   import { Icon } from '@immich/ui';
   import {
     mdiChartBubble,
+    mdiCityVariantOutline,
     mdiFire,
     mdiFitToScreenOutline,
     mdiImageMultipleOutline,
@@ -12,7 +13,7 @@
   import { Control } from 'svelte-maplibre';
 
   interface Props {
-    mode: 'photos' | 'counts' | 'heat';
+    mode: 'photos' | 'counts' | 'heat' | 'city';
     onSettings: () => void;
     onArea: () => void;
     onFit: () => void;
@@ -26,6 +27,7 @@
     { id: 'photos', icon: mdiImageOutline, title: 'photos' },
     { id: 'counts', icon: mdiChartBubble, title: 'map_count_mode' },
     { id: 'heat', icon: mdiFire, title: 'map_heat_mode' },
+    { id: 'city', icon: mdiCityVariantOutline, title: 'city' },
   ] as const;
 </script>
 
@@ -148,7 +150,13 @@
     border-radius: 4px;
     background: linear-gradient(90deg, #6fc6ff, #397cf4, #6e43d8, #e04293);
   }
-  @container (max-width: 540px) {
+  @container (max-width: 340px) {
+    .toolbar button {
+      min-width: 31px;
+      padding: 0 4px;
+    }
+  }
+  @container (max-width: 600px) {
     button span {
       display: none;
     }

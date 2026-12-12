@@ -1,0 +1,26 @@
+City boundaries for Unimich
+
+Adapted from CTAmap v2.0 (2026), “CTAmap: A continuous vector dataset of
+Chinese administrative divisions from 2000 to 2026”, by Rui Cheng, Chiwei
+Xiao, Yanjun Wang and Yunfeng Hu. Published on Zenodo.
+https://doi.org/10.5281/zenodo.22179207
+https://www.shengshixian.com/pages/d35ae5/
+
+The source data and this adaptation are licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+The source file is T2026_prefecture.gpkg (MD5 2c935849e66db951eeb7cc368cbb563c).
+The WGS 84 snapshot describes administrative units as of 1 January 2026.
+The city layer includes prefectures, municipalities, special administrative
+regions and directly administered local units. The province-only record
+710000 is omitted because the source provides no city subdivisions for it.
+
+Unimich converted this snapshot to GeoJSON, selected and renamed fields,
+normalized the English spelling of Hong Kong, cleaned shared boundaries,
+simplified them using Mapshaper 0.8.22 (Douglas–Peucker, 160 m for areas
+below 5,000 km² and 480 m elsewhere, retaining features), rounded coordinates
+to four decimal places, and added bounds and interior label points. The
+points indicate label placement, not administrative seats. These simplified
+outlines are for photo browsing. Coordinates near borders and coastlines may
+be classified differently from more detailed data.
