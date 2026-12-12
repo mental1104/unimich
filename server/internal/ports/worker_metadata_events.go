@@ -36,6 +36,7 @@ type WorkerMetadataReferenceCandidate struct {
 
 // WorkerMetadataEventStore 提供原六监听者的额外SQL；ctx控制取消，不在查询时读取文件或扩展候选范围。
 type WorkerMetadataEventStore interface {
+	MarkEmptyMedia(context.Context, string) error
 	WorkerMetadataStackableImage(context.Context, string) (bool, error)
 	WorkerMetadataReferenceCandidate(context.Context, string, string, string, string) (*WorkerMetadataReferenceCandidate, error)
 	QueueWorkerMetadataEventTask(context.Context, string, string) error

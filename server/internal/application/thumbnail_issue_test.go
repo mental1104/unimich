@@ -13,7 +13,7 @@ type thumbnailTestStore struct {
 	sent []domain.ManualJob
 }
 
-func (s *thumbnailTestStore) ThumbnailIssues(ctx context.Context, after string, ids []string) ([]domain.ThumbnailIssue, error) {
+func (s *thumbnailTestStore) ThumbnailIssues(ctx context.Context, after string, ids []string, ingest bool) ([]domain.ThumbnailIssue, error) {
 	if len(ids) != 2 || ids[0] != "still-missing" || ids[1] != "complete" {
 		panic("unexpected selection")
 	}

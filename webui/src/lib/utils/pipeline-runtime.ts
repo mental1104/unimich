@@ -12,6 +12,7 @@ export type Runtime = {
   active?: number;
   completed?: number;
   retained?: boolean;
+  ingest?: boolean;
   failed?: number;
   coverage?: {
     completed: number;
@@ -92,6 +93,7 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
     active: counts?.active,
     completed: counts?.completed,
     retained: true,
+    ingest: id === QueueName.Library,
     failed: counts?.failed,
     coverage,
   };

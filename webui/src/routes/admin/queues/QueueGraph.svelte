@@ -491,6 +491,7 @@
               {/if}
             {/if}
             {#if selected === QueueName.NikonPairing}<PhotoPairs />{/if}
+            {#if !asset && selected === QueueName.Library && stage?.failed}<ThumbnailIssues ingest />{/if}
             {#if !asset && selected === QueueName.ThumbnailGeneration}<ThumbnailIssues />{/if}
             <QueuePanel
               embedded={selected !== QueueName.MetadataExtraction}

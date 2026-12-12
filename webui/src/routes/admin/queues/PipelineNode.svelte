@@ -42,7 +42,7 @@
       { label: $t('active'), value: runtime.active, color: 'text-blue-700 dark:text-blue-300' },
       { label: $t('completed'), value: runtime.retained ? runtime.coverage?.completed : runtime.completed, color: '' },
       {
-        label: $t('failed'),
+        label: $t(runtime.ingest ? 'pipeline.ingest_error' : 'failed'),
         value: runtime.retained ? runtime.coverage?.failed : runtime.failed,
         color: 'text-red-600 dark:text-red-300',
       },
@@ -100,7 +100,9 @@
           ? $t('pipeline.online') + ' · ' + runtime.devices
           : $t('pipeline.offline')}{:else}{runtime.xmp ? 'XMP · ' : ''}{runtime.stale
           ? $t('pipeline.stale')
-          : $t(stateKeys[runtime.state])}{/if}</span
+          : $t(
+              runtime.ingest && runtime.state === 'failed' ? 'pipeline.ingest_error' : stateKeys[runtime.state],
+            )}{/if}</span
     >
     {#if runtime.state === 'backfill' && coverage?.notStarted}
       <span>{coverage.notStarted.toLocaleString($locale)}</span>
@@ -110,7 +112,8 @@
     {/if}
     {#if coverage?.failed}
       <span class="text-red-600 dark:text-red-300"
-        >{runtime.state === 'failed' ? '' : $t('failed')} {coverage.failed.toLocaleString($locale)}</span
+        >{runtime.state === 'failed' ? '' : $t(runtime.ingest ? 'pipeline.ingest_error' : 'failed')}
+        {coverage.failed.toLocaleString($locale)}</span
       >
     {/if}
     {#if coverage?.blocked}

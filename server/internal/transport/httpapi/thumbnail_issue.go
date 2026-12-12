@@ -10,7 +10,7 @@ func (s *Server) thumbnailIssues(w http.ResponseWriter, r *http.Request, actor d
 	if after != "" && !validID(after) {
 		return invalidBody()
 	}
-	rows, err := s.manualJobs.ThumbnailIssues(r.Context(), after, nil)
+	rows, err := s.manualJobs.ThumbnailIssues(r.Context(), after, nil, r.URL.Query().Get("scope") == "ingest")
 	if err != nil {
 		return err
 	}

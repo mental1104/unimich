@@ -36,7 +36,7 @@ WITH pending AS (SELECT unnest(sqlc.arg(library_ids)::uuid[]) AS "libraryId", un
         WHERE a."deletedAt" IS NULL
       ), tasks AS (
         -- 与原 LATERAL VALUES 等价展开，便于 sqlc 静态识别 task 列名和布尔类型。
-        SELECT f.id, 'library'::text AS name, true AS done, true AS ready, NULL::text AS task_name, 'assets'::text AS unit FROM facts f
+        SELECT f.id, 'library'::text AS name, true AS done, true AS ready, 'thumbnail-generation'::text AS task_name, 'assets'::text AS unit FROM facts f
         UNION ALL SELECT f.id, 'thumbnailGeneration', f.has_thumbnail AND f.has_preview AND f.thumbhash IS NOT NULL, f.has_status AND f.has_exif, 'thumbnail-generation', 'assets' FROM facts f WHERE f.visibility != 'hidden'
         UNION ALL SELECT f.id, 'smartSearch', f.has_embedding, f.has_status AND f.has_preview, NULL, 'assets' FROM facts f WHERE f.visibility != 'hidden'
         UNION ALL SELECT f.id, 'faceDetection', f."facesRecognizedAt" IS NOT NULL, f.has_status AND f.has_preview, 'face-detection', 'assets' FROM facts f WHERE f.visibility != 'hidden'
@@ -51,6 +51,7 @@ WITH pending AS (SELECT unnest(sqlc.arg(library_ids)::uuid[]) AS "libraryId", un
           AND face."sourceType" = 'machine-learning' AND f.visibility != 'hidden'
       ), classified AS (
         SELECT t.name, t.unit, CASE
+          WHEN t.name='library' AND s.status='skipped' AND s."errorMessage"='no-media-streams' THEN 'failed'
           WHEN t.name='nikonPairing' AND s.status IN ('failed','queued','running') THEN s.status
           WHEN t.done OR (t.name = 'nikonPairing' AND s.status IN ('completed', 'skipped')) THEN 'completed'
           WHEN t.name IN ('thumbnailGeneration','smartSearch','faceDetection','ocr','duplicateDetection')

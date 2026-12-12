@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
+  let { ingest = false }: { ingest?: boolean } = $props();
   type Issue = { id: string; path: string; status: string; reason: string; attempts: number; last: string | null };
   let rows = $state<Issue[]>([]);
   let busy = $state(false);
@@ -29,7 +30,7 @@
         const payload = await result.json();
         accepted = payload.accepted;
       }
-      const response = await fetch(url + '?after=' + encodeURIComponent(after), {
+      const response = await fetch(url + '?after=' + encodeURIComponent(after) + (ingest ? '&scope=ingest' : ''), {
         credentials: 'include',
         cache: 'no-store',
       });
@@ -48,7 +49,7 @@
 </script>
 
 <section class="flex flex-col gap-2 text-sm">
-  <h3 class="font-semibold">{$t('pipeline.thumbnail_issues')} · {rows.length}</h3>
+  <h3 class="font-semibold">{$t(ingest ? 'pipeline.ingest_issues' : 'pipeline.thumbnail_issues')} · {rows.length}</h3>
   <div class="flex flex-wrap gap-2">
     <button type="button" class={controls} disabled={busy} onclick={() => void load()}>{$t('refresh')}</button>
     {#if retryable.length}<button
@@ -78,18 +79,20 @@
       <li class="space-y-1 py-2">
         <p class="break-all">{row.path}</p>
         <p class={row.status === 'failed' ? 'text-red-600' : 'text-amber-700 dark:text-amber-300'}>
-          {row.reason === 'no-media-streams' ? $t('pipeline.no_streams') : row.reason || $t('pipeline.not_started')}
+          {row.reason === 'no-media-streams'
+            ? $t(ingest ? 'pipeline.ingest_empty' : 'pipeline.no_streams')
+            : row.reason || $t('pipeline.not_started')}
         </p>
-        <div class="flex items-center justify-between gap-1">
-          <span class="text-xs"
-            >{$t('pipeline.attempt_count', { values: { count: row.attempts } })} · {row.last
-              ? new Date(row.last).toLocaleString()
-              : '—'}</span
-          >
-          <button type="button" class={controls} disabled={busy} onclick={() => void load(cursor, [row.id])}
-            >{$t('retry')}</button
-          >
-        </div>
+        {#if !ingest}<div class="flex items-center justify-between gap-1">
+            <span class="text-xs"
+              >{$t('pipeline.attempt_count', { values: { count: row.attempts } })} · {row.last
+                ? new Date(row.last).toLocaleString()
+                : '—'}</span
+            >
+            <button type="button" class={controls} disabled={busy} onclick={() => void load(cursor, [row.id])}
+              >{$t('retry')}</button
+            >
+          </div>{/if}
       </li>
     {/each}
   </ul>

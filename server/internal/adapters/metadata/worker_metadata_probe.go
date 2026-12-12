@@ -174,6 +174,8 @@ func (s *WorkerMetadataProbe) ProbeWorkerMetadata(ctx context.Context, path stri
 		return workerMetadataInt(a["bit_rate"]) > workerMetadataInt(b["bit_rate"])
 	})
 	out := ports.WorkerMetadataVideoInfo{Format: ports.WorkerMetadataVideoFormat{FormatName: workerMetadataOptional(format["format_name"]), FormatLongName: workerMetadataOptional(format["format_long_name"]), Duration: workerMetadataFloat(format["duration"]), Bitrate: workerMetadataInt(format["bit_rate"])}, VideoStreams: []ports.WorkerMetadataVideoStream{}, AudioStreams: []ports.WorkerMetadataAudioStream{}}
+	// 过滤前确认零轨道，封面、字幕或未识别编码不算空容器。
+	out.Format.NoMediaStreams = len(streams) == 0 && format["nb_streams"] == "0" && format["format_name"] != ""
 	for _, stream := range streams {
 		codec := workerMetadataOptional(stream["codec_name"])
 		if stream["codec_type"] == "audio" && stream["codec_name"] != "unknown" {

@@ -10,6 +10,7 @@ import (
 
 // WorkerMetadataVideoFormat 是原ffprobe format投影；缺少字符串保留省略，数值parse失败为0。
 type WorkerMetadataVideoFormat struct {
+	NoMediaStreams bool    `json:"-"`
 	FormatName     *string `json:"formatName,omitempty"`
 	FormatLongName *string `json:"formatLongName,omitempty"`
 	Duration       float64 `json:"duration"`
@@ -146,6 +147,7 @@ type WorkerMetadataReader interface {
 
 // WorkerMetadataAsset 是单资产提取所需的原数据库快照；BackupChecksum存在即走引用原片恢复，不改数据库原片路径。
 type WorkerMetadataAsset struct {
+	NoMediaStreams bool `json:"-"`
 	// ContentVersion 仅为本任务恢复路径标识，文件时间仍用逻辑资产时间，不写入数据库。
 	ContentVersion                                                    bool
 	ID, OwnerID, ClusterGroupID, Type, OriginalPath, OriginalFileName string

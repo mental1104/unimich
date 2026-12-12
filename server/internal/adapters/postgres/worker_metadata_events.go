@@ -61,3 +61,12 @@ func (s *IdentityStore) WorkflowTriggerIDs(ctx context.Context, owner, trigger s
 	ids, err := s.queries.WorkflowTriggerIDs(ctx, sqlcgen.WorkflowTriggerIDsParams{OwnerId: owner, Trigger: trigger})
 	return ids, workerStoreFailure(err)
 }
+
+// MarkEmptyMedia 复用缩略图已有跳过原因，不制造一次缩略图尝试。重新提取到有效流后由正常入队路径清除。
+func (s *IdentityStore) MarkEmptyMedia(ctx context.Context, id string) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO fork_asset_task_status ("assetId","taskName",status,"completedAt","errorMessage")
+ VALUES ($1,'thumbnail-generation','skipped',now(),'no-media-streams')
+ ON CONFLICT ("assetId","taskName") DO UPDATE SET status='skipped',generation=fork_asset_task_status.generation+1,
+ "queuedAt"=NULL,"startedAt"=NULL,"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),"errorMessage"=excluded."errorMessage"`, id)
+	return workerStoreFailure(err)
+}

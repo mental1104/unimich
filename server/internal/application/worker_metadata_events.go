@@ -104,11 +104,17 @@ func (s *WorkerMetadataEvents) WorkerMetadataExtracted(ctx context.Context, asse
 			}
 		}
 	}
+	// 零轨道保留入库与模板事件，直接记录跳过，避免重复解码。
+	if asset.NoMediaStreams {
+		if err := s.store.MarkEmptyMedia(ctx, asset.ID); err != nil {
+			return err
+		}
+	}
 	if s.templateEnabled {
 		if err := s.jobs.QueueWorkerMetadataTemplate(ctx, asset.ID, source); err != nil {
 			return err
 		}
-	} else {
+	} else if !asset.NoMediaStreams {
 		if err := s.store.QueueWorkerMetadataEventTask(ctx, asset.ID, "thumbnail-generation"); err != nil {
 			return err
 		}

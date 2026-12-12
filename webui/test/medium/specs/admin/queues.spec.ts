@@ -420,3 +420,65 @@ test('keeps empty media out of failed thumbnail retries', async ({ page, api }) 
   await panel.getByText('pipeline.job_history').click();
   await expect(panel.getByText(/pipeline.retained_failed/)).toBeVisible();
 });
+
+test('reports empty videos on ingestion without offering destructive actions', async ({ page, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const statistics = { active: 0, waiting: 0, completed: 0, failed: 0, paused: 0, delayed: 0 };
+  await page.route('**/api/queues/*', (route) =>
+    route.fulfill({ json: { name: route.request().url().split('/').at(-1), statistics, isPaused: false } }),
+  );
+  await page.route('**/api/queues', (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: QueueName.MetadataExtraction,
+          isPaused: false,
+          statistics,
+          metadataProgress: {
+            total: 2,
+            completed: 2,
+            failed: 0,
+            running: 0,
+            queued: 0,
+            skipped: 0,
+            notStarted: 0,
+            pipeline: {
+              library: { total: 2, completed: 1, failed: 1, blocked: 0, notStarted: 0 },
+              thumbnailGeneration: { total: 2, completed: 1, skipped: 1, failed: 0, notStarted: 0 },
+            },
+          },
+        },
+        { name: QueueName.Library, isPaused: false, statistics },
+        { name: QueueName.ThumbnailGeneration, isPaused: false, statistics },
+      ],
+    }),
+  );
+  await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  await page.route('**/api/fork/thumbnail-issues?*scope=ingest', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'sample',
+          path: 'synthetic/empty.mp4',
+          status: 'skipped',
+          reason: 'no-media-streams',
+          attempts: 0,
+          last: null,
+        },
+      ],
+    }),
+  );
+  await page.goto(Route.queues());
+  const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
+  const node = canvas.getByRole('button', { name: /pipeline.ingest / });
+  await expect(node).toContainText('pipeline.ingest_error 1');
+  await expect(node).toContainText('1 / 2');
+  await expect(canvas.getByRole('button', { name: /thumbnail_generation_job/ })).toContainText('asset_skipped');
+  await node.click();
+  const panel = page.getByRole('complementary', { name: 'pipeline.ingest' });
+  await expect(panel).toContainText('synthetic/empty.mp4');
+  await expect(panel).toContainText('pipeline.ingest_empty');
+  await expect(panel.getByRole('listitem').filter({ hasText: 'synthetic/empty.mp4' }).getByRole('button')).toHaveCount(
+    0,
+  );
+});

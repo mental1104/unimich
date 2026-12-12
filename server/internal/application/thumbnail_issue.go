@@ -7,10 +7,10 @@ import (
 )
 
 type thumbnailIssueReader interface {
-	ThumbnailIssues(context.Context, string, []string) ([]domain.ThumbnailIssue, error)
+	ThumbnailIssues(context.Context, string, []string, bool) ([]domain.ThumbnailIssue, error)
 }
 
-func (s *ManualJobs) ThumbnailIssues(ctx context.Context, after string, ids []string) ([]domain.ThumbnailIssue, error) {
+func (s *ManualJobs) ThumbnailIssues(ctx context.Context, after string, ids []string, ingest bool) ([]domain.ThumbnailIssue, error) {
 	if after == "" {
 		after = "00000000-0000-0000-0000-000000000000"
 	}
@@ -18,14 +18,14 @@ func (s *ManualJobs) ThumbnailIssues(ctx context.Context, after string, ids []st
 	if !ok {
 		return nil, errors.New("thumbnail issue reader unavailable")
 	}
-	return reader.ThumbnailIssues(ctx, after, ids)
+	return reader.ThumbnailIssues(ctx, after, ids, ingest)
 }
 
 func (s *ManualJobs) RetryThumbnails(ctx context.Context, ids []string) (int, error) {
 	if len(ids) == 0 || len(ids) > 100 {
 		return 0, &domain.Fault{Kind: domain.Invalid, Message: "Expected 1 to 100 thumbnail IDs"}
 	}
-	rows, err := s.ThumbnailIssues(ctx, "", ids)
+	rows, err := s.ThumbnailIssues(ctx, "", ids, false)
 	if err != nil {
 		return 0, err
 	}

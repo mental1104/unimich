@@ -275,6 +275,7 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 			return "", e
 		}
 	}
+	asset.NoMediaStreams = asset.Type == "VIDEO" && result.Format != nil && result.Format.NoMediaStreams
 	return "", s.deps.Events.WorkerMetadataExtracted(ctx, asset, source)
 }
 
