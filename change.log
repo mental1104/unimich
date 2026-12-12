@@ -1,3 +1,7 @@
+2026-12-12 指定元数据缺口定向处理
+- 来源 dev b16933d7d 起，沿用官方 v3.4.2，未同步上游。按用户指定范围使用现有 jobqueue 适配器按稳定作业 ID 补投两条已登记的图片元数据，均执行一次并完成。视频由 Mac mini 一次性复用 Worker 的读取、日期、流和关键帧解析逻辑，大文件启用大文件读取与 ExifTool 默认传感器样本限制，最大两项由 NAS 隔离只读探测后交由 Mac 解析。未修改常驻 Worker 的 INSV 策略、接口、数据库结构、客户端或原片。
+- 写前校验私有快照、源版本和原状态，复用 worker_metadata.sql 在事务内写回并复核 34 项视频。逐项核对新 EXIF、音视频流、关键帧包数、账本与旧状态时间。另 1 项原片缺少容器索引，保持原记录不变。未追加视频缩略图等下游作业，未验证播放或移动端。API 和 Worker 健康。异常时用私有快照逐行比对，仅回退本次增量，保留后续写入。Mac 临时媒体副本逐项清理，收尾清除约 94 MiB 临时工具与探测数据，保留单份 64 KiB 恢复快照及校验。
+
 2026-12-12 修复待整理与相簿平铺加载失败
 - 来源 dev 24cda0fe7，集成在 ab56c9ca0 之后，沿用官方 v3.4.2，未同步上游。线上 POST /api/fork/search/collection 出现 400。search_collection.go 补齐 page、albumIds、excludedIds、rules 的 JSON 标签，避免共用 decode 丢弃字段；保留既有校验、鉴权与查询范围，官方 API、SDK、数据库和各端代码不变。
 - search_collection_test.go 新增 Web 正常请求穿过实际处理器到存储边界的断言，修复前三例全部失败，修复后 Go HTTP 包通过。Mac 内置盘复用 Go 缓存，保留线上 mobile-presence r2 源码，Apple Container 构建 linux/amd64 API。在独立 PostgreSQL 17.11、Valkey 与合成账号下实测平铺、无规则、收藏、组合排除均 HTTP 200，逐项核对 1/3/2/0 项；104 项分页 100+4 无重复。线上 Web Chromium 两例提取实际请求交由隔离 API 验证，展示用模拟数据。真实生产账号与图库未验证。
