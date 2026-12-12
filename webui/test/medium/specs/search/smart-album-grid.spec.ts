@@ -125,3 +125,53 @@ test('a failed smart catalog does not block ordinary albums and is retryable', a
   await page.getByRole('main').getByRole('button', { name: 'retry', exact: true }).click();
   await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
 });
+
+test('initial directory waits for regular albums when the smart catalog resolves first', async ({
+  page,
+  context,
+  data,
+  api,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const folder = { id: crypto.randomUUID(), name: 'Rules' };
+  const asset = factory.asset({ ownerId: data.user.id });
+  data.addAssets(asset);
+  data.addAlbums(factory.album({ albumName: 'Regular', customGroupName: 'Trips' }));
+  const gate = Promise.withResolvers<void>();
+  await context.route('**/api/albums', async (r) => {
+    await gate.promise;
+    await r.fallback();
+  });
+  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({
+      json: {
+        folders: [folder],
+        presets: [
+          {
+            id: crypto.randomUUID(),
+            folderId: folder.id,
+            name: 'Smart',
+            coverAssetId: asset.id,
+            conditions: { city: 'Kyoto' },
+          },
+        ],
+      },
+    }),
+  );
+  const loaded = page.waitForResponse('**/api/fork/search-presets/catalog');
+  await page.goto(Route.albums());
+  await loaded;
+  const groups = page.getByRole('navigation', { name: 'album_group_navigation' });
+  try {
+    await expect(groups.getByRole('status')).toBeVisible();
+    await expect(groups.getByRole('button')).toHaveCount(0);
+    await expect(page.getByTestId('smart-album-card')).toHaveCount(0);
+  } finally {
+    gate.resolve();
+  }
+  await expect(groups.getByRole('button', { name: /Trips/ })).toBeVisible();
+  await expect(groups.getByRole('button', { name: /Rules/ })).toBeVisible();
+  await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
+  await expect(page.getByTestId('album-card')).toHaveCount(1);
+});

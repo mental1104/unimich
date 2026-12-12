@@ -262,3 +262,54 @@ func (s *AlbumStore) AlbumMapMarkers(ctx context.Context, albumID string) ([]dom
 	}
 	return result, nil
 }
+
+// AlbumViews 对权限、成员和资产统计使用同一只读快照，避免相册数增加时逐项往返。
+func (s *AlbumStore) AlbumViews(ctx context.Context, userID string, query domain.AlbumQuery) ([]domain.AlbumView, error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	snapshot := AlbumStore{q: sqlcgen.New(tx)}
+	rows, err := snapshot.Albums(ctx, userID, query)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return []domain.AlbumView{}, nil
+	}
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	members, err := snapshot.q.ListAlbumMembers(ctx, sqlcgen.ListAlbumMembersParams{Ids: ids, ActorID: userID})
+	if err != nil {
+		return nil, err
+	}
+	stats, err := snapshot.q.ListAlbumMetadata(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return assembleAlbumViews(rows, members, stats), nil
+}
+
+func assembleAlbumViews(rows []domain.Album, members []sqlcgen.ListAlbumMembersRow, stats []sqlcgen.ListAlbumMetadataRow) []domain.AlbumView {
+	views := make([]domain.AlbumView, len(rows))
+	byID := make(map[string]*domain.AlbumView, len(rows))
+	for i, row := range rows {
+		views[i] = domain.AlbumView{Album: row, Members: []domain.AlbumMember{}}
+		byID[row.ID] = &views[i]
+	}
+	for _, m := range members {
+		v := byID[m.AlbumId]
+		v.HasSharedLink = m.HasSharedLink
+		v.Members = append(v.Members, domain.AlbumMember{Role: m.Role, User: domain.User{ID: m.ID, Email: m.Email, Name: m.Name, ProfileImagePath: m.ProfileImagePath, AvatarColor: m.AvatarColor, ProfileChangedAt: m.ProfileChangedAt, ProfileChangedText: m.ProfileChangedText}})
+	}
+	for _, meta := range stats {
+		byID[meta.AlbumId].Metadata = domain.AlbumMetadata{Count: meta.Count, Start: &meta.StartDate, End: &meta.EndDate, LastModified: &meta.LastModified}
+	}
+	return views
+}

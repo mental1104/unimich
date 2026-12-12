@@ -57,6 +57,8 @@
       : (page.shallow?.url ?? page.url).searchParams.get('category'),
   );
   const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
+  // 首次加载时并行请求两份目录，避免只渲染规则并抢先为每张智能卡片请求封面。
+  const loadingDirectory = $derived(queries.ownedAlbums.isPending || smartCatalog.isPending);
   const folders = $derived(smartCatalog.data?.folders ?? []);
   const smartAlbums = $derived(
     (smartCatalog.data?.presets ?? []).map((preset) => ({
@@ -280,33 +282,35 @@
         >
           {$t('group_custom')}
         </h2>
-        <button
-          type="button"
-          class="mb-1 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-gray-100 md:w-full dark:hover:bg-immich-dark-gray {groupName ===
-          null
-            ? 'bg-immich-primary/10'
-            : ''}"
-          aria-pressed={groupName === null}
-          onclick={() => selectGroup(null)}
-        >
-          <span class="grow whitespace-nowrap md:whitespace-normal">{$t('album_all_groups')}</span><span
-            class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{categoryAlbums.length}</span
-          >
-        </button>
-        {#each navigationGroups as group (group.name)}
-          <button
+        {#if loadingDirectory}<p role="status" class="px-3 py-2 text-sm">{$t('loading')}</p>{:else}<button
             type="button"
             class="mb-1 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-gray-100 md:w-full dark:hover:bg-immich-dark-gray {groupName ===
-            group.name
+            null
               ? 'bg-immich-primary/10'
               : ''}"
-            aria-pressed={groupName === group.name}
-            onclick={() => selectGroup(group.name)}
+            aria-pressed={groupName === null}
+            onclick={() => selectGroup(null)}
           >
-            <span class="grow whitespace-nowrap md:break-all md:whitespace-normal">{group.name || $t('ungrouped')}</span
-            ><span class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{group.count}</span>
+            <span class="grow whitespace-nowrap md:whitespace-normal">{$t('album_all_groups')}</span><span
+              class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{categoryAlbums.length}</span
+            >
           </button>
-        {/each}
+          {#each navigationGroups as group (group.name)}
+            <button
+              type="button"
+              class="mb-1 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-gray-100 md:w-full dark:hover:bg-immich-dark-gray {groupName ===
+              group.name
+                ? 'bg-immich-primary/10'
+                : ''}"
+              aria-pressed={groupName === group.name}
+              onclick={() => selectGroup(group.name)}
+            >
+              <span class="grow whitespace-nowrap md:break-all md:whitespace-normal"
+                >{group.name || $t('ungrouped')}</span
+              ><span class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{group.count}</span>
+            </button>
+          {/each}
+        {/if}
       </nav>
       <div class="min-w-0 p-3 md:p-4">
         <p class="mb-2 text-sm text-immich-fg/70 dark:text-immich-dark-fg/70">
@@ -314,7 +318,7 @@
         </p>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">{groupName === null ? categoryName : groupName || $t('ungrouped')}</h2>
-          {#if !selectionMode && hasRegular}
+          {#if !loadingDirectory && !selectionMode && hasRegular}
             <div class="flex rounded-full bg-gray-100 p-1 text-sm dark:bg-immich-dark-gray">
               {#each [false, true] as mode (mode)}
                 <button
@@ -336,10 +340,9 @@
             <Button size="small" onclick={() => queries.ownedAlbums.refetch()}>{$t('retry')}</Button>
           </div>
         {/if}
-        {#if queries.ownedAlbums.isPending}
+        {#if loadingDirectory}
           <p role="status" class="p-4 text-sm">{$t('loading')}</p>
-        {/if}
-        {#if requestedFolderId && requestedFolderId !== 'ungrouped' && !linkedFolder}
+        {:else if requestedFolderId && requestedFolderId !== 'ungrouped' && !linkedFolder}
           {#if smartCatalog.data}<p class="p-4">{$t('saved_searches_folder_missing')}</p>
             <Button href={Route.albums()}>{$t('all_albums')}</Button>{/if}
         {:else if folder && visibleSmart.length === 0 && !hasRegular}<p class="p-4">

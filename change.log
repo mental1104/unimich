@@ -1,3 +1,8 @@
+2026-12-12 批量读取普通相簿并统一首屏分组加载
+- 来源 dev 2298c0aef，沿用 v3.4.2，未同步上游。参照官方 AlbumService.getAll 按 ID 批量统计。Go Albums.List 保留封面修复、ListAlbums 可见性筛选和顺序，用同一只读快照批量加载成员、分享与统计。sqlc v1.31.1 重生成 albums.sql.go。Web 相册页与侧栏并行获取两类目录，首屏不展示只有智能规则的临时分组，不提前触发封面查询，失败可独立重试。无迁移、API 或客户端协议变化。
+- NAS PostgreSQL 17 本机 Unix socket 单连接，154 相册，库内 139761 条相册资产关联。后台队列运行中，不清缓存，5 轮每轮同一只读快照依次执行原列表与新列表，逐字段一致。排除封面修复、事务控制及 HTTP，读查询 617→3，耗时毫秒 735/1312/890/2230/2013→691/364/288/589/379，中位数 1312→379。未测私人账号端到端、冷缓存或并发容量，无法据此认定七八秒延迟全部消除。
+- Mac 构建 linux/amd64，聚合单测通过，应用与 HTTP 测试包编译通过。Web 3.4.2 构建、TypeScript、Svelte、定向 ESLint、23 项 Vitest 通过。NAS albums-batch-1212-r2 镜像与 1302 个静态文件校验通过，API 健康，线上页面配模拟接口 Chromium 10 项通过，覆盖普通目录延迟、断连、混合组、返回和两档宽度。未做原生或官方客户端验收。复用缓存，清理过期镜像和约 153 MiB Mac 临时构建、754 MiB NAS 中转及 Web 暂存。回退可用 web-albums-batch-1212 下 api-before.yml 与 previous.tar.gz 恢复并重建 API。
+
 2026-12-12 照片配对覆盖范围提示
 - 来源 dev c9184cc02，沿用官方 v3.4.2，未同步上游。Web PipelineCanvas 和 PipelineNode 复用 Tooltip，增加独立的照片配对信息按钮，解释视频及其他排除条件。同步中英文文案。保留接入旁路及配对操作，无调度、API、数据库、移动端变更。
 - Mac mini 内置盘复用缓存重建 Web 3.4.2，tsc、Svelte、定向 ESLint、Vitest 13 项通过。Chromium 本地和 NAS 实际网页配模拟接口各 8 项通过，含悬停、Tab 和 Escape；线上 1302 个文件校验及健康检查通过，未使用私人管理员登录态测试写操作。清理约 21 MiB 临时传输包。回退可恢复 web-pairing-scope-20261212/previous.tar.gz 并重启 Web 宿主。

@@ -116,3 +116,18 @@ UPDATE public.album target SET "albumThumbnailAssetId"=(SELECT aa."assetId" FROM
 WHERE aa."albumId"=target.id AND a."deletedAt" IS NULL ORDER BY a."fileCreatedAt" DESC LIMIT 1)
 WHERE (target."albumThumbnailAssetId" IS NULL AND EXISTS(SELECT 1 FROM public.album_asset aa JOIN public.asset a ON a.id=aa."assetId" WHERE aa."albumId"=target.id AND a."deletedAt" IS NULL))
 OR (target."albumThumbnailAssetId" IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.album_asset aa JOIN public.asset a ON a.id=aa."assetId" WHERE aa."albumId"=target.id AND aa."assetId"=target."albumThumbnailAssetId" AND a."deletedAt" IS NULL));
+
+-- 列表只处理 ListAlbums 已鉴权的集合。成员和统计分开，避免多人相册重复计算资产。
+-- name: ListAlbumMembers :many
+SELECT au."albumId",u.id,u.email,u.name,u."profileImagePath",u."avatarColor",u."profileChangedAt",
+COALESCE(to_json(u."profileChangedAt")#>>'{}','')::text AS profile_changed_text,au.role::varchar AS role,
+EXISTS(SELECT 1 FROM public.shared_link sl WHERE sl."albumId"=au."albumId") AS has_shared_link
+FROM public.album_user au JOIN public."user" u ON u.id=au."userId"
+WHERE au."albumId"=ANY(sqlc.arg(ids)::uuid[])
+ORDER BY au."albumId",au.role,(au."userId"=sqlc.arg(actor_id)::uuid) DESC,u.name ASC;
+
+-- name: ListAlbumMetadata :many
+SELECT aa."albumId",count(a.id)::bigint AS count,((min(a."localDateTime" AT TIME ZONE 'UTC'))::date)::timestamptz AS start_date,
+((max(a."localDateTime" AT TIME ZONE 'UTC'))::date)::timestamptz AS end_date,max(a."updatedAt")::timestamptz AS last_modified
+FROM public.album_asset aa JOIN public.asset a ON a.id=aa."assetId"
+WHERE aa."albumId"=ANY(sqlc.arg(ids)::uuid[]) AND a."deletedAt" IS NULL AND a.visibility IN ('timeline','archive') GROUP BY aa."albumId";

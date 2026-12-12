@@ -106,19 +106,7 @@ func (s *Albums) List(ctx context.Context, actor domain.Actor, query domain.Albu
 	if e := s.store.RepairAlbumThumbnails(ctx); e != nil {
 		return nil, e
 	}
-	rows, e := s.store.Albums(ctx, actor.User.ID, query)
-	if e != nil {
-		return nil, e
-	}
-	result := make([]domain.AlbumView, 0, len(rows))
-	for _, row := range rows {
-		view, e := s.albumView(ctx, row.ID, actor.User.ID, false, false)
-		if e != nil {
-			return nil, e
-		}
-		result = append(result, view)
-	}
-	return result, nil
+	return s.store.AlbumViews(ctx, actor.User.ID, query)
 }
 
 // Get 在 ctx 下检查 actor 对 id 的读取权限，返回实际聚合、标签及共享贡献者。

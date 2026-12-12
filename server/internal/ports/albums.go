@@ -21,6 +21,8 @@ type AlbumNotificationJobs interface {
 
 // AlbumStore 定义相册用例需要的持久化能力；所有 ctx 取消向数据库传播，不向上暴露 sqlc 模型。
 type AlbumStore interface {
+	// AlbumViews 按授权范围批量读取相册、成员和统计，沿用列表顺序。
+	AlbumViews(ctx context.Context, userID string, query domain.AlbumQuery) ([]domain.AlbumView, error)
 	// ActiveAlbumUsers 返回 ids 中仍有效的账号，供普通相册创建与分享验证，不授予管理读取权限。
 	ActiveAlbumUsers(ctx context.Context, ids []string) ([]string, error)
 	// AlbumDefaultOrder 返回 userID 的实际相册排序偏好，无覆盖值时使用 desc。

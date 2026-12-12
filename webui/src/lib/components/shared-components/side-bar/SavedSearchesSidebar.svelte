@@ -225,7 +225,7 @@
 />
 {#if tree.expanded}
   <div aria-busy={moving} id="saved-search-rule-tree" class="ps-7 pb-2 text-sm" aria-label={$t('album_all_groups')}>
-    {#if catalog.isPending}<p role="status" class="px-3 py-2 opacity-60">{$t('loading')}</p>
+    {#if catalog.isPending || regular.isPending}<p role="status" class="px-3 py-2 opacity-60">{$t('loading')}</p>
     {:else if catalog.isError}<Button size="small" variant="ghost" onclick={() => catalog.refetch()}
         >{$t('retry')}</Button
       >

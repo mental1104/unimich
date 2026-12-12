@@ -405,6 +405,106 @@ func (q *Queries) InsertAlbumTags(ctx context.Context, arg InsertAlbumTagsParams
 	return err
 }
 
+const listAlbumMembers = `-- name: ListAlbumMembers :many
+SELECT au."albumId",u.id,u.email,u.name,u."profileImagePath",u."avatarColor",u."profileChangedAt",
+COALESCE(to_json(u."profileChangedAt")#>>'{}','')::text AS profile_changed_text,au.role::varchar AS role,
+EXISTS(SELECT 1 FROM public.shared_link sl WHERE sl."albumId"=au."albumId") AS has_shared_link
+FROM public.album_user au JOIN public."user" u ON u.id=au."userId"
+WHERE au."albumId"=ANY($1::uuid[])
+ORDER BY au."albumId",au.role,(au."userId"=$2::uuid) DESC,u.name ASC
+`
+
+type ListAlbumMembersParams struct {
+	Ids     []string
+	ActorID string
+}
+
+type ListAlbumMembersRow struct {
+	AlbumId            string
+	ID                 string
+	Email              string
+	Name               string
+	ProfileImagePath   string
+	AvatarColor        *string
+	ProfileChangedAt   time.Time
+	ProfileChangedText string
+	Role               string
+	HasSharedLink      bool
+}
+
+// 列表只处理 ListAlbums 已鉴权的集合。成员和统计分开，避免多人相册重复计算资产。
+func (q *Queries) ListAlbumMembers(ctx context.Context, arg ListAlbumMembersParams) ([]ListAlbumMembersRow, error) {
+	rows, err := q.db.Query(ctx, listAlbumMembers, arg.Ids, arg.ActorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAlbumMembersRow{}
+	for rows.Next() {
+		var i ListAlbumMembersRow
+		if err := rows.Scan(
+			&i.AlbumId,
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.ProfileImagePath,
+			&i.AvatarColor,
+			&i.ProfileChangedAt,
+			&i.ProfileChangedText,
+			&i.Role,
+			&i.HasSharedLink,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAlbumMetadata = `-- name: ListAlbumMetadata :many
+SELECT aa."albumId",count(a.id)::bigint AS count,((min(a."localDateTime" AT TIME ZONE 'UTC'))::date)::timestamptz AS start_date,
+((max(a."localDateTime" AT TIME ZONE 'UTC'))::date)::timestamptz AS end_date,max(a."updatedAt")::timestamptz AS last_modified
+FROM public.album_asset aa JOIN public.asset a ON a.id=aa."assetId"
+WHERE aa."albumId"=ANY($1::uuid[]) AND a."deletedAt" IS NULL AND a.visibility IN ('timeline','archive') GROUP BY aa."albumId"
+`
+
+type ListAlbumMetadataRow struct {
+	AlbumId      string
+	Count        int64
+	StartDate    time.Time
+	EndDate      time.Time
+	LastModified time.Time
+}
+
+func (q *Queries) ListAlbumMetadata(ctx context.Context, ids []string) ([]ListAlbumMetadataRow, error) {
+	rows, err := q.db.Query(ctx, listAlbumMetadata, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAlbumMetadataRow{}
+	for rows.Next() {
+		var i ListAlbumMetadataRow
+		if err := rows.Scan(
+			&i.AlbumId,
+			&i.Count,
+			&i.StartDate,
+			&i.EndDate,
+			&i.LastModified,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAlbums = `-- name: ListAlbums :many
 SELECT a.id, a."albumName", a."createdAt", a."albumThumbnailAssetId", a."updatedAt", a.description, a."deletedAt", a."isActivityEnabled", a."order", a."updateId", a."customGroupName" FROM public.album a JOIN public.album_user au ON au."albumId"=a.id AND au."userId"=$1::uuid
 WHERE a."deletedAt" IS NULL AND (
