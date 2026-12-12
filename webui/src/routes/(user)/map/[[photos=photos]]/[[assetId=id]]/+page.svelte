@@ -60,14 +60,10 @@
 </script>
 
 {#if config.map.enabled}
-  <UserPageLayout title={data.meta.title}>
-    <div class="isolate flex size-full flex-col sm:flex-row">
-      <div
-        class={[
-          'min-h-0',
-          isTimelinePanelVisible ? 'h-1/2 w-full pb-2 sm:h-full sm:w-2/3 sm:pe-2 sm:pb-0' : 'size-full',
-        ]}
-      >
+  <UserPageLayout>
+    <h1 class="sr-only">{data.meta.title}</h1>
+    <div class="isolate -m-2 flex h-[calc(100%+1rem)] flex-col sm:flex-row">
+      <div class={['min-h-0', isTimelinePanelVisible ? 'h-1/2 w-full sm:h-full sm:w-2/3' : 'size-full']}>
         {#await import('#lib/components/shared-components/map/Map.svelte')}
           {#await delay(timeToLoadTheMap) then}
             <!-- show the loading spinner only if loading the map takes too much time -->
@@ -88,7 +84,7 @@
       </div>
 
       {#if isTimelinePanelVisible && selectedClusterBBox}
-        <div class="h-1/2 min-h-0 w-full pt-2 sm:h-full sm:w-1/3 sm:ps-2 sm:pt-0">
+        <div class="h-1/2 min-h-0 w-full bg-immich-bg px-3 pt-2 shadow-lg sm:h-full sm:w-1/3 dark:bg-immich-dark-bg">
           <MapTimelinePanel
             bbox={selectedClusterBBox}
             {selectedClusterIds}

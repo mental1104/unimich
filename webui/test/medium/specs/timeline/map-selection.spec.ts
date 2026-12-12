@@ -125,3 +125,65 @@ test('explicit viewport selection continues following the map', async ({ page, d
   await page.setViewportSize({ width: 1250, height: 900 });
   await expect.poll(() => api.getTimeBuckets.calls.length).toBeGreaterThan(before);
 });
+
+test('switches between the latest photo, count and density without fetching more markers', async ({
+  page,
+  data,
+  api,
+}) => {
+  const assets = Array.from({ length: 3 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets(assets);
+  api.on({
+    getMapMarkers: () => ({
+      json: assets.map(({ id }, index) => ({
+        id,
+        lat: 31.2,
+        lon: index === 2 ? 118.2 : 121.4,
+        city: null,
+        state: null,
+        country: null,
+      })),
+    }),
+  });
+  await page.goto(Route.map());
+  const map = page.locator('.photo-map');
+  const pins = map.locator('.maplibregl-marker');
+  const cluster = pins.filter({ hasText: '2' });
+  await expect(pins).toHaveCount(2);
+  await expect(cluster.locator('img')).toHaveAttribute('src', new RegExp(assets[0].id + '/thumbnail.*size=thumbnail'));
+  await expect(pins.locator('img')).toHaveCount(2);
+  const counts = map.getByRole('button', { name: 'map_count_mode' });
+  await counts.click();
+  await expect(counts).toHaveAttribute('aria-pressed', 'true');
+  await expect(pins.locator('img')).toHaveCount(0);
+  await expect(cluster).toBeVisible();
+  await map.getByRole('button', { name: 'map_heat_mode' }).click();
+  await expect(map.getByText('map_density_low', { exact: false })).toBeVisible();
+  await expect(pins).toHaveCount(0);
+  await map.getByRole('button', { name: 'photos', exact: true }).click();
+  await expect(cluster.locator('img')).toBeVisible();
+  expect(api.getMapMarkers.calls).toHaveLength(1);
+});
+
+test('uses compact counts at world scale and restores photos when fitting a small region', async ({
+  page,
+  data,
+  api,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const asset = factory.asset({ ownerId: data.user.id });
+  data.addAssets(asset);
+  api.on({
+    getMapMarkers: () => ({ json: [{ id: asset.id, lat: 30, lon: 110, city: null, state: null, country: null }] }),
+  });
+  await page.goto(Route.map({ zoom: 2, lat: 30, lng: 110 }));
+  const pin = page.locator('.maplibregl-marker');
+  await expect(pin.getByText('1', { exact: true })).toBeVisible();
+  await expect(pin.locator('img')).toHaveCount(0);
+  await page.getByRole('button', { name: 'map_fit_photos' }).click();
+  await expect(pin.locator('img')).toBeVisible();
+  await expect(pin).toBeInViewport();
+  await page.getByRole('button', { name: 'map_heat_mode' }).click();
+  await expect(page.getByText('map_density_low', { exact: false })).toBeVisible();
+  await expect(pin.locator('img')).toBeVisible();
+});

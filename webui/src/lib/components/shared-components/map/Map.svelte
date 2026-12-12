@@ -14,12 +14,13 @@
   import MapSettingsModal from '#lib/modals/MapSettingsModal.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
-  import { mapSettings } from '#lib/stores/preferences.store.ts';
+  import { lang, mapSettings } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, handlePromiseError } from '#lib/utils.ts';
   import type { LocationFormatter } from '#lib/utils/localized-location.ts';
+  import { photoMapStyle } from '#lib/utils/map-style.ts';
   import { getMapMarkers, type MapMarkerResponseDto } from '@immich/sdk';
   import { Alert, Container, Icon, Text, Theme, modalManager, themeManager } from '@immich/ui';
-  import { mdiCog, mdiImageMultiple, mdiMap, mdiMapMarker } from '@mdi/js';
+  import { mdiCog, mdiMap, mdiMapMarker } from '@mdi/js';
   import type { Feature, GeoJsonProperties, Geometry, Point } from 'geojson';
   import { isEqual, omit } from 'lodash-es';
   import { DateTime, Duration } from 'luxon';
@@ -44,6 +45,7 @@
     ControlGroup,
     GeoJSON,
     GeolocateControl,
+    HeatmapLayer,
     MapLibre,
     MarkerLayer,
     NavigationControl,
@@ -51,7 +53,10 @@
     ScaleControl,
   } from 'svelte-maplibre';
   import { afterNavigate } from '$app/navigation';
-  import type { SelectionBBox } from './types';
+  import PhotoMapControls from './PhotoMapControls.svelte';
+  import PhotoMapPin from './PhotoMapPin.svelte';
+  import { readClusterSelection } from './cluster-selection.ts';
+  import type { SelectionBBox } from './types.ts';
 
   const query = createPreloadedQuery(getPublicConfigQuery);
   const publicConfig = $derived(query.data);
@@ -116,11 +121,43 @@
   let map: Map | undefined = $state();
   // 面板可见不代表跟随视口；点选地点必须保留该聚合点的精确资产集合。
   let viewportSelectionActive = $state(false);
+  let selectionVersion = 0;
   let marker: Marker | null = null;
   let abortController: AbortController;
 
   const mapTheme = $derived($mapSettings.allowDarkMode ? themeManager.value : Theme.Light);
   const styleUrl = $derived(mapTheme === Theme.Dark ? publicConfig.map.darkStyle : publicConfig.map.lightStyle);
+
+  const explorer = $derived(!!onClusterSelect);
+  let mode = $state<'photos' | 'counts' | 'heat'>('photos');
+  let mapZoom = $state(0);
+  let selectedCluster = $state<number>();
+  const showHeat = $derived(mode === 'heat');
+  const showCovers = $derived(mode !== 'counts' && mapZoom >= 3);
+  const filtering = $derived(
+    !!(
+      $mapSettings.onlyFavorites ||
+      $mapSettings.relativeDate ||
+      $mapSettings.dateAfter ||
+      $mapSettings.dateBefore ||
+      $mapSettings.includeArchived ||
+      $mapSettings.withPartners ||
+      $mapSettings.withSharedAlbums
+    ),
+  );
+  const formatter = $derived(new Intl.NumberFormat($lang, { notation: 'compact', maximumFractionDigits: 1 }));
+
+  function fitPhotos(animate = true) {
+    if (!map || !mapMarkers?.length) return;
+    const bounds = new LngLatBounds();
+    for (const { lon, lat } of mapMarkers) bounds.extend([lon, lat]);
+    const padding = Math.min(
+      88,
+      Math.floor(Math.min(map.getContainer().clientWidth, map.getContainer().clientHeight) / 4),
+    );
+    const top = Math.min(152, Math.floor(map.getContainer().clientHeight / 3));
+    map.fitBounds(bounds, { padding: { top, left: padding, right: padding, bottom: padding }, maxZoom: 15, animate });
+  }
 
   export function addClipMapMarker(lng: number, lat: number) {
     if (!map) {
@@ -139,36 +176,29 @@
     if (!map) {
       return;
     }
+    selectionVersion++;
     onSelect([assetId]);
   }
 
-  /** @param clusterId 点中的聚合点ID。@param map 当前地图。@returns 展示该点资产，随后布局变化或平移不能替换为整个视口集合。 */
-  async function handleClusterClick(clusterId: number, map: Map | null) {
-    if (!map) {
+  /** 分页读取期间若用户切换选区或筛选条件，不再提交旧的地点选择。 */
+  async function handleClusterClick(clusterId: number, pointCount: number, map: Map | null) {
+    const source = map?.getSource<GeoJSONSource>('geojson');
+    if (!source) {
       return;
     }
 
-    const mapSource = map.getSource('geojson') as GeoJSONSource;
-    const leaves = await mapSource.getClusterLeaves(clusterId, 10_000, 0);
-    const ids = leaves.map((leaf) => leaf.properties?.id as string);
+    viewportSelectionActive = false;
+    const version = ++selectionVersion;
+    const markers = mapMarkers;
+    const isCurrent = () => selectionVersion === version && markers === mapMarkers;
+    const selection = await readClusterSelection(source, clusterId, pointCount, isCurrent);
+    if (!selection || !isCurrent()) {
+      return;
+    }
 
+    const { ids, bbox } = selection;
     if (onClusterSelect && ids.length > 1) {
-      viewportSelectionActive = false;
-      const [firstLongitude, firstLatitude] = (leaves[0].geometry as Point).coordinates;
-      let west = firstLongitude;
-      let south = firstLatitude;
-      let east = firstLongitude;
-      let north = firstLatitude;
-
-      for (const leaf of leaves.slice(1)) {
-        const [longitude, latitude] = (leaf.geometry as Point).coordinates;
-        west = Math.min(west, longitude);
-        south = Math.min(south, latitude);
-        east = Math.max(east, longitude);
-        north = Math.max(north, latitude);
-      }
-
-      const bbox = { west, south, east, north };
+      selectedCluster = clusterId;
       onClusterSelect(ids, bbox);
       return;
     }
@@ -193,15 +223,19 @@
     }
   }
 
-  type FeaturePoint = Feature<Point, { id: string; city: string | null; state: string | null; country: string | null }>;
+  type FeaturePoint = Feature<
+    Point,
+    { order?: number; id: string; city: string | null; state: string | null; country: string | null }
+  >;
 
-  const asFeature = (marker: MapMarkerResponseDto, format: LocationFormatter): FeaturePoint => {
+  const asFeature = (marker: MapMarkerResponseDto, format: LocationFormatter, order: number): FeaturePoint => {
     return {
       type: 'Feature',
       id: marker.id,
       geometry: { type: 'Point', coordinates: [marker.lon, marker.lat] },
       properties: {
         id: marker.id,
+        ...(explorer && { order }),
         city: marker.city ? format('city', marker.city, marker) : null,
         state: marker.state ? format('state', marker.state, marker) : null,
         country: marker.country ? format('country', marker.country) : null,
@@ -213,9 +247,15 @@
     const format = localizedLocationManager.formatter();
     return {
       type: 'FeatureCollection' as const,
-      features: mapMarkers?.map((marker) => asFeature(marker, format)) ?? [],
+      features: mapMarkers?.map((marker, index) => asFeature(marker, format, index)) ?? [],
     };
   });
+
+  // 用较小的半径合并邻近坐标，对数量做对数压缩，避免高频地点铺满相同的颜色。
+  const densityData = $derived.by(() => ({
+    type: 'FeatureCollection' as const,
+    features: geojson.features.map(({ geometry }) => ({ type: 'Feature' as const, geometry, properties: {} })),
+  }));
 
   const asMarker = (feature: Feature<Geometry, GeoJsonProperties>): MapMarkerResponseDto => {
     const featurePoint = feature as FeaturePoint;
@@ -278,7 +318,10 @@
       $mapSettings = settings;
 
       if (shouldUpdate) {
+        selectionVersion++;
         mapMarkers = await loadMapMarkers();
+        if (viewportSelectionActive) handleViewportSelect();
+        else if (viewportGridActive) onViewportClose?.();
       }
     }
   };
@@ -301,7 +344,9 @@
 
   onMount(async () => {
     if (!mapMarkers) {
+      const fitOnLoad = explorer && autoFitBounds && !location.hash && !center && zoom === undefined;
       mapMarkers = await loadMapMarkers();
+      if (fitOnLoad && !location.hash) fitPhotos(false);
     }
     if (autoOpenPanel) {
       // Wait for the map to finish rendering before opening the panel
@@ -315,16 +360,25 @@
   });
 
   onDestroy(() => {
+    selectionVersion++;
     abortController?.abort();
   });
 
   $effect(() => {
+    const language = $lang;
+    const dark = mapTheme === Theme.Dark;
+    const usePhotoStyle =
+      explorer && styleUrl === 'https://tiles.immich.cloud/v1/style/' + (dark ? 'dark' : 'light') + '.json';
     map?.setStyle(styleUrl, {
-      transformStyle: (previousStyle, nextStyle) => {
+      transformStyle: (previousStyle, incomingStyle) => {
+        const nextStyle = usePhotoStyle ? photoMapStyle(incomingStyle, dark, language) : incomingStyle;
         if (previousStyle) {
           // Preserves the custom map markers from the previous style when the theme is switched
           // Required until https://github.com/dimfeld/svelte-maplibre/issues/146 is fixed
-          const customLayers = previousStyle.layers.filter((l) => l.type === 'fill' && l.source === 'geojson');
+          const customLayers = previousStyle.layers.filter(
+            (l) =>
+              (l.type === 'fill' && l.source === 'geojson') || (l.type === 'heatmap' && l.source === 'geojson-heat'),
+          );
           const layers = nextStyle.layers.concat(customLayers);
           const sources = nextStyle.sources;
 
@@ -358,6 +412,8 @@
     if (!map || !onClusterSelect || !mapMarkers) {
       return;
     }
+    selectionVersion++;
+    selectedCluster = undefined;
     viewportSelectionActive = true;
     const bounds = map.getBounds();
     const west = bounds.getWest();
@@ -386,7 +442,11 @@
   };
 
   $effect(() => {
-    if (!viewportGridActive) viewportSelectionActive = false;
+    if (!viewportGridActive) {
+      selectionVersion++;
+      selectedCluster = undefined;
+      viewportSelectionActive = false;
+    }
   });
 
   const onAssetsChanged = async () => {
@@ -400,44 +460,48 @@
   <MapLibre
     {hash}
     style=""
-    class="h-full {rounded ? 'rounded-2xl' : 'rounded-none'}"
+    class="h-full {explorer ? 'photo-map' : ''} {rounded ? 'rounded-2xl' : 'rounded-none'}"
     {zoom}
     {center}
     bounds={initialBounds}
     fitBoundsOptions={{ padding: 50, maxZoom: 15 }}
     attributionControl={false}
     diffStyleUpdates={true}
+    onzoom={(event) => (mapZoom = event.target.getZoom())}
     onload={(event: Map) => {
+      mapZoom = event.getZoom();
       event.setMaxZoom(18);
       event.on('click', handleMapClick);
       event.on('moveend', handleMoveEnd);
       if (!simplified) {
-        event.addControl(new GlobeControl(), 'top-left');
+        event.addControl(new GlobeControl(), explorer ? 'top-right' : 'top-left');
       }
     }}
     bind:map
   >
     {#snippet children({ map }: { map: Map })}
       {#if showSimpleControls}
-        <NavigationControl position="top-left" showCompass={!simplified} />
+        <NavigationControl position={explorer ? 'top-right' : 'top-left'} showCompass={!simplified} />
 
         {#if !simplified}
-          <GeolocateControl position="top-left" />
-          {#if onClusterSelect}
-            <Control position="top-left">
-              <ControlGroup>
-                <ControlButton onclick={() => (viewportGridActive ? onViewportClose?.() : handleViewportSelect())}>
-                  <Icon title={$t('show_photos_in_area')} icon={mdiImageMultiple} size="70%" class="text-black/80" />
-                </ControlButton>
-              </ControlGroup>
-            </Control>
-          {/if}
+          <GeolocateControl position={explorer ? 'top-right' : 'top-left'} />
           <ScaleControl />
-          <AttributionControl compact={false} />
+          <AttributionControl compact={explorer} />
+          {#if explorer}
+            <PhotoMapControls
+              bind:mode
+              {filtering}
+              showLegend={showHeat}
+              active={viewportGridActive}
+              onFit={() => fitPhotos()}
+              onArea={() => (viewportGridActive ? onViewportClose?.() : handleViewportSelect())}
+              onSettings={handleSettingsClick}
+            />
+          {/if}
         {/if}
       {/if}
 
-      {#if showSettings}
+      {#if showSettings && !explorer}
         <Control>
           <ControlGroup>
             <ControlButton onclick={handleSettingsClick}>
@@ -457,22 +521,75 @@
         </Control>
       {/if}
 
-      <GeoJSON data={geojson} id="geojson" cluster={{ radius: 35, maxZoom: 18 }}>
+      {#if showHeat}
+        <GeoJSON data={densityData} id="geojson-heat" cluster={{ radius: 14, maxZoom: 18 }}>
+          <HeatmapLayer
+            id="photo-density"
+            interactive={false}
+            beforeLayerType="symbol"
+            paint={{
+              'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 28, 5, 55, 12, 66],
+              'heatmap-weight': ['+', 0.25, ['*', 0.51, ['log10', ['coalesce', ['get', 'point_count'], 1]]]],
+              'heatmap-color': [
+                'interpolate',
+                ['linear'],
+                ['heatmap-density'],
+                0,
+                'rgba(111,198,255,0)',
+                0.115,
+                '#6fc6ff',
+                0.43,
+                '#397cf4',
+                0.78,
+                '#6e43d8',
+                1,
+                '#e04293',
+              ],
+              'heatmap-opacity': 0.85,
+            }}
+          />
+        </GeoJSON>
+      {/if}
+      <!-- 地图接口按拍摄时间倒序，聚合最小下标即可取得最新封面，不逐点请求成员。 -->
+      <GeoJSON
+        data={geojson}
+        id="geojson"
+        promoteId={explorer ? 'id' : undefined}
+        cluster={explorer
+          ? { radius: 65, maxZoom: 18, properties: { order: ['min', ['get', 'order']] } }
+          : { radius: 35, maxZoom: 18 }}
+      >
         <MarkerLayer
           applyToClusters
+          offset={explorer && showCovers ? [0, -53] : [0, 0]}
+          minzoom={mode === 'heat' ? 13 : 0}
           asButton
-          onclick={(event) => handlePromiseError(handleClusterClick(event.feature.properties?.cluster_id, map))}
+          onclick={({ feature }) =>
+            handlePromiseError(
+              handleClusterClick(feature.properties?.cluster_id, feature.properties?.point_count, map),
+            )}
         >
           {#snippet children({ feature })}
-            <div
-              class="flex size-10 items-center justify-center rounded-full bg-immich-primary font-mono font-bold text-white opacity-90 shadow-lg transition-all duration-200 hover:bg-immich-dark-primary hover:text-immich-dark-bg"
-            >
-              {feature.properties?.point_count?.toLocaleString()}
-            </div>
+            {#if explorer}
+              <PhotoMapPin
+                count={feature.properties?.point_count}
+                cover={showCovers ? mapMarkers?.[feature.properties?.order]?.id : undefined}
+                selected={selectedCluster === feature.properties?.cluster_id}
+                {formatter}
+              />
+            {:else}
+              <div
+                class="flex size-10 items-center justify-center rounded-full bg-immich-primary font-mono font-bold text-white opacity-90 shadow-lg transition-all duration-200 hover:bg-immich-dark-primary hover:text-immich-dark-bg"
+              >
+                {feature.properties?.point_count?.toLocaleString()}
+              </div>
+            {/if}
           {/snippet}
         </MarkerLayer>
         <MarkerLayer
           applyToClusters={false}
+          offset={explorer && showCovers ? [0, -53] : [0, 0]}
+          minzoom={mode === 'heat' ? 13 : 0}
           asButton
           onclick={(event) => {
             if (!popup) {
@@ -481,7 +598,14 @@
           }}
         >
           {#snippet children({ feature }: { feature: Feature })}
-            {#if useLocationPin}
+            {#if explorer}
+              <PhotoMapPin
+                count={1}
+                location={feature.properties?.city ?? feature.properties?.state ?? feature.properties?.country}
+                cover={showCovers ? feature.properties?.id : undefined}
+                {formatter}
+              />
+            {:else if useLocationPin}
               <Icon icon={mdiMapMarker} size="50px" class="translate-y-[calc(5px-50%)] text-primary" />
             {:else}
               <img
@@ -513,3 +637,46 @@
     </Container>
   {/snippet}
 </svelte:boundary>
+
+<style>
+  :global(.photo-map) {
+    container-type: size;
+    --map-ink: #202c40;
+    --map-glass: rgb(255 255 255 / 92%);
+    --map-shadow: 0 1px 4px #15294621, 0 6px 18px #1529461a;
+    background: #b8dcf7;
+  }
+  :global(.dark .photo-map) {
+    --map-ink: #f3f7ff;
+    --map-glass: rgb(38 44 55 / 94%);
+    background: #112840;
+  }
+  :global(.photo-map .maplibregl-ctrl-group) {
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--map-glass);
+    backdrop-filter: blur(18px);
+    box-shadow: var(--map-shadow);
+  }
+  :global(.photo-map .maplibregl-ctrl-group button) {
+    width: 38px;
+    height: 38px;
+    border-color: #8192ad26;
+  }
+  :global(.dark .photo-map .maplibregl-ctrl-icon) {
+    filter: invert(1);
+  }
+  :global(.photo-map .maplibregl-marker:is(:hover, :focus-visible)) {
+    z-index: 2;
+  }
+  @container (max-height: 330px) {
+    :global(.photo-map .maplibregl-ctrl-group button) {
+      width: 30px;
+      height: 30px;
+    }
+    :global(.photo-map .maplibregl-ctrl-top-right) {
+      display: flex;
+      flex-direction: row-reverse;
+    }
+  }
+</style>
