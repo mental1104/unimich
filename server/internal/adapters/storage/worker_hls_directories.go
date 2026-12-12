@@ -42,3 +42,19 @@ func (s *WorkerHLSDirectories) RemoveWorkerHLSSessionDirectory(ctx context.Conte
 	}
 	return s.removal.remove(ctx, path)
 }
+
+// HLSDirectory 与 API 打开文件使用相同的受限相对路径。
+func (s *WorkerHLSDirectories) HLSDirectory(owner, id string, variant int) (string, error) {
+	base := s.tempDir
+	if base == "" {
+		base = filepath.Join(s.location, "encoded-video")
+	}
+	if !filepath.IsAbs(base) {
+		return "", errors.New("invalid HLS root")
+	}
+	path, err := (&HLSFiles{}).relativeHLS(owner, id, variant, "init.mp4")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Dir(filepath.Join(base, path)), nil
+}

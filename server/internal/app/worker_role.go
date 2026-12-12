@@ -40,6 +40,7 @@ type workerRole struct {
 	configuration *workerConfigurationRuntime
 	loads         *jobqueue.WorkerLoadQueues
 	subscription  *events.WorkerServerSubscription
+	hls           *application.WorkerHLS
 	bus           *events.ConfigBus
 	cfg           config.Config
 	options       workerRoleOptions
@@ -132,6 +133,11 @@ func (w *workerRole) Start(ctx context.Context, pool *pgxpool.Pool) error {
 	if err = w.standard.workflow.StartPlugins(ctx, w.options.PluginCore, w.options.PluginExternal, w.options.PluginDevelopment, w.options.PluginExternalAllowed); err != nil {
 		return err
 	}
+	w.hls, err = application.NewWorkerHLS(ctx, postgres.NewWorkerHLSStore(pool), storage.NewWorkerHLSDirectories(w.cfg.MediaLocation, w.cfg.HLSTempDir), w.bus, w.options.Standard.Media.FFmpeg, workerEnvironment("IMMICH_FORK_PLAYBACK_ACCEL", "") == "qsv")
+	if err != nil {
+		return err
+	}
+	w.releases = append(w.releases, w.hls.Close)
 	w.subscription, err = w.bus.SubscribeWorkerServer(ctx, w.applyServerEvent)
 	if err != nil {
 		return err
@@ -145,6 +151,8 @@ func (w *workerRole) Start(ctx context.Context, pool *pgxpool.Pool) error {
 // applyServerEvent 按原服务事件处理远端配置及三类库变化；不额外执行API端本地事件监听器。
 func (w *workerRole) applyServerEvent(ctx context.Context, event events.WorkerServerEvent) error {
 	switch event.Name {
+	case "HlsSessionRequest", "HlsSessionEnd", "HlsHeartbeat", "HlsSegmentRequest":
+		return w.hls.Handle(event.Name, event.HLS)
 	case "ConfigUpdate":
 		return w.configuration.Update(ctx, event.NewConfig, event.OldConfig)
 	case "LibraryCreate", "LibraryUpdate", "LibraryDelete":

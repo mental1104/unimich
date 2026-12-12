@@ -8,11 +8,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/redis/go-redis/v9"
 )
 
 // WorkerServerEvent 是原serverSideEmit中worker需要的配置或库变更；不包含客户端消息或连接凭据。
 type WorkerServerEvent struct {
+	HLS                  domain.HLSEvent
 	Name                 string
 	OldConfig, NewConfig map[string]any
 }
@@ -27,7 +29,7 @@ type WorkerServerSubscription struct {
 	closeErr error
 }
 
-// SubscribeWorkerServer 订阅原socket.io-request#/#通道并等待订阅确认；只转交ConfigUpdate和三个Library事件。
+// SubscribeWorkerServer 订阅原socket.io-request#/#通道并等待订阅确认；转交配置、图库和实时转码事件。
 // parent覆盖完整角色寿命；apply必须处理取消，不能在回调内部同步Close本订阅。
 // 无效消息和其它节点事件不执行；自身发布的消息沿原adapter规则跳过，配置/回调错误不输出原payload。
 func (b *ConfigBus) SubscribeWorkerServer(parent context.Context, apply func(context.Context, WorkerServerEvent) error) (*WorkerServerSubscription, error) {
@@ -74,6 +76,10 @@ func (b *ConfigBus) SubscribeWorkerServer(parent context.Context, apply func(con
 				continue
 			}
 			switch event.Name {
+			case "HlsSessionRequest", "HlsSessionEnd", "HlsHeartbeat", "HlsSegmentRequest":
+				if len(packet.Data) != 2 || json.Unmarshal(packet.Data[1], &event.HLS) != nil {
+					continue
+				}
 			case "ConfigUpdate":
 				if len(packet.Data) < 2 {
 					continue
@@ -102,4 +108,13 @@ func (b *ConfigBus) SubscribeWorkerServer(parent context.Context, apply func(con
 func (s *WorkerServerSubscription) Close() error {
 	s.once.Do(func() { s.cancel(); s.closeErr = s.sub.Close(); <-s.done })
 	return s.closeErr
+}
+
+// HLSResult 通过原 Socket.IO serverSideEmit 通道回执，不向客户端直接广播。
+func (b *ConfigBus) HLSResult(ctx context.Context, name string, event domain.HLSEvent) error {
+	packet, err := json.Marshal(map[string]any{"uid": b.uid, "type": 6, "data": []any{name, event}})
+	if err != nil {
+		return err
+	}
+	return b.client.Publish(ctx, "socket.io-request#/#", packet).Err()
 }
