@@ -191,9 +191,17 @@ import OSLog
     }
 
     /// 保存的展示别名只授予existing：当前Photos身份和fresh远端均重核，绝不写入字节证明表。
-    /// 没有可复用本机身份的任务仍走原预检；已知身份的远端拒绝独立review，不能误当无映射上传。
+    /// 仅回读迟到的关联，不回退到全库查找、写入远端标记或授予上传许可。
+    func existingAliases(jobs: [PhotoBackupJob], scope: MediaAccountScope, client: any PhotoBackupContinuityQuerying,
+                         provider: DisplayAliasProvider, validateContext: @MainActor () throws -> Void) async throws -> Set<PhotoBackupSource>
+    {
+        guard !checkpointsEnabled else { throw PhotoBackupStateError.invalidTransition }
+        return try await planWithDisplayAliases(jobs: jobs, scope: scope, client: client, verificationIDs: [],
+                                                provider: provider, readOnly: true, progress: { _, _ in }, validateContext: validateContext).existing
+    }
+
     private func planWithDisplayAliases(jobs: [PhotoBackupJob], scope: MediaAccountScope, client: any PhotoBackupContinuityQuerying,
-                                        verificationIDs: Set<UUID>, provider: DisplayAliasProvider,
+                                        verificationIDs: Set<UUID>, provider: DisplayAliasProvider, readOnly: Bool = false,
                                         progress: @MainActor (Int, Int) -> Void,
                                         validateContext: @MainActor () throws -> Void) async throws -> PhotoBackupPreflightPlan
     {
@@ -210,10 +218,11 @@ import OSLog
                   hints.allSatisfy({ ids.contains($0.work.localID) && $0.work.localID == $0.association.localIdentity.localIdentifier })
             else { throw PhotoBackupContinuityError.incompleteResponse }
             let byLocal = Dictionary(uniqueKeysWithValues: hints.map { ($0.work.localID, $0) })
-            let snapshots = try await metadata.snapshots(for: ids, validateContext: validateContext)
+            let requested = readOnly ? Array(byLocal.keys) : ids
+            let snapshots: [LocalPhotoSnapshot] = requested.isEmpty ? [] : try await metadata.snapshots(for: requested, validateContext: validateContext)
             try check(validateContext)
             guard Set(snapshots.map(\.identity.localIdentifier)).count == snapshots.count,
-                  snapshots.allSatisfy({ ids.contains($0.identity.localIdentifier) }) else { throw PhotoBackupContinuityError.incompleteResponse }
+                  snapshots.allSatisfy({ requested.contains($0.identity.localIdentifier) }) else { throw PhotoBackupContinuityError.incompleteResponse }
             let before = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.identity.localIdentifier, $0) })
             var accepted: [PhotoBackupJob] = []
             for job in batch {
@@ -224,7 +233,8 @@ import OSLog
                       hint.association.source == .exactCloudIdentity,
                       hint.association.localIdentity == snapshot.identity,
                       snapshot.identity.modificationDate == source.modifiedAt,
-                      Self.sourceKindMatches(source.kind, snapshot.identity.mediaKind),
+                      Self.sourceKindMatches(source.kind, snapshot.identity.mediaKind) ||
+                      (readOnly && source.kind == .livePhoto && snapshot.identity.mediaKind == .livePhoto),
                       case let .resolved(cloud) = snapshot.cloudIdentity, cloud == hint.work.cloudID,
                       hint.work.identityVersion == LocalPhotoDisplayReconciler.identityVersion(snapshot)
                 else { remaining.append(job); continue }
@@ -250,6 +260,16 @@ import OSLog
                         review.insert(source)
                     }
                     continue
+                }
+                if readOnly, source.kind == .livePhoto {
+                    guard let motionID = remote.livePhotoVideoId, motionID != remote.id else { review.insert(source); continue }
+                    let motion = try await client.localMediaAsset(motionID.uuidString)
+                    try check(validateContext)
+                    let video = LocalPhotoIdentity(localIdentifier: source.localID, modificationDate: source.modifiedAt, mediaKind: .video)
+                    guard motion.isOffline == false,
+                          LocalMediaAssociation.verified(remote: motion, requestedID: motionID, ownerID: scope.userID,
+                                                         local: video, source: .exactCloudIdentity, prefersCurrentPhotos: true) != nil
+                    else { review.insert(source); continue }
                 }
                 accepted.append(job)
             }
@@ -282,7 +302,9 @@ import OSLog
             await Task.yield()
         }
         let remainingPlan: PhotoBackupPreflightPlan
-        if remaining.isEmpty {
+        if readOnly {
+            remainingPlan = .init(allowed: [], existing: [], review: Set(remaining.map(\.source)))
+        } else if remaining.isEmpty {
             remainingPlan = .init(allowed: [], existing: [], review: [])
         } else {
             let oldChecker = PhotoBackupContinuityChecker(store: store, metadata: metadata, status: status, phaseProgress: phaseProgress,

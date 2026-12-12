@@ -408,6 +408,29 @@ struct PhotoBackupServerMatchingTests {
         #expect(cold.jobs.allSatisfy { $0.stage == .existing && $0.attempts == 0 && $0.primaryAssetID == nil && $0.primaryChecksum == nil })
     }
 
+    @Test(arguments: ["paired", "missing", "offline", "no-alias"])
+    @MainActor func lateLiveMatchRequiresFreshMotionWithoutWriting(_ mode: String) async throws {
+        let root = continuityRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let photos = ContinuityPhotos(), client = ContinuityQueries(), image = UUID(), video = UUID()
+        let snapshot = continuitySnapshot("late", created: 200, cloud: true, mediaKind: .livePhoto)
+        photos.values["late"] = snapshot
+        let hint = continuityDisplayAlias(snapshot, remoteID: image)
+        let owner = continuityAliasRemote(image).ownerId
+        client.assets[image.uuidString] = .init(id: image, ownerId: owner, type: "IMAGE", isTrashed: false, isOffline: false, isEdited: false,
+                                                checksum: continuityChecksum, updatedAt: .distantPast, livePhotoVideoId: mode == "missing" ? nil : video)
+        client.assets[video.uuidString] = .init(id: video, ownerId: owner, type: "VIDEO", isTrashed: false, isOffline: mode == "offline", isEdited: false,
+                                                checksum: continuityChecksum, updatedAt: .distantPast)
+        let source = PhotoBackupSource(localID: "late", modifiedAt: snapshot.identity.modificationDate, kind: .livePhoto)
+        var job = PhotoBackupJob(source: source)
+        job.pause()
+        let checker = PhotoBackupContinuityChecker(store: SQLiteLibraryIndexStore(databaseURL: root.appending(path: "index.sqlite")), metadata: photos)
+        let confirmed = try await checker.existingAliases(jobs: [job], scope: continuityScope(), client: client,
+                                                          provider: { _, _ in mode == "no-alias" ? [] : [hint] }, validateContext: {})
+        #expect(confirmed == (mode == "paired" ? [source] : []))
+        #expect(client.savedMatches.isEmpty)
+    }
+
     /// 单个展示alias不能新增Live/RAW快速跳过，组合资源继续旧预检而不提交alias纯任务断点。
     @Test(arguments: [PhotoBackupSource.Kind.livePhoto, .rawJPEG])
     @MainActor func compoundDisplayAliasFallsBackToDedicatedPreflight(_ kind: PhotoBackupSource.Kind) async throws {

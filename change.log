@@ -1,3 +1,11 @@
+2026-12-12 云端照片角标与增量扫描遗漏的旧任务
+
+- 基于 dev c2ff0cb95，官方基线 v3.4.2，本轮未同步上游。保留 Fork 原生 Unimich 0.7.1 (5) 的独立展示匹配和备份回执。无 HTTP、鉴权、SDK、数据库结构或服务端写入变更。
+- LocalPhotoDisplayReconciler、MediaLibraryController、DeviceGallery 和 DeviceGalleryController 在完整授权和全量核对结束后隔离冲突与多候选。仅可枚举全部未决候选时放行其他未关联资产的云朵，冲突项显示核查提示，证据不足时继续显示检查中。更新中英文文案。
+- PhotoBackupJournal、PhotoBackupController 与 PhotoBackupContinuityChecker 在原生前台自动备份空闲时只读复核零尝试、无回执的暂停和历史待核查记录。重读 Photos 版本、账号内远端详情和别名，Live Photo 另验动态成员，仅可记为已有匹配。跳过 RAW 双原图、取消、部分回执和结果不明的尝试。
+- 复用内置盘 .cache/ios/sessions/viewer-return-20261212 及设备增量缓存，模拟器 27.2 的 6 组 124 项测试通过，签名校验通过。iOS 和 iPadOS 27.3 真机原位安装，确认云端独有缩略图恢复云朵，两端均能单独圈定冲突候选；iPad 两条旧任务通过复核，两端保存队列待处理、失败均为零。未执行新原片上传测试或全库字节比对。
+- 已清理约 1.2 GiB 临时数据库及 109 MiB 中间截图。签名包保留在本机 .cache/ios/results/status-check.CWHW50/delivery。历史摘要不一致和多候选关系仍保留，未修改服务器原片或回执。若出现身份误判，回退本提交并覆盖安装前版；已保存的 existing 为旧版兼容状态，回退不会自动还原旧任务状态。
+
 2026-12-12 随机照片下拉退出和照片页底边手势
 
 - 来源 dev 40e6a00af，沿用官方 v3.4.2，本轮没有同步上游。仅改 Fork 的 Unimich 原生客户端，不改鉴权、HTTP、SDK、数据库、服务端原片或备份策略。

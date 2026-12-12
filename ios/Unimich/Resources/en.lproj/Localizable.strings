@@ -1950,6 +1950,7 @@
 "Syncing" = "Syncing";
 "Synced" = "Synced";
 "On device and in Immich" = "On device and in Immich";
+"Photo match needs review" = "Photo match needs review";
 "Checking photo status" = "Checking photo status";
 "Not connected — showing last confirmed photo status" = "Not connected — showing last confirmed photo status";
 "Sync paused" = "Sync paused";

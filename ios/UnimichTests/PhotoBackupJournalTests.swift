@@ -6,6 +6,24 @@ import Testing
 /// 用真实账号SQLite文件验证冷恢复、部分Live Photo回执、账号隔离和删除后晚写，不访问PhotoKit或网络。
 @Suite("Durable photo backup journal")
 struct PhotoBackupJournalTests {
+    @Test func lateAliasChecksExcludeCancellationsAndUncertainFailures() throws {
+        var journal = PhotoBackupJournal(namespace: backupTestScope("late").cacheNamespace)
+        let sources = ["paused", "review", "unknown", "cancelled"].map { PhotoBackupSource(localID: $0, modifiedAt: .distantPast, kind: .photo) }
+        try journal.applyLibraryScan(PhotoBackupLibraryScan.plan(sources.map { .init(source: $0, capturedAt: .distantPast) }), allowCloud: true)
+        try journal.setNativeForegroundBackupEnabled(true)
+        for job in journal.jobs {
+            try journal.update(job.id) {
+                switch job.source.localID {
+                case "paused": $0.pause()
+                case "review": $0.fail(.historyNeedsReview)
+                case "unknown": $0.fail(.historyUnconfirmed)
+                default: $0.cancel()
+                }
+            }
+        }
+        #expect(Set(journal.pendingAliasChecks().map(\.source.localID)) == ["paused", "review"])
+    }
+
     @Test @MainActor func nativeForegroundConsentPersistsInTheHeaderWithoutRewritingJobs() async throws {
         let root = backupTestRoot()
         defer { try? FileManager.default.removeItem(at: root) }

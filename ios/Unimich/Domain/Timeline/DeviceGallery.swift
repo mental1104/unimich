@@ -19,7 +19,7 @@ nonisolated struct DeviceGalleryIdentity: Codable, Hashable, Sendable {
 /// 图库同步状态只投影已有队列，不创建任务，也不把显示匹配提升为成功回执。
 nonisolated enum GallerySyncState: Equatable, Sendable {
     case pending, uploading(PhotoBackupJob.Stage), synced, paused, failed(PhotoBackupFailure?)
-    case remoteOnly, linked, both, checking
+    case remoteOnly, linked, both, checking, needsReview
 
     var title: String {
         switch self {
@@ -34,6 +34,7 @@ nonisolated enum GallerySyncState: Equatable, Sendable {
         case .linked: "In Immich; backup not confirmed"
         case .both: "On device and in Immich"
         case .checking: "Checking photo status"
+        case .needsReview: "Photo match needs review"
         }
     }
 
@@ -47,6 +48,7 @@ nonisolated enum GallerySyncState: Equatable, Sendable {
         case .remoteOnly, .linked: "icloud"
         case .both: "checkmark.icloud"
         case .checking: "ellipsis"
+        case .needsReview: "exclamationmark.triangle"
         }
     }
 

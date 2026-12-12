@@ -102,6 +102,7 @@ import Photos
         case .remoteOnly: "remote"
         case .both: "linked"
         case .checking: "checking"
+        case .needsReview: "review"
         }
     }
 

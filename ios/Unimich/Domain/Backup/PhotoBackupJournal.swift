@@ -626,6 +626,24 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
         return additions.count
     }
 
+    /// 增量游标已剔除后来匹配的源。只复核从未开始、没有回执且没有同源冲突的历史项。
+    func pendingAliasChecks() -> [PhotoBackupJob] {
+        guard scanSource == .nativeLibrary, nativeForegroundBackupEnabled == true else { return [] }
+        var candidates: [PhotoBackupJob] = []
+        var seen = Set<String>(), blocked = Set<String>()
+        for job in jobs where job.stage != .completed && job.stage != .existing {
+            if !seen.insert(job.source.localID).inserted {
+                blocked.insert(job.source.localID)
+            }
+            guard (job.stage == .paused && job.failure == nil) || (job.stage == .failed && job.failure == .historyNeedsReview),
+                  job.attempts == 0, job.primaryAssetID == nil, job.primaryChecksum == nil, job.motionAssetID == nil,
+                  !job.primaryWasDuplicate, job.rawReceipt == nil, job.jpegReceipt == nil, !job.requiresImagePair,
+                  job.hasOriginalPairedVideo == nil, job.source.modifiedAt != nil else { continue }
+            candidates.append(job)
+        }
+        return candidates.filter { !blocked.contains($0.source.localID) }
+    }
+
     /// A fresh public-resource check may recheck only an old pre-upload unsupported pair.
     /// Existing consent, unchanged source and unique history are required; all receipts,
     /// IDs and attempt counters are retained. No network/unknown/cancelled work is revived.

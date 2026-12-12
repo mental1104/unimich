@@ -32,6 +32,14 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
     private(set) var metadataAcknowledgementPending = false
     private(set) var running = false
     private(set) var state = LocalPhotoDisplayReconcilerState.idle
+    // 只在完整授权且所有未决项都有明确候选时公布，空集合表示本轮全部匹配。
+    private var reviewRemoteIDs: Set<UUID>?
+
+    func unlinkedBadge(for id: UUID) -> GallerySyncState {
+        guard state == .completed || state == .needsReview, let reviewRemoteIDs else { return .checking }
+        return reviewRemoteIDs.contains(id) ? .needsReview : .remoteOnly
+    }
+
     private var statusMessage: String.LocalizationValue = "Waiting to reconcile Photos identities."
     private var lastErrorMessage: String.LocalizationValue?
     var status: String {
@@ -96,6 +104,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
         permit.invalidate()
         permit = LocalMediaSavePermit()
         let writePermit = permit, id = UUID()
+        reviewRemoteIDs = nil
         operationID = id; paused = false; running = true; lastErrorMessage = nil
         readerBatchUnstable = 0; itemSnapshotDrift = 0; cloudMappingDrift = 0; missingSnapshot = 0
         todoTotal = 0; checkedThisRun = 0
@@ -211,6 +220,8 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                     state = .matching
                     statusMessage = "Checking current Photos identities in bounded batches."
                     writeDiagnostics(force: true)
+                    var reviewIDs = Set<UUID>()
+                    var localizedPending = 0
                     for start in stride(from: 0, to: todo.count, by: 64) {
                         try checkBatch()
                         let batch = Array(todo[start ..< min(start + 64, todo.count)])
@@ -226,6 +237,8 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                         )
                         guard try await store.commitBatch(result.rows, links: result.links, checkpoint: checkpoint,
                                                           scope: scope, permit: writePermit) else { throw CancellationError() }
+                        reviewIDs.formUnion(result.reviewIDs)
+                        localizedPending += result.rows.filter { $0.reason == .conflictingMetadata || $0.reason == .ambiguousCandidates }.count
                         checkedThisRun += batch.count
                         try checkBatch()
                         progress = try await store.progress(scope: scope)
@@ -253,6 +266,13 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                         progress = try await store.progress(scope: scope)
                     }
                     try checkBatch()
+                    if access == .full, !ids.isEmpty, progress.processedLocal == ids.count,
+                       progress.unmatchedLocal == 0, progress.pendingLocal == localizedPending,
+                       progress.matchedLocal + localizedPending == ids.count,
+                       localizedPending == 0 || !reviewIDs.isEmpty
+                    {
+                        reviewRemoteIDs = reviewIDs
+                    }
                     if !ids.isEmpty, progress.matchedLocal == ids.count, progress.pendingLocal == 0, progress.unmatchedLocal == 0 {
                         state = .completed
                         statusMessage = access == .limited ? "All authorized Photos items are matched. Photos outside limited access were not scanned." : "All Photos items in this pass have confirmed display identities."
@@ -351,6 +371,9 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                                        "itemSnapshotDrift": itemSnapshotDrift, "cloudMappingDrift": cloudMappingDrift,
                                        "missingSnapshot": missingSnapshot],
             ]
+            if let reviewRemoteIDs {
+                value["reviewRemoteCount"] = reviewRemoteIDs.count
+            }
             if let lastError {
                 value["lastError"] = lastError
             }
@@ -367,6 +390,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
     private nonisolated struct Batch: Sendable {
         let rows: [LocalPhotoDisplayLocalWork]
         let links: [LocalMediaAssociation]
+        var reviewIDs = Set<UUID>()
     }
 
     private final class SnapshotReadBudget {
@@ -412,12 +436,14 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
         if let observed {
             let changed = observed.rows.filter { $0.reason == .sourceChanged }.map(\.localID)
             guard !changed.isEmpty, itemRetries > 0 else { return observed }
+            var reviewIDs = observed.reviewIDs
             var rows = Dictionary(uniqueKeysWithValues: observed.rows.map { ($0.localID, $0) })
             var links = Dictionary(uniqueKeysWithValues: observed.links.map { ($0.localIdentity.localIdentifier, $0) })
             for id in changed {
                 await Task.yield(); try validate()
                 let retried = try await recoverSourceChanges([id], snapshot: snapshot, access: access, scope: scope, remote: remote,
                                                              budget: budget, itemRetries: itemRetries - 1, validate: validate)
+                reviewIDs.formUnion(retried.reviewIDs)
                 for value in retried.rows {
                     rows[value.localID] = value
                 }
@@ -426,7 +452,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                     links[value.localIdentity.localIdentifier] = value
                 }
             }
-            return Batch(rows: ids.compactMap { rows[$0] }, links: Array(links.values))
+            return Batch(rows: ids.compactMap { rows[$0] }, links: Array(links.values), reviewIDs: reviewIDs)
         }
         guard ids.count > 1 else { return pending(.sourceChanged) }
         let middle = ids.count / 2
@@ -434,7 +460,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                                                   budget: budget, itemRetries: itemRetries, validate: validate)
         let right = try await recoverSourceChanges(Array(ids[middle...]), snapshot: snapshot, access: access, scope: scope, remote: remote,
                                                    budget: budget, itemRetries: itemRetries, validate: validate)
-        return Batch(rows: left.rows + right.rows, links: left.links + right.links)
+        return Batch(rows: left.rows + right.rows, links: left.links + right.links, reviewIDs: left.reviewIDs.union(right.reviewIDs))
     }
 
     private func checkedSnapshots(_ ids: [String], budget: SnapshotReadBudget,
@@ -553,7 +579,14 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
             links[id] = link
             results.append(row(id, now, .matched))
         }
-        return Batch(rows: results, links: Array(links.values))
+        // 必须包括全部候选，不能只保留通过远端验证的第一条。
+        var reviewIDs = Set<UUID>()
+        for result in results where result.reason == .conflictingMetadata || result.reason == .ambiguousCandidates {
+            if let cloud = result.cloudID {
+                reviewIDs.formUnion(index.byCloud[cloud, default: []])
+            }
+        }
+        return Batch(rows: results, links: Array(links.values), reviewIDs: reviewIDs)
     }
 
     private nonisolated struct EvidenceIndex: Sendable {

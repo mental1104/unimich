@@ -1119,6 +1119,24 @@ import Photos
                                 originalPairVerificationIDs.formUnion(resumed)
                                 self.nativeInterruptedRecoveryCount += resumed.count
                             }
+                            if !mode.isBackground, let matches = self.localMatches, !journal.jobs.contains(where: { $0.stage == .queued }) {
+                                let stale = journal.pendingAliasChecks()
+                                if !stale.isEmpty {
+                                    self.writeDiagnostics(phase: "checkingDeferredMatches", force: true)
+                                    let confirmed = try await PhotoBackupContinuityChecker(store: store).existingAliases(
+                                        jobs: stale, scope: scope, client: client,
+                                        provider: { try await matches.backupDisplayAliasEvidence(localIDs: $0, scope: $1) },
+                                        validateContext: validateNative
+                                    )
+                                    try validateNative()
+                                    for job in stale where confirmed.contains(job.source) {
+                                        try journal.update(job.id) {
+                                            $0.queueForVerification()
+                                            try $0.confirmExistingMatch()
+                                        }
+                                    }
+                                }
+                            }
                         } else if case .verification = mode {
                             try journal.applyLibraryScan(scan, allowCloud: journal.allowCloud, deferredSources: deferred)
                         }

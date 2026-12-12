@@ -2314,14 +2314,20 @@ final class MediaLibraryController {
         // 新目录一旦接受就以它为准，旧网格携带的身份不能越过编辑/删除/权限变化复活。
         let retainedIdentity = !deviceGallery.library.hasCompleteInventory ? asset.deviceIdentity : nil
         let identity = permitsPhotos ? (deviceGallery.identity(assetID: asset.id) ?? retainedIdentity ?? savedIdentity) : nil
+        if identity == nil, !asset.isDeviceOnly, access == .authorized, deviceGallery.library.hasCompleteInventory,
+           localMediaMatches.sourcePolicyReady, let worker = localMediaMatches.fullLibraryReconciler,
+           let id = UUID(uuidString: asset.id)
+        {
+            guard !localMediaMatches.hasLocalPhotoIdentity(assetID: id, revision: asset.thumbnailRevision) else { return .checking }
+            return worker.unlinkedBadge(for: id)
+        }
         let job = identity.flatMap { identity in
             photoBackups.queue.accountScope == scope ? photoBackups.queue.job(localID: identity.localID) : nil
         }
         return GallerySyncState.presentation(identity: identity, job: job,
                                              remoteID: asset.isDeviceOnly ? nil : asset.id,
                                              remoteRevision: asset.isDeviceOnly ? identity.flatMap { deviceGallery.remoteRevision(for: $0) } : asset.thumbnailRevision,
-                                             remoteOnlyConfirmed: access == .authorized && deviceGallery.library.hasCompleteInventory
-                                                 && localMediaMatches.sourcePolicyReady && localMediaMatches.fullLibraryReconciler?.state == .completed,
+                                             remoteOnlyConfirmed: false,
                                              enabled: !photoBackups.waitingForUploadWiFi
                                                  && (photoBackups.nativeForegroundBackupEnabled || photoBackups.running || photoBackups.automaticRunning),
                                              connected: activeAPIURL != nil, active: galleryIsActive,

@@ -50,6 +50,7 @@ import Testing
         #expect(rows.first { $0.localID == "missing-server" }?.reason == .noServerIdentity)
         #expect(fixture.worker.progress.processedLocal == 3 && fixture.worker.progress.matchedLocal == 1)
         #expect(fixture.worker.state == .needsReview && committed == 1)
+        #expect(fixture.worker.unlinkedBadge(for: UUID()) == .checking)
         #expect(fixture.inventory.authorizationRequests == 0)
     }
 
@@ -382,7 +383,7 @@ import Testing
             try await #require(fixture.worker.run(scope: fixture.scope, remote: fixture.remote, validateContext: {})).value
             let bytes = try Data(contentsOf: fixture.directory.appendingPathComponent("diagnostics.json"))
             let value = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
-            let allowed = Set(["version", "recordedAt", "phase", "state", "running", "total", "processed", "matched", "unmatched", "pending", "rawMetadataRows", "acceptedMetadataRows", "metadataAcknowledgementPending", "associationCount", "lastError", "sourceChangeEvents", "todoTotal", "checkedThisRun"])
+            let allowed = Set(["version", "recordedAt", "phase", "state", "running", "total", "processed", "matched", "unmatched", "pending", "rawMetadataRows", "acceptedMetadataRows", "metadataAcknowledgementPending", "associationCount", "lastError", "sourceChangeEvents", "reviewRemoteCount", "todoTotal", "checkedThisRun"])
             #expect(Set(value.keys).isSubset(of: allowed))
             #expect(value["state"] as? String == "completed" && value["running"] as? Bool == false)
             #expect(value["matched"] as? Int == 1 && value["processed"] as? Int == 1)
@@ -403,6 +404,8 @@ import Testing
         try await #require(fixture.worker.run(scope: fixture.scope, remote: fixture.remote, validateContext: {})).value
         let row = try #require(try await fixture.store.localWork(localIDs: fixture.ids, scope: fixture.scope).first)
         #expect(row.result == .pending && row.reason == .conflictingMetadata)
+        #expect(fixture.worker.unlinkedBadge(for: fixture.assetID) == .needsReview)
+        #expect(fixture.worker.unlinkedBadge(for: UUID()) == .remoteOnly)
         #expect(fixture.worker.state == .needsReview)
         #expect(try await fixture.store.links(remoteIDs: [fixture.assetID], scope: fixture.scope, access: .full).isEmpty)
     }
