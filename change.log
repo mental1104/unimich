@@ -1,3 +1,9 @@
+2026-12-13 待整理首屏与总数分离
+- 来源 dev 235b17afb，Web 叠加已上线的 5a61d0e53 人物改动，沿用官方 v3.4.2，未同步上游。Go domain/search、httpapi 和 postgres/search_collection 为 POST /api/fork/search/collection 增加待整理 page/count 模式，保留鉴权、旧请求和相册平铺行为。合并同范围目录及文件名前缀，单标签查成员，计数先排除普通相册。未改变表、索引、官方 SDK 或移动端，扩展见 openapi/README.md。
+- Web SearchResults、collection.query 和三种翻译支持先展示照片、后台精确计数和独立重试。首屏完整时省略计数。两次请求之间图库变化可能导致总数差异。动态文字和语义规则仍需读取完整匹配集。
+- NAS PostgreSQL 只读按现有 62 条规则重建 SQL，单请求禁并行，缓存未清。原首页含窗口计数观察约 7.49–13.61 秒，新首页 ID 66/108/92 ms，独立计数 988/624/515 ms。全量比较 10749 条成员和顺序一致。仅为在线 SQL 观察，未测真实账号端到端、并发分位、CPU 或 RSS。
+- Mac 内置盘缓存复用，隔离 PostgreSQL 17 和 HTTP Collection 测试、定向 go vet、linux/amd64 构建、Web 3.4.2 定向 TS/Svelte/ESLint、Vite 构建通过。Chromium 本地及 SSH 转发 NAS 页面各 3 项模拟 API 测试通过。生产 API pending-1213-r1 二进制摘要一致、健康、匿名返回 401。Web 1302 文件及公网 /pending 入口摘要一致。真机未验证。若出现漏项或异常，先恢复 web-pending-fast-20261213/previous 再用 pending-1213/api-r1.previous 恢复旧 API 并重建容器。
+
 2026-12-13 Web 人物头像与卡片拖动排序
 - 来源 dev 67d29f10f 工作区，沿用官方 v3.4.2，无上游同步。people 详情单选照片可设为人物头像，沿用官方 featureFaceAssetId、权限和异步缩略图通知，保留原选择入口。PeopleInfiniteScroll 和相册共用 card-order.ts，人物顺序按账号保存在当前浏览器，分页加载后应用顺序。简中同步头像文案。无 API、数据库或移动端改动。
 - Mac 内置盘复用依赖，Web 3.4.2 的 Vite、TypeScript、Svelte、定向 ESLint 通过。Chromium 本地与 NAS 页面各通过 4 项 Playwright 模拟 API 测试，覆盖单选请求、多选隐藏、双向拖动、刷新、跨页隐藏项和相册回归。未写入生产人物，真实头像生成和移动端未验证。

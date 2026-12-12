@@ -95,6 +95,7 @@ type StructuredSearch struct {
 
 // CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
 type CollectionSearch struct {
+	Mode                  string // 空值保留首屏精确总数；page 只查列表，count 只统计待整理。
 	Page                  int64
 	AlbumIDs, ExcludedIDs []string
 	Legacy                []MetadataSearch

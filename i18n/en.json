@@ -1843,6 +1843,8 @@
   "pause_memories": "Pause memories",
   "paused": "Paused",
   "pending": "Pending",
+  "pending_count_loading": "Counting unorganized items…",
+  "pending_count_error": "Could not load the total.",
   "pending_albums": "To organize",
   "album_flat_regular": "Flat view (regular albums only)",
   "album_flat_view": "Flat view",

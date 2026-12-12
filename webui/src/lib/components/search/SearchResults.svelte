@@ -121,6 +121,20 @@
 
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
   let total = $state<number>();
+  let countFailed = $state(false);
+
+  async function loadPendingCount() {
+    if (!loadCollection || !collection || collection.albumIds) return;
+    const requestGeneration = generation;
+    countFailed = false;
+    try {
+      const count = await loadCollection.count(searchAbort.signal);
+      if (requestGeneration === generation) total = count;
+    } catch {
+      if (requestGeneration === generation) countFailed = true;
+    }
+  }
+
   let collectionFailed = $state(false);
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchTerms ?? (searchQuery ? JSON.parse(searchQuery) : {}));
@@ -338,6 +352,7 @@
     allSearchResultAssets = [];
     searchResultAlbums = [];
     total = undefined;
+    countFailed = false;
     loadCollection = collection
       ? collectionLoader(collection.albumIds, $lang, config.machineLearning.clip.enabled)
       : undefined;
@@ -363,7 +378,7 @@
     try {
       const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
       const result = loadCollection
-        ? await loadCollection(nextPage, searchAbort.signal)
+        ? await loadCollection.page(nextPage, searchAbort.signal)
         : unified
           ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
           : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
@@ -377,7 +392,10 @@
               );
       if (requestGeneration !== generation) return;
       const { albums, assets } = result;
-      if (collection && nextPage === 1 && 'total' in assets) total = assets.total;
+      if (collection && nextPage === 1 && 'total' in assets) {
+        total = assets.total;
+        if (total === undefined && !collection.albumIds) void loadPendingCount();
+      }
       searchResultAlbums.push(...albums.items);
       const seen = new SvelteSet(allSearchResultAssets.map(({ id }) => id));
       allSearchResultAssets.push(
@@ -641,7 +659,17 @@
         {collection.albumIds
           ? $t('collection_count', { values: { count: total } })
           : $t('pending_albums_description', { values: { count: total } })}
-      </p>{/if}
+      </p>
+    {:else if collection && !collection.albumIds && searchResultAssets.length > 0}
+      <p class="mb-3 text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
+        {#if countFailed}
+          {$t('pending_count_error')}
+          <button type="button" class="underline" onclick={loadPendingCount}>{$t('retry')}</button>
+        {:else}
+          {$t('pending_count_loading')}
+        {/if}
+      </p>
+    {/if}
     {#if collectionFailed}<div role="alert" class="p-4">
         {$t('loading_search_results_failed')}
         <button type="button" class="underline" onclick={() => loadNextPage()}>{$t('retry')}</button>

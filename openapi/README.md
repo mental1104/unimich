@@ -46,3 +46,9 @@ node openapi/verify.mjs
 生成命令使用 Nest preview 模式，不实例化业务服务，不监听端口，也不执行数据库迁移或任务队列。本轮在 `--network none` 的隔离容器中实际执行。`verify.mjs` 对照编译产物中的真实注册控制器检查路由覆盖、操作 ID 和本地引用，生成 coverage.json。
 
 TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼容文档生成，再独立构建；不以完整 Fork 操作 ID 替换既有客户端合同。
+
+## Go 扩展接口的待整理分页
+
+`POST /api/fork/search/collection` 使用当前登录用户的权限。此扩展未收录在上述静态规范中。省略 `mode` 时沿用原响应，首页包含总数。指定 `albumIds` 时只支持原模式。
+
+待整理可以用相同的 `rules` 和 `excludedIds` 分两次查询。传入 `mode: "page"` 和从 1 开始的 `page` 返回 `items` 和 `hasNext`，每页最多 100 条。传入 `mode: "count"` 和 `page: 1` 仅返回 `total`。两次查询之间若图库发生变化，统计反映计数时的匹配情况。

@@ -62,17 +62,35 @@ async function pendingScope(signal: AbortSignal, language: string, clip: boolean
 
 export function collectionLoader(albumIds: string[] | undefined, language: string, clip: boolean) {
   let scope: Scope | undefined;
-  return async (page: number, signal: AbortSignal) => {
+  async function request(page: number, signal: AbortSignal, mode?: 'page' | 'count') {
     scope ??= albumIds ? { albumIds } : await pendingScope(signal, language, clip);
     const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...scope, page }),
+      body: JSON.stringify({ ...scope, page, mode }),
       signal,
     });
     if (!response.ok) throw new Error(`Collection failed: ${response.status}`);
-    const result: { items: AssetResponseDto[]; total: number; hasNext: boolean } = await response.json();
-    return { albums: { items: [] }, assets: { ...result, nextPage: result.hasNext ? String(page + 1) : null } };
+    return response;
+  }
+
+  return {
+    async page(page: number, signal: AbortSignal) {
+      const response = await request(page, signal, albumIds ? undefined : 'page');
+      const result: { items: AssetResponseDto[]; total?: number; hasNext: boolean } = await response.json();
+      // 首屏已经包含全部结果时，不需要额外计数请求。
+      const total = page === 1 && !result.hasNext ? result.items.length : result.total;
+      return {
+        albums: { items: [] },
+        assets: { ...result, total, nextPage: result.hasNext ? String(page + 1) : null },
+      };
+    },
+    async count(signal: AbortSignal): Promise<number> {
+      const response = await request(1, signal, 'count');
+      const { total } = await response.json();
+      if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid collection count');
+      return total;
+    },
   };
 }

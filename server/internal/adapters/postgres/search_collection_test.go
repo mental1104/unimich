@@ -62,3 +62,74 @@ func TestCollectionMembership(t *testing.T) {
 	check(domain.CollectionSearch{Legacy: []domain.MetadataSearch{{Terms: []domain.SearchTerm{{Field: "isFavorite", Flag: true}}}}, Structured: []domain.StructuredSearch{{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{{Field: "city", Operator: "eq", Value: domain.SearchValue{Kind: domain.SearchText, Text: "test"}}}}}}, ExcludedIDs: []string{id("5")}}, "1,2")
 	check(domain.CollectionSearch{AlbumIDs: []string{id("1"), id("2"), id("3")}}, "6,7")
 }
+
+func TestCollectionPrefixGrouping(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	_, err = conn.Exec(ctx, `
+ CREATE TEMP TABLE asset(id int PRIMARY KEY,"ownerId" text,visibility text default 'timeline',type text default 'IMAGE',"deletedAt" timestamptz,"originalPath" text,"originalFileName" text);
+ CREATE TEMP TABLE asset_exif("assetId" int PRIMARY KEY,make text);
+ CREATE TEMP TABLE album(id int,"deletedAt" timestamptz);
+ CREATE TEMP TABLE album_asset("albumId" int,"assetId" int);
+ CREATE TEMP TABLE tag_asset("assetId" int,"tagId" int);
+ CREATE TEMP TABLE tag_closure(id_descendant int,id_ancestor uuid);
+ CREATE FUNCTION pg_temp.identity_text(text) RETURNS text LANGUAGE SQL IMMUTABLE AS 'SELECT $1';
+ INSERT INTO asset(id,"ownerId","originalPath","originalFileName") VALUES
+ (1,'u','/A/f','n_1'),(2,'u','/a/f','NA1'),(3,'u','/a/f','s%2'),(4,'u','/b/f','abc'),(5,'u','/c/f','abc'),(6,'u','/c/f','abc'),(7,'u','/d/f','abc'),(8,'u','/d/f','abc'),(9,'u','/d/f','abc');
+ INSERT INTO asset_exif VALUES(4,'Test'),(5,'Test'),(7,NULL);
+ INSERT INTO tag_asset VALUES(7,1),(8,1);
+ INSERT INTO tag_closure VALUES(1,md5('tag')::uuid);
+ INSERT INTO album VALUES(1,NULL); INSERT INTO album_asset VALUES(1,9);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := func(f domain.SearchField, op domain.SearchOperator, v string) domain.SearchCondition {
+		return domain.SearchCondition{Field: f, Operator: op, Value: domain.SearchValue{Text: v}}
+	}
+	rule := func(dir, prefix string) domain.StructuredSearch {
+		terms := []domain.SearchCondition{c("visibility", "eq", "timeline"), c("originalPath", "startsWith", dir)}
+		var or []domain.SearchBranch
+		if prefix != "" {
+			or = []domain.SearchBranch{{Conditions: []domain.SearchCondition{c("originalFileName", "startsWith", prefix)}}}
+		} else {
+			terms = append(terms, c("make", "eq", "Test"), c("type", "eq", "IMAGE"))
+		}
+		return domain.StructuredSearch{Filter: domain.SearchBranch{Conditions: terms}, Or: or}
+	}
+	var tag string
+	if err = conn.QueryRow(ctx, "select md5('tag')::uuid::text").Scan(&tag); err != nil {
+		t.Fatal(err)
+	}
+	q := domain.CollectionSearch{Legacy: []domain.MetadataSearch{{WithEXIF: true, Terms: []domain.SearchTerm{{Field: "tagIds", Values: []string{tag}}}}}, Structured: []domain.StructuredSearch{rule("/a/", `N\_`), rule("/a/", `s\%`), rule("/b/", ""), rule("/c/", "")}}
+	b, err := collectionConditions("u", q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql := `SELECT string_agg(asset.id::text,',' ORDER BY asset.id) FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ")
+	local := func(sql string) string { return strings.ReplaceAll(sql, "f_unaccent(", "pg_temp.identity_text(") }
+	var got string
+	if err = conn.QueryRow(ctx, local(sql), b.args...).Scan(&got); err != nil || got != "2,6,8" {
+		t.Fatalf("page %s %v", got, err)
+	}
+	sql, args, err := collectionCount("u", q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var total int
+	if err = conn.QueryRow(ctx, local(sql), args...).Scan(&total); err != nil || total != 3 {
+		t.Fatalf("count %d %v", total, err)
+	}
+	mixed := rule("/a/", "n")
+	mixed.Filter.Conditions = append(mixed.Filter.Conditions, c("originalPath", "notLike", "%/%"))
+	if _, _, ok := collectionPrefixes(mixed); ok {
+		t.Fatal("non-recursive filter lost")
+	}
+}

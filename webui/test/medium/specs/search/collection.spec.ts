@@ -24,7 +24,7 @@ test('flat view keeps selected group while opening and closing a photo', async (
     return r.fulfill({ json: { items: [photo], total: 1, hasNext: false } });
   });
   await page.goto(Route.albums());
-  await page.getByRole('button', { name: /North/ }).click();
+  await page.getByRole('button', { name: /^North / }).click();
   await page.getByRole('button', { name: 'album_flat_view' }).click();
   const thumb = page.locator(`[data-thumbnail-focus-container][data-asset="${photo.id}"]`);
   await expect(thumb).toBeVisible();
@@ -35,7 +35,8 @@ test('flat view keeps selected group while opening and closing a photo', async (
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(Route.albums());
   await expect(thumb).toBeVisible();
-  await page.getByRole('button', { name: /South/ }).click();
+  await page.getByRole('button', { name: /^South / }).click();
+  await page.getByRole('button', { name: 'album_flat_view' }).click();
   await expect.poll(() => requests.at(-1)).toEqual([c.id]);
 });
 
@@ -70,4 +71,53 @@ test('pending combines ordinary filters and every text and semantic page', async
   await page.goto(Route.pendingAlbums());
   await expect(page.locator('[data-thumbnail-focus-container]')).toHaveCount(2);
   expect(request).toMatchObject({ rules: [{ isFavorite: true }], excludedIds: ids, page: 1 });
+});
+
+test('pending renders before counting and retries the total without reloading assets', async ({
+  context,
+  page,
+  data,
+  logger,
+}) => {
+  const items = Array.from({ length: 100 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets(items);
+  await context.route('**/api/fork/search-presets', (route) =>
+    route.fulfill({ json: [{ id: 'one', conditions: { isFavorite: true } }] }),
+  );
+  let counts = 0;
+  let firstPages = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await context.route('**/api/fork/search/collection', async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.rules).toMatchObject([{ isFavorite: true }]);
+    if (body.mode === 'count') {
+      counts++;
+      if (counts === 1) {
+        await pending;
+        return route.fulfill({ status: 503 });
+      }
+      return route.fulfill({ json: { total: 123 } });
+    }
+    expect(body.mode).toBe('page');
+    if (body.page === 1) firstPages++;
+    return route.fulfill({ json: { items: body.page === 1 ? items : [], hasNext: body.page === 1 } });
+  });
+  await page.goto(Route.pendingAlbums());
+  const photo = page.locator('[data-thumbnail-focus-container]').first();
+  try {
+    await expect(photo).toBeVisible();
+    await expect(page.getByText('pending_count_loading')).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText('pending_count_error', { exact: false })).toBeVisible();
+  expect(logger.error).toHaveBeenCalledWith(/503/);
+  await expect(photo).toBeVisible();
+  await page.getByRole('button', { name: 'retry', exact: true }).click();
+  await expect(page.getByText('pending_albums_description')).toBeVisible();
+  expect(firstPages).toBe(1);
+  expect(counts).toBe(2);
 });

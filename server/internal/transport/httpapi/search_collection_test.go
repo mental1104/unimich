@@ -65,3 +65,23 @@ func TestCollectionWebRequests(t *testing.T) {
 		})
 	}
 }
+
+func TestCollectionSplitRequests(t *testing.T) {
+	for _, mode := range []string{"page", "count", "bad"} {
+		store := &collectionRecorder{}
+		s := &Server{search: application.NewSearch(store, nil)}
+		r := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(`{"page":1,"mode":"`+mode+`","rules":[]}`))
+		w := httptest.NewRecorder()
+		err := s.searchCollection(w, r, domain.Actor{})
+		if mode == "bad" {
+			if err == nil {
+				t.Fatal("unknown mode accepted")
+			}
+			continue
+		}
+		body := w.Body.String()
+		if err != nil || store.query.Mode != mode || strings.Contains(body, `"total"`) != (mode == "count") || strings.Contains(body, `"items"`) != (mode == "page") {
+			t.Fatalf("%s: %v %s", mode, err, body)
+		}
+	}
+}

@@ -13,6 +13,7 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
+		Mode        string                       `json:"mode"`
 		Page        int64                        `json:"page"`
 		AlbumIDs    []string                     `json:"albumIds"`
 		ExcludedIDs []string                     `json:"excludedIds"`
@@ -20,6 +21,9 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	}
 	if err := decode(r, &input); err != nil {
 		return err
+	}
+	if input.Mode != "" && (input.AlbumIDs != nil || (input.Mode != "page" && input.Mode != "count") || (input.Mode == "count" && input.Page != 1)) {
+		return invalidBody()
 	}
 	if input.Page < 1 || input.Page > 10000000 || len(input.Rules) > 1000 || len(input.AlbumIDs) > 10000 || (input.AlbumIDs != nil && (len(input.AlbumIDs) == 0 || len(input.Rules)+len(input.ExcludedIDs) > 0)) {
 		return invalidBody()
@@ -31,7 +35,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 			}
 		}
 	}
-	q := domain.CollectionSearch{Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	q := domain.CollectionSearch{Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
 	for _, raw := range input.Rules {
 		if len(raw) == 0 || raw["query"] != nil || raw["queryAssetId"] != nil {
 			return invalidBody()
@@ -64,10 +68,18 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	if e != nil {
 		return e
 	}
+	if input.Mode == "count" {
+		writeJSON(w, http.StatusOK, map[string]int64{"total": total})
+		return nil
+	}
 	items := make([]any, 0, len(result.Items))
 	for _, row := range result.Items {
 		items = append(items, searchItemDTO(row, actor))
 	}
-	writeJSON(w, 200, map[string]any{"items": items, "total": total, "hasNext": result.HasNext})
+	response := map[string]any{"items": items, "hasNext": result.HasNext}
+	if input.Mode == "" {
+		response["total"] = total
+	}
+	writeJSON(w, http.StatusOK, response)
 	return nil
 }

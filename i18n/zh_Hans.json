@@ -1824,6 +1824,8 @@
   "pause_memories": "暂停回忆",
   "paused": "已暂停",
   "pending": "待处理",
+  "pending_count_loading": "正在统计待整理数量…",
+  "pending_count_error": "待整理数量统计失败。",
   "pending_albums": "待整理",
   "album_flat_regular": "平铺普通相册",
   "album_flat_view": "平铺",

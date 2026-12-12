@@ -6,17 +6,21 @@ import (
 	"strings"
 )
 
-func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, error) {
+func collectionBase(user string, q domain.CollectionSearch) searchSQL {
 	b := searchSQL{conditions: []string{`asset."deletedAt" IS NULL`, `asset.type IN ('IMAGE','VIDEO')`}}
 	viewer := b.bind(user)
 	if q.AlbumIDs != nil {
 		b.conditions = append(b.conditions, `asset.visibility IN ('timeline','archive')`, `EXISTS (SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" AND a."deletedAt" IS NULL JOIN album_user au ON au."albumId"=a.id WHERE aa."assetId"=asset.id AND au."userId"=`+viewer+` AND a.id=ANY(`+b.bind(q.AlbumIDs)+`::uuid[]))`)
-		return b, nil
+		return b
 	}
 	b.conditions = append(b.conditions, `asset.visibility='timeline'`, `asset."ownerId"=`+viewer, `NOT EXISTS (SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" WHERE aa."assetId"=asset.id AND a."deletedAt" IS NULL)`)
 	if len(q.ExcludedIDs) > 0 {
 		b.conditions = append(b.conditions, "asset.id <> ALL("+b.bind(q.ExcludedIDs)+"::uuid[])")
 	}
+	return b
+}
+
+func addCollectionRules(b *searchSQL, q domain.CollectionSearch) error {
 	// 未知的 EXIF 值不表示命中。每条规则内部取交集，任意一条命中即排除。
 	for _, rule := range q.Legacy {
 		if rule.Visibility != "" && rule.Visibility != "timeline" {
@@ -27,9 +31,14 @@ func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, er
 			parts = append(parts, `asset_exif."assetId" IS NOT NULL`)
 		}
 		for _, term := range rule.Terms {
+			// 单个标签的命中只需判断成员关系，不对每张照片计数。
+			if term.Field == "tagIds" && !term.Null && len(term.Values) == 1 {
+				parts = append(parts, `asset.id IN (SELECT t."assetId" FROM tag_asset t JOIN tag_closure c ON c.id_descendant=t."tagId" WHERE c.id_ancestor=`+b.bind(term.Values[0])+"::uuid)")
+				continue
+			}
 			part, e := b.legacyTerm(term, false)
 			if e != nil {
-				return b, e
+				return e
 			}
 			if part != "" {
 				parts = append(parts, "("+part+")")
@@ -37,16 +46,25 @@ func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, er
 		}
 		b.conditions = append(b.conditions, "("+strings.Join(parts, " AND ")+") IS NOT TRUE")
 	}
+	groups := map[prefixScope][]string{}
+	var order []prefixScope
 	for _, rule := range q.Structured {
+		if key, values, ok := collectionPrefixes(rule); ok {
+			if _, exists := groups[key]; !exists {
+				order = append(order, key)
+			}
+			groups[key] = append(groups[key], values...)
+			continue
+		}
 		top, e := b.structuredBranch(rule.Filter)
 		if e != nil {
-			return b, e
+			return e
 		}
 		var alternatives []string
 		for _, branch := range rule.Or {
 			part, e := b.structuredBranch(branch)
 			if e != nil {
-				return b, e
+				return e
 			}
 			alternatives = append(alternatives, part)
 		}
@@ -55,17 +73,65 @@ func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, er
 		}
 		b.conditions = append(b.conditions, "("+top+") IS NOT TRUE")
 	}
-	return b, nil
+	for _, key := range order {
+		var terms []string
+		if key.media != "" {
+			terms = append(terms, "asset.type="+b.bind(key.media))
+		}
+		if key.make != "" {
+			terms = append(terms, "asset_exif.make="+b.bind(key.make))
+		}
+		column := `asset."originalPath"`
+		if key.directory != "" {
+			column = `asset."originalFileName"`
+			terms = append(terms, `f_unaccent(asset."originalPath") ILIKE (f_unaccent(`+b.bind(key.directory)+"::text)||'%')")
+		}
+		terms = append(terms, "f_unaccent("+column+") ILIKE ANY (ARRAY(SELECT f_unaccent(p)||'%' FROM unnest("+b.bind(groups[key])+"::text[]) AS prefixes(p)))")
+		b.conditions = append(b.conditions, "("+strings.Join(terms, " AND ")+") IS NOT TRUE")
+	}
+	return nil
+}
+
+func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, error) {
+	b := collectionBase(user, q)
+	if q.AlbumIDs != nil {
+		return b, nil
+	}
+	err := addCollectionRules(&b, q)
+	return b, err
+}
+
+func collectionCount(user string, q domain.CollectionSearch) (string, []any, error) {
+	b := collectionBase(user, q)
+	// 先排除普通相簿，OFFSET 0 阻止优化器把昂贵规则提前到反连接前。翻页仍可按时间索引提前停止。
+	sql := "SELECT count(*) FROM (SELECT asset.* FROM asset WHERE " + strings.Join(b.conditions, " AND ") + " OFFSET 0) asset"
+	b.conditions = nil
+	if err := addCollectionRules(&b, q); err != nil {
+		return "", nil, err
+	}
+	if len(b.conditions) > 0 {
+		sql += ` LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ")
+	}
+	return sql, b.args, nil
 }
 
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	if q.Mode == "count" {
+		sql, args, err := collectionCount(user, q)
+		if err != nil {
+			return domain.SearchPage{}, 0, err
+		}
+		var n int64
+		err = s.pool.QueryRow(ctx, sql, args...).Scan(&n)
+		return domain.SearchPage{}, n, err
+	}
 	const size = 100
 	b, e := collectionConditions(user, q)
 	if e != nil {
 		return domain.SearchPage{}, 0, e
 	}
 	count := "0::bigint"
-	if q.Page == 1 {
+	if q.Page == 1 && q.Mode == "" {
 		count = "count(*) OVER()"
 	}
 	sql := `SELECT asset.id::text,` + count + ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY asset."fileCreatedAt" DESC,asset.id DESC LIMIT 101 OFFSET ` + b.bind((q.Page-1)*size)
@@ -94,4 +160,48 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 		page.Items, e = s.unifiedDetails(ctx, ids, ids, domain.SmartSearchRequest{Legacy: domain.MetadataSearch{WithEXIF: true}})
 	}
 	return page, total, e
+}
+
+// 只合并前端生成的递归目录前缀和同目录下的文件名前缀。
+// 其它运算符、非递归目录、混合 OR 和 NULL 比较仍走完整规则。
+type prefixScope struct{ media, make, directory string }
+
+func collectionPrefixes(rule domain.StructuredSearch) (prefixScope, []string, bool) {
+	var key prefixScope
+	var directory string
+	for _, c := range rule.Filter.Conditions {
+		if c.Value.Null || c.Value.Kind != domain.SearchText || c.Value.Text == "" {
+			return key, nil, false
+		}
+		switch {
+		case c.Field == "originalPath" && c.Operator == "startsWith" && directory == "":
+			directory = c.Value.Text
+		case c.Field == "visibility" && c.Operator == "eq" && c.Value.Text == "timeline":
+		case c.Field == "type" && c.Operator == "eq" && key.media == "":
+			key.media = c.Value.Text
+		case c.Field == "make" && c.Operator == "eq" && key.make == "":
+			key.make = c.Value.Text
+		default:
+			return key, nil, false
+		}
+	}
+	if directory == "" {
+		return key, nil, false
+	}
+	if len(rule.Or) == 0 {
+		return key, []string{directory}, true
+	}
+	key.directory = directory
+	var names []string
+	for _, branch := range rule.Or {
+		if len(branch.Conditions) != 1 {
+			return key, nil, false
+		}
+		c := branch.Conditions[0]
+		if c.Field != "originalFileName" || c.Operator != "startsWith" || c.Value.Null || c.Value.Kind != domain.SearchText {
+			return key, nil, false
+		}
+		names = append(names, c.Value.Text)
+	}
+	return key, names, true
 }
