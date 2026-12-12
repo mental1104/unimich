@@ -30,6 +30,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import IphoneBackupPanel from './IphoneBackupPanel.svelte';
+  import PhotoPairs from './PhotoPairs.svelte';
   import PipelineCanvas from './PipelineCanvas.svelte';
   import PipelineDetails from './PipelineDetails.svelte';
   import QueuePanel from './QueuePanel.svelte';
@@ -59,7 +60,7 @@
       initial = [];
     };
   });
-  const historyKey = 'pipeline:coverage:v1:' + authManager.user.id;
+  const historyKey = 'pipeline:coverage:v2:' + authManager.user.id;
   let history = $state.raw(readHistory(historyKey));
   const live = $derived(queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress);
   const pending = $derived(queues.length === 0 && (queueManager.snapshots.length === 0 || queueManager.loading));
@@ -140,13 +141,15 @@
                 ? $t('iphone_backup.description')
                 : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
-            id === 'iphone'
-              ? 'pipeline.ready'
-              : id === QueueName.FacialRecognition
-                ? 'pipeline.faces'
-                : id === QueueName.Library
-                  ? 'pipeline.files'
-                  : 'pipeline.assets',
+            id === QueueName.NikonPairing
+              ? 'photo_pairs.coverage'
+              : id === 'iphone'
+                ? 'pipeline.ready'
+                : id === QueueName.FacialRecognition
+                  ? 'pipeline.faces'
+                  : id === QueueName.Library
+                    ? 'pipeline.files'
+                    : 'pipeline.assets',
           ),
           runtime: pipelineRuntime(
             node,
@@ -489,6 +492,7 @@
                 </p>
               {/if}
             {/if}
+            {#if selected === QueueName.NikonPairing}<PhotoPairs />{/if}
             <QueuePanel
               embedded={selected !== QueueName.MetadataExtraction}
               queues={visibleQueues}

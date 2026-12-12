@@ -93,13 +93,9 @@ func (s *WorkerMetadataEvents) WorkerMetadataExtracted(ctx context.Context, asse
 		}
 	}
 	if sourceText != "sidecar-write" {
-		stackable := asset.IsRaw
-		if !stackable {
-			var err error
-			stackable, err = s.store.WorkerMetadataStackableImage(ctx, asset.ID)
-			if err != nil {
-				return err
-			}
+		stackable, err := s.store.WorkerMetadataStackableImage(ctx, asset.ID)
+		if err != nil {
+			return err
 		}
 		if stackable {
 			// 原JobRepository生产端未登记RAW阶段；只有执行端JobService处理RAW账本，不能在这里补queued。

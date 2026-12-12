@@ -13,6 +13,8 @@ type StackEvents interface {
 
 // StackStore 使用原表与 FK 维护堆叠；ctx 取消须停止查询和未提交事务，不删除媒体文件。
 type StackStore interface {
+	PreviewPhotoPairs(ctx context.Context, owner string, offset int) (domain.PhotoPairPreview, error)
+	ConfirmPhotoPair(ctx context.Context, owner, first, second string) (string, error)
 	// OwnedStackIDs 返回 userID 拥有的 ids 子集，保持原 UUID 字符串比较由应用完成。
 	OwnedStackIDs(ctx context.Context, userID string, ids []string) ([]string, error)
 	// SearchStacks 返回 userID 的堆叠；primary 非 nil 时按主资产过滤，成员按原可见性及拍摄时间加载。

@@ -15,6 +15,7 @@ import (
 // WorkerFollowUp 迁移完整JobService.onDone；只借用已装配的侧车、SQL、生产端和原房间通知。
 // encodeEnabled是原默认禁用策略的结果，experimentalHLS保留HLS模式不投离线转码的原行为。
 type WorkerFollowUp struct {
+	pairing                        *WorkerMetadataEvents
 	store                          ports.WorkerFollowUpStore
 	jobs                           ports.WorkerFollowUpJobs
 	events                         ports.WorkerFollowUpEvents
@@ -27,8 +28,11 @@ func NewWorkerFollowUp(store ports.WorkerFollowUpStore, jobs ports.WorkerFollowU
 	if store == nil || jobs == nil || events == nil || sidecar == nil {
 		return nil, errors.New("complete worker follow-up dependencies required")
 	}
-	return &WorkerFollowUp{store, jobs, events, sidecar, encodeEnabled, experimentalHLS}, nil
+	return &WorkerFollowUp{store: store, jobs: jobs, events: events, sidecar: sidecar, encodeEnabled: encodeEnabled, experimentalHLS: experimentalHLS}, nil
 }
+
+// EnablePhotoPairReview 在新照片预览就绪后使用原稳定作业 ID 复核视觉候选。
+func (s *WorkerFollowUp) EnablePhotoPairReview(events *WorkerMetadataEvents) { s.pairing = events }
 
 // workerFollowUpFields 仅取原data对象字段；缺失/null/数组保留JS属性读取为空的边界，原负载本身仍用于派发。
 func workerFollowUpFields(raw json.RawMessage) map[string]json.RawMessage {
@@ -213,6 +217,12 @@ func (s *WorkerFollowUp) AfterWorkerJob(ctx context.Context, job ports.QueuedJob
 		a := upload.View.Asset
 		if a.Visibility != "timeline" && a.Visibility != "archive" {
 			return nil
+		}
+		source := workerFollowUpText(fields["source"])
+		if s.pairing != nil && a.Type == "IMAGE" && (source == "upload" || source == "import" || source == "library" || source == "copy") {
+			if err = s.pairing.jobs.QueueWorkerMetadataRawPair(ctx, id, a.OwnerID); err != nil {
+				_ = s.pairing.store.FailWorkerMetadataEventTask(ctx, id, "raw-pairing", err)
+			}
 		}
 		// 原上传旧事件调用mapAsset时没有auth，isFavorite为false；V2仍发送资产本身的收藏字段。
 		public, err := workerMetadataPublicAsset(upload.View, "")

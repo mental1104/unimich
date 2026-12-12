@@ -274,3 +274,55 @@ test('explains missing metadata even when no queue jobs remain', async ({ page, 
   await node.click();
   await expect(page.getByText('pipeline.ledger_hint')).toBeVisible();
 });
+
+test('previews photo pairs without writing until confirmation', async ({ page, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  let writes = 0;
+  await page.route('**/api/queues/*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  await page.route('**/api/queues', (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: QueueName.NikonPairing,
+          isPaused: false,
+          statistics: { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 },
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/admin/fork/photo-pairs**', (route) => {
+    if (route.request().method() === 'POST') {
+      writes++;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({
+      json: {
+        checked: 100,
+        paired: 2,
+        candidates: writes ? 0 : 1,
+        items: writes
+          ? []
+          : [
+              {
+                first: '11111111-1111-4111-8111-111111111111',
+                second: '22222222-2222-4222-8222-222222222222',
+                firstName: 'frame.dng',
+                secondName: 'frame.jpg',
+                reason: 'raw',
+              },
+            ],
+      },
+    });
+  });
+  await page.goto(Route.queues());
+  await page.getByRole('button', { name: /raw_pairing_job/ }).click();
+  await page.getByText('photo_pairs.preview').click();
+  await expect(page.getByText('frame.dng')).toBeVisible();
+  await page.getByText('photo_pairs.pair', { exact: true }).click();
+  await expect(page.getByText('photo_pairs.confirm')).toBeVisible();
+  expect(writes).toBe(0);
+  await page.getByRole('button', { name: 'confirm', exact: true }).click();
+  await expect(page.getByText('photo_pairs.empty')).toBeVisible();
+  expect(writes).toBe(1);
+});

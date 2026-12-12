@@ -256,6 +256,8 @@
     "map_style_description": "地圖主題（style.json）的網址",
     "memory_cleanup_job": "回憶清理",
     "memory_generate_job": "產生回憶",
+    "raw_pairing_job": "照片配對",
+    "raw_pairing_job_description": "按拍攝資訊和預覽圖識別 RAW、成片、截圖與匯出版本。",
     "metadata_extraction_job": "擷取詮釋資料",
     "metadata_extraction_job_description": "從每個項目中擷取詮釋資料資訊，例如 GPS、臉孔與解析度",
     "metadata_faces_import_setting": "啟用臉孔匯入",
@@ -2621,6 +2623,19 @@
   "you_dont_have_any_shared_links": "您沒有任何分享連結",
   "your_wifi_name": "您的 Wi-Fi 名稱",
   "zoom_image": "縮放圖片",
+  "photo_pairs": {
+    "coverage": "配對涵蓋",
+    "preview": "預覽歷史配對",
+    "hint": "僅檢查目前帳戶，不修改照片。點選圖片可檢視原圖。",
+    "counts": "檢查 {checked} 張 · 已堆疊 {paired} 張 · 候選 {candidates} 對",
+    "raw": "同名 RAW 與成片",
+    "visual": "需比對畫面",
+    "review": "需人工判斷",
+    "pair": "配對",
+    "confirm": "確認堆疊這兩張照片？已有封面保持不變。",
+    "error": "操作失敗，請重新整理預覽後重試。",
+    "empty": "本頁沒有更多候選。"
+  },
   "pipeline": {
     "source": "接入來源",
     "configured": "設定已開啟",
@@ -2639,6 +2654,7 @@
     "heartbeat_note": "App 每 5 秒傳送一次心跳。連線中斷或 15 秒未收到心跳時，裝置顯示為離線。",
     "upload_note": "上傳成功後進入圖庫。伺服器未依上傳來源提供佇列統計。",
     "hint": {
+      "nikonPairing": "同目錄同名 RAW 與成片優先配對。跨目錄或匯出版本結合拍攝時間、相機參數和畫面複核。原況照片仍按內容識別碼關聯影片。已堆疊或已檢查且無配對都計入涵蓋範圍。",
       "metadataExtraction": "擷取檔案中繼資料與影片播放資訊。檢查 XMP 側車檔案後繼續擷取，沒有 XMP 也能處理。新上傳或匯入的檔案會繼續產生縮圖，單項重新掃描不會重跑整個流程。",
       "scan": "透過手動或排程掃描找出外部圖庫新增及變更的檔案。",
       "watch": "監聽外部圖庫目錄變更，提交增量處理工作。",

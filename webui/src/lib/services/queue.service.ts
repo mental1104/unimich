@@ -26,6 +26,7 @@ import {
   mdiFileJpgBox,
   mdiFileXmlBox,
   mdiFolderMove,
+  mdiImageMultipleOutline,
   mdiImageSearch,
   mdiLibraryShelves,
   mdiOcr,
@@ -50,13 +51,13 @@ type QueueItem = {
 };
 
 export const getQueuesActions = ($t: MessageFormatter, queues: QueueResponseDto[] | undefined) => {
-  const disabledQueues: QueueName[] = [
+  const disabledQueues: Set<QueueName> = new Set([
     QueueName.VideoConversion,
     QueueName.StorageTemplateMigration,
     QueueName.Migration,
-  ];
+  ]);
   const pausedQueues = (queues ?? [])
-    .filter(({ name, isPaused }) => isPaused && !disabledQueues.includes(name))
+    .filter(({ name, isPaused }) => isPaused && !disabledQueues.has(name))
     .map(({ name }) => name);
 
   const ResumePaused: HeaderButtonActionItem = {
@@ -186,7 +187,7 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       subtitle: $t('admin.video_metadata_extraction_job_description'),
     },
     [QueueName.NikonPairing]: {
-      icon: mdiFileJpgBox,
+      icon: mdiImageMultipleOutline,
       title: $t('admin.raw_pairing_job'),
       subtitle: $t('admin.raw_pairing_job_description'),
     },

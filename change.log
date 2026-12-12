@@ -1,3 +1,9 @@
+2026-12-12 通用照片配对与历史候选确认
+- 基于 dev bc080cab5，沿用官方 v3.4.2，未同步上游。保留 nikonPairing 和 raw-pairing 任务标识、原堆叠通知和 Live Photo 视频关联。Go worker 在元数据后检查符合范围的照片，新上传和导入等在缩略图成功后复核。postgres/photo_match、photo_visual、raw_pairing 和 SQLC 查询按同一账户、图库、来源及可见范围匹配，优先同目录同名且信息佐证的 RAW 和成片，视觉候选要求 JPEG 预览校验，锁内复核成员与主图，不合并已有堆叠。历史 1 条失败为 stack_primaryAssetId_uq 冲突，保留现场，未批量回填或重试。
+- queue_progress 统计在线、未删除、时间线或归档图片，排除上传编辑版本。已有堆叠或已检查计入覆盖，保留失败和执行中状态。Web QueueGraph、PhotoPairs 及中英文文案显示配对覆盖与本人历史预览。新增管理员 GET /api/admin/fork/photo-pairs 和 POST /api/admin/fork/photo-pairs/{first}/{second}，单对确认复核写权限。未改原 API、SDK、数据库结构或移动端。
+- Mac 内置盘复用构建缓存和现网基础镜像。Linux Go vet、amd64 API/worker 构建通过，隔离 Linux arm64 应用 82、HTTP 21、配对 4 项测试通过，含 PostgreSQL 17 并发与孤立封面。应用测试按旧测试路径映射 doc 下的 inventory。Web tsc、Svelte、改动文件 ESLint/Prettier、Vite 构建、Vitest 11 和 Playwright 队列 5 项通过。生产只读 SQL 核验和本人历史元数据只读试算完成。未对生产执行写入验收，真实设备新增配对、官方客户端及旧规则差分未验证。历史候选按页重新计算，密集时间段有比较上限。
+- NAS 校验归档及运行文件摘要，home Compose 更新 unimich-api 和 unimich-worker 至 photo-pair-20261212-r1，两者健康，Web 1299 个文件核验通过，公网入口匹配，未认证预览返回 401。Worker 启动时上游版本查询告警。清理本轮本机构建和测试临时文件约 285 MiB、NAS 临时传输和 Web stage 44 MiB，保留镜像归档、校验记录与回退副本。误配或队列异常时恢复 photo-pair-20261212 的 api.prev 和 worker.prev 对应配置及 web-photo-pair-20261212/previous，重建相关服务。已形成的堆叠需逐项审查并解散，切换镜像不会撤销数据。
+
 2026-12-12 移动设备接入与单资产同步真机验收
 - dev b817c8c0d，沿用官方 v3.4.2，未同步上游。检查发现运行中的 collection-fix-20261212 二进制缺少 MobileHeartbeatV1、MobileAssetChangedV1 和 WatchMobileChanges，纠正此前关于该部署保留心跳的记录。Mac 内置盘复用 Go 缓存与该基础镜像，按当前 dev 重建 linux/amd64 API，保留 collection 修复。仅切换 API，Web、Worker、HTTP 契约、SDK 和数据库结构不变。
 - socketio race、HTTP Collection 用例、目标平台 vet 和构建通过。NAS 校验归档并加载 unimich-api:mobile-presence-20261212-r3，运行二进制 SHA-256 575ae6a53c99cc60908cbf1e2d0d38d89cb9d241f752bfc1eb68501323b0ae9d 与本地一致，ping pong，匿名 collection 401，API 和 Worker healthy。清理 NAS 中转包、Mac 51 MiB 重复二进制及临时核验副本，交付目录 20261212-mobile-presence/r3 保留API 镜像归档和合成样例。若异常可参考 NAS mobile-presence-20261212/r3/previous.yml 恢复旧 API 标签，旧包会失去移动心跳。

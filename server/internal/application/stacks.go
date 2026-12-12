@@ -125,3 +125,22 @@ func (s *Stacks) Remove(ctx context.Context, actor domain.Actor, id, assetID str
 	}
 	return s.events.StacksChanged(ctx, actor.User.ID)
 }
+
+// PreviewPhotoPairs 只预览当前账号的历史照片，不写入任务账本。
+func (s *Stacks) PreviewPhotoPairs(ctx context.Context, actor domain.Actor, offset int) (domain.PhotoPairPreview, error) {
+	return s.store.PreviewPhotoPairs(ctx, actor.User.ID, offset)
+}
+
+func (s *Stacks) ConfirmPhotoPair(ctx context.Context, actor domain.Actor, first, second string) error {
+	if err := s.update.requireMutable(ctx, actor, []string{first, second}); err != nil {
+		return err
+	}
+	id, err := s.store.ConfirmPhotoPair(ctx, actor.User.ID, first, second)
+	if err != nil {
+		return err
+	}
+	if id == "" {
+		return fault(domain.Invalid, "Photo pair no longer available")
+	}
+	return s.events.StacksChanged(ctx, actor.User.ID)
+}

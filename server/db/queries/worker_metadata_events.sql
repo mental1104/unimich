@@ -1,6 +1,8 @@
 -- name: WorkerMetadataStackableImage :one
--- 与原isStackableImage一致：不加删除/离线过滤，按原文件名ASCII不区分大小写后缀。
-SELECT EXISTS(SELECT 1 FROM asset WHERE id=sqlc.arg(id)::uuid AND type='IMAGE' AND "originalFileName" ~* '[.](nef|dng|jpe?g|heic|heif)$')::boolean;
+-- 与照片配对统计使用同一资格范围。视频由实况关联路径处理。
+SELECT EXISTS(SELECT 1 FROM asset a WHERE a.id=sqlc.arg(id)::uuid AND a.type='IMAGE'
+ AND a.visibility IN ('timeline','archive') AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND NOT EXISTS(SELECT 1 FROM fork_photo_edit_version v WHERE v.id=a.id AND v.kind='upload'))::boolean;
 
 -- name: WorkerMetadataReferenceCandidate :one
 -- 原iPhone事件只做准入；保留指定库/owner、原上传凭据、预览就绪和路径前缀，不读取原片。

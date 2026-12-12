@@ -5,6 +5,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mental1104/immich/server/internal/domain"
 	"net/http"
+	"strconv"
 )
 
 // stackAssetResponse 省略原堆叠查询未加载的 owner/stack，Tags 的 nil 表示创建/搜索未加载而非空数组。
@@ -61,6 +62,8 @@ func stackDTO(view domain.StackView, actor domain.Actor) stackResponse {
 
 // stackRoutes 注册八个原 HTTP 契约入口，不用只有鉴权行为的占位接口。
 func (s *Server) stackRoutes(r chi.Router) {
+	s.route(r, "GET", "/api/admin/fork/photo-pairs", "asset.read", true, s.previewPhotoPairs)
+	s.route(r, "POST", "/api/admin/fork/photo-pairs/{first}/{second}", "stack.create", true, s.confirmPhotoPair)
 	s.route(r, "GET", "/api/stacks", "stack.read", false, s.searchStacks)
 	s.route(r, "POST", "/api/stacks", "stack.create", false, s.createStack)
 	s.route(r, "DELETE", "/api/stacks", "stack.delete", false, s.deleteStacks)
@@ -215,5 +218,44 @@ func (s *Server) removeStackAsset(w http.ResponseWriter, r *http.Request, actor 
 		return e
 	}
 	writeJSON(w, 204, nil)
+	return nil
+}
+
+// 预览需要管理员和资产读取权限。限制并行的全库读取，请求完成即释放。
+var photoPreviewSlot = make(chan struct{}, 1)
+
+func (s *Server) previewPhotoPairs(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		n, e := strconv.Atoi(raw)
+		if e != nil || n < 0 {
+			return &domain.Fault{Kind: domain.Invalid, Message: "Invalid offset"}
+		}
+		offset = n
+	}
+	select {
+	case photoPreviewSlot <- struct{}{}:
+		defer func() { <-photoPreviewSlot }()
+	default:
+		w.WriteHeader(http.StatusTooManyRequests)
+		return nil
+	}
+	p, e := s.stacks.PreviewPhotoPairs(r.Context(), actor, offset)
+	if e != nil {
+		return e
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, p)
+	return nil
+}
+func (s *Server) confirmPhotoPair(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	first, second := chi.URLParam(r, "first"), chi.URLParam(r, "second")
+	if !validID(first) || !validID(second) || first == second {
+		return &domain.Fault{Kind: domain.Invalid, Message: "Invalid photo pair"}
+	}
+	if e := s.stacks.ConfirmPhotoPair(r.Context(), actor, first, second); e != nil {
+		return e
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

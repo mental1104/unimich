@@ -3,10 +3,9 @@ package postgres
 import (
 	"context"
 	"errors"
-	"regexp"
+	"reflect"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,212 +13,143 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 )
 
-var rawPairExtension = regexp.MustCompile(`(?i)[.](nef|dng|jpe?g|heic|heif)$`)
-var rawPairRendered = regexp.MustCompile(`(?i)[.](jpe?g|heic|heif)$`)
-
-// RawPairingStore 专门维护自动 RAW/成片归组事务；不修改已有手工叠放 API 或媒体文件。
+// 保留 nikonPairing 的队列名、任务键、锁和原有客户端事件。
 type RawPairingStore struct {
 	pool *pgxpool.Pool
 	text ports.RawPairingText
 }
 
-// NewRawPairingStore 借用 pool/text；沿用原 PostgreSQL 锁和同版 ICU，不启动任务或迁移。
 func NewRawPairingStore(pool *pgxpool.Pool, text ports.RawPairingText) *RawPairingStore {
-	return &RawPairingStore{pool: pool, text: text}
+	return &RawPairingStore{pool, text}
 }
 
-// rawPairDirectory 保留原 slash 与 JS slice 语义，不以 filepath.Dir 清理或规范化路径。
-func rawPairDirectory(value string) string {
-	index := strings.LastIndexByte(value, '/')
-	if index >= 0 {
-		return value[:index]
-	}
-	units := utf16.Encode([]rune(value))
-	if len(units) == 0 {
-		return ""
-	}
-	return string(utf16.Decode(units[:len(units)-1]))
-}
-
-// rawPairStem 仅移除原正则的最后一个非空扩展名，不改变大小写或目录分隔。
-func rawPairStem(value string) string {
-	index := strings.LastIndexByte(value, '.')
-	if index >= 0 && index < len(value)-1 {
-		return value[:index]
-	}
-	return value
-}
-
-// AutoStackRawPair 在 ctx 下复现原相同文件名或相机/时间匹配、同用户事务串行与已有叠放合并。
-// 空 ID 表示无变化；所有数据库与 ICU 错误都回滚，成功后仅返回实际目标 ID，不发送通知。
+// 视觉比较在事务外进行。入锁后重新读取完整的判断依据和成员归属。
 func (s *RawPairingStore) AutoStackRawPair(ctx context.Context, assetID, ownerID string) (result string, err error) {
 	defer func() { err = workerStoreFailure(err) }()
 	q := sqlcgen.New(s.pool)
-	anchor, err := q.RawPairAnchor(ctx, sqlcgen.RawPairAnchorParams{AssetID: assetID, OwnerID: ownerID})
-	if errors.Is(err, pgx.ErrNoRows) {
+	args := sqlcgen.PhotoPairRowsParams{OwnerID: ownerID, Ids: []string{assetID}}
+	rows, e := q.PhotoPairRows(ctx, args)
+	if e != nil || len(rows) != 1 {
+		return "", e
+	}
+	a := rows[0]
+	t := a.FileCreatedAt
+	if a.DateTimeOriginal != nil {
+		t = *a.DateTimeOriginal
+	}
+	pattern := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(rootName(a)) + "%"
+	ids, e := q.PhotoPairNearby(ctx, sqlcgen.PhotoPairNearbyParams{OwnerID: ownerID, LibraryID: a.LibraryId, IsExternal: a.IsExternal, Visibility: a.Visibility, StartAt: t.Add(-2 * time.Second), EndAt: t.Add(2 * time.Second), Pattern: pattern})
+	if e != nil || len(ids) >= 129 {
+		return "", e
+	}
+	args.Ids = ids
+	candidates, e := q.PhotoPairRows(ctx, args)
+	if e != nil {
+		return "", e
+	}
+	// 同次入库优先同名 RAW 互补对。多个同等可信的对象不任取第一个。
+	var raw, visual []photo
+	for _, b := range candidates {
+		switch comparePair(a, b) {
+		case "raw":
+			raw = append(raw, b)
+		case "visual":
+			visual = append(visual, b)
+		}
+	}
+	var b photo
+	switch {
+	case len(raw) == 1:
+		b = raw[0]
+	case len(raw) == 0 && len(visual) == 1:
+		b = visual[0]
+		ok, e := verifyPreviews(ctx, q, []string{a.ID, b.ID})
+		if !ok || e != nil {
+			return "", e
+		}
+	default:
 		return "", nil
 	}
-	if err != nil {
-		return "", err
+	if rawExt.MatchString(a.OriginalFileName) {
+		a, b = b, a
+	} else if !rawExt.MatchString(b.OriginalFileName) {
+		order, e := s.text.SortedIndices(ctx, []string{a.OriginalPath, b.OriginalPath})
+		if e != nil {
+			return "", e
+		}
+		if len(order) != 2 || order[0] < 0 || order[0] > 1 {
+			return "", errors.New("invalid photo order")
+		}
+		if order[0] == 1 {
+			a, b = b, a
+		}
 	}
-	if !rawPairExtension.MatchString(anchor.OriginalFileName) || (anchor.Visibility != "timeline" && anchor.Visibility != "archive") {
-		return "", nil
-	}
-	lower, err := s.text.Lower(ctx, []string{rawPairDirectory(anchor.OriginalPath), rawPairStem(anchor.OriginalFileName)})
-	if err != nil {
-		return "", err
-	}
-	if len(lower) != 2 {
-		return "", errors.New("invalid raw pairing lowercase result")
-	}
-	directory, stem := lower[0], lower[1]
-	paths := []string{}
-	for _, extension := range []string{"nef", "dng", "jpg", "jpeg", "heic", "heif"} {
-		paths = append(paths, directory+"/"+stem+"."+extension)
-	}
-	var captured *time.Time
-	if anchor.DateTimeOriginal != nil {
-		value := anchor.DateTimeOriginal.Truncate(time.Millisecond)
-		captured = &value
-	}
-	camera := anchor.Model != nil && *anchor.Model != "" && captured != nil
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return "", err
+	return commitPhotoPair(ctx, s.pool, ownerID, a, b)
+}
+
+func commitPhotoPair(ctx context.Context, pool *pgxpool.Pool, owner string, a, b photo) (string, error) {
+	tx, e := pool.Begin(ctx)
+	if e != nil {
+		return "", e
 	}
 	defer tx.Rollback(context.Background())
-	q = q.WithTx(tx)
-	if err := q.LockRawPairOwner(ctx, ownerID); err != nil {
-		return "", err
+	q := sqlcgen.New(tx)
+	if e = q.LockRawPairOwner(ctx, owner); e != nil {
+		return "", e
 	}
-	candidates, err := q.RawPairCandidates(ctx, sqlcgen.RawPairCandidatesParams{OwnerID: ownerID, LibraryID: anchor.LibraryId, IsExternal: anchor.IsExternal, Visibility: anchor.Visibility, CandidatePaths: paths, MatchCamera: camera, Model: anchor.Model, CapturedAt: captured})
-	if err != nil {
-		return "", err
+	ids := []string{a.ID, b.ID}
+	locked, e := q.LockPhotoPair(ctx, sqlcgen.LockPhotoPairParams{Ids: ids, OwnerID: owner})
+	if e != nil || len(locked) != 2 {
+		return "", e
 	}
-	inputs := []string{}
-	eligible := []sqlcgen.RawPairCandidatesRow{}
-	for _, candidate := range candidates {
-		if rawPairExtension.MatchString(candidate.OriginalFileName) {
-			eligible = append(eligible, candidate)
-			inputs = append(inputs, rawPairDirectory(candidate.OriginalPath), rawPairStem(candidate.OriginalFileName))
-		}
+	rows, e := q.PhotoPairRows(ctx, sqlcgen.PhotoPairRowsParams{OwnerID: owner, Ids: ids})
+	if e != nil || len(rows) != 2 {
+		return "", e
 	}
-	if len(eligible) < 2 {
+	if rows[0].ID != a.ID {
+		rows[0], rows[1] = rows[1], rows[0]
+	}
+	if !reflect.DeepEqual(a, rows[0]) || !reflect.DeepEqual(b, rows[1]) || comparePair(a, b) == "" {
 		return "", nil
 	}
-	names, err := s.text.Lower(ctx, inputs)
-	if err != nil {
-		return "", err
-	}
-	if len(names) != len(inputs) {
-		return "", errors.New("invalid raw pairing candidate names")
-	}
-	paired := []sqlcgen.RawPairCandidatesRow{}
-	hasAnchor := false
-	for i, candidate := range eligible {
-		sameName := names[2*i] == directory && names[2*i+1] == stem
-		sameCamera := camera && candidate.Model != nil && *candidate.Model == *anchor.Model && candidate.DateTimeOriginal != nil && candidate.DateTimeOriginal.UnixMilli() == anchor.DateTimeOriginal.UnixMilli()
-		if sameName || sameCamera {
-			paired = append(paired, candidate)
-			hasAnchor = hasAnchor || candidate.ID == assetID
+	existing := []string{}
+	for _, p := range rows {
+		if p.StackId != nil {
+			existing = append(existing, *p.StackId)
 		}
 	}
-	if len(paired) < 2 || !hasAnchor {
-		return "", nil
-	}
-	ids := make([]string, 0, len(paired))
-	stackIDs := []string{}
-	seen := map[string]bool{}
-	for _, candidate := range paired {
-		ids = append(ids, candidate.ID)
-		if candidate.StackId != nil && !seen[*candidate.StackId] {
-			stackIDs = append(stackIDs, *candidate.StackId)
-			seen[*candidate.StackId] = true
-		}
-	}
-	stacks, err := q.RawPairExistingStacks(ctx, sqlcgen.RawPairExistingStacksParams{StackIds: stackIDs, AssetIds: ids})
-	if err != nil {
-		return "", err
-	}
-	for _, stack := range stacks {
-		if stack.OwnerId != ownerID {
-			return "", nil
-		}
+	stacks, e := q.RawPairExistingStacks(ctx, sqlcgen.RawPairExistingStacksParams{StackIds: existing, AssetIds: ids})
+	if e != nil {
+		return "", e
 	}
 	target := ""
-	if len(stacks) > 0 {
-		target = stacks[0].ID
+	// 已有主图即使没有 stackId 也会被查到。绝不搬移整组或替换已有封面。
+	if len(stacks) > 1 {
+		return "", nil
 	}
 	if len(stacks) == 1 {
-		unchanged := true
-		for _, candidate := range paired {
-			unchanged = unchanged && candidate.StackId != nil && *candidate.StackId == target
-		}
-		if unchanged {
+		if stacks[0].OwnerId != owner || len(existing) > 0 && existing[0] != stacks[0].ID {
 			return "", nil
 		}
-	}
-	paths = paths[:0]
-	for _, candidate := range paired {
-		paths = append(paths, candidate.OriginalPath)
-	}
-	indices, err := s.text.SortedIndices(ctx, paths)
-	if err != nil {
-		return "", err
-	}
-	if len(indices) != len(paired) {
-		return "", errors.New("invalid raw pairing sort result")
-	}
-	preferred := ""
-	for _, index := range indices {
-		if index < 0 || index >= len(paired) {
-			return "", errors.New("invalid raw pairing sort index")
+		target = stacks[0].ID
+	} else {
+		if len(existing) > 0 {
+			return "", nil
 		}
-		if preferred == "" {
-			preferred = paired[index].ID
+		target, e = q.CreateRawPairStack(ctx, sqlcgen.CreateRawPairStackParams{OwnerID: owner, PrimaryID: a.ID})
+		if errors.Is(e, pgx.ErrNoRows) {
+			return "", nil
 		}
-		if rawPairRendered.MatchString(paired[index].OriginalFileName) {
-			preferred = paired[index].ID
-			break
+		if e != nil {
+			return "", e
 		}
 	}
-	if target == "" {
-		target, err = q.CreateRawPairStack(ctx, sqlcgen.CreateRawPairStackParams{OwnerID: ownerID, PrimaryID: preferred})
-		if errors.Is(err, pgx.ErrNoRows) {
-			conflict, conflictErr := q.RawPairConflictingStack(ctx, preferred)
-			if errors.Is(conflictErr, pgx.ErrNoRows) {
-				return "", nil
-			}
-			if conflictErr != nil {
-				return "", conflictErr
-			}
-			if conflict.OwnerId != ownerID {
-				return "", nil
-			}
-			target = conflict.ID
-		} else if err != nil {
-			return "", err
-		}
+	n, e := q.AssignRawPairUnstacked(ctx, sqlcgen.AssignRawPairUnstackedParams{TargetID: &target, ChangedAt: time.Now().Truncate(time.Millisecond), AssetIds: ids})
+	if e != nil {
+		return "", e
 	}
-	sources := []string{}
-	for _, stack := range stacks {
-		if stack.ID != target {
-			sources = append(sources, stack.ID)
-		}
+	if n != int64(2-len(existing)) {
+		return "", errors.New("photo membership changed")
 	}
-	if len(sources) > 0 {
-		if err := q.MoveRawPairStackMembers(ctx, sqlcgen.MoveRawPairStackMembersParams{TargetID: &target, SourceIds: sources, ChangedAt: time.Now().Truncate(time.Millisecond)}); err != nil {
-			return "", err
-		}
-		if err := q.DeleteStacks(ctx, sources); err != nil {
-			return "", err
-		}
-	}
-	if err := q.AssignRawPairUnstacked(ctx, sqlcgen.AssignRawPairUnstackedParams{TargetID: &target, AssetIds: ids, ChangedAt: time.Now().Truncate(time.Millisecond)}); err != nil {
-		return "", err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", err
-	}
-	return target, nil
+	return target, tx.Commit(ctx)
 }

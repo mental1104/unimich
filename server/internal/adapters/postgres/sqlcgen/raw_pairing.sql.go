@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const assignRawPairUnstacked = `-- name: AssignRawPairUnstacked :exec
+const assignRawPairUnstacked = `-- name: AssignRawPairUnstacked :execrows
 UPDATE public.asset SET "stackId"=$1,"updatedAt"=$2::timestamptz
 WHERE id=ANY($3::uuid[]) AND "stackId" IS NULL
 `
@@ -21,9 +21,12 @@ type AssignRawPairUnstackedParams struct {
 	AssetIds  []string
 }
 
-func (q *Queries) AssignRawPairUnstacked(ctx context.Context, arg AssignRawPairUnstackedParams) error {
-	_, err := q.db.Exec(ctx, assignRawPairUnstacked, arg.TargetID, arg.ChangedAt, arg.AssetIds)
-	return err
+func (q *Queries) AssignRawPairUnstacked(ctx context.Context, arg AssignRawPairUnstackedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignRawPairUnstacked, arg.TargetID, arg.ChangedAt, arg.AssetIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createRawPairStack = `-- name: CreateRawPairStack :one
@@ -43,6 +46,35 @@ func (q *Queries) CreateRawPairStack(ctx context.Context, arg CreateRawPairStack
 	return id, err
 }
 
+const lockPhotoPair = `-- name: LockPhotoPair :many
+SELECT id FROM public.asset WHERE id=ANY($1::uuid[]) AND "ownerId"=$2 ORDER BY id FOR UPDATE
+`
+
+type LockPhotoPairParams struct {
+	Ids     []string
+	OwnerID string
+}
+
+func (q *Queries) LockPhotoPair(ctx context.Context, arg LockPhotoPairParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockPhotoPair, arg.Ids, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockRawPairOwner = `-- name: LockRawPairOwner :exec
 SELECT pg_advisory_xact_lock(hashtextextended('raw-pair:'||$1::text,0))
 `
@@ -52,118 +84,74 @@ func (q *Queries) LockRawPairOwner(ctx context.Context, ownerID string) error {
 	return err
 }
 
-const moveRawPairStackMembers = `-- name: MoveRawPairStackMembers :exec
-UPDATE public.asset SET "stackId"=$1,"updatedAt"=$2::timestamptz
-WHERE "stackId"=ANY($3::uuid[])
-`
-
-type MoveRawPairStackMembersParams struct {
-	TargetID  *string
-	ChangedAt time.Time
-	SourceIds []string
-}
-
-func (q *Queries) MoveRawPairStackMembers(ctx context.Context, arg MoveRawPairStackMembersParams) error {
-	_, err := q.db.Exec(ctx, moveRawPairStackMembers, arg.TargetID, arg.ChangedAt, arg.SourceIds)
-	return err
-}
-
-const rawPairAnchor = `-- name: RawPairAnchor :one
-SELECT a."originalFileName",a."originalPath",a."libraryId",a."isExternal",a.visibility,a."stackId",e.model,e."dateTimeOriginal"
-FROM public.asset a LEFT JOIN public.asset_exif e ON e."assetId"=a.id
-WHERE a.id=$1 AND a."ownerId"=$2 AND a.type='IMAGE' AND a."deletedAt" IS NULL
- AND NOT EXISTS(SELECT 1 FROM public.fork_photo_edit_version v WHERE v.id=a.id AND v.kind='upload')
-`
-
-type RawPairAnchorParams struct {
-	AssetID string
-	OwnerID string
-}
-
-type RawPairAnchorRow struct {
-	OriginalFileName string
-	OriginalPath     string
-	LibraryId        *string
-	IsExternal       bool
-	Visibility       AssetVisibilityEnum
-	StackId          *string
-	Model            *string
-	DateTimeOriginal *time.Time
-}
-
-func (q *Queries) RawPairAnchor(ctx context.Context, arg RawPairAnchorParams) (RawPairAnchorRow, error) {
-	row := q.db.QueryRow(ctx, rawPairAnchor, arg.AssetID, arg.OwnerID)
-	var i RawPairAnchorRow
-	err := row.Scan(
-		&i.OriginalFileName,
-		&i.OriginalPath,
-		&i.LibraryId,
-		&i.IsExternal,
-		&i.Visibility,
-		&i.StackId,
-		&i.Model,
-		&i.DateTimeOriginal,
-	)
-	return i, err
-}
-
-const rawPairCandidates = `-- name: RawPairCandidates :many
-SELECT a.id,a."originalFileName",a."originalPath",a."stackId",e.model,e."dateTimeOriginal"
-FROM public.asset a LEFT JOIN public.asset_exif e ON e."assetId"=a.id
+const photoPairNearby = `-- name: PhotoPairNearby :many
+SELECT a.id FROM public.asset a
 WHERE a."ownerId"=$1 AND a."libraryId" IS NOT DISTINCT FROM $2::uuid
- AND a."isExternal"=$3 AND a.type='IMAGE' AND a.visibility=$4 AND a."deletedAt" IS NULL
- AND NOT EXISTS(SELECT 1 FROM public.fork_photo_edit_version v WHERE v.id=a.id AND v.kind='upload')
- AND (lower(a."originalPath")=ANY($5::text[])
- OR ($6::boolean AND e.model=$7::varchar AND e."dateTimeOriginal"=$8::timestamptz))
-ORDER BY a.id FOR UPDATE OF a
+ AND a."isExternal"=$3 AND a.type='IMAGE' AND a.visibility=$4
+ AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND (a."fileCreatedAt" BETWEEN $5::timestamptz AND $6::timestamptz
+ OR a."originalFileName" ILIKE $7::text ESCAPE '!')
+ORDER BY a.id LIMIT 129
 `
 
-type RawPairCandidatesParams struct {
-	OwnerID        string
-	LibraryID      *string
-	IsExternal     bool
-	Visibility     AssetVisibilityEnum
-	CandidatePaths []string
-	MatchCamera    bool
-	Model          *string
-	CapturedAt     *time.Time
+type PhotoPairNearbyParams struct {
+	OwnerID    string
+	LibraryID  *string
+	IsExternal bool
+	Visibility AssetVisibilityEnum
+	StartAt    time.Time
+	EndAt      time.Time
+	Pattern    string
 }
 
-type RawPairCandidatesRow struct {
-	ID               string
-	OriginalFileName string
-	OriginalPath     string
-	StackId          *string
-	Model            *string
-	DateTimeOriginal *time.Time
-}
-
-func (q *Queries) RawPairCandidates(ctx context.Context, arg RawPairCandidatesParams) ([]RawPairCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, rawPairCandidates,
+// 拍摄时间用于缩小搜索范围，最终仍比较实际 EXIF。文件名通道兼容运动相机时间偏差。
+func (q *Queries) PhotoPairNearby(ctx context.Context, arg PhotoPairNearbyParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, photoPairNearby,
 		arg.OwnerID,
 		arg.LibraryID,
 		arg.IsExternal,
 		arg.Visibility,
-		arg.CandidatePaths,
-		arg.MatchCamera,
-		arg.Model,
-		arg.CapturedAt,
+		arg.StartAt,
+		arg.EndAt,
+		arg.Pattern,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []RawPairCandidatesRow{}
+	items := []string{}
 	for rows.Next() {
-		var i RawPairCandidatesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.OriginalFileName,
-			&i.OriginalPath,
-			&i.StackId,
-			&i.Model,
-			&i.DateTimeOriginal,
-		); err != nil {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const photoPairPreviews = `-- name: PhotoPairPreviews :many
+SELECT "assetId",path FROM public.asset_file WHERE "assetId"=ANY($1::uuid[]) AND type='preview' AND NOT "isEdited"
+`
+
+type PhotoPairPreviewsRow struct {
+	AssetId string
+	Path    string
+}
+
+func (q *Queries) PhotoPairPreviews(ctx context.Context, ids []string) ([]PhotoPairPreviewsRow, error) {
+	rows, err := q.db.Query(ctx, photoPairPreviews, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PhotoPairPreviewsRow{}
+	for rows.Next() {
+		var i PhotoPairPreviewsRow
+		if err := rows.Scan(&i.AssetId, &i.Path); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -174,20 +162,89 @@ func (q *Queries) RawPairCandidates(ctx context.Context, arg RawPairCandidatesPa
 	return items, nil
 }
 
-const rawPairConflictingStack = `-- name: RawPairConflictingStack :one
-SELECT id,"ownerId" FROM public.stack WHERE "primaryAssetId"=$1 FOR UPDATE
+const photoPairRows = `-- name: PhotoPairRows :many
+SELECT a.id,a."originalFileName",a."originalPath",a."libraryId",a."isExternal",a.visibility,a."stackId",
+ a."fileCreatedAt",a."livePhotoVideoId",a."updatedAt",a.thumbhash,e.model,e.make,e."dateTimeOriginal",e."lensModel",
+ e."fNumber",e."focalLength",e.iso,e."exposureTime",e."livePhotoCID",ci."fileSHA256"
+FROM public.asset a JOIN public.asset_exif e ON e."assetId"=a.id
+LEFT JOIN public.fork_content_index ci ON ci."assetId"=a.id AND ci.status='ready' AND ci."fingerprintVersion"=1
+WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND a.visibility IN ('timeline','archive') AND ($2::boolean OR a.id=ANY($3::uuid[]))
+ AND NOT EXISTS(SELECT 1 FROM public.fork_photo_edit_version v WHERE v.id=a.id AND v.kind='upload')
+ORDER BY a.id
 `
 
-type RawPairConflictingStackRow struct {
-	ID      string
-	OwnerId string
+type PhotoPairRowsParams struct {
+	OwnerID string
+	History bool
+	Ids     []string
 }
 
-func (q *Queries) RawPairConflictingStack(ctx context.Context, primaryID string) (RawPairConflictingStackRow, error) {
-	row := q.db.QueryRow(ctx, rawPairConflictingStack, primaryID)
-	var i RawPairConflictingStackRow
-	err := row.Scan(&i.ID, &i.OwnerId)
-	return i, err
+type PhotoPairRowsRow struct {
+	ID               string
+	OriginalFileName string
+	OriginalPath     string
+	LibraryId        *string
+	IsExternal       bool
+	Visibility       AssetVisibilityEnum
+	StackId          *string
+	FileCreatedAt    time.Time
+	LivePhotoVideoId *string
+	UpdatedAt        time.Time
+	Thumbhash        []byte
+	Model            *string
+	Make             *string
+	DateTimeOriginal *time.Time
+	LensModel        *string
+	FNumber          *float64
+	FocalLength      *float64
+	Iso              *int32
+	ExposureTime     *string
+	LivePhotoCID     *string
+	FileSHA256       []byte
+}
+
+// 只投影判断所需信息。仅管理员主动预览时读取本人历史，不返回原片路径。
+func (q *Queries) PhotoPairRows(ctx context.Context, arg PhotoPairRowsParams) ([]PhotoPairRowsRow, error) {
+	rows, err := q.db.Query(ctx, photoPairRows, arg.OwnerID, arg.History, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PhotoPairRowsRow{}
+	for rows.Next() {
+		var i PhotoPairRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OriginalFileName,
+			&i.OriginalPath,
+			&i.LibraryId,
+			&i.IsExternal,
+			&i.Visibility,
+			&i.StackId,
+			&i.FileCreatedAt,
+			&i.LivePhotoVideoId,
+			&i.UpdatedAt,
+			&i.Thumbhash,
+			&i.Model,
+			&i.Make,
+			&i.DateTimeOriginal,
+			&i.LensModel,
+			&i.FNumber,
+			&i.FocalLength,
+			&i.Iso,
+			&i.ExposureTime,
+			&i.LivePhotoCID,
+			&i.FileSHA256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rawPairExistingStacks = `-- name: RawPairExistingStacks :many

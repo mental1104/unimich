@@ -141,6 +141,7 @@ func newStandardWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 	if err != nil {
 		return nil, err
 	}
+	follow.EnablePhotoPairReview(w.metadata.events)
 	w.execution = application.NewWorkerExecution(w.router, lifecycle, store, follow)
 	return w, nil
 }

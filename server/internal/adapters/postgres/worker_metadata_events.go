@@ -9,7 +9,7 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 )
 
-// WorkerMetadataStackableImage 在ctx下判断id的原图像后缀，不将软删除或离线擅自排除；SQL错误传播。
+// WorkerMetadataStackableImage 在ctx下判断照片是否在配对统计范围内；SQL错误传播。
 func (s *IdentityStore) WorkerMetadataStackableImage(ctx context.Context, id string) (bool, error) {
 	value, err := s.queries.WorkerMetadataStackableImage(ctx, id)
 	return value, workerStoreFailure(err)

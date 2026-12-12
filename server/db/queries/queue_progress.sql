@@ -42,7 +42,8 @@ WITH pending AS (SELECT unnest(sqlc.arg(library_ids)::uuid[]) AS "libraryId", un
         UNION ALL SELECT f.id, 'faceDetection', f."facesRecognizedAt" IS NOT NULL, f.has_status AND f.has_preview, 'face-detection', 'assets' FROM facts f WHERE f.visibility != 'hidden'
         UNION ALL SELECT f.id, 'ocr', f."ocrAt" IS NOT NULL, f.has_status AND f.has_preview, NULL, 'assets' FROM facts f WHERE f.visibility != 'hidden'
         UNION ALL SELECT f.id, 'duplicateDetection', f."duplicatesDetectedAt" IS NOT NULL, f.has_status AND f.has_embedding, NULL, 'assets' FROM facts f WHERE f.visibility IN ('timeline','archive') AND f."stackId" IS NULL
-        UNION ALL SELECT f.id, 'nikonPairing', f."stackId" IS NOT NULL, f.has_exif, 'raw-pairing', 'assets' FROM facts f WHERE f.is_raw IS TRUE
+        UNION ALL SELECT f.id, 'nikonPairing', f."stackId" IS NOT NULL, f.has_exif, 'raw-pairing', 'assets' FROM facts f WHERE f.type='IMAGE' AND f.visibility IN ('timeline','archive') AND NOT f."isOffline"
+          AND NOT EXISTS(SELECT 1 FROM fork_photo_edit_version v WHERE v.id=f.id AND v.kind='upload')
         UNION ALL
         SELECT face.id, 'facialRecognition', face."personGroupId" IS NOT NULL, true, NULL, 'faces'
         FROM asset_face face JOIN facts f ON f.id = face."assetId"
@@ -50,6 +51,7 @@ WITH pending AS (SELECT unnest(sqlc.arg(library_ids)::uuid[]) AS "libraryId", un
           AND face."sourceType" = 'machine-learning' AND f.visibility != 'hidden'
       ), classified AS (
         SELECT t.name, t.unit, CASE
+          WHEN t.name='nikonPairing' AND s.status IN ('failed','queued','running') THEN s.status
           WHEN t.done OR (t.name = 'nikonPairing' AND s.status IN ('completed', 'skipped')) THEN 'completed'
           WHEN NOT t.ready THEN 'blocked'
           WHEN s.status IN ('failed', 'queued', 'running') THEN s.status

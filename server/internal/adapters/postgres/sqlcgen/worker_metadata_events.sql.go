@@ -117,10 +117,12 @@ func (q *Queries) WorkerMetadataReferenceCandidate(ctx context.Context, arg Work
 }
 
 const workerMetadataStackableImage = `-- name: WorkerMetadataStackableImage :one
-SELECT EXISTS(SELECT 1 FROM asset WHERE id=$1::uuid AND type='IMAGE' AND "originalFileName" ~* '[.](nef|dng|jpe?g|heic|heif)$')::boolean
+SELECT EXISTS(SELECT 1 FROM asset a WHERE a.id=$1::uuid AND a.type='IMAGE'
+ AND a.visibility IN ('timeline','archive') AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND NOT EXISTS(SELECT 1 FROM fork_photo_edit_version v WHERE v.id=a.id AND v.kind='upload'))::boolean
 `
 
-// 与原isStackableImage一致：不加删除/离线过滤，按原文件名ASCII不区分大小写后缀。
+// 与照片配对统计使用同一资格范围。视频由实况关联路径处理。
 func (q *Queries) WorkerMetadataStackableImage(ctx context.Context, id string) (bool, error) {
 	row := q.db.QueryRow(ctx, workerMetadataStackableImage, id)
 	var column_1 bool
