@@ -35,8 +35,11 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
     // 只在完整授权且所有未决项都有明确候选时公布，空集合表示本轮全部匹配。
     private var reviewRemoteIDs: Set<UUID>?
 
-    func unlinkedBadge(for id: UUID) -> GallerySyncState {
-        guard state == .completed || state == .needsReview, let reviewRemoteIDs else { return .checking }
+    func unlinkedBadge(for id: UUID, confirmedUnlinked: @autoclosure () -> Bool = false) -> GallerySyncState {
+        guard state == .completed || state == .needsReview, let reviewRemoteIDs else {
+            // 重扫期间只能复用当前账号、权限和同一展示版本下已确认无 Photos 声明的证据。
+            return confirmedUnlinked() ? .remoteOnly : .checking
+        }
         return reviewRemoteIDs.contains(id) ? .needsReview : .remoteOnly
     }
 
@@ -221,7 +224,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                     statusMessage = "Checking current Photos identities in bounded batches."
                     writeDiagnostics(force: true)
                     var reviewIDs = Set<UUID>()
-                    var localizedPending = 0
+                    var localizedPending = 0, localWithoutCandidate = 0
                     for start in stride(from: 0, to: todo.count, by: 64) {
                         try checkBatch()
                         let batch = Array(todo[start ..< min(start + 64, todo.count)])
@@ -238,6 +241,8 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                         guard try await store.commitBatch(result.rows, links: result.links, checkpoint: checkpoint,
                                                           scope: scope, permit: writePermit) else { throw CancellationError() }
                         reviewIDs.formUnion(result.reviewIDs)
+                        // 完整字典中没有同一云标识的候选，只影响这张本机照片。
+                        localWithoutCandidate += result.rows.filter { $0.reason == .noServerIdentity && $0.cloudID != nil }.count
                         localizedPending += result.rows.filter { $0.reason == .conflictingMetadata || $0.reason == .ambiguousCandidates }.count
                         checkedThisRun += batch.count
                         try checkBatch()
@@ -267,8 +272,8 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                     }
                     try checkBatch()
                     if access == .full, !ids.isEmpty, progress.processedLocal == ids.count,
-                       progress.unmatchedLocal == 0, progress.pendingLocal == localizedPending,
-                       progress.matchedLocal + localizedPending == ids.count,
+                       progress.unmatchedLocal == localWithoutCandidate, progress.pendingLocal == localizedPending,
+                       progress.matchedLocal + localizedPending + localWithoutCandidate == ids.count,
                        localizedPending == 0 || !reviewIDs.isEmpty
                     {
                         reviewRemoteIDs = reviewIDs

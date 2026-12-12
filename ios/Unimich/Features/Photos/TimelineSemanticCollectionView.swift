@@ -2107,6 +2107,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             guard nativePhotoObservationKey != key else { return }
             nativePhotoObservationKey = key
             let owner = UUID(); nativePhotoObservationOwner = owner
+            var checking: [TimelineAssetSummary] = []
             withObservationTracking {
                 _ = input.media.pipeline; _ = input.media.activeAPIURL; _ = input.media.playbackSessionGeneration
                 _ = input.media.management.generation; _ = input.media.thumbnailInventoryRevision
@@ -2115,7 +2116,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                     guard let index = catalog.assetIndexes[id] else { continue }
                     let asset = catalog.assets[index]
                     _ = input.media.exports.saved(asset); _ = input.media.exports.isDownloading(asset)
-                    _ = input.media.gallerySyncState(for: asset)
+                    let state = input.media.gallerySyncState(for: asset)
+                    if !asset.isDeviceOnly, state == .checking {
+                        checking.append(asset)
+                    }
                 }
             } onChange: { [weak self] in
                 Task { @MainActor [weak self] in
@@ -2126,6 +2130,16 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                     }
                     scheduleNativePhotoObservation()
                 }
+            }
+            // 重扫会清空内存中的来源决策，已显示的缩略图不会再次发起图片请求。
+            // 等视口稳定后复用选择模式的只读查询，避免依赖全库扫描成功才刷新角标。
+            guard !checking.isEmpty, input.isActive, input.media.localMediaMatches.sourcePolicyReady else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+            guard nativePhotoObservationOwner == owner, self.input?.isActive == true else { return }
+            await input.media.prepareSelectionPresence(checking)
+            guard nativePhotoObservationOwner == owner, self.input?.isActive == true else { return }
+            if checking.contains(where: { input.media.gallerySyncState(for: $0) != .checking }) {
+                scheduleVisibleRefresh()
             }
         }
     }

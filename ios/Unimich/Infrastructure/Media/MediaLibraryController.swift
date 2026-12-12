@@ -2319,7 +2319,7 @@ final class MediaLibraryController {
            let id = UUID(uuidString: asset.id)
         {
             guard !localMediaMatches.hasLocalPhotoIdentity(assetID: id, revision: asset.thumbnailRevision) else { return .checking }
-            return worker.unlinkedBadge(for: id)
+            return worker.unlinkedBadge(for: id, confirmedUnlinked: localMediaMatches.permitsImmichFallback(assetID: asset.id, revision: asset.thumbnailRevision))
         }
         let job = identity.flatMap { identity in
             photoBackups.queue.accountScope == scope ? photoBackups.queue.job(localID: identity.localID) : nil

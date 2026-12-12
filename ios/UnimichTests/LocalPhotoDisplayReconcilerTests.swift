@@ -54,6 +54,22 @@ import Testing
         #expect(fixture.inventory.authorizationRequests == 0)
     }
 
+    @Test func newLocalItemsWithoutServerCandidatesDoNotBlockOtherBadgesOnReentry() async throws {
+        let fixture = try ReconciliationFixture(ids: ["conflict", "new-a", "new-b"])
+        defer { fixture.cleanup() }
+        fixture.remote.events = [reconciliationMarker(fixture.assetID, cloud: "cloud-conflict"),
+                                 .upsert(assetID: fixture.assetID, key: "mobile-app", value: Data(#"{"iCloudId":"different"}"#.utf8), ack: reconciliationAck())]
+        let unrelated = UUID()
+        for worker in [fixture.worker, fixture.makeWorker(cloud: ReconciliationCloudProbe(ids: fixture.ids))] {
+            #expect(worker.unlinkedBadge(for: unrelated) == .checking)
+            #expect(worker.unlinkedBadge(for: unrelated, confirmedUnlinked: true) == .remoteOnly)
+            try await #require(worker.run(scope: fixture.scope, remote: fixture.remote, mode: .resumePersistedIdentities, validateContext: {})).value
+            #expect(worker.state == .needsReview && worker.progress.unmatchedLocal == 2 && worker.progress.pendingLocal == 1)
+            #expect(worker.unlinkedBadge(for: fixture.assetID, confirmedUnlinked: true) == .needsReview)
+            #expect(worker.unlinkedBadge(for: unrelated) == .remoteOnly)
+        }
+    }
+
     @Test func unrelatedMetadataChangeDoesNotReverifyStableMatchedLocalItem() async throws {
         let fixture = try ReconciliationFixture(ids: ["matched"])
         defer { fixture.cleanup() }

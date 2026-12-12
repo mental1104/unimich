@@ -1,3 +1,10 @@
+2026-12-12 重新进入照片页及新增本机照片时恢复云朵
+
+- 来源 dev a22094fde，沿用官方 v3.4.2，无上游同步。Unimich 0.7.1 (5) 保留 Fork 本机与云端证据隔离。LocalPhotoDisplayReconciler 对已解析本机标识、在完整字典中无候选的项单独计数，维持 unmatched。MediaLibraryController 在重扫时复用当前版本有效来源证据；TimelineSemanticCollectionView 在视口稳定后只读回查可见待确认项。无 HTTP、鉴权、SDK、数据库结构或上传策略变化。
+- LocalPhotoDisplayReconcilerTests 覆盖两条新增本机项与历史冲突共存、重新进入与冲突优先。模拟器 27.2 八组 169 项通过，SwiftFormat 和签名校验通过。iOS、iPadOS 27.3 两台真机原位安装，重新启动、核对中及停止后均观察到云朵恢复，冷启动读取证据前仍可能短暂显示检查中。未验证 Release、受限权限真机和全库字节一致性。
+- 排查同期上传 503，使用部署中的 content-inventory 对 119 个无索引的新图片逐项首次核验，119 个通过，原有指纹及原片未改，查询确认缺口已消除。未关闭查重门禁，未部署服务端。后续新入库的自动指纹覆盖仍未验证。
+- 复用内置 .cache/ios/sessions/viewer-return-20261212 及设备增量缓存，保留 badge-return 签名包，清理约 235 MiB 临时截图和诊断库副本。误判时回退本次客户端提交并原位安装上一版，已有索引无需回滚。
+
 2026-12-12 云端照片角标与增量扫描遗漏的旧任务
 
 - 基于 dev c2ff0cb95，官方基线 v3.4.2，本轮未同步上游。保留 Fork 原生 Unimich 0.7.1 (5) 的独立展示匹配和备份回执。无 HTTP、鉴权、SDK、数据库结构或服务端写入变更。
