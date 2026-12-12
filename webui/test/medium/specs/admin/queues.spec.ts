@@ -62,7 +62,11 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
               },
     });
   });
-  await page.goto(Route.queues());
+  await page.goto(Route.photos());
+  const shortcut = page.getByRole('navigation', { name: 'primary' }).getByRole('link', { name: 'admin.queues' });
+  await expect(shortcut).toHaveAttribute('href', Route.queues());
+  await shortcut.click();
+  await expect(page).toHaveURL(Route.queues());
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
   await expect(canvas.getByRole('button')).toHaveCount(15);
   const ingestNode = canvas.getByRole('button', { name: /pipeline.ingest / });
@@ -204,4 +208,18 @@ test('opens the canvas and inspector while queue statistics are pending', async 
   } finally {
     release();
   }
+});
+
+test('hides the queue shortcut and redirects direct visits for non-admins', async ({ page, api, data }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getMyUser: () => ({ json: { ...data.user, isAdmin: false } }),
+  });
+  await page.goto(Route.photos());
+  const sidebar = page.getByRole('navigation', { name: 'primary' });
+  await expect(sidebar.getByRole('link', { name: 'photos', exact: true })).toBeVisible();
+  await expect(sidebar.locator('a[href="' + Route.queues() + '"]')).toHaveCount(0);
+  await page.goto(Route.queues());
+  await expect(page).toHaveURL(Route.photos());
 });

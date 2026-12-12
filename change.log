@@ -1,3 +1,7 @@
+2026-12-12 主页侧栏增加管理员任务队列入口
+- 来源 dev 216f3ce5c，沿用官方 v3.4.2，未同步上游。UserSidebar.svelte 在存储信息上方按 isAdmin 显示入口，复用 Fork 队列页面、路由和管理员校验。API、数据库、移动端与任务行为不变。
+- Mac 复用 Web 缓存，TypeScript、Svelte、相关 ESLint、格式及构建通过。queues.spec.ts 和 sidebar-hit-test.spec.ts 共 11 项 Chromium 156 模拟账号测试通过，覆盖管理员导航、普通用户隐藏及直接访问重定向。合并到本轮侧栏统一部署，真实账号未验证。异常时回退该入口及测试。
+
 2026-12-12 扩大视频码率字段并修复高码率 MOV 元数据入库
 - 来源 dev 9c5c23bed，沿用官方 v3.4.2，未同步上游。db/maintenance 新增可重复执行的 video-bitrate-bigint 扩容及受保护回退脚本，public.asset_video.bitrate 从 integer 扩为 bigint，单位 bps。更新 db/schema/hls.sql 和 sqlc 1.31.1 生成模型，增加 worker_metadata_bitrate_test。保留原探测、JSON 投影、转码阈值、Fork 任务调度和不可变历史，不改变音频、API 或客户端协议。变更只需应用数据库脚本，现有 linux/amd64 Worker 已通过真实重试，无需替换镜像。
 - Mac 内置盘复用缓存，5 个码率边界用例及手机时间测试通过。Darwin 缺少 Linux 文件系统接口，改为 linux/amd64 vet 及 API、worker 构建通过。原 TS 差分夹具不可用，相关适配器差分用例跳过。隔离 PostgreSQL 17 验证旧类型溢出、重复升降级、超限写入及拒绝有损回退。全量回归、Web 和移动端播放未验证。

@@ -27,6 +27,7 @@
     mdiMapOutline,
     mdiShuffleVariant,
     mdiTagMultipleOutline,
+    mdiTrayFull,
     mdiUploadOutline,
     mdiVideoOutline,
   } from '@mdi/js';
@@ -92,6 +93,10 @@
 
   {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
     <NavbarItem title={$t('folders')} href={Route.folders()} icon={{ icon: mdiFolderOutline, flipped: true }} />
+  {/if}
+
+  {#if authManager.user.isAdmin}
+    <NavbarItem title={$t('admin.queues')} href={Route.queues()} icon={mdiTrayFull} />
   {/if}
 
   <BottomInfo />
