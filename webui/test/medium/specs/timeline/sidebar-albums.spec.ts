@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AlbumUserRole } from '@immich/sdk';
 
 for (const width of [1440, 390]) {
   test(`recent albums toggle aligns with saved searches and preserves navigation at ${width}px`, async ({
@@ -42,3 +43,54 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(Route.albums());
   });
 }
+
+test('edits recent albums in place and leaves viewer links alone', async ({ page, data, api }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const owner = factory.user();
+  const album = factory.album({
+    albumName: 'Kyoto',
+    customGroupName: 'Travel',
+    description: 'Spring',
+    albumUsers: [{ role: AlbumUserRole.Owner, user: data.user }],
+  });
+  const shared = (role: AlbumUserRole) =>
+    factory.album({
+      albumName: role,
+      shared: true,
+      albumUsers: [
+        { role: AlbumUserRole.Owner, user: owner },
+        { role, user: data.user },
+      ],
+    });
+  data.addAlbums([album, shared(AlbumUserRole.Editor), shared(AlbumUserRole.Viewer)]);
+  await page.goto(Route.photos());
+  const link = (name: string) => page.locator('#recent-albums').getByRole('link', { name, exact: true });
+  const dialog = page.getByRole('dialog');
+  await link(AlbumUserRole.Viewer).click({ button: 'right' });
+  await expect(dialog).toHaveCount(0);
+  await link(AlbumUserRole.Editor).click({ button: 'right' });
+  const name = dialog.getByRole('textbox', { name: 'name', exact: true });
+  await expect(name).toHaveValue(AlbumUserRole.Editor);
+  await name.fill('Discard');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+  await link('Kyoto').click({ button: 'right' });
+  await expect(name).toHaveValue('Kyoto');
+  const group = dialog.getByRole('textbox', { name: 'custom_group' });
+  const description = dialog.getByRole('textbox', { name: 'description', exact: true });
+  await expect(group).toHaveValue('Travel');
+  await expect(description).toHaveValue('Spring');
+  await name.fill('Osaka');
+  await group.fill('Japan');
+  await description.fill('Summer');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({
+    params: { id: album.id },
+    body: { albumName: 'Osaka', customGroupName: 'Japan', description: 'Summer' },
+  });
+  await expect(page).toHaveURL(Route.photos());
+  await expect(link('Osaka')).toHaveAttribute('href', Route.viewAlbum(album));
+});
