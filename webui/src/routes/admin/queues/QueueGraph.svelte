@@ -2,6 +2,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
+  import { readInitialQueues } from '#lib/queries/queue.query.ts';
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
@@ -25,6 +26,20 @@
   import { watchProgress } from './pipeline-progress.svelte.ts';
 
   let { queues }: { queues: QueueResponseDto[] } = $props();
+  let initial = $state.raw<QueueResponseDto[]>([]);
+  const visibleQueues = $derived(queues.length > 0 ? queues : initial);
+  $effect(() => {
+    if (queues.length > 0 || !queueManager.loading) return;
+    const controller = new AbortController();
+    const names = pipelineNodes.flatMap(({ queue }) => (queue === 'timeline' || queue === 'iphone' ? [] : queue));
+    void readInitialQueues(names, controller.signal, (queue) => {
+      initial = [...initial, queue];
+    });
+    return () => {
+      controller.abort();
+      initial = [];
+    };
+  });
   const historyKey = 'pipeline:coverage:v1:' + authManager.user.id;
   let history = $state.raw(readHistory(historyKey));
   const live = $derived(queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress);
@@ -110,7 +125,7 @@
             node,
             {
               asset,
-              queues,
+              queues: visibleQueues,
               pending,
               previous: history?.progress,
               timeline: dates.data,
@@ -126,7 +141,7 @@
   const current = $derived(nodes.find((node) => node.queue === selected));
   const selectedTask = $derived(asset?.taskStatuses?.find((task) => task.taskName === current?.taskName));
   const stage = $derived(selected && (live ?? history?.progress)?.pipeline[selected]);
-  const hash = $derived(queues.find((q) => q.name === QueueName.Library)?.externalContentHashProgress);
+  const hash = $derived(visibleQueues.find((q) => q.name === QueueName.Library)?.externalContentHashProgress);
   function select(id: NodeId) {
     selected = id;
   }
@@ -259,7 +274,7 @@
   {/if}
   {#if queues.length === 0}
     {#if pending}
-      <p role="status" class="px-2 py-1 text-sm">{$t('admin.queues')} · {$t('loading')}</p>
+      <p role="status" class="px-2 py-1 text-sm">{$t('pipeline.coverage_loading')}</p>
     {:else}
       <p role="alert" class="px-2 py-1 text-sm">
         {$t('pipeline.stale')}
@@ -386,7 +401,7 @@
                 </p>
               {/if}
             {/if}
-            <QueuePanel embedded {queues} only={[selected]} />
+            <QueuePanel embedded queues={visibleQueues} only={[selected]} />
           {/if}
         </PipelineDetails>
       {/key}

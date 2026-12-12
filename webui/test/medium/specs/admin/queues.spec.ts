@@ -3,6 +3,7 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import { QueueName } from '@immich/sdk';
 
 test('shows the pipeline first and keeps controls in a closable inspector', async ({ page, api }) => {
+  await page.route('**/api/queues/*', (route) => route.fulfill({ json: {} }));
   await page.setViewportSize({ width: 1440, height: 960 });
   api.on({
     getForkLocalizedNames: () => ({ json: [] }),
@@ -92,6 +93,18 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
 
 test('opens the canvas and inspector while queue statistics are pending', async ({ page, api }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const single: string[] = [];
+  await page.route('**/api/queues/*', (route) => {
+    const name = route.request().url().split('/').at(-1)!;
+    single.push(name);
+    return route.fulfill({
+      json: {
+        name,
+        isPaused: false,
+        statistics: { active: 3, waiting: 87, paused: 0, delayed: 0, completed: 42, failed: 1 },
+      },
+    });
+  });
   let requests = 0;
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
@@ -127,14 +140,23 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     const node = page.getByRole('button', { name: /metadata_extraction_job/ });
     await expect(node).toContainText('loading');
     await expect(node).not.toContainText('pipeline.state.unknown');
+    const thumbnail = page
+      .getByRole('region', { name: 'pipeline.canvas' })
+      .getByRole('button', { name: /thumbnail_generation_job/ });
+    await expect(thumbnail).toContainText('87');
+    await expect(page.getByRole('button', { name: /sidecar_job/ })).toContainText('87');
+    await expect.poll(() => single.length).toBe(9);
+    expect(single).not.toContain(QueueName.MetadataExtraction);
+    expect(new Set(single).size).toBe(9);
     await node.click();
     const panel = page.locator('aside').filter({ hasText: 'pipeline.up' });
     await expect(panel).toBeVisible();
-    await expect(page.getByText(/admin.queues.*loading/)).toBeVisible();
+    await expect(page.getByText('pipeline.coverage_loading')).toBeVisible();
     await page.clock.fastForward(7000);
     expect(requests).toBe(1);
     release();
     await expect(node).toContainText('18');
+    await expect(thumbnail).not.toContainText('87');
     await expect(panel).toContainText('18');
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);

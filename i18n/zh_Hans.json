@@ -2678,6 +2678,7 @@
   "your_wifi_name": "您的 Wi-Fi 名称",
   "zoom_image": "缩放图像",
   "pipeline": {
+    "coverage_loading": "正在统计图库覆盖率和元数据进度…",
     "previous": "上次图库统计于 {time} 获取，当前实时统计尚不可用。",
     "retained": "完成留存",
     "title": "资产处理流程",

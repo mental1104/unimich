@@ -2702,6 +2702,7 @@
   "your_wifi_name": "Your Wi-Fi name",
   "zoom_image": "Zoom Image",
   "pipeline": {
+    "coverage_loading": "Calculating library coverage and metadata progress…",
     "previous": "Library coverage last received {time}. Live statistics are unavailable.",
     "retained": "Retained",
     "title": "Asset processing flow",

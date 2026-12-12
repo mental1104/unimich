@@ -2610,6 +2610,7 @@
   "your_wifi_name": "您的 Wi-Fi 名稱",
   "zoom_image": "縮放圖片",
   "pipeline": {
+    "coverage_loading": "正在統計圖庫覆蓋率和中繼資料進度…",
     "previous": "上次圖庫統計於 {time} 取得，目前即時統計尚不可用。",
     "retained": "完成留存",
     "faces_count": "已歸組 {completed} / {total} 張人臉",
