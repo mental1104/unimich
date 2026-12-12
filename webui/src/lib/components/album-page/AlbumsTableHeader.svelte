@@ -19,6 +19,7 @@
   };
 
   let albumSortByNames: Record<AlbumSortBy, string> = $derived({
+    [AlbumSortBy.Custom]: $t('sort_custom'),
     [AlbumSortBy.Title]: $t('sort_title'),
     [AlbumSortBy.ItemCount]: $t('sort_items'),
     [AlbumSortBy.DateModified]: $t('sort_modified'),

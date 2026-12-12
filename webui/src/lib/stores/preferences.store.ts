@@ -98,6 +98,7 @@ export enum AlbumGroupBy {
 }
 
 export enum AlbumSortBy {
+  Custom = 'Custom',
   Title = 'Title',
   ItemCount = 'ItemCount',
   DateModified = 'DateModified',
@@ -105,6 +106,8 @@ export enum AlbumSortBy {
   MostRecentPhoto = 'MostRecentPhoto',
   OldestPhoto = 'OldestPhoto',
 }
+
+export const customAlbumOrders = persisted<Record<string, string[]>>('album-custom-orders', {});
 
 export const albumViewSettings = persisted<AlbumViewSettings>('album-view-settings', {
   view: AlbumViewMode.Cover,

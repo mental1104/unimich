@@ -13,9 +13,11 @@
     AlbumSortBy,
     AlbumViewMode,
     SortOrder,
+    customAlbumOrders,
     locale,
     type AlbumViewSettings,
   } from '#lib/stores/preferences.store.ts';
+  import { moveAlbum, orderAlbums } from '#lib/utils/album-order.ts';
   import {
     getSelectedAlbumGroupOption,
     sortAlbums,
@@ -47,6 +49,7 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
+    customAlbumIds?: string[];
     smartAlbums?: SmartAlbum[];
     folders?: SearchPresetFolder[];
     groupNames?: string[];
@@ -73,6 +76,7 @@
     directory,
     categoryId = null,
     groupName = null,
+    customAlbumIds,
     smartAlbums = [],
     folders = [],
     groupNames = [],
@@ -226,13 +230,31 @@
     return groupedAlbums.map((group) => ({
       id: group.id,
       name: group.name,
-      albums: sortAlbums(group.albums, { sortBy: userSettings.sortBy, orderBy: userSettings.sortOrder }),
+      albums:
+        userSettings.sortBy === AlbumSortBy.Custom
+          ? group.albums
+          : sortAlbums(group.albums, { sortBy: userSettings.sortBy, orderBy: userSettings.sortOrder }),
     }));
   });
 
-  // 规则没有固定照片数量或时间，按名称排序时混排，其余排序保留目录内的规则顺序。
+  const custom = $derived(
+    userSettings.sortBy === AlbumSortBy.Custom && albumGroupOption === AlbumGroupBy.None ? customAlbumIds : undefined,
+  );
+  const savedOrder = $derived(
+    custom ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...custom])] : [],
+  );
+  function reorder(source: string, target: string) {
+    $customAlbumOrders[authManager.user.id] = moveAlbum(
+      savedOrder,
+      entries.map((a) => a.id),
+      source,
+      target,
+    );
+  }
+  const onMove = $derived(custom && !selectionMode && !flat ? reorder : undefined);
   const entries = $derived.by(() => {
     const regular = groupedAlbums[0]?.albums ?? [];
+    if (custom) return orderAlbums([...regular, ...filteredSmart], savedOrder);
     if (filteredSmart.length === 0) return regular;
     const result = [...regular, ...filteredSmart];
     if (userSettings.sortBy === AlbumSortBy.Title) {
@@ -281,6 +303,7 @@
   </svelte:boundary>
 {/snippet}
 {#if filteredAlbums.length > 0 || (!flat && filteredSmart.length > 0)}
+  {#if onMove && entries.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
   {#if flat}
     {#key filteredAlbums.map((a) => a.id).join(',')}
       <SearchResults embedded collection={{ albumIds: filteredAlbums.map((a) => a.id) }} searchTerms={{}} />
@@ -289,6 +312,7 @@
     <!-- Album Cards -->
     {#if albumGroupOption === AlbumGroupBy.None}
       <AlbumCardGroup
+        {onMove}
         albums={entries}
         {smartCard}
         {showOwner}
@@ -319,6 +343,7 @@
   {:else if userSettings.view === AlbumViewMode.List}
     <!-- Album Table -->
     <AlbumsTable
+      {onMove}
       {entries}
       {smartCard}
       {groupedAlbums}

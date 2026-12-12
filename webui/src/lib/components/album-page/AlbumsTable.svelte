@@ -2,6 +2,7 @@
   import AlbumTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
   import AlbumTableRow from '#lib/components/album-page/AlbumsTableRow.svelte';
   import { AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
+  import { albumReorder, type MoveAlbum } from '#lib/utils/album-order.ts';
   import {
     isAlbumGroupCollapsed,
     sortOptionsMetadata,
@@ -16,6 +17,7 @@
   import { slide } from 'svelte/transition';
 
   type Props = {
+    onMove?: MoveAlbum;
     smartCard?: Snippet<[SmartAlbum]>;
     entries: (AlbumGroup['albums'][number] | SmartAlbum)[];
     groupedAlbums: AlbumGroup[];
@@ -26,6 +28,7 @@
   };
 
   const {
+    onMove,
     smartCard,
     entries,
     groupedAlbums,
@@ -47,11 +50,17 @@
     </tr>
   </thead>
   {#if albumGroupOption === AlbumGroupBy.None}
-    <tbody class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg">
+    <tbody
+      use:albumReorder={onMove}
+      class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg"
+    >
       {#each entries as album (album.id)}
-        {#if 'preset' in album}<tr class="block w-full"><td class="block w-full">{@render smartCard?.(album)}</td></tr
+        {#if 'preset' in album}<tr
+            draggable={onMove ? true : undefined}
+            data-order-id={onMove ? album.id : undefined}
+            class="block w-full"><td class="block w-full">{@render smartCard?.(album)}</td></tr
           >{:else}
-          <AlbumTableRow {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />{/if}
+          <AlbumTableRow reorderable={!!onMove} {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />{/if}
       {/each}
     </tbody>
   {:else}

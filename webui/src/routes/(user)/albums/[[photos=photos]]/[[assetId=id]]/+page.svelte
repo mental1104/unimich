@@ -224,6 +224,7 @@
       class="flex flex-wrap items-center gap-2 border-b p-3"
     >
       <AlbumsControls
+        onCustomSort={() => (flat = false)}
         {selectableAlbumIds}
         {selectedAlbumIds}
         {selectedAlbums}
@@ -351,6 +352,7 @@
         {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
             flat={flat && hasRegular && !selectionMode}
+            customAlbumIds={[...allAlbums, ...smartAlbums].map((album) => album.id)}
             smartAlbums={visibleSmart}
             {folders}
             {groupNames}

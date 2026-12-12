@@ -5,6 +5,7 @@
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { albumViewSettings } from '#lib/stores/preferences.store.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
+  import { albumReorder, type MoveAlbum } from '#lib/utils/album-order.ts';
   import {
     isAlbumGroupCollapsed,
     toggleAlbumGroupCollapsing,
@@ -21,6 +22,7 @@
   import { page } from '$app/state';
 
   type Props = {
+    onMove?: MoveAlbum;
     smartCard?: Snippet<[SmartAlbum]>;
 
     albums: (AlbumResponseDto | SmartAlbum)[];
@@ -36,6 +38,7 @@
   };
 
   const {
+    onMove,
     smartCard,
     albums,
     group = undefined,
@@ -90,13 +93,20 @@
 <div class="mt-4">
   {#if !isCollapsed}
     <div
+      use:albumReorder={onMove}
       class={compact
         ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,140px),1fr))] gap-3'
         : 'grid grid-auto-fill-56 gap-y-4'}
       transition:slide={{ duration: 300 }}
     >
       {#each albums as album, index (album.id)}
-        <div class="relative h-fit" animate:flip={{ duration: 400 }}>
+        <div
+          draggable={onMove ? true : undefined}
+          data-order-id={onMove ? album.id : undefined}
+          class="relative h-fit"
+          class:cursor-grab={!!onMove}
+          animate:flip={{ duration: 400 }}
+        >
           {#if 'preset' in album}{@render smartCard?.(album)}{:else}
             {const { Edit, Share, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}
             {const items = $derived([Edit, Share, Download, Leave, Delete])}

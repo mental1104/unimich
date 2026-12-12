@@ -2344,6 +2344,7 @@
   "sort_created": "建立日期",
   "sort_items": "項目數量",
   "sort_modified": "修改日期",
+  "sort_custom": "自訂",
   "sort_oldest": "最舊的相片",
   "sort_people_by_similarity": "依相似度排序人物",
   "sort_recent": "最新的相片",

@@ -1,0 +1,65 @@
+import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+
+test('custom order moves albums in both directions and survives reload and filters', async ({
+  page,
+  context,
+  api,
+  data,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const [a, b, c] = ['One', 'Two', 'Three'].map((albumName, index) =>
+    factory.album({ albumName, customGroupName: index === 1 ? 'Other' : 'Travel' }),
+  );
+  data.addAlbums([a, b, c]);
+  const preset = { id: crypto.randomUUID(), name: 'Smart', conditions: { make: 'Camera' } };
+  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await page.goto(Route.albums());
+  const sort = page.getByRole('button', { name: /^sort_(recent|custom)$/ });
+  await sort.click();
+  await page.getByRole('button', { name: 'sort_custom', exact: true }).click();
+  const cards = page.locator('[data-order-id]');
+  const ids = () => cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
+  await expect(cards).toHaveCount(4);
+  const initial = await ids();
+  await page.getByRole('button', { name: /Travel/ }).click();
+  await expect(cards).toHaveCount(2);
+  const [one, two] = await ids();
+  await cards.first().dragTo(cards.last());
+  await expect.poll(ids).toEqual([two, one]);
+  await page.getByRole('button', { name: /album_all_groups/ }).click();
+  await expect.poll(ids).toEqual(initial.map((id) => (id === one ? two : id === two ? one : id)));
+  const [first, second, third, smart] = await ids();
+  await cards.first().dragTo(cards.last());
+  await expect.poll(ids).toEqual([second, third, smart, first]);
+  await page.reload();
+  await expect.poll(ids).toEqual([second, third, smart, first]);
+  await cards.nth(2).dragTo(cards.first());
+  await expect.poll(ids).toEqual([smart, second, third, first]);
+  await page.getByRole('button', { name: /Travel/ }).click();
+  await expect(cards).toHaveCount(2);
+  const [left, right] = await ids();
+  await cards.last().dragTo(cards.first());
+  await expect.poll(ids).toEqual([right, left]);
+  await page.getByRole('button', { name: /album_all_groups/ }).click();
+  await expect
+    .poll(ids)
+    .toEqual([smart, second, third, first].map((id) => (id === left ? right : id === right ? left : id)));
+  await page.getByRole('button', { name: 'list', exact: true }).click();
+  await expect(cards.first()).toHaveJSProperty('tagName', 'TR');
+  const [x, y, z, w] = await ids();
+  await cards.first().dragTo(cards.nth(1));
+  await expect.poll(ids).toEqual([y, x, z, w]);
+  await page.getByRole('button', { name: 'covers', exact: true }).click();
+  await sort.click();
+  await page.getByRole('button', { name: 'sort_title', exact: true }).click();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'sort_custom', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'sort_title', exact: true }).click();
+  await page.getByRole('button', { name: 'sort_custom', exact: true }).click();
+  await expect.poll(ids).toEqual([y, x, z, w]);
+});

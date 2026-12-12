@@ -2409,6 +2409,7 @@
   "sort_created": "创建日期",
   "sort_items": "项目数量",
   "sort_modified": "修改日期",
+  "sort_custom": "自定义",
   "sort_oldest": "最早的照片",
   "sort_people_by_similarity": "按相似性对人物进行排序",
   "sort_recent": "最新的照片",

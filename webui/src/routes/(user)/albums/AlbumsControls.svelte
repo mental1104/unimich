@@ -20,6 +20,7 @@
     mdiArrowDownThin,
     mdiArrowUpThin,
     mdiCheckboxMultipleMarkedOutline,
+    mdiDrag,
     mdiFolderEditOutline,
     mdiPlusBoxOutline,
     mdiShareVariantOutline,
@@ -36,6 +37,7 @@
     selectionMode: boolean;
     searchQuery: string;
     onSearch: (options: { force?: boolean }) => void;
+    onCustomSort: () => void;
     onReset: () => void;
     onSelectAll: () => void;
     onSetSelectionMode: (enabled: boolean) => void;
@@ -50,6 +52,7 @@
     groupNames = [],
     selectionMode,
     searchQuery = $bindable(),
+    onCustomSort,
     onSearch,
     onReset,
     onSelectAll,
@@ -67,6 +70,11 @@
   };
 
   const handleChangeSortBy = ({ id, defaultOrder }: AlbumSortOptionMetadata) => {
+    if (id === AlbumSortBy.Custom) {
+      onCustomSort();
+      $albumViewSettings.sortBy = id;
+      return;
+    }
     if ($albumViewSettings.sortBy === id) {
       $albumViewSettings.sortOrder = flipOrdering($albumViewSettings.sortOrder);
     } else {
@@ -82,7 +90,10 @@
   });
 
   let selectedFilterOption = $derived(albumFilterNames[findFilterOption($albumViewSettings.filter)]);
-  let selectedSortOption = $derived(findSortOptionMetadata($albumViewSettings.sortBy));
+  const custom: AlbumSortOptionMetadata = { id: AlbumSortBy.Custom, defaultOrder: SortOrder.Asc, columnStyle: '' };
+  let selectedSortOption = $derived(
+    $albumViewSettings.sortBy === AlbumSortBy.Custom ? custom : findSortOptionMetadata($albumViewSettings.sortBy),
+  );
   let sortIcon = $derived($albumViewSettings.sortOrder === SortOrder.Desc ? mdiArrowDownThin : mdiArrowUpThin);
   let allVisibleSelected = $derived(
     selectableAlbumIds.length > 0 && selectableAlbumIds.every((id) => selectedAlbumIds.includes(id)),
@@ -115,6 +126,7 @@
   };
 
   let albumSortByNames: Record<AlbumSortBy, string> = $derived({
+    [AlbumSortBy.Custom]: $t('sort_custom'),
     [AlbumSortBy.Title]: $t('sort_title'),
     [AlbumSortBy.ItemCount]: $t('sort_items'),
     [AlbumSortBy.DateModified]: $t('sort_modified'),
@@ -231,11 +243,11 @@
 <!-- Sort Albums -->
 <Dropdown
   title={$t('sort_albums_by')}
-  options={Object.values(sortOptionsMetadata)}
+  options={[...sortOptionsMetadata, custom]}
   selectedOption={selectedSortOption}
   onSelect={handleChangeSortBy}
   render={({ id }) => ({
     title: albumSortByNames[id],
-    icon: sortIcon,
+    icon: id === AlbumSortBy.Custom ? mdiDrag : sortIcon,
   })}
 />
