@@ -41,6 +41,21 @@ for (const [width, theme] of [
     await page.screenshot({ path: info.outputPath(`search-panel-${width}-${theme}.png`) });
     await page.getByRole('group', { name: '媒体', exact: true }).getByRole('button').first().click();
     await page.getByRole('button', { name: '更多筛选', exact: true }).click();
+    const catalog = page.getByTestId('search-filter-catalog');
+    const buttons = catalog.getByRole('button');
+    const bounds = await buttons.evaluateAll((items) =>
+      items.map((item) => {
+        const rect = item.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      }),
+    );
+    expect(bounds.length).toBeGreaterThan(10);
+    expect(Math.max(...bounds.map((item) => item.width)) - Math.min(...bounds.map((item) => item.width))).toBeLessThan(
+      2,
+    );
+    expect(bounds.every((item) => item.height === 44)).toBe(true);
+    await catalog.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`search-catalog-all-${width}-${theme}.png`) });
     await page.getByRole('searchbox').fill('相机');
     await expect(page.getByRole('button', { name: '相机＋镜头', exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`search-catalog-${width}-${theme}.png`) });

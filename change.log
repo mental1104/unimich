@@ -1,3 +1,8 @@
+2026-12-12 收紧更多筛选目录的视觉层级
+- 来源 dev b16933d7d，沿用官方 v3.4.2，未同步上游。SearchFilters.svelte 将说明铺陈改为紧凑条件入口，分类统一分隔、列宽和 44 px 最小按钮高度，保留条件计数、选中反馈、完整说明悬停提示与原编辑器说明。按目录容器自身宽度切换一至三列，避免中等窗口内较窄搜索弹层挤压文字；继续复用条件定义自动分组和查找，新条件无需增加布局分支。API、数据库、SDK、移动客户端及搜索语义不变。
+- Mac mini 内置盘复用依赖，TypeScript、Svelte、相关 ESLint、Prettier 和生产构建通过。Chromium 156 的 12 项构建浏览器验收通过，覆盖 1440/640/390 px、浅深色、等宽与点击区域、条件查找、重复点击取消、文件规则和统一搜索。Safari、Firefox、屏幕阅读器实操未验证。
+- Web 1311 文件摘要核验后上线，线上首页摘要与本地产物一致、服务 healthy，线上同组 12 项 Chromium 验收通过；保留 NAS web-filter-catalog-20261212/previous.tar.gz 作回退。异常时恢复该 Web 备份并重启 immich_server，或回退本轮提交重新构建。无生产数据写入或迁移。
+
 2026-12-12 统一相册与已保存搜索侧栏交互
 - 来源 dev 76b0d0708，沿用官方 v3.4.2，未同步上游。UserSidebar、SavedSearchesSidebar 共用 SidebarGroupHeader，名称导航，右侧独立按钮折叠。保留 Fork 搜索树和最近三本相册、展开偏好，窄屏也显示列表。补充中英文按钮名称及 sidebar-albums.spec.ts。API、数据库和移动客户端无变化。
 - Mac 复用 Web 缓存，TypeScript、Svelte、相关 ESLint、Prettier、构建通过。补齐相册分类接口模拟后 Chromium 156 共 15 项通过，含 390/1440 px 对齐、刷新、键盘、导航、搜索分组、侧栏点击与队列权限。未验证真实登录账号及 Safari。

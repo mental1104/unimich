@@ -5,7 +5,7 @@
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Button, Icon, modalManager } from '@immich/ui';
-  import { mdiCheck, mdiChevronDown, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
+  import { mdiCheck, mdiChevronDown, mdiChevronRight, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import SearchButton from './SearchButton.svelte';
@@ -205,10 +205,12 @@
           />
         </button>
         {#if showMore}
-          <div id={`${id}-catalog`} class="mt-2 rounded-xl bg-light-100/70 p-3 dark:bg-dark-700/50">
-            <label
-              class="flex items-center gap-2 rounded-lg border border-light-200 bg-white px-3 dark:border-dark-500 dark:bg-immich-dark-gray"
-            >
+          <div
+            id={`${id}-catalog`}
+            class="@container mt-2 overflow-hidden rounded-xl border border-light-200 dark:border-dark-500"
+            data-testid="search-filter-catalog"
+          >
+            <label class="m-3 flex items-center gap-2 rounded-lg bg-light-100 px-3 dark:bg-dark-700">
               <Icon icon={mdiMagnify} size="18" class="shrink-0 text-immich-fg/40 dark:text-immich-dark-fg/40" />
               <input
                 type="search"
@@ -224,35 +226,35 @@
             {#each groups as group (group.id)}
               {const items = $derived(visibleDefinitions.filter((item) => item.group === group.id))}
               {#if items.length}
-                <div class="mt-4" role="group" aria-label={group.title}>
-                  <h3 class="mb-1 px-1 text-xs font-medium text-immich-fg/50 dark:text-immich-dark-fg/50">
+                <div
+                  class="border-t border-light-200 p-3 @min-[36rem]:grid @min-[36rem]:grid-cols-[8rem_minmax(0,1fr)] @min-[36rem]:gap-3 dark:border-dark-600"
+                  role="group"
+                  aria-label={group.title}
+                >
+                  <h3
+                    class="mb-2 px-1 text-xs/5 font-medium text-immich-fg/50 @min-[36rem]:mb-0 @min-[36rem]:pt-3 dark:text-immich-dark-fg/50"
+                  >
                     {group.title}
                   </h3>
-                  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1">
+                  <div class="grid grid-cols-1 gap-1 @min-[36rem]:grid-cols-2 @min-[48rem]:grid-cols-3">
                     {#each items as item (item.id)}
                       <button
                         type="button"
                         aria-label={item.title}
+                        title={item.description}
                         aria-expanded={activeFilter === item.id}
-                        class="flex min-w-0 items-start gap-2.5 rounded-lg p-2.5 text-start transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-primary aria-expanded:bg-white dark:hover:bg-dark-600 dark:aria-expanded:bg-dark-600"
+                        class="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-3 py-2 text-start transition-colors hover:bg-light-100 focus-visible:outline-2 focus-visible:outline-primary aria-expanded:bg-primary/10 aria-expanded:text-primary dark:hover:bg-dark-600 dark:aria-expanded:bg-primary/15 dark:aria-expanded:text-immich-dark-primary"
                         onclick={() => openFilter(item)}
                       >
-                        <Icon
-                          icon={item.icon}
-                          size="18"
-                          class="mt-0.5 shrink-0 text-immich-fg/60 dark:text-immich-dark-fg/60"
-                        />
-                        <span class="min-w-0 flex-1"
-                          ><span class="flex items-center gap-2 text-sm font-medium"
-                            >{item.title}
-                            {#if countSearchFilter(item, atoms)}<span
-                                class="rounded-sm bg-primary/10 px-1.5 text-xs text-primary dark:text-immich-dark-primary"
-                                >{countSearchFilter(item, atoms)}</span
-                              >{/if}
-                          </span><span class="mt-1 block text-xs/relaxed text-immich-fg/50 dark:text-immich-dark-fg/50"
-                            >{item.description}</span
-                          ></span
-                        >
+                        <Icon icon={item.icon} size="18" class="shrink-0 opacity-60" />
+                        <span class="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{item.title}</span>
+                        {#if countSearchFilter(item, atoms)}
+                          <span
+                            class="rounded-sm bg-primary/10 px-1.5 text-xs text-primary dark:text-immich-dark-primary"
+                            >{countSearchFilter(item, atoms)}</span
+                          >
+                        {/if}
+                        <Icon icon={mdiChevronRight} size="14" class="shrink-0 opacity-40" />
                       </button>
                     {/each}
                   </div>
