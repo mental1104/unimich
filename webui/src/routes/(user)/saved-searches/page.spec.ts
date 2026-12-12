@@ -197,6 +197,16 @@ test('creates a rule from the sidebar with independent EXIF bounds', async ({ re
     await dialog.getByRole('textbox', { name: 'saved_searches_condition_value' }).fill(value);
     await dialog.getByRole('button', { name: 'saved_searches_add_condition' }).click();
   }
+  await dialog.getByRole('button', { name: 'edit: iso ≥ 800' }).click();
+  const operator = dialog.getByRole('combobox', { name: 'saved_searches_operator' });
+  const value = dialog.getByRole('textbox', { name: 'saved_searches_condition_value' });
+  await expect.element(operator).toHaveValue('gte');
+  await expect.element(value).toHaveValue('800');
+  await operator.selectOptions('lte');
+  await dialog.getByRole('button', { name: 'done', exact: true }).click();
+  await expect.element(dialog.getByRole('alert')).toBeVisible();
+  await operator.selectOptions('gt');
+  await value.fill('1000');
   await dialog.getByRole('button', { name: 'save', exact: true }).click();
   await settle();
   expect(writes[0]).toMatchObject({
@@ -205,8 +215,8 @@ test('creates a rule from the sidebar with independent EXIF bounds', async ({ re
       name: 'Low light',
       conditions: {
         exifConditions: [
-          { field: 'iso', operator: 'gte', value: 800 },
           { field: 'iso', operator: 'lte', value: 3200 },
+          { field: 'iso', operator: 'gt', value: 1000 },
         ],
       },
     },

@@ -11,10 +11,13 @@
   import {
     combineSearchConditions,
     getSearchConditionAtoms,
+    type SearchConditionAtom,
     type SearchPresetConditions,
   } from '#lib/utils/search-presets.ts';
   import { createSearchRule, type SearchRuleField } from '#lib/utils/search-rule-editor.ts';
   import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
+  import { mdiPencilOutline } from '@mdi/js';
+  import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
 
   /** 模态编辑器持有独立草稿；取消、保存失败均不修改搜索栏。folderId空值表示未分组。 */
@@ -34,6 +37,8 @@
   let fileOperator = $state<FileNameRule['operator']>('startsWith');
   let recursive = $state(true);
   let operator = $state<SearchExifCondition['operator']>('eq');
+  let editing = $state<SearchConditionAtom>();
+  let form: HTMLFormElement;
   let busy = $state(false);
   let deleting = $state(false);
   let error = $state(false);
@@ -62,14 +67,55 @@
     ['focalLength', 'focal_length'],
   ] as const;
 
+  function editableField(atom: SearchConditionAtom) {
+    const exif = atom.conditions.exifConditions?.[0];
+    return exif?.field ?? fields.find(([id]) => id === atom.id && id !== 'isFavorite' && id !== 'isArchive')?.[0];
+  }
+
+  async function editCondition(atom: SearchConditionAtom, key: SearchRuleField) {
+    editing = atom;
+    field = key;
+    error = false;
+    const c = atom.conditions;
+    const exif = c.exifConditions?.[0];
+    operator = exif?.operator ?? 'eq';
+    fileOperator = c.fileName?.operator ?? 'startsWith';
+    recursive = c.directory?.recursive ?? true;
+    value =
+      c.fileName?.values.join('\n') ??
+      c.directory?.path ??
+      c.query?.value ??
+      String(exif?.value ?? c[atom.id as keyof SearchPresetConditions] ?? 'none');
+    await tick();
+    const control =
+      form.querySelector<HTMLElement>('input, textarea') ?? form.querySelector<HTMLSelectElement>('select:enabled');
+    control?.focus();
+  }
+
+  function resetEditor() {
+    editing = undefined;
+    field = 'mediaType';
+    value = MediaType.Image;
+    error = false;
+  }
+
   /** @returns 校验输入后按稳定原子ID替换同字段槽位；EXIF上下界保持独立。无效输入保留旧条件。 */
   function add() {
     try {
       const added = getSearchConditionAtoms(
-        createSearchRule(field, value, operator, QueryType.SMART, { operator: fileOperator, recursive }),
+        createSearchRule(field, value, operator, (editing?.conditions.query?.type as QueryType) ?? QueryType.SMART, {
+          operator: fileOperator,
+          recursive,
+        }),
         $t,
       );
-      atoms = [...atoms.filter((atom) => added.every(({ id }) => id !== atom.id)), ...added];
+      // 修改 EXIF 运算符时不能覆盖另一条已有边界。
+      if (editing && atoms.some(({ id }) => id !== editing?.id && id === added[0].id)) {
+        error = true;
+        return;
+      }
+      atoms = [...atoms.filter((atom) => atom.id !== editing?.id && added.every(({ id }) => id !== atom.id)), ...added];
+      if (editing) resetEditor();
       error = false;
     } catch {
       error = true;
@@ -89,6 +135,10 @@
   }
   /** @returns 仅持久化当前草稿；日期倒置时拒绝保存，失败保留表单，成功关闭弹框。 */
   async function save() {
+    if (editing) {
+      add();
+      if (editing) return;
+    }
     const conditions = combineSearchConditions(atoms);
     if (conditions.takenAfter && conditions.takenBefore && conditions.takenAfter > conditions.takenBefore) {
       error = true;
@@ -150,11 +200,23 @@
         <p class="mb-3 text-sm font-semibold">{$t('saved_searches_match_all')}</p>
         {#if atoms.length === 0}<p class="py-4 text-sm text-gray-500">{$t('saved_searches_rule_required')}</p>{/if}
         {#each atoms as atom (atom.id)}
+          {const key = $derived(editableField(atom))}
           <div class="flex items-center justify-between gap-2 border-b py-2 last:border-b-0">
-            <span class="text-sm wrap-anywhere">{atom.label}</span>
+            <span class="grow text-sm wrap-anywhere">{atom.label}</span>
+            {#if key}
+              <Button
+                size="small"
+                variant="ghost"
+                leadingIcon={mdiPencilOutline}
+                aria-label={`${$t('edit')}: ${atom.label}`}
+                disabled={!!editing}
+                onclick={() => editCondition(atom, key)}
+              />
+            {/if}
             <Button
               size="small"
               variant="ghost"
+              disabled={editing?.id === atom.id}
               aria-label={`${$t('saved_searches_remove_condition')}: ${atom.label}`}
               onclick={() => (atoms = atoms.filter(({ id }) => id !== atom.id))}>×</Button
             >
@@ -162,6 +224,7 @@
         {/each}
       </section>
       <form
+        bind:this={form}
         class="flex flex-col gap-3 rounded-xl bg-primary/5 p-4"
         onsubmit={(event) => {
           event.preventDefault();
@@ -172,6 +235,7 @@
         <div class="flex flex-wrap items-end gap-2">
           <select
             id="search-rule-field"
+            disabled={!!editing}
             class="min-w-32 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={field}
             onchange={() => {
@@ -240,7 +304,10 @@
           {#if field === 'directory'}<label class="flex items-center gap-2 text-sm"
               ><input type="checkbox" bind:checked={recursive} />{$t('search_directory_recursive')}</label
             >{/if}
-          <Button type="submit" variant="outline" disabled={busy}>{$t('saved_searches_add_condition')}</Button>
+          <Button type="submit" variant="outline" disabled={busy}
+            >{$t(editing ? 'done' : 'saved_searches_add_condition')}</Button
+          >
+          {#if editing}<Button type="button" variant="ghost" onclick={resetEditor}>{$t('cancel')}</Button>{/if}
         </div>
         {#if field === 'fileName'}<p class="text-xs text-gray-500">
             {$t('search_file_hint')}

@@ -163,6 +163,14 @@
     const id = await modalManager.show(SavedSearchEditor, { folders, folderId });
     if (id) await goto(Route.savedSearches({ ruleId: id }));
   }
+
+  async function editRule(event: MouseEvent, preset: SearchPreset) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (moving) return;
+    const id = await modalManager.show(SavedSearchEditor, { preset, folders });
+    if (id === null && selectedId === preset.id) await goto(Route.savedSearches());
+  }
 </script>
 
 {#snippet ruleLink(preset: SearchPreset)}
@@ -177,6 +185,7 @@
     aria-current={selectedId === preset.id ? 'page' : undefined}
     draggable={!moving}
     title={$t('saved_searches_drag_rule')}
+    oncontextmenu={(event) => editRule(event, preset)}
     ondragstart={(event) => startDrag(event, preset)}
     ondragend={endDrag}
     ondragover={(event) => hoverRule(event, preset)}
@@ -236,6 +245,11 @@
               aria-current={selectedFolderId === folder.id ? 'page' : undefined}
               draggable={!moving}
               title={folder.name + ' · ' + $t('saved_searches_drag_folder')}
+              oncontextmenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!moving) void modalManager.show(SavedSearchFolderEditor, { folder });
+              }}
               ondragstart={(event) => startFolderDrag(event, folder.id)}
               ondragend={endDrag}
               ondragover={(event) => hoverFolder(event, folder.id)}

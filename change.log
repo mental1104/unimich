@@ -1,3 +1,8 @@
+2026-12-12 Web 侧栏右键编辑已保存搜索与重命名分组
+- 来源 dev ed05ef8a3，提交前跟进日志 a90968f53，沿用官方 v3.4.2，未同步上游。SavedSearchesSidebar 对分组内外规则及分组名称直接打开现有编辑器，保留左键导航和拖动。SavedSearchEditor 回填值和运算符，支持完成、取消和保存时应用，阻止 EXIF 运算符冲突覆盖其他边界。人物、标签等沿用已有摘要与移除能力。复用 Fork 目录与 PATCH，API、数据库、SDK 和移动端不变。
+- Mac 内置盘复用 Web 依赖。Prettier、ESLint、TypeScript、Svelte、生产构建通过。saved-searches/page.spec.ts 等 19 项单元和页面测试通过。Chromium 156 已保存搜索和地点回归 8 项通过（首轮串行地点用例中断，预览端口切换后连接失败，独立及整组复测通过）。浏览器直连 LAN 不可达，经 SSH 转发使用 NAS 线上 Web 与模拟 API 重跑 saved-searches.spec.ts 4 项通过，覆盖改名、原值修改、取消、拖动与导航。真实账号写入及其他浏览器未验证。
+- 上线快照含本轮 Web 改动及并行 mobile-heartbeat 的设备状态与翻译文件，未将并行代码纳入本次提交。NAS 1311 文件校验通过，/saved-searches 摘要 915f3928，ping pong、容器 healthy。清理本机 144 MiB 临时组合目录、临时工具和 NAS 40 MiB 暂存。回归时回退本提交重建；NAS web-edit-search-20261212/previous 为切换前组合版本，已含侧栏入口，只用于恢复部署前状态，不撤销已保存的数据。
+
 2026-12-12 地点条件统一按名称搜索
 - 来源 dev 8ca68c8eb，沿用官方 v3.4.2，未同步上游。SearchLocationSection 将国家、省州和城市三个枚举框合并为一个显式输入框，在图库地点候选中按名称片段、已有中文别名及原始名称匹配，忽略大小写与重音符，结果标注类型并支持上下键、回车、Escape 和再次点击取消。最多展示 30 项并提示缩小范围，已选条件可单独移除。保留分级范围、原始地点值及 Fork 本地化数据，不因候选缺失删除已保存条件，旧范围请求不覆盖新范围结果。
 - 复用现有 suggestions 与本地化 API，输入过滤在 Web 内完成；API、SDK、数据库、移动端及实际地点搜索协议均不变。新增中英繁提示和 location-search、location-search-visual 浏览器用例。

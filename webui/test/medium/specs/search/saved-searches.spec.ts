@@ -294,3 +294,58 @@ test('drags rules between ordered positions and folders without changing conditi
   await expect(page).toHaveURL(Route.photos());
   expect(logger.error).toHaveBeenCalledWith(/500/);
 });
+
+test('edits sidebar rules and renames folders in place without navigating', async ({ page, context }) => {
+  const folderId = '44444444-4444-4444-8444-444444444444';
+  const id = '11111111-1111-4111-8111-111111111111';
+  const folder = { id: folderId, name: '旅行' };
+  const preset = { id, folderId, name: '城市照片', conditions: { city: 'Kyoto', isFavorite: true } };
+  let writes = 0;
+  await context.route('**/api/fork/search-presets/**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: { folders: [folder], presets: [preset] } });
+      return;
+    }
+    expect(request.method()).toBe('PATCH');
+    writes++;
+    if (request.url().endsWith('/folders/' + folderId)) {
+      expect(request.postDataJSON()).toEqual({ name: '假期' });
+      folder.name = '假期';
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    expect(request.url()).toMatch(new RegExp('/' + id + '$'));
+    const body = request.postDataJSON();
+    Object.assign(preset, { name: body.name, conditions: body.conditions, folderId: body.folderId });
+    await route.fulfill({ json: preset });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(Route.photos());
+  const tree = page.locator('#saved-search-rule-tree');
+  if (!(await tree.isVisible())) await page.getByRole('button', { name: '展开或收起已保存搜索' }).click();
+  await tree.getByRole('link', { name: '旅行', exact: true }).click({ button: 'right' });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toHaveValue('旅行');
+  await dialog.getByRole('textbox').fill('假期');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await tree.getByRole('button', { name: '展开或收起文件夹: 假期' }).click();
+  const link = tree.getByRole('link', { name: '城市照片' });
+  await link.click({ button: 'right' });
+  await dialog.getByRole('button', { name: '编辑: 城市 · Kyoto' }).click();
+  const value = dialog.getByRole('textbox', { name: '条件值' });
+  await expect(value).toHaveValue('Kyoto');
+  await value.fill('Osaka');
+  await dialog.getByRole('button', { name: '完成', exact: true }).click();
+  await expect(dialog.getByText('城市 · Osaka', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(preset).toEqual({ id, folderId, name: '城市照片', conditions: { city: 'Osaka', isFavorite: true } });
+  await link.click({ button: 'right' });
+  await dialog.getByRole('button', { name: '编辑: 城市 · Osaka' }).click();
+  await value.fill('Tokyo');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(2);
+  await expect(page).toHaveURL(Route.photos());
+});
