@@ -31,6 +31,14 @@ for (const width of [1440, 390]) {
     const link = sidebar.getByRole('link', { name: 'albums', exact: true });
     const recent = sidebar.getByRole('link', { name: album.albumName });
     await expect(recent).toBeVisible();
+    const favorites = sidebar.getByRole('link', { name: 'favorites', exact: true });
+    const rowLayout = (row: HTMLElement | SVGElement) => ({
+      height: row.getBoundingClientRect().height,
+      iconLeft: row.querySelector('svg')!.getBoundingClientRect().left,
+      iconWidth: row.querySelector('svg')!.getBoundingClientRect().width,
+      textLeft: row.querySelector('span.truncate')!.getBoundingClientRect().left,
+    });
+    expect(await link.evaluate(rowLayout)).toEqual(await favorites.evaluate(rowLayout));
     const x = await toggle.evaluate((el) => el.getBoundingClientRect().left);
     expect(x).toBe(await searches.evaluate((el) => el.getBoundingClientRect().left));
     expect(x).toBeGreaterThan(await link.evaluate((el) => el.getBoundingClientRect().left));

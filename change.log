@@ -1,3 +1,7 @@
+2026-12-12 相册侧栏对齐
+- 来源 dev cd1137b7a，沿用官方 v3.4.2，未同步上游。SidebarGroupHeader 沿用 Fork 右侧展开键，按 NavbarItem 仅缩小文字，恢复相册图标大小、文字起点和行高。无 API、数据库或客户端协议变更。
+- Web TypeScript、Svelte、相关 ESLint/Prettier、构建及 Chromium sidebar-albums.spec.ts 3 项通过，含 1440px 和 390px 布局对比。NAS 部署校验 1305 文件、公网入口和 ping 通过，未验证真机。复用 Mac 缓存，清理约 41 MiB 传输包及 NAS 暂存。布局异常时恢复 web-sidebar-row-20261212/previous。
+
 2026-12-12 普通相册和智能相册共用分组
 - 来源 dev eeb52acac，沿用官方 v3.4.2，未同步上游。Web 移除智能相册大组与独立区块，AlbumsList、AlbumCardGroup、AlbumsTable 共用同名分组、大组、搜索、标题排序和多选。保留原规则 ID、条件、封面和旧链接。编辑器和批量设置按需建立对应目录，智能项只调规则接口，混选隐藏分享和删除。平铺限定普通相册，规则没有固定时间或数量，非标题排序时跟在普通项之后。跨接口移动不具备事务原子性。
 - Fork album_categories.sql 和 sqlc 生成查询按当前用户校验两类分组。无迁移，HTTP 结构、官方客户端及 iOS 无改动。隔离 PostgreSQL 17 验证同名、仅智能、未分组、空文件夹、跨账号。Mac 原生 Go 测试受 Linux stat 字段及缺 inventory.json 限制，Linux 下 postgres、application 包通过（排除缺资料的 TestWorkerRoutesMatchInventory），amd64 API vet 与构建通过。
