@@ -2,11 +2,13 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
+  import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { readInitialQueues } from '#lib/queries/queue.query.ts';
+  import { Route } from '#lib/route.ts';
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
-  import { pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
+  import { isSource, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
   import { pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
   import {
     AssetJobName,
@@ -16,7 +18,15 @@
     type AssetResponseDto,
     type QueueResponseDto,
   } from '@immich/sdk';
-  import { mdiCalendarCheckOutline, mdiCellphone } from '@mdi/js';
+  import {
+    mdiCalendarCheckOutline,
+    mdiCellphone,
+    mdiCellphoneArrowDown,
+    mdiCloudUploadOutline,
+    mdiFolderEyeOutline,
+    mdiFolderSearchOutline,
+  } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import IphoneBackupPanel from './IphoneBackupPanel.svelte';
   import PipelineCanvas from './PipelineCanvas.svelte';
@@ -26,12 +36,22 @@
   import { watchProgress } from './pipeline-progress.svelte.ts';
 
   let { queues }: { queues: QueueResponseDto[] } = $props();
+  const config = createQuery(getAdminConfigQuery);
+  const library = $derived(config.data?.library);
+  const sourceIcons = {
+    scan: mdiFolderSearchOutline,
+    watch: mdiFolderEyeOutline,
+    mobile: mdiCellphoneArrowDown,
+    web: mdiCloudUploadOutline,
+  };
   let initial = $state.raw<QueueResponseDto[]>([]);
   const visibleQueues = $derived(queues.length > 0 ? queues : initial);
   $effect(() => {
     if (queues.length > 0 || !queueManager.loading) return;
     const controller = new AbortController();
-    const names = pipelineNodes.flatMap(({ queue }) => (queue === 'timeline' || queue === 'iphone' ? [] : queue));
+    const names = pipelineNodes.flatMap(({ queue }) =>
+      isSource(queue) || queue === 'timeline' || queue === 'iphone' ? [] : queue,
+    );
     void readInitialQueues(names, controller.signal, (queue) => {
       initial = [...initial, queue];
     });
@@ -93,11 +113,13 @@
 
   const nodes = $derived(
     pipelineNodes
+      .filter((node) => !asset || !isSource(node.queue))
       .filter((node) => node.queue !== 'iphone' || (!asset && iphone.data?.enabled))
       .map((node) => {
         const id = node.queue;
-        const item =
-          id === 'timeline'
+        const item = isSource(id)
+          ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
+          : id === 'timeline'
             ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
             : id === 'iphone'
               ? { title: $t('iphone_backup.title'), icon: mdiCellphone }
@@ -127,6 +149,8 @@
               asset,
               queues: visibleQueues,
               pending,
+              configPending: config.isPending,
+              sourceEnabled: id === 'watch' || id === 'scan' ? library?.[id]?.enabled : undefined,
               previous: history?.progress,
               timeline: dates.data,
               iphone: iphone.data,
@@ -317,7 +341,21 @@
               </p>{/if}
           {/if}
 
-          {#if selected === 'iphone'}
+          {#if isSource(selected)}
+            {#if selected === 'scan' || selected === 'watch'}
+              <p>{$t(stateKeys[current.runtime.state])}</p>
+              {#if selected === 'scan' && library?.scan?.enabled && library.scan.cronExpression}
+                <p>{$t('admin.cron_expression')} <code>{library.scan.cronExpression}</code></p>
+              {/if}
+              <p>{$t('pipeline.config_note')}</p>
+              <div class="flex gap-4 text-primary underline">
+                <a href={Route.libraries()}>{$t('external_libraries')}</a>
+                <a href={Route.systemSettings()}>{$t('admin.system_settings')}</a>
+              </div>
+            {:else}
+              <p>{$t('pipeline.upload_note')}</p>
+            {/if}
+          {:else if selected === 'iphone'}
             {#if iphone.data}<IphoneBackupPanel
                 progress={iphone.data}
                 stale={iphone.stale}

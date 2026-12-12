@@ -12,12 +12,24 @@ export type PipelineQueue =
   | QueueName.DuplicateDetection
   | QueueName.FacialRecognition;
 
-export type NodeId = PipelineQueue | 'timeline' | 'iphone';
+export const sources = ['scan', 'watch', 'mobile', 'web'] as const;
+export type SourceId = (typeof sources)[number];
+export function isSource(id: NodeId): id is SourceId {
+  return (sources as readonly NodeId[]).includes(id);
+}
+
+export type NodeId = SourceId | PipelineQueue | 'timeline' | 'iphone';
 export type PipelineNode = { queue: NodeId; taskName?: string };
-export type PipelineEdge = { from: NodeId; to: NodeId; kind: 'main' | 'parallel' | 'branch'; conditional?: boolean };
+export type PipelineEdge = {
+  from: NodeId;
+  to: NodeId;
+  kind: 'source' | 'main' | 'parallel' | 'branch';
+  conditional?: boolean;
+};
 
 // 同层顺序只影响排版。旁路独立结束，不汇入虚构的完成任务。
 export const pipelineNodes: PipelineNode[] = [
+  ...sources.map((queue) => ({ queue })),
   { queue: QueueName.Library },
   { queue: QueueName.Sidecar },
   { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
@@ -33,6 +45,8 @@ export const pipelineNodes: PipelineNode[] = [
 ];
 
 export const pipelineEdges: PipelineEdge[] = [
+  // 来源是可选的数据入口，不要求四种来源都完成。
+  ...sources.map<PipelineEdge>((from) => ({ from, to: QueueName.Library, kind: 'source' })),
   { from: QueueName.Library, to: QueueName.MetadataExtraction, kind: 'main' },
   { from: QueueName.Sidecar, to: QueueName.MetadataExtraction, kind: 'branch', conditional: true },
   { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration, kind: 'main' },
@@ -47,6 +61,9 @@ export const pipelineEdges: PipelineEdge[] = [
 ];
 
 export type PipelineState =
+  | 'source'
+  | 'configured'
+  | 'unconfigured'
   | 'loading'
   | 'unavailable'
   | 'completed'

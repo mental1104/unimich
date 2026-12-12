@@ -61,6 +61,18 @@ describe('pipeline presentation', () => {
       expect(paths.some((edge) => edge.to === 'iphone')).toBe(positions.has('iphone'));
     }
   });
+  it('separates input settings from live worker status and leaves uploads uncounted', () => {
+    const snapshot = { queues: [busyQueue], timelineStale: false, iphoneStale: false };
+    expect(pipelineRuntime({ queue: 'watch' }, { ...snapshot, sourceEnabled: true }, false)).toEqual({
+      state: 'configured',
+    });
+    expect(pipelineRuntime({ queue: 'scan' }, { ...snapshot, sourceEnabled: false }, false)).toEqual({
+      state: 'unconfigured',
+    });
+    expect(pipelineRuntime({ queue: 'mobile' }, snapshot, false)).toEqual({ state: 'source' });
+    const { positions } = layoutPipeline(pipelineNodes);
+    expect(positions.get(QueueName.Sidecar)?.x).toBe(positions.get(QueueName.Library)?.x);
+  });
   it('keeps retained jobs separate from coverage and paused counts separate from waiting', () => {
     const queue = {
       ...busyQueue,

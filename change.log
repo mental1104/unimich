@@ -1,3 +1,8 @@
+2026-12-12 任务队列展示文件接入来源
+- 来源 dev ea1d9161f，沿用官方 v3.4.2，未同步上游。Web 3.4.2 asset-pipeline、pipeline-layout、pipeline-runtime 和 QueueGraph、PipelineCanvas 为后台扫描、目录监听、移动设备、Web 上传增加来源连线与详情。复用配置查询、节点、面板和外部图库链接。保留 Fork 上传与监听逻辑。单资产视图不推测来源，配置开关不表示实际执行，未拆分上传量。API、SDK、调度、数据库与客户端协议不变。
+- Mac 内置盘复用依赖，Vite 覆盖旧构建。tsc、svelte-check、相关 ESLint、TS 和 Svelte Prettier、构建通过。保留已有 alias、paths 提示和三份翻译 JSON 的全文件 Prettier 差异。Chromium 156 定向 14 项、队列和已保存搜索 Playwright 4 项通过，加强跳转断言后两项队列用例复测通过。Mac Safari Web App 实测四个来源、Cron 和扫描到接入再到移动来源跳转。未验证全量回归、生产写操作与移动客户端。
+- Web 归档 SHA-256 ed99bce40e2e5a5d55bfdc6b594ef4d59c497fb583325446956c3beb3e197b97，NAS 1311 文件及域名入口摘要一致，ping pong。清理临时 pnpm 入口和 40 MiB 中转目录。若导航异常，从 NAS web-queue-sources-20261212/previous 恢复 Web 后重启 immich_server。
+
 2026-12-12 已保存搜索总览与自定义封面
 
 - 来源 dev a28b80554，出包前整合 dev c1c009c7f 的并行队列修复，沿用官方 v3.4.2，无上游同步。侧栏文字进入分组卡片总览，箭头独立折叠；卡片展示全部规则条件摘要，照片结果页支持选择、取消和恢复自动封面。自动封面读取最新匹配照片；文字规则只取最新文字命中，不触发语义任务，以照片搜索沿用相似结果首项。

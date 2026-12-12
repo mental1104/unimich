@@ -61,7 +61,18 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   });
   await page.goto(Route.queues());
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
-  await expect(canvas.getByRole('button')).toHaveCount(12);
+  await expect(canvas.getByRole('button')).toHaveCount(16);
+  for (const source of ['scan', 'watch', 'mobile', 'web']) {
+    await canvas.getByRole('button', { name: new RegExp('pipeline.' + source + ' ') }).click();
+    const details = page.getByRole('complementary', { name: 'pipeline.' + source });
+    await expect(details).toContainText('pipeline.hint.' + source);
+    await expect(details.getByRole('button', { name: 'pipeline.ingest' })).toBeVisible();
+    await expect(details).not.toContainText('pipeline.global_controls');
+    await details.getByRole('button', { name: 'pipeline.ingest' }).click();
+    const ingest = page.getByRole('complementary', { name: 'pipeline.ingest' });
+    await expect(ingest).toContainText('pipeline.global_controls');
+    await ingest.getByRole('button', { name: 'close', exact: true }).click();
+  }
   const node = canvas.getByRole('button', { name: /metadata_extraction_job/ });
   await expect(node).toContainText('13');
   await expect(node).not.toContainText('26');

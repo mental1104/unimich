@@ -2,7 +2,7 @@ import type { IphoneBackupProgress } from '#lib/services/iphone-backup.service.t
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
-import { getPipelineState, type PipelineNode, type PipelineState } from './asset-pipeline.ts';
+import { getPipelineState, isSource, type PipelineNode, type PipelineState } from './asset-pipeline.ts';
 
 export type Runtime = {
   state: PipelineState;
@@ -18,6 +18,8 @@ export type Runtime = {
 type Snapshot = {
   queues: QueueResponseDto[];
   pending?: boolean;
+  sourceEnabled?: boolean;
+  configPending?: boolean;
   previous?: QueueResponseDto['metadataProgress'];
   asset?: AssetResponseDto;
   timeline?: TimelineDateProgress;
@@ -30,6 +32,11 @@ type Snapshot = {
 export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled: boolean): Runtime {
   const { queues, asset, timeline, iphone, timelineStale, iphoneStale } = snapshot;
   const id = node.queue;
+  if (isSource(id)) {
+    if (id === 'mobile' || id === 'web') return { state: 'source' };
+    if (snapshot.sourceEnabled === undefined) return { state: snapshot.configPending ? 'loading' : 'unavailable' };
+    return { state: snapshot.sourceEnabled ? 'configured' : 'unconfigured' };
+  }
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {
     return {
@@ -72,6 +79,9 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
 }
 
 export const stateKeys = {
+  source: 'pipeline.source',
+  configured: 'pipeline.configured',
+  unconfigured: 'pipeline.unconfigured',
   loading: 'loading',
   unavailable: 'pipeline.stale',
   completed: 'asset_task_status.completed',

@@ -83,6 +83,9 @@
     class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-3 py-2 text-xs dark:border-gray-700"
   >
     <div class="flex flex-wrap items-center gap-3">
+      <span class="flex items-center gap-1"
+        ><span class="w-5 border-t-[3px] border-violet-500"></span>{$t('pipeline.source')}</span
+      >
       {#each ['main', 'parallel', 'branch'] as kind (kind)}
         <span class="flex items-center gap-1"
           ><span
@@ -160,11 +163,13 @@
             stroke-width={highlighted ? 4 : edge.kind === 'main' ? 3 : 2.5}
             stroke-dasharray={edge.conditional ? '6 4' : undefined}
             marker-end="url(#pipeline-arrow)"
-            class={edge.kind === 'main'
-              ? 'text-primary'
-              : edge.kind === 'parallel'
-                ? 'text-teal-600 dark:text-teal-400'
-                : 'text-slate-400'}
+            class={edge.kind === 'source'
+              ? 'text-violet-500'
+              : edge.kind === 'main'
+                ? 'text-primary'
+                : edge.kind === 'parallel'
+                  ? 'text-teal-600 dark:text-teal-400'
+                  : 'text-slate-400'}
             opacity={selected && !highlighted ? 0.45 : 1}
           />
         {/each}

@@ -2702,6 +2702,15 @@
   "your_wifi_name": "Your Wi-Fi name",
   "zoom_image": "Zoom Image",
   "pipeline": {
+    "source": "Input source",
+    "configured": "Enabled in settings",
+    "unconfigured": "Disabled in settings",
+    "scan": "Background scan",
+    "watch": "Directory watcher",
+    "mobile": "Mobile devices",
+    "web": "Web upload",
+    "config_note": "These settings do not confirm worker activity. Deployment settings can override them.",
+    "upload_note": "Successful uploads enter the library. The server does not report queue counts by upload source.",
     "coverage_loading": "Calculating library coverage and metadata progress…",
     "previous": "Library coverage last received {time}. Live statistics are unavailable.",
     "retained": "Retained",
@@ -2737,6 +2746,10 @@
       "present": "Asset present"
     },
     "hint": {
+      "scan": "Scheduled scans discover new and changed files in external libraries.",
+      "watch": "Directory changes trigger incremental processing in external libraries.",
+      "mobile": "Phones and tablets send photos and videos through backups or manual uploads.",
+      "web": "Users select or drop files in the browser to upload them to the library.",
       "library": "The total includes imported assets and files already discovered and queued for import. A scan can discover more files.",
       "sidecar": "Checks for a sidecar and triggers metadata extraction, including when no sidecar exists.",
       "metadataExtraction": "Reads file metadata and video playback information. New uploads/imports continue to thumbnails; an individual rescan does not restart the entire flow.",
