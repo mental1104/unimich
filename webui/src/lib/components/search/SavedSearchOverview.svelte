@@ -27,16 +27,9 @@
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
 
-  let {
-    catalog,
-    folderId,
-    embedded = false,
-  }: { catalog: SearchPresetCatalog; folderId?: string; embedded?: boolean } = $props();
+  let { catalog, folderId }: { catalog: SearchPresetCatalog; folderId?: string } = $props();
   // 两种相册共用大组导航，规则仍按原目录 ID 归类。
-  const directory = createQuery(
-    () => ({ ...getAlbumCategoriesQuery(), enabled: !embedded }),
-    () => queryClient,
-  );
+  const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   let input = $state('');
   let order = $state(0);
   let selecting = $state(false);
@@ -133,126 +126,111 @@
       </div>
     </section>
   {:else}
-    {#if !embedded}<p class="py-16 text-center opacity-60">
-        {$t(
-          needle
-            ? 'no_albums_found'
-            : folderId === undefined
-              ? 'saved_searches_select_rule'
-              : 'saved_searches_empty_folder',
-        )}
-      </p>{/if}
+    <p class="py-16 text-center opacity-60">
+      {$t(
+        needle
+          ? 'no_albums_found'
+          : folderId === undefined
+            ? 'saved_searches_select_rule'
+            : 'saved_searches_empty_folder',
+      )}
+    </p>
   {/each}
 {/snippet}
-{#if embedded}
-  {#if ids.length}
-    <section class="mt-6 border-t pt-3">
-      <a class="mb-4 inline-block font-semibold text-primary" href={Route.savedSearches()}
-        >{$t('saved_searches')} ({ids.length})</a
-      >
-      {@render cards()}
-    </section>
-  {/if}
-{:else}
-  <section class="min-w-0 rounded-xl border border-gray-200 dark:border-immich-dark-gray">
-    <AlbumCategories
-      smart
-      categories={directory.data?.categories}
-      selectCategory={(id) => goto(id === null ? Route.albums() : Route.albumCategory(id))}
+
+<section class="min-w-0 rounded-xl border border-gray-200 dark:border-immich-dark-gray">
+  <AlbumCategories
+    categories={directory.data?.categories}
+    selectCategory={(id) => goto(id === null ? Route.albums() : Route.albumCategory(id))}
+  >
+    <Button
+      size="small"
+      variant="ghost"
+      leadingIcon={mdiFolderPlusOutline}
+      onclick={() => modalManager.show(SavedSearchFolderEditor, {})}>{$t('saved_searches_new_folder')}</Button
     >
+    {#if folder}<Button
+        size="small"
+        variant="ghost"
+        leadingIcon={mdiPencilOutline}
+        onclick={() => modalManager.show(SavedSearchFolderEditor, { folder })}
+        >{$t('saved_searches_rename_folder')}</Button
+      >{/if}
+  </AlbumCategories>
+  <div role="group" aria-label={$t('album_management_toolbar')} class="flex flex-wrap items-center gap-2 border-b p-3">
+    <Button
+      size="small"
+      variant="ghost"
+      disabled={moving}
+      leadingIcon={mdiCheckboxMultipleMarkedOutline}
+      onclick={() => {
+        selecting = !selecting;
+        selected = [];
+      }}>{$t(selecting ? 'cancel_album_selection' : 'select_albums')}</Button
+    >
+    {#if selecting}
       <Button
         size="small"
         variant="ghost"
-        leadingIcon={mdiFolderPlusOutline}
-        onclick={() => modalManager.show(SavedSearchFolderEditor, {})}>{$t('saved_searches_new_folder')}</Button
+        disabled={moving || ids.length === 0}
+        onclick={() =>
+          (selected = all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])])}
+        >{$t(all ? 'deselect_all_filtered_albums' : 'select_all_filtered_albums')}</Button
       >
-      {#if folder}<Button
-          size="small"
-          variant="ghost"
-          leadingIcon={mdiPencilOutline}
-          onclick={() => modalManager.show(SavedSearchFolderEditor, { folder })}
-          >{$t('saved_searches_rename_folder')}</Button
-        >{/if}
-    </AlbumCategories>
-    <div
-      role="group"
-      aria-label={$t('album_management_toolbar')}
-      class="flex flex-wrap items-center gap-2 border-b p-3"
-    >
-      <Button
-        size="small"
-        variant="ghost"
-        disabled={moving}
-        leadingIcon={mdiCheckboxMultipleMarkedOutline}
-        onclick={() => {
-          selecting = !selecting;
-          selected = [];
-        }}>{$t(selecting ? 'cancel_album_selection' : 'select_albums')}</Button
-      >
-      {#if selecting}
-        <Button
-          size="small"
-          variant="ghost"
-          disabled={moving || ids.length === 0}
-          onclick={() =>
-            (selected = all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])])}
-          >{$t(all ? 'deselect_all_filtered_albums' : 'select_all_filtered_albums')}</Button
+      {#if selected.length}
+        <select
+          aria-label={$t('saved_searches_folder')}
+          disabled={moving}
+          class="max-w-48 rounded-lg border bg-transparent p-2 text-sm"
+          bind:value={target}
         >
-        {#if selected.length}
-          <select
-            aria-label={$t('saved_searches_folder')}
-            disabled={moving}
-            class="max-w-48 rounded-lg border bg-transparent p-2 text-sm"
-            bind:value={target}
-          >
-            {#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-          </select>
-          <Button size="small" disabled={moving} onclick={move}>{$t('move')} ({selected.length})</Button>
-        {/if}
+          {#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+        </select>
+        <Button size="small" disabled={moving} onclick={move}>{$t('move')} ({selected.length})</Button>
       {/if}
-      <div class="order-first h-10 w-full sm:order-0 sm:w-60 sm:grow">
-        <SearchBar
-          placeholder={$t('search_albums_and_groups')}
-          bind:name={input}
-          onReset={() => (input = '')}
-          showLoadingSpinner={false}
-        />
-      </div>
-      <Button size="small" variant="ghost" color="secondary" leadingIcon={mdiPlusBoxOutline} onclick={create}
-        >{$t('saved_searches_new')}</Button
-      >
-      <Button
-        size="small"
-        variant="ghost"
-        color="secondary"
-        aria-pressed={order !== 0}
-        leadingIcon={order === -1 ? mdiSortAlphabeticalDescending : mdiSortAlphabeticalAscending}
-        onclick={() => (order = order === 0 ? 1 : order === 1 ? -1 : 0)}>{$t('sort_title')}</Button
-      >
-      <AlbumViewToggle />
+    {/if}
+    <div class="order-first h-10 w-full sm:order-0 sm:w-60 sm:grow">
+      <SearchBar
+        placeholder={$t('search_albums_and_groups')}
+        bind:name={input}
+        onReset={() => (input = '')}
+        showLoadingSpinner={false}
+      />
     </div>
-    <div class="grid min-w-0 md:grid-cols-[180px_minmax(0,1fr)]">
-      <nav
-        aria-label={$t('album_group_navigation')}
-        class="flex gap-1 overflow-x-auto border-b bg-gray-50 p-2 md:block md:overflow-visible md:border-e md:border-b-0 dark:bg-immich-dark-gray/20"
-      >
-        <h2 class="hidden px-3 py-2 text-sm font-semibold opacity-70 md:block">{$t('group_custom')}</h2>
-        {#each [{ id: undefined, name: $t('album_all_groups'), presets: catalog.presets }, ...groups] as g (g.id)}
-          <button
-            type="button"
-            class="mb-1 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-gray-100 aria-pressed:bg-immich-primary/10 md:w-full dark:hover:bg-immich-dark-gray"
-            aria-pressed={folderId === g.id}
-            onclick={() => goto(Route.savedSearches({ folderId: g.id === '' ? 'ungrouped' : g.id }))}
-            ><span class="grow whitespace-nowrap md:break-all md:whitespace-normal">{g.name}</span><span
-              class="tabular-nums opacity-70">{g.presets.length}</span
-            ></button
-          >
-        {/each}
-      </nav>
-      <div class="min-w-0 p-3 md:p-4">
-        <p class="mb-3 text-sm opacity-70">{$t('albums')} / {$t('saved_searches')}</p>
-        {@render cards()}
-      </div>
+    <Button size="small" variant="ghost" color="secondary" leadingIcon={mdiPlusBoxOutline} onclick={create}
+      >{$t('saved_searches_new')}</Button
+    >
+    <Button
+      size="small"
+      variant="ghost"
+      color="secondary"
+      aria-pressed={order !== 0}
+      leadingIcon={order === -1 ? mdiSortAlphabeticalDescending : mdiSortAlphabeticalAscending}
+      onclick={() => (order = order === 0 ? 1 : order === 1 ? -1 : 0)}>{$t('sort_title')}</Button
+    >
+    <AlbumViewToggle />
+  </div>
+  <div class="grid min-w-0 md:grid-cols-[180px_minmax(0,1fr)]">
+    <nav
+      aria-label={$t('album_group_navigation')}
+      class="flex gap-1 overflow-x-auto border-b bg-gray-50 p-2 md:block md:overflow-visible md:border-e md:border-b-0 dark:bg-immich-dark-gray/20"
+    >
+      <h2 class="hidden px-3 py-2 text-sm font-semibold opacity-70 md:block">{$t('group_custom')}</h2>
+      {#each [{ id: undefined, name: $t('album_all_groups'), presets: catalog.presets }, ...groups] as g (g.id)}
+        <button
+          type="button"
+          class="mb-1 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-gray-100 aria-pressed:bg-immich-primary/10 md:w-full dark:hover:bg-immich-dark-gray"
+          aria-pressed={folderId === g.id}
+          onclick={() => goto(Route.savedSearches({ folderId: g.id === '' ? 'ungrouped' : g.id }))}
+          ><span class="grow whitespace-nowrap md:break-all md:whitespace-normal">{g.name}</span><span
+            class="tabular-nums opacity-70">{g.presets.length}</span
+          ></button
+        >
+      {/each}
+    </nav>
+    <div class="min-w-0 p-3 md:p-4">
+      <p class="mb-3 text-sm opacity-70">{$t('albums')} / {$t('saved_searches')}</p>
+      {@render cards()}
     </div>
-  </section>
-{/if}
+  </div>
+</section>

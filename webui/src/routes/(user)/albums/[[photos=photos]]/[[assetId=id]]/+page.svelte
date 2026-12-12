@@ -4,9 +4,9 @@
   import AlbumViewToggle from '#lib/components/album-page/AlbumViewToggle.svelte';
   import Albums from '#lib/components/album-page/AlbumsList.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import SavedSearchOverview from '#lib/components/search/SavedSearchOverview.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
+  import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
@@ -48,11 +48,22 @@
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
-  const groupNames = $derived([...new Set(allAlbums.map((album) => album.customGroupName?.trim() || ''))].sort());
   let categoryId = $derived<string | null>(
     page.url.searchParams.get('category') === 'default' ? '' : page.url.searchParams.get('category'),
   );
   const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
+  const folders = $derived(smartCatalog.data?.folders ?? []);
+  const smartAlbums = $derived(
+    (smartCatalog.data?.presets ?? []).map((preset) => ({
+      id: 'smart:' + preset.id,
+      albumName: preset.name,
+      customGroupName: folders.find((f) => f.id === preset.folderId)?.name.trim() ?? '',
+      preset,
+    })),
+  );
+  const groupNames = $derived(
+    [...new Set([...allAlbums, ...smartAlbums].map((album) => album.customGroupName?.trim() || ''))].sort(),
+  );
   let groupName = $state<string | null>(null);
   const categoryName = $derived(
     categoryId === null
@@ -62,9 +73,9 @@
   );
   // 左栏数量跟随所有权和大组，文字搜索不隐藏导航，方便在搜索中继续切换分组。
   const categoryAlbums = $derived(
-    allAlbums.filter((album) => {
+    [...allAlbums, ...smartAlbums].filter((album) => {
       const filter = findFilterOption($albumViewSettings.filter);
-      if (filter === AlbumFilter.Owned && !isAlbumOwner(album)) return false;
+      if (filter === AlbumFilter.Owned && !('preset' in album) && !isAlbumOwner(album)) return false;
       if (filter === AlbumFilter.Shared && sharedAlbums.every(({ id }) => id !== album.id)) return false;
       const parent =
         directory.data?.groups.find((group) => group.groupName === (album.customGroupName?.trim() || ''))?.categoryId ??
@@ -110,29 +121,15 @@
   let selectableAlbumIds: string[] = $state([]);
   let selectedAlbumIds: string[] = $state([]);
   let selectionMode = $state(false);
-  const includeSmart = $derived(
-    categoryId === null &&
-      groupName === null &&
-      !flat &&
-      !selectionMode &&
-      findFilterOption($albumViewSettings.filter) !== AlbumFilter.Shared,
+  const hasRegular = $derived(
+    categoryAlbums.some(
+      (a) => !('preset' in a) && (groupName === null || (a.customGroupName?.trim() || '') === groupName),
+    ),
   );
-
-  const smartMatches = $derived.by(() => {
-    const catalog = smartCatalog.data;
-    if (!includeSmart || !catalog) return;
-    const q = searchInput.trim().toLocaleLowerCase();
-    if (!q) return catalog;
-    const folders = new Set(catalog.folders.filter((f) => f.name.toLocaleLowerCase().includes(q)).map((f) => f.id));
-    return {
-      ...catalog,
-      presets: catalog.presets.filter(
-        (p) =>
-          p.name.toLocaleLowerCase().includes(q) ||
-          (p.folderId ? folders.has(p.folderId) : $t('saved_searches_ungrouped').toLocaleLowerCase().includes(q)),
-      ),
-    };
-  });
+  const selectedPresets = $derived(smartAlbums.filter((a) => selectedAlbumIds.includes(a.id)).map((a) => a.preset));
+  const visibleSmart = $derived(
+    smartAlbums.filter((a) => categoryAlbums.includes(a) && (groupName === null || groupName === a.customGroupName)),
+  );
   let selectedAlbums = $derived(
     [...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values()].filter((album) =>
       selectedAlbumIds.includes(album.id),
@@ -184,6 +181,8 @@
         {selectableAlbumIds}
         {selectedAlbumIds}
         {selectedAlbums}
+        {selectedPresets}
+        {groupNames}
         {selectionMode}
         bind:searchQuery={searchInput}
         {onSearch}
@@ -192,6 +191,14 @@
         onSetSelectionMode={setSelectionMode}
         onClearSelection={() => (selectedAlbumIds = [])}
       />
+      {#if !selectionMode && smartCatalog.data}
+        <Button
+          size="small"
+          variant="ghost"
+          onclick={() => modalManager.show(SavedSearchEditor, { folders, groupNames, groupName })}
+          >{$t('saved_searches_new')}</Button
+        >
+      {/if}
       <AlbumViewToggle />
     </div>
 
@@ -215,14 +222,7 @@
           onclick={() => (groupName = null)}
         >
           <span class="grow whitespace-nowrap md:whitespace-normal">{$t('album_all_groups')}</span><span
-            class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70"
-            >{categoryAlbums.length +
-              (categoryId === null &&
-              !flat &&
-              !selectionMode &&
-              findFilterOption($albumViewSettings.filter) !== AlbumFilter.Shared
-                ? (smartCatalog.data?.presets.length ?? 0)
-                : 0)}</span
+            class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{categoryAlbums.length}</span
           >
         </button>
         {#each navigationGroups as group (group.name)}
@@ -246,14 +246,17 @@
         </p>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">{groupName === null ? categoryName : groupName || $t('ungrouped')}</h2>
-          {#if !selectionMode}
+          {#if !selectionMode && hasRegular}
             <div class="flex rounded-full bg-gray-100 p-1 text-sm dark:bg-immich-dark-gray">
               {#each [false, true] as mode (mode)}
                 <button
                   type="button"
                   class="rounded-full px-4 py-1.5 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-black"
                   aria-pressed={flat === mode}
-                  onclick={() => (flat = mode)}>{mode ? $t('album_flat_view') : $t('albums')}</button
+                  onclick={() => (flat = mode)}
+                  >{mode
+                    ? $t(visibleSmart.length > 0 ? 'album_flat_regular' : 'album_flat_view')
+                    : $t('albums')}</button
                 >
               {/each}
             </div>
@@ -267,10 +270,13 @@
         {/if}
         {#if queries.ownedAlbums.isPending}
           <p role="status" class="p-4 text-sm">{$t('loading')}</p>
-        {:else if queries.ownedAlbums.data && queries.sharedAlbums.data}
+        {/if}
+        {#if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
-            flat={flat && !selectionMode}
-            suppressEmpty={!!smartMatches?.presets.length}
+            flat={flat && hasRegular && !selectionMode}
+            smartAlbums={visibleSmart}
+            {folders}
+            {groupNames}
             {ownedAlbums}
             {sharedAlbums}
             userSettings={workspaceSettings}
@@ -287,7 +293,7 @@
             coversOnly={$albumViewSettings.coversOnly ?? true}
           >
             {#snippet empty()}
-              {#if !smartMatches?.presets.length}<EmptyPlaceholder
+              {#if queries.ownedAlbums.data && !smartCatalog.isPending}<EmptyPlaceholder
                   text={$t('no_albums_message')}
                   onClick={() => createAlbumAndRedirect()}
                   class="mx-auto mt-10"
@@ -295,14 +301,11 @@
             {/snippet}
           </Albums>
         {/if}
-        {#if includeSmart && smartCatalog.isError}
+        {#if smartCatalog.isError}
           <div role="alert" class="flex items-center gap-2 py-3 text-sm">
             {$t('saved_searches')} · {$t('error_loading_albums')}
             <Button size="small" onclick={() => smartCatalog.refetch()}>{$t('retry')}</Button>
           </div>
-        {/if}
-        {#if smartMatches?.presets.length}
-          <SavedSearchOverview catalog={smartMatches} embedded />
         {/if}
       </div>
     </div>

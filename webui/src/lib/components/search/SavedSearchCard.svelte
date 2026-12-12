@@ -20,6 +20,7 @@
   let {
     preset,
     folders,
+    groupNames = [],
     list,
     coversOnly,
     selecting = false,
@@ -28,6 +29,7 @@
   }: {
     preset: SearchPreset;
     folders: SearchPresetFolder[];
+    groupNames?: string[];
     list: boolean;
     coversOnly: boolean;
     selecting?: boolean;
@@ -38,7 +40,7 @@
     {
       title: $t('saved_searches_edit'),
       icon: mdiPencilOutline,
-      onAction: () => modalManager.show(SavedSearchEditor, { preset, folders }),
+      onAction: () => modalManager.show(SavedSearchEditor, { preset, folders, groupNames }),
     },
   ]);
   let element: HTMLElement;

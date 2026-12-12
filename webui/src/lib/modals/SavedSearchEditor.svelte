@@ -2,6 +2,7 @@
   import { MediaType, QueryType } from '#lib/constants.ts';
   import { executeMutation } from '#lib/queries/client.ts';
   import {
+    resolveAlbumFolder,
     searchPresetMutation,
     type SearchPreset,
     type SearchPresetFolder,
@@ -26,11 +27,27 @@
     conditions?: SearchPresetConditions;
     folders: SearchPresetFolder[];
     folderId?: string | null;
+    groupName?: string | null;
+    groupNames?: string[];
     onClose: (id?: string | null) => void;
   };
-  const { preset, conditions = {}, folders, folderId = null, onClose }: Props = $props();
+  const {
+    preset,
+    conditions = {},
+    folders,
+    groupNames = [],
+    groupName = null,
+    folderId = null,
+    onClose,
+  }: Props = $props();
   let name = $state(preset?.name ?? '');
-  let folder = $state(preset?.folderId ?? folderId ?? '');
+  const otherGroups = $derived(groupNames.filter((name) => name && folders.every((f) => f.name.trim() !== name)));
+  let folder = $state(
+    preset?.folderId ??
+      folderId ??
+      (groupName ? (folders.find((f) => f.name.trim() === groupName)?.id ?? 'group:' + groupName) : ''),
+  );
+
   let atoms = $state(getSearchConditionAtoms(preset?.conditions ?? conditions, $t));
   let field = $state<SearchRuleField>('mediaType');
   let value = $state('image');
@@ -146,6 +163,8 @@
     }
     busy = true;
     try {
+      const target = folder.startsWith('group:') ? await resolveAlbumFolder(folder.slice(6)) : folder;
+      if (target === undefined) return;
       await executeMutation(
         searchPresetMutation,
         [
@@ -154,7 +173,7 @@
             id: preset?.id,
             name: name.trim(),
             conditions,
-            folderId: folder || null,
+            folderId: target || null,
           },
         ],
         { onSuccess: (saved) => onClose(saved?.id ?? preset?.id) },
@@ -193,6 +212,7 @@
           >
             <option value="">{$t('saved_searches_ungrouped')}</option>
             {#each folders as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+            {#each otherGroups as group (group)}<option value={'group:' + group}>{group}</option>{/each}
           </select>
         </label>
       </div>

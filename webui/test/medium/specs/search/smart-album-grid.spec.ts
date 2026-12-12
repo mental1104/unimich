@@ -20,7 +20,7 @@ test('renders mixed albums and smart albums across repeated navigation', async (
         ],
       }),
     );
-  const folders = Array.from({ length: 4 }, (_, i) => ({ name: 'Folder ' + i, id: crypto.randomUUID() }));
+  const folders = Array.from({ length: 4 }, (_, i) => ({ name: 'Group ' + (11 + i), id: crypto.randomUUID() }));
   const presets = Array.from({ length: 62 }, (_, i) => ({
     name: 'Smart ' + i,
     id: crypto.randomUUID(),
@@ -52,12 +52,12 @@ test('renders mixed albums and smart albums across repeated navigation', async (
     await page.getByRole('button', { name: 'list', exact: true }).click();
     await page.getByRole('button', { name: 'covers', exact: true }).click();
     await page.getByRole('button', { name: /Group 11/ }).click();
+    await expect(page.getByTestId('smart-album-card')).toHaveCount(16);
+    await expect(page.getByTestId('album-card')).toHaveCount(6);
     await page.getByRole('button', { name: /album_all_groups/ }).click();
     await page.reload();
     await expect(page.getByTestId('smart-album-card')).toHaveCount(62);
-    await page.getByRole('button', { name: 'saved_searches', exact: true }).click();
-    await expect(page.getByTestId('smart-album-card')).toHaveCount(62);
-    await page.getByRole('button', { name: 'all_albums', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'saved_searches', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('album-card')).toHaveCount(154);
   }
 });

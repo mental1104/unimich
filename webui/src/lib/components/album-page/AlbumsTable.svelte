@@ -7,13 +7,17 @@
     sortOptionsMetadata,
     toggleAlbumGroupCollapsing,
     type AlbumGroup,
+    type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
   import { Icon } from '@immich/ui';
   import { mdiChevronRight } from '@mdi/js';
+  import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { slide } from 'svelte/transition';
 
   type Props = {
+    smartCard?: Snippet<[SmartAlbum]>;
+    entries: (AlbumGroup['albums'][number] | SmartAlbum)[];
     groupedAlbums: AlbumGroup[];
     albumGroupOption?: string;
     selectionMode?: boolean;
@@ -22,6 +26,8 @@
   };
 
   const {
+    smartCard,
+    entries,
     groupedAlbums,
     albumGroupOption = AlbumGroupBy.None,
     selectionMode = false,
@@ -42,8 +48,10 @@
   </thead>
   {#if albumGroupOption === AlbumGroupBy.None}
     <tbody class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg">
-      {#each groupedAlbums[0].albums as album (album.id)}
-        <AlbumTableRow {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />
+      {#each entries as album (album.id)}
+        {#if 'preset' in album}<tr class="block w-full"><td class="block w-full">{@render smartCard?.(album)}</td></tr
+          >{:else}
+          <AlbumTableRow {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />{/if}
       {/each}
     </tbody>
   {:else}

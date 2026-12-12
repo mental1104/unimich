@@ -4,16 +4,24 @@
   import { Route } from '#lib/route.ts';
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { albumViewSettings } from '#lib/stores/preferences.store.ts';
-  import { isAlbumGroupCollapsed, toggleAlbumGroupCollapsing, type AlbumGroup } from '#lib/utils/album-utils.ts';
+  import {
+    isAlbumGroupCollapsed,
+    toggleAlbumGroupCollapsing,
+    type AlbumGroup,
+    type SmartAlbum,
+  } from '#lib/utils/album-utils.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Checkbox, Icon, menuManager, type ActionItem } from '@immich/ui';
   import { mdiChevronRight } from '@mdi/js';
+  import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { flip } from 'svelte/animate';
   import { slide } from 'svelte/transition';
 
   type Props = {
-    albums: AlbumResponseDto[];
+    smartCard?: Snippet<[SmartAlbum]>;
+
+    albums: (AlbumResponseDto | SmartAlbum)[];
     group?: AlbumGroup | undefined;
     showOwner?: boolean;
     showDateRange?: boolean;
@@ -26,6 +34,7 @@
   };
 
   const {
+    smartCard,
     albums,
     group = undefined,
     showOwner = false,
@@ -85,43 +94,44 @@
       transition:slide={{ duration: 300 }}
     >
       {#each albums as album, index (album.id)}
-        {const { Edit, Share, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}
-        {const items = $derived([Edit, Share, Download, Leave, Delete])}
         <div class="relative h-fit" animate:flip={{ duration: 400 }}>
-          {#if selectionMode && isAlbumEditor(album)}
-            <div class="absolute top-7 left-7 z-10 rounded-md bg-white/90 p-1 dark:bg-immich-dark-gray/90">
-              <Checkbox
-                id="select-album-{album.id}"
-                checked={selectedAlbumIds.includes(album.id)}
-                aria-label={$t('select_album_named', { values: { album: album.albumName } })}
-                onclick={(event) => event.stopPropagation()}
-                onCheckedChange={() => onAlbumSelect?.(album.id)}
+          {#if 'preset' in album}{@render smartCard?.(album)}{:else}
+            {const { Edit, Share, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}
+            {const items = $derived([Edit, Share, Download, Leave, Delete])}
+            {#if selectionMode && isAlbumEditor(album)}
+              <div class="absolute top-7 left-7 z-10 rounded-md bg-white/90 p-1 dark:bg-immich-dark-gray/90">
+                <Checkbox
+                  id="select-album-{album.id}"
+                  checked={selectedAlbumIds.includes(album.id)}
+                  aria-label={$t('select_album_named', { values: { album: album.albumName } })}
+                  onclick={(event) => event.stopPropagation()}
+                  onCheckedChange={() => onAlbumSelect?.(album.id)}
+                />
+              </div>
+            {/if}
+            <a
+              href={Route.viewAlbum(album)}
+              class="block h-fit rounded-xl focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label={album.albumName || $t('unnamed_album')}
+              onclick={(event) => {
+                if (selectionMode && isAlbumEditor(album)) {
+                  event.preventDefault();
+                  onAlbumSelect?.(album.id);
+                }
+              }}
+              oncontextmenu={(event) => oncontextmenu(event, items)}
+            >
+              <AlbumCard
+                {album}
+                {showOwner}
+                {showDateRange}
+                {showItemCount}
+                preload={index < 20}
+                contextMenuItems={items}
+                {compact}
+                {coversOnly}
               />
-            </div>
-          {/if}
-          <a
-            href={Route.viewAlbum(album)}
-            class="block h-fit rounded-xl focus-visible:outline-2 focus-visible:outline-primary"
-            aria-label={album.albumName || $t('unnamed_album')}
-            onclick={(event) => {
-              if (selectionMode && isAlbumEditor(album)) {
-                event.preventDefault();
-                onAlbumSelect?.(album.id);
-              }
-            }}
-            oncontextmenu={(event) => oncontextmenu(event, items)}
-          >
-            <AlbumCard
-              {album}
-              {showOwner}
-              {showDateRange}
-              {showItemCount}
-              preload={index < 20}
-              contextMenuItems={items}
-              {compact}
-              {coversOnly}
-            />
-          </a>
+            </a>{/if}
         </div>
       {/each}
     </div>

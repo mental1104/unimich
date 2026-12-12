@@ -1813,6 +1813,7 @@
   "paused": "已暫停",
   "pending": "待處理",
   "pending_albums": "待整理",
+  "album_flat_regular": "平鋪一般相簿",
   "album_flat_view": "平鋪",
   "collection_count": "共 {count} 項",
   "pending_albums_description": "共 {count} 項相片和影片，均未加入相簿，也未符合任何已儲存的搜尋。",

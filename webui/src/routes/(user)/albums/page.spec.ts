@@ -10,7 +10,8 @@ import { page, userEvent } from 'vitest/browser';
 import Page from './[[photos=photos]]/[[assetId=id]]/+page.svelte';
 import { load } from './[[photos=photos]]/[[assetId=id]]/+page.ts';
 
-let smartAlbums: { id: string; name: string; conditions: object; coverAssetId: string }[] = [];
+let folders: { id: string; name: string }[] = [];
+let smartAlbums: { folderId?: string; id: string; name: string; conditions: object; coverAssetId: string }[] = [];
 let directory: AlbumCategoryState;
 let commands: { method: string; body: unknown }[];
 
@@ -19,6 +20,7 @@ beforeEach(() => {
   directory = { categories: [], groups: [] };
   commands = [];
   smartAlbums = [];
+  folders = [];
   albumViewSettings.update((settings) => ({
     ...settings,
     coversOnly: false,
@@ -30,7 +32,18 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
-    if (path === '/api/fork/search-presets/catalog') return Response.json({ folders: [], presets: smartAlbums });
+    if (path === '/api/fork/search-presets/catalog') return Response.json({ folders, presets: smartAlbums });
+    if (path === '/api/fork/search-presets/folders' && request.method === 'POST') {
+      const body = await request.json();
+      folders.push({ id: crypto.randomUUID(), name: body.name });
+      return Response.json(folders.at(-1));
+    }
+    if (path === '/api/fork/search-presets/' + smartAlbums[0]?.id + '/position') {
+      const body = await request.json();
+      commands.push({ method: request.method, body });
+      smartAlbums[0].folderId = body.folderId;
+      return new Response(null, { status: 204 });
+    }
     if (!path.startsWith('/api/fork/album-categories')) return original(input, init);
     if (request.method === 'GET') return Response.json(directory);
     const body = await request.json();
@@ -280,6 +293,38 @@ test('finds smart albums in All and keeps rule IDs out of ordinary album operati
     .toHaveAttribute('href', Route.savedSearches({ ruleId: id }));
   await expect.element(page.getByText('no_albums_found')).not.toBeInTheDocument();
   await toolbar.getByRole('button', { name: 'select_albums', exact: true }).click();
-  await expect.element(page.getByTestId('smart-album-card')).not.toBeInTheDocument();
+  await page.getByTestId('smart-album-card').getByRole('link').click();
+  await expect.element(toolbar.getByRole('button', { name: /set_custom_group_count/ })).toBeVisible();
+  await expect.element(toolbar.getByRole('button', { name: /bulk_album_delete/ })).not.toBeInTheDocument();
   expect(commands).toEqual([]);
+});
+
+test('moves an existing rule into a regular group and shares its category and selection', async ({
+  render,
+  settle,
+  data,
+  app,
+}) => {
+  directory = { categories: [{ id: 'games', name: 'Games' }], groups: [{ groupName: 'Steam', categoryId: 'games' }] };
+  data.addAlbums(factory.album({ albumName: 'Regular', customGroupName: 'Steam' }));
+  const id = crypto.randomUUID();
+  smartAlbums = [{ id, name: 'Smart', coverAssetId: id, conditions: { city: 'Kyoto' } }];
+  await render(Page, load);
+  await settle();
+  const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
+  await toolbar.getByRole('button', { name: 'select_albums', exact: true }).click();
+  await page.getByTestId('smart-album-card').getByRole('link').click();
+  await toolbar.getByRole('button', { name: /set_custom_group_count/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('custom_group_placeholder').fill('Steam');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(folders).toHaveLength(1);
+  expect(commands).toEqual([{ method: 'PATCH', body: { folderId: folders[0].id, beforeId: null } }]);
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: /Steam\s*2/ }).click();
+  await expect.element(app.albums.card('Regular')).toBeVisible();
+  await expect.element(page.getByTestId('smart-album-card')).toBeVisible();
+  await toolbar.getByRole('button', { name: 'select_all_filtered_albums', exact: true }).click();
+  await expect.element(toolbar.getByRole('button', { name: /bulk_album_delete/ })).not.toBeInTheDocument();
 });

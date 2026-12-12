@@ -1,5 +1,6 @@
 import { createAlbumMutation } from '#lib/queries/album.query.ts';
 import { executeMutation } from '#lib/queries/client.ts';
+import type { SearchPreset } from '#lib/queries/search-preset.query.ts';
 import { Route } from '#lib/route.ts';
 import {
   AlbumFilter,
@@ -86,6 +87,7 @@ export const findFilterOption = (filter: string) => {
 Album Grouping
 --------------
 */
+export type SmartAlbum = { id: string; albumName: string; customGroupName: string; preset: SearchPreset };
 export interface AlbumGroup {
   id: string;
   name: string;

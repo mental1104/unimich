@@ -5,8 +5,10 @@ SELECT id,name FROM public.fork_album_category WHERE "userId"=$1 ORDER BY name;
 -- name: AlbumCategoryGroups :many
 SELECT m."groupName",m."categoryId" FROM public.fork_album_group_category m
 JOIN public.fork_album_category c ON c.id=m."categoryId" WHERE m."userId"=$1 AND c."userId"=$1
-AND EXISTS(SELECT 1 FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
-WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))=m."groupName");
+AND (EXISTS(SELECT 1 FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
+WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))=m."groupName")
+OR EXISTS(SELECT 1 FROM public.fork_search_preset p LEFT JOIN public.fork_search_preset_folder f ON f.id=p."folderId" AND f."userId"=p."userId"
+WHERE p."userId"=$1 AND trim(coalesce(f.name,''))=m."groupName"));
 
 -- name: CreateAlbumCategory :one
 INSERT INTO public.fork_album_category(id,"userId",name) VALUES(gen_random_uuid(),$1,$2)
@@ -19,8 +21,10 @@ UPDATE public.fork_album_category SET name=$3 WHERE "userId"=$1 AND id=$2 RETURN
 DELETE FROM public.fork_album_category WHERE "userId"=$1 AND id=$2;
 
 -- name: VisibleAlbumGroup :one
-SELECT EXISTS(SELECT 1 FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
-WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))=$2)::boolean;
+SELECT (EXISTS(SELECT 1 FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
+WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))=$2)
+OR EXISTS(SELECT 1 FROM public.fork_search_preset p LEFT JOIN public.fork_search_preset_folder f ON f.id=p."folderId" AND f."userId"=p."userId"
+WHERE p."userId"=$1 AND trim(coalesce(f.name,''))=$2))::boolean;
 
 -- name: LockAlbumCategory :one
 SELECT id FROM public.fork_album_category WHERE "userId"=$1 AND id=$2 FOR UPDATE;

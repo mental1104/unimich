@@ -1,5 +1,6 @@
 import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
-import { asMutation, queryClient } from '#lib/queries/client.ts';
+import { albumCategoriesQueryKey } from '#lib/queries/album-category.query.ts';
+import { asMutation, executeMutation, queryClient } from '#lib/queries/client.ts';
 import { unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
 import {
@@ -64,6 +65,7 @@ export const searchPresetMutation = () =>
   asMutation(writeSearchPreset, {
     onSuccess: async () => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: albumCategoriesQueryKey }),
         queryClient.invalidateQueries({ queryKey: searchPresetsQueryKey }),
         queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
       ]);
@@ -111,6 +113,7 @@ export const searchFolderMutation = () =>
   asMutation(writeFolder, {
     onSuccess: async () => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: albumCategoriesQueryKey }),
         queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
         queryClient.invalidateQueries({ queryKey: searchPresetsQueryKey }),
       ]);
@@ -137,7 +140,11 @@ async function moveSearchPreset({ id, ...position }: SearchPresetMove): Promise<
 /** @returns 移动成功后重新读取服务器目录，保持跨刷新、跨浏览器一致。 */
 export const searchPresetMoveMutation = () =>
   asMutation(moveSearchPreset, {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
+    onSuccess: async () => {
+      await Promise.all(
+        [searchCatalogQueryKey, albumCategoriesQueryKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
+    },
     meta: { error: { toast: 'errors.something_went_wrong' } },
   });
 
@@ -211,6 +218,39 @@ export const searchFolderMoveMutation = () =>
     },
     {
       onSuccess: () => queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
+      meta: { error: { toast: 'errors.something_went_wrong' } },
+    },
+  );
+
+/** 仅保存时为普通分组建立对应目录，取消编辑不改变目录。 */
+export async function resolveAlbumFolder(name: string): Promise<string | null | undefined> {
+  if (!name) return null;
+  const find = () =>
+    queryClient.getQueryData<SearchPresetCatalog>(searchCatalogQueryKey)?.folders.find((f) => f.name.trim() === name)
+      ?.id;
+  const existing = find();
+  if (existing) return existing;
+  await executeMutation(searchFolderMutation, [{ method: 'POST', name }]);
+  return find();
+}
+
+/** 仅更新归属，失败后也重新读取已成功的部分。 */
+export const moveSmartAlbumsMutation = () =>
+  asMutation(
+    async ({ presets, folderId }: { presets: SearchPreset[]; folderId: string | null }) => {
+      for (const preset of presets) {
+        if ((preset.folderId ?? null) !== folderId) await moveSearchPreset({ id: preset.id, folderId, beforeId: null });
+      }
+      return true;
+    },
+    {
+      onSettled: async () => {
+        await Promise.all(
+          [searchCatalogQueryKey, albumCategoriesQueryKey, searchPresetsQueryKey].map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey }),
+          ),
+        );
+      },
       meta: { error: { toast: 'errors.something_went_wrong' } },
     },
   );

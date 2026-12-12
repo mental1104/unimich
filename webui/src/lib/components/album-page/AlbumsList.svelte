@@ -1,9 +1,11 @@
 <script lang="ts">
   import AlbumCardGroup from '#lib/components/album-page/AlbumCardGroup.svelte';
   import AlbumsTable from '#lib/components/album-page/AlbumsTable.svelte';
+  import SavedSearchCard from '#lib/components/search/SavedSearchCard.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
+  import type { SearchPresetFolder } from '#lib/queries/search-preset.query.ts';
   import { handleDeleteAlbum, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
     AlbumFilter,
@@ -19,9 +21,11 @@
     sortAlbums,
     stringToSortOrder,
     type AlbumGroup,
+    type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
+  import { Button } from '@immich/ui';
   import { groupBy } from 'lodash-es';
   import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -43,7 +47,9 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
-    suppressEmpty?: boolean;
+    smartAlbums?: SmartAlbum[];
+    folders?: SearchPresetFolder[];
+    groupNames?: string[];
     flat?: boolean;
     compact?: boolean;
     coversOnly?: boolean;
@@ -67,7 +73,9 @@
     directory,
     categoryId = null,
     groupName = null,
-    suppressEmpty = false,
+    smartAlbums = [],
+    folders = [],
+    groupNames = [],
     flat = false,
     compact = false,
     coversOnly = false,
@@ -192,9 +200,9 @@
         (groupName === null || (album.customGroupName?.trim() || '') === groupName),
     ),
   );
-  let filteredAlbums = $derived(
-    normalizedSearchQuery
-      ? categoryAlbums.filter(
+  function matches<T extends { albumName: string; description?: string; customGroupName?: string | null }>(items: T[]) {
+    return normalizedSearchQuery
+      ? items.filter(
           ({ albumName, description = '', customGroupName }) =>
             normalizeSearchString(albumName).includes(normalizedSearchQuery) ||
             normalizeSearchString(description).includes(normalizedSearchQuery) ||
@@ -205,8 +213,10 @@
                   $t('album_category_default'),
               ).includes(normalizedSearchQuery)),
         )
-      : categoryAlbums,
-  );
+      : items;
+  }
+  const filteredAlbums = $derived(matches(categoryAlbums));
+  const filteredSmart = $derived(matches(smartAlbums));
 
   let albumGroupOption = $derived(getSelectedAlbumGroupOption(userSettings));
   let groupedAlbums = $derived.by(() => {
@@ -220,13 +230,24 @@
     }));
   });
 
+  // 规则没有固定照片数量或时间，按名称排序时混排，其余排序保留目录内的规则顺序。
+  const entries = $derived.by(() => {
+    const regular = groupedAlbums[0]?.albums ?? [];
+    if (filteredSmart.length === 0) return regular;
+    const result = [...regular, ...filteredSmart];
+    if (userSettings.sortBy === AlbumSortBy.Title) {
+      const sign = stringToSortOrder(userSettings.sortOrder) === SortOrder.Desc ? -1 : 1;
+      result.sort((a, b) => sign * a.albumName.localeCompare(b.albumName, $locale));
+    }
+    return result;
+  });
   // TODO get rid of this
   $effect(() => {
     albumGroupIds = groupedAlbums.map(({ id }) => id);
   });
 
   $effect(() => {
-    selectableAlbumIds = filteredAlbums.filter(isAlbumEditor).map(({ id }) => id);
+    selectableAlbumIds = [...filteredAlbums.filter(isAlbumEditor), ...filteredSmart].map(({ id }) => id);
   });
 
   onMount(async () => {
@@ -241,7 +262,25 @@
   };
 </script>
 
-{#if filteredAlbums.length > 0}
+{#snippet smartCard(entry: SmartAlbum)}
+  <svelte:boundary>
+    <SavedSearchCard
+      preset={entry.preset}
+      {folders}
+      {groupNames}
+      list={userSettings.view === AlbumViewMode.List}
+      {coversOnly}
+      selecting={selectionMode}
+      selected={selectedAlbumIds.includes(entry.id)}
+      toggle={() => onAlbumSelect?.(entry.id)}
+    />
+    {#snippet failed(_, reset)}<div role="alert">
+        {entry.albumName} · {$t('error_loading_albums')}
+        <Button size="small" onclick={reset}>{$t('retry')}</Button>
+      </div>{/snippet}
+  </svelte:boundary>
+{/snippet}
+{#if filteredAlbums.length > 0 || (!flat && filteredSmart.length > 0)}
   {#if flat}
     {#key filteredAlbums.map((a) => a.id).join(',')}
       <SearchResults embedded collection={{ albumIds: filteredAlbums.map((a) => a.id) }} searchTerms={{}} />
@@ -250,7 +289,8 @@
     <!-- Album Cards -->
     {#if albumGroupOption === AlbumGroupBy.None}
       <AlbumCardGroup
-        albums={groupedAlbums[0].albums}
+        albums={entries}
+        {smartCard}
         {showOwner}
         showDateRange
         showItemCount
@@ -278,11 +318,17 @@
     {/if}
   {:else if userSettings.view === AlbumViewMode.List}
     <!-- Album Table -->
-    <AlbumsTable {groupedAlbums} {albumGroupOption} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />
+    <AlbumsTable
+      {entries}
+      {smartCard}
+      {groupedAlbums}
+      {albumGroupOption}
+      {selectionMode}
+      {selectedAlbumIds}
+      {onAlbumSelect}
+    />
   {/if}
-{:else if suppressEmpty}
-  <!-- 智能相册已有匹配项，共用相册页的空状态。 -->
-{:else if albums.length > 0}
+{:else if albums.length > 0 || smartAlbums.length > 0}
   <p class="py-16 text-center text-immich-fg/70 dark:text-immich-dark-fg/70">{$t('no_albums_found')}</p>
 {:else}
   <!-- Empty Message -->

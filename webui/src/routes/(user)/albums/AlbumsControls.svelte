@@ -4,6 +4,7 @@
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import AddUsersModal from '#lib/modals/AddUsersModal.svelte';
   import BulkAlbumCustomGroupModal from '#lib/modals/BulkAlbumCustomGroupModal.svelte';
+  import type { SearchPreset } from '#lib/queries/search-preset.query.ts';
   import { handleAddUsersToAlbums, handleDeleteAlbums, isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumSortBy, SortOrder, albumViewSettings } from '#lib/stores/preferences.store.ts';
   import {
@@ -30,6 +31,8 @@
     selectableAlbumIds: string[];
     selectedAlbumIds: string[];
     selectedAlbums: AlbumResponseDto[];
+    selectedPresets?: SearchPreset[];
+    groupNames?: string[];
     selectionMode: boolean;
     searchQuery: string;
     onSearch: (options: { force?: boolean }) => void;
@@ -43,6 +46,8 @@
     selectableAlbumIds,
     selectedAlbumIds,
     selectedAlbums,
+    selectedPresets = [],
+    groupNames = [],
     selectionMode,
     searchQuery = $bindable(),
     onSearch,
@@ -85,12 +90,16 @@
 
   const openBulkCustomGroupModal = () => {
     void modalManager.show(BulkAlbumCustomGroupModal, {
-      albumIds: selectedAlbumIds,
+      albumIds: selectedAlbums.map((a) => a.id),
+      selectedPresets,
+      groupNames,
       onDone: onClearSelection,
     });
   };
 
-  let ownedSelectedAlbums = $derived(selectedAlbums.filter(isAlbumOwner));
+  let ownedSelectedAlbums = $derived(
+    selectedAlbumIds.length === selectedAlbums.length ? selectedAlbums.filter(isAlbumOwner) : [],
+  );
   const openBulkShareModal = () => {
     const albums = ownedSelectedAlbums;
     if (albums.length === 0) return;
