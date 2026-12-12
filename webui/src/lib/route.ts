@@ -45,6 +45,7 @@ export const Route = {
 
   // albums
   albums: () => '/albums',
+  albumGroups: (params: { folderId?: string; group?: string }) => '/albums' + asQueryString(params),
   albumCategory: (category: string) => '/albums' + asQueryString({ category: category === '' ? 'default' : category }),
   /** 无参数；返回当前用户待整理照片和视频的入口，不改变普通相簿视图。 */
   pendingAlbums: () => '/pending',

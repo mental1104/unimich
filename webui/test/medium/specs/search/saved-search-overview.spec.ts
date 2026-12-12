@@ -50,10 +50,9 @@ for (const width of [1440, 390]) {
       return route.fulfill({ status: 204 });
     });
     await page.goto(Route.savedSearches({ ruleId: 'game' }));
-    if (width < 640) await page.getByRole('button', { name: 'main_menu', exact: true }).click();
-    await page.getByRole('link', { name: 'saved_searches', exact: true }).click();
-    await expect(page).toHaveURL(Route.savedSearches());
-    await expect(page.getByRole('heading', { name: 'Steam games', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'albums', exact: true }).click();
+    await expect(page).toHaveURL(Route.albums());
+    await expect(page.getByRole('main').getByRole('button', { name: /Steam games/ })).toBeVisible();
     const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Onimusha', exact: true }) });
     const details = page.getByRole('button', { name: 'album_show_details' });
     if (await details.isVisible()) await details.click();

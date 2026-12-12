@@ -30,6 +30,13 @@ for (const [width, theme] of [
     await page.emulateMedia({ colorScheme: theme });
     const asset = factory.asset({ ownerId: data.user.id });
     data.addAssets([asset]);
+    data.addAlbums(
+      factory.album({
+        albumName: '精选游戏截图',
+        customGroupName: 'Nintendo Switch 游戏截图合集',
+        albumThumbnailAssetId: asset.id,
+      }),
+    );
     const catalog: SearchPresetCatalog = {
       folders: [
         { id: 'switch', name: 'Nintendo Switch 游戏截图合集' },
@@ -57,7 +64,12 @@ for (const [width, theme] of [
     await context.route('**/api/fork/search-presets/catalog', (route) => route.fulfill({ json: catalog }));
     await page.goto(Route.savedSearches({ folderId: 'switch' }));
     await expect(page.getByRole('heading', { name: 'Nintendo Switch 截图', exact: true })).toBeVisible();
-    await expect(page.locator('article')).toHaveCount(1);
+    await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
+    await expect(page.getByTestId('album-card')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: '智能相册', exact: true })).toHaveCount(0);
+    const details = page.getByRole('button', { name: '显示详情', exact: true });
+    if (await details.isVisible()) await details.click();
+    await page.screenshot({ path: info.outputPath(`mixed-${width}.png`) });
     if (width < 640) await page.getByRole('button', { name: '主菜单', exact: true }).click();
     const first = page.getByRole('link', { name: 'Nintendo Switch 游戏截图合集', exact: true });
     const other = page.getByRole('link', { name: 'Steam 游戏', exact: true });

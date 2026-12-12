@@ -1,3 +1,7 @@
+2026-12-12 移除旧智能相册入口并统一侧栏分组与旧链接
+- 来源 dev 63bb315a5，沿用官方 v3.4.2，未同步上游。Web SavedSearchesSidebar 在相册下按名称合并普通与智能分组，沿用侧栏对齐、展开和规则拖动。删除 SavedSearchOverview，旧总览及文件夹链接转到相册页，保留具体规则详情、封面编辑与搜索条件保存。详情返回相册。API、数据库、原有分组数据和 iOS 不变。
+- Mac 内置盘复用缓存和构建目录。Web 3.4.2 定向 Vitest 27 项、构建、tsc、svelte-check、ESLint 通过。NAS 上线 1299 个文件校验成功，公网 /albums 与构建摘要一致，健康检查通过。NAS 静态文件配模拟接口 Chromium 20 项通过，含 1440/390 宽度同名混合组、旧链接、折叠与不存在的目录。未使用私人登录态验收。导航异常时恢复 web-shared-album-nav-20261212/previous.tar.gz 并重启 Web 宿主。
+
 2026-12-12 相册侧栏对齐
 - 来源 dev cd1137b7a，沿用官方 v3.4.2，未同步上游。SidebarGroupHeader 沿用 Fork 右侧展开键，按 NavbarItem 仅缩小文字，恢复相册图标大小、文字起点和行高。无 API、数据库或客户端协议变更。
 - Web TypeScript、Svelte、相关 ESLint/Prettier、构建及 Chromium sidebar-albums.spec.ts 3 项通过，含 1440px 和 390px 布局对比。NAS 部署校验 1305 文件、公网入口和 ping 通过，未验证真机。复用 Mac 缓存，清理约 41 MiB 传输包及 NAS 暂存。布局异常时恢复 web-sidebar-row-20261212/previous。

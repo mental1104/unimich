@@ -142,10 +142,10 @@ test('toggles the rule tree without navigating away from photos', async ({ rende
   await render(Page, load);
   await settle();
   const url = router.url.href;
-  await page.getByRole('button', { name: 'saved_searches_toggle', exact: true }).click();
+  await page.getByRole('button', { name: 'album_groups_toggle', exact: true }).click();
   await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).not.toBeInTheDocument();
   expect(router.url.href).toBe(url);
-  await page.getByRole('button', { name: 'saved_searches_toggle', exact: true }).click();
+  await page.getByRole('button', { name: 'album_groups_toggle', exact: true }).click();
   await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).toBeVisible();
   expect(router.url.href).toBe(url);
   expect(writes).toEqual([]);
@@ -229,23 +229,6 @@ test('creates a rule from the sidebar with independent EXIF bounds', async ({ re
   });
 });
 
-/** 总览显示规则条件，文字入口导航，箭头独立折叠。 */
-test('opens the grouped overview from the sidebar body', async ({ render, settle, router }) => {
-  await router.goto(Route.savedSearches());
-  await render(Page, load);
-  await settle();
-  await expect
-    .element(page.getByRole('link', { name: 'saved_searches', exact: true }))
-    .toHaveAttribute('href', Route.savedSearches());
-  await expect.element(page.getByRole('heading', { name: 'Travel', exact: true })).toBeVisible();
-  const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
-  await toolbar.getByPlaceholder('search_albums_and_groups').fill('Travel');
-  expect(document.querySelectorAll('article')).toHaveLength(1);
-  await toolbar.getByText('list', { exact: true }).click();
-  await expect.element(page.getByText(/city · Kyoto/)).toBeVisible();
-  await toolbar.getByText('covers', { exact: true }).click();
-  expect(writes).toEqual([]);
-});
 /** 恢复自动封面独立写入，不影响并发编辑的条件。 */
 test('restores the automatic cover without changing search conditions', async ({ render, settle, router }) => {
   catalog.presets[0].coverAssetId = '77777777-7777-4777-8777-777777777777';
@@ -257,61 +240,6 @@ test('restores the automatic cover without changing search conditions', async ({
   await settle();
   expect(writes).toEqual([
     { method: 'PATCH', path: `/api/fork/search-presets/${ruleId}/cover`, body: { assetId: null } },
-  ]);
-  expect(catalog.presets[0].conditions).toEqual(conditions);
-});
-
-/** 文件夹入口只显示该组；折叠不会丢失选中的目录或查询其他分组。 */
-test('shows only the requested folder and keeps an empty folder isolated', async ({ render, settle, router }) => {
-  await router.goto(Route.savedSearches({ folderId }));
-  await render(Page, load);
-  await settle();
-  const cards = document.querySelectorAll('article');
-  expect(cards.length).toBe(1);
-  await expect.element(page.getByRole('heading', { name: 'Kyoto favorites', exact: true })).toBeVisible();
-  await expect.element(page.getByRole('heading', { name: 'Videos', exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByRole('link', { name: 'Travel', exact: true })).toHaveAttribute('aria-current', 'page');
-  expect(writes).toEqual([]);
-});
-/** 排序只更新目录锚点，规则条件和所属文件夹保持原样。 */
-test('moves a folder without rewriting its rules', async ({ render, settle, router }) => {
-  const second = '77777777-7777-4777-8777-777777777777';
-  catalog.folders.push({ id: second, name: 'Steam games' });
-  const rules = structuredClone(catalog.presets);
-  await router.goto(Route.savedSearches({ folderId: second }));
-  await render(Page, load);
-  await settle();
-  await expect.element(page.getByText('saved_searches_empty_folder', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'saved_searches_folder_up', exact: true }).click();
-  await settle();
-  expect(writes).toEqual([
-    { method: 'PATCH', path: `/api/fork/search-presets/folders/${second}/position`, body: { beforeId: folderId } },
-  ]);
-  expect(catalog.folders.map((folder) => folder.id)).toEqual([second, folderId]);
-  expect(catalog.presets).toEqual(rules);
-});
-/** 无效目录不退回到全部规则，避免展示无关结果。 */
-test('does not fall back to all rules for an unknown folder', async ({ render, settle, router }) => {
-  await router.goto(Route.savedSearches({ folderId: 'missing' }));
-  await render(Page, load);
-  await settle();
-  await expect.element(page.getByText('saved_searches_folder_missing', { exact: true })).toBeVisible();
-  expect(document.querySelectorAll('article').length).toBe(0);
-});
-
-test('moves only selected smart albums without rewriting their conditions', async ({ render, settle, router }) => {
-  await router.goto(Route.savedSearches());
-  const conditions = structuredClone(catalog.presets[0].conditions);
-  await render(Page, load);
-  await settle();
-  const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
-  await toolbar.getByRole('button', { name: 'select_albums', exact: true }).click();
-  await page.getByTestId('smart-album-card').getByRole('link', { name: 'Kyoto favorites' }).click();
-  await toolbar.getByRole('combobox').selectOptions('');
-  await toolbar.getByRole('button', { name: 'move (1)' }).click();
-  await settle();
-  expect(writes).toEqual([
-    { method: 'PATCH', path: `/api/fork/search-presets/${ruleId}/position`, body: { folderId: null, beforeId: null } },
   ]);
   expect(catalog.presets[0].conditions).toEqual(conditions);
 });

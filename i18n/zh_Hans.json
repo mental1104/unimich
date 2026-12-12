@@ -2866,6 +2866,7 @@
   "search_preset_apply": "使用条件",
   "album_management_toolbar": "相簿管理工具栏",
   "album_group_navigation": "相簿分组导航",
+  "album_groups_toggle": "展开或收起相册分组",
   "album_all_groups": "全部分组",
   "saved_searches_drag_rule": "拖动调整顺序或移入文件夹",
   "saved_searches": "智能相册",

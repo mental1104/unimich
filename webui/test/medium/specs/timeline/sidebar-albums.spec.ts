@@ -4,7 +4,7 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import { AlbumUserRole } from '@immich/sdk';
 
 for (const width of [1440, 390]) {
-  test(`recent albums toggle aligns with saved searches and preserves navigation at ${width}px`, async ({
+  test(`recent albums toggle aligns with shared group navigation and preserves navigation at ${width}px`, async ({
     page,
     data,
     api,
@@ -27,8 +27,9 @@ for (const width of [1440, 390]) {
     await page.goto(Route.photos());
     await openSidebar();
     const toggle = sidebar.getByRole('button', { name: 'albums_toggle', exact: true });
-    const searches = sidebar.getByRole('button', { name: 'saved_searches_toggle', exact: true });
+    const searches = sidebar.getByRole('button', { name: 'album_groups_toggle', exact: true });
     const link = sidebar.getByRole('link', { name: 'albums', exact: true });
+    await expect(sidebar.getByRole('link', { name: 'saved_searches', exact: true })).toHaveCount(0);
     const recent = sidebar.getByRole('link', { name: album.albumName });
     await expect(recent).toBeVisible();
     const favorites = sidebar.getByRole('link', { name: 'favorites', exact: true });

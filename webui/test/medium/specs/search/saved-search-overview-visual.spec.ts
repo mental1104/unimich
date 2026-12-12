@@ -75,7 +75,8 @@ for (const [width, theme] of [
     );
     await context.route('**/api/fork/search-presets/catalog', (route) => route.fulfill({ json: catalog }));
     await page.goto(Route.savedSearches());
-    await expect(page.getByRole('heading', { name: 'Steam 游戏', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(Route.albums());
+    await expect(page.getByRole('main').getByRole('button', { name: /Steam 游戏/ })).toBeVisible();
     await expect(page.locator('article').first().locator('img')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`overview-${width}-${theme}.png`) });
     expect(await page.getByRole('main').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);

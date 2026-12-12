@@ -9,13 +9,14 @@
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
-  import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
+  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { getSearchCatalogQuery, searchFolderMoveMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { Button, modalManager } from '@immich/ui';
+  import { mdiArrowDown, mdiArrowUp } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -64,7 +65,28 @@
   const groupNames = $derived(
     [...new Set([...allAlbums, ...smartAlbums].map((album) => album.customGroupName?.trim() || ''))].sort(),
   );
-  let groupName = $state<string | null>(null);
+  const requestedFolderId = $derived(page.url.searchParams.get('folderId'));
+  const linkedFolder = $derived(folders.find((f) => f.id === requestedFolderId));
+  let groupName = $derived<string | null>(
+    requestedFolderId === 'ungrouped' ? '' : (linkedFolder?.name.trim() ?? page.url.searchParams.get('group')),
+  );
+  const folder = $derived(folders.find((f) => f.name.trim() === groupName));
+  const folderIndex = $derived(smartCatalog.data?.folders.findIndex((item) => item.id === folder?.id) ?? -1);
+  let sortingFolder = $state(false);
+  async function moveFolder(down: boolean) {
+    if (!folder || sortingFolder) return;
+    const folders = smartCatalog.data?.folders ?? [];
+    if ((!down && folderIndex <= 0) || (down && folderIndex >= folders.length - 1)) return;
+    sortingFolder = true;
+    try {
+      await executeMutation(searchFolderMoveMutation, [
+        { id: folder.id, beforeId: down ? (folders[folderIndex + 2]?.id ?? null) : folders[folderIndex - 1].id },
+      ]);
+    } finally {
+      sortingFolder = false;
+    }
+  }
+
   const categoryName = $derived(
     categoryId === null
       ? $t('all_albums')
@@ -100,7 +122,14 @@
 
   // 删除/移动分组或切换所有权后清除已失效的左栏选择，保留跨范围的相簿勾选。
   $effect(() => {
-    if (groupName !== null && navigationGroups.every(({ name }) => name !== groupName)) groupName = null;
+    if (
+      queries.ownedAlbums.data &&
+      smartCatalog.data &&
+      !folder &&
+      groupName !== null &&
+      navigationGroups.every(({ name }) => name !== groupName)
+    )
+      groupName = null;
   });
   // 删除当前大组后回全部，避免继续使用已经不存在的父节点而显示空白。
   $effect(() => {
@@ -199,6 +228,30 @@
           >{$t('saved_searches_new')}</Button
         >
       {/if}
+      {#if folder}
+        <div class="flex shrink-0 items-center gap-1">
+          <Button
+            size="small"
+            variant="ghost"
+            leadingIcon={mdiArrowUp}
+            aria-label={$t('saved_searches_folder_up')}
+            title={$t('saved_searches_folder_up')}
+            disabled={sortingFolder || folderIndex <= 0}
+            onclick={() => moveFolder(false)}
+            ><span class="hidden md:inline">{$t('saved_searches_folder_up')}</span></Button
+          >
+          <Button
+            size="small"
+            variant="ghost"
+            leadingIcon={mdiArrowDown}
+            aria-label={$t('saved_searches_folder_down')}
+            title={$t('saved_searches_folder_down')}
+            disabled={sortingFolder || folderIndex >= folders.length - 1}
+            onclick={() => moveFolder(true)}
+            ><span class="hidden md:inline">{$t('saved_searches_folder_down')}</span></Button
+          >
+        </div>
+      {/if}
       <AlbumViewToggle />
     </div>
 
@@ -271,7 +324,13 @@
         {#if queries.ownedAlbums.isPending}
           <p role="status" class="p-4 text-sm">{$t('loading')}</p>
         {/if}
-        {#if queries.ownedAlbums.data || visibleSmart.length}
+        {#if requestedFolderId && requestedFolderId !== 'ungrouped' && !linkedFolder}
+          {#if smartCatalog.data}<p class="p-4">{$t('saved_searches_folder_missing')}</p>
+            <Button href={Route.albums()}>{$t('all_albums')}</Button>{/if}
+        {:else if folder && visibleSmart.length === 0 && !hasRegular}<p class="p-4">
+            {$t('saved_searches_empty_folder')}
+          </p>
+        {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
             flat={flat && hasRegular && !selectionMode}
             smartAlbums={visibleSmart}

@@ -52,9 +52,14 @@ for (const width of [1440, 390]) {
       catalog.folders.splice(index, 0, folder);
       return route.fulfill({ status: 204 });
     });
+    const regular = factory.album({ albumName: 'Regular in same group', customGroupName: longName });
+    data.addAlbums(regular).addAlbums(factory.album({ albumName: 'Another regular', customGroupName: 'Regular only' }));
     await page.goto(Route.savedSearches({ folderId: a }));
+    await expect(page).toHaveURL(Route.albumGroups({ folderId: a }));
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'Switch screenshots', exact: true })).toBeVisible();
+    await expect(main.getByTestId('album-card')).toHaveCount(1);
+    await expect(main.getByRole('link', { name: regular.albumName })).toHaveAttribute('href', Route.viewAlbum(regular));
     expect(await main.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await expect(main.getByRole('heading', { name: 'Steam screenshots', exact: true })).toHaveCount(0);
     const openSidebar = async () => {
@@ -70,6 +75,9 @@ for (const width of [1440, 390]) {
         icon: e.querySelector('svg')!.getBoundingClientRect().width,
       }));
     await expect(switchLink).toHaveAttribute('aria-current', 'page');
+    await expect(
+      page.locator('#saved-search-rule-tree').getByRole('link', { name: 'Regular only', exact: true }),
+    ).toHaveAttribute('href', Route.albumGroups({ group: 'Regular only' }));
     const selected = await metrics(switchLink);
     expect(selected).toEqual(await metrics(steamLink));
     expect(selected.icon).toBe(18);
@@ -82,7 +90,7 @@ for (const width of [1440, 390]) {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(page.url()).toBe(url);
     await steamLink.click();
-    await expect(page).toHaveURL(Route.savedSearches({ folderId: b }));
+    await expect(page).toHaveURL(Route.albumGroups({ folderId: b }));
     await expect(main.getByRole('heading', { name: 'Steam screenshots', exact: true })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Switch screenshots', exact: true })).toHaveCount(0);
     await openSidebar();
@@ -114,5 +122,8 @@ for (const width of [1440, 390]) {
     await page.reload();
     await expect(main.getByText('saved_searches_empty_folder', { exact: true })).toBeVisible();
     expect(catalog.presets).toEqual(original);
+    await page.goto(Route.savedSearches({ folderId: 'unknown' }));
+    await expect(main.getByText('saved_searches_folder_missing')).toBeVisible();
+    await expect(main.getByTestId('smart-album-card')).toHaveCount(0);
   });
 }
