@@ -1,3 +1,11 @@
+2026-12-12 修复非 UTC 数据库会话下的月份明细并完成手机同步验收
+
+- 来源 dev ca1b675b3，沿用官方 v3.4.2，无上游同步。server/internal/adapters/postgres/timeline.go 将月份参数明确按 UTC 解释，与现有 UTC 分桶一致；保留缺 EXIF 的 LEFT JOIN 修复、权限及筛选条件。生产 PostgreSQL 会话为 Asia/Shanghai，原 timestamptz 隐式解释令月初偏移，导致计数存在但明细为空。无 API/SDK 字段、鉴权、数据库迁移或时区配置变化。
+- 独立 PostgreSQL 17 合成库覆盖 UTC、Asia/Shanghai、America/Los_Angeles 三种会话，默认、createdAt、堆叠/坐标、无元数据视频和回收站五类查询，两种月份输入，共 30 次真实查询；修复前非 UTC 场景复现，修复后全部通过，覆盖 UTC 月初/月末边界及 owner/visibility 隔离。相关 postgres/application/httpapi 包 linux/amd64 go vet 通过，无性能结论。
+- Mac mini 内置 SSD 复用原 r4 精确基础镜像和构建缓存，只更新 linux/amd64 API 二进制。NAS 已上线 unimich-api:timeline-exif-utc-20261212，镜像配置 1b0a7fde28d0e3c411fa1ddb19e722abba66b71709de1dbdbbe4a8c781fb3482，Docker 归档 SHA-256 f13aed8b901df9542fdbab478ebcf65677feb4a85b962ab9dbc2e8dc0a5cf80f；来源 ca1b675b3 加本轮 UTC 补丁，构建时 dirty=true。API healthy，59 个其他容器身份不变，原环境、媒体挂载、端口、网络及安全配置保留，未修改原片或数据库。
+- iPhone 15 Pro / iOS 27.3 / Unimich 0.7.1 (5) 实际索引显示已是最新，157,821/157,821。最新月份计数及明细 391/391，最近 32 项均在已接纳开屏和当前照片页；定向最新 6 项均出现在网格并实际解码，网格原片读取为 0。截图与私有验收报告保存在主仓库忽略缓存，不纳入 Git。不是全库逐张解码验收；官方客户端及 iPad 真实账号同步未验证。本轮未修改 iOS 代码。
+- 回退资料位于 NAS Backup/immich/deployments/timeline-exif-utc-20261212，保留部署前运行配置和镜像。回退只恢复 API 镜像及既有配置，无数据恢复操作；回退旧版本会重新出现相应月份问题。前一条因关机延期的部署现已完成。
+
 2026-12-12 修复原生备份收敛与缺 EXIF 资源的月份同步
 
 - 来源 dev fe9ed430e，沿用官方 v3.4.2，无上游同步。iOS 修改 PhotoBackupJournal、PhotoBackupController、PhotoBackupContinuityChecker、PhotoBackupWorker 与定向 DEBUG 核查入口；Go 修改 server/internal/adapters/postgres/timeline.go 及说明、隔离数据库回归测试。无 HTTP 路径、鉴权、响应字段、SDK 或数据库迁移变化。

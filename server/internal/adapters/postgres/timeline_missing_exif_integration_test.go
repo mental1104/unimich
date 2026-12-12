@@ -31,6 +31,7 @@ func TestTimelineMissingExifOwnedDatabase(t *testing.T) {
 	}
 	schema := "timeline_" + strings.ReplaceAll(domain.NewFutoUUID(), "-", "")
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	cfg.MaxConns = 1
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -58,52 +59,70 @@ CREATE TABLE stack(id uuid PRIMARY KEY,"primaryAssetId" uuid);`)
 	if _, err = pool.Exec(ctx, `INSERT INTO asset_exif("assetId",city)VALUES($1,'synthetic')`, photo); err != nil {
 		t.Fatal(err)
 	}
+	for _, edge := range []struct{ id, instant string }{{photo, "2020-01-01T00:00:01Z"}, {video, "2020-01-31T23:59:59Z"}} {
+		if _, err = pool.Exec(ctx, `UPDATE asset SET "localDateTime"=$2::timestamptz,"fileCreatedAt"=$2::timestamptz WHERE id=$1::uuid`, edge.id, edge.instant); err != nil {
+			t.Fatal(err)
+		}
+	}
 	store := &MediaStore{pool: pool}
 	actor := domain.Actor{User: domain.User{ID: owner}}
-	for _, tc := range []struct {
-		name string
-		q    domain.TimelineQuery
-		ids  []string
-	}{
-		{"default", domain.TimelineQuery{ScopeUsers: []string{owner}}, []string{photo, video, archive}},
-		{"stacked nullable metadata", domain.TimelineQuery{ScopeUsers: []string{owner}, Stacked: true, Coordinates: true, Visibility: "timeline"}, []string{photo, video}},
-		{"video without metadata", domain.TimelineQuery{ScopeUsers: []string{owner}, AssetType: "VIDEO", MetadataHidden: true}, []string{video}},
-		{"trash without metadata", domain.TimelineQuery{ScopeUsers: []string{owner}, Trashed: true}, []string{trashed}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			buckets, e := store.TimelineBuckets(ctx, actor, tc.q)
-			if e != nil {
+	for _, zone := range []string{"UTC", "Asia/Shanghai", "America/Los_Angeles"} {
+		t.Run(zone, func(t *testing.T) {
+			if _, e := pool.Exec(ctx, `SELECT set_config('TimeZone',$1,false)`, zone); e != nil {
 				t.Fatal(e)
 			}
-			if len(buckets) != 1 || buckets[0].Count != int64(len(tc.ids)) {
-				t.Fatalf("Unexpected bucket count: %+v", buckets)
-			}
-			raw, e := store.TimelineBucket(ctx, actor, tc.q, buckets[0].Bucket)
-			if e != nil {
-				t.Fatal(e)
-			}
-			var result struct {
-				IDs        []string  `json:"id"`
-				Projection []any     `json:"projectionType"`
-				Ratio      []float64 `json:"ratio"`
-			}
-			if e = json.Unmarshal(raw, &result); e != nil {
-				t.Fatal(e)
-			}
-			found := map[string]bool{}
-			for _, id := range result.IDs {
-				found[id] = true
-			}
-			if len(result.IDs) != len(tc.ids) {
-				t.Fatalf("Summary has %d assets, detail has %d", buckets[0].Count, len(result.IDs))
-			}
-			for _, id := range tc.ids {
-				if !found[id] {
-					t.Fatal("Authorized asset missing from detail")
-				}
-			}
-			if len(result.Projection) != len(tc.ids) || len(result.Ratio) != len(tc.ids) {
-				t.Fatal("Parallel arrays lost alignment")
+			for _, tc := range []struct {
+				name string
+				q    domain.TimelineQuery
+				ids  []string
+			}{
+				{"default", domain.TimelineQuery{ScopeUsers: []string{owner}}, []string{photo, video, archive}},
+				{"upload month", domain.TimelineQuery{ScopeUsers: []string{owner}, OrderBy: "createdAt"}, []string{photo, video, archive}},
+				{"stacked nullable metadata", domain.TimelineQuery{ScopeUsers: []string{owner}, Stacked: true, Coordinates: true, Visibility: "timeline"}, []string{photo, video}},
+				{"video without metadata", domain.TimelineQuery{ScopeUsers: []string{owner}, AssetType: "VIDEO", MetadataHidden: true}, []string{video}},
+				{"trash without metadata", domain.TimelineQuery{ScopeUsers: []string{owner}, Trashed: true}, []string{trashed}},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					buckets, e := store.TimelineBuckets(ctx, actor, tc.q)
+					if e != nil {
+						t.Fatal(e)
+					}
+					if len(buckets) != 1 || buckets[0].Count != int64(len(tc.ids)) {
+						t.Fatalf("Unexpected bucket count: %+v", buckets)
+					}
+					if buckets[0].Bucket != "2020-01-01" {
+						t.Fatal("UTC month boundary shifted with session timezone")
+					}
+					for _, bucketID := range []string{buckets[0].Bucket, buckets[0].Bucket + "T00:00:00Z"} {
+						raw, e := store.TimelineBucket(ctx, actor, tc.q, bucketID)
+						if e != nil {
+							t.Fatal(e)
+						}
+						var result struct {
+							IDs        []string  `json:"id"`
+							Projection []any     `json:"projectionType"`
+							Ratio      []float64 `json:"ratio"`
+						}
+						if e = json.Unmarshal(raw, &result); e != nil {
+							t.Fatal(e)
+						}
+						found := map[string]bool{}
+						for _, id := range result.IDs {
+							found[id] = true
+						}
+						if len(result.IDs) != len(tc.ids) {
+							t.Fatalf("Summary has %d assets, detail has %d", buckets[0].Count, len(result.IDs))
+						}
+						for _, id := range tc.ids {
+							if !found[id] {
+								t.Fatal("Authorized asset missing from detail")
+							}
+						}
+						if len(result.Projection) != len(tc.ids) || len(result.Ratio) != len(tc.ids) {
+							t.Fatal("Parallel arrays lost alignment")
+						}
+					}
+				})
 			}
 		})
 	}

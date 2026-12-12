@@ -135,7 +135,8 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 	if q.OrderBy == "createdAt" {
 		b.conditions = append(b.conditions, `asset."createdAt">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."createdAt"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
 	} else {
-		b.conditions = append(b.conditions, truncated+`=`+target+`::timestamptz`)
+		// 月桶标识是UTC墙上日期，不能让数据库会话时区把午夜移到前一天或后一天。
+		b.conditions = append(b.conditions, truncated+`=(`+target+`::timestamp AT TIME ZONE 'UTC')`)
 	}
 	viewer := b.bind(actor.User.ID) + "::uuid"
 	// 与详情DTO的JS Date毫秒UTC口径一致；客户端以这些时间固定展示版本，微秒差异会拆开同一远端ID。
