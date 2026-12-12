@@ -24,7 +24,12 @@ export function withTimelineVisibility<T extends MetadataSearchDto | SmartSearch
 type Scope = { albumIds: string[] } | { rules: Terms[]; excludedIds: string[] };
 
 // 普通规则交给数据库整组排除。动态排名必须读到最后一页，不能用封面或第一页代表整条规则。
-async function pendingScope(signal: AbortSignal, language: string, clip: boolean): Promise<Scope> {
+async function pendingScope(
+  signal: AbortSignal,
+  language: string,
+  clip: boolean,
+  ratings?: (number | null)[],
+): Promise<Scope> {
   const rules: Terms[] = [];
   const ids = new Set<string>();
   for (const preset of await readSearchPresets(signal)) {
@@ -57,13 +62,24 @@ async function pendingScope(signal: AbortSignal, language: string, clip: boolean
       rules.push(terms);
     }
   }
+  // 待整理规则按命中排除。SQL 的 NOT IN 不命中 NULL，未评级需单独处理。
+  if (ratings) {
+    const stars = ratings.filter((rating) => rating !== null);
+    rules.push({ filter: { rating: stars.length > 0 ? { notIn: stars } : { ne: null } } });
+    if (!ratings.includes(null)) rules.push({ filter: { rating: { eq: null } } });
+  }
   return { rules, excludedIds: [...ids] };
 }
 
-export function collectionLoader(albumIds: string[] | undefined, language: string, clip: boolean) {
+export function collectionLoader(
+  albumIds: string[] | undefined,
+  language: string,
+  clip: boolean,
+  ratings?: (number | null)[],
+) {
   let scope: Scope | undefined;
   async function request(page: number, signal: AbortSignal, mode?: 'page' | 'count') {
-    scope ??= albumIds ? { albumIds } : await pendingScope(signal, language, clip);
+    scope ??= albumIds ? { albumIds } : await pendingScope(signal, language, clip, ratings);
     const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
       method: 'POST',
       credentials: 'include',

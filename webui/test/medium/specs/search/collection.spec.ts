@@ -70,7 +70,11 @@ test('pending combines ordinary filters and every text and semantic page', async
   });
   await page.goto(Route.pendingAlbums());
   await expect(page.locator('[data-thumbnail-focus-container]')).toHaveCount(2);
-  expect(request).toMatchObject({ rules: [{ isFavorite: true }], excludedIds: ids, page: 1 });
+  expect(request).toMatchObject({
+    rules: [{ isFavorite: true }, { filter: { rating: { notIn: [5, 4, 3] } } }],
+    excludedIds: ids,
+    page: 1,
+  });
 });
 
 test('pending renders before counting and retries the total without reloading assets', async ({
@@ -92,7 +96,7 @@ test('pending renders before counting and retries the total without reloading as
   });
   await context.route('**/api/fork/search/collection', async (route) => {
     const body = route.request().postDataJSON();
-    expect(body.rules).toMatchObject([{ isFavorite: true }]);
+    expect(body.rules).toMatchObject([{ isFavorite: true }, { filter: { rating: { notIn: [5, 4, 3] } } }]);
     if (body.mode === 'count') {
       counts++;
       if (counts === 1) {
@@ -120,4 +124,32 @@ test('pending renders before counting and retries the total without reloading as
   await expect(page.getByText('pending_albums_description')).toBeVisible();
   expect(firstPages).toBe(1);
   expect(counts).toBe(2);
+});
+
+test('pending rating switches include unrated, all and reset', async ({ page, context }) => {
+  await context.route('**/api/fork/search-presets', (route) => route.fulfill({ json: [] }));
+  const rules: unknown[] = [];
+  await context.route('**/api/fork/search/collection', (route) => {
+    const body = route.request().postDataJSON();
+    rules.push(body.rules);
+    return route.fulfill({ json: { items: [], hasNext: false } });
+  });
+  await page.goto(Route.pendingAlbums());
+  const group = page.getByRole('group', { name: 'rating' });
+  const buttons = group.getByRole('button');
+  const defaults = [{ filter: { rating: { notIn: [5, 4, 3] } } }];
+  await expect.poll(() => rules.at(-1)).toEqual(defaults);
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(4);
+  for (const i of [0, 1, 2]) await buttons.nth(i).click();
+  await expect.poll(() => rules.at(-1)).toEqual([{ filter: { rating: { ne: null } } }]);
+  await expect(buttons.nth(5)).toBeDisabled();
+  await buttons.nth(4).click();
+  await buttons.nth(5).click();
+  await expect
+    .poll(() => rules.at(-1))
+    .toEqual([{ filter: { rating: { notIn: [1] } } }, { filter: { rating: { eq: null } } }]);
+  await group.getByText('all', { exact: true }).click();
+  await expect.poll(() => rules.at(-1)).toEqual([]);
+  await group.getByText('reset', { exact: true }).click();
+  await expect.poll(() => rules.at(-1)).toEqual(defaults);
 });

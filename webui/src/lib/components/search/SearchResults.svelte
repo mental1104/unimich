@@ -76,7 +76,7 @@
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
-    collection?: { albumIds?: string[] };
+    collection?: { albumIds?: string[]; ratings?: (number | null)[] };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onAssetClick?: (asset: AssetResponseDto) => void;
@@ -354,7 +354,7 @@
     total = undefined;
     countFailed = false;
     loadCollection = collection
-      ? collectionLoader(collection.albumIds, $lang, config.machineLearning.clip.enabled)
+      ? collectionLoader(collection.albumIds, $lang, config.machineLearning.clip.enabled, collection.ratings)
       : undefined;
     await loadNextPage(true);
   }
@@ -696,7 +696,7 @@
         <div class="flex flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3.5em" />
           <p class="mt-5 text-3xl font-medium">
-            {collection && !collection.albumIds ? $t('pending_albums_empty') : $t('no_results')}
+            {collection && !collection.albumIds && !collection.ratings ? $t('pending_albums_empty') : $t('no_results')}
           </p>
           {#if !collection}<p class="text-base font-normal">{$t('no_results_description')}</p>{/if}
         </div>

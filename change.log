@@ -1,3 +1,8 @@
+2026-12-13 待整理右上角星级多选
+- 来源 dev d12b2263f，官方基线 v3.4.2，无上游同步。Web pending 页默认五星、四星、三星及未评级，支持全部、重置，至少保留一项。SearchResults、collection.query 复用现有结构化排除规则，列表与异步计数同范围，切换时取消旧请求。未改相册平铺、API、数据库和移动端。
+- Mac 内置盘复用依赖，Web 3.4.2 TypeScript、定向 ESLint、Prettier 和 Vite 通过。定向 Svelte 0 错误，依赖 45 警告。全量 Svelte 有 111 警告及 photos、search、videos 的 page.spec.ts 共 4 处 PageComponent 类型错误。collection.spec.ts Chromium 本地和 NAS 页面模拟 API 各 4 项通过。只读 SQL 对照 10749 项默认保留 10695，排除低星 54，差异 0。真实账号浏览器和移动端未验证。
+- NAS 发布校验 1302 文件及公网入口一致。筛选异常时恢复 web-pending-stars-20261213/previous 并重启 Web 宿主。临时构建、依赖副本和传输包约 238 MiB，保留共享缓存与部署证据。
+
 2026-12-13 待整理首屏与总数分离
 - 来源 dev 235b17afb，Web 叠加已上线的 5a61d0e53 人物改动，沿用官方 v3.4.2，未同步上游。Go domain/search、httpapi 和 postgres/search_collection 为 POST /api/fork/search/collection 增加待整理 page/count 模式，保留鉴权、旧请求和相册平铺行为。合并同范围目录及文件名前缀，单标签查成员，计数先排除普通相册。未改变表、索引、官方 SDK 或移动端，扩展见 openapi/README.md。
 - Web SearchResults、collection.query 和三种翻译支持先展示照片、后台精确计数和独立重试。首屏完整时省略计数。两次请求之间图库变化可能导致总数差异。动态文字和语义规则仍需读取完整匹配集。
