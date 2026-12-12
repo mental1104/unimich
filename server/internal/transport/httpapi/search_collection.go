@@ -13,9 +13,10 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
-		Page                  int64
-		AlbumIDs, ExcludedIDs []string
-		Rules                 []map[string]json.RawMessage
+		Page        int64                        `json:"page"`
+		AlbumIDs    []string                     `json:"albumIds"`
+		ExcludedIDs []string                     `json:"excludedIds"`
+		Rules       []map[string]json.RawMessage `json:"rules"`
 	}
 	if err := decode(r, &input); err != nil {
 		return err

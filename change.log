@@ -1,3 +1,7 @@
+2026-12-12 修复待整理与相簿平铺加载失败
+- 来源 dev 24cda0fe7，集成在 ab56c9ca0 之后，沿用官方 v3.4.2，未同步上游。线上 POST /api/fork/search/collection 出现 400。search_collection.go 补齐 page、albumIds、excludedIds、rules 的 JSON 标签，避免共用 decode 丢弃字段；保留既有校验、鉴权与查询范围，官方 API、SDK、数据库和各端代码不变。
+- search_collection_test.go 新增 Web 正常请求穿过实际处理器到存储边界的断言，修复前三例全部失败，修复后 Go HTTP 包通过。Mac 内置盘复用 Go 缓存，保留线上 mobile-presence r2 源码，Apple Container 构建 linux/amd64 API。在独立 PostgreSQL 17.11、Valkey 与合成账号下实测平铺、无规则、收藏、组合排除均 HTTP 200，逐项核对 1/3/2/0 项；104 项分页 100+4 无重复。线上 Web Chromium 两例提取实际请求交由隔离 API 验证，展示用模拟数据。真实生产账号与图库未验证。
+- regctl 导出和 NAS SHA-256 校验通过。首次切换遇到并行重启自动回退，重试后 unimich-api:collection-fix-20261212 健康、ping 正常，匿名接口 401，worker 未变；未覆盖并行 Web 更新。移除本轮隔离容器及重复快照、二进制和归档约 622 MiB。异常时可恢复 deployments/collection-fix-20261212 中原配置和 collection-20261212 镜像，旧版会重现 400。
 2026-12-12 移动端在线状态与逐资产同步
 - 来源 dev 8ca68c8eb，Web 和 Go 构建跟进至 26f1f28de，iOS 合入 eee487c4d，沿用官方 v3.4.2，未同步上游。复用 Go /api/socket.io 的已认证会话。mobile.go 以会话去重，5 秒客户端心跳，断开或满 15 秒无心跳离线。Web 仅管理队列页每 2 秒请求在线快照，QueueGraph 右栏显示硬件型号、系统、App、前后台、最后心跳，不采集 MAC、会话或设备名称。
 - mobile_changes.go、postgres/mobile_change.go 在有在线设备时每秒读资产、EXIF、删除审计版本，分页按归属账号逐条通知。沿用原 on_upload_success 补取已就绪缩略图，DAG 不设整批屏障。保留原 HTTP、SDK、鉴权和队列，无表变更。单 API 进程状态，5 秒回看是尽力通知，长事务、断网或一个采样间隔内同一行反复修改可能只看到最终状态，仍依赖正常索引核对。只向所有者通知，不扩展共享库授权。

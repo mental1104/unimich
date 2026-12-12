@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"context"
+	"github.com/mental1104/immich/server/internal/application"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -13,5 +16,52 @@ func TestCollectionInvalidScopes(t *testing.T) {
 		if err := new(Server).searchCollection(httptest.NewRecorder(), r, domain.Actor{}); err == nil {
 			t.Fatal(body)
 		}
+	}
+}
+
+type collectionRecorder struct {
+	ports.SearchStore
+	query domain.CollectionSearch
+}
+
+func (s *collectionRecorder) SearchCollection(_ context.Context, _ string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	s.query = q
+	return domain.SearchPage{}, 0, nil
+}
+
+func TestCollectionWebRequests(t *testing.T) {
+	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	for _, tc := range []struct{ name, body string }{
+		{"flat", `{"albumIds":["` + id + `"],"page":2}`},
+		{"pending", `{"rules":[{"visibility":"timeline","withExif":true,"isFavorite":true},{"filter":{"visibility":{"eq":"timeline"},"type":{"eq":"VIDEO"}},"withExif":true}],"excludedIds":["` + id + `"],"page":1}`},
+		{"empty", `{"rules":[],"excludedIds":[],"page":1}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &collectionRecorder{}
+			s := &Server{search: application.NewSearch(store, nil)}
+			r := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(tc.body))
+			w := httptest.NewRecorder()
+			if err := s.searchCollection(w, r, domain.Actor{}); err != nil {
+				t.Fatal(err)
+			}
+			q := store.query
+			if w.Code != 200 || !strings.Contains(w.Body.String(), `"items":[]`) {
+				t.Fatal(w.Body.String())
+			}
+			switch tc.name {
+			case "flat":
+				if q.Page != 2 || len(q.AlbumIDs) != 1 || q.AlbumIDs[0] != id {
+					t.Fatal(q)
+				}
+			case "pending":
+				if q.Page != 1 || q.AlbumIDs != nil || len(q.ExcludedIDs) != 1 || q.ExcludedIDs[0] != id || len(q.Legacy) != 1 || len(q.Legacy[0].Terms) != 1 || !q.Legacy[0].Terms[0].Flag || len(q.Structured) != 1 || len(q.Structured[0].Filter.Conditions) != 2 {
+					t.Fatal(q)
+				}
+			case "empty":
+				if q.Page != 1 || q.AlbumIDs != nil || len(q.ExcludedIDs)+len(q.Legacy)+len(q.Structured) != 0 {
+					t.Fatal(q)
+				}
+			}
+		})
 	}
 }
