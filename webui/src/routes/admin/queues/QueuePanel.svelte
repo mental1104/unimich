@@ -19,10 +19,11 @@
 
   type Props = {
     queues: QueueResponseDto[];
-    only?: QueueName[];
+    embedded?: boolean;
+    only: QueueName[];
   };
 
-  let { queues, only }: Props = $props();
+  let { queues, only, embedded = false }: Props = $props();
   const query = createPreloadedQuery(getUserConfigQuery);
   const { machineLearning } = $derived(query.data);
 
@@ -93,7 +94,7 @@
   });
 
   const queueList = $derived(
-    (Object.entries(queueDetails) as [QueueName, QueueDetails][]).filter(([name]) => !only || only.includes(name)),
+    (Object.entries(queueDetails) as [QueueName, QueueDetails][]).filter(([name]) => only.includes(name)),
   );
 
   const handleCommand = async (name: QueueName, dto: QueueCommandDto) => {
@@ -130,11 +131,11 @@
   };
 </script>
 
-<div class="mt-10 flex flex-col gap-7">
+<div class="mt-3 flex flex-col gap-7">
   {#each queueList as [queueName, props] (queueName)}
     {const queue = $derived(queues.find(({ name }) => name === queueName))}
     {#if queue}
-      <QueueCard {queue} onCommand={(command) => handleCommand(queueName, command)} {...props} />
+      <QueueCard {embedded} {queue} onCommand={(command) => handleCommand(queueName, command)} {...props} />
     {/if}
   {/each}
 </div>

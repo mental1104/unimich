@@ -2,6 +2,7 @@ import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich
 
 export type PipelineQueue =
   | QueueName.Library
+  | QueueName.Sidecar
   | QueueName.MetadataExtraction
   | QueueName.ThumbnailGeneration
   | QueueName.NikonPairing
@@ -10,35 +11,39 @@ export type PipelineQueue =
   | QueueName.Ocr
   | QueueName.DuplicateDetection
   | QueueName.FacialRecognition;
-export type PipelineNode = { queue: PipelineQueue; x: number; y: number; taskName?: string };
-export type PipelineEdge = { from: QueueName; to: QueueName; conditional?: boolean };
-export const PIPELINE_NODE_WIDTH = 190;
-export const PIPELINE_NODE_HEIGHT = 150;
-export const PIPELINE_WIDTH = 1280;
-export const PIPELINE_HEIGHT = 610;
 
-// 表示新资源的自动触发关系；单项重扫不要求重新经过前置节点。
+export type NodeId = PipelineQueue | 'timeline' | 'iphone';
+export type PipelineNode = { queue: NodeId; taskName?: string };
+export type PipelineEdge = { from: NodeId; to: NodeId; kind: 'main' | 'parallel' | 'branch'; conditional?: boolean };
+
+// 同层顺序只影响排版。旁路独立结束，不汇入虚构的完成任务。
 export const pipelineNodes: PipelineNode[] = [
-  { queue: QueueName.Library, x: 24, y: 220 },
-  { queue: QueueName.MetadataExtraction, x: 234, y: 220, taskName: 'metadata-extraction' },
-  { queue: QueueName.ThumbnailGeneration, x: 444, y: 220, taskName: 'thumbnail-generation' },
-  { queue: QueueName.NikonPairing, x: 444, y: 430 },
-  { queue: QueueName.SmartSearch, x: 654, y: 40 },
-  { queue: QueueName.FaceDetection, x: 654, y: 220, taskName: 'face-detection' },
-  { queue: QueueName.Ocr, x: 654, y: 400 },
-  { queue: QueueName.DuplicateDetection, x: 864, y: 40 },
-  { queue: QueueName.FacialRecognition, x: 864, y: 220 },
+  { queue: QueueName.Library },
+  { queue: QueueName.Sidecar },
+  { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
+  { queue: QueueName.NikonPairing, taskName: 'raw-pairing' },
+  { queue: QueueName.ThumbnailGeneration, taskName: 'thumbnail-generation' },
+  { queue: 'timeline', taskName: 'timeline-date-freeze' },
+  { queue: 'iphone' },
+  { queue: QueueName.SmartSearch, taskName: 'smart-search' },
+  { queue: QueueName.FaceDetection, taskName: 'face-detection' },
+  { queue: QueueName.Ocr, taskName: 'ocr' },
+  { queue: QueueName.DuplicateDetection, taskName: 'duplicate-detection' },
+  { queue: QueueName.FacialRecognition },
 ];
 
 export const pipelineEdges: PipelineEdge[] = [
-  { from: QueueName.Library, to: QueueName.MetadataExtraction },
-  { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration },
-  { from: QueueName.MetadataExtraction, to: QueueName.NikonPairing },
-  { from: QueueName.ThumbnailGeneration, to: QueueName.SmartSearch },
-  { from: QueueName.ThumbnailGeneration, to: QueueName.FaceDetection },
-  { from: QueueName.ThumbnailGeneration, to: QueueName.Ocr },
-  { from: QueueName.SmartSearch, to: QueueName.DuplicateDetection, conditional: true },
-  { from: QueueName.FaceDetection, to: QueueName.FacialRecognition, conditional: true },
+  { from: QueueName.Library, to: QueueName.MetadataExtraction, kind: 'main' },
+  { from: QueueName.Sidecar, to: QueueName.MetadataExtraction, kind: 'branch', conditional: true },
+  { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration, kind: 'main' },
+  { from: QueueName.MetadataExtraction, to: QueueName.NikonPairing, kind: 'branch', conditional: true },
+  { from: QueueName.MetadataExtraction, to: 'timeline', kind: 'branch', conditional: true },
+  { from: QueueName.MetadataExtraction, to: 'iphone', kind: 'branch', conditional: true },
+  { from: QueueName.ThumbnailGeneration, to: QueueName.SmartSearch, kind: 'parallel' },
+  { from: QueueName.ThumbnailGeneration, to: QueueName.FaceDetection, kind: 'parallel' },
+  { from: QueueName.ThumbnailGeneration, to: QueueName.Ocr, kind: 'parallel' },
+  { from: QueueName.SmartSearch, to: QueueName.DuplicateDetection, kind: 'parallel', conditional: true },
+  { from: QueueName.FaceDetection, to: QueueName.FacialRecognition, kind: 'parallel', conditional: true },
 ];
 
 export type PipelineState =
@@ -72,14 +77,14 @@ export function getPipelineState(
   if (queue.statistics.active > 0) {
     return 'running';
   }
-  if (queue.statistics.waiting + queue.statistics.paused + queue.statistics.delayed > 0) {
+  if (queue.statistics.waiting || queue.statistics.paused || queue.statistics.delayed) {
     return 'queued';
   }
   return 'idle';
 }
 
-export function getPipelineAncestors(queue: QueueName): Set<QueueName> {
-  const result = new Set<QueueName>([queue]);
+export function getPipelineAncestors(queue: NodeId): Set<NodeId> {
+  const result = new Set<NodeId>([queue]);
   const pending = [queue];
   while (pending.length > 0) {
     const current = pending.pop();

@@ -48,10 +48,10 @@
       </p>
     {/each}
     <div class="mt-3 flex flex-wrap items-center gap-3">
-      <select class="rounded border p-2 dark:bg-gray-800" aria-label="Maintenance queue" bind:value={selected}>
+      <select class="rounded-sm border p-2 dark:bg-gray-800" aria-label="Maintenance queue" bind:value={selected}>
         {#each policy.queues as queue (queue.name)}<option value={queue.name}>{queue.name}</option>{/each}
       </select>
-      <button type="button" class="rounded border px-3 py-2" disabled={busy || stale} onclick={() => refresh(true)}
+      <button type="button" class="rounded-sm border px-3 py-2" disabled={busy || stale} onclick={() => refresh(true)}
         >Pause until manually resumed (maintenance)</button
       >
     </div>

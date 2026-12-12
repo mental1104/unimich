@@ -133,7 +133,7 @@
                 <td class="p-2"
                   >{#if job.state === 'failed'}<button
                       type="button"
-                      class="rounded border px-3 py-1 disabled:opacity-50"
+                      class="rounded-sm border px-3 py-1 disabled:opacity-50"
                       disabled={busy || stale}
                       onclick={() => command.mutate({ command: 'retry', jobId: job.id })}
                       >{$t('content_inventory.retry')}</button

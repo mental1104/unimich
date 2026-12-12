@@ -1,17 +1,16 @@
 <script lang="ts">
-  import OnEvents from '#lib/components/OnEvents.svelte';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import { getQueuesActions } from '#lib/services/queue.service.ts';
-  import type { QueueResponseDto } from '@immich/sdk';
-  import { CommandPaletteDefaultProvider, Container, type ActionItem } from '@immich/ui';
+  import { QueueName } from '@immich/sdk';
+  import { CommandPaletteDefaultProvider, type ActionItem } from '@immich/ui';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
-  import PipelinePausePanel from './PipelinePausePanel.svelte';
   import ContentInventoryPanel from './ContentInventoryPanel.svelte';
+  import PipelinePausePanel from './PipelinePausePanel.svelte';
   import QueueGraph from './QueueGraph.svelte';
-  import JobsPanel from './QueuePanel.svelte';
+  import QueuePanel from './QueuePanel.svelte';
 
   type Props = {
     data: PageData;
@@ -21,52 +20,24 @@
 
   onMount(() => queueManager.listen());
 
-  let queues = $derived<QueueResponseDto[]>(queueManager.queues);
-  let view = $state<'graph' | 'list'>('graph');
-
-  const { ResumePaused, CreateJob, ManageConcurrency } = $derived(getQueuesActions($t, queueManager.queues));
+  const queues = $derived(queueManager.snapshots.length > 0 ? queueManager.queues : data.queues);
+  const { ResumePaused, CreateJob, ManageConcurrency } = $derived(getQueuesActions($t, queues));
   const commands: ActionItem[] = $derived([CreateJob, ManageConcurrency]);
-
-  const onQueueUpdate = (update: QueueResponseDto) => {
-    queues = queues.map((queue) => {
-      if (queue.name === update.name) {
-        return update;
-      }
-      return queue;
-    });
-  };
 </script>
 
 <CommandPaletteDefaultProvider name={$t('admin.queues')} actions={commands} />
 
-<OnEvents {onQueueUpdate} />
-
 <AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={[ResumePaused, CreateJob, ManageConcurrency]}>
-  <Container size="large" center>
-    <PipelinePausePanel />
-    <ContentInventoryPanel />
-    {#if queues}
-      <div class="mt-5 flex gap-2" role="group" aria-label={$t('pipeline.view')}>
-        <button
-          type="button"
-          aria-pressed={view === 'graph'}
-          onclick={() => (view = 'graph')}
-          class={`rounded-full px-4 py-2 text-sm ${view === 'graph' ? 'bg-immich-primary text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
-          >{$t('pipeline.graph_view')}</button
-        >
-        <button
-          type="button"
-          aria-pressed={view === 'list'}
-          onclick={() => (view = 'list')}
-          class={`rounded-full px-4 py-2 text-sm ${view === 'list' ? 'bg-immich-primary text-white' : 'bg-gray-100 dark:bg-gray-800'}`}
-          >{$t('pipeline.list_view')}</button
-        >
-      </div>
-      {#if view === 'graph'}
-        <QueueGraph {queues} />
-      {:else}
-        <JobsPanel {queues} />
-      {/if}
-    {/if}
-  </Container>
+  <QueueGraph {queues} />
+  <details class="mt-3 rounded-xl border border-gray-200 dark:border-gray-700">
+    <summary class="cursor-pointer px-4 py-3 text-sm font-medium">{$t('pipeline.maintenance')}</summary>
+    <div class="px-4 pb-4">
+      <PipelinePausePanel />
+      <ContentInventoryPanel />
+      <QueuePanel
+        {queues}
+        only={[QueueName.VideoConversion, QueueName.StorageTemplateMigration, QueueName.Migration]}
+      />
+    </div>
+  </details>
 </AdminPageLayout>

@@ -1,0 +1,107 @@
+<script lang="ts">
+  import { locale } from '#lib/stores/preferences.store.ts';
+  import { stateKeys, type Runtime } from '#lib/utils/pipeline-runtime.ts';
+  import { Icon, type IconLike } from '@immich/ui';
+  import { mdiFlagCheckered } from '@mdi/js';
+  import { t } from 'svelte-i18n';
+
+  let {
+    title,
+    icon,
+    runtime,
+    selected,
+    terminal,
+    onclick,
+    coverageLabel,
+    hint,
+  }: {
+    title: string;
+    icon: IconLike;
+    runtime: Runtime;
+    selected: boolean;
+    terminal: boolean;
+    onclick: () => void;
+    coverageLabel: string;
+    hint: string;
+  } = $props();
+  const tone = $derived(
+    runtime.stale || runtime.state === 'failed'
+      ? 'text-red-600 dark:text-red-300'
+      : runtime.state === 'running'
+        ? 'text-blue-700 dark:text-blue-300'
+        : runtime.state === 'queued' || runtime.state === 'paused'
+          ? 'text-amber-700 dark:text-amber-300'
+          : runtime.state === 'completed' || runtime.state === 'present'
+            ? 'text-emerald-700 dark:text-emerald-300'
+            : 'text-gray-500 dark:text-gray-300',
+  );
+  const metrics = $derived(
+    [
+      { label: $t('waiting'), value: runtime.waiting, color: 'text-amber-700 dark:text-amber-300' },
+      { label: $t('active'), value: runtime.active, color: 'text-blue-700 dark:text-blue-300' },
+      { label: $t('completed'), value: runtime.completed, color: '' },
+      { label: $t('failed'), value: runtime.failed, color: 'text-red-600 dark:text-red-300' },
+    ].filter((item) => item.value !== undefined),
+  );
+  const coverage = $derived(runtime.coverage);
+</script>
+
+<button
+  type="button"
+  {onclick}
+  aria-pressed={selected}
+  {title}
+  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm hover:border-primary focus-visible:ring-2 focus-visible:ring-primary dark:bg-immich-dark-gray ${selected ? 'border-primary ring-2 ring-primary' : runtime.failed || coverage?.failed || runtime.state === 'failed' ? 'border-red-400' : 'border-gray-300 dark:border-gray-600'}`}
+>
+  <span class="flex w-full items-center gap-2 text-base font-semibold">
+    <Icon {icon} size="20" class="shrink-0 text-primary" /><span class="truncate">{title}</span>
+    {#if terminal}<span class="ms-auto text-gray-500 dark:text-gray-300" title={$t('pipeline.end')}
+        ><Icon icon={mdiFlagCheckered} size="16" /><span class="sr-only">{$t('pipeline.end')}</span></span
+      >{/if}
+  </span>
+  <span class={`flex w-full items-center gap-1.5 text-sm font-medium ${tone}`}
+    ><span class="size-2 rounded-full bg-current"></span>{runtime.stale
+      ? $t('pipeline.stale')
+      : $t(stateKeys[runtime.state])}{#if coverage?.failed}<span
+        class="ms-auto truncate text-xs text-red-600 dark:text-red-300"
+        >{coverageLabel} · {$t('failed')} {coverage.failed.toLocaleString($locale)}</span
+      >{/if}</span
+  >
+  {#if metrics.length}
+    <span class="flex w-full justify-between gap-1 tabular-nums">
+      {#each metrics as metric (metric.label)}
+        <span class="flex min-w-0 flex-col"
+          ><span class="truncate text-xs text-gray-600 dark:text-gray-300">{metric.label}</span>
+          <span
+            class={`truncate text-sm font-semibold ${metric.value ? metric.color : ''}`}
+            title={metric.value?.toLocaleString($locale)}>{metric.value?.toLocaleString($locale)}</span
+          ></span
+        >
+      {/each}
+    </span>
+  {:else}<span class="line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{hint}</span>{/if}
+  {#if coverage && coverage.total > 0 && coverage.completed <= coverage.total}
+    <span class="mt-auto w-full text-xs tabular-nums">
+      <span class="flex justify-between gap-1"
+        ><span class="truncate">{coverageLabel}</span><span
+          >{coverage.completed.toLocaleString($locale)} / {coverage.total.toLocaleString($locale)}</span
+        ></span
+      >
+      <progress
+        class="block h-1.5 w-full overflow-hidden rounded-full"
+        aria-label={coverageLabel}
+        value={coverage.completed}
+        max={coverage.total}
+      ></progress></span
+    >
+  {/if}
+</button>
+
+<style>
+  progress::-webkit-progress-bar {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  progress::-webkit-progress-value {
+    background: rgb(var(--immich-primary));
+  }
+</style>

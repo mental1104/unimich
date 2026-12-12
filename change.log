@@ -1,3 +1,9 @@
+2026-12-12 Web 任务队列改为资产处理流水线
+- 来源 dev a28b80554 加本次工作区，沿用官方 v3.4.2，无上游同步。webui/src/routes/admin/queues 与 lib/utils/asset-pipeline、pipeline-layout、pipeline-runtime 分离定义、连线、布局与状态。删除列表切换、固定坐标、TimelineDatePanel 与 QueueCardBadge。保留 Fork 单资产追踪与重试、日期固化、历史照片匹配、队列命令、配置和图库维护，更新中英文。仅改 Web，不改 HTTP、鉴权、SDK、数据库或 worker。
+- 依据元数据完成事件连接历史匹配和日期旁路，侧写作为另一触发来源。旗标表示分支终点，不代表资产整体完成。队列等待不叠加 paused，保留作业计数与数据库覆盖率分列。日期任务账本与在线图片范围不一致，不算百分比。
+- Mac 内置 SSD 复用现有 SDK、依赖和浏览器，Web 3.4.2 通过 tsc、svelte-check（零错误警告）、相关 ESLint/Prettier、Vite 构建及 Chromium 156.0.8078.4 定向 13 项测试。构建保留既有 alias、tsconfig paths 与大包提示。Playwright 在本机及经只读代理加载 NAS 静态文件各通过队列交互和临时中文浅色总览、深色详情检查（每轮 2 项，API 模拟）。未验证真实管理员写操作、全套回归及官方移动客户端。
+- NAS Web 已更新，归档 SHA-256 ae66c6f04ab5d410fe5732e9277c872ce7c386fb37df7ddebb8bf11a1caea9bb，1308 个文件逐项核对通过。保留旧 immutable 资源，原子替换入口，重启 immich_server 刷新缓存。HTTP 入口与队列脚本摘要匹配，healthy、ping pong，未登录 /api/queues 返回 401。未修改图库或发出队列命令。清理 NAS 中转目录 40 MiB 和本地临时测试脚本，保留构建 40 MiB、交付归档 37 MiB 与验证记录。出现加载或操作回归时从 NAS /volume2/docker/immich/web-dag-20261212-1607/previous 恢复原 Web 挂载内容并重启服务。
+
 2026-12-12 重新进入照片页及新增本机照片时恢复云朵
 
 - 来源 dev a22094fde，沿用官方 v3.4.2，无上游同步。Unimich 0.7.1 (5) 保留 Fork 本机与云端证据隔离。LocalPhotoDisplayReconciler 对已解析本机标识、在完整字典中无候选的项单独计数，维持 unmatched。MediaLibraryController 在重扫时复用当前版本有效来源证据；TimelineSemanticCollectionView 在视口稳定后只读回查可见待确认项。无 HTTP、鉴权、SDK、数据库结构或上传策略变化。

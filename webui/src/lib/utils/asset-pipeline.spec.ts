@@ -1,5 +1,7 @@
 import { getPipelineAncestors, getPipelineState, pipelineEdges, pipelineNodes } from '#lib/utils/asset-pipeline.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
+import { layoutPipeline, nodeWidth } from './pipeline-layout.ts';
+import { pipelineRuntime } from './pipeline-runtime.ts';
 
 const metadata = pipelineNodes.find(({ queue }) => queue === QueueName.MetadataExtraction)!;
 const busyQueue = {
@@ -38,7 +40,7 @@ describe('asset processing graph', () => {
   });
 
   it('keeps disabled categories out of the graph and has no dependency cycles', () => {
-    const nodes = new Set<QueueName>(pipelineNodes.map(({ queue }) => queue));
+    const nodes = new Set<string>(pipelineNodes.map(({ queue }) => queue));
     expect(nodes.has(QueueName.VideoConversion)).toBe(false);
     expect(nodes.has(QueueName.Migration)).toBe(false);
     expect(nodes.has(QueueName.StorageTemplateMigration)).toBe(false);
@@ -46,5 +48,45 @@ describe('asset processing graph', () => {
       expect(nodes.has(edge.from) && nodes.has(edge.to)).toBe(true);
       expect(getPipelineAncestors(edge.from).has(edge.to)).toBe(false);
     }
+  });
+});
+
+describe('pipeline presentation', () => {
+  it('lays out every visible dependency from left to right without overlapping tasks', () => {
+    for (const nodes of [pipelineNodes, pipelineNodes.filter((node) => node.queue !== 'iphone')]) {
+      const { positions, paths } = layoutPipeline(nodes);
+      expect(new Set([...positions.values()].map(({ x, y }) => x + ',' + y)).size).toBe(nodes.length);
+      for (const edge of paths)
+        expect(positions.get(edge.to)!.x).toBeGreaterThan(positions.get(edge.from)!.x + nodeWidth);
+      expect(paths.some((edge) => edge.to === 'iphone')).toBe(positions.has('iphone'));
+    }
+  });
+  it('keeps retained jobs separate from coverage and paused counts separate from waiting', () => {
+    const queue = {
+      ...busyQueue,
+      statistics: { ...busyQueue.statistics, paused: 20, failed: 5 },
+      metadataProgress: {
+        completed: 100,
+        total: 100,
+        pipeline: {},
+        notStarted: 0,
+        failed: 0,
+        queued: 0,
+        skipped: 0,
+        running: 0,
+      },
+    };
+    const snapshot = { queues: [queue], timelineStale: false, iphoneStale: false };
+    expect(pipelineRuntime(metadata, snapshot, false)).toMatchObject({
+      state: 'running',
+      waiting: 20,
+      failed: 5,
+      completed: 999,
+      coverage: { completed: 100, total: 100 },
+    });
+    expect(
+      pipelineRuntime(metadata, { ...snapshot, asset: { taskStatuses: [] } as unknown as AssetResponseDto }, false),
+    ).toEqual({ state: 'unknown' });
+    expect(pipelineRuntime({ queue: 'iphone' }, snapshot, false)).not.toHaveProperty('active');
   });
 });

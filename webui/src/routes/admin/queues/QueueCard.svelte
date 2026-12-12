@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cleanClass } from '#lib';
+  import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -17,12 +17,13 @@
     mdiPlay,
     mdiSelectionSearch,
   } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import type { Component } from 'svelte';
   import { t } from 'svelte-i18n';
-  import QueueCardBadge from './QueueCardBadge.svelte';
   import QueueCardButton from './QueueCardButton.svelte';
 
   interface Props {
+    embedded: boolean;
     queue: QueueResponseDto;
     description?: Component;
     disabled?: boolean;
@@ -34,6 +35,7 @@
   }
 
   let {
+    embedded,
     queue,
     description,
     disabled = false,
@@ -46,26 +48,27 @@
 
   const { icon, title, subtitle } = $derived(asQueueItem($t, queue));
   const { statistics } = $derived(queue);
-  let waitingCount = $derived(statistics.waiting + statistics.delayed);
+  let waitingCount = $derived(statistics.waiting);
   let isIdle = $derived(statistics.active + statistics.waiting === 0 && !queue.isPaused);
   let multipleButtons = $derived(allText || refreshText);
 
-  const commonClasses = 'flex place-items-center justify-between w-full py-2 sm:py-4 pe-4 ps-6';
+  const config = createQuery(getAdminConfigQuery);
+  const concurrency = $derived(config.data?.job?.[queue.name as keyof typeof config.data.job]?.concurrency);
 </script>
 
-<div class="flex flex-col rounded-2xl bg-gray-100 sm:flex-row dark:bg-immich-dark-gray">
+<div class="flex flex-col rounded-2xl bg-gray-100 dark:bg-immich-dark-gray">
   <div class="flex w-full flex-col">
-    {#if queue.isPaused}
-      <QueueCardBadge color="warning">{$t('paused')}</QueueCardBadge>
-    {:else if statistics.active > 0}
-      <QueueCardBadge color="success">{$t('active')}</QueueCardBadge>
-    {/if}
-    <div class="flex flex-col gap-2 p-5 sm:p-7 md:p-9">
-      <div class="flex items-center gap-2 text-xl font-semibold text-primary">
-        <Link class="flex items-center gap-2 hover:underline" href={Route.viewQueue(queue)} underline={false}>
-          <Icon {icon} size="1.25em" class="hidden shrink-0 sm:block" />
-          <span>{transformToTitleCase(title)}</span>
-        </Link>
+    <div class="flex flex-col gap-2 p-4">
+      <div class="flex flex-wrap items-center gap-2 text-base font-semibold text-primary">
+        {#if !embedded}<Link
+            class="flex items-center gap-2 hover:underline"
+            href={Route.viewQueue(queue)}
+            underline={false}
+          >
+            <Icon {icon} size="1.25em" class="hidden shrink-0 sm:block" />
+            <span>{transformToTitleCase(title)}</span>
+          </Link>{/if}
+        {#if queue.isPaused}<Badge>{$t('paused')}</Badge>{/if}
         <IconButton
           color="primary"
           icon={mdiChartLine}
@@ -91,7 +94,10 @@
         </div>
       </div>
 
-      {#if subtitle}
+      {#if concurrency !== undefined}<p class="text-sm">
+          {$t('admin.job_concurrency', { values: { job: title } })} · {concurrency}
+        </p>{/if}
+      {#if subtitle && !embedded}
         <div class="text-sm whitespace-pre-line dark:text-white">{subtitle}</div>
       {/if}
 
@@ -102,35 +108,17 @@
         </div>
       {/if}
 
-      <div class="mt-2 flex w-full max-w-md flex-col sm:flex-row">
-        <div
-          class={cleanClass(
-            commonClasses,
-            'rounded-t-lg bg-immich-primary text-white dark:bg-immich-dark-primary dark:text-immich-dark-gray sm:rounded-s-lg sm:rounded-e-none',
-          )}
-        >
-          <p>{$t('active')}</p>
-          <p class="text-2xl">
-            {statistics.active.toLocaleString($locale)}
-          </p>
-        </div>
-
-        <div
-          class={cleanClass(
-            commonClasses,
-            'flex-row-reverse rounded-b-lg bg-gray-200 text-immich-dark-bg dark:bg-gray-700 dark:text-immich-gray sm:rounded-s-none sm:rounded-e-lg',
-          )}
-        >
-          <p class="text-2xl">
-            {waitingCount.toLocaleString($locale)}
-          </p>
-          <p>{$t('waiting')}</p>
-        </div>
+      <div class="grid grid-cols-3 gap-2 text-sm tabular-nums">
+        {#each [[$t('waiting'), statistics.waiting], [$t('active'), statistics.active], [$t('completed'), statistics.completed]] as [label, count] (label)}
+          <div>
+            <p class="text-xs text-gray-600 dark:text-gray-300">{label}</p>
+            <strong>{count.toLocaleString($locale)}</strong>
+          </div>
+        {/each}
       </div>
-
-      {#if queue.name === QueueName.MetadataExtraction && queue.metadataProgress}
-        {@const progress = queue.metadataProgress}
-        {@const percent = progress.total === 0 ? 0 : Math.floor((progress.completed / progress.total) * 100)}
+      {#if queue.name === QueueName.MetadataExtraction && queue.metadataProgress && queue.metadataProgress.total > 0}
+        {const progress = $derived(queue.metadataProgress)}
+        {const percent = $derived(Math.floor((progress.completed / progress.total) * 100))}
         <div class="mt-3 flex max-w-xl flex-col gap-2 text-sm">
           <div class="flex justify-between gap-4">
             <span>{$t('admin.metadata_progress')}</span>
@@ -163,7 +151,7 @@
       {/if}
     </div>
   </div>
-  <div class="flex w-full flex-row sm:w-32 sm:flex-col">
+  <div class="flex w-full flex-row items-stretch">
     {#if disabled}
       <QueueCardButton
         disabled={true}
@@ -176,7 +164,7 @@
     {/if}
 
     {#if !disabled && !isIdle}
-      {#if waitingCount > 0}
+      {#if waitingCount > 0 || statistics.delayed > 0}
         <QueueCardButton color="gray" onClick={() => onCommand({ command: QueueCommand.Empty, force: false })}>
           <Icon icon={mdiClose} size="24" />
           <span>{$t('clear')}</span>

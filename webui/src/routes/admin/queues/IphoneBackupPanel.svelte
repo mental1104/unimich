@@ -18,8 +18,6 @@
 </script>
 
 <div class="space-y-4 rounded-2xl border border-gray-200 p-5 dark:border-gray-700" aria-live="polite">
-  <h3 class="font-semibold">{$t('iphone_backup.title')}</h3>
-  <p class="text-sm text-gray-600 dark:text-gray-300">{$t('iphone_backup.description')}</p>
   <p class="text-sm">
     {$t('iphone_backup.count', {
       values: {
