@@ -1,0 +1,22 @@
+# 一次性历史任务协助
+
+NAS 的 Go worker 持有队列、候选查询、备份、提交和失败重试。Mac 通过已授权的 SSH 和容器内 Unix socket 提供配对判断、预览采样、日期读取和临时副本写入。仅在可信主机使用，Mac 会收到候选元数据和部分文件内容。日期限 JPEG、PNG 和 16 MiB 以内的副本。NAS 仍检查原片签名、画面和写入结果。断线、超限或没有空闲连接时沿用原处理路径。
+
+在 Mac 内置盘为每批建立独立的 0700 目录，使用与 worker 相同的源码版本。从 server 目录执行以下命令，D 指向该私有目录，HISTORY_HOST 默认使用 nas。需要本机 Perl 及已有的非交互式 SSH 访问权限。
+
+```bash
+set -eo pipefail
+umask 077
+go build -o "$D/helper" ./cmd/history-helper
+cp cmd/history-helper/run.sh "$D/"
+cp internal/adapters/storage/worker_timeline_date_exif_args.json "$D/args.json"
+mkdir "$D/tools"
+ssh "${HISTORY_HOST:-nas}" '/usr/local/bin/docker cp immich_worker:/usr/local/lib/unimich-exiftool/. -' | tar -xf - -C "$D/tools"
+bash "$D/run.sh" capture
+bash "$D/run.sh" trial
+bash "$D/run.sh" run
+```
+
+只采集一次。initial 保存阶段和资产 ID 摘要，pending 每轮取交集。按资产和阶段过滤，同一轮内相同 ID 的重试仍可能命中。配对候选包括未建任务的照片，协助进程不会创建任务。每轮最多十分钟，清单耗尽或达到 144 轮时退出。剩余量包含可能已失败或不再符合条件而移出的条目，计算次数不能代替数据库成功数。
+
+同一目录一次只运行一个进程。可用一次性 launchd 作业运行 run，关闭作业时同时停止子进程。恢复使用原目录的 run，保留 initial 和 pending。异常断电后先确认无运行进程，再检查 scratch 下的临时副本。停止协助不撤销已提交的结果，恢复原片需要使用原日期固化备份流程。

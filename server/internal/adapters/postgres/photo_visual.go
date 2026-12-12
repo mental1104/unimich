@@ -1,8 +1,11 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
+	"github.com/mental1104/immich/server/internal/history"
 	"image/jpeg"
 	"io"
 	"math"
@@ -19,6 +22,10 @@ func previewGrid(ctx context.Context, file string) (photoGrid, float64, bool) {
 		return grid, 0, false
 	}
 	defer f.Close()
+	return decodeGrid(ctx, f)
+}
+func decodeGrid(ctx context.Context, f io.ReadSeeker) (photoGrid, float64, bool) {
+	var grid photoGrid
 	cfg, e := jpeg.DecodeConfig(f)
 	if e != nil || cfg.Width < 64 || cfg.Height < 64 || int64(cfg.Width)*int64(cfg.Height) > 12000000 {
 		return grid, 0, false
@@ -69,10 +76,39 @@ func verifyPreviews(ctx context.Context, q *sqlcgen.Queries, ids []string) (bool
 	if e != nil || len(files) != 2 || files[0].AssetId == files[1].AssetId {
 		return false, e
 	}
+	if id := history.ID(ctx); id != "" {
+		var grids [2]photoGrid
+		var ratios [2]float64
+		for i, file := range files {
+			response := history.Try(ctx, id, history.Preview, func() ([]byte, error) { return history.File(file.Path) }, 16384)
+			if len(response) == 0 {
+				break
+			}
+			r := bytes.NewReader(response)
+			if binary.Read(r, binary.BigEndian, &ratios[i]) != nil || binary.Read(r, binary.BigEndian, &grids[i]) != nil || r.Len() != 0 {
+				break
+			}
+			if i == 1 {
+				return math.Abs(ratios[1]/ratios[0]-1) < 0.01 && visuallySame(grids[0], grids[1]), ctx.Err()
+			}
+		}
+	}
 	a, ratio, ok := previewGrid(ctx, files[0].Path)
 	if !ok {
 		return false, ctx.Err()
 	}
 	b, r, ok := previewGrid(ctx, files[1].Path)
 	return ok && math.Abs(r/ratio-1) < 0.01 && visuallySame(a, b), ctx.Err()
+}
+
+func HistoryGrid(ctx context.Context, p []byte) []byte {
+	g, r, ok := decodeGrid(ctx, bytes.NewReader(p))
+	if !ok {
+		return nil
+	}
+	var b bytes.Buffer
+	if binary.Write(&b, binary.BigEndian, r) != nil || binary.Write(&b, binary.BigEndian, g) != nil {
+		return nil
+	}
+	return b.Bytes()
 }

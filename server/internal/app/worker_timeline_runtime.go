@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/mental1104/immich/server/internal/history"
 	"sync"
 	"sync/atomic"
 
@@ -64,7 +65,7 @@ func newWorkerTimelineRuntime(ctx context.Context, cfg config.Config, pool *pgxp
 	body := application.NewWorkerTimelineDate(postgres.NewWorkerTimelineStore(pool), files, w.queue, backupRoot)
 	// 自定义队列维护自己的日期账本，不能再次包进标准任务执行器。
 	process := func(ctx context.Context, job ports.QueuedJob) error {
-		_, err := body.HandleWorkerJob(ctx, job)
+		_, err := body.HandleWorkerJob(history.WithID(ctx, job.ID), job)
 		return err
 	}
 	w.consumer, err = jobqueue.NewWorkerTimelineConsumer(ctx, w.queue, jobqueue.ConsumerOptions{Address: cfg.RedisAddress, Username: cfg.RedisUsername, Password: cfg.RedisPassword, Database: cfg.RedisDB}, process)

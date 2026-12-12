@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"github.com/mental1104/immich/server/internal/history"
 	"reflect"
 	"strings"
 	"time"
@@ -49,8 +51,20 @@ func (s *RawPairingStore) AutoStackRawPair(ctx context.Context, assetID, ownerID
 	}
 	// 同次入库优先同名 RAW 互补对。多个同等可信的对象不任取第一个。
 	var raw, visual []photo
-	for _, b := range candidates {
-		switch comparePair(a, b) {
+	choices := history.Try(ctx, assetID, history.Pair, func() ([]byte, error) { return json.Marshal(append([]photo{a}, candidates...)) }, len(candidates))
+	for i, b := range candidates {
+		reason := ""
+		if len(choices) != len(candidates) {
+			reason = comparePair(a, b)
+		} else if choices[i] == 1 {
+			reason = "raw"
+		} else if choices[i] == 2 {
+			reason = "visual"
+		}
+		if reason != "" && comparePair(a, b) != reason {
+			return "", errors.New("history candidate mismatch")
+		}
+		switch reason {
 		case "raw":
 			raw = append(raw, b)
 		case "visual":
@@ -63,7 +77,7 @@ func (s *RawPairingStore) AutoStackRawPair(ctx context.Context, assetID, ownerID
 		b = raw[0]
 	case len(raw) == 0 && len(visual) == 1:
 		b = visual[0]
-		ok, e := verifyPreviews(ctx, q, []string{a.ID, b.ID})
+		ok, e := verifyPreviews(history.WithID(ctx, assetID), q, []string{a.ID, b.ID})
 		if !ok || e != nil {
 			return "", e
 		}
@@ -152,4 +166,22 @@ func commitPhotoPair(ctx context.Context, pool *pgxpool.Pool, owner string, a, b
 		return "", errors.New("photo membership changed")
 	}
 	return target, tx.Commit(ctx)
+}
+
+// CompareHistory 使用相同判定器，返回候选位置对应的分类，不能指定待写入的资产 ID。
+func CompareHistory(input []byte) []byte {
+	var rows []photo
+	if json.Unmarshal(input, &rows) != nil || len(rows) < 2 || len(rows) > 129 {
+		return nil
+	}
+	out := make([]byte, len(rows)-1)
+	for i, b := range rows[1:] {
+		switch comparePair(rows[0], b) {
+		case "raw":
+			out[i] = 1
+		case "visual":
+			out[i] = 2
+		}
+	}
+	return out
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/mental1104/immich/server/internal/history"
 	"io"
 	"log/slog"
 	"net/http"
@@ -22,6 +23,12 @@ import (
 
 // main 将配置/依赖失败映射为非零退出；探针先分流，不创建连接池或第二个消费者。
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--history-bridge" {
+		if history.Bridge() != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 2 && (os.Args[1] == "--healthcheck" || os.Args[1] == "--readycheck") {
 		path := "/healthz"
 		if os.Args[1] == "--readycheck" {
@@ -74,6 +81,9 @@ func run() error {
 		}
 	}()
 	slog.Info("Starting Go worker", "queues", options.Queues)
+	if err := history.Listen(ctx); err != nil {
+		slog.Warn("History helper unavailable")
+	}
 	return app.RunWorker(ctx, cfg, options)
 }
 

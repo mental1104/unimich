@@ -1,3 +1,8 @@
+2026-12-13 Mac mini 临时协助历史照片配对及日期固化
+- 来源 dev 2b2bd4b6b 工作区，沿用官方 v3.4.2，无上游同步。server/cmd/history-helper、cmd/worker、internal/history 与配对、日期适配器按阶段和资产摘要限定存量，SSH 转接容器内 Unix socket，Mac 处理候选比较、预览采样及小型 JPEG/PNG 日期读写副本。保留 Fork 队列、NAS 备份验证、事务和增量本地处理。无 API、数据库结构和客户端变更。
+- Mac 内置盘复用 Go 缓存，原生助手及协议 race 测试通过，含合成 JPEG/PNG、配对、快照范围和断线回退。Linux 定向证据、预览、日期禁用和 IFD 警告测试通过。隔离数据库、TS 差分、MicrosoftPhoto 集成及客户端未验证。amd64 worker vet、Apple Container 构建和跨机摘要核验通过，清理两份测试二进制约 101 MiB。
+- NAS 旧 worker 正常退出，historyassist-1212-r1 健康。两路试跑返回配对、预览、日期读取和暂存结果，九路运行后两类任务均有完成记录。一次元数据警告经 NAS 单独读取复现，保留保护规则。未验证全量收尾和加速比例。停止 Mac 一次性作业即可恢复全本地计算，必要时排空在途任务后恢复 timeline-xmp-1212-r2 和原配置，已固化文件需独立按备份恢复。
+
 ## 2026-12-13 Web 相册侧栏与相册页共用分组和搜索
 - 基于 dev 9dbe1f40a 工作区构建，沿用官方 v3.4.2，无上游同步。album-directory.ts、AlbumsList、相册页、SavedSearchesSidebar 共用大组、分组、检索和混排逻辑，保留 Fork 智能文件夹排序和编辑、账号自定义相簿顺序及原权限。长名称换行，拖动提示不挤动列表。UserSidebar、RecentAlbums 和偏好设置按账号在浏览器保存最多三个最近访问 ID，无记录时回退最近更新。未改 API、数据库或原生客户端。
 - Mac 内置盘复用 Web 依赖，TypeScript、Svelte、ESLint、Vite 和 23 项 Vitest 通过。Web 3.4.2 Chromium 本地及 NAS 静态页面各通过 16 项 Playwright 模拟接口测试，含混合相簿、搜索、返回和排序，390px 拖动额外重复 3 次通过。未验证真实账号图库、移动客户端。

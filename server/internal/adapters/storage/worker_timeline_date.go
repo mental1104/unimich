@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/mental1104/immich/server/internal/config"
+	"github.com/mental1104/immich/server/internal/history"
 	"github.com/mental1104/immich/server/internal/ports"
 	"io"
 	"os"
@@ -82,7 +83,17 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 	output, stderr := &bytes.Buffer{}, &bytes.Buffer{}
 	command.Stdout = output
 	command.Stderr = stderr
-	commandErr := command.Run()
+	// 只分发普通日期读取，备份证据和最终读回始终在 NAS 获取。
+	var commandErr error
+	var remote []byte
+	if !backup && history.ImagePath(path) {
+		remote = history.Try(child, history.ID(ctx), history.ReadDate, func() ([]byte, error) { return history.Image(path, nil) }, 1<<20)
+	}
+	if len(remote) > 0 {
+		output.Write(remote)
+	} else {
+		commandErr = command.Run()
+	}
 	if child.Err() != nil {
 		return nil, child.Err()
 	}
@@ -94,6 +105,9 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 		return nil, errors.New("invalid timeline metadata response")
 	}
 	tags := rows[0]
+	if len(remote) > 0 {
+		tags["SourceFile"] = absolute
+	}
 	invalid := map[string]any{}
 	for key, value := range tags {
 		fixed, raw := timelineUnwrapRaw(value)
@@ -525,7 +539,21 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	}
 	args = append(args, "-XMP-dc:Identifier="+strings.Join(encodedIdentifiers, "\x1f"), "-overwrite_original")
 	args = append(args, "--", stage)
-	if _, err = s.timelineTool(ctx, args...); err != nil && tags["File:FileType"] == "PNG" && tags["ExifTool:Warning"] == timelineMicrosoftWarning {
+	// Mac 只修改临时副本。NAS 按原流程逐项检查画面、标签、读回日期、原文件签名和备份。
+	updated := history.Try(ctx, history.ID(ctx), history.WriteDate, func() ([]byte, error) {
+		if !history.ImagePath(stage) {
+			return nil, errors.New("unsupported history file")
+		}
+		return history.Image(stage, []string{rawDate, offset, strings.Join(encodedIdentifiers, "\x1f")})
+	}, history.MaxFile)
+	if len(updated) > 0 {
+		if err = replaceHistoryStage(stage, updated); err != nil {
+			return
+		}
+	} else {
+		_, err = s.timelineTool(ctx, args...)
+	}
+	if err != nil && tags["File:FileType"] == "PNG" && tags["ExifTool:Warning"] == timelineMicrosoftWarning {
 		// 部分带 MicrosoftPhoto 标签的 PNG 在写入时才暴露 IFD0 自引用。只允许在未改变的临时副本重试。
 		var failure *exec.ExitError
 		if errors.As(err, &failure) && timelineIFDWarning(string(failure.Stderr), stage, false) {
@@ -686,4 +714,28 @@ func timelineIFDWarning(output, stage string, retry bool) bool {
 		return output == "Warning: "+pointer+" - "+stage+"\n"
 	}
 	return output == "Warning: "+timelineMicrosoftWarning+" - "+stage+"\nError: [minor] "+pointer+" - "+stage+"\n"
+}
+
+// 只允许覆盖当前任务的独占暂存副本，拒绝链接，禁止意外创建文件。
+func replaceHistoryStage(path string, b []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.Mode().IsRegular() || st.Nlink != 1 {
+		return errors.New("UNSAFE_TIMELINE_FILE")
+	}
+	if err = f.Truncate(0); err != nil {
+		return err
+	}
+	if _, err = f.Write(b); err != nil {
+		return err
+	}
+	return f.Sync()
 }
