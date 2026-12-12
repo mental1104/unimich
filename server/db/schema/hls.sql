@@ -1,7 +1,7 @@
 -- 仅供 sqlc 描述原 worker 已管理的流媒体表，不作为迁移运行。
 CREATE TABLE asset_video (
     "assetId" uuid NOT NULL,
-    bitrate integer NOT NULL,
+    bitrate bigint NOT NULL, -- bps，见 db/maintenance/video-bitrate-bigint.sql
     "frameCount" integer NOT NULL,
     "timeBase" integer NOT NULL,
     index smallint NOT NULL,

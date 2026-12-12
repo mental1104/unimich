@@ -747,7 +747,7 @@ type AssetOcrAudit struct {
 
 type AssetVideo struct {
 	AssetId                   string
-	Bitrate                   int32
+	Bitrate                   int64
 	FrameCount                int32
 	TimeBase                  int32
 	Index                     int16
