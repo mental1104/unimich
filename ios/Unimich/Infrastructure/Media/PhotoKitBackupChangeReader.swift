@@ -10,9 +10,10 @@ nonisolated enum PhotoKitBackupChangeReader {
         let affectedIDs: Set<String>
         let assets: [PhotoBackupScannedAsset]
         let libraryCount: Int
+        var insertedIDs: Set<String> = []
     }
 
-    @concurrent static func read(since checkpoint: PhotoBackupNativeCheckpoint?,
+    @concurrent static func read(since checkpoint: PhotoBackupNativeCheckpoint?, insertionsOnly: Bool = false,
                                  validate: @escaping @MainActor @Sendable () throws -> Void) async throws -> Result
     {
         try Task.checkCancellation(); try await validate()
@@ -34,11 +35,12 @@ nonisolated enum PhotoKitBackupChangeReader {
         guard let oldToken else {
             return .init(token: boundary, baselineReason: "invalidToken", affectedIDs: [], assets: [], libraryCount: 0)
         }
-        var affected: Set<String> = []
+        var affected: Set<String> = [], inserted: Set<String> = []
         do {
             for change in try library.fetchPersistentChanges(since: oldToken) {
                 try Task.checkCancellation()
                 let details = try change.changeDetails(for: .asset)
+                inserted.formUnion(details.insertedLocalIdentifiers)
                 affected.formUnion(details.insertedLocalIdentifiers)
                 affected.formUnion(details.updatedLocalIdentifiers)
                 affected.formUnion(details.deletedLocalIdentifiers)
@@ -50,7 +52,10 @@ nonisolated enum PhotoKitBackupChangeReader {
                    PHPhotosError.Code.persistentChangeDetailsUnavailable.rawValue].contains(value.code) else { throw error }
             return .init(token: boundary, baselineReason: "historyUnavailable", affectedIDs: [], assets: [], libraryCount: 0)
         }
-        let ids = affected.sorted()
+        if insertionsOnly, inserted.isEmpty || inserted.count > 256 {
+            return .init(token: nil, baselineReason: nil, affectedIDs: [], assets: [], libraryCount: 0)
+        }
+        let ids = (insertionsOnly ? inserted : affected).sorted()
         var values: [PhotoBackupScannedAsset] = []
         for start in stride(from: 0, to: ids.count, by: 64) {
             try Task.checkCancellation(); try await validate()
@@ -70,9 +75,9 @@ nonisolated enum PhotoKitBackupChangeReader {
         let options = PHFetchOptions()
         options.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
         options.includeHiddenAssets = true; options.includeAllBurstAssets = true
-        let count = PHAsset.fetchAssets(with: options).count
+        let count = insertionsOnly ? 0 : PHAsset.fetchAssets(with: options).count
         try Task.checkCancellation(); try await validate()
         guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == authorization else { throw LocalMediaMetadataError.permission }
-        return .init(token: boundary, baselineReason: nil, affectedIDs: affected, assets: values, libraryCount: count)
+        return .init(token: insertionsOnly ? nil : boundary, baselineReason: nil, affectedIDs: affected, assets: values, libraryCount: count, insertedIDs: inserted)
     }
 }

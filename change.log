@@ -1,3 +1,10 @@
+2026-12-12 原生前台自动备份优先登记新增照片
+- 来源 dev 216f3ce5c，官方基线 v3.4.2，未同步上游。Unimich 0.7.1 (5) 的 PhotoBackupController、PhotoKitBackupChangeReader、SQLiteLibraryIndexStore 与 PhotoBackupQueuePresentation 在完整授权、已保存自动备份同意和有效游标下优先登记不超过 256 个新增项。按账号和本机 ID 查重，先持久化零尝试等待项并发布到列表，正式扫描才提交游标、核验版本并允许上传。扫描期间新增的等待项随快照合并，提交窗口到达的通知在提交后继续处理。初次建库、权限受限、历史失效或大批量变更仍走常规扫描。
+- PhotoBackupJournal 支持等值比较，原生检查点事务在头部、历史标识及来源前缀一致时仅写变化行。PhotoBackupContinuityChecker 保留已验证的下载来源。原生自动查重已有展示索引时不额外启动整库展示匹配，SQLite 忙或锁定时只对本地匹配事务有限重试。自动前置核验异常在进入 Worker 前最多延迟 2、5、10 秒重试，账号切换或取消时停止。沿用 Wi-Fi 限制、原件核验和上传回执，服务端、API、数据库结构及系统后台权限不变。系统挂起期间没有实时承诺。
+- Mac mini 内置 SSD，Node 26.13.1 SQLite WAL 合成对照，初始 90,926 条 JSON 任务，单线程热库交替 10 轮，每轮各新增一条。读取并重写与按本机 ID 查重追加分别为 875–1106 / 26–60 ms，中位数 977.5 / 30 ms，平均 1.0 / 31.25 条每秒，单轮 CPU 0.88–1.07 / 0.026–0.034 秒。共用进程峰值 RSS 361 MiB，库文件 58 MiB，系统块 I/O 计数为零，无法折算实际读写量。早先另四轮耗时 2600–3883 / 54–123 ms。仅比较存储操作，不代表手机端到端时延。
+- Mac mini 内置 SSD 复用会话缓存约 4.2 GiB，Xcode 27.2 的 iOS 27.2 模拟器执行 PhotoBackupNativeAutomaticTests、PhotoBackupNetworkRecoveryTests、PhotoBackupQueuePresentationTests、PhotoBackupControllerTakeoverTests、PhotoBackupContinuityTests，共 64 项通过。UnimichUITests 不在该方案，未计入。新增测试覆盖无同意不写入、重复登记、不可提前领取和核验失败后只导出一次。临时数据库副本和无用截图已清理，保留构建缓存及测试证据。
+- iPhone 15 Pro（iOS 27.3）首版真机观察到查重结束前 SQLite 报错，未捕获底层错误码，未证实锁竞争。重新运行后完成已有匹配与视频上传，后台中断后回前台重新核验成功，等待及失败归零。最终真机与模拟器源码摘要 d5cb5a4a5b78，签名验证及覆盖安装通过，重启后诊断和同步面板均为空队列（无等待、无失败）。未在真机注入新照片或强制数据库锁冲突，未验证通知至入队的端到端秒级延迟，iPad 真机依用户要求暂缓。回退本次提交并覆盖安装即可沿用原有队列和游标，勿清除应用数据。
+
 2026-12-12 Web 侧栏右键编辑已保存搜索与重命名分组
 - 来源 dev ed05ef8a3，提交前跟进日志 a90968f53，沿用官方 v3.4.2，未同步上游。SavedSearchesSidebar 对分组内外规则及分组名称直接打开现有编辑器，保留左键导航和拖动。SavedSearchEditor 回填值和运算符，支持完成、取消和保存时应用，阻止 EXIF 运算符冲突覆盖其他边界。人物、标签等沿用已有摘要与移除能力。复用 Fork 目录与 PATCH，API、数据库、SDK 和移动端不变。
 - Mac 内置盘复用 Web 依赖。Prettier、ESLint、TypeScript、Svelte、生产构建通过。saved-searches/page.spec.ts 等 19 项单元和页面测试通过。Chromium 156 已保存搜索和地点回归 8 项通过（首轮串行地点用例中断，预览端口切换后连接失败，独立及整组复测通过）。浏览器直连 LAN 不可达，经 SSH 转发使用 NAS 线上 Web 与模拟 API 重跑 saved-searches.spec.ts 4 项通过，覆盖改名、原值修改、取消、拖动与导航。真实账号写入及其他浏览器未验证。

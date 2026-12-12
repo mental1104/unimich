@@ -258,6 +258,25 @@ import Observation
         didChange?(nil, nil)
     }
 
+    /// 仅接收 SQLite 已提交的新增等待项，不重建整库的展示索引。
+    func appendNativeWaiting(_ jobs: [PhotoBackupJob], scope: MediaAccountScope) {
+        guard accountScope == scope else { return }
+        let start = rawJobs.count
+        for job in jobs where job.stage == .paused && positions[job.id] == nil && byLocalID[job.source.localID] == nil {
+            positions[job.id] = rawJobs.count
+            byLocalID[job.source.localID] = rawJobs.count
+            rawJobs.append(job)
+            waitingIDs.insert(job.id)
+            counts[job.stage.rawValue, default: 0] += 1
+        }
+        guard rawJobs.count != start else { return }
+        cachedItems = nil
+        publishCounts()
+        itemsRevision &+= 1
+        revision &+= 1
+        didChange?(nil, scope)
+    }
+
     /// Caller invokes this only after the worker/checker has persisted the checkpoint and
     /// verified its account generation. Never manufacture a row from an unexpected callback.
     func update(_ job: PhotoBackupJob, scope: MediaAccountScope) {

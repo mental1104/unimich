@@ -314,9 +314,13 @@ import OSLog
             remainingPlan = try await oldChecker.plan(jobs: remaining, scope: scope, client: client, verificationIDs: verificationIDs,
                                                       progress: { done, _ in progress(alreadyClassified + done, jobs.count) }, validateContext: validateContext)
         }
-        let result = PhotoBackupPreflightPlan(allowed: remainingPlan.allowed, existing: existing.union(remainingPlan.existing),
+        var result = PhotoBackupPreflightPlan(allowed: remainingPlan.allowed, existing: existing.union(remainingPlan.existing),
                                               review: review.union(remainingPlan.review), uploadMetadata: remainingPlan.uploadMetadata,
                                               checkpointedExisting: checkpointed.union(remainingPlan.checkpointedExisting))
+        // 保留子计划已核实的下载来源，避免合并后再次拉取同一份全库元数据。
+        result.downloadedSources = remainingPlan.downloadedSources
+        result.downloadOrigins = remainingPlan.downloadOrigins
+        result.downloadOriginsVerified = remainingPlan.downloadOriginsVerified
         try result.validate(sources: Set(jobs.map(\.source)))
         try check(validateContext)
         progress(jobs.count, jobs.count)

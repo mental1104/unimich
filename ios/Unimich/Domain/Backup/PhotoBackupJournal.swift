@@ -45,7 +45,7 @@ nonisolated enum PhotoBackupStateError: Error, Equatable, Sendable {
 }
 
 /// 单个原片/视频/Live Photo/RAW+JPEG逻辑任务；只有全部所需原始资源和必要配对已确认才可完成。
-nonisolated struct PhotoBackupJob: Codable, Identifiable, Sendable {
+nonisolated struct PhotoBackupJob: Codable, Equatable, Identifiable, Sendable {
     enum Stage: String, Codable, Sendable {
         case queued, exporting, uploadingMotion, uploadingPrimary, verifying, paused, failed, cancelled, completed
         /// 服务端已有的匹配状态；不等于原片字节或完整上传回执，重新扫描后仍须核查。
@@ -344,7 +344,7 @@ nonisolated struct PhotoBackupUnattemptedSummary: Sendable {
 /// 当前账号的备份日志；不含凭据/文件字节，资源在真正执行时从授权PhotoKit重新读取。
 nonisolated struct PhotoBackupJournal: Codable, Sendable {
     /// 不含任务数组的日志头；热路径只检查版本/账号，完整任务由SQLite独立行保存。
-    nonisolated struct Header: Codable, Sendable {
+    nonisolated struct Header: Codable, Equatable, Sendable {
         let version: Int
         let namespace: String
         let selectedAlbumIDs: [String]

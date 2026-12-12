@@ -113,6 +113,38 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         return try photoBackupHeader(scope: scope, database: database)?.backgroundAutomaticEnabled == true
     }
 
+    /// 仅追加从未见过的 Photos 新增项，不提交变更游标。下轮扫描仍须核实版本、权限和重复项。
+    func admitNativeInsertions(_ sources: [PhotoBackupSource], scope: MediaAccountScope) throws -> [PhotoBackupJob] {
+        try Task.checkCancellation()
+        let ids = Set(sources.map(\.localID))
+        guard !sources.isEmpty, sources.count <= 256, ids.count == sources.count, !ids.contains(""),
+              try canRead(scope) else { return [] }
+        let db = try photoBackupDatabase(scope: scope)
+        var added: [PhotoBackupJob] = []
+        try db.transaction {
+            guard let header = try photoBackupHeader(scope: scope, database: db),
+                  header.version == 5, header.scanSource == .nativeLibrary, header.nativeForegroundBackupEnabled == true else { return }
+            let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
+            let seen = Set(try db.query("""
+            SELECT DISTINCT json_extract(payload,'$.source.localID') FROM main.photo_backup_jobs
+            WHERE scope=? AND json_extract(payload,'$.source.localID') IN (\(slots))
+            """, [.text(scope.cacheNamespace)] + ids.map(SQLiteValue.text)) { $0.text(0) })
+            let end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [.text(scope.cacheNamespace)]) ?? -1
+            for source in sources where !seen.contains(source.localID) {
+                var job = PhotoBackupJob(source: source)
+                // 当前上传批次没有为新增项查重。暂停态可展示，但不能被正在执行的 Worker 领取。
+                job.pause()
+                try job.validate()
+                let payload = String(decoding: try JSONEncoder().encode(job), as: UTF8.self)
+                try db.execute("INSERT INTO main.photo_backup_jobs(scope,job_id,position,stage,payload) VALUES(?,?,?,?,?)",
+                               [.text(scope.cacheNamespace), .text(job.id.uuidString), .int64(end + 1 + Int64(added.count)), .text(job.stage.rawValue), .text(payload)])
+                added.append(job)
+            }
+            try Task.checkCancellation()
+        }
+        return added
+    }
+
     /// Reads only explicit v5 native foreground consent; no task restoration, scan or original read.
     func photoBackupNativeForegroundEnabled(scope: MediaAccountScope) throws -> Bool {
         guard try canRead(scope) else { return false }
@@ -130,6 +162,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         try nativeCheckpoint?.validate(namespace: scope.cacheNamespace)
         let db = try photoBackupDatabase(scope: scope)
         try db.transaction {
+            var appliedDelta = false
             if let previous = try photoBackupHeader(scope: scope, database: db) {
                 // 双图恢复格式不能退回忽略JPEG的旧结构；拒绝覆盖而非把旧读取器的空快照当成用户删除。
                 guard previous.version < 3 || journal.version >= previous.version else { throw PhotoBackupStateError.invalidJournal }
@@ -137,8 +170,26 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 let saved = try db.query("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? ORDER BY position",
                                          [.text(scope.cacheNamespace)], map: Self.decodePhotoBackupJob)
                 try PhotoBackupJournal(header: previous, jobs: saved).validate(namespace: scope.cacheNamespace)
+                // 原生增量扫描保留历史行的顺序和回执，仅写入变化项。游标仍在本事务末尾提交。
+                if nativeCheckpoint != nil, previous == journal.header, saved.count <= journal.jobs.count,
+                   zip(saved, journal.jobs).allSatisfy({ $0.id == $1.id && $0.source == $1.source })
+                {
+                    for (old, job) in zip(saved, journal.jobs) where old != job {
+                        try updatePhotoBackupRow(job, scope: scope, database: db)
+                    }
+                    let end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [.text(scope.cacheNamespace)]) ?? -1
+                    for (index, job) in journal.jobs.dropFirst(saved.count).enumerated() {
+                        try Task.checkCancellation()
+                        let payload = String(decoding: try JSONEncoder().encode(job), as: UTF8.self)
+                        try db.execute("INSERT INTO main.photo_backup_jobs(scope,job_id,position,stage,payload) VALUES(?,?,?,?,?)",
+                                       [.text(scope.cacheNamespace), .text(job.id.uuidString), .int64(end + 1 + Int64(index)), .text(job.stage.rawValue), .text(payload)])
+                    }
+                    appliedDelta = true
+                }
             }
-            try replacePhotoBackupRows(journal, scope: scope, database: db)
+            if !appliedDelta {
+                try replacePhotoBackupRows(journal, scope: scope, database: db)
+            }
             if let nativeCheckpoint {
                 guard journal.scanSource == .nativeLibrary else { throw PhotoBackupStateError.invalidJournal }
                 let data = try JSONEncoder().encode(nativeCheckpoint)

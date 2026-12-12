@@ -8,6 +8,52 @@ import Testing
 /// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test(.timeLimit(.minutes(1)))
+    func immediateAdmissionRequiresConsentAndDoesNotGrantUpload() async throws {
+        try await withNativeAutomatic { f in
+            let item = nativeAutomaticAsset("new-phone", at: 200)
+            let sources = [item.source]
+            let disabled = try await f.store.admitNativeInsertions(sources, scope: f.scope)
+            #expect(disabled.isEmpty)
+            await f.controller.setNativeForegroundBackupEnabled(true, using: f.manager)
+            let previous = try await f.journal()
+            let accepted = try await f.store.admitNativeInsertions(sources, scope: f.scope)
+            let queue = f.controller.queue
+            queue.appendNativeWaiting(accepted, scope: f.scope)
+            queue.appendNativeWaiting(accepted, scope: f.scope)
+            #expect(queue.waitingItems.count == 1 && queue.pending == 1)
+            #expect(accepted.first?.stage == .paused && accepted.first?.attempts == 0)
+            let repeated = try await f.store.admitNativeInsertions(sources + previous.jobs.map(\.source), scope: f.scope)
+            #expect(repeated.isEmpty)
+            let claimed = try await f.store.claimNextPhotoBackup(scope: f.scope, preflight: nil)
+            #expect(claimed == nil)
+            let saved = try await f.journal()
+            #expect(saved.jobs == previous.jobs + accepted)
+            f.port.assets.append(item)
+            await f.activate()?.value
+            let final = try await f.journal()
+            #expect(final.jobs.last?.stage == .completed && final.jobs.last?.id == accepted.first?.id)
+            #expect(f.exporter.observations.count == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func automaticPreflightRechecksBeforeFirstExport() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            f.port.assets.append(nativeAutomaticAsset("retry-before-upload", at: 300))
+            f.port.preflightFailures = 1
+            await f.activate()?.value
+            #expect(f.exporter.observations.isEmpty)
+            for _ in 0 ..< 100 {
+                if !f.exporter.observations.isEmpty && !f.controller.running { break }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            let saved = try await f.journal()
+            #expect(saved.jobs.last?.stage == .completed)
+            #expect(f.exporter.observations.count == 1 && f.port.scans == 2)
+        }
+    }
+
     /// 模拟扫描之后跨端编辑到达：旧版本未上传即退役，重扫后的当前版本正常查重、上传、回读。
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func sourceChangeBeforeUploadRefreshesTheCurrentVersionOnce(_ changesVersion: Bool) async throws {
@@ -767,6 +813,7 @@ private nonisolated func nativeAutomaticDisplayEvidence(_ source: PhotoBackupSou
 }
 
 @MainActor private final class NativeAutomaticPhotos {
+    var preflightFailures = 0
     var authorization: PHAuthorizationStatus = .authorized
     var assets = [nativeAutomaticAsset("baseline", at: 1)]
     private(set) var scans = 0
@@ -788,10 +835,17 @@ private nonisolated func nativeAutomaticDisplayEvidence(_ source: PhotoBackupSou
 }
 
 @MainActor private final class NativeAutomaticPreflight: PhotoBackupPreflighting {
+    let port: NativeAutomaticPhotos
+    init(port: NativeAutomaticPhotos) { self.port = port }
     func plan(jobs: [PhotoBackupJob], scope _: MediaAccountScope, client _: any PhotoBackupContinuityQuerying, verificationIDs _: Set<UUID>,
               progress: @MainActor (Int, Int) -> Void, validateContext: @MainActor () throws -> Void) async throws -> PhotoBackupPreflightPlan
     {
-        try Task.checkCancellation(); try validateContext(); progress(jobs.count, jobs.count)
+        try Task.checkCancellation(); try validateContext()
+        if port.preflightFailures > 0 {
+            port.preflightFailures -= 1
+            throw LocalMediaMetadataError.sourceChanged
+        }
+        progress(jobs.count, jobs.count)
         return .init(allowed: Set(jobs.map(\.source)), existing: [], review: [])
     }
 }
@@ -855,7 +909,7 @@ private nonisolated func nativeAutomaticDisplayEvidence(_ source: PhotoBackupSou
     private static func controller(store: SQLiteLibraryIndexStore, port: NativeAutomaticPhotos, exporter: NativeAutomaticExporter, diagnosticsURL: URL? = nil) -> PhotoBackupController {
         .init(store: store, exporter: exporter, albumLoader: {
             port.albumReads += 1; Issue.record("Native backup must not request album permission or selection"); throw LibraryWriteError.unavailable
-        }, authorizationStatus: { port.authorization }, observeAutomaticPhotos: false, preflight: NativeAutomaticPreflight(),
+        }, authorizationStatus: { port.authorization }, observeAutomaticPhotos: false, preflight: NativeAutomaticPreflight(port: port),
         scanSource: .nativeLibrary, libraryScanner: { validate in try await port.scan(validate) }, candidateEvidence: { ids, _ in port.evidence(ids) }, diagnosticsURL: diagnosticsURL)
     }
 
