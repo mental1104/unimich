@@ -30,6 +30,7 @@
   } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
+  import ActiveFiles from './ActiveFiles.svelte';
   import ContentInventoryPanel from './ContentInventoryPanel.svelte';
   import IphoneBackupPanel from './IphoneBackupPanel.svelte';
   import PhotoPairs from './PhotoPairs.svelte';
@@ -349,6 +350,7 @@
               >
             {/if}
           {/if}
+          {#if !asset}<ActiveFiles node={selected} />{/if}
           {#if asset}
             <p>
               {$t(stateKeys[current.runtime.state])}

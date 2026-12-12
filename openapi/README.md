@@ -21,6 +21,7 @@ API 模块还通过锁定的 FUTO 备份依赖引入 11 个控制器、53 个操
 | `/fork/insta360-preview`、`/fork/video-playback` | 派生全景预览、按需 HLS、会话能力及释放；读取资产始终校验权限。 |
 | `/fork/photo-copilot`、`/fork/photo-edit-advice` | 既有分析、对话、建议与版本管理；需相应服务和目录配置。移除网页导航不等于删除这些 API。 |
 | `/fork/media-ai-review` | 当前账号的只读评审快照与目录；真实评审数据还需网页会话，API Key 等身份可能只取得不可用状态或 404。 |
+| `GET /fork/active-files?node=metadataExtraction` | Go 管理员扩展，需 `queueJob.read`。按流水线节点读取执行中作业，返回 `files`（仅文件名及可选的 batch、sidecar 标记）、`unresolved` 和 `truncated`。最多 100 项，批次成员无法确定逐文件读写时刻。不进入官方 SDK。 |
 | `/admin/fork/*` | 管理员流水线、时间线日期与备份策略；保留管理员及操作权限约束。 |
 
 ## 合同范围

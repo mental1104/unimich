@@ -9,6 +9,7 @@ import (
 
 // manualJobRoutes 在 r 注册手动任务和真实队列作业查询；其余队列控制尚未完成时不挂占位控制器。
 func (s *Server) manualJobRoutes(r chi.Router) {
+	s.route(r, "GET", "/api/fork/active-files", "queueJob.read", true, s.activeFiles)
 	s.route(r, "GET", "/api/fork/thumbnail-issues", "queueJob.read", true, s.thumbnailIssues)
 	s.route(r, "POST", "/api/fork/thumbnail-issues/retry", "job.create", true, s.retryThumbnails)
 	s.route(r, "GET", "/api/jobs", "job.read", true, s.queueStatusLegacy)
@@ -36,5 +37,15 @@ func (s *Server) manualJobCreate(w http.ResponseWriter, r *http.Request, actor d
 		return e
 	}
 	w.WriteHeader(204)
+	return nil
+}
+
+func (s *Server) activeFiles(w http.ResponseWriter, r *http.Request, _ domain.Actor) error {
+	rows, err := s.manualJobs.ActiveFiles(r.Context(), r.URL.Query().Get("node"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, rows)
 	return nil
 }

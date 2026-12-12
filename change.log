@@ -1,3 +1,8 @@
+2026-12-12 流水线节点显示执行中的文件名
+- 源自 dev 2b2bd4b6b，沿用官方 v3.4.2，无上游同步。Go 新增仅管理员且需 queueJob.read 的 GET /api/fork/active-files，按白名单只读 Valkey active 作业并批量解析资产或人脸对应文件名，不返回目录。Web ActiveFiles 在全库节点详情每 3 秒更新，关闭停止，最多 100 项。区分 XMP、批次成员、无法定位文件的任务及读取失败。手机与 Web 上传无实时清单，全库索引批次缺少逐文件标识，手机指纹仅展示已报告项。
+- 保留原 SDK/队列接口，扩展说明见 openapi/README.md，旧校验工具引用已移除的 TS 控制器。无数据库迁移或调度变更。Mac 内置盘复用依赖。Go 定向单测、linux/amd64 vet 和 API 构建通过，隔离 PostgreSQL 17 + Valkey 9 验证视频元数据、人脸、日期与手机指纹任务移出 active 后消失。Web tsc、Svelte、相关 ESLint/Prettier、Vite 和 Chromium 队列 8 项通过，含刷新、错误和停止轮询。
+- NAS API active-files-1212-r1 健康，核对二进制、Web 1302 文件、公网入口和未认证 401。未在生产登录核验真实文件，移动端未验证。回退使用 active-files-1212/api-r1.previous 与 web-active-files-20261212/previous。保留镜像归档和日志，清理测试容器、临时二进制及传输包约 92 MiB 和 NAS Web 暂存。
+
 2026-12-12 Web 相册自定义拖拽排序
 - 来源 dev cef0ca9e7，沿用官方 v3.4.2，无上游同步。AlbumsControls 增加自定义，AlbumsList、AlbumCardGroup、AlbumsTable 和 album-order.ts 支持普通、共享与智能相册按目标位置拖放，筛选时保留隐藏位置，多选停用拖动。沿用浏览器排序偏好，顺序按用户 ID 本地保存，未跨设备同步。保留现有目录、分组、平铺和自动排序；API、数据库及移动端不变。
 - Mac 内置盘复用依赖，Web 3.4.2 构建、tsc、Svelte、定向 ESLint 与 Prettier 通过。Chromium 本地及 NAS 页面配模拟 API 各 5 项通过，含双向拖动、分组、刷新、切换视图与恢复自定义，触屏及真实私人相册未验证。NAS 校验 1302 个文件，重启后 /albums 与构建摘要一致，ping 和健康检查通过。清理约 150 MiB 隔离构建及 22 MiB 传输包，保留校验记录；异常可恢复 web-album-order-20261212/previous.tar.gz。

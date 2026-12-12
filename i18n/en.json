@@ -2731,6 +2731,14 @@
     "empty": "No more candidates on this page."
   },
   "pipeline": {
+    "active_files": "Files in progress",
+    "active_empty": "No files are being processed",
+    "active_error": "Could not load files. Refresh to retry.",
+    "active_batch": "Batch",
+    "active_batch_hint": "Batch entries are files reported by active jobs. Individual read and write status is unavailable.",
+    "active_unresolved": "Active jobs without an available filename: {count}",
+    "active_limit": "Partial list. Up to 100 files are shown.",
+    "no_upload_list": "This source has no separate upload list. Check the processing nodes after ingestion.",
     "source": "Input source",
     "configured": "Enabled in settings",
     "unconfigured": "Disabled in settings",

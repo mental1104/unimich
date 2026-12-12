@@ -2,6 +2,12 @@ import { Route } from '#lib/route.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { QueueName } from '@immich/sdk';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/fork/active-files?*', (route) =>
+    route.fulfill({ json: { files: [], unresolved: 0, truncated: false } }),
+  );
+});
+
 test('shows the pipeline first and keeps controls in a closable inspector', async ({ page, api }) => {
   await page.route('**/api/queues/*', (route) => route.fulfill({ json: {} }));
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -78,6 +84,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await mobile.click();
   const mobilePanel = page.getByRole('complementary', { name: 'pipeline.mobile' });
   await expect(mobilePanel).toContainText('iPhone16,1');
+  await expect(mobilePanel).toContainText('pipeline.no_upload_list');
   await expect(mobilePanel).toContainText('pipeline.background');
   api.emit('MobileDevicesV1', []);
   await expect(mobilePanel).not.toContainText('iPhone16,1');
@@ -91,6 +98,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await ingestNode.hover();
   const border = await ingestNode.evaluate((element) => getComputedStyle(element).borderColor);
   await ingestNode.click();
+  await expect(page.getByText('pipeline.active_empty')).toBeVisible();
   await expect(ingestNode).toHaveCSS('border-color', border);
   await expect(ingestNode.getByText('✅')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -148,7 +156,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(page.getByText('content_inventory.title')).toHaveCount(0);
 });
 
-test('opens the canvas and inspector while queue statistics are pending', async ({ page, api }) => {
+test('opens the canvas and inspector while queue statistics are pending', async ({ page, api, logger }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   const single: string[] = [];
   await page.route('**/api/queues/*', (route) => {
@@ -196,6 +204,20 @@ test('opens the canvas and inspector while queue statistics are pending', async 
       json: { total: 42, ready: 42, pending: 0, failed: 0, failures: [], queue: { counts: {}, jobs: [] } },
     }),
   );
+  let polls = 0;
+  await page.route('**/api/fork/active-files?node=metadataExtraction', (route) => {
+    polls++;
+    if (polls === 1)
+      return route.fulfill({
+        json: {
+          files: [{ name: 'IMG_0123.NEF' }, { name: '海边.jpg', sidecar: true }],
+          unresolved: 1,
+          truncated: false,
+        },
+      });
+    if (polls === 2) return route.fulfill({ status: 503 });
+    return route.fulfill({ json: { files: [], unresolved: 0, truncated: false } });
+  });
   try {
     await page.clock.install();
     await page.goto(Route.queues());
@@ -219,7 +241,18 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     const panel = page.locator('aside').filter({ hasText: 'pipeline.up' });
     await expect(panel).toBeVisible();
     await expect(page.getByText('pipeline.coverage_loading')).toBeVisible();
+    const list = panel.getByRole('region', { name: 'pipeline.active_files' });
+    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(list).toContainText('IMG_0123.NEF');
+    await expect(list).toContainText('海边.jpg');
+    await expect(list).toContainText('XMP');
+    await expect(list).toContainText('pipeline.active_unresolved');
+    await list.getByRole('button', { name: 'refresh' }).click();
+    await expect(list).toContainText('pipeline.active_error');
+    expect(logger.error).toHaveBeenCalledWith(/503/);
+    await expect(list).not.toContainText('IMG_0123.NEF');
     await page.clock.fastForward(7000);
+    await expect(list).toContainText('pipeline.active_empty');
     expect(requests).toBe(1);
     release();
     await expect(node).toContainText('18');
@@ -228,6 +261,9 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     await expect(panel).toContainText('18');
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
+    const stopped = polls;
+    await page.clock.fastForward(4000);
+    expect(polls).toBe(stopped);
     await expect(node).toContainText('458 / 600');
     await page.route('**/api/queues', (route) => route.fulfill({ json: [] }));
     await page.reload();

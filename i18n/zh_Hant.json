@@ -2643,6 +2643,14 @@
     "empty": "本頁沒有更多候選。"
   },
   "pipeline": {
+    "active_files": "正在處理的檔案",
+    "active_empty": "目前沒有正在處理的檔案",
+    "active_error": "取得檔案清單失敗，請重新整理。",
+    "active_batch": "批次",
+    "active_batch_hint": "批次僅列出執行中任務回報的檔案，無法逐一確認讀寫狀態。",
+    "active_unresolved": "有 {count} 個執行中的任務未提供可用檔名。",
+    "active_limit": "清單已截斷，最多顯示 100 個檔案。",
+    "no_upload_list": "此來源沒有獨立的上傳檔案清單。匯入後的檔案可在處理節點查看。",
     "source": "接入來源",
     "configured": "設定已開啟",
     "unconfigured": "設定已關閉",
