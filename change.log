@@ -1,3 +1,8 @@
+2026-12-12 任务队列完成节点绿色环边与勾选标记
+- 来源 dev 73dfb3351，沿用官方 v3.4.2，未同步上游。Web 3.4.2 PipelineNode 在有效的已完成状态下展示绿色环边和 ✅，独立描绘选中轮廓。保留 Fork 状态判定和操作，不改 API、数据库、worker 或移动端。
+- Mac 内置盘复用依赖并覆盖旧构建，tsc、svelte-check、相关 ESLint、Prettier、Vite 通过，保留既有构建提示。Chromium 定向 16 项、队列 Playwright 2 项通过，另用模拟数据核对浅色和深色截图。未验证登录态线上界面、全量回归及移动端。
+- Web 归档 SHA-256 3e0118bc349861cbe8f64efa8a367ba7af5ad7996fce4c61dd6c7a415386a207，NAS 1311 文件及域名入口摘要一致，ping pong。清理临时测试脚本、pnpm 入口和 40 MiB 中转目录。显示异常时从 NAS web-queue-checkmark-20261212/previous 恢复 Web 并重启 immich_server。
+
 2026-12-12 按图库覆盖判定流水线节点完成
 - 来源 dev 880e44fa6，沿用官方 v3.4.2，未同步上游。Web 3.4.2 asset-pipeline、pipeline-runtime、PipelineNode、QueueGraph 和翻译仅在实时非空覆盖完整、无积压且队列空闲时显示完成。区分失败留存、资产失败、阻塞和未归组。来源配置移至详情，保留 Fork 单资产账本和控制。API、数据库、worker、移动端不变。只读核对图库覆盖和队列留存，未改生产数据或补跑。现有接口不能确认监听进程实时状态或侧写全库完成率。
 - Mac 内置盘复用依赖并覆盖旧构建，tsc、svelte-check、定向 ESLint、TS/Svelte Prettier、Vite 通过，保留既有 alias、paths 提示。Chromium 定向 16 项通过，Playwright 修正禁用 OCR 的测试前提后队列 2 项通过。登录态 Safari 会话复核中断，未验证线上最终界面、全量回归及移动端。

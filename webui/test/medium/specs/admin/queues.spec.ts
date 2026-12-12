@@ -67,6 +67,14 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(canvas.getByRole('button')).toHaveCount(16);
   const ingestNode = canvas.getByRole('button', { name: /pipeline.ingest / });
   await expect(ingestNode).toContainText('completed');
+  await expect(ingestNode.getByText('✅')).toBeVisible();
+  await expect(canvas.getByText('✅')).toHaveCount(1);
+  await ingestNode.hover();
+  const border = await ingestNode.evaluate((element) => getComputedStyle(element).borderColor);
+  await ingestNode.click();
+  await expect(ingestNode).toHaveCSS('border-color', border);
+  await expect(ingestNode.getByText('✅')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(ingestNode).toContainText('pipeline.retained_failed');
   await expect(canvas.getByRole('button', { name: /pipeline.blocked 360/ })).toBeVisible();
   for (const source of ['scan', 'watch', 'mobile', 'web']) {
@@ -184,6 +192,7 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     await expect(page.getByText('pipeline.previous')).toBeVisible();
     await expect(node).toContainText('458 / 600');
     await expect(node).not.toContainText('pipeline.retained');
+    await expect(node).not.toContainText('✅');
     await expect(page.getByRole('button', { name: /thumbnail_generation_job/ })).toContainText('400 / 600');
     await node.click();
     await expect(panel.getByRole('button', { name: 'pause', exact: true })).toHaveCount(0);

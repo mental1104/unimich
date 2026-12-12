@@ -24,6 +24,7 @@
     coverageLabel: string;
     hint: string;
   } = $props();
+  const completed = $derived(runtime.state === 'completed' && !runtime.stale);
   const tone = $derived(
     runtime.stale || runtime.state === 'failed'
       ? 'text-red-600 dark:text-red-300'
@@ -31,7 +32,7 @@
         ? 'text-blue-700 dark:text-blue-300'
         : ['queued', 'paused', 'blocked', 'incomplete', 'ungrouped'].includes(runtime.state)
           ? 'text-amber-700 dark:text-amber-300'
-          : runtime.state === 'completed' || runtime.state === 'present'
+          : completed || runtime.state === 'present'
             ? 'text-emerald-700 dark:text-emerald-300'
             : 'text-gray-500 dark:text-gray-300',
   );
@@ -55,7 +56,7 @@
   {onclick}
   aria-pressed={selected}
   {title}
-  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm hover:border-primary focus-visible:ring-2 focus-visible:ring-primary dark:bg-immich-dark-gray ${selected ? 'border-primary ring-2 ring-primary' : (runtime.failed && !runtime.retained) || coverage?.failed || runtime.state === 'failed' ? 'border-red-400' : runtime.state === 'completed' && !runtime.stale ? 'border-emerald-500' : 'border-gray-300 dark:border-gray-600'}`}
+  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary dark:bg-immich-dark-gray ${completed ? 'border-emerald-600 ring-1 ring-emerald-600 dark:border-emerald-400 dark:ring-emerald-400' : selected ? 'border-primary' : (runtime.failed && !runtime.retained) || coverage?.failed || runtime.state === 'failed' ? 'border-red-400 hover:border-primary' : 'border-gray-300 hover:border-primary dark:border-gray-600 dark:hover:border-primary'} ${selected ? 'outline-2 outline-offset-2 outline-primary' : ''}`}
 >
   <span class="flex w-full items-center gap-2 text-base font-semibold">
     <Icon {icon} size="20" class="shrink-0 text-primary" /><span class="truncate">{title}</span>
@@ -64,7 +65,11 @@
       >{/if}
   </span>
   <span class={`flex w-full items-center gap-1.5 text-sm font-medium ${tone}`}>
-    <span class="size-2 shrink-0 rounded-full bg-current"></span>
+    {#if completed}
+      <span aria-hidden="true" class="shrink-0 leading-none">✅</span>
+    {:else}
+      <span class="size-2 shrink-0 rounded-full bg-current"></span>
+    {/if}
     <span class="truncate">{runtime.stale ? $t('pipeline.stale') : $t(stateKeys[runtime.state])}</span>
     {#if coverage?.failed}
       <span class="text-red-600 dark:text-red-300"
