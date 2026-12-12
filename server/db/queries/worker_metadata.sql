@@ -4,7 +4,7 @@ INSERT INTO fork_asset_task_status("assetId","taskName",status,"queuedAt") SELEC
 
 -- 原单资产快照显式任务不排除软删；用户内连接与首个侧车顺序沿数据库；faces沿原withFaces仅选未删除/可见脸。
 -- name: WorkerMetadataAsset :one
-SELECT a.id,a."ownerId",u."clusterGroupId",a.type,a."originalPath",a."originalFileName",a."fileCreatedAt",a."fileModifiedAt",a.width,a.height,a."isEdited",a."isExternal",a.is_raw AS "isRaw",a."libraryId",a."livePhotoVideoId",a."backupChecksum",a."backupMetadata",coalesce((SELECT jsonb_agg(jsonb_build_object('type',f.type,'path',f.path,'isEdited',f."isEdited"))FROM asset_file f WHERE f."assetId"=a.id AND f.type='sidecar'),'[]'::jsonb)AS files,coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.id,'sourceType',f."sourceType"))FROM asset_face f WHERE f."assetId"=a.id AND f."deletedAt" IS NULL AND f."isVisible"=true),'[]'::jsonb)AS faces FROM asset a JOIN "user" u ON u.id=a."ownerId" WHERE a.id=sqlc.arg(id)::uuid;
+SELECT a.id,a."ownerId",u."clusterGroupId",a.type,a."originalPath",a."originalFileName",a."fileCreatedAt",a."localDateTime",a."fileModifiedAt",a.width,a.height,a."isEdited",a."isExternal",a.is_raw AS "isRaw",a."libraryId",a."livePhotoVideoId",a."backupChecksum",a."backupMetadata",coalesce((SELECT jsonb_agg(jsonb_build_object('type',f.type,'path',f.path,'isEdited',f."isEdited"))FROM asset_file f WHERE f."assetId"=a.id AND f.type='sidecar'),'[]'::jsonb)AS files,coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.id,'sourceType',f."sourceType"))FROM asset_face f WHERE f."assetId"=a.id AND f."deletedAt" IS NULL AND f."isVisible"=true),'[]'::jsonb)AS faces FROM asset a JOIN "user" u ON u.id=a."ownerId" WHERE a.id=sqlc.arg(id)::uuid;
 
 -- 原getForOriginal优先可信快照，并拒绝离线引用资产，不能回退到后来变化的NAS文件。
 -- name: WorkerMetadataOriginal :one

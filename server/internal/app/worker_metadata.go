@@ -130,7 +130,9 @@ func newMetadataWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 		_, err = w.single.HandleWorkerJob(ctx, ports.QueuedJob{Queue: "metadataExtraction", Name: "AssetExtractMetadata", Data: payload})
 		return err
 	}
+	backupLocation, _ := config.BackupTimeLocation(cfg.IphoneBackup.Zone)
 	w.single = application.NewWorkerMetadata(application.WorkerMetadataDependencies{
+		BackupLocation: backupLocation, BackupRoot: cfg.IphoneBackup.Root,
 		Store: store, Config: policy, Reader: metadata.NewWorkerMetadataReader(exif, metadata.NewWorkerMetadataProbe(options.FFprobe), geo), Files: files, Tags: media,
 		Geocoder: application.NewGeodata(media, geodata.NewCountryNames(cfg.BuildData)), Jobs: jobs,
 		Faces:  application.NewWorkerMetadataFaces(store, thumbnails, uuid),

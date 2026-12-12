@@ -13,18 +13,20 @@ import (
 
 // WorkerMetadataDependencies 显式注入单资产完整业务依赖；nil重分支不能默默当成功，从而避免未接线时丢失功能。
 type WorkerMetadataDependencies struct {
-	Store    ports.WorkerMetadataWriteStore
-	Config   ports.WorkerMetadataConfig
-	Reader   ports.WorkerMetadataReader
-	Files    ports.WorkerMetadataFiles
-	Tags     ports.TagStore
-	Geocoder ports.WorkerMetadataGeocoder
-	Jobs     ports.WorkerMetadataQueueJobs
-	Faces    ports.WorkerMetadataFaceImporter
-	Motion   ports.WorkerMetadataMotionImporter
-	Live     ports.WorkerMetadataLiveLinker
-	Events   ports.WorkerMetadataExtractedEvents
-	Clock    func() time.Time
+	Store          ports.WorkerMetadataWriteStore
+	Config         ports.WorkerMetadataConfig
+	Reader         ports.WorkerMetadataReader
+	Files          ports.WorkerMetadataFiles
+	Tags           ports.TagStore
+	Geocoder       ports.WorkerMetadataGeocoder
+	Jobs           ports.WorkerMetadataQueueJobs
+	Faces          ports.WorkerMetadataFaceImporter
+	Motion         ports.WorkerMetadataMotionImporter
+	Live           ports.WorkerMetadataLiveLinker
+	Events         ports.WorkerMetadataExtractedEvents
+	Clock          func() time.Time
+	BackupLocation *time.Location
+	BackupRoot     string
 }
 
 // WorkerMetadata 承担原AssetExtractMetadata主体，重分支必须绑定真实适配；尚未注册运行角色。
@@ -174,7 +176,7 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 		stats.ModifiedAt, stats.BirthTime = asset.FileModifiedAt, asset.FileCreatedAt
 	}
 	stats.ModifiedAt = workerMetadataMilliseconds(stats.ModifiedAt)
-	dates := workerMetadataChooseDates(asset, result.Parsed, stats, s.deps.Clock())
+	dates := workerMetadataChooseDates(asset, result.Parsed, stats, s.deps.Clock(), s.deps.BackupLocation, s.deps.BackupRoot)
 	saved, e := s.deps.Store.WorkerMetadataSavedDate(ctx, asset.ID)
 	if e != nil {
 		return "", e

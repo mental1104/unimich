@@ -20,6 +20,49 @@ var workerMetadataIntegerPrefix = regexp.MustCompile(`^[+-]?\d+`)
 var workerMetadataFloatPrefix = regexp.MustCompile(`^[+-]?(?:(?:\d+\.?\d*)|(?:\.\d+))(?:[eE][+-]?\d+)?`)
 var workerMetadataSavedOffset = regexp.MustCompile(`^UTC([+-])(\d{1,2})(?::(\d{2}))?$`)
 var workerMetadataDateKeys = []string{"SubSecDateTimeOriginal", "SubSecCreateDate", "DateTimeOriginal", "CreationDate", "CreateDate", "MediaCreateDate", "DateTimeCreated", "GPSDateTime", "DateTimeUTC", "SonyDateTime2", "SourceImageCreateTime"}
+var mobilePhotoName = regexp.MustCompile(`(?i)^IMG_[0-9]{4,8}\.(png|jpe?g|heic)$`)
+
+// 无区本地时间必须能还原到客户端提交的绝对时间。外部备份另允许文件修改时间比截屏晚几秒。
+func mobileCaptureDate(asset ports.WorkerMetadataAsset, wall, modified time.Time, location *time.Location, root string) (ports.WorkerMetadataDates, bool) {
+	if location == nil || asset.Type != "IMAGE" || asset.IsEdited {
+		return ports.WorkerMetadataDates{}, false
+	}
+	instant := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), wall.Nanosecond(), location)
+	if !workerMetadataWallUTC(instant).Equal(wall) || instant.Equal(wall) {
+		return ports.WorkerMetadataDates{}, false
+	}
+	// 重提取时仅复用与当前原片墙钟和配置偏移同时吻合的既有时间对，保留亚秒精度。
+	zone := location.String()
+	if asset.LocalDateTime.Equal(wall) && asset.FileCreatedAt.Equal(instant) {
+		return ports.WorkerMetadataDates{DateTimeOriginal: instant.UTC(), LocalDateTime: wall, TimeZone: &zone}, true
+	}
+	if asset.BackupChecksum != nil {
+		return ports.WorkerMetadataDates{}, false
+	}
+	for _, file := range asset.Files {
+		if file.Type == "sidecar" {
+			return ports.WorkerMetadataDates{}, false
+		}
+	}
+	matches := instant.Unix() == asset.FileCreatedAt.Unix()
+	if asset.IsExternal {
+		if !filepath.IsAbs(root) || filepath.Clean(root) == "/" || !strings.HasPrefix(filepath.Clean(asset.OriginalPath), filepath.Clean(root)+"/") {
+			return ports.WorkerMetadataDates{}, false
+		}
+		name := filepath.Base(asset.OriginalPath)
+		if !strings.HasPrefix(name, wall.Format("IMG_20060102_150405")+".") {
+			return ports.WorkerMetadataDates{}, false
+		}
+		delay := modified.Sub(instant)
+		matches = matches || (delay >= 0 && delay <= 5*time.Second)
+	} else if !mobilePhotoName.MatchString(asset.OriginalFileName) {
+		return ports.WorkerMetadataDates{}, false
+	}
+	if !matches {
+		return ports.WorkerMetadataDates{}, false
+	}
+	return ports.WorkerMetadataDates{DateTimeOriginal: instant.UTC(), LocalDateTime: wall, TimeZone: &zone}, true
+}
 
 // workerMetadataWallUTC 返回时间在当前时区的年月日时分秒，以UTC存储墙钟而非转换瞬间。
 func workerMetadataWallUTC(value time.Time) time.Time {
@@ -53,7 +96,7 @@ func workerMetadataSavedZone(zone string) *time.Location {
 }
 
 // workerMetadataChooseDates 保留原优先标签、截图文件名权威标签保护、显式UTC+0与最早文件时间回退。
-func workerMetadataChooseDates(asset ports.WorkerMetadataAsset, tags ports.WorkerMetadataParsedTags, stats ports.WorkerMetadataFileStat, now time.Time) ports.WorkerMetadataDates {
+func workerMetadataChooseDates(asset ports.WorkerMetadataAsset, tags ports.WorkerMetadataParsedTags, stats ports.WorkerMetadataFileStat, now time.Time, backupLocation *time.Location, backupRoot string) ports.WorkerMetadataDates {
 	var selected *ports.WorkerMetadataDate
 	for _, key := range workerMetadataDateKeys {
 		if date, ok := tags.Dates[key]; ok {
@@ -127,6 +170,11 @@ func workerMetadataChooseDates(asset ports.WorkerMetadataAsset, tags ports.Worke
 		instant := selected.Value
 		if !selected.HasZone {
 			instant = workerMetadataWallUTC(instant)
+			if zone == nil && tags.ZoneLocation == nil && selected.Zone == "" {
+				if dates, ok := mobileCaptureDate(asset, instant, stats.ModifiedAt, backupLocation, backupRoot); ok {
+					return dates
+				}
+			}
 		}
 		loc := time.UTC
 		if tags.ZoneLocation != nil {

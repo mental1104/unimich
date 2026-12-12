@@ -33,7 +33,7 @@ func (s *IdentityStore) WorkerMetadataAsset(ctx context.Context, id string) (*po
 	if e != nil {
 		return nil, workerStoreFailure(e)
 	}
-	out := &ports.WorkerMetadataAsset{ID: row.ID, OwnerID: row.OwnerId, ClusterGroupID: row.ClusterGroupId, Type: row.Type, OriginalPath: row.OriginalPath, OriginalFileName: row.OriginalFileName, FileCreatedAt: row.FileCreatedAt.Truncate(time.Millisecond), FileModifiedAt: row.FileModifiedAt.Truncate(time.Millisecond), Width: row.Width, Height: row.Height, IsEdited: row.IsEdited, IsExternal: row.IsExternal, LibraryID: row.LibraryId, LivePhotoVideoID: row.LivePhotoVideoId, BackupChecksum: row.BackupChecksum, BackupMetadata: row.BackupMetadata}
+	out := &ports.WorkerMetadataAsset{ID: row.ID, OwnerID: row.OwnerId, ClusterGroupID: row.ClusterGroupId, Type: row.Type, OriginalPath: row.OriginalPath, OriginalFileName: row.OriginalFileName, LocalDateTime: row.LocalDateTime.Truncate(time.Millisecond), FileCreatedAt: row.FileCreatedAt.Truncate(time.Millisecond), FileModifiedAt: row.FileModifiedAt.Truncate(time.Millisecond), Width: row.Width, Height: row.Height, IsEdited: row.IsEdited, IsExternal: row.IsExternal, LibraryID: row.LibraryId, LivePhotoVideoID: row.LivePhotoVideoId, BackupChecksum: row.BackupChecksum, BackupMetadata: row.BackupMetadata}
 	if row.IsRaw != nil {
 		out.IsRaw = *row.IsRaw
 	}

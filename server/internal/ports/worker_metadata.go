@@ -149,7 +149,7 @@ type WorkerMetadataAsset struct {
 	// ContentVersion 仅为本任务恢复路径标识，文件时间仍用逻辑资产时间，不写入数据库。
 	ContentVersion                                                    bool
 	ID, OwnerID, ClusterGroupID, Type, OriginalPath, OriginalFileName string
-	FileCreatedAt, FileModifiedAt                                     time.Time
+	FileCreatedAt, LocalDateTime, FileModifiedAt                      time.Time
 	Width, Height                                                     *int32
 	IsEdited, IsExternal, IsRaw                                       bool
 	LibraryID, LivePhotoVideoID                                       *string
