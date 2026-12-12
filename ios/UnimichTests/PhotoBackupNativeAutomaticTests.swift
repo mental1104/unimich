@@ -8,6 +8,81 @@ import Testing
 /// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test(.timeLimit(.minutes(3)))
+    func nativeWindowPreservesHistoryAndRollsBackStaleWrites() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let initial = try await f.journal()
+            let terminal = try #require(initial.jobs.first)
+            var cancelled = PhotoBackupJob(source: nativeAutomaticAsset("blocked", at: 4).source)
+            cancelled.cancel()
+            var old = PhotoBackupJob(source: nativeAutomaticAsset("already", at: 5).source)
+            try old.confirmExistingMatch()
+            let seed = PhotoBackupJournal(header: initial.header, jobs: [terminal, cancelled, old])
+            try await f.store.savePhotoBackups(seed, scope: f.scope)
+            let empty = try await f.store.backupWindow(scope: f.scope, native: true)
+            #expect(empty.incremental && empty.journal.jobs.isEmpty)
+            #expect(empty.history == ["completed": 1, "existing": 1, "cancelled": 1])
+            let history = try await f.store.nativeHistory(["already", "blocked"], scope: f.scope)
+            #expect(Set(history.map(\.id)) == [old.id, cancelled.id])
+            let fresh = nativeAutomaticAsset("fresh", at: 6).source
+            let added = try await f.store.admitNativeInsertions([fresh], scope: f.scope)
+            let saved = try await f.store.backupWindow(scope: f.scope, native: true)
+            #expect(saved.journal.jobs == added && added.count == 1)
+            var planned = saved.journal
+            try planned.applyNativeAutomaticLibraryScan(.plan([.init(source: fresh, capturedAt: nil)]))
+            let cursor = PhotoBackupNativeCheckpoint(namespace: f.scope.cacheNamespace, token: Data([1]), candidates: [fresh], libraryCount: 4)
+            try await f.store.commitNativeWindow(planned, original: saved, checkpoint: cursor, scope: f.scope)
+            let queued = try #require(planned.jobs.first)
+            try await f.store.checkpointPhotoBackupMatches([queued], scope: f.scope)
+            let next = PhotoBackupNativeCheckpoint(namespace: f.scope.cacheNamespace, token: Data([2]), candidates: [], libraryCount: 4)
+            var rejected = false
+            do { try await f.store.commitNativeWindow(planned, original: saved, checkpoint: next, scope: f.scope) }
+            catch PhotoBackupStateError.invalidTransition { rejected = true }
+            #expect(rejected)
+            #expect(try await f.store.loadPhotoBackupNativeCheckpoint(scope: f.scope) == cursor)
+            let cold = try await f.store.backupWindow(scope: f.scope, native: true)
+            #expect(cold.journal.jobs.isEmpty && cold.history["existing"] == 2)
+            let full = try await f.journal()
+            #expect(Array(full.jobs.prefix(3)) == seed.jobs && full.jobs.last?.stage == .existing)
+            let display = f.controller.queue
+            let restored = await PhotoBackupQueuePresentation.prepareRestoration(cold.journal.jobs)
+            display.restore(restored, scope: f.scope, history: cold.history)
+            #expect(display.completed == 3 && display.total == 4 && display.pending == 0)
+            display.rememberHistory(history, scope: f.scope)
+            #expect(display.job(localID: "already") == old && display.waitingItems.isEmpty)
+            display.retire()
+            #expect(display.job(localID: "already") == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(3)))
+    func nativeQueueReadsOnlyPendingRows() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let seed = try await f.journal()
+            let count = 10_000
+            var jobs = seed.jobs
+            for i in 0 ..< count {
+                var job = PhotoBackupJob(source: nativeAutomaticAsset("history-\(i)", at: 1).source)
+                try job.confirmExistingMatch()
+                jobs.append(job)
+            }
+            let fresh = nativeAutomaticAsset("incoming", at: 7).source
+            jobs.append(PhotoBackupJob(source: fresh))
+            try await f.store.savePhotoBackups(.init(header: seed.header, jobs: jobs), scope: f.scope)
+            let slice = try await f.store.backupWindow(scope: f.scope, native: true)
+            #expect(slice.journal.jobs.map(\.source) == [fresh])
+            #expect(slice.history["existing"] == count)
+            let one = try await f.store.nativeHistory(["history-500"], scope: f.scope)
+            #expect(one == [jobs[501]])
+            let next = PhotoBackupJob(source: nativeAutomaticAsset("late", at: 8).source)
+            let plan = PhotoBackupJournal(header: slice.journal.header, jobs: slice.journal.jobs + [next])
+            let cursor = PhotoBackupNativeCheckpoint(namespace: f.scope.cacheNamespace, token: Data([3]), candidates: [fresh, next.source], libraryCount: jobs.count + 1)
+            try await f.store.commitNativeWindow(plan, original: slice, checkpoint: cursor, scope: f.scope)
+            let newer = try await f.store.backupWindow(scope: f.scope, native: true)
+            #expect(newer.journal.jobs == plan.jobs && newer.history == slice.history)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func immediateAdmissionRequiresConsentAndDoesNotGrantUpload() async throws {
         try await withNativeAutomatic { f in

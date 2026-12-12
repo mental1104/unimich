@@ -325,30 +325,33 @@ import Photos
         do {
             try Task.checkCancellation()
             let queueRevision = queue.revision
-            let journal = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store] in
+            let native = usesNativeLibrarySource && usesPersistentNativeChanges
+            if native, running, configurationScope == scope { return }
+            let window = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store] in
                 try Task.checkCancellation()
                 try validateSavedAccount()
                 try await store.recoverPhotoBackupWork(scope: scope)
                 try Task.checkCancellation()
                 try validateSavedAccount()
-                let journal = try await store.loadPhotoBackups(scope: scope)
+                let saved = try await store.backupWindow(scope: scope, native: native)
                 try Task.checkCancellation()
-                return journal
+                return saved
             }
+            let journal = window.journal
             try Task.checkCancellation()
             try validateSavedAccount()
             let settings = try await store.photoBackupTransferSettings(scope: scope)
             try Task.checkCancellation(); try validateSavedAccount()
             transferSettings = settings
             waitingForUploadWiFi = settings.wifiOnly == true && !uploadWiFiAvailable
-            let restoration = await Self.prepareColdRestoration(journal.jobs)
+            let restoration = await Self.prepareColdRestoration(journal.jobs, history: window.history)
             try Task.checkCancellation()
             try validateSavedAccount()
             // 后台统计期间已有新检查点或账号退役时，不再用旧日志覆盖较新的队列。
             guard queue.revision == queueRevision else { return }
             // 草稿只属于原configurationScope；切换账号的冷恢复不能把旧账号选择带入新账号。
             apply(journal, scope: scope, restoreConfiguration: configurationScope != scope || !requiresSelectionScan,
-                  preparedSummary: restoration.summary, preparedQueue: restoration.queue)
+                  preparedSummary: restoration.summary, preparedQueue: restoration.queue, history: window.history)
             if manager.client == nil {
                 statusMessage = "服务器暂不可用；已恢复本机保存的同步进度，连接恢复后可继续。"
             } else if requiresSelectionScan {
@@ -1041,7 +1044,10 @@ import Photos
             do {
                 let result = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store, exporter] in
                     try Self.validate(manager, owner: owner, scope: scope)
-                    var journal = try await store.loadPhotoBackups(scope: scope)
+                    let initial = try await store.backupWindow(scope: scope, native: self.usesPersistentNativeChanges && mode.isNativeAutomatic)
+                    var journal = initial.journal
+                    var incremental = false
+                    var historyIDs = Set<UUID>()
                     let settings = try await store.photoBackupTransferSettings(scope: scope)
                     try Self.validate(manager, owner: owner, scope: scope)
                     self.transferSettings = settings
@@ -1079,7 +1085,17 @@ import Photos
                             let changed = try await Self.planLibraryScan(changes.assets)
                             let current = try previousCheckpoint.applying(affectedIDs: changes.affectedIDs, replacements: changed.sources,
                                                                           token: token, libraryCount: changes.libraryCount)
-                            scan = try current.scan()
+                            if initial.incremental {
+                                incremental = true
+                                // 已提交游标之前的候选均已规划，只有当前任务与本次变化还需要核对。
+                                let relevant = changes.affectedIDs.union(journal.jobs.map(\.source.localID))
+                                scan = try await Self.planLibraryScan(current.candidates.filter { relevant.contains($0.localID) }.map { .init(source: $0, capturedAt: nil) })
+                                let history = try await store.nativeHistory(Set(scan.sources.map(\.localID)), scope: scope)
+                                historyIDs = Set(history.map(\.id))
+                                journal = PhotoBackupJournal(header: journal.header, jobs: journal.jobs + history)
+                            } else {
+                                scan = try current.scan()
+                            }
                             self.preparingNativeSources = true
                             self.nativeInventoryMode = "incremental"
                             self.nativeBaselineReason = "none"
@@ -1088,6 +1104,7 @@ import Photos
                             self.statusMessage = "Checking \(changes.affectedIDs.count) Photos changes; resuming the saved backup queue."
                             self.writeDiagnostics(phase: "readingNativeChanges", force: true)
                         } else {
+                            if initial.incremental { journal = try await store.loadPhotoBackups(scope: scope) }
                             self.nativeInventoryMode = "baseline"
                             self.nativeBaselineReason = changes?.baselineReason ?? "explicitScan"
                             self.nativeChangedCount = 0
@@ -1205,6 +1222,9 @@ import Photos
                         }
                     }
                     // Cursor and scheduling result commit together, before any original or network side effect.
+                    if !historyIDs.isEmpty {
+                        journal = PhotoBackupJournal(header: journal.header, jobs: journal.jobs.filter { !historyIDs.contains($0.id) })
+                    }
                     // 扫描读取游标之后到达的新项保留暂停状态，下一批再做完整查重。
                     if self.nativeAdmissionOpen {
                         self.nativeAdmissionOpen = false
@@ -1219,15 +1239,20 @@ import Photos
                     }
                     self.writeDiagnostics(phase: "savingNativeQueue", force: true)
                     self.nativePreparationTitle = "Saving backup queue"
-                    try await store.savePhotoBackups(journal, scope: scope, nativeCheckpoint: nativeCheckpoint,
-                                                     invalidateNativeCheckpoint: invalidateNativeCheckpoint)
+                    if incremental {
+                        guard let nativeCheckpoint else { throw PhotoBackupStateError.invalidTransition }
+                        try await store.commitNativeWindow(journal, original: initial, checkpoint: nativeCheckpoint, scope: scope)
+                    } else {
+                        try await store.savePhotoBackups(journal, scope: scope, nativeCheckpoint: nativeCheckpoint,
+                                                         invalidateNativeCheckpoint: invalidateNativeCheckpoint)
+                    }
                     try Self.validate(manager, owner: owner, scope: scope)
                     let restoredQueue = await Self.prepareSavedQueuePresentation(journal.jobs)
                     try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
                     if mode.onlyUnattempted || self.usesNativeLibrarySource {
                         guard self.authorizationStatus() == authorization, !self.requiresSelectionScan else { throw AlbumReadError.permission }
                     }
-                    self.queue.restore(restoredQueue.queue, scope: scope)
+                    self.queue.restore(restoredQueue.queue, scope: scope, history: incremental ? initial.history : [:])
                     self.total = restoredQueue.queued
                     self.preparingNativeSources = false
                     self.nativeAdmissionOpen = mode.isNativeAutomatic
@@ -1306,7 +1331,8 @@ import Photos
                         self.automaticRequested = true
                     }
                 }
-                var current = try await store.loadPhotoBackups(scope: scope)
+                let final = try await store.backupWindow(scope: scope, native: usesPersistentNativeChanges && mode.isNativeAutomatic)
+                var current = final.journal
                 try Self.validate(manager, owner: owner, scope: scope)
                 if case let .verification(id) = mode, id != nil {
                     // 当前明确重试完成后再退役同来源旧版本；失败/取消时不改变历史失败状态。
@@ -1314,10 +1340,10 @@ import Photos
                     try await store.savePhotoBackups(current, scope: scope)
                     try Self.validate(manager, owner: owner, scope: scope)
                 }
-                let prepared = mode.isNativeAutomatic ? await Self.prepareColdRestoration(current.jobs) : nil
+                let prepared = mode.isNativeAutomatic ? await Self.prepareColdRestoration(current.jobs, history: final.history) : nil
                 try Self.validate(manager, owner: owner, scope: scope)
                 apply(current, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan),
-                      preparedSummary: prepared?.summary, preparedQueue: prepared?.queue)
+                      preparedSummary: prepared?.summary, preparedQueue: prepared?.queue, history: final.history)
                 statusMessage = result.stopped ? "已暂停；先处理连接、权限或未确认结果，再明确继续。" : "本轮新备份 \(result.completed) 项（重复 \(result.duplicates)），已匹配 \(result.skipped)，备份未确认 \(result.review)，失败 \(result.failed) 项。"
                 if mode.isBackground {
                     backgroundLastResult = !result.stopped && result.failed == 0 && result.review == 0
@@ -1342,9 +1368,13 @@ import Photos
                     self.waitingForUploadWiFi = true
                     self.statusMessage = "Waiting for Wi-Fi. Upload tasks and receipts are retained."
                 }
-                if manager.generation == owner, let journal = try? await store.loadPhotoBackups(scope: scope) {
+                if manager.generation == owner,
+                   let saved = try? await store.backupWindow(scope: scope, native: usesPersistentNativeChanges && mode.isNativeAutomatic),
+                   manager.generation == owner {
+                    let prepared = await Self.prepareColdRestoration(saved.journal.jobs, history: saved.history)
                     if manager.generation == owner {
-                        apply(journal, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan))
+                        apply(saved.journal, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan),
+                              preparedSummary: prepared.summary, preparedQueue: prepared.queue, history: saved.history)
                     }
                 }
             }
@@ -1456,15 +1486,16 @@ import Photos
 
     /// journal/scope为刚验证的当前账号快照；restoreConfiguration为false时仅保留同scope未扫描草稿。
     /// 换账号必须恢复新账号自己的选择并清除旧门禁，不能把旧账号排除规则带入新的扫描计划。
-    @concurrent private static func prepareColdRestoration(_ jobs: [PhotoBackupJob]) async
+    @concurrent private static func prepareColdRestoration(_ jobs: [PhotoBackupJob], history: [String: Int] = [:]) async
         -> (summary: PhotoBackupUnattemptedSummary, queue: PhotoBackupQueuePresentation.Restoration)
     {
-        let summary = PhotoBackupUnattemptedSummary(jobs: jobs)
+        let summary = PhotoBackupUnattemptedSummary(jobs: jobs, history: history)
         return await (summary, PhotoBackupQueuePresentation.prepareRestoration(jobs))
     }
 
     private func apply(_ journal: PhotoBackupJournal, scope: MediaAccountScope, restoreConfiguration: Bool = true,
-                       preparedSummary: PhotoBackupUnattemptedSummary? = nil, preparedQueue: PhotoBackupQueuePresentation.Restoration? = nil)
+                       preparedSummary: PhotoBackupUnattemptedSummary? = nil, preparedQueue: PhotoBackupQueuePresentation.Restoration? = nil,
+                       history: [String: Int] = [:])
     {
         if restoreConfiguration || configurationScope != scope {
             applyingConfiguration = true
@@ -1483,12 +1514,12 @@ import Photos
         configurationScope = scope
         jobs = journal.jobs
         if let preparedQueue {
-            queue.restore(preparedQueue, scope: scope)
+            queue.restore(preparedQueue, scope: scope, history: history)
         } else {
             queue.restore(journal.jobs, scope: scope)
         }
         unattemptedSummary = preparedSummary ?? .init(jobs: journal.jobs)
-        total = jobs.count
+        total = queue.total
     }
 
     /// url来自用户选定的官方导出；manager绑定当前认证身份。只读导入并原子保存，失败保留原接续快照和队列。
@@ -1540,7 +1571,7 @@ import Photos
             self?.continuityMessage = message
         }, phaseProgress: { [weak self] done, total in
             self?.phaseDone = done; self?.phaseTotal = total
-        }, serverFirst: true, verifiedCheckpoint: { [self] jobs, associations in
+        }, serverFirst: !nativePreflightStarted || queued.count > 256, verifiedCheckpoint: { [self] jobs, associations in
             try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
             // 仅重试已经回滚的本地事务，不重发网络请求。每次等待后重新核查账号和权限。
             for attempt in 0 ... 2 {
@@ -2137,7 +2168,8 @@ extension PhotoBackupController {
                     try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
                     let warm = usesPersistentNativeChanges && nativeForegroundBackupEnabled && configurationScope == scope && queue.accountScope == scope
                     if !warm {
-                        let saved = try await store.loadPhotoBackups(scope: scope)
+                        let window = try await store.backupWindow(scope: scope, native: usesPersistentNativeChanges)
+                        let saved = window.journal
                         try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
                         #if DEBUG
                             if resourceInspectionOwner != owner,
@@ -2162,10 +2194,10 @@ extension PhotoBackupController {
                             return
                         }
                         // 自动检查也复用冷启动的后台队列索引，避免查看照片时同步扫描整份日志。
-                        let prepared = await Self.prepareColdRestoration(saved.jobs)
+                        let prepared = await Self.prepareColdRestoration(saved.jobs, history: window.history)
                         try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
                         guard !running, !configuringAutomatic else { return }
-                        apply(saved, scope: scope, restoreConfiguration: false, preparedSummary: prepared.summary, preparedQueue: prepared.queue)
+                        apply(saved, scope: scope, restoreConfiguration: false, preparedSummary: prepared.summary, preparedQueue: prepared.queue, history: window.history)
                     }
                     installNativePhotoMonitor()
                     // Keep one pending event while another management operation owns the write lane.

@@ -310,7 +310,7 @@ nonisolated struct PhotoBackupUnattemptedSummary: Sendable {
     let matched: Int
 
     /// jobs来自当前账号完整冷快照；取消/失败和任何未完成尝试/回执都阻断同localID的新任务自动或批量重放。
-    init(jobs: [PhotoBackupJob]) {
+    init(jobs: [PhotoBackupJob], history: [String: Int] = [:]) {
         var blocked = Set<String>()
         var failed = 0, cancelled = 0, completed = 0, matched = 0
         // 已完成/失败/取消的分类在同一遍完成；不能为每次UI状态刷新反复复制遍历整份日志。
@@ -336,7 +336,10 @@ nonisolated struct PhotoBackupUnattemptedSummary: Sendable {
             [.queued, .paused].contains($0.stage) && !blocked.contains($0.source.localID)
                 && $0.attempts == 0 && $0.failure == nil && $0.motionAssetID == nil && $0.primaryAssetID == nil && $0.rawReceipt == nil && $0.jpegReceipt == nil
         }.map(\.id))
-        self.failed = failed; self.cancelled = cancelled; self.completed = completed; self.matched = matched
+        self.failed = failed
+        self.cancelled = cancelled + history[PhotoBackupJob.Stage.cancelled.rawValue, default: 0]
+        self.matched = matched + history[PhotoBackupJob.Stage.existing.rawValue, default: 0]
+        self.completed = completed + history[PhotoBackupJob.Stage.completed.rawValue, default: 0] + history[PhotoBackupJob.Stage.existing.rawValue, default: 0]
         attemptedOrUnconfirmed = jobs.count - eligibleJobIDs.count - failed - cancelled - completed
     }
 }

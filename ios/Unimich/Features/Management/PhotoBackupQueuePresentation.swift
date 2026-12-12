@@ -125,17 +125,31 @@ import Observation
     @ObservationIgnored private var byID: [UUID: PhotoBackupQueueItem] = [:]
     @ObservationIgnored private var counts: [String: Int] = [:]
 
+    // 仅缓存屏幕所需的历史回执，不把历史项重新加入可执行队列。
+    @ObservationIgnored private var visibleHistory: [String: PhotoBackupJob] = [:]
+
+    func rememberHistory(_ jobs: [PhotoBackupJob], scope: MediaAccountScope) {
+        guard accountScope == scope, !jobs.isEmpty else { return }
+        if visibleHistory.count + jobs.count > 512 { visibleHistory.removeAll(keepingCapacity: true) }
+        for job in jobs.suffix(512) where [.completed, .existing, .cancelled].contains(job.stage) {
+            let id = job.source.localID
+            if let old = visibleHistory[id], (old.source.modifiedAt ?? .distantPast) > (job.source.modifiedAt ?? .distantPast) { continue }
+            visibleHistory[id] = job
+        }
+        revision &+= 1
+    }
+
     /// localID 来自当前 PhotoKit 目录；读取当前账号最新版本，不为角标查询创建界面行。
     func job(localID: String) -> PhotoBackupJob? {
         _ = revision
-        guard let index = byLocalID[localID] else { return nil }
+        guard let index = byLocalID[localID] else { return visibleHistory[localID] }
         let original = rawJobs[index]
         return checkpoints[original.id] ?? original
     }
 
     var total: Int {
         _ = itemsRevision
-        return rawJobs.count
+        return counts.values.reduce(0, +)
     }
 
     /// 匿名分配计数供性能回归核对；不代表队列条目被丢弃或尚未恢复。
@@ -187,7 +201,8 @@ import Observation
         restore(Self.makeRestoration(jobs), scope: scope)
     }
 
-    func restore(_ prepared: Restoration, scope: MediaAccountScope) {
+    func restore(_ prepared: Restoration, scope: MediaAccountScope, history: [String: Int] = [:]) {
+        if accountScope != scope || history.isEmpty { visibleHistory.removeAll() }
         let old = namespace == scope.cacheNamespace ? byID : [:]
         namespace = scope.cacheNamespace
         accountScope = scope
@@ -208,7 +223,7 @@ import Observation
         positions = prepared.positions
         byLocalID = prepared.localPositions
         waitingIDs = prepared.waitingIDs; activeIDs = prepared.activeIDs; failedIDs = prepared.failedIDs
-        counts = prepared.stages
+        counts = prepared.stages.merging(history, uniquingKeysWith: +)
         currentJobID = prepared.active?.id
         currentStage = prepared.active?.stage
         publishCounts()
@@ -225,6 +240,8 @@ import Observation
         let expectedRevision = revision
         let result = await Self.mergeSnapshot(rawJobs, checkpoints: checkpoints)
         guard !Task.isCancelled, revision == expectedRevision else { return nil }
+        guard var result else { return nil }
+        result.append(contentsOf: visibleHistory.values.filter { byLocalID[$0.source.localID] == nil })
         return result
     }
 
@@ -247,7 +264,7 @@ import Observation
     }
 
     func retire() {
-        namespace = nil; accountScope = nil
+        namespace = nil; accountScope = nil; visibleHistory.removeAll()
         byID = [:]; counts = [:]; cachedItems = nil
         rawJobs = []; checkpoints = [:]; positions = [:]; byLocalID = [:]
         displayOrder = [:]; waitingIDs = []; activeIDs = []; failedIDs = []
@@ -282,6 +299,7 @@ import Observation
     func update(_ job: PhotoBackupJob, scope: MediaAccountScope) {
         guard namespace == scope.cacheNamespace, let index = positions[job.id],
               rawJobs[index].source == job.source else { return }
+        if job.stage == .completed || job.stage == .existing { rememberHistory([job], scope: scope) }
         let previous = (checkpoints[job.id] ?? rawJobs[index]).stage.rawValue
         if previous != job.stage.rawValue {
             counts[previous, default: 0] -= 1

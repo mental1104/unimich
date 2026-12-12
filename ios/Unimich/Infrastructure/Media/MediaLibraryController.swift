@@ -2347,6 +2347,18 @@ final class MediaLibraryController {
     func prepareGalleryPresence(_ assets: [TimelineAssetSummary]) async {
         guard let scope else { return }
         deviceGallery.observeRemoteAssets(assets)
+        let queue = photoBackups.queue
+        if queue.accountScope == scope {
+            let visible = Set(assets.prefix(64).compactMap { asset in
+                (asset.deviceIdentity ?? deviceGallery.identity(assetID: asset.id))?.localID
+            }.filter { queue.job(localID: $0) == nil })
+            let stamp = queue.revision
+            if !visible.isEmpty, let saved = try? await libraryIndexStore.nativeHistory(visible, scope: scope),
+               !Task.isCancelled, self.scope == scope, queue.revision == stamp {
+                queue.rememberHistory(saved, scope: scope)
+            }
+        }
+        guard !Task.isCancelled, self.scope == scope else { return }
         let ids = Array(Set(assets.filter { deviceGallery.identity(assetID: $0.id) == nil }.compactMap { UUID(uuidString: $0.id) })).sorted { $0.uuidString < $1.uuidString }
         let epoch = playbackSessionGeneration
         for start in stride(from: 0, to: ids.count, by: 64) {

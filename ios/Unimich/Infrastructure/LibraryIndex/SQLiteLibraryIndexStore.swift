@@ -113,6 +113,125 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         return try photoBackupHeader(scope: scope, database: database)?.backgroundAutomaticEnabled == true
     }
 
+    /// 窗口不含终态回执，绝不能交给整库替换接口。
+    struct BackupWindow: Sendable {
+        let journal: PhotoBackupJournal
+        let history: [String: Int]
+        let incremental: Bool
+    }
+
+    private func prepareNativeLookup(_ db: SQLiteConnection) throws {
+        // 旧库一次性建索引和计数。之后连旧版本的整库写入也由 SQLite 同事务维护。
+        guard try db.scalarInt64("SELECT count(*) FROM main.sqlite_master WHERE type='table' AND name='photo_backup_totals'") == 0 else { return }
+        try db.transaction {
+            try db.execute("CREATE INDEX IF NOT EXISTS main.photo_backup_local ON photo_backup_jobs(scope,json_extract(payload,'$.source.localID'))")
+            try db.execute("CREATE TABLE IF NOT EXISTS main.photo_backup_totals(scope TEXT NOT NULL,stage TEXT NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(scope,stage))")
+            try db.execute("INSERT OR REPLACE INTO main.photo_backup_totals SELECT scope,stage,count(*) FROM main.photo_backup_jobs GROUP BY scope,stage")
+            let add = "INSERT INTO photo_backup_totals VALUES(NEW.scope,NEW.stage,1) ON CONFLICT(scope,stage) DO UPDATE SET n=n+1;"
+            let remove = "UPDATE photo_backup_totals SET n=n-1 WHERE scope=OLD.scope AND stage=OLD.stage;"
+            try db.execute("CREATE TRIGGER IF NOT EXISTS main.backup_added AFTER INSERT ON photo_backup_jobs BEGIN \(add) END")
+            try db.execute("CREATE TRIGGER IF NOT EXISTS main.backup_removed AFTER DELETE ON photo_backup_jobs BEGIN \(remove) END")
+            try db.execute("CREATE TRIGGER IF NOT EXISTS main.backup_changed AFTER UPDATE OF stage ON photo_backup_jobs WHEN OLD.stage<>NEW.stage BEGIN \(remove) \(add) END")
+            try Task.checkCancellation()
+        }
+    }
+
+    func backupWindow(scope: MediaAccountScope, native: Bool) throws -> BackupWindow {
+        guard native, try canRead(scope), let header = try loadPhotoBackupHeader(scope: scope),
+              header.version == 5, header.scanSource == .nativeLibrary else {
+            return try .init(journal: loadPhotoBackups(scope: scope), history: [:], incremental: false)
+        }
+        let db = try photoBackupDatabase(scope: scope)
+        try prepareNativeLookup(db)
+        let key = SQLiteValue.text(scope.cacheNamespace)
+        let jobs = try db.query("""
+        SELECT job_id,stage,payload FROM main.photo_backup_jobs INDEXED BY photo_backup_jobs_queue
+        WHERE scope=? AND stage IN ('queued','paused','failed','exporting','uploadingMotion','uploadingPrimary','verifying')
+        ORDER BY position
+        """, [key], map: Self.decodePhotoBackupJob)
+        var history: [String: Int] = [:]
+        let totals = try db.query("SELECT stage,n FROM main.photo_backup_totals WHERE scope=? AND n>0", [key]) {
+            ($0.text(0), Int($0.optionalInt64(1) ?? 0))
+        }
+        for (stage, count) in totals {
+            guard let value = PhotoBackupJob.Stage(rawValue: stage) else { throw PhotoBackupStateError.invalidJournal }
+            if [.existing, .completed, .cancelled].contains(value) { history[stage] = count }
+        }
+        guard totals.reduce(0, { $0 + $1.1 }) == jobs.count + history.values.reduce(0, +) else { throw PhotoBackupStateError.invalidJournal }
+        let journal = PhotoBackupJournal(header: header, jobs: jobs)
+        try journal.validate(namespace: scope.cacheNamespace)
+        return .init(journal: journal, history: history, incremental: true)
+    }
+
+    /// 仅按发生变化的本机标识读取历史版本，保留取消、组合原片及同版本去重语义。
+    func nativeHistory(_ ids: Set<String>, scope: MediaAccountScope) throws -> [PhotoBackupJob] {
+        guard !ids.isEmpty else { return [] }
+        let db = try photoBackupDatabase(scope: scope)
+        try prepareNativeLookup(db)
+        var result: [PhotoBackupJob] = []
+        let keys = Array(ids)
+        for offset in stride(from: 0, to: keys.count, by: 256) {
+            try Task.checkCancellation()
+            let batch = keys[offset ..< min(keys.count, offset + 256)]
+            let slots = Array(repeating: "?", count: batch.count).joined(separator: ",")
+            result += try db.query("""
+            SELECT job_id,stage,payload FROM main.photo_backup_jobs INDEXED BY photo_backup_local
+            WHERE scope=? AND json_extract(payload,'$.source.localID') IN (\(slots))
+            AND stage IN ('existing','completed','cancelled') ORDER BY position
+            """, [.text(scope.cacheNamespace)] + batch.map(SQLiteValue.text), map: Self.decodePhotoBackupJob)
+        }
+        return result
+    }
+
+    /// 保持历史行和并发追加项原位。旧窗口发生变化时拒绝提交，游标也不前进。
+    func commitNativeWindow(_ journal: PhotoBackupJournal, original: BackupWindow, checkpoint: PhotoBackupNativeCheckpoint,
+                            scope: MediaAccountScope) throws {
+        let initial = original.journal
+        guard original.incremental, initial.header == journal.header, journal.nativeForegroundBackupEnabled == true,
+              journal.jobs.count >= initial.jobs.count else { throw PhotoBackupStateError.invalidTransition }
+        try journal.validate(namespace: scope.cacheNamespace)
+        try checkpoint.validate(namespace: scope.cacheNamespace)
+        let db = try photoBackupDatabase(scope: scope)
+        let key = SQLiteValue.text(scope.cacheNamespace)
+        try db.transaction {
+            guard try photoBackupHeader(scope: scope, database: db) == initial.header else { throw PhotoBackupStateError.invalidTransition }
+            for (before, after) in zip(initial.jobs, journal.jobs) {
+                try Task.checkCancellation()
+                guard before.id == after.id, before.source == after.source,
+                      try db.queryOne("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? AND job_id=?",
+                                      [key, .text(before.id.uuidString)], map: Self.decodePhotoBackupJob) == before
+                else { throw PhotoBackupStateError.invalidTransition }
+                if before != after { try updatePhotoBackupRow(after, scope: scope, database: db) }
+            }
+            var end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [key]) ?? -1
+            for job in journal.jobs.dropFirst(initial.jobs.count) {
+                try Task.checkCancellation()
+                let saved = try db.query("""
+                SELECT job_id,stage,payload FROM main.photo_backup_jobs INDEXED BY photo_backup_local
+                WHERE scope=? AND json_extract(payload,'$.source.localID')=?
+                """, [key, .text(job.source.localID)], map: Self.decodePhotoBackupJob)
+                if saved.contains(job) { continue }
+                guard job.stage == .queued, job.attempts == 0,
+                      !saved.contains(where: { $0.source == job.source || $0.completedPhysicalSource == job.source || $0.stage == .cancelled })
+                else { throw PhotoBackupStateError.invalidTransition }
+                end += 1
+                let payload = String(decoding: try JSONEncoder().encode(job), as: UTF8.self)
+                try db.execute("INSERT INTO main.photo_backup_jobs(scope,job_id,position,stage,payload) VALUES(?,?,?,?,?)",
+                               [key, .text(job.id.uuidString), .int64(end), .text(job.stage.rawValue), .text(payload)])
+            }
+            try saveNativeCheckpoint(checkpoint, scope: scope, database: db)
+            try Task.checkCancellation()
+        }
+    }
+
+    private func saveNativeCheckpoint(_ nativeCheckpoint: PhotoBackupNativeCheckpoint, scope: MediaAccountScope, database db: SQLiteConnection) throws {
+        let data = try JSONEncoder().encode(nativeCheckpoint)
+        guard data.count <= 67_108_864 else { throw PhotoBackupStateError.invalidJournal }
+        try db.execute("CREATE TABLE IF NOT EXISTS main.photo_backup_native_checkpoint(scope TEXT PRIMARY KEY REFERENCES scopes(scope) ON DELETE CASCADE,payload TEXT NOT NULL)")
+        try db.execute("INSERT INTO main.photo_backup_native_checkpoint(scope,payload) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload",
+                       [.text(scope.cacheNamespace), .text(String(decoding: data, as: UTF8.self))])
+    }
+
     /// 仅追加从未见过的 Photos 新增项，不提交变更游标。下轮扫描仍须核实版本、权限和重复项。
     func admitNativeInsertions(_ sources: [PhotoBackupSource], scope: MediaAccountScope) throws -> [PhotoBackupJob] {
         try Task.checkCancellation()
@@ -120,13 +239,14 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         guard !sources.isEmpty, sources.count <= 256, ids.count == sources.count, !ids.contains(""),
               try canRead(scope) else { return [] }
         let db = try photoBackupDatabase(scope: scope)
+        try prepareNativeLookup(db)
         var added: [PhotoBackupJob] = []
         try db.transaction {
             guard let header = try photoBackupHeader(scope: scope, database: db),
                   header.version == 5, header.scanSource == .nativeLibrary, header.nativeForegroundBackupEnabled == true else { return }
             let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
             let seen = Set(try db.query("""
-            SELECT DISTINCT json_extract(payload,'$.source.localID') FROM main.photo_backup_jobs
+            SELECT DISTINCT json_extract(payload,'$.source.localID') FROM main.photo_backup_jobs INDEXED BY photo_backup_local
             WHERE scope=? AND json_extract(payload,'$.source.localID') IN (\(slots))
             """, [.text(scope.cacheNamespace)] + ids.map(SQLiteValue.text)) { $0.text(0) })
             let end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [.text(scope.cacheNamespace)]) ?? -1
@@ -192,11 +312,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             }
             if let nativeCheckpoint {
                 guard journal.scanSource == .nativeLibrary else { throw PhotoBackupStateError.invalidJournal }
-                let data = try JSONEncoder().encode(nativeCheckpoint)
-                guard data.count <= 67_108_864 else { throw PhotoBackupStateError.invalidJournal }
-                try db.execute("CREATE TABLE IF NOT EXISTS main.photo_backup_native_checkpoint(scope TEXT PRIMARY KEY REFERENCES scopes(scope) ON DELETE CASCADE,payload TEXT NOT NULL)")
-                try db.execute("INSERT INTO main.photo_backup_native_checkpoint(scope,payload) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload",
-                               [.text(scope.cacheNamespace), .text(String(decoding: data, as: UTF8.self))])
+                try saveNativeCheckpoint(nativeCheckpoint, scope: scope, database: db)
             } else if invalidateNativeCheckpoint,
                       try db.scalarInt64("SELECT count(*) FROM main.sqlite_master WHERE type='table' AND name='photo_backup_native_checkpoint'") == 1
             {

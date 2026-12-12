@@ -89,6 +89,16 @@ actor LocalPhotoDisplayReconciliationStore: LocalPhotoDisplayReconciliationStori
         var decoder = try LocalMediaMetadataStreamDecoder(cloudIDs: cloudIDs)
         try db.transaction {
             guard try db.text("SELECT value FROM meta WHERE key='active'") == snapshotID.uuidString else { throw CancellationError() }
+            if let cloudIDs, cloudIDs.count <= 256 {
+                // 使用已验收快照的云端身份索引，同一资产的来源标记仍交由原解码器一并核验。
+                let values = [DisplayDBValue.text(snapshotID.uuidString), .text(snapshotID.uuidString)] + cloudIDs.sorted().map(DisplayDBValue.text)
+                let sql = "SELECT asset_id,key,value FROM metadata_rows WHERE snapshot_id=? AND asset_id IN (SELECT asset_id FROM metadata_rows WHERE snapshot_id=? AND cloud_id IN (" + Self.placeholders(cloudIDs.count) + ")) ORDER BY asset_id,key LIMIT 4097"
+                try Task.checkCancellation()
+                let matches = try rows(db, sql, values)
+                guard matches.count <= 4096 else { throw LocalPhotoDisplayReconciliationError.limitExceeded }
+                try decoder.appendPersisted(matches)
+                return
+            }
             var offset = 0
             while true {
                 try Task.checkCancellation()
