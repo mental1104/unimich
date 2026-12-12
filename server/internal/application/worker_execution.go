@@ -132,6 +132,10 @@ func (s *WorkerExecution) attempt(ctx context.Context, job ports.QueuedJob) erro
 	if outcome == domain.WorkerJobFailed && isPipelineWorkerQueue(job.Queue) {
 		return &domain.UnrecoverableJobError{Message: "Job handler returned failed: " + job.Name}
 	}
+	ledgerOutcome := outcome
+	if outcome == domain.WorkerJobNoStreams && task.Stage == "thumbnail-generation" {
+		outcome = domain.WorkerJobSkipped
+	}
 	if err := s.events.JobSucceeded(ctx, job, outcome); err != nil {
 		return err
 	}
@@ -139,7 +143,7 @@ func (s *WorkerExecution) attempt(ctx context.Context, job ports.QueuedJob) erro
 		return nil
 	}
 	if tracked && task.Stage != "metadata-extraction" {
-		if err := s.ledger.FinishWorkerTask(ctx, task, outcome); err != nil {
+		if err := s.ledger.FinishWorkerTask(ctx, task, ledgerOutcome); err != nil {
 			return err
 		}
 	}

@@ -12,6 +12,7 @@ type QueueStatistics struct {
 
 // PipelineStage 表示一个处理节点的全局资产或人脸数量；零值仍输出完整字段以保持管理页契约。
 type PipelineStage struct {
+	Skipped    int64  `json:"skipped,omitempty"`
 	Total      int64  `json:"total"`
 	Completed  int64  `json:"completed"`
 	Blocked    int64  `json:"blocked"`

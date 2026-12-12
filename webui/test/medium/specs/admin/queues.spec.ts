@@ -94,7 +94,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(ingestNode).toHaveCSS('border-color', border);
   await expect(ingestNode.getByText('✅')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(ingestNode).toContainText('pipeline.retained_failed');
+  await expect(ingestNode).not.toContainText('pipeline.retained_failed');
   await expect(canvas.getByRole('button', { name: /pipeline.blocked 360/ })).toBeVisible();
   for (const source of ['scan', 'watch', 'mobile', 'web']) {
     await canvas.getByRole('button', { name: new RegExp('pipeline.' + source + ' ') }).click();
@@ -325,4 +325,79 @@ test('previews photo pairs without writing until confirmation', async ({ page, a
   await page.getByRole('button', { name: 'confirm', exact: true }).click();
   await expect(page.getByText('photo_pairs.empty')).toBeVisible();
   expect(writes).toBe(1);
+});
+
+test('keeps empty media out of failed thumbnail retries', async ({ page, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const jobs: string[][] = [];
+  const statistics = { active: 0, waiting: 0, completed: 2311, failed: 1658, paused: 0, delayed: 0 };
+  await page.route('**/api/queues/*', (route) =>
+    route.fulfill({ json: { name: route.request().url().split('/').at(-1), statistics, isPaused: false } }),
+  );
+  await page.route('**/api/queues', (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: QueueName.MetadataExtraction,
+          isPaused: false,
+          statistics,
+          metadataProgress: {
+            total: 3,
+            completed: 3,
+            failed: 0,
+            running: 0,
+            queued: 0,
+            skipped: 0,
+            notStarted: 0,
+            pipeline: {
+              thumbnailGeneration: { total: 3, completed: 1, failed: 1, skipped: 1, blocked: 0, notStarted: 0 },
+            },
+          },
+        },
+        { name: QueueName.ThumbnailGeneration, isPaused: false, statistics },
+      ],
+    }),
+  );
+  await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  await page.route('**/api/fork/thumbnail-issues?*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'failed',
+          path: 'synthetic/image.jpg',
+          status: 'failed',
+          reason: 'JPEG decoding error',
+          attempts: 2,
+          last: null,
+        },
+        {
+          id: 'empty',
+          path: 'synthetic/video.mp4',
+          status: 'skipped',
+          reason: 'no-media-streams',
+          attempts: 1,
+          last: null,
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/fork/thumbnail-issues/retry', (route) => {
+    jobs.push(route.request().postDataJSON().ids);
+    return route.fulfill({ json: { accepted: 1 } });
+  });
+  await page.goto(Route.queues());
+  const node = page
+    .getByRole('region', { name: 'pipeline.canvas' })
+    .getByRole('button', { name: /thumbnail_generation_job/ });
+  await expect(node).toContainText('asset_skipped');
+  await expect(node).not.toContainText('1,658');
+  await node.click();
+  const panel = page.getByRole('complementary');
+  await expect(panel).toContainText('pipeline.no_streams');
+  await panel.getByRole('button', { name: /pipeline.retry_page/ }).click();
+  await expect.poll(() => jobs).toEqual([['failed']]);
+  await panel.getByRole('listitem').filter({ hasText: 'video.mp4' }).getByRole('button').click();
+  await expect.poll(() => jobs).toEqual([['failed'], ['empty']]);
+  await panel.getByText('pipeline.job_history').click();
+  await expect(panel.getByText(/pipeline.retained_failed/)).toBeVisible();
 });

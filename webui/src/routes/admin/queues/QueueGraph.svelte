@@ -34,6 +34,7 @@
   import PipelineCanvas from './PipelineCanvas.svelte';
   import PipelineDetails from './PipelineDetails.svelte';
   import QueuePanel from './QueuePanel.svelte';
+  import ThumbnailIssues from './ThumbnailIssues.svelte';
   import { readHistory, saveHistory } from './pipeline-history.ts';
   import { watchProgress } from './pipeline-progress.svelte.ts';
 
@@ -443,9 +444,6 @@
             {/if}
           {:else}
             <p class="text-xs font-medium text-gray-600 dark:text-gray-300">{$t('pipeline.global_controls')}</p>
-            {#if !asset && current.runtime.retained && current.runtime.failed}
-              <p class="text-sm text-amber-700 dark:text-amber-300">{$t('pipeline.failure_note')}</p>
-            {/if}
             {#if selected === QueueName.Library && hash && hash.total > 0}
               <p>
                 {$t('pipeline.external_hashes_count', {
@@ -493,6 +491,7 @@
               {/if}
             {/if}
             {#if selected === QueueName.NikonPairing}<PhotoPairs />{/if}
+            {#if !asset && selected === QueueName.ThumbnailGeneration}<ThumbnailIssues />{/if}
             <QueuePanel
               embedded={selected !== QueueName.MetadataExtraction}
               queues={visibleQueues}

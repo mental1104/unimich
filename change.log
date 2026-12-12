@@ -1,3 +1,10 @@
+2026-12-12 缩略图修复、零轨道视频与当前异常重试
+- 来源 dev bd909de6a，沿用官方 v3.4.2，未同步上游。保留并行发布的照片配对和原队列语义。worker_thumbnails_asset.go 对普通预览和缩略图按短边换算 8192 长边预算，严格 JPEG 解码失败时 workerthumbnails 用受限 FFmpeg 单帧 PNG 回退。无 asset_video 时仅将 ffprobe 确认零轨道的容器记作 skipped/no-media-streams，非强制补缺跳过未更新项，保留手动重试。沿用原视频选帧处理已入库 INSV，未改变新文件扫描策略或实现全景拼接。
+- queue_progress.sql 和 sqlc 生成查询按已完成优先，将零轨道和依赖它的未完成阶段单列 skipped。新增管理员 GET /api/fork/thumbnail-issues 与 POST /api/fork/thumbnail-issues/retry，限制 100 项，重查缺失产物、按资产去重。Web PipelineNode、QueueGraph、QueueCard、ThumbnailIssues 区分覆盖和历史，支持路径、原因、时间、尝试次数、单项和本页失败项重试。无生产 DDL、原片、官方 SDK 或原生客户端变更。
+- Mac 内置 SSD 复用组件缓存，Linux amd64 API/Worker vet、构建和镜像校验通过。Go application、workerthumbnails 和 httpapi 通过（路由测试以临时 docs 链接读取 doc/engineering 现有清单）。含 Linux inotify 的 postgres/jobqueue 包在 macOS 无法原生跑测试，目标平台 vet 通过。Web TS、Svelte、定向 ESLint、11 单测、构建和本机及线上静态包 Chromium 队列 6 例均通过（模拟接口）。两个接口匿名 401，详情 SQL 实查 17 项，未实测管理员登录后的按钮提交和官方客户端。
+- NAS 上线 unimich-api/worker:thumb-1212-r2，基于 1027fed23 中的服务代码，二进制摘要与 Mac 一致，均 healthy。Web 1299 文件及服务首页摘要验证通过。经既有生产者限定 4+66 项，16 超长图、3 JPEG 回退、34 INSV 完成，53 个预览和 53 个缩略图均能读取尺寸，最大长边 8189。17 个 MP4 零轨道，未发现同账号同名有视频轨道的替代资产，未恢复原片。实际缩略图、智能搜索、检测、OCR 各 162011/162028，跳过 17，失败与阻塞均 0，重复检测 114767/114784 跳过 17。未逐张验收缺损区域或测试未来替换原片事件。
+- 交付 20261212-thumb 保留 r2 归档和检查记录，删除未上线 r1 镜像及约 968 MiB 重复包、临时工具与范围文件。若异常使用 NAS thumb-1212 的 previous 文件对照恢复 photo-pair-20261212-r1 与 web-thumb-20261212 的 previous.tar.gz，保留派生文件、账本和队列，旧版不展示跳过原因。
+
 2026-12-12 通用照片配对与历史候选确认
 - 基于 dev bc080cab5，沿用官方 v3.4.2，未同步上游。保留 nikonPairing 和 raw-pairing 任务标识、原堆叠通知和 Live Photo 视频关联。Go worker 在元数据后检查符合范围的照片，新上传和导入等在缩略图成功后复核。postgres/photo_match、photo_visual、raw_pairing 和 SQLC 查询按同一账户、图库、来源及可见范围匹配，优先同目录同名且信息佐证的 RAW 和成片，视觉候选要求 JPEG 预览校验，锁内复核成员与主图，不合并已有堆叠。历史 1 条失败为 stack_primaryAssetId_uq 冲突，保留现场，未批量回填或重试。
 - queue_progress 统计在线、未删除、时间线或归档图片，排除上传编辑版本。已有堆叠或已检查计入覆盖，保留失败和执行中状态。Web QueueGraph、PhotoPairs 及中英文文案显示配对覆盖与本人历史预览。新增管理员 GET /api/admin/fork/photo-pairs 和 POST /api/admin/fork/photo-pairs/{first}/{second}，单对确认复核写权限。未改原 API、SDK、数据库结构或移动端。

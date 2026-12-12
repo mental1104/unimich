@@ -25,7 +25,7 @@ func (s *IdentityStore) WorkerThumbnailAssets(ctx context.Context, force, fullsi
 		}
 		query += ` WHERE a."deletedAt" IS NULL AND a.visibility<>'hidden'`
 		if !force {
-			query += ` AND(NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='thumbnail') OR NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='preview') OR(a."isEdited" IS TRUE AND NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='fullsize' AND f."isEdited" IS TRUE))OR a.thumbhash IS NULL`
+			query += ` AND NOT EXISTS(SELECT 1 FROM fork_asset_task_status s WHERE s."assetId"=a.id AND s."taskName"='thumbnail-generation' AND s.status='skipped' AND s."errorMessage"='no-media-streams' AND s."completedAt">=a."updatedAt") AND(NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='thumbnail') OR NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='preview') OR(a."isEdited" IS TRUE AND NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='fullsize' AND f."isEdited" IS TRUE))OR a.thumbhash IS NULL`
 			if fullsize {
 				query += ` OR(NOT EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=a.id AND f.type='fullsize') AND f_unaccent(a."originalFileName")LIKE ANY($1::text[]))`
 				args = append(args, workerThumbnailUnsupportedPatterns)

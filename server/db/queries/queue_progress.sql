@@ -53,6 +53,9 @@ WITH pending AS (SELECT unnest(sqlc.arg(library_ids)::uuid[]) AS "libraryId", un
         SELECT t.name, t.unit, CASE
           WHEN t.name='nikonPairing' AND s.status IN ('failed','queued','running') THEN s.status
           WHEN t.done OR (t.name = 'nikonPairing' AND s.status IN ('completed', 'skipped')) THEN 'completed'
+          WHEN t.name IN ('thumbnailGeneration','smartSearch','faceDetection','ocr','duplicateDetection')
+            AND t.id IN (SELECT st."assetId" FROM fork_asset_task_status st
+              WHERE st."taskName"='thumbnail-generation' AND st.status='skipped' AND st."errorMessage"='no-media-streams') THEN 'skipped'
           WHEN NOT t.ready THEN 'blocked'
           WHEN s.status IN ('failed', 'queued', 'running') THEN s.status
           ELSE 'notStarted' END AS state
@@ -73,6 +76,7 @@ WITH pending AS (SELECT unnest(sqlc.arg(library_ids)::uuid[]) AS "libraryId", un
       )
       SELECT name, unit, count(*) AS total,
         count(*) FILTER (WHERE state = 'completed') AS completed,
+        count(*) FILTER (WHERE state = 'skipped') AS skipped,
         count(*) FILTER (WHERE state = 'blocked') AS blocked,
         count(*) FILTER (WHERE state = 'failed') AS failed,
         count(*) FILTER (WHERE state = 'queued') AS queued,

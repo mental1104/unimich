@@ -104,6 +104,15 @@ function coverageState(
   if (progress.failed) return 'failed';
   if (progress.blocked) return 'blocked';
   if (
+    id !== QueueName.MetadataExtraction &&
+    progress.skipped &&
+    progress.completed + progress.skipped === progress.total &&
+    !progress.queued &&
+    !progress.running &&
+    !progress.notStarted
+  )
+    return 'skipped';
+  if (
     progress.completed !== progress.total ||
     progress.queued ||
     progress.running ||

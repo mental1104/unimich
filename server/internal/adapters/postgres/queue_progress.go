@@ -31,7 +31,7 @@ func (s *MediaStore) MetadataQueueProgress(ctx context.Context, pending []domain
 		pipeline[name] = domain.PipelineStage{Unit: unit}
 	}
 	for _, row := range rows {
-		pipeline[row.Name] = domain.PipelineStage{Total: row.Total, Completed: row.Completed, Blocked: row.Blocked, Failed: row.Failed, Queued: row.Queued, Running: row.Running, NotStarted: row.NotStarted, Unit: row.Unit}
+		pipeline[row.Name] = domain.PipelineStage{Skipped: row.Skipped, Total: row.Total, Completed: row.Completed, Blocked: row.Blocked, Failed: row.Failed, Queued: row.Queued, Running: row.Running, NotStarted: row.NotStarted, Unit: row.Unit}
 	}
 	return domain.MetadataProgress{Total: counts.Total, Completed: counts.Completed, Queued: counts.Queued, Running: counts.Running, Failed: counts.Failed, Skipped: counts.Skipped, NotStarted: counts.NotStarted, Pipeline: pipeline}, nil
 }

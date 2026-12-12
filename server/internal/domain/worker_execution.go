@@ -4,9 +4,10 @@ package domain
 type WorkerJobOutcome string
 
 const (
-	WorkerJobSuccess WorkerJobOutcome = "success"
-	WorkerJobSkipped WorkerJobOutcome = "skipped"
-	WorkerJobFailed  WorkerJobOutcome = "failed"
+	WorkerJobNoStreams WorkerJobOutcome = "no-media-streams"
+	WorkerJobSuccess   WorkerJobOutcome = "success"
+	WorkerJobSkipped   WorkerJobOutcome = "skipped"
+	WorkerJobFailed    WorkerJobOutcome = "failed"
 )
 
 // WorkerTaskRef 指向原 fork_asset_task_status 的精确资产阶段，不包含数据库句柄。

@@ -158,3 +158,13 @@ func TestWorkerExecutionAgainstTypeScript(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyVideoFinishesSkippedWithReason(t *testing.T) {
+	outcome := string(domain.WorkerJobNoStreams)
+	rec := &executionRecorder{input: executionCase{Outcome: &outcome}}
+	execution := application.NewWorkerExecution(rec, rec, rec, rec)
+	err := execution.Run(context.Background(), ports.QueuedJob{Queue: "thumbnailGeneration", Name: "AssetGenerateThumbnails", Data: json.RawMessage(`{"id":"sample"}`)})
+	if err != nil || !reflect.DeepEqual(rec.trace, []string{"event:start", "ledger:start|sample|thumbnail-generation", "handler", "event:success|skipped", "ledger:finish|sample|thumbnail-generation|no-media-streams", "followup", "event:complete"}) {
+		t.Fatalf("unexpected result %v %v", err, rec.trace)
+	}
+}

@@ -9,6 +9,8 @@ import (
 
 // manualJobRoutes 在 r 注册手动任务和真实队列作业查询；其余队列控制尚未完成时不挂占位控制器。
 func (s *Server) manualJobRoutes(r chi.Router) {
+	s.route(r, "GET", "/api/fork/thumbnail-issues", "queueJob.read", true, s.thumbnailIssues)
+	s.route(r, "POST", "/api/fork/thumbnail-issues/retry", "job.create", true, s.retryThumbnails)
 	s.route(r, "GET", "/api/jobs", "job.read", true, s.queueStatusLegacy)
 	s.route(r, "GET", "/api/queues", "queue.read", true, s.queueStatusList)
 	s.route(r, "GET", "/api/queues/{name}", "queue.read", true, s.queueStatusGet)

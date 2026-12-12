@@ -119,6 +119,8 @@ describe('pipeline presentation', () => {
     const snapshot = { queues, timelineStale: false, iphoneStale: false };
     expect(pipelineRuntime({ queue: QueueName.Ocr }, snapshot, false).state).toBe('blocked');
     expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('ungrouped');
+    Object.assign(stage, { blocked: 0, skipped: 2 });
+    expect(pipelineRuntime({ queue: QueueName.Ocr }, snapshot, false).state).toBe('skipped');
   });
 
   it('leaves continuous input sources uncounted', () => {

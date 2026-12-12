@@ -49,6 +49,9 @@ func (s *ManualJobs) EnqueueManual(ctx context.Context, job domain.ManualJob) (s
 	if job.Name == "DatabaseBackup" || job.Name == "FacialRecognitionQueueAll" {
 		options = &bullmq.JobOptions{Deduplication: &bullmq.DeduplicationOptions{ID: job.Name}}
 	}
+	if job.Name == "AssetGenerateThumbnails" && job.Data.ID != "" {
+		options = &bullmq.JobOptions{Deduplication: &bullmq.DeduplicationOptions{ID: "thumbnail-repair-" + job.Data.ID}}
+	}
 	row, e := addObserved(ctx, q, job.Name, job.Data, options)
 	if e != nil {
 		return "", e

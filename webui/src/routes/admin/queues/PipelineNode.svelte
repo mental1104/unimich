@@ -40,11 +40,16 @@
     [
       { label: $t('waiting'), value: runtime.waiting, color: 'text-amber-700 dark:text-amber-300' },
       { label: $t('active'), value: runtime.active, color: 'text-blue-700 dark:text-blue-300' },
-      { label: $t(runtime.retained ? 'pipeline.retained' : 'completed'), value: runtime.completed, color: '' },
+      { label: $t('completed'), value: runtime.retained ? runtime.coverage?.completed : runtime.completed, color: '' },
       {
-        label: $t(runtime.retained ? 'pipeline.retained_failed' : 'failed'),
-        value: runtime.failed,
-        color: runtime.retained ? 'text-amber-700 dark:text-amber-300' : 'text-red-600 dark:text-red-300',
+        label: $t('failed'),
+        value: runtime.retained ? runtime.coverage?.failed : runtime.failed,
+        color: 'text-red-600 dark:text-red-300',
+      },
+      {
+        label: $t('asset_skipped'),
+        value: runtime.coverage?.skipped || undefined,
+        color: 'text-amber-700 dark:text-amber-300',
       },
     ].filter((item) => item.value !== undefined),
   );

@@ -24,6 +24,12 @@ func (s *IdentityStore) FinishWorkerTask(ctx context.Context, task domain.Worker
 	switch outcome {
 	case domain.WorkerJobSuccess:
 		status = "completed"
+	case domain.WorkerJobNoStreams:
+		if task.Stage != "thumbnail-generation" {
+			return errors.New("invalid no-stream task")
+		}
+		_, err := s.pool.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped',"completedAt"=now(),"updatedAt"=now(),"failedAt"=NULL,"errorMessage"='no-media-streams' WHERE "assetId"=$1 AND "taskName"='thumbnail-generation' AND status='running'`, task.AssetID)
+		return err
 	case domain.WorkerJobSkipped:
 		status = "skipped"
 	default:

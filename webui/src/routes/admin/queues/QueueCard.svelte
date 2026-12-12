@@ -78,14 +78,6 @@
           href={Route.viewQueue(queue)}
         />
         <div class="flex gap-2">
-          {#if statistics.failed > 0}
-            <Badge
-              onClose={() => onCommand({ command: QueueCommand.ClearFailed, force: false })}
-              translations={{ close: $t('clear_message') }}
-            >
-              {$t('admin.jobs_failed', { values: { jobCount: statistics.failed.toLocaleString($locale) } })}
-            </Badge>
-          {/if}
           {#if statistics.delayed > 0}
             <Badge>
               {$t('admin.jobs_delayed', { values: { jobCount: statistics.delayed.toLocaleString($locale) } })}
@@ -108,14 +100,31 @@
         </div>
       {/if}
 
-      <div class="grid grid-cols-3 gap-2 text-sm tabular-nums">
-        {#each [[$t('waiting'), statistics.waiting], [$t('active'), statistics.active], [$t('pipeline.retained'), statistics.completed]] as [label, count] (label)}
+      <div class="grid grid-cols-2 gap-2 text-sm tabular-nums">
+        {#each [[$t('waiting'), statistics.waiting], [$t('active'), statistics.active]] as [label, count] (label)}
           <div>
             <p class="text-xs text-gray-600 dark:text-gray-300">{label}</p>
             <strong>{count.toLocaleString($locale)}</strong>
           </div>
         {/each}
       </div>
+      <details class="mt-2 text-sm">
+        <summary class="cursor-pointer text-primary">{$t('pipeline.job_history')}</summary>
+        <p class="my-2">
+          {$t('pipeline.retained')}
+          {statistics.completed.toLocaleString($locale)} · {$t('pipeline.retained_failed')}
+          {statistics.failed.toLocaleString($locale)}
+        </p>
+        <p class="text-xs">{$t('pipeline.failure_note')}</p>
+        {#if statistics.failed > 0}
+          <Badge
+            onClose={() => onCommand({ command: QueueCommand.ClearFailed, force: false })}
+            translations={{ close: $t('clear_message') }}
+          >
+            {$t('admin.jobs_failed', { values: { jobCount: statistics.failed.toLocaleString($locale) } })}
+          </Badge>
+        {/if}
+      </details>
       {#if queue.name === QueueName.MetadataExtraction && queue.metadataProgress && queue.metadataProgress.total > 0}
         {const progress = $derived(queue.metadataProgress)}
         {const percent = $derived(Math.floor((progress.completed / progress.total) * 100))}

@@ -99,6 +99,19 @@ func (s *WorkerAssetThumbnails) HandleWorkerJob(ctx context.Context, job ports.Q
 	if edited {
 		return s.edit(ctx, *asset, image)
 	}
+	if asset.Type == "VIDEO" && asset.Video == nil {
+		if probe, ok := s.video.(interface {
+			NoMediaStreams(context.Context, string) (bool, error)
+		}); ok {
+			empty, cause := probe.NoMediaStreams(ctx, asset.OriginalPath)
+			if cause != nil {
+				return "", cause
+			}
+			if empty {
+				return domain.WorkerJobNoStreams, nil
+			}
+		}
+	}
 	return s.generate(ctx, *asset, image)
 }
 
@@ -268,6 +281,9 @@ func (s *WorkerAssetThumbnails) renderImage(ctx context.Context, asset ports.Wor
 	}
 	render := func(file ports.WorkerThumbnailFile, encoding ports.WorkerThumbnailEncoding, tier int) func() error {
 		return func() error {
+			if encoding.Size > 0 && !edited {
+				encoding.Size = boundedThumbnailSize(decoded.pixels.Width, decoded.pixels.Height, encoding.Size)
+			}
 			_, err := s.renderer.RenderWorkerThumbnail(ctx, decoded.pixels, ports.WorkerThumbnailRenderOptions{Colorspace: decoded.colorspace, Format: encoding.Format, Size: encoding.Size, Quality: encoding.Quality, Progressive: encoding.Progressive, DecodingTier: tier, Edits: edits}, file.Path)
 			return err
 		}
@@ -600,4 +616,13 @@ func (s *WorkerAssetThumbnails) edit(ctx context.Context, asset ports.WorkerThum
 		return "", err
 	}
 	return domain.WorkerJobSuccess, nil
+}
+
+// 原生工具按短边缩放，超长截图需同时约束长边，保持原片和全尺寸输出不变。
+func boundedThumbnailSize(width, height, size int) int {
+	long, short := max(width, height), min(width, height)
+	if long <= 8192 || short <= 0 || size <= 0 {
+		return size
+	}
+	return min(size, max(1, int(8192*int64(short)/int64(long))))
 }

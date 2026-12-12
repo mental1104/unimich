@@ -9,6 +9,7 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"io"
+	"log/slog"
 	"math"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Renderer 只借用固定原生工具路径，拥有各次调用的临时像素文件，不启动常驻进程或持有业务连接。
@@ -209,6 +211,15 @@ func (s *Renderer) DecodeWorkerThumbnail(ctx context.Context, path string, optio
 		}
 	}
 	raw, err := s.native(ctx, "decode", path, output, options.Colorspace, boolOption(options.ProcessInvalidImages), orientation, strconv.Itoa(options.Size))
+	if err != nil && ctx.Err() == nil && jpegSource(path) && !options.ProcessInvalidImages {
+		originalErr := err
+		raw, err = s.recoverJPEG(ctx, path, output, options.Colorspace, orientation, options.Size)
+		if err != nil {
+			err = errors.Join(originalErr, err)
+		} else {
+			slog.Warn("Recovered JPEG via FFmpeg; visual integrity not guaranteed")
+		}
+	}
 	if err != nil {
 		_ = release()
 		return ports.WorkerThumbnailPixels{}, err
@@ -353,3 +364,69 @@ func (s *Renderer) CopyWorkerThumbnailTagGroup(ctx context.Context, group, sourc
 }
 
 var _ ports.WorkerThumbnailRenderer = (*Renderer)(nil)
+
+func jpegSource(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".jpg", ".jpeg", ".jpe":
+		return true
+	}
+	return false
+}
+
+// 严格解码失败后仅允许读取一帧本地 JPEG。FFmpeg 自动处理旋转，临时 PNG 仍走原像素处理链。
+func (s *Renderer) recoverJPEG(ctx context.Context, path, output, colour, orientation string, size int) ([]byte, error) {
+	tmp, release, err := s.temporaryFile()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	args := []string{"-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-threads", "1", "-f", "mjpeg"}
+	if orientation != "auto" {
+		args = append(args, "-noautorotate")
+	}
+	args = append(args, "-i", path, "-frames:v", "1", "-threads", "1", "-c:v", "png", "-f", "image2", "-update", "1", "-y", tmp)
+	cmd := exec.CommandContext(ctx, mediaTool("FFMPEG"), args...)
+	cmd.Env = []string{"LANG=C", "HOME=/tmp"}
+	if err = cmd.Run(); err != nil {
+		return nil, fmt.Errorf("JPEG fallback: %w", err)
+	}
+	return s.native(ctx, "decode", tmp, output, colour, "0", orientation, strconv.Itoa(size))
+}
+
+func mediaTool(name string) string {
+	if path := os.Getenv("UNIMICH_WORKER_" + name); filepath.IsAbs(path) {
+		return path
+	}
+	return "/usr/bin/" + strings.ToLower(name)
+}
+
+// 只有容器识别成功且明确报告零轨道时才能跳过，探测失败保留为可诊断错误。
+func (s *VideoRenderer) NoMediaStreams(ctx context.Context, path string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, mediaTool("FFPROBE"), "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=nb_streams,format_name", "-of", "json", path)
+	cmd.Env = []string{"LANG=C", "HOME=/tmp"}
+	data, err := cmd.Output()
+	if err != nil {
+		return false, fmt.Errorf("probe missing video metadata: %w", err)
+	}
+	return emptyContainer(data)
+}
+
+func emptyContainer(data []byte) (bool, error) {
+	var probe struct {
+		Format struct {
+			Streams *int   `json:"nb_streams"`
+			Name    string `json:"format_name"`
+		}
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return false, err
+	}
+	if probe.Format.Streams == nil || probe.Format.Name == "" || *probe.Format.Streams < 0 {
+		return false, errors.New("incomplete container probe")
+	}
+	return *probe.Format.Streams == 0, nil
+}
