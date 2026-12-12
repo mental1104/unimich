@@ -1,3 +1,4 @@
+import type { ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
 import type { IphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
@@ -8,6 +9,7 @@ export type Runtime = {
   state: PipelineState;
   devices?: number;
   xmp?: boolean;
+  phone?: Pick<IphoneBackupProgress, 'ready' | 'total'>;
   waiting?: number;
   active?: number;
   completed?: number;
@@ -34,14 +36,46 @@ type Snapshot = {
   previous?: QueueResponseDto['metadataProgress'];
   asset?: AssetResponseDto;
   timeline?: TimelineDateProgress;
+  inventory?: ContentInventoryProgress;
+  inventoryStale?: boolean;
   iphone?: IphoneBackupProgress;
   timelineStale: boolean;
   iphoneStale: boolean;
 };
 
+// 全库与手机备份存在交集。两个分母单列，批次的作业数不能当作资产数。
+function fingerprintRuntime({ inventory, inventoryStale, iphone, iphoneStale }: Snapshot): Runtime {
+  const phone = iphone?.enabled ? iphone : undefined;
+  const stale = inventoryStale || iphoneStale;
+  const result: Runtime = { state: 'loading', stale, phone };
+  if (inventory) result.coverage = { completed: inventory.ready, total: inventory.total, failed: inventory.failed };
+  if (stale) return { ...result, state: 'unavailable' };
+  const queue = inventory?.queue;
+  const counts = queue?.counts;
+  if (counts?.active || phone?.state === 'running') result.state = 'running';
+  else if (inventory?.failed || phone?.state === 'failed' || (counts?.failed && inventory?.pending))
+    result.state = 'failed';
+  else if (queue?.paused || phone?.state === 'paused') result.state = 'paused';
+  else if (phone?.state === 'queued') result.state = 'queued';
+  else if (counts && ['waiting', 'paused', 'waiting-children', 'delayed'].some((key) => counts[key]))
+    result.state = queue?.workerOnline ? 'queued' : 'blocked';
+  else if (inventory && iphone) {
+    if (
+      inventory.pending ||
+      inventory.ready !== inventory.total ||
+      phone?.pending ||
+      (phone && phone.ready !== phone.total)
+    )
+      result.state = 'incomplete';
+    else if (inventory.gateRequested && !inventory.gateReady) result.state = 'blocked';
+    else result.state = inventory.total || phone?.total ? 'completed' : 'idle';
+  }
+  return result;
+}
+
 /** 队列保留的作业数与数据库覆盖率口径不同。单资产模式只显示任务账本。 */
 export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled: boolean): Runtime {
-  const { queues, asset, timeline, iphone, timelineStale, iphoneStale } = snapshot;
+  const { queues, asset, timeline, timelineStale } = snapshot;
   const id = node.queue;
   if (id === 'mobile' && snapshot.devices !== undefined) return { state: 'source', devices: snapshot.devices };
   if (isSource(id)) return { state: 'source' };
@@ -57,15 +91,7 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       // 在线图片总数与全量日期任务账本的范围不同，不能换算完成率。
     };
   }
-  if (id === 'iphone') {
-    return {
-      state: iphone?.state ?? 'loading',
-      waiting: iphone?.pending,
-      completed: iphone?.ready,
-      coverage: iphone && { completed: iphone.ready, total: iphone.total },
-      stale: iphoneStale,
-    };
-  }
+  if (id === 'fingerprints') return fingerprintRuntime(snapshot);
   const queue = queues.find((q) => q.name === id);
   const live = queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress;
   const metadata = live ?? snapshot.previous;

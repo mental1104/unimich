@@ -2916,6 +2916,10 @@
   "saved_searches_rename_folder": "Rename folder",
   "saved_searches_select_rule": "Create a smart album to collect matching photos automatically.",
   "content_inventory": {
+    "node": "Content fingerprints",
+    "index": "Library index",
+    "backup": "Phone matching",
+    "hint": "File hashing can start at ingestion independently of metadata. SHA-1 supports backup matching and SHA-256 identifies exact files. Supported images also get a body fingerprint that excludes editable EXIF. Index and phone coverage overlap and can be backfilled independently.",
     "title": "Content fingerprint backfill",
     "description": "Index all stored content before enabling global deduplication. Upload deduplication remains synchronous.",
     "counts": "Verified {ready} / {total}; pending {pending}, failed {failed}, offline {offline}",

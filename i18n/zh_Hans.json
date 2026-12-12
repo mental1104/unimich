@@ -2892,6 +2892,10 @@
   "saved_searches_rename_folder": "重命名文件夹",
   "saved_searches_select_rule": "新建智能相册，自动收集符合条件的照片。",
   "content_inventory": {
+    "node": "内容指纹",
+    "index": "全库索引",
+    "backup": "手机匹配",
+    "hint": "接入时可直接读取原片，无需等待元数据。整文件 SHA-1 用于备份匹配，SHA-256 用于精确判重。支持的图片另算本体指纹，忽略可编辑的 EXIF。存量索引和手机匹配可分别补算，覆盖范围有重叠。",
     "title": "内容指纹回填",
     "description": "核验全部存量内容后启用全局去重；每次上传的判重仍同步完成。",
     "counts": "已核验 {ready} / {total}；待核验 {pending}，失败 {failed}，离线 {offline}",

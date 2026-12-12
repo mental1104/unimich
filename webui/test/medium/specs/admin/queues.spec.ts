@@ -135,8 +135,17 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await panel.getByRole('button', { name: 'close', exact: true }).click();
   await expect(panel).toHaveCount(0);
   expect(await node.boundingBox()).toEqual(initial);
+  const fingerprints = canvas.getByRole('button', { name: /content_inventory.node/ });
+  await expect(fingerprints).toContainText('55 / 100');
+  await expect(fingerprints).toContainText('75 / 100');
+  await fingerprints.click();
+  await expect(panel.getByRole('button', { name: 'pipeline.ingest' })).toBeVisible();
+  await expect(panel.getByText('iphone_backup.title', { exact: true })).toBeVisible();
+  await expect(panel.getByText('content_inventory.title')).toBeVisible();
+  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await panel.getByRole('button', { name: 'close', exact: true }).click();
   await page.getByText('pipeline.maintenance').click();
-  await expect(page.getByText('content_inventory.title')).toBeVisible();
+  await expect(page.getByText('content_inventory.title')).toHaveCount(0);
 });
 
 test('opens the canvas and inspector while queue statistics are pending', async ({ page, api }) => {
@@ -182,10 +191,19 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     });
   });
   await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  await page.route('**/api/admin/fork/content-inventory', (route) =>
+    route.fulfill({
+      json: { total: 42, ready: 42, pending: 0, failed: 0, failures: [], queue: { counts: {}, jobs: [] } },
+    }),
+  );
   try {
     await page.clock.install();
     await page.goto(Route.queues());
     const node = page.getByRole('button', { name: /metadata_extraction_job/ });
+    const fingerprints = page.getByRole('button', { name: /content_inventory.node/ });
+    await expect(fingerprints).toContainText('42 / 42');
+    await expect(fingerprints).toHaveClass(/border-emerald-600/);
+    await expect(fingerprints).not.toContainText('content_inventory.backup');
     await expect(node).toContainText('XMP');
     await expect(node).not.toContainText('pipeline.state.unknown');
     const thumbnail = page

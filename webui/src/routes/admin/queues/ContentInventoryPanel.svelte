@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { contentInventoryMutation, getContentInventoryQuery } from '#lib/queries/content-inventory.query.ts';
-  import { createMutation, createQuery } from '@tanstack/svelte-query';
+  import { contentInventoryMutation, type ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
+  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
-  const query = createQuery(() => getContentInventoryQuery());
+  let { progress, stale }: { progress?: ContentInventoryProgress; stale: boolean } = $props();
   const command = createMutation(() => contentInventoryMutation());
-  const progress = $derived(query.data);
   const waiting = $derived(
     progress
       ? ['active', 'waiting', 'paused', 'waiting-children', 'delayed'].reduce(
@@ -15,11 +14,10 @@
       : 0,
   );
   // 命令失败仍允许在有效状态下重试；只有读取进度失败才禁用依赖该状态的操作。
-  const stale = $derived(query.isError);
   const busy = $derived(command.isPending);
 </script>
 
-<section class="my-5 space-y-4 rounded-2xl border border-gray-200 p-5 dark:border-gray-700" aria-live="polite">
+<section class="space-y-3" aria-live="polite">
   <h2 class="text-lg font-semibold">{$t('content_inventory.title')}</h2>
   <p class="text-sm text-gray-600 dark:text-gray-300">{$t('content_inventory.description')}</p>
   {#if stale || command.isError}<p role="alert" class="text-red-600">{$t('content_inventory.stale')}</p>{/if}
@@ -41,7 +39,7 @@
       value={progress.ready}
       aria-label={$t('content_inventory.coverage')}
     ></progress>
-    <ol class="grid gap-3 text-sm sm:grid-cols-3" aria-label={$t('content_inventory.pipeline')}>
+    <ol class="grid gap-3 text-sm" aria-label={$t('content_inventory.pipeline')}>
       <li class="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
         1. {$t('content_inventory.scan')} · {$t('content_inventory.queue_counts', {
           values: {
@@ -51,7 +49,7 @@
           },
         })}
       </li>
-      <li class="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">2. {$t('content_inventory.coverage')} →</li>
+      <li class="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">2. {$t('content_inventory.coverage')}</li>
       <li class="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
         3. {$t('content_inventory.seal')} · {$t(
           progress.sealed ? 'content_inventory.verified' : 'content_inventory.unverified',
@@ -83,7 +81,7 @@
         {$t('content_inventory.blocked')}
       </p>{/if}
     {#if progress.failures.length}
-      <ul class="space-y-1 text-sm text-amber-700 dark:text-amber-300">
+      <ul class="space-y-1 text-sm break-all text-amber-700 dark:text-amber-300">
         {#each progress.failures as failure (failure.assetId)}
           <li><code>{failure.assetId}</code> · {failure.code}</li>
         {/each}

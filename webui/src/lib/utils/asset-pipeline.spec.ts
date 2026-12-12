@@ -59,12 +59,12 @@ describe('asset processing graph', () => {
 
 describe('pipeline presentation', () => {
   it('lays out every visible dependency from left to right without overlapping tasks', () => {
-    for (const nodes of [pipelineNodes, pipelineNodes.filter((node) => node.queue !== 'iphone')]) {
+    for (const nodes of [pipelineNodes, pipelineNodes.filter((node) => node.queue !== 'fingerprints')]) {
       const { positions, paths } = layoutPipeline(nodes);
       expect(new Set([...positions.values()].map(({ x, y }) => x + ',' + y)).size).toBe(nodes.length);
       for (const edge of paths)
         expect(positions.get(edge.to)!.x).toBeGreaterThan(positions.get(edge.from)!.x + nodeWidth);
-      expect(paths.some((edge) => edge.to === 'iphone')).toBe(positions.has('iphone'));
+      expect(paths.some((edge) => edge.to === 'fingerprints')).toBe(positions.has('fingerprints'));
     }
   });
   it('requires fresh full coverage and a drained queue regardless of retained job counts', () => {
@@ -204,6 +204,64 @@ describe('pipeline presentation', () => {
     expect(
       pipelineRuntime(metadata, { ...snapshot, asset: { taskStatuses: [] } as unknown as AssetResponseDto }, false),
     ).toEqual({ state: 'unknown' });
-    expect(pipelineRuntime({ queue: 'iphone' }, snapshot, false)).not.toHaveProperty('active');
+    expect(pipelineRuntime({ queue: 'fingerprints' }, snapshot, false)).not.toHaveProperty('active');
+  });
+});
+
+describe('content fingerprints', () => {
+  const node = { queue: 'fingerprints' } as const;
+  const index = {
+    total: 100,
+    ready: 100,
+    failed: 0,
+    pending: 0,
+    offline: 0,
+    sealed: true,
+    failures: [],
+    gateRequested: false,
+    gateReady: false,
+    queue: { workerOnline: true, paused: false, runId: '', counts: {}, jobs: [] },
+  };
+  const iphone = {
+    enabled: true,
+    uploadsEnabled: true,
+    continuous: false,
+    total: 80,
+    ready: 80,
+    pending: 0,
+    state: 'completed' as const,
+    batch: null,
+  };
+  const snapshot = { queues: [], timelineStale: false, iphoneStale: false, inventory: index, iphone };
+  it('branches at ingestion without gating metadata', () => {
+    const ancestors = getPipelineAncestors(node.queue);
+    expect(ancestors.has(QueueName.Library)).toBe(true);
+    expect(ancestors.has(QueueName.MetadataExtraction)).toBe(false);
+    expect(getPipelineAncestors(QueueName.MetadataExtraction).has(node.queue)).toBe(false);
+  });
+  it('requires both enabled scopes without adding overlapping counts', () => {
+    expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
+      state: 'completed',
+      coverage: { completed: 100, total: 100 },
+      phone: { ready: 80, total: 80 },
+    });
+    expect(
+      pipelineRuntime(node, { ...snapshot, iphone: { ...iphone, ready: 77, pending: 3, state: 'idle' } }, false).state,
+    ).toBe('incomplete');
+    expect(
+      pipelineRuntime(node, { ...snapshot, iphone: { ...iphone, enabled: false, state: 'disabled' } }, false).state,
+    ).toBe('completed');
+    expect(pipelineRuntime(node, { ...snapshot, inventoryStale: true }, false).state).toBe('unavailable');
+    expect(pipelineRuntime(node, { ...snapshot, iphone: undefined }, false).state).toBe('loading');
+    expect(
+      pipelineRuntime(node, { ...snapshot, inventory: { ...index, ready: 99, pending: 1, failed: 1 } }, false).state,
+    ).toBe('failed');
+    expect(
+      pipelineRuntime(
+        node,
+        { ...snapshot, inventory: { ...index, queue: { ...index.queue, counts: { 'waiting-children': 1 } } } },
+        false,
+      ).state,
+    ).toBe('queued');
   });
 });

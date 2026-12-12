@@ -17,11 +17,11 @@ export function isSource(id: NodeId): id is SourceId {
   return (sources as readonly NodeId[]).includes(id);
 }
 
-export type NodeId = SourceId | PipelineQueue | 'timeline' | 'iphone';
+export type NodeId = SourceId | PipelineQueue | 'timeline' | 'fingerprints';
 export type PipelineNode = { queue: NodeId; taskName?: string };
 // XMP 是元数据提取的可选输入，队列命令仍按各自的真实名称发送。
 export function nodeQueues(id: NodeId): QueueName[] {
-  if (isSource(id) || id === 'timeline' || id === 'iphone') return [];
+  if (isSource(id) || id === 'timeline' || id === 'fingerprints') return [];
   return id === QueueName.MetadataExtraction ? [id, QueueName.Sidecar] : [id];
 }
 
@@ -37,10 +37,10 @@ export const pipelineNodes: PipelineNode[] = [
   ...sources.map((queue) => ({ queue })),
   { queue: QueueName.Library },
   { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
+  { queue: 'fingerprints' },
   { queue: QueueName.NikonPairing, taskName: 'raw-pairing' },
   { queue: QueueName.ThumbnailGeneration, taskName: 'thumbnail-generation' },
   { queue: 'timeline', taskName: 'timeline-date-freeze' },
-  { queue: 'iphone' },
   { queue: QueueName.SmartSearch, taskName: 'smart-search' },
   { queue: QueueName.FaceDetection, taskName: 'face-detection' },
   { queue: QueueName.Ocr, taskName: 'ocr' },
@@ -55,7 +55,7 @@ export const pipelineEdges: PipelineEdge[] = [
   { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration, kind: 'main' },
   { from: QueueName.MetadataExtraction, to: QueueName.NikonPairing, kind: 'branch', conditional: true },
   { from: QueueName.MetadataExtraction, to: 'timeline', kind: 'branch', conditional: true },
-  { from: QueueName.MetadataExtraction, to: 'iphone', kind: 'branch', conditional: true },
+  { from: QueueName.Library, to: 'fingerprints', kind: 'branch', conditional: true },
   { from: QueueName.ThumbnailGeneration, to: QueueName.SmartSearch, kind: 'parallel' },
   { from: QueueName.ThumbnailGeneration, to: QueueName.FaceDetection, kind: 'parallel' },
   { from: QueueName.ThumbnailGeneration, to: QueueName.Ocr, kind: 'parallel' },

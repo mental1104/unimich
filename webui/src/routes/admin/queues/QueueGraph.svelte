@@ -3,6 +3,7 @@
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
+  import { getContentInventoryQuery } from '#lib/queries/content-inventory.query.ts';
   import { readInitialQueues } from '#lib/queries/queue.query.ts';
   import { Route } from '#lib/route.ts';
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
@@ -21,14 +22,15 @@
   } from '@immich/sdk';
   import {
     mdiCalendarCheckOutline,
-    mdiCellphone,
     mdiCellphoneArrowDown,
     mdiCloudUploadOutline,
+    mdiFingerprint,
     mdiFolderEyeOutline,
     mdiFolderSearchOutline,
   } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
+  import ContentInventoryPanel from './ContentInventoryPanel.svelte';
   import IphoneBackupPanel from './IphoneBackupPanel.svelte';
   import PhotoPairs from './PhotoPairs.svelte';
   import PipelineCanvas from './PipelineCanvas.svelte';
@@ -85,6 +87,12 @@
   const dateCommands: TimelineDateCommand[] = ['start', 'pause', 'resume', 'retry'];
   let assetId = $state('');
   let asset = $state<AssetResponseDto>();
+  const inventory = createQuery(() => ({
+    ...getContentInventoryQuery(),
+    enabled: !asset,
+    refetchInterval: selected === 'fingerprints' ? 5000 : 30_000,
+    staleTime: 5000,
+  }));
   let busy = $state(false);
   let traceError = $state('');
   let generation = 0;
@@ -122,15 +130,15 @@
   const nodes = $derived(
     pipelineNodes
       .filter((node) => !asset || !isSource(node.queue))
-      .filter((node) => node.queue !== 'iphone' || (!asset && iphone.data?.enabled))
+      .filter((node) => node.queue !== 'fingerprints' || !asset)
       .map((node) => {
         const id = node.queue;
         const item = isSource(id)
           ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
           : id === 'timeline'
             ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
-            : id === 'iphone'
-              ? { title: $t('iphone_backup.title'), icon: mdiCellphone }
+            : id === 'fingerprints'
+              ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
               : asQueueItem($t, { name: id });
         return {
           ...node,
@@ -139,14 +147,14 @@
           hint:
             id === 'timeline'
               ? $t('pipeline.date_hint')
-              : id === 'iphone'
-                ? $t('iphone_backup.description')
+              : id === 'fingerprints'
+                ? $t('content_inventory.hint')
                 : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
             id === QueueName.NikonPairing
               ? 'photo_pairs.coverage'
-              : id === 'iphone'
-                ? 'pipeline.ready'
+              : id === 'fingerprints'
+                ? 'content_inventory.index'
                 : id === QueueName.FacialRecognition
                   ? 'pipeline.faces'
                   : id === QueueName.Library
@@ -163,6 +171,8 @@
               previous: history?.progress,
               timeline: dates.data,
               iphone: iphone.data,
+              inventory: inventory.data,
+              inventoryStale: inventory.isError,
               timelineStale: dates.stale,
               iphoneStale: iphone.stale,
             },
@@ -189,7 +199,7 @@
     }
     const request = quiet ? generation : ++generation;
     if (!quiet) {
-      if (selected === 'iphone') selected = undefined;
+      if (selected === 'fingerprints') selected = undefined;
       asset = undefined;
       traceError = '';
     }
@@ -299,7 +309,6 @@
     </div>
   {/if}
 
-  {#if iphone.stale && !iphone.data?.enabled}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
   {#if !live && history && !asset}
     <p role="status" class="px-2 text-sm text-amber-700 dark:text-amber-300">
       {$t('pipeline.previous', { values: { time: new Date(history.timestamp).toLocaleString() } })}
@@ -324,7 +333,7 @@
     {#if current && selected}
       {#key selected}
         <PipelineDetails node={current} {nodes} onselect={select} onclose={() => (selected = undefined)}>
-          {#if !isSource(selected)}
+          {#if !isSource(selected) && selected !== 'fingerprints'}
             {#if config.data?.job}
               <QueueConcurrency
                 name={selected === 'timeline' ? 'timelineDate' : selected}
@@ -423,13 +432,42 @@
             {:else}
               <p>{$t('pipeline.upload_note')}</p>
             {/if}
-          {:else if selected === 'iphone'}
-            {#if iphone.data}<IphoneBackupPanel
+          {:else if selected === 'fingerprints'}
+            <ContentInventoryPanel progress={inventory.data} stale={inventory.isError} />
+            {#if hash && hash.total > 0}
+              <p>
+                {$t('pipeline.external_hashes_count', {
+                  values: {
+                    completed: hash.indexed,
+                    total: hash.total,
+                    percent: ((hash.indexed * 100) / hash.total).toFixed(1),
+                  },
+                })}
+              </p>
+              <progress
+                class="w-full"
+                aria-label={$t('pipeline.external_hashes_progress')}
+                value={hash.indexed}
+                max={hash.total}
+              ></progress>
+            {/if}
+
+            {#if iphone.data?.enabled}
+              <h2 class="border-t border-gray-200 pt-3 text-lg font-semibold dark:border-gray-700">
+                {$t('iphone_backup.title')}
+              </h2>
+              {#if config.data?.job}<QueueConcurrency
+                  name="iphone"
+                  title={$t('iphone_backup.title')}
+                  jobs={config.data.job}
+                />{/if}
+              <IphoneBackupPanel
                 progress={iphone.data}
                 stale={iphone.stale}
                 busy={iphone.busy}
                 oncommand={iphone.refresh}
-              />{/if}
+              />
+            {:else if iphone.stale}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
           {:else if selected === 'timeline'}
             <p>{$t('pipeline.date_policy')}</p>
             {#if dates.stale && !asset}<p role="alert">{$t('pipeline.stale')}</p>{/if}
@@ -461,23 +499,6 @@
             {/if}
           {:else}
             <p class="text-xs font-medium text-gray-600 dark:text-gray-300">{$t('pipeline.global_controls')}</p>
-            {#if selected === QueueName.Library && hash && hash.total > 0}
-              <p>
-                {$t('pipeline.external_hashes_count', {
-                  values: {
-                    completed: hash.indexed,
-                    total: hash.total,
-                    percent: ((hash.indexed * 100) / hash.total).toFixed(1),
-                  },
-                })}
-              </p>
-              <progress
-                class="w-full"
-                aria-label={$t('pipeline.external_hashes_progress')}
-                value={hash.indexed}
-                max={hash.total}
-              ></progress>
-            {/if}
             {#if !live && history}
               <p>{$t('pipeline.previous', { values: { time: new Date(history.timestamp).toLocaleString() } })}</p>
               {#if selected === QueueName.MetadataExtraction}

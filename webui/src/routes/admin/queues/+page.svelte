@@ -7,7 +7,6 @@
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
-  import ContentInventoryPanel from './ContentInventoryPanel.svelte';
   import PipelinePausePanel from './PipelinePausePanel.svelte';
   import QueueGraph from './QueueGraph.svelte';
   import QueuePanel from './QueuePanel.svelte';
@@ -34,7 +33,6 @@
     <summary class="cursor-pointer px-4 py-3 text-sm font-medium">{$t('pipeline.maintenance')}</summary>
     {#if maintenance}<div class="px-4 pb-4">
         <PipelinePausePanel />
-        <ContentInventoryPanel />
         <QueuePanel
           {queues}
           only={[QueueName.VideoConversion, QueueName.StorageTemplateMigration, QueueName.Migration]}

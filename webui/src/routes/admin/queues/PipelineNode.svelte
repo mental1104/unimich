@@ -72,6 +72,24 @@
   );
 </script>
 
+{#snippet progressRow(label: string, value: number, total: number)}
+  {#if total >= 0 && value <= total}
+    <span class="w-full text-xs tabular-nums">
+      <span class="flex justify-between gap-1 font-semibold"
+        ><span class="truncate">{label}</span><span
+          >{value.toLocaleString($locale)} / {total.toLocaleString($locale)}</span
+        ></span
+      >
+      {#if total > 0}<progress
+          class="block h-1.5 w-full overflow-hidden rounded-full"
+          aria-label={label}
+          {value}
+          max={total}
+        ></progress>{/if}</span
+    >
+  {/if}
+{/snippet}
+
 <button
   type="button"
   {onclick}
@@ -125,21 +143,12 @@
       <span class="ms-auto">{coverage.notStarted.toLocaleString($locale)}</span>
     {/if}
   </span>
-  {#if coverage && coverage.total >= 0 && coverage.completed <= coverage.total}
-    <span class="w-full text-xs tabular-nums">
-      <span class="flex justify-between gap-1 font-semibold"
-        ><span class="truncate">{coverageLabel}</span><span
-          >{coverage.completed.toLocaleString($locale)} / {coverage.total.toLocaleString($locale)}</span
-        ></span
-      >
-      {#if coverage.total > 0}<progress
-          class="block h-1.5 w-full overflow-hidden rounded-full"
-          aria-label={coverageLabel}
-          value={coverage.completed}
-          max={coverage.total}
-        ></progress>{/if}</span
-    >
-  {/if}
+  {#if coverage}{@render progressRow(coverageLabel, coverage.completed, coverage.total)}{/if}
+  {#if runtime.phone}{@render progressRow(
+      $t('content_inventory.backup'),
+      runtime.phone.ready,
+      runtime.phone.total,
+    )}{/if}
   {#if reasons.length}
     <span
       class="mt-auto flex w-full flex-wrap gap-x-3 text-xs font-medium text-amber-700 tabular-nums dark:text-amber-300"
