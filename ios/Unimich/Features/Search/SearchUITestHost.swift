@@ -208,6 +208,17 @@
 
     /// 查看器详情只有合成文件名/尺寸；不提供GPS，避免地图或地名服务路径。
     actor SearchUIFixtureDetails: AssetDetailReading {
+        /// 只在隔离搜索宿主中挂起下一张缓存，验证翻页/退出不依赖元数据就绪。
+        func cachedAssetDetail(id: String) async -> AssetDetail? {
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-ui-testing-search"), arguments.contains("-ui-testing-signed-in"),
+               arguments.contains("-ui-testing-viewer-pending-preparation"), id == "search-alpha-2"
+            {
+                try? await Task.sleep(for: .seconds(60))
+            }
+            return nil
+        }
+
         /// id为合成资产ID；返回纯内存详情，无外部读取或真实EXIF。
         func assetDetail(id: String) async throws -> AssetDetail {
             .init(id: id, capturedAt: Date(timeIntervalSince1970: 1_700_000_000),

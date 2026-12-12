@@ -785,8 +785,11 @@ struct AssetViewerView: View {
                 videoFirstFrameReady = false
                 chromeVisible = true
                 syncVideoPlaybackSession()
-                nativeDismissalController.reset()
-                nativeDismissalTransitionActive = false
+                // 翻页身份的观察可能落在下一帧；不能清掉这一帧已经开始的下滑返回。
+                if !isDismissalInteractionActive, !isDismissing {
+                    nativeDismissalController.reset()
+                    nativeDismissalTransitionActive = false
+                }
                 zoomedAssetID = nil
                 livePhotoPlaybackAssetID = nil
                 memoryAssetPressActive = false
@@ -2993,20 +2996,22 @@ struct AssetViewerView: View {
 
     private func schedulePagerSelectionSync(_ assetID: String?) {
         pagerSelectionTask?.cancel()
-        guard let assetID, assetID != session.selectedAssetID else { return }
-        pagerSelectionTask = Task { @MainActor in
-            await Task.yield()
-            guard !Task.isCancelled,
-                  pagerPhase == .idle, pagerPosition == assetID
-            else { return }
-            await preloadCachedAssetDetails([assetID])
-            guard !Task.isCancelled,
-                  pagerPhase == .idle,
-                  pagerPosition == assetID,
-                  session.selectImmediately(assetID)
-            else { return }
+        guard !isDismissing, !isDismissalInteractionActive, viewerDragAxis != .vertical,
+              let assetID, pagerPosition == assetID
+        else { return }
+        // 当前页身份与可用邻页先提交，退出和连续翻页均不能等待元数据或图片准备。
+        if assetID != session.selectedAssetID {
+            guard session.selectImmediately(assetID) else { return }
+        }
+        // 动画/手指拖动期间保留原页窗口，停稳后再重排，避免中断横向手势。
+        guard pagerPhase == .idle else { return }
+        // 回忆自动切页只在scroll-phase的idle回调重排，不能抢在其动画起步前改窗口。
+        if !isMemoryViewer {
             recenterPagerWindowIfNeeded(on: assetID)
-            scheduleNeighborLoading(for: assetID)
+        }
+        scheduleNeighborLoading(for: assetID)
+        pagerSelectionTask = Task { @MainActor in
+            await preloadCachedAssetDetails([assetID])
         }
     }
 

@@ -615,10 +615,16 @@ final class MediaLibraryController {
                     && ProcessInfo.processInfo.arguments.contains(
                         "-ui-testing-delay-full-size"
                     )
+                let delaysViewerPreview = descriptor.derivative == .preview && descriptor.assetID == "search-alpha-2"
+                    && ProcessInfo.processInfo.arguments.contains("-ui-testing-search")
+                    && ProcessInfo.processInfo.arguments.contains("-ui-testing-viewer-pending-preparation")
                 let target = descriptor.targetPixels.map { "\($0.width)x\($0.height)" } ?? "source"
                 var request = ImageRequest(
                     id: "ui-fixture-\(descriptor.assetID)-\(descriptor.derivative.rawValue)-\(target)",
                     data: {
+                        if delaysViewerPreview {
+                            try await Task.sleep(for: .seconds(60))
+                        }
                         if delaysFullSize {
                             try await Task.sleep(for: .seconds(2))
                         }

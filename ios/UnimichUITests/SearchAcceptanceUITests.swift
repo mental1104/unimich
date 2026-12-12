@@ -142,6 +142,35 @@ final class SearchAcceptanceUITests: XCTestCase {
         capture("viewer-current-photo-returned-grid", app: app)
     }
 
+    @MainActor func testPendingNextPhotoCanDismissWithoutWaitingForPreparation() {
+        assertPendingPhotoDismissal(landscape: false)
+    }
+
+    @MainActor func testLandscapePendingNextPhotoCanDismissWithoutWaitingForPreparation() {
+        assertPendingPhotoDismissal(landscape: true)
+    }
+
+    /// 下一张缓存/预览挂起60秒，翻页后直接下滑，不等待像素或详情加载。
+    @MainActor private func assertPendingPhotoDismissal(landscape: Bool) {
+        let app = launch(extraArguments: ["-ui-testing-viewer-pending-preparation"])
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        submit("synthetic", in: app)
+        let first = app.buttons["search-result-search-alpha-1"]
+        let second = app.buttons["search-result-search-alpha-2"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-1", in: app).waitForExistence(timeout: 10))
+        app.swipeLeft()
+        XCTAssertTrue(app.buttons["asset-viewer-filmstrip-search-alpha-2"].isSelected)
+        capture("pending-next-photo-before-dismissal", app: app)
+        app.swipeDown()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                  object: element("asset-viewer-back", in: app))
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 3), .completed)
+        XCTAssertTrue(first.isHittable && second.isHittable)
+        capture("pending-next-photo-dismissed-before-preparation", app: app)
+    }
+
     /// 首次续页失败必须保留首屏；显式重试后按ID去重，不能显示重复照片。
     @MainActor func testPaginationFailureRetry() {
         let app = launch()
@@ -215,10 +244,10 @@ final class SearchAcceptanceUITests: XCTestCase {
     }
 
     /// 返回仅合成签入的应用；独立偏好suite避免读写普通账号设置，测试结束由runner终止进程。
-    @MainActor private func launch() -> XCUIApplication {
+    @MainActor private func launch(extraArguments: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-signed-in", "-ui-testing-search", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-ui-testing-signed-in", "-ui-testing-search", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extraArguments
         app.launchEnvironment["REMMICH_UI_TEST_PREFERENCES_SUITE"] = "search-ui-\(UUID().uuidString)"
         app.launch()
         return app
