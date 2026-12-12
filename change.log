@@ -1,3 +1,8 @@
+2026-12-12 移动设备接入与单资产同步真机验收
+- dev b817c8c0d，沿用官方 v3.4.2，未同步上游。检查发现运行中的 collection-fix-20261212 二进制缺少 MobileHeartbeatV1、MobileAssetChangedV1 和 WatchMobileChanges，纠正此前关于该部署保留心跳的记录。Mac 内置盘复用 Go 缓存与该基础镜像，按当前 dev 重建 linux/amd64 API，保留 collection 修复。仅切换 API，Web、Worker、HTTP 契约、SDK 和数据库结构不变。
+- socketio race、HTTP Collection 用例、目标平台 vet 和构建通过。NAS 校验归档并加载 unimich-api:mobile-presence-20261212-r3，运行二进制 SHA-256 575ae6a53c99cc60908cbf1e2d0d38d89cb9d241f752bfc1eb68501323b0ae9d 与本地一致，ping pong，匿名 collection 401，API 和 Worker healthy。清理 NAS 中转包、Mac 51 MiB 重复二进制及临时核验副本，交付目录 20261212-mobile-presence/r3 保留API 镜像归档和合成样例。若异常可参考 NAS mobile-presence-20261212/r3/previous.yml 恢复旧 API 标签，旧包会失去移动心跳。
+- 复用与当前源摘要 caeebfce3493 一致的签名包，原位安装 iPhone 15 Pro，iOS 27.3、Unimich 0.7.1 (5)。Safari Web App 旧页面首次导航报错，刷新后正常，再次导航通过。真实管理页绿色在线 1，右栏 iPhone16,1 前台，21:29:55 至 21:30:00 心跳间隔 5 秒。开发工具挂起 App 26 秒，观察到离线，恢复后自动重新上线。经授权从线上 Web 上传并保留单张 1200×800 合成 PNG，服务器一条，手机当前接受的索引第 299 代匹配一条，手机缓存和服务端 WebP 缩略图 SHA-256 一致（a19ded101da7）。未测精确显示延迟、自然后台运行时长和 iPad 真机，未修改原有媒体。
+
 2026-12-12 Web 地图按市域点亮拍摄足迹
 - 来源 dev 6f457ed16 隔离构建，至 8af4da5eb 的 Web 与翻译基线一致，沿用官方 v3.4.2，未同步上游。Map、PhotoMapControls 新增城市模式，保留照片、数量和热力。CityMapLayer 显示市域、按数量降序排列的列表和 1、100、1000、5000、10000、30000 六档色阶。点市域、标签或列表后缩放到市界，地图页和 MapTimelinePanel 按该市成员 ID 固定时间线。筛选变更重新统计，移动和缩放保持整市数量。
 - city-map Worker 按需读取本站 static/map-data 内的 CTAmap 2.0（2026-01-01，CC BY 4.0，随附署名和改编说明），city-coverage 用经纬度网格、纬度分带及多边形判定匹配 371 个中国市级单元，含直辖市、港澳及部分直管县级单位。未含台湾市级细分和国外城市。简化边界及海岸附近可能错分，未命中单列。沿用现有有权查看的地图标记，包含带定位的视频，坐标在浏览器内分组。API、SDK、数据库、原生客户端无修改。
