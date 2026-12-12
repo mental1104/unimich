@@ -1,3 +1,8 @@
+2026-12-12 按图库覆盖判定流水线节点完成
+- 来源 dev 880e44fa6，沿用官方 v3.4.2，未同步上游。Web 3.4.2 asset-pipeline、pipeline-runtime、PipelineNode、QueueGraph 和翻译仅在实时非空覆盖完整、无积压且队列空闲时显示完成。区分失败留存、资产失败、阻塞和未归组。来源配置移至详情，保留 Fork 单资产账本和控制。API、数据库、worker、移动端不变。只读核对图库覆盖和队列留存，未改生产数据或补跑。现有接口不能确认监听进程实时状态或侧写全库完成率。
+- Mac 内置盘复用依赖并覆盖旧构建，tsc、svelte-check、定向 ESLint、TS/Svelte Prettier、Vite 通过，保留既有 alias、paths 提示。Chromium 定向 16 项通过，Playwright 修正禁用 OCR 的测试前提后队列 2 项通过。登录态 Safari 会话复核中断，未验证线上最终界面、全量回归及移动端。
+- Web 归档 SHA-256 32270f339509edfb9087ce4ebbb02c48cc0f96d1d5824701f24d0d08e570f75e，NAS 1311 文件及域名入口核验一致，ping pong、healthy。清理临时 pnpm 和 40 MiB 中转目录。判定异常时从 NAS web-queue-finish-20261212/previous 恢复 Web 并重启 immich_server。
+
 2026-12-12 任务队列展示文件接入来源
 - 来源 dev ea1d9161f，沿用官方 v3.4.2，未同步上游。Web 3.4.2 asset-pipeline、pipeline-layout、pipeline-runtime 和 QueueGraph、PipelineCanvas 为后台扫描、目录监听、移动设备、Web 上传增加来源连线与详情。复用配置查询、节点、面板和外部图库链接。保留 Fork 上传与监听逻辑。单资产视图不推测来源，配置开关不表示实际执行，未拆分上传量。API、SDK、调度、数据库与客户端协议不变。
 - Mac 内置盘复用依赖，Vite 覆盖旧构建。tsc、svelte-check、相关 ESLint、TS 和 Svelte Prettier、构建通过。保留已有 alias、paths 提示和三份翻译 JSON 的全文件 Prettier 差异。Chromium 156 定向 14 项、队列和已保存搜索 Playwright 4 项通过，加强跳转断言后两项队列用例复测通过。Mac Safari Web App 实测四个来源、Cron 和扫描到接入再到移动来源跳转。未验证全量回归、生产写操作与移动客户端。

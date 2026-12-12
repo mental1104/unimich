@@ -62,8 +62,9 @@ export const pipelineEdges: PipelineEdge[] = [
 
 export type PipelineState =
   | 'source'
-  | 'configured'
-  | 'unconfigured'
+  | 'blocked'
+  | 'incomplete'
+  | 'ungrouped'
   | 'loading'
   | 'unavailable'
   | 'completed'

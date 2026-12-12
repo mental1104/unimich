@@ -61,15 +61,64 @@ describe('pipeline presentation', () => {
       expect(paths.some((edge) => edge.to === 'iphone')).toBe(positions.has('iphone'));
     }
   });
-  it('separates input settings from live worker status and leaves uploads uncounted', () => {
+  it('requires fresh full coverage and a drained queue regardless of retained job counts', () => {
+    const queue = { ...busyQueue, statistics: { ...busyQueue.statistics, active: 0, waiting: 0, failed: 3 } };
+    const snapshot = { queues: [queue], timelineStale: false, iphoneStale: false };
+    const progress = {
+      completed: 4,
+      total: 4,
+      failed: 0,
+      running: 0,
+      queued: 0,
+      skipped: 0,
+      notStarted: 0,
+      pipeline: {},
+    };
+    const read = (changes: Partial<typeof progress>, item = queue) =>
+      pipelineRuntime(
+        metadata,
+        { ...snapshot, queues: [{ ...item, metadataProgress: { ...progress, ...changes } }] },
+        false,
+      );
+    expect(read({})).toMatchObject({ state: 'completed', failed: 3 });
+    expect(read({ completed: 0, total: 0 }).state).toBe('idle');
+    expect(read({ completed: 3, skipped: 1 }).state).toBe('incomplete');
+    expect(read({ completed: 3, queued: 1 }).state).toBe('incomplete');
+    expect(read({ completed: 3, failed: 1 }).state).toBe('failed');
+    expect(read({}, { ...queue, isPaused: true }).state).toBe('paused');
+    expect(read({}, { ...queue, statistics: { ...queue.statistics, delayed: 1 } }).state).toBe('queued');
+    expect(pipelineRuntime(metadata, { ...snapshot, previous: progress }, false).state).toBe('idle');
+  });
+
+  it('distinguishes blocked assets from faces without a group', () => {
+    const stage = { total: 10, completed: 8, blocked: 2 };
+    const pipeline = { ocr: stage, facialRecognition: { ...stage, blocked: 0, notStarted: 2 } };
+    const statistics = { ...busyQueue.statistics, active: 0, waiting: 0 };
+    const queues = [
+      {
+        ...busyQueue,
+        metadataProgress: {
+          completed: 10,
+          total: 10,
+          queued: 0,
+          running: 0,
+          failed: 0,
+          notStarted: 0,
+          skipped: 0,
+          pipeline,
+        },
+      },
+      ...[QueueName.Ocr, QueueName.FacialRecognition].map((name) => ({ ...busyQueue, name, statistics })),
+    ];
+    const snapshot = { queues, timelineStale: false, iphoneStale: false };
+    expect(pipelineRuntime({ queue: QueueName.Ocr }, snapshot, false).state).toBe('blocked');
+    expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('ungrouped');
+  });
+
+  it('leaves continuous input sources uncounted', () => {
     const snapshot = { queues: [busyQueue], timelineStale: false, iphoneStale: false };
-    expect(pipelineRuntime({ queue: 'watch' }, { ...snapshot, sourceEnabled: true }, false)).toEqual({
-      state: 'configured',
-    });
-    expect(pipelineRuntime({ queue: 'scan' }, { ...snapshot, sourceEnabled: false }, false)).toEqual({
-      state: 'unconfigured',
-    });
-    expect(pipelineRuntime({ queue: 'mobile' }, snapshot, false)).toEqual({ state: 'source' });
+    for (const queue of ['scan', 'watch', 'mobile', 'web'] as const)
+      expect(pipelineRuntime({ queue }, snapshot, false)).toEqual({ state: 'source' });
     const { positions } = layoutPipeline(pipelineNodes);
     expect(positions.get(QueueName.Sidecar)?.x).toBe(positions.get(QueueName.Library)?.x);
   });

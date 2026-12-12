@@ -14,9 +14,9 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
         statistics: {
           active: name === QueueName.MetadataExtraction ? 3 : 0,
           completed: 872,
-          waiting: 13,
-          paused: 13,
-          failed: name === QueueName.Ocr ? 4 : 0,
+          waiting: name === QueueName.Library || name === QueueName.ThumbnailGeneration ? 0 : 13,
+          paused: name === QueueName.Library || name === QueueName.ThumbnailGeneration ? 0 : 13,
+          failed: name === QueueName.Library ? 3 : 0,
           delayed: 0,
         },
         metadataProgress:
@@ -29,7 +29,10 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
                 failed: 0,
                 notStarted: 234,
                 skipped: 0,
-                pipeline: { thumbnailGeneration: { completed: 640, total: 1000 } },
+                pipeline: {
+                  library: { completed: 1000, total: 1000 },
+                  thumbnailGeneration: { completed: 640, total: 1000, blocked: 360 },
+                },
               }
             : undefined,
       })),
@@ -62,6 +65,10 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await page.goto(Route.queues());
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
   await expect(canvas.getByRole('button')).toHaveCount(16);
+  const ingestNode = canvas.getByRole('button', { name: /pipeline.ingest / });
+  await expect(ingestNode).toContainText('completed');
+  await expect(ingestNode).toContainText('pipeline.retained_failed');
+  await expect(canvas.getByRole('button', { name: /pipeline.blocked 360/ })).toBeVisible();
   for (const source of ['scan', 'watch', 'mobile', 'web']) {
     await canvas.getByRole('button', { name: new RegExp('pipeline.' + source + ' ') }).click();
     const details = page.getByRole('complementary', { name: 'pipeline.' + source });

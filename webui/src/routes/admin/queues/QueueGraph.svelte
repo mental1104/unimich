@@ -149,8 +149,6 @@
               asset,
               queues: visibleQueues,
               pending,
-              configPending: config.isPending,
-              sourceEnabled: id === 'watch' || id === 'scan' ? library?.[id]?.enabled : undefined,
               previous: history?.progress,
               timeline: dates.data,
               iphone: iphone.data,
@@ -343,7 +341,18 @@
 
           {#if isSource(selected)}
             {#if selected === 'scan' || selected === 'watch'}
-              <p>{$t(stateKeys[current.runtime.state])}</p>
+              {const enabled = $derived(library?.[selected]?.enabled)}
+              <p>
+                {$t(selected === 'watch' ? 'admin.library_watching_settings' : 'admin.library_scanning')} · {$t(
+                  enabled === undefined
+                    ? config.isPending
+                      ? 'loading'
+                      : 'pipeline.stale'
+                    : enabled
+                      ? 'pipeline.configured'
+                      : 'pipeline.unconfigured',
+                )}
+              </p>
               {#if selected === 'scan' && library?.scan?.enabled && library.scan.cronExpression}
                 <p>{$t('admin.cron_expression')} <code>{library.scan.cronExpression}</code></p>
               {/if}
@@ -393,6 +402,9 @@
             {/if}
           {:else}
             <p class="text-xs font-medium text-gray-600 dark:text-gray-300">{$t('pipeline.global_controls')}</p>
+            {#if !asset && current.runtime.retained && current.runtime.failed}
+              <p class="text-sm text-amber-700 dark:text-amber-300">{$t('pipeline.failure_note')}</p>
+            {/if}
             {#if selected === QueueName.Library && hash && hash.total > 0}
               <p>
                 {$t('pipeline.external_hashes_count', {

@@ -29,7 +29,7 @@
       ? 'text-red-600 dark:text-red-300'
       : runtime.state === 'running'
         ? 'text-blue-700 dark:text-blue-300'
-        : runtime.state === 'queued' || runtime.state === 'paused'
+        : ['queued', 'paused', 'blocked', 'incomplete', 'ungrouped'].includes(runtime.state)
           ? 'text-amber-700 dark:text-amber-300'
           : runtime.state === 'completed' || runtime.state === 'present'
             ? 'text-emerald-700 dark:text-emerald-300'
@@ -40,7 +40,11 @@
       { label: $t('waiting'), value: runtime.waiting, color: 'text-amber-700 dark:text-amber-300' },
       { label: $t('active'), value: runtime.active, color: 'text-blue-700 dark:text-blue-300' },
       { label: $t(runtime.retained ? 'pipeline.retained' : 'completed'), value: runtime.completed, color: '' },
-      { label: $t('failed'), value: runtime.failed, color: 'text-red-600 dark:text-red-300' },
+      {
+        label: $t(runtime.retained ? 'pipeline.retained_failed' : 'failed'),
+        value: runtime.failed,
+        color: runtime.retained ? 'text-amber-700 dark:text-amber-300' : 'text-red-600 dark:text-red-300',
+      },
     ].filter((item) => item.value !== undefined),
   );
   const coverage = $derived(runtime.coverage);
@@ -51,7 +55,7 @@
   {onclick}
   aria-pressed={selected}
   {title}
-  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm hover:border-primary focus-visible:ring-2 focus-visible:ring-primary dark:bg-immich-dark-gray ${selected ? 'border-primary ring-2 ring-primary' : runtime.failed || coverage?.failed || runtime.state === 'failed' ? 'border-red-400' : 'border-gray-300 dark:border-gray-600'}`}
+  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm hover:border-primary focus-visible:ring-2 focus-visible:ring-primary dark:bg-immich-dark-gray ${selected ? 'border-primary ring-2 ring-primary' : (runtime.failed && !runtime.retained) || coverage?.failed || runtime.state === 'failed' ? 'border-red-400' : runtime.state === 'completed' && !runtime.stale ? 'border-emerald-500' : 'border-gray-300 dark:border-gray-600'}`}
 >
   <span class="flex w-full items-center gap-2 text-base font-semibold">
     <Icon {icon} size="20" class="shrink-0 text-primary" /><span class="truncate">{title}</span>
@@ -59,14 +63,23 @@
         ><Icon icon={mdiFlagCheckered} size="16" /><span class="sr-only">{$t('pipeline.end')}</span></span
       >{/if}
   </span>
-  <span class={`flex w-full items-center gap-1.5 text-sm font-medium ${tone}`}
-    ><span class="size-2 rounded-full bg-current"></span>{runtime.stale
-      ? $t('pipeline.stale')
-      : $t(stateKeys[runtime.state])}{#if coverage?.failed}<span
-        class="ms-auto truncate text-xs text-red-600 dark:text-red-300"
-        >{coverageLabel} · {$t('failed')} {coverage.failed.toLocaleString($locale)}</span
-      >{/if}</span
-  >
+  <span class={`flex w-full items-center gap-1.5 text-sm font-medium ${tone}`}>
+    <span class="size-2 shrink-0 rounded-full bg-current"></span>
+    <span class="truncate">{runtime.stale ? $t('pipeline.stale') : $t(stateKeys[runtime.state])}</span>
+    {#if coverage?.failed}
+      <span class="text-red-600 dark:text-red-300"
+        >{runtime.state === 'failed' ? '' : $t('failed')} {coverage.failed.toLocaleString($locale)}</span
+      >
+    {/if}
+    {#if coverage?.blocked}
+      <span class="ms-auto truncate text-amber-700 dark:text-amber-300">
+        {runtime.state === 'blocked' ? '' : $t('pipeline.blocked')}
+        {coverage.blocked.toLocaleString($locale)}
+      </span>
+    {:else if runtime.state === 'ungrouped' && coverage?.notStarted}
+      <span class="ms-auto">{coverage.notStarted.toLocaleString($locale)}</span>
+    {/if}
+  </span>
   {#if coverage && coverage.total >= 0 && coverage.completed <= coverage.total}
     <span class="w-full text-xs tabular-nums">
       <span class="flex justify-between gap-1 font-semibold"

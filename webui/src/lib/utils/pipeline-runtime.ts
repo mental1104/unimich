@@ -11,15 +11,13 @@ export type Runtime = {
   completed?: number;
   retained?: boolean;
   failed?: number;
-  coverage?: { completed: number; total: number; failed?: number };
+  coverage?: { completed: number; total: number; failed?: number; blocked?: number; notStarted?: number };
   stale?: boolean;
 };
 
 type Snapshot = {
   queues: QueueResponseDto[];
   pending?: boolean;
-  sourceEnabled?: boolean;
-  configPending?: boolean;
   previous?: QueueResponseDto['metadataProgress'];
   asset?: AssetResponseDto;
   timeline?: TimelineDateProgress;
@@ -32,11 +30,7 @@ type Snapshot = {
 export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled: boolean): Runtime {
   const { queues, asset, timeline, iphone, timelineStale, iphoneStale } = snapshot;
   const id = node.queue;
-  if (isSource(id)) {
-    if (id === 'mobile' || id === 'web') return { state: 'source' };
-    if (snapshot.sourceEnabled === undefined) return { state: snapshot.configPending ? 'loading' : 'unavailable' };
-    return { state: snapshot.sourceEnabled ? 'configured' : 'unconfigured' };
-  }
+  if (isSource(id)) return { state: 'source' };
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {
     return {
@@ -59,13 +53,14 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
     };
   }
   const queue = queues.find((q) => q.name === id);
-  const metadata = queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress ?? snapshot.previous;
+  const live = queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress;
+  const metadata = live ?? snapshot.previous;
   const coverage = id === QueueName.MetadataExtraction ? metadata : metadata?.pipeline[id];
   const counts = queue?.statistics;
   return {
     state:
       queue || disabled
-        ? getPipelineState(node, queue, undefined, disabled)
+        ? coverageState(getPipelineState(node, queue, undefined, disabled), id, live && coverage)
         : snapshot.pending
           ? 'loading'
           : 'unavailable',
@@ -78,13 +73,37 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   };
 }
 
+type Progress = NonNullable<QueueResponseDto['metadataProgress']>;
+
+// 活动、暂停、禁用优先。仅本轮图库快照能判定完成，留存作业与当前覆盖范围不同。
+function coverageState(
+  state: PipelineState,
+  id: PipelineNode['queue'],
+  progress?: Progress['pipeline'][string] & { skipped?: number },
+): PipelineState {
+  if (state !== 'idle' || !progress || progress.total <= 0) return state;
+  if (progress.failed) return 'failed';
+  if (progress.blocked) return 'blocked';
+  if (
+    progress.completed !== progress.total ||
+    progress.queued ||
+    progress.running ||
+    progress.notStarted ||
+    progress.skipped
+  ) {
+    return id === QueueName.FacialRecognition ? 'ungrouped' : 'incomplete';
+  }
+  return 'completed';
+}
+
 export const stateKeys = {
   source: 'pipeline.source',
-  configured: 'pipeline.configured',
-  unconfigured: 'pipeline.unconfigured',
+  blocked: 'pipeline.blocked',
+  incomplete: 'pipeline.incomplete',
+  ungrouped: 'pipeline.ungrouped',
   loading: 'loading',
   unavailable: 'pipeline.stale',
-  completed: 'asset_task_status.completed',
+  completed: 'completed',
   queued: 'asset_task_status.queued',
   running: 'asset_task_status.running',
   failed: 'asset_task_status.failed',
