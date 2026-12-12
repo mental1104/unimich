@@ -12,7 +12,16 @@ export type Runtime = {
   completed?: number;
   retained?: boolean;
   failed?: number;
-  coverage?: { completed: number; total: number; failed?: number; blocked?: number; notStarted?: number };
+  coverage?: {
+    completed: number;
+    total: number;
+    failed?: number;
+    blocked?: number;
+    queued?: number;
+    running?: number;
+    skipped?: number;
+    notStarted?: number;
+  };
   stale?: boolean;
 };
 

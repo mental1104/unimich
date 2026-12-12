@@ -147,6 +147,9 @@
               },
             })}
           </p>
+          {#if progress.completed < progress.total}
+            <p class="text-xs text-gray-600 dark:text-gray-300">{$t('pipeline.ledger_hint')}</p>
+          {/if}
         </div>
       {/if}
     </div>

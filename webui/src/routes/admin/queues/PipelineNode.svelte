@@ -49,6 +49,22 @@
     ].filter((item) => item.value !== undefined),
   );
   const coverage = $derived(runtime.coverage);
+  // 未完成来自本轮图库覆盖统计，不能把账本排队数当作实时队列长度。
+  const gap = $derived(
+    runtime.state === 'incomplete' && coverage && coverage.total > coverage.completed
+      ? coverage.total - coverage.completed
+      : 0,
+  );
+  const reasons = $derived(
+    gap
+      ? [
+          { label: $t('asset_skipped'), value: coverage?.skipped },
+          { label: $t('pipeline.recorded_queued'), value: coverage?.queued },
+          { label: $t('pipeline.recorded_running'), value: coverage?.running },
+          { label: $t('pipeline.not_started'), value: coverage?.notStarted },
+        ].filter((item) => item.value)
+      : [],
+  );
 </script>
 
 <button
@@ -73,6 +89,10 @@
     <span class="truncate"
       >{runtime.xmp ? 'XMP · ' : ''}{runtime.stale ? $t('pipeline.stale') : $t(stateKeys[runtime.state])}</span
     >
+    {#if gap}
+      <span>{gap.toLocaleString($locale)}</span>
+      <span class="ms-auto truncate text-xs text-gray-600 dark:text-gray-300">{$t('pipeline.state.idle')}</span>
+    {/if}
     {#if coverage?.failed}
       <span class="text-red-600 dark:text-red-300"
         >{runtime.state === 'failed' ? '' : $t('failed')} {coverage.failed.toLocaleString($locale)}</span
@@ -102,7 +122,15 @@
         ></progress>{/if}</span
     >
   {/if}
-  {#if metrics.length}
+  {#if reasons.length}
+    <span
+      class="mt-auto flex w-full flex-wrap gap-x-3 text-xs font-medium text-amber-700 tabular-nums dark:text-amber-300"
+    >
+      {#each reasons as reason (reason.label)}
+        <span>{reason.label} {reason.value?.toLocaleString($locale)}</span>
+      {/each}
+    </span>
+  {:else if metrics.length}
     <span class="mt-auto flex w-full justify-between gap-1 tabular-nums">
       {#each metrics as metric (metric.label)}
         <span class="flex min-w-0 flex-col"

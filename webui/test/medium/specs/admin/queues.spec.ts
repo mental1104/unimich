@@ -223,3 +223,39 @@ test('hides the queue shortcut and redirects direct visits for non-admins', asyn
   await page.goto(Route.queues());
   await expect(page).toHaveURL(Route.photos());
 });
+
+test('explains missing metadata even when no queue jobs remain', async ({ page, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/queues/*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  await page.route('**/api/queues', (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: QueueName.MetadataExtraction,
+          isPaused: false,
+          statistics: { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 },
+          metadataProgress: {
+            completed: 963,
+            total: 1000,
+            skipped: 35,
+            queued: 2,
+            running: 0,
+            notStarted: 0,
+            failed: 0,
+            pipeline: {},
+          },
+        },
+      ],
+    }),
+  );
+  await page.goto(Route.queues());
+  const node = page.getByRole('button', { name: /metadata_extraction_job/ });
+  await expect(node).toHaveAccessibleName(/pipeline.incomplete 37 pipeline.state.idle/);
+  await expect(node).toContainText('asset_skipped 35');
+  await expect(node).toContainText('pipeline.recorded_queued 2');
+  await expect(node).not.toContainText('pipeline.retained');
+  await expect(node).not.toContainText('✅');
+  await node.click();
+  await expect(page.getByText('pipeline.ledger_hint')).toBeVisible();
+});
