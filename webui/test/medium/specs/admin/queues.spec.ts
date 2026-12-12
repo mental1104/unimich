@@ -89,3 +89,44 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await page.getByText('pipeline.maintenance').click();
   await expect(page.getByText('content_inventory.title')).toBeVisible();
 });
+
+test('opens the canvas and inspector while queue statistics are pending', async ({ page, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  let requests = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/queues', async (route) => {
+    requests++;
+    await pending;
+    await route.fulfill({
+      json: [
+        {
+          name: QueueName.MetadataExtraction,
+          isPaused: false,
+          statistics: { active: 2, waiting: 18, paused: 0, delayed: 0, completed: 50, failed: 1 },
+        },
+      ],
+    });
+  });
+  await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  try {
+    await page.clock.install();
+    await page.goto(Route.queues());
+    const node = page.getByRole('button', { name: /metadata_extraction_job/ });
+    await node.click();
+    const panel = page.locator('aside').filter({ hasText: 'pipeline.up' });
+    await expect(panel).toBeVisible();
+    await expect(page.getByText(/admin.queues.*loading/)).toBeVisible();
+    await page.clock.fastForward(7000);
+    expect(requests).toBe(1);
+    release();
+    await expect(node).toContainText('18');
+    await expect(panel).toContainText('18');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  } finally {
+    release();
+  }
+});

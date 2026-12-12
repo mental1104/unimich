@@ -20,7 +20,8 @@
 
   onMount(() => queueManager.listen());
 
-  const queues = $derived(queueManager.snapshots.length > 0 ? queueManager.queues : data.queues);
+  const queues = $derived(queueManager.queues);
+  let maintenance = $state(false);
   const { ResumePaused, CreateJob, ManageConcurrency } = $derived(getQueuesActions($t, queues));
   const commands: ActionItem[] = $derived([CreateJob, ManageConcurrency]);
 </script>
@@ -29,15 +30,15 @@
 
 <AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={[ResumePaused, CreateJob, ManageConcurrency]}>
   <QueueGraph {queues} />
-  <details class="mt-3 rounded-xl border border-gray-200 dark:border-gray-700">
+  <details bind:open={maintenance} class="mt-3 rounded-xl border border-gray-200 dark:border-gray-700">
     <summary class="cursor-pointer px-4 py-3 text-sm font-medium">{$t('pipeline.maintenance')}</summary>
-    <div class="px-4 pb-4">
-      <PipelinePausePanel />
-      <ContentInventoryPanel />
-      <QueuePanel
-        {queues}
-        only={[QueueName.VideoConversion, QueueName.StorageTemplateMigration, QueueName.Migration]}
-      />
-    </div>
+    {#if maintenance}<div class="px-4 pb-4">
+        <PipelinePausePanel />
+        <ContentInventoryPanel />
+        <QueuePanel
+          {queues}
+          only={[QueueName.VideoConversion, QueueName.StorageTemplateMigration, QueueName.Migration]}
+        />
+      </div>{/if}
   </details>
 </AdminPageLayout>

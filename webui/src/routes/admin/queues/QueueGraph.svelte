@@ -1,5 +1,6 @@
 <script lang="ts">
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
+  import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
@@ -238,7 +239,18 @@
   {/if}
 
   {#if iphone.stale && !iphone.data?.enabled}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
-  {#if queues.length === 0}<p role="alert">{$t('pipeline.stale')}</p>{/if}
+  {#if queues.length === 0}
+    {#if queueManager.snapshots.length === 0 || queueManager.loading}
+      <p role="status" class="px-2 py-1 text-sm">{$t('admin.queues')} · {$t('loading')}</p>
+    {:else}
+      <p role="alert" class="px-2 py-1 text-sm">
+        {$t('pipeline.stale')}
+        <button type="button" class="text-primary underline" onclick={() => void queueManager.refresh()}
+          >{$t('retry')}</button
+        >
+      </p>
+    {/if}
+  {/if}
   <div
     class="relative h-[max(32rem,calc(100dvh-18rem))] overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700"
   >

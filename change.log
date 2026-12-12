@@ -1,3 +1,8 @@
+2026-12-12 任务队列入口不再等待全库统计
+- 来源 dev 175c9d98c，沿用官方 v3.4.2，未同步上游。Web 3.4.2 admin/queues 保留管理员验证、Fork DAG 和节点操作，移除路由阻塞式 getQueues 和首次重复读取，统计异步回填，错误可重试。图库维护展开后加载。queue-manager 在请求完成后再安排下一次轮询，最后一个页面退出时停止定时器。API、SDK、数据库、worker 和移动端无改动。
+- 生产旧页点击后停留在设置，重载卡在启动画面，/api/queues 观察到多次 60 秒取消。Mac 内置 SSD 复用依赖和浏览器。tsc、svelte-check、相关 ESLint/Prettier、Vite 构建通过，保留既有 alias、paths 提示。Chromium 156 定向 13 项与 Playwright 2 项通过，覆盖挂起统计时打开详情、7 秒内不重复请求、回填和关闭。已登录的 Mac Safari Web App 实测新版加载中可打开元数据、跳转日期固化、关闭，真实统计回填后缩略图详情显示并发数与暂停入口。未运行生产写命令、全量测试及移动端验收。全库统计本身仍可能较慢，未改变其查询逻辑。
+- Web 归档 SHA-256 698a9c8052773bb4bba95171f6b7e423bd1f78ffab49ab245acfcfbb2a18d9fa，NAS 1308 文件核验通过，重启 immich_server 刷新入口，域名入口摘要一致，ping pong、healthy。清理约 40 MiB 中转目录和临时 pnpm 入口。异常时从 NAS /volume2/docker/immich/web-queue-open-20261212/previous 恢复 Web 文件并重启服务。
+
 2026-12-12 Web 任务队列改为资产处理流水线
 - 来源 dev a28b80554 加本次工作区，沿用官方 v3.4.2，无上游同步。webui/src/routes/admin/queues 与 lib/utils/asset-pipeline、pipeline-layout、pipeline-runtime 分离定义、连线、布局与状态。删除列表切换、固定坐标、TimelineDatePanel 与 QueueCardBadge。保留 Fork 单资产追踪与重试、日期固化、历史照片匹配、队列命令、配置和图库维护，更新中英文。仅改 Web，不改 HTTP、鉴权、SDK、数据库或 worker。
 - 依据元数据完成事件连接历史匹配和日期旁路，侧写作为另一触发来源。旗标表示分支终点，不代表资产整体完成。队列等待不叠加 paused，保留作业计数与数据库覆盖率分列。日期任务账本与在线图片范围不一致，不算百分比。
