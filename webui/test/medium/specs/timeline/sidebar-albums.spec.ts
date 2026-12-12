@@ -60,6 +60,10 @@ for (const width of [1440, 390]) {
 test('edits recent albums in place and leaves viewer links alone', async ({ page, data, api }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/fork/search-presets/catalog', (route) =>
+    route.fulfill({ json: { folders: [], presets: [] } }),
+  );
+  await page.route('**/api/fork/album-categories', (route) => route.fulfill({ json: { categories: [], groups: [] } }));
   const owner = factory.user();
   const album = factory.album({
     albumName: 'Kyoto',

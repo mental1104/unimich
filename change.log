@@ -1,3 +1,8 @@
+2026-12-13 Web 相册自定义分组右键管理与单相簿移动
+- 来源 dev 87120e531 工作区，官方 v3.4.2 无上游同步。相册页与侧栏、封面、表格和智能卡片使用 album-group.service 与 AlbumGroupModal，支持重命名、移动到大组和确认解散分组，规则和相簿保留。单相簿选目标大组及已有或新分组，不重分配同组其他成员。沿用普通相簿编辑权限、个人规则目录和大组映射，无 API、数据库和移动端改动。
+- Mac 内置盘复用依赖。Web 3.4.2 Vite、TypeScript、Svelte、定向 ESLint 通过。修正列表视图测试偏好残留和旧侧栏模拟目录缺失。Chromium 本地与 NAS 页面各 19 项 Playwright 模拟 API 通过，含混合分组、重名、取消、只读、单项移动、回退导航和星级筛选。真实生产写入、移动客户端未验证。跨相簿及规则的写入分步完成，部分失败时按提示刷新核对。
+- 首次发布因并行部署摘要变化中止，保留待整理星级改动重建。NAS 校验 1302 文件，重启 Web 宿主刷新入口缓存，/albums 摘要 be623cfd 与构建一致，ping 与健康通过。两轮清理 Mac 传输包约 44 MiB、NAS 传输及暂存约 88 MiB。异常时回退本提交重建或恢复 deployments/web-album-groups-20261213/previous.tar.gz 后重启宿主，已保存归属需另行恢复。
+
 2026-12-13 待整理右上角星级多选
 - 来源 dev d12b2263f，官方基线 v3.4.2，无上游同步。Web pending 页默认五星、四星、三星及未评级，支持全部、重置，至少保留一项。SearchResults、collection.query 复用现有结构化排除规则，列表与异步计数同范围，切换时取消旧请求。未改相册平铺、API、数据库和移动端。
 - Mac 内置盘复用依赖，Web 3.4.2 TypeScript、定向 ESLint、Prettier 和 Vite 通过。定向 Svelte 0 错误，依赖 45 警告。全量 Svelte 有 111 警告及 photos、search、videos 的 page.spec.ts 共 4 处 PageComponent 类型错误。collection.spec.ts Chromium 本地和 NAS 页面模拟 API 各 4 项通过。只读 SQL 对照 10749 项默认保留 10695，排除低星 54，差异 0。真实账号浏览器和移动端未验证。

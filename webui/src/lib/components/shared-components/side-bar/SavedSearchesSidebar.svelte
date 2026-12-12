@@ -14,7 +14,8 @@
     type SearchPreset,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { isAlbumOwner } from '#lib/services/album.service.ts';
+  import { moveAlbumAction, showGroupMenu } from '#lib/services/album-group.service.ts';
+  import { isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
     AlbumFilter,
     AlbumSortBy,
@@ -31,7 +32,7 @@
   } from '#lib/utils/album-directory.ts';
   import { albumScope, withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { sortAlbums } from '#lib/utils/album-utils.ts';
-  import { Button, Icon, modalManager } from '@immich/ui';
+  import { Button, Icon, menuManager, modalManager } from '@immich/ui';
   import {
     mdiChevronDown,
     mdiChevronRight,
@@ -250,6 +251,20 @@
     event.preventDefault();
     event.stopPropagation();
     if (moving) return;
+    if (page.url.pathname === Route.albums()) {
+      void menuManager.show({
+        target: event.currentTarget as HTMLElement,
+        items: [
+          {
+            title: $t('saved_searches_edit'),
+            icon: mdiPencilOutline,
+            onAction: () => modalManager.show(SavedSearchEditor, { preset, folders, groupNames }),
+          },
+          moveAlbumAction($t, preset.id),
+        ],
+      });
+      return;
+    }
     const id = await modalManager.show(SavedSearchEditor, { preset, folders, groupNames });
     if (id === null && selectedId === preset.id) await goto(Route.albums());
   }
@@ -389,7 +404,19 @@
                   oncontextmenu={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    if (!folder.regularOnly && !moving) void modalManager.show(SavedSearchFolderEditor, { folder });
+                    if (moving) return;
+                    if (page.url.pathname === Route.albums() && folder.count > 0) {
+                      const active = selectedFolderId === folder.id;
+                      showGroupMenu(event, $t, folder.name, ({ group, category }) => {
+                        if (!active) return;
+                        const destination = albumScope(
+                          current.searchParams.has('category') ? category : null,
+                          group,
+                          group && !folder.regularOnly ? folder.id : undefined,
+                        );
+                        void goto(destination, { replace: true, shallow: true });
+                      });
+                    } else if (!folder.regularOnly) void modalManager.show(SavedSearchFolderEditor, { folder });
                   }}
                   ondragstart={(event) => !folder.regularOnly && startFolderDrag(event, folder.id)}
                   ondragend={endDrag}
@@ -419,6 +446,11 @@
                         class="flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-subtle"
                         class:text-primary={page.url.pathname === Route.viewAlbum(album)}
                         aria-current={page.url.pathname === Route.viewAlbum(album) ? 'page' : undefined}
+                        oncontextmenu={(event) => {
+                          if (page.url.pathname !== Route.albums() || !isAlbumEditor(album)) return;
+                          event.preventDefault();
+                          void menuManager.show({ target: event.currentTarget, items: [moveAlbumAction($t, album)] });
+                        }}
                         href={withAlbumScope(Route.viewAlbum(album), scope)}
                       >
                         <Icon icon={mdiImageAlbum} size="16" class="mt-0.5 shrink-0" /><span

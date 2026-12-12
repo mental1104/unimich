@@ -8,6 +8,7 @@
     type SearchPresetFolder,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
+  import { moveAlbumAction } from '#lib/services/album-group.service.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
@@ -44,6 +45,7 @@
       icon: mdiPencilOutline,
       onAction: () => modalManager.show(SavedSearchEditor, { preset, folders, groupNames }),
     },
+    moveAlbumAction($t, preset.id),
   ]);
   let element: HTMLElement;
   let visible = $state(false);

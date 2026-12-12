@@ -13,6 +13,7 @@
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery, searchFolderMoveMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
+  import { showGroupMenu } from '#lib/services/album-group.service.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
   import { albumMatcher, categoryFor, directoryGroups, smartEntries } from '#lib/utils/album-directory.ts';
@@ -125,6 +126,15 @@
     flat = false;
     const folderId = folders.find((item) => item.name.trim() === name)?.id;
     void goto(albumScope(categoryId, name, folderId), { replace: true, shallow: true });
+  }
+
+  function groupMenu(event: MouseEvent, name: string) {
+    const active = groupName === name;
+    showGroupMenu(event, $t, name, (result) => {
+      if (!active) return;
+      if (categoryId !== null) categoryId = result.category;
+      selectGroup(result.group);
+    });
   }
 
   // 删除/移动分组或切换所有权后清除已失效的左栏选择，保留跨范围的相簿勾选。
@@ -296,6 +306,7 @@
                 : ''}"
               aria-pressed={groupName === group.name}
               onclick={() => selectGroup(group.name)}
+              oncontextmenu={(event) => groupMenu(event, group.name)}
             >
               <span class="grow whitespace-nowrap md:break-all md:whitespace-normal"
                 >{group.name || $t('ungrouped')}</span

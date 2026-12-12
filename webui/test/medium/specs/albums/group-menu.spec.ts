@@ -1,0 +1,177 @@
+import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+import { AlbumUserRole } from '@immich/sdk';
+
+const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+
+test.beforeEach(async ({ api, context, data }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const asset = factory.asset();
+  data.addAssets(asset);
+  data.addAlbums(
+    ['One', 'Two', 'Three'].map((albumName, i) =>
+      factory.album({ id: ids[i], albumName, customGroupName: i === 2 ? 'Away' : 'Mixed' }),
+    ),
+  );
+  const category = { id: crypto.randomUUID(), name: 'Trips' };
+  const empty = { id: crypto.randomUUID(), name: 'Empty' };
+  const groups = new Map([['Away', category.id]]);
+  const folder = { id: crypto.randomUUID(), name: 'Mixed' };
+  const rule = {
+    id: crypto.randomUUID(),
+    folderId: folder.id as string | null,
+    name: 'Automatic',
+    conditions: { city: 'Kyoto' },
+    coverAssetId: asset.id,
+  };
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({
+      json: {
+        categories: [category, empty],
+        groups: [...groups].map(([groupName, categoryId]) => ({ groupName, categoryId })),
+      },
+    }),
+  );
+  await context.route('**/api/fork/album-categories/group', (r) => {
+    const { groupName, categoryId } = r.request().postDataJSON();
+    if (categoryId) groups.set(groupName, categoryId);
+    else groups.delete(groupName);
+    return r.fulfill({ json: {} });
+  });
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: folder.name ? [folder] : [], presets: [rule] } }),
+  );
+  await context.route('**/api/fork/search-presets/folders/' + folder.id, (r) => {
+    if (r.request().method() === 'DELETE') {
+      folder.name = '';
+      rule.folderId = null;
+    } else folder.name = r.request().postDataJSON().name;
+    return r.fulfill({ json: {} });
+  });
+  await context.route('**/api/fork/search-presets/' + rule.id + '/position', (r) => {
+    rule.folderId = r.request().postDataJSON().folderId;
+    return r.fulfill({ json: {} });
+  });
+});
+
+test('group menu moves, renames and removes a mixed group without deleting its albums', async ({ page, api }) => {
+  await page.goto(Route.albums());
+  const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+  const group = (name: string) => nav.getByRole('button', { name: new RegExp(name) });
+  const dialog = page.getByRole('dialog');
+  const command = async (name: string, action: string) => {
+    await group(name).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: action, exact: true }).click();
+    await expect(dialog).toBeVisible();
+  };
+  const save = async () => {
+    await dialog.locator('button[type=submit]').click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await group('Mixed').click();
+  await command('Mixed', 'album_move_category');
+  await dialog.locator('select').selectOption({ label: 'Trips' });
+  await save();
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+  await page.getByRole('main').getByRole('button', { name: 'Trips', exact: true }).click();
+  await group('Mixed').click();
+  await command('Mixed', 'rename');
+  await dialog.getByRole('textbox').fill('Away');
+  await expect(dialog.locator('button[type=submit]')).toBeDisabled();
+  await dialog.getByRole('textbox').fill('Journey');
+  await save();
+  await expect(group('Journey')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
+  await command('Journey', 'delete');
+  await dialog.getByRole('button', { name: 'cancel' }).click();
+  await command('Journey', 'delete');
+  await save();
+  await page.reload();
+  await page.getByRole('main').getByRole('button', { name: 'album_category_default', exact: true }).click();
+  await group('ungrouped').click();
+  await expect(page.getByTestId('album-card')).toHaveCount(2);
+  await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
+  for (const id of ids.slice(0, 2)) {
+    for (const customGroupName of ['Journey', null])
+      expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id }, body: { customGroupName } });
+  }
+  expect(api.updateAlbumInfo.calls).toHaveLength(4);
+});
+
+for (const view of ['grid', 'list', 'smart']) {
+  test('moves one album from ' + view + ' without moving siblings', async ({ page, api }) => {
+    await page.goto(Route.albums());
+    if (view === 'list') await page.getByRole('button', { name: 'list', exact: true }).click();
+    const card =
+      view === 'list'
+        ? page.getByRole('row').filter({ hasText: 'One' })
+        : page.getByRole('main').getByRole('link', { name: view === 'smart' ? 'Automatic' : 'One', exact: true });
+    await card.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'album_move_category' }).click();
+    const dialog = page.getByRole('dialog');
+    const target = view === 'grid' ? 'Empty' : view === 'smart' ? 'album_category_default' : 'Trips';
+    if (view === 'smart') await dialog.locator('select').last().selectOption({ label: 'ungrouped' });
+    else await dialog.locator('select').first().selectOption({ label: target });
+    if (view === 'grid') await expect(dialog.getByRole('textbox')).toHaveValue('Empty');
+    await dialog.locator('button[type=submit]').click();
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await page.getByRole('main').getByRole('button', { name: target, exact: true }).click();
+    await expect(card).toBeVisible();
+    if (view !== 'smart') await expect(page.getByRole('main').getByText('Two', { exact: true })).toHaveCount(0);
+    if (view !== 'smart')
+      expect(api.updateAlbumInfo).toHaveBeenCalledWith({
+        params: { id: ids[0] },
+        body: { customGroupName: view === 'grid' ? 'Empty' : 'Away' },
+      });
+    expect(api.updateAlbumInfo.calls).toHaveLength(view === 'smart' ? 0 : 1);
+    if (view === 'list') await page.getByRole('button', { name: 'covers', exact: true }).click();
+  });
+}
+
+test('sidebar offers the same group and single-album commands on the albums page', async ({ page, api }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(Route.albums());
+  const tree = page.getByTestId('album-directory');
+  if (!(await tree.isVisible())) await page.getByRole('button', { name: 'album_groups_toggle' }).click();
+  const dialog = page.getByRole('dialog');
+  await tree.getByRole('link', { name: 'Away', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'rename', exact: true }).click();
+  await expect(dialog.getByRole('textbox')).toHaveValue('Away');
+  await dialog.getByRole('button', { name: 'cancel' }).click();
+  const toggle = tree.getByRole('button', { name: /saved_searches_toggle_folder: Mixed/ });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  for (const name of ['One', 'Automatic']) {
+    await tree.getByRole('link', { name, exact: true }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'album_move_category' }).click();
+    await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'cancel' }).click();
+  }
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+});
+
+test('a read-only member blocks a partial group deletion', async ({ page, data, api }) => {
+  data.addAlbums(
+    factory.album({
+      albumName: 'Shared read only',
+      customGroupName: 'Mixed',
+      shared: true,
+      albumUsers: [
+        { role: AlbumUserRole.Owner, user: factory.user() },
+        { role: AlbumUserRole.Viewer, user: data.user },
+      ],
+    }),
+  );
+  await page.goto(Route.albums());
+  await page
+    .getByRole('navigation', { name: 'album_group_navigation' })
+    .getByRole('button', { name: /Mixed/ })
+    .click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toHaveText('album_group_read_only');
+  await expect(dialog.locator('button[type=submit]')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'cancel' }).click();
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+});
