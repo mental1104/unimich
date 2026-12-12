@@ -571,6 +571,7 @@
   "album_viewer_page_share_add_users": "Add users",
   "album_with_link_access": "Let anyone with the link see photos and people in this album.",
   "albums": "Albums",
+  "albums_toggle": "Expand or collapse recent albums",
   "albums_count": "{count, plural, one {{count, number} Album} other {{count, number} Albums}}",
   "albums_default_sort_order": "Default album sort order",
   "albums_default_sort_order_description": "Initial asset sort order when creating new albums.",

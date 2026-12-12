@@ -565,6 +565,7 @@
   "album_viewer_page_share_add_users": "邀请他人",
   "album_with_link_access": "允许任何拥有该链接的人查看此相册中的照片和人物。",
   "albums": "相册",
+  "albums_toggle": "展开或收起最近相册",
   "albums_count": "{count, plural, one {{count, number}个相册} other {{count, number}个相册}}",
   "albums_default_sort_order": "默认相册排序方式",
   "albums_default_sort_order_description": "创建新相册时，资源的初始排序方式。",

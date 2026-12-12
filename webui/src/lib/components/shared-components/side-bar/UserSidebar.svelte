@@ -2,6 +2,7 @@
   import BottomInfo from '#lib/components/shared-components/side-bar/BottomInfo.svelte';
   import RecentAlbums from '#lib/components/shared-components/side-bar/RecentAlbums.svelte';
   import SavedSearchesSidebar from '#lib/components/shared-components/side-bar/SavedSearchesSidebar.svelte';
+  import SidebarGroupHeader from '#lib/components/shared-components/side-bar/SidebarGroupHeader.svelte';
   import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -32,7 +33,7 @@
     mdiVideoOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { fly } from 'svelte/transition';
+  import { page } from '$app/state';
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -48,18 +49,19 @@
 
   <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
 
-  <NavbarItem
+  <SidebarGroupHeader
     title={$t('albums')}
     href={Route.albums()}
-    icon={{ icon: mdiImageAlbum, flipped: true }}
+    icon={mdiImageAlbum}
+    flipped
+    active={page.url.pathname === Route.albums()}
+    toggleLabel={$t('albums_toggle')}
+    controls="recent-albums"
     bind:expanded={$recentAlbumsDropdown}
-  >
-    {#snippet items()}
-      <span in:fly={{ y: -20 }} class="hidden md:block">
-        <RecentAlbums />
-      </span>
-    {/snippet}
-  </NavbarItem>
+  />
+  {#if $recentAlbumsDropdown}
+    <div id="recent-albums"><RecentAlbums /></div>
+  {/if}
 
   <NavbarItem title={$t('pending_albums')} href={Route.pendingAlbums()} icon={mdiInboxArrowDownOutline} />
 

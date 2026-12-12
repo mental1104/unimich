@@ -561,6 +561,7 @@
   "album_viewer_page_share_add_users": "邀請其他人",
   "album_with_link_access": "任何擁有連結的人皆可檢視此相簿中的相片與人物。",
   "albums": "相簿",
+  "albums_toggle": "展開或收起最近相簿",
   "albums_count": "{count, plural, one {{count, number} 本相簿} other {{count, number} 本相簿}}",
   "albums_default_sort_order": "預設相簿排序",
   "albums_default_sort_order_description": "建立新相簿時要初始化項目排序方式。",

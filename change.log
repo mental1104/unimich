@@ -1,3 +1,8 @@
+2026-12-12 统一相册与已保存搜索侧栏交互
+- 来源 dev 76b0d0708，沿用官方 v3.4.2，未同步上游。UserSidebar、SavedSearchesSidebar 共用 SidebarGroupHeader，名称导航，右侧独立按钮折叠。保留 Fork 搜索树和最近三本相册、展开偏好，窄屏也显示列表。补充中英文按钮名称及 sidebar-albums.spec.ts。API、数据库和移动客户端无变化。
+- Mac 复用 Web 缓存，TypeScript、Svelte、相关 ESLint、Prettier、构建通过。补齐相册分类接口模拟后 Chromium 156 共 15 项通过，含 390/1440 px 对齐、刷新、键盘、导航、搜索分组、侧栏点击与队列权限。未验证真实登录账号及 Safari。
+- 从上述 HEAD 加本轮 Web 修改构建，与管理员队列入口一起上线。NAS 1311 文件校验一致，线上 /photos 和 /admin/queues 首页摘要 3b25735a 与本地相同，ping 及容器健康通过。清理临时工具、37 MiB 传输包和 40 MiB 暂存目录。异常时回退对应提交重建，或恢复 web-album-nav-20261212/previous 并重启服务回退两项入口修改。
+
 2026-12-12 主页侧栏增加管理员任务队列入口
 - 来源 dev 216f3ce5c，沿用官方 v3.4.2，未同步上游。UserSidebar.svelte 在存储信息上方按 isAdmin 显示入口，复用 Fork 队列页面、路由和管理员校验。API、数据库、移动端与任务行为不变。
 - Mac 复用 Web 缓存，TypeScript、Svelte、相关 ESLint、格式及构建通过。queues.spec.ts 和 sidebar-hit-test.spec.ts 共 11 项 Chromium 156 模拟账号测试通过，覆盖管理员导航、普通用户隐藏及直接访问重定向。合并到本轮侧栏统一部署，真实账号未验证。异常时回退该入口及测试。
