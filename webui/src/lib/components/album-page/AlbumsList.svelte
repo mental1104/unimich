@@ -18,7 +18,6 @@
     type AlbumViewSettings,
   } from '#lib/stores/preferences.store.ts';
   import { albumMatcher, categoryFor, mixedEntries } from '#lib/utils/album-directory.ts';
-  import { moveAlbum } from '#lib/utils/album-order.ts';
   import {
     getSelectedAlbumGroupOption,
     sortAlbums,
@@ -26,6 +25,7 @@
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
+  import { moveCard } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button } from '@immich/ui';
   import { groupBy } from 'lodash-es';
@@ -225,7 +225,7 @@
     custom ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...custom])] : [],
   );
   function reorder(source: string, target: string) {
-    $customAlbumOrders[authManager.user.id] = moveAlbum(
+    $customAlbumOrders[authManager.user.id] = moveCard(
       savedOrder,
       entries.map((a) => a.id),
       source,

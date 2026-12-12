@@ -1,12 +1,12 @@
-export type MoveAlbum = (source: string, target: string) => void;
+export type MoveCard = (source: string, target: string) => void;
 
-export function orderAlbums<T extends { id: string }>(albums: T[], order: string[]) {
+export function orderCards<T extends { id: string }>(cards: T[], order: string[]) {
   const rank = new Map(order.map((id, index) => [id, index]));
-  return [...albums].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
+  return [...cards].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
 }
 
-// 仅替换筛选结果所占的位置，保留其他分组、暂未加载的智能相册以及搜索隐藏项。
-export function moveAlbum(order: string[], visible: string[], source: string, target: string) {
+// 仅替换筛选结果所占的位置，保留其他分组、暂未加载的卡片以及搜索隐藏项。
+export function moveCard(order: string[], visible: string[], source: string, target: string) {
   const from = visible.indexOf(source);
   const to = visible.indexOf(target);
   if (from === -1 || to === -1 || from === to) return order;
@@ -18,7 +18,7 @@ export function moveAlbum(order: string[], visible: string[], source: string, ta
   return [...new Set([...order, ...visible])].map((id) => (ids.has(id) ? reordered[cursor++] : id));
 }
 
-export function albumReorder(container: HTMLElement, move: MoveAlbum | undefined) {
+export function cardReorder(container: HTMLElement, move: MoveCard | undefined) {
   let source: HTMLElement | undefined;
   let target: HTMLElement | undefined;
   const item = (event: Event) =>
@@ -33,11 +33,12 @@ export function albumReorder(container: HTMLElement, move: MoveAlbum | undefined
     clearTarget();
   }
   function start(event: DragEvent) {
+    if (event.target instanceof HTMLInputElement) return;
     const card = item(event);
     if (!move || !card || !event.dataTransfer) return;
     source = card;
     event.dataTransfer.clearData();
-    event.dataTransfer.setData('application/x-immich-album', card.dataset.orderId!);
+    event.dataTransfer.setData('application/x-immich-card', card.dataset.orderId!);
     event.dataTransfer.effectAllowed = 'move';
     source.classList.add('opacity-50');
   }
@@ -62,6 +63,7 @@ export function albumReorder(container: HTMLElement, move: MoveAlbum | undefined
     if (from && to && from !== to) move?.(from, to);
   }
   function key(event: KeyboardEvent) {
+    if (event.target instanceof HTMLInputElement) return;
     if (!move || !event.altKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const card = item(event);
     const next = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? card?.previousElementSibling : card?.nextElementSibling;
@@ -79,7 +81,7 @@ export function albumReorder(container: HTMLElement, move: MoveAlbum | undefined
   container.addEventListener('dragend', reset, options);
   container.addEventListener('keydown', key, options);
   return {
-    update(next: MoveAlbum | undefined) {
+    update(next: MoveCard | undefined) {
       reset();
       move = next;
     },

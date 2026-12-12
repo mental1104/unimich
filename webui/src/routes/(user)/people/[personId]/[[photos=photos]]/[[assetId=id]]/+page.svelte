@@ -156,15 +156,23 @@
     data = { ...data, person };
   };
 
+  let savingPortrait = $state(false);
   const handleSelectFeaturePhoto = async (asset: TimelineAsset) => {
-    if (viewMode !== PersonPageViewMode.SELECT_PERSON) {
+    if (savingPortrait) {
       return;
     }
+    savingPortrait = true;
+    const id = person.id;
     try {
-      person = await updatePerson({ id: person.id, personUpdateDto: { featureFaceAssetId: asset.id } });
+      const updated = await updatePerson({ id: person.id, personUpdateDto: { featureFaceAssetId: asset.id } });
+      if (person.id !== id) return;
+      person = updated;
       toastManager.primary($t('feature_photo_updated'));
     } catch (error) {
       handleError(error, $t('errors.unable_to_set_feature_photo'));
+      return;
+    } finally {
+      savingPortrait = false;
     }
 
     assetMultiSelectManager.clear();
@@ -365,7 +373,9 @@
       assetInteraction={assetMultiSelectManager}
       isSelectionMode={viewMode === PersonPageViewMode.SELECT_PERSON}
       singleSelect={viewMode === PersonPageViewMode.SELECT_PERSON}
-      onSelect={handleSelectFeaturePhoto}
+      onSelect={(asset) => {
+        if (viewMode === PersonPageViewMode.SELECT_PERSON) return handleSelectFeaturePhoto(asset);
+      }}
       onEscape={handleEscape}
     >
       {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
@@ -497,6 +507,15 @@
 
       <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
 
+      {#if assetMultiSelectManager.assets.length === 1 && assetMultiSelectManager.assets[0].isImage}
+        <IconButton
+          icon={mdiAccountBoxOutline}
+          aria-label={$t('set_as_featured_photo')}
+          title={$t('set_as_featured_photo')}
+          disabled={savingPortrait}
+          onclick={() => handleSelectFeaturePhoto(assetMultiSelectManager.assets[0])}
+        />
+      {/if}
       <ActionButton action={Actions.AddToAlbum} />
       <FavoriteAction
         removeFavorite={assetMultiSelectManager.isAllFavorite}

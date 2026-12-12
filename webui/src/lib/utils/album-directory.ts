@@ -1,8 +1,8 @@
 import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
 import type { SearchPresetCatalog, SearchPresetFolder } from '#lib/queries/search-preset.query.ts';
 import { AlbumSortBy, SortOrder, type AlbumViewSettings } from '#lib/stores/preferences.store.ts';
-import { orderAlbums } from '#lib/utils/album-order.ts';
 import { stringToSortOrder, type SmartAlbum } from '#lib/utils/album-utils.ts';
+import { orderCards } from '#lib/utils/card-order.ts';
 import { normalizeSearchString } from '#lib/utils/string-utils.ts';
 import type { AlbumResponseDto } from '@immich/sdk';
 
@@ -82,7 +82,7 @@ export function mixedEntries(
   custom?: string[],
 ) {
   const result = [...regular, ...smart];
-  if (custom) return orderAlbums(result, custom);
+  if (custom) return orderCards(result, custom);
   if (smart.length > 0 && settings.sortBy === AlbumSortBy.Title) {
     const sign = stringToSortOrder(settings.sortOrder) === SortOrder.Desc ? -1 : 1;
     result.sort((a, b) => sign * a.albumName.localeCompare(b.albumName, locale));

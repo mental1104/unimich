@@ -2,7 +2,6 @@
   import AlbumTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
   import AlbumTableRow from '#lib/components/album-page/AlbumsTableRow.svelte';
   import { AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
-  import { albumReorder, type MoveAlbum } from '#lib/utils/album-order.ts';
   import {
     isAlbumGroupCollapsed,
     sortOptionsMetadata,
@@ -10,6 +9,7 @@
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
+  import { cardReorder, type MoveCard } from '#lib/utils/card-order.ts';
   import { Icon } from '@immich/ui';
   import { mdiChevronRight } from '@mdi/js';
   import type { Snippet } from 'svelte';
@@ -17,7 +17,7 @@
   import { slide } from 'svelte/transition';
 
   type Props = {
-    onMove?: MoveAlbum;
+    onMove?: MoveCard;
     smartCard?: Snippet<[SmartAlbum]>;
     entries: (AlbumGroup['albums'][number] | SmartAlbum)[];
     groupedAlbums: AlbumGroup[];
@@ -51,7 +51,7 @@
   </thead>
   {#if albumGroupOption === AlbumGroupBy.None}
     <tbody
-      use:albumReorder={onMove}
+      use:cardReorder={onMove}
       class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg"
     >
       {#each entries as album (album.id)}

@@ -107,6 +107,7 @@ export enum AlbumSortBy {
   OldestPhoto = 'OldestPhoto',
 }
 
+export const customPeopleOrders = persisted<Record<string, string[]>>('people-custom-orders', {});
 export const customAlbumOrders = persisted<Record<string, string[]>>('album-custom-orders', {});
 
 export const albumViewSettings = persisted<AlbumViewSettings>('album-view-settings', {

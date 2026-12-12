@@ -1,3 +1,8 @@
+2026-12-13 Web 人物头像与卡片拖动排序
+- 来源 dev 67d29f10f 工作区，沿用官方 v3.4.2，无上游同步。people 详情单选照片可设为人物头像，沿用官方 featureFaceAssetId、权限和异步缩略图通知，保留原选择入口。PeopleInfiniteScroll 和相册共用 card-order.ts，人物顺序按账号保存在当前浏览器，分页加载后应用顺序。简中同步头像文案。无 API、数据库或移动端改动。
+- Mac 内置盘复用依赖，Web 3.4.2 的 Vite、TypeScript、Svelte、定向 ESLint 通过。Chromium 本地与 NAS 页面各通过 4 项 Playwright 模拟 API 测试，覆盖单选请求、多选隐藏、双向拖动、刷新、跨页隐藏项和相册回归。未写入生产人物，真实头像生成和移动端未验证。
+- NAS 核对 1302 文件 SHA256，启动缓存起初仍返回旧入口，并行 API 更新后 /people 摘要 64432e71 与本次产物一致，ping 和健康检查通过。清理本机传输包约 22 MiB、NAS 暂存和传输包约 66 MiB。异常时回退本提交重建，部署前静态文件备份 deployments/web-people-20261213/previous.tar.gz，回退页面不会撤销已设置的头像。
+
 2026-12-13 加速存量配对查询和日期固化并由 Mac 协助兼容写入
 - 来源 dev 235b17afb，沿用官方 v3.4.2，无上游同步。server/db/queries/raw_pairing.sql 和 postgres 适配器复用文件名三元组索引，简单 ASCII 前缀先预筛再按原 ILIKE 复核，其他名称沿用原查询。storage 在原片和暂存副本各自的签名检查范围内复用全量标签。cmd/history-helper 和 internal/history 共用严格警告匹配，Mac 仅在已确认的 MicrosoftPhoto 情况下处理兼容写入，遇指定 PNG IFD0 报错且副本未变才重试一次。保留 Fork 备份、最终校验、原子发布、原队列及本地回退。无迁移、API 和客户端变化。
 - Mac 内置盘复用构建缓存，sqlc 1.31.1 重新生成，Go vet、助手/协议 race、amd64 隔离容器照片配对、预览和 MicrosoftPhoto JPEG/PNG 测试通过。初次独立测试缺时区数据，按 worker 内嵌时区重测通过。线上只读比较 12 组有序候选 ID 一致。Apple Container amd64 构建、摘要核验和 NAS historyassist-1212-r2 健康检查通过，Mac 沿用原清单和 9 路连接。清理约 109 MiB 临时测试程序。

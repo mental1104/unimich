@@ -11,9 +11,10 @@
   import { Route } from '#lib/route.ts';
   import { getPeopleUserActions } from '#lib/services/person-user.service.ts';
   import { handleUpdatePersonName } from '#lib/services/person.service.ts';
-  import { locale } from '#lib/stores/preferences.store.ts';
+  import { customPeopleOrders, locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { handlePromiseError } from '#lib/utils.ts';
+  import { moveCard, orderCards } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import {
@@ -206,7 +207,17 @@
   const { ManageAccess } = $derived(getPeopleUserActions($t, clusterGroupUsers, nextPage ? undefined : people));
 
   // hidden people are only shown when explicitly filtering for them
-  let visiblePeople = $derived(data.filter.isHidden ? people : people.filter((people) => !people.isHidden));
+  const filteredPeople = $derived(data.filter.isHidden ? people : people.filter((people) => !people.isHidden));
+  const order = $derived($customPeopleOrders[authManager.user.id] ?? []);
+  const visiblePeople = $derived(order.length > 0 ? orderCards(filteredPeople, order) : filteredPeople);
+  const movePerson = (source: string, target: string) => {
+    $customPeopleOrders[authManager.user.id] = moveCard(
+      order,
+      visiblePeople.map(({ id }) => id),
+      source,
+      target,
+    );
+  };
   let countVisiblePeople = $derived(data.people.total - (data.filter.isHidden ? 0 : data.people.hidden));
 
   const onNameChangeInputFocus = (person: PersonResponseDto) => {
@@ -330,7 +341,14 @@
   {/snippet}
 
   {#if countVisiblePeople > 0}
-    <PeopleInfiniteScroll people={visiblePeople} hasNextPage={!!nextPage && !searchName} {loadNextPage}>
+    {#if visiblePeople.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
+    <PeopleInfiniteScroll
+      onMove={movePerson}
+      pageKey={currentPage}
+      people={visiblePeople}
+      hasNextPage={!!nextPage && !searchName}
+      {loadNextPage}
+    >
       {#snippet children({ person })}
         <div
           class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"

@@ -5,13 +5,13 @@
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { albumViewSettings } from '#lib/stores/preferences.store.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
-  import { albumReorder, type MoveAlbum } from '#lib/utils/album-order.ts';
   import {
     isAlbumGroupCollapsed,
     toggleAlbumGroupCollapsing,
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
+  import { cardReorder, type MoveCard } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Checkbox, Icon, menuManager, type ActionItem } from '@immich/ui';
   import { mdiChevronRight } from '@mdi/js';
@@ -22,7 +22,7 @@
   import { page } from '$app/state';
 
   type Props = {
-    onMove?: MoveAlbum;
+    onMove?: MoveCard;
     smartCard?: Snippet<[SmartAlbum]>;
 
     albums: (AlbumResponseDto | SmartAlbum)[];
@@ -93,7 +93,7 @@
 <div class="mt-4">
   {#if !isCollapsed}
     <div
-      use:albumReorder={onMove}
+      use:cardReorder={onMove}
       class={compact
         ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,140px),1fr))] gap-3'
         : 'grid grid-auto-fill-56 gap-y-4'}
