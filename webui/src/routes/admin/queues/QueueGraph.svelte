@@ -8,7 +8,7 @@
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
-  import { isSource, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
+  import { isSource, nodeQueues, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
   import { pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
   import {
     AssetJobName,
@@ -49,9 +49,7 @@
   $effect(() => {
     if (queues.length > 0 || !queueManager.loading) return;
     const controller = new AbortController();
-    const names = pipelineNodes.flatMap(({ queue }) =>
-      isSource(queue) || queue === 'timeline' || queue === 'iphone' ? [] : queue,
-    );
+    const names = pipelineNodes.flatMap(({ queue }) => nodeQueues(queue));
     void readInitialQueues(names, controller.signal, (queue) => {
       initial = [...initial, queue];
     });
@@ -451,7 +449,11 @@
                 </p>
               {/if}
             {/if}
-            <QueuePanel embedded queues={visibleQueues} only={[selected]} />
+            <QueuePanel
+              embedded={selected !== QueueName.MetadataExtraction}
+              queues={visibleQueues}
+              only={nodeQueues(selected)}
+            />
           {/if}
         </PipelineDetails>
       {/key}

@@ -1,4 +1,10 @@
-import { getPipelineAncestors, getPipelineState, pipelineEdges, pipelineNodes } from '#lib/utils/asset-pipeline.ts';
+import {
+  getPipelineAncestors,
+  getPipelineState,
+  nodeQueues,
+  pipelineEdges,
+  pipelineNodes,
+} from '#lib/utils/asset-pipeline.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
 import { layoutPipeline, nodeWidth } from './pipeline-layout.ts';
 import { pipelineRuntime } from './pipeline-runtime.ts';
@@ -119,8 +125,41 @@ describe('pipeline presentation', () => {
     const snapshot = { queues: [busyQueue], timelineStale: false, iphoneStale: false };
     for (const queue of ['scan', 'watch', 'mobile', 'web'] as const)
       expect(pipelineRuntime({ queue }, snapshot, false)).toEqual({ state: 'source' });
-    const { positions } = layoutPipeline(pipelineNodes);
-    expect(positions.get(QueueName.Sidecar)?.x).toBe(positions.get(QueueName.Library)?.x);
+  });
+
+  it('keeps both queues on one metadata node without double counting or false completion', () => {
+    expect(pipelineNodes.map((node) => node.queue)).not.toContain(QueueName.Sidecar);
+    expect(nodeQueues(metadata.queue)).toEqual([QueueName.MetadataExtraction, QueueName.Sidecar]);
+    const sidecar = { ...busyQueue, name: QueueName.Sidecar };
+    const idle = {
+      ...busyQueue,
+      statistics: { ...busyQueue.statistics, active: 0, waiting: 0 },
+      metadataProgress: {
+        completed: 1,
+        total: 1,
+        failed: 0,
+        running: 0,
+        queued: 0,
+        notStarted: 0,
+        skipped: 0,
+        pipeline: {},
+      },
+    };
+    const snapshot = { queues: [idle, sidecar], timelineStale: false, iphoneStale: false };
+    expect(pipelineRuntime(metadata, snapshot, false)).toMatchObject({
+      xmp: true,
+      state: 'running',
+      active: 5,
+      coverage: { completed: 1, total: 1 },
+    });
+    expect(pipelineRuntime(metadata, { ...snapshot, queues: [busyQueue, sidecar] }, false)).toMatchObject({
+      xmp: false,
+      active: 5,
+      waiting: 20,
+    });
+    expect(
+      pipelineRuntime(metadata, { ...snapshot, queues: [idle, { ...sidecar, isPaused: true }] }, false),
+    ).toMatchObject({ xmp: true, state: 'paused' });
   });
   it('keeps retained jobs separate from coverage and paused counts separate from waiting', () => {
     const queue = {

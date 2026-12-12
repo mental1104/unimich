@@ -14,8 +14,8 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
         statistics: {
           active: name === QueueName.MetadataExtraction ? 3 : 0,
           completed: 872,
-          waiting: name === QueueName.Library || name === QueueName.ThumbnailGeneration ? 0 : 13,
-          paused: name === QueueName.Library || name === QueueName.ThumbnailGeneration ? 0 : 13,
+          waiting: [QueueName.Library, QueueName.ThumbnailGeneration, QueueName.Sidecar].includes(name) ? 0 : 13,
+          paused: name === QueueName.MetadataExtraction ? 13 : 0,
           failed: name === QueueName.Library ? 3 : 0,
           delayed: 0,
         },
@@ -64,7 +64,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   });
   await page.goto(Route.queues());
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
-  await expect(canvas.getByRole('button')).toHaveCount(16);
+  await expect(canvas.getByRole('button')).toHaveCount(15);
   const ingestNode = canvas.getByRole('button', { name: /pipeline.ingest / });
   await expect(ingestNode).toContainText('completed');
   await expect(ingestNode.getByText('✅')).toBeVisible();
@@ -107,6 +107,9 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await node.click();
   const panel = page.locator('aside').filter({ hasText: 'pipeline.up' });
   await expect(panel).toContainText('pipeline.down');
+  await expect(panel.getByRole('button', { name: 'discover', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'sync', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'pause', exact: true })).toBeVisible();
   await expect(panel).toContainText('pipeline.global_controls');
   await panel.getByRole('button', { name: 'pipeline.date', exact: true }).click();
   await expect(panel).toContainText('pipeline.date_actions.retry');
@@ -164,13 +167,14 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     await page.clock.install();
     await page.goto(Route.queues());
     const node = page.getByRole('button', { name: /metadata_extraction_job/ });
-    await expect(node).toContainText('loading');
+    await expect(node).toContainText('XMP');
     await expect(node).not.toContainText('pipeline.state.unknown');
     const thumbnail = page
       .getByRole('region', { name: 'pipeline.canvas' })
       .getByRole('button', { name: /thumbnail_generation_job/ });
     await expect(thumbnail).toContainText('87');
-    await expect(page.getByRole('button', { name: /sidecar_job/ })).toContainText('87');
+    await expect(page.getByRole('button', { name: /sidecar_job/ })).toHaveCount(0);
+    await expect(node).toContainText('87');
     await expect.poll(() => single.length).toBe(9);
     expect(single).not.toContain(QueueName.MetadataExtraction);
     expect(new Set(single).size).toBe(9);
@@ -182,6 +186,7 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     expect(requests).toBe(1);
     release();
     await expect(node).toContainText('18');
+    await expect(node).not.toContainText('XMP');
     await expect(thumbnail).not.toContainText('87');
     await expect(panel).toContainText('18');
     await page.keyboard.press('Escape');

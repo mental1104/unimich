@@ -70,7 +70,9 @@
     {:else}
       <span class="size-2 shrink-0 rounded-full bg-current"></span>
     {/if}
-    <span class="truncate">{runtime.stale ? $t('pipeline.stale') : $t(stateKeys[runtime.state])}</span>
+    <span class="truncate"
+      >{runtime.xmp ? 'XMP · ' : ''}{runtime.stale ? $t('pipeline.stale') : $t(stateKeys[runtime.state])}</span
+    >
     {#if coverage?.failed}
       <span class="text-red-600 dark:text-red-300"
         >{runtime.state === 'failed' ? '' : $t('failed')} {coverage.failed.toLocaleString($locale)}</span

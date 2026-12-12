@@ -6,6 +6,7 @@ import { getPipelineState, isSource, type PipelineNode, type PipelineState } fro
 
 export type Runtime = {
   state: PipelineState;
+  xmp?: boolean;
   waiting?: number;
   active?: number;
   completed?: number;
@@ -56,14 +57,20 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   const live = queues.find((q) => q.name === QueueName.MetadataExtraction)?.metadataProgress;
   const metadata = live ?? snapshot.previous;
   const coverage = id === QueueName.MetadataExtraction ? metadata : metadata?.pipeline[id];
-  const counts = queue?.statistics;
+  // 提取队列空闲时展示 XMP 工作量，覆盖率始终来自元数据账本，不叠加作业数。
+  const sidecar = id === QueueName.MetadataExtraction ? queues.find((q) => q.name === QueueName.Sidecar) : undefined;
+  const xmp =
+    sidecar && getPipelineState(node, sidecar) !== 'idle' && (!queue || getPipelineState(node, queue) === 'idle');
+  const current = xmp ? sidecar : queue;
+  const counts = current?.statistics;
   return {
     state:
-      queue || disabled
-        ? coverageState(getPipelineState(node, queue, undefined, disabled), id, live && coverage)
+      current || disabled
+        ? coverageState(getPipelineState(node, current, undefined, disabled), id, live && coverage)
         : snapshot.pending
           ? 'loading'
           : 'unavailable',
+    xmp,
     waiting: counts?.waiting,
     active: counts?.active,
     completed: counts?.completed,

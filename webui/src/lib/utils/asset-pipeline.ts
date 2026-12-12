@@ -2,7 +2,6 @@ import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich
 
 export type PipelineQueue =
   | QueueName.Library
-  | QueueName.Sidecar
   | QueueName.MetadataExtraction
   | QueueName.ThumbnailGeneration
   | QueueName.NikonPairing
@@ -20,6 +19,12 @@ export function isSource(id: NodeId): id is SourceId {
 
 export type NodeId = SourceId | PipelineQueue | 'timeline' | 'iphone';
 export type PipelineNode = { queue: NodeId; taskName?: string };
+// XMP 是元数据提取的可选输入，队列命令仍按各自的真实名称发送。
+export function nodeQueues(id: NodeId): QueueName[] {
+  if (isSource(id) || id === 'timeline' || id === 'iphone') return [];
+  return id === QueueName.MetadataExtraction ? [id, QueueName.Sidecar] : [id];
+}
+
 export type PipelineEdge = {
   from: NodeId;
   to: NodeId;
@@ -31,7 +36,6 @@ export type PipelineEdge = {
 export const pipelineNodes: PipelineNode[] = [
   ...sources.map((queue) => ({ queue })),
   { queue: QueueName.Library },
-  { queue: QueueName.Sidecar },
   { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
   { queue: QueueName.NikonPairing, taskName: 'raw-pairing' },
   { queue: QueueName.ThumbnailGeneration, taskName: 'thumbnail-generation' },
@@ -48,7 +52,6 @@ export const pipelineEdges: PipelineEdge[] = [
   // 来源是可选的数据入口，不要求四种来源都完成。
   ...sources.map<PipelineEdge>((from) => ({ from, to: QueueName.Library, kind: 'source' })),
   { from: QueueName.Library, to: QueueName.MetadataExtraction, kind: 'main' },
-  { from: QueueName.Sidecar, to: QueueName.MetadataExtraction, kind: 'branch', conditional: true },
   { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration, kind: 'main' },
   { from: QueueName.MetadataExtraction, to: QueueName.NikonPairing, kind: 'branch', conditional: true },
   { from: QueueName.MetadataExtraction, to: 'timeline', kind: 'branch', conditional: true },

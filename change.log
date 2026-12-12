@@ -1,3 +1,8 @@
+2026-12-12 在提取元数据节点统一管理 XMP 侧车任务
+- 来源 dev 27985d30f，沿用官方 v3.4.2，未同步上游。Web 3.4.2 asset-pipeline、pipeline-layout、pipeline-runtime、PipelineNode 和 QueueGraph 移除独立侧车节点、连线和专用避让逻辑。保留 Fork 双队列预加载与独立命令。提取空闲或尚未返回时显示活跃的 XMP 队列，覆盖率仅取元数据账本，详情分别展示两队列统计与操作。API、worker、数据库、移动端不变。
+- Mac 内置盘复用依赖和原构建目录，tsc、svelte-check、相关 ESLint、TS/Svelte Prettier、Vite、定向 17 项及 Chromium 队列 2 项通过。首次发布遇线上搜索文件夹版本更新，摘要检查终止切换。基于该版本集成构建，队列及搜索 Playwright 4 项通过，保留既有构建提示。未验证登录态线上交互、生产写操作、全套回归及移动端。
+- 集成 Web 归档 SHA-256 b43b9801bc0597dc0cff98d530abf9927c8fb6d0af6ccd4a04aa6b532d93db38，NAS 1311 个文件、域名入口和队列 JS 核验一致，ping pong。清理临时入口、旧归档、140 MiB 集成副本和两次 40 MiB 中转目录。若操作异常，从 NAS web-queue-xmp-20261212/previous 恢复 Web 并重启 immich_server。
+
 2026-12-12 补齐 Go Worker 的 HLS 实时预览和播放
 - dev 15082e0d3，沿用官方 v3.4.2，未同步上游。原 API 等待会话回执 5 秒后 HTTP 500。worker_server.go、worker_role.go 接入会话、分片、心跳和结束事件；worker_hls.go、worker_hls_encode.go、worker_hls_directories.go 对接现有租约表、分帧元数据和散列缓存目录。保留 Fork 静音预览、普通播放 QSV 选项和原接口。最多两路并发，每批最多四片，先完成封装再发布，结束取消、空闲五分钟回收。未改 API、鉴权、数据库结构、Web、SDK 或移动端。
 - Mac 内置盘复用 Go 缓存及 phone-time-r2 镜像，隔离源码与 dev 加本轮改动的 internal、cmd 一致。应用 HLS race 测试与 Linux amd64 vet 通过。Darwin 无法直接编译 Linux 文件系统适配器，改用目标环境；旧清理差分和锁专项缺夹具跳过。独立 PostgreSQL 17 临时表、Valkey、Socket.IO、FFmpeg 7.1.4 合成 9 秒 25fps 视频，H.264/HEVC 静音和 H.264/AAC 普通播放 0、3、4、8 秒解码、重复请求、初始化回执和结束清理通过。NAS 合成 QSV H.264 编码探测通过，完整硬件播放、AV1、长视频、Web 3.4.2 登录态悬停和移动端未验证。

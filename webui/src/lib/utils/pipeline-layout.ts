@@ -14,16 +14,6 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
     columns.push(column);
     for (const id of column) pending.delete(id);
   }
-  // 独立入口靠近其首个下游，避免侧写文件的长连线穿过接入节点。
-  for (const id of columns[0]?.slice() ?? []) {
-    const targets = edges
-      .filter((edge) => edge.from === id)
-      .map((edge) => columns.findIndex((col) => col.includes(edge.to)));
-    const target = Math.min(...targets);
-    if (!Number.isFinite(target) || target <= 1) continue;
-    columns[0].splice(columns[0].indexOf(id), 1);
-    columns[target - 1].push(id);
-  }
   const rows = Math.max(...columns.map((column) => column.length));
   const pitchX = nodeWidth + (compact ? 36 : 56);
   const pitchY = nodeHeight + (compact ? 12 : 24);
