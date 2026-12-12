@@ -384,6 +384,7 @@ struct PhotosView: View {
     var libraryMemories: [TimelineMemorySummary]?
     var loadOlderMemories: (() async -> Void)?
     let showAccount: (() -> Void)?
+    let bottomPull: (() -> Void)?
     var sidebarNavigation: ((LibrarySidebarAction, UUID) -> Void)?
 
     @Namespace private var viewerNamespace
@@ -508,7 +509,8 @@ struct PhotosView: View {
         libraryMemories: [TimelineMemorySummary]? = nil,
         loadOlderMemories: (() async -> Void)? = nil,
         showAccount: (() -> Void)? = nil,
-        sidebarNavigation: ((LibrarySidebarAction, UUID) -> Void)? = nil
+        sidebarNavigation: ((LibrarySidebarAction, UUID) -> Void)? = nil,
+        bottomPull: (() -> Void)? = nil
     ) {
         _photoDensityRaw = AppStorage(wrappedValue: TimelineSemanticScale.restorePhotoDensity(in: .standard).rawValue,
                                       TimelineSemanticScale.photoDensityPreferenceKey)
@@ -546,6 +548,7 @@ struct PhotosView: View {
         self.assetSelectionActive = assetSelectionActive
         self.libraryTimelineClearance = libraryTimelineClearance
         self.showAccount = showAccount
+        self.bottomPull = bottomPull
         self.sidebarNavigation = sidebarNavigation
     }
 
@@ -1286,6 +1289,7 @@ struct PhotosView: View {
                             }
                             await store.loadOlderSemanticPage()
                         },
+                        bottomPull: bottomPull,
                         focusChanged: { asset in
                             store.updateVisibleAnchor(.init(bucketID: semanticBucketID(for: asset), assetID: asset.id))
                         }

@@ -6,6 +6,7 @@ struct LibraryRandomPhotosView: View {
     let media: MediaLibraryController
     let assetDetails: any AssetDetailReading
     var pageTitle: String = "Random photos"
+    var presentations: AssetViewerPresentationStore?
     @State private var store = RandomPhotosStore()
     @State private var selection: RandomPhotoSelection?
     @State private var refreshTask: Task<Void, Never>?
@@ -36,7 +37,7 @@ struct LibraryRandomPhotosView: View {
                     ForEach(store.assets) { asset in
                         Button { open(asset) } label: {
                             LibraryAssetCover(assetID: asset.id, revision: asset.thumbnailRevision, media: media)
-                                .aspectRatio(1, contentMode: .fit).clipped()
+                                .aspectRatio(1, contentMode: .fit).clipped().contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Open photo")
@@ -108,7 +109,17 @@ struct LibraryRandomPhotosView: View {
 
     /// asset为当前批次中实际点击项；沿用原生查看器和冻结结果读取器，不写入持久时间线索引。
     private func open(_ asset: TimelineAssetSummary) {
-        selection = RandomPhotoSelection(assetID: asset.id, assets: store.assets)
+        guard let selected = RandomPhotoSelection(assetID: asset.id, assets: store.assets) else { return }
+        guard let presentations else { selection = selected; return }
+        // 与时间线共用同一个覆盖层，避免系统全屏模态在下拉动画之后再次转场。
+        let namespace = viewerNamespace
+        presentations.present(ownerID: selected.id, assetID: asset.id) { [media, assetDetails] id, _ in
+            AnyView(AssetViewerView(route: selected.route, store: selected.timeline, media: media, assetDetails: assetDetails,
+                                    opensFromSource: false, namespace: namespace,
+                                    close: { [weak presentations] in presentations?.finish(id: id) },
+                                    dismissalBegan: { [weak presentations] in _ = presentations?.beginReturn(id: id) },
+                                    visibilityChanged: { _ in }))
+        }
     }
 }
 

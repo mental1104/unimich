@@ -206,6 +206,12 @@
             detailEvents.append(value)
         }
 
+        func recordFocusQuery(count: Int) {
+            guard scenario == .details, !finished else { return }
+            observations["timelineFocusQueries"] = (observations["timelineFocusQueries"] as? Int ?? 0) + 1
+            observations["maxTimelineFocusItems"] = max(observations["maxTimelineFocusItems"] as? Int ?? 0, count)
+        }
+
         private func detailWait(_ predicate: () -> Bool) async throws {
             let deadline = Date().addingTimeInterval(10)
             while !predicate() {

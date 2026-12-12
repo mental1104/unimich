@@ -159,13 +159,10 @@ struct AppShellView: View {
                             tabDestination: .photos,
                             viewerPresentations: viewerPresentations,
                             showAccount: showAccount,
-                            sidebarNavigation: navigateSidebar
+                            sidebarNavigation: navigateSidebar,
+                            bottomPull: openPhotosSearch
                         )
-                        .safeAreaInset(edge: .bottom, spacing: 0) {
-                            if !viewerPresented {
-                                photosSearchHandle
-                            }
-                        }
+                        .accessibilityAction(named: Text("Search"), openPhotosSearch)
                         .overlay {
                             if photosSearchPresented {
                                 SearchView(source: albumSource as? ImmichTimelineRepository, media: media,
@@ -374,7 +371,7 @@ struct AppShellView: View {
                     NavigationStack {
                         if let source = albumSource as? ImmichTimelineRepository {
                             LibraryRandomPhotosView(source: source, media: media, assetDetails: assetDetails,
-                                                    pageTitle: "Explore")
+                                                    pageTitle: "Explore", presentations: viewerPresentations)
                         } else {
                             ContentUnavailableView("Explore", systemImage: "safari",
                                                    description: Text("Connect to your library to explore photos."))
@@ -389,26 +386,9 @@ struct AppShellView: View {
         )
     }
 
-    /// Search owns a small dedicated drag surface; ordinary grid scrolling keeps its recognizer.
-    private var photosSearchHandle: some View {
-        Button {
-            photosSearchPresented = true
-        } label: {
-            Label("Search", systemImage: "magnifyingglass")
-                .font(.subheadline)
-                .padding(.horizontal, 20).padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .background(.bar)
-        .accessibilityIdentifier("photos-search-handle")
-        .accessibilityHint("Opens search and library filters")
-        .simultaneousGesture(DragGesture(minimumDistance: 15).onEnded { value in
-            if value.translation.height < -30, abs(value.translation.height) > abs(value.translation.width) {
-                photosSearchPresented = true
-            }
-        })
+    private func openPhotosSearch() {
+        guard !viewerPresented, !photosSearchPresented, photosPath.isEmpty, tabSelectionState.selection == .photos else { return }
+        photosSearchPresented = true
     }
 
     private var sidebarShell: some View {
@@ -1143,4 +1123,10 @@ extension EnvironmentValues {
         saveProfile: { _ in .saved(profile: .init()) },
         signOut: { _ in }
     )
+}
+
+enum PhotosBottomPullPolicy {
+    static func opensSearch(start: CGFloat, bottom: CGFloat, dx: CGFloat, dy: CGFloat) -> Bool {
+        bottom > 0 && (0 ... 44).contains(bottom - start) && dy < -30 && -dy > abs(dx)
+    }
 }

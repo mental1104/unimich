@@ -8,6 +8,10 @@ import UIKit
     let isCompact: Bool
     private lazy var chrome = TimelineNativePhotoChromeView()
     private lazy var scene = UIButton(type: .system)
+    var hasFocusableControl: Bool {
+        !isCompact && !scene.isHidden
+    }
+
     private lazy var originalDate = UILabel()
     private var activate: () -> Void = {}
     private var preview: () -> Void = {}

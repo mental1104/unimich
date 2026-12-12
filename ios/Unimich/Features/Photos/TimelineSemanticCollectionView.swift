@@ -86,6 +86,7 @@ struct TimelineSemanticCollectionView: UIViewControllerRepresentable {
     let visibleAssetsChanged: ([TimelineAssetSummary], MediaPixelSize, TimelineSemanticScale) -> Void
     let refresh: () async -> Void
     var loadOlder: () async -> Void = {}
+    var bottomPull: (() -> Void)?
     var focusChanged: (TimelineAssetSummary) -> Void = { _ in }
 
     /// 任何单张/批量选择模式都恢复原始投影，封面不能被暗中解释为整组资产选择。
@@ -375,6 +376,14 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
     private(set) var nativePhotoView: TimelineNativePhotoView?
     var usesNativePhotoContent: Bool {
         nativePhotoView?.isHidden == false
+    }
+
+    /// 单格自身负责点按及辅助功能，纯装饰子树没有独立焦点。场景展开按钮仍由 UIKit 枚举。
+    override func focusItems(in rect: CGRect) -> [any UIFocusItem] {
+        if usesNativePhotoContent, nativePhotoView?.hasFocusableControl == false {
+            return []
+        }
+        return super.focusItems(in: rect)
     }
 
     private let selectionBadge = UIImageView()
@@ -828,6 +837,15 @@ nonisolated enum TimelineSemanticTransitionPolicy {
 }
 
 private final class TimelineSemanticCollectionSurface: UICollectionView, NativeTabPageGestureBlocking {
+    override func focusItems(in rect: CGRect) -> [any UIFocusItem] {
+        guard isUserInteractionEnabled else { return [] }
+        let items = super.focusItems(in: rect)
+        #if DEBUG
+            LiveDeviceAcceptanceProbe.current?.recordFocusQuery(count: items.count)
+        #endif
+        return items
+    }
+
     var blocksNativeRootPaging = false
 }
 
@@ -1113,6 +1131,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         rangeSelectionPan.cancelsTouchesInView = true
         rangeSelectionPan.isEnabled = false
         collection.addGestureRecognizer(rangeSelectionPan)
+        bottomPullPan.maximumNumberOfTouches = 1
+        bottomPullPan.cancelsTouchesInView = false
+        bottomPullPan.delegate = self
+        view.addGestureRecognizer(bottomPullPan)
         // 横向起手归拖选，竖向起手立即失败并交回普通滚动，不同时移动内容和选区。
         collection.panGestureRecognizer.require(toFail: rangeSelectionPan)
         collection.panGestureRecognizer.maximumNumberOfTouches = 1
@@ -1243,7 +1265,12 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
 
     func update(_ value: TimelineSemanticCollectionView) {
         loadViewIfNeeded()
-        defer { scheduleNativePhotoObservation() }
+        defer {
+            scheduleNativePhotoObservation()
+            if needsVisibleRefresh {
+                scheduleVisibleRefresh()
+            }
+        }
         if !value.isActive || !value.assetSelectionActive || value.revision != revision
             || value.scale != scale || input?.media !== value.media
         {
@@ -1366,10 +1393,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         if previous?.presenceRevision != value.presenceRevision {
             selectionPresenceIDs = []
             if previous?.revision == value.revision {
-                // 同步检查点只更新可见角标，不重建全图库投影或等待滚动结束。
-                for path in collection.indexPathsForVisibleItems {
-                    configure(path)
-                }
+                scheduleVisibleRefresh()
             }
         }
         refreshSelectionPresence()
@@ -1991,11 +2015,12 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                                                     media.recordThumbnailUICompletion(.failure(error), descriptor: descriptor)
                                                 }, engine: media.thumbnailEngine)
         let group = resolvedScenes?.covers[assetIndex]
+        let syncState = media.gallerySyncState(for: asset)
         photo.configure(image: configuration, asset: asset,
                         hiddenImage: input.hiddenThumbnailID == asset.id || input.additionalHiddenThumbnailIDs.contains(asset.id),
                         hiddenBadges: input.hiddenLivePhotoID == asset.id || input.additionalHiddenBadgeIDs.contains(asset.id),
                         saved: media.exports.saved(asset), downloading: media.exports.isDownloading(asset),
-                        syncState: media.gallerySyncState(for: asset),
+                        syncState: syncState,
                         group: group, originalDate: sceneMemberDate(at: assetIndex),
                         activate: { [weak self] in self?.activateAsset(asset.id) },
                         preview: { [weak self, weak cell] in
@@ -2007,7 +2032,6 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                                                        Array(currentCatalog.assets[max(0, index - 80) ..< min(currentCatalog.assets.count, index + 81)].reversed()))
                         }, toggleScene: { [weak self] in self?.toggleSceneGroup(at: asset.id) })
         cell.isAccessibilityElement = true
-        let syncState = media.gallerySyncState(for: asset)
         // VoiceOver读取时才格式化日期；密集网格安装不为每个小格提前创建日期字符串。
         cell.photoAccessibilityLabel = { TimelineNativePhotoView.label(for: asset) + ", " + L10n.string(syncState.title) }
         cell.accessibilityIdentifier = "asset-\(asset.id)"
@@ -2033,6 +2057,35 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     private var nativePhotoObservationKey: PhotoObservationKey?
     private var nativePhotoObservationOwner = UUID()
     private var nativePhotoObservationScheduled = false
+
+    // 同步检查点与媒体观察会同时失效。合并同一轮刷新，分帧处理当前仍可见的格子。
+    private var visibleRefreshTask: Task<Void, Never>?
+    private var needsVisibleRefresh = false
+
+    private func scheduleVisibleRefresh() {
+        needsVisibleRefresh = true
+        guard visibleRefreshTask == nil, input?.isActive == true else { return }
+        visibleRefreshTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { visibleRefreshTask = nil }
+            while needsVisibleRefresh, !Task.isCancelled, input?.isActive == true {
+                needsVisibleRefresh = false
+                let paths = collection.indexPathsForVisibleItems
+                var start = CACurrentMediaTime()
+                for path in paths {
+                    guard !Task.isCancelled else { return }
+                    guard input?.isActive == true else { needsVisibleRefresh = true; return }
+                    if collection.cellForItem(at: path) != nil {
+                        configure(path)
+                    }
+                    if CACurrentMediaTime() - start > 0.002 {
+                        try? await Task.sleep(for: .milliseconds(8))
+                        start = CACurrentMediaTime()
+                    }
+                }
+            }
+        }
+    }
 
     private func scheduleNativePhotoObservation() {
         guard !nativePhotoObservationScheduled else { return }
@@ -2068,8 +2121,8 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                 Task { @MainActor [weak self] in
                     guard let self, nativePhotoObservationOwner == owner else { return }
                     nativePhotoObservationKey = nil
-                    for path in collection.indexPathsForVisibleItems where scale.isAssets {
-                        configure(path)
+                    if scale.isAssets {
+                        scheduleVisibleRefresh()
                     }
                     scheduleNativePhotoObservation()
                 }
@@ -3274,6 +3327,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     func stop() {
+        visibleRefreshTask?.cancel()
+        visibleRefreshTask = nil
+        needsVisibleRefresh = false
         nativePhotoObservationKey = nil
         nativePhotoObservationOwner = UUID()
         cancelSelectionPresence()
@@ -3410,6 +3466,20 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         Task { [weak self] in
             await input.refresh()
             self?.collection.refreshControl?.endRefreshing()
+        }
+    }
+
+    private lazy var bottomPullPan = UIPanGestureRecognizer(target: self, action: #selector(pulledFromBottom(_:)))
+    private var bottomPullStart = CGPoint.zero
+
+    @objc private func pulledFromBottom(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .ended, let input, input.isActive, !input.assetSelectionActive,
+              gesture == nil, animator == nil else { return }
+        let end = pan.location(in: view)
+        if PhotosBottomPullPolicy.opensSearch(start: bottomPullStart.y, bottom: view.bounds.maxY - collection.contentInset.bottom,
+                                              dx: end.x - bottomPullStart.x, dy: end.y - bottomPullStart.y)
+        {
+            input.bottomPull?()
         }
     }
 
@@ -3918,6 +3988,12 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if recognizer === bottomPullPan {
+            // UIScrollView 会重置滚动平移量，直接记录按下点。只监听最后 44pt，不覆盖缩略图。
+            guard let input, input.bottomPull != nil, input.isActive, !input.assetSelectionActive else { return false }
+            bottomPullStart = touch.location(in: view)
+            return (0 ... 44).contains(view.bounds.maxY - collection.contentInset.bottom - bottomPullStart.y)
+        }
         if recognizer === rangeSelectionPan {
             // 起点来自touch-down，不能用首次合并move事件的位置或速度反推。
             selectionDragStartPoint = touch.location(in: view)
@@ -3929,6 +4005,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        if recognizer === bottomPullPan {
+            let delta = bottomPullPan.translation(in: view)
+            return -delta.y > abs(delta.x)
+        }
         if recognizer === rangeSelectionPan {
             guard input?.isActive == true, input?.assetSelectionActive == true, scale.isAssets,
                   gesture == nil, animator == nil else { return false }

@@ -1,7 +1,18 @@
+import Foundation
 import Testing
 @testable import Unimich
 
 struct RootPageSwipePolicyTests {
+    @Test @MainActor func bottomPullLeavesTapsHorizontalSwipesAndGridScrollAlone() {
+        for bottom in [CGFloat(720), CGFloat(1024)] {
+            #expect(PhotosBottomPullPolicy.opensSearch(start: bottom - 20, bottom: bottom, dx: 4, dy: -52))
+            #expect(!PhotosBottomPullPolicy.opensSearch(start: bottom - 45, bottom: bottom, dx: 0, dy: -90))
+            #expect(!PhotosBottomPullPolicy.opensSearch(start: bottom - 3, bottom: bottom, dx: 0, dy: 0))
+            #expect(!PhotosBottomPullPolicy.opensSearch(start: bottom - 3, bottom: bottom, dx: 70, dy: -45))
+            #expect(!PhotosBottomPullPolicy.opensSearch(start: bottom - 3, bottom: bottom, dx: 0, dy: 90))
+        }
+    }
+
     @Test @MainActor func preparingOpeningTabsLeavesPhotosActive() {
         let state = NativeTabContentActivationState()
         state.prepare(.videos)

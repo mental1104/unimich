@@ -1172,6 +1172,35 @@ struct TimelineSemanticZoomTests {
             }
         }
 
+        @Test @MainActor func simultaneousCheckpointsRefreshVisiblePhotosOnce() async throws {
+            let catalog = TimelineSemanticCatalog(assets: (0 ..< 60).map { asset("\($0)", "2027-01-01T12:00:00Z") })
+            let controller = TimelineSemanticCollectionController()
+            defer { controller.stop() }
+            var grid = TimelineSemanticCollectionView(
+                catalog: catalog, revision: 1, scale: .square, media: MediaLibraryController(), namespace: nil,
+                bottomClearance: 96, topClearance: 90, runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+                hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+                scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+            )
+            controller.update(grid)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+            controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+            let view = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+            let cells = view.visibleCells.compactMap { $0 as? TimelineSemanticCollectionCell }.filter(\.usesNativePhotoContent)
+            try #require(cells.count > 1)
+            #expect(cells.allSatisfy { $0.focusItems(in: $0.bounds).isEmpty && $0.isAccessibilityElement })
+            let counts = cells.map(\.photoContentUpdateCount)
+            for revision in 1 ... 3 {
+                grid.presenceRevision = revision
+                controller.update(grid)
+            }
+            #expect(cells.map(\.photoContentUpdateCount) == counts)
+            for _ in 0 ..< 100 where cells.map(\.photoContentUpdateCount) != counts.map({ $0 + 1 }) {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(cells.map(\.photoContentUpdateCount) == counts.map { $0 + 1 })
+        }
+
         @Test @MainActor func inactiveGroupedCoversStillReceiveOneVisibilityRefresh() throws {
             let catalog = TimelineSemanticCatalog(assets: (0 ..< 60).map {
                 asset("\($0)", String(format: "2027-01-%02dT12:00:00Z", $0 / 10 + 1))

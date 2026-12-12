@@ -24,6 +24,7 @@
             let recordedAt: Date
             let images: [Image]
             let samples: [Sample]
+            let systemSymbols: [String: String]
             let windowCount: Int
             let windowActive: Bool
             let heartbeatThresholdMilliseconds = 50
@@ -185,11 +186,25 @@
             #endif
         }
 
+        /// 仅在恢复主线程后由串行写入队列解析系统符号，不保留绝对路径。
+        private var systemSymbols: [String: String] = [:]
+
         private func save() {
             writer.async { [weak self] in
                 guard let self else { return }
                 let snapshot = lock.withLock { state }
-                let report = Report(recordedAt: Date(), images: images, samples: snapshot.samples,
+                for sample in snapshot.samples {
+                    for address in sample.addresses where systemSymbols[String(address)] == nil {
+                        var info = Dl_info()
+                        guard let pc = UnsafeRawPointer(bitPattern: UInt(address)), dladdr(pc, &info) != 0,
+                              let file = info.dli_fname else { continue }
+                        let path = String(cString: file)
+                        guard path.hasPrefix("/System/") || path.hasPrefix("/usr/lib/") else { continue }
+                        let symbol = info.dli_sname.map { String(cString: $0) } ?? "?"
+                        systemSymbols[String(address)] = (path as NSString).lastPathComponent + " " + symbol
+                    }
+                }
+                let report = Report(recordedAt: Date(), images: images, samples: snapshot.samples, systemSymbols: systemSymbols,
                                     windowCount: snapshot.window, windowActive: snapshot.active)
                 let encoder = JSONEncoder()
                 encoder.dateEncodingStrategy = .iso8601

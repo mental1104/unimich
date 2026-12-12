@@ -1,3 +1,13 @@
+2026-12-12 随机照片下拉退出和照片页底边手势
+
+- 来源 dev 40e6a00af，沿用官方 v3.4.2，本轮没有同步上游。仅改 Fork 的 Unimich 原生客户端，不改鉴权、HTTP、SDK、数据库、服务端原片或备份策略。
+- AppShellView、PhotosView 和 TimelineSemanticCollectionView 移除照片页常驻搜索条与动态底部占位。保留原来上拉打开搜索和筛选的行为，使用网格底边 44 pt 内单指主方向向上、距离超过 30 pt 的手势。与网格滚动并行，保留最后一排点按、选择模式、辅助功能搜索操作和侧栏入口。
+- LibraryOrganizationViews 和 LibraryView 让随机照片及探索的缩略图整格响应，复用时间线的查看器覆盖层和按实例退出逻辑。保留原抽样顺序与冻结快照，退出不重新请求随机批次。同步检查点和可见照片观察触发的重复配置合并为分批刷新，复用一次同步状态查询。
+- 在测试版开启 -remmich-detail-pan-timing、-remmich-grid-browse-steady 和可选的 -remmich-main-thread-sampling。GridMainThreadStallSampler 在恢复主线程后于后台解析系统符号，LiveDeviceAcceptanceProbe 记录焦点查询次数与候选数。iPad 约 300 ms 的长间隔多次采到 UIKit 焦点环境遍历。限制大范围查询未命中，已移除该试验。TimelineNativePhotoView 与 TimelineSemanticCollectionView 现在跳过不可交互网格和纯装饰子树的焦点遍历，保留单元格自身、辅助功能及场景按钮。
+- Unimich 0.7.1 (5) Debug，iPhone 18 Pro 模拟器 27.2 上 5 套 80 项测试通过，含 RootPageSwipePolicyTests 和 TimelineSemanticZoomTests 新增断言，SwiftFormat 0.64.5 检查 10 文件及 git diff --check 通过。已签名原位安装 iPhone 15 Pro 和 iPad Pro 11 第四代，均为系统 27.3。Devicectl 实机应用内处理器测试在打开后 150/800/200/900/150/800 ms 拖动，每轮 16 步，约 10 ms 主线程心跳。热状态 critical 的 iPhone 与 serious 的 iPad 带采样修复前一轮最大拖动/返回间隔分别为 205/99、308/314 ms，修复后为 135/116、46/71 ms。关闭采样各 6 次最大为 44/197、38/104 ms。记录包含线程调度等待，不能等同于掉帧或手指延迟。
+- 最终包 iPad 第三轮 6/6 最大拖动/返回为 83/107 ms，总计 iPad 18/18、iPhone 12/12 完成应用内返回。真机 Device Hub 分别验证两端探索照片打开后下拉返回原批次、照片页底边上拉呼出搜索。iPad 最终包额外点按末行、下拉返回并上拉成功。iPhone 上拉及两端探索触摸在焦点优化前的同逻辑包验证，iPhone 最终包末行点按未确认。不能保证无偶发停顿。未验证 Release 帧率、外接键盘、VoiceOver 实操及同步备份全流程。
+- 复用内置盘 .cache/ios/sessions/viewer-return-20261212 的模拟器及对应设备增量缓存，清理本轮临时截屏约 285 MiB，覆盖中间签名包。最终签名校验通过的包保存在 .cache/ios/results/viewer-pan-20261212/pull-delivery/Unimich.app（118 MiB，40e6a00af 加本轮 Swift 修改）。如返回、焦点或搜索回归，回退本次提交并重建，或原位恢复同目录上一级 delivery 下的上一版本。
+
 2026-12-12 降低照片详情下拉返回时的主线程停顿
 
 - 基于 dev 0cc9b9386，官方基线沿用 v3.4.2，本轮未同步上游。仅修改原生客户端及其测试和说明。保留翻页方向、缩放、取消返回、账号和权限检查、备份证据及原有队列，不改 HTTP、SDK、数据库、NAS 或原片。
