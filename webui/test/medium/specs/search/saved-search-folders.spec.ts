@@ -4,7 +4,13 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 for (const width of [1440, 390]) {
-  test(`folder navigation, ordering and stable sizes at ${width}px`, async ({ page, context, data, api }, info) => {
+  test(`folder navigation, ordering and stable sizes at ${width}px`, async ({
+    logger,
+    page,
+    context,
+    data,
+    api,
+  }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     const a = '11111111-1111-4111-8111-111111111111',
       b = '22222222-2222-4222-8222-222222222222',
@@ -102,6 +108,8 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'saved_searches_folder_up', exact: true }).click();
     await expect.poll(() => moves.length).toBe(3);
     expect(catalog.folders.map((f) => f.id)).toEqual(before);
+    await expect.poll(() => logger.error.calls.length).toBeGreaterThanOrEqual(2);
+    expect(logger.error).toHaveBeenCalledWith(/500/);
     fail = false;
     await page.reload();
     await expect(main.getByText('saved_searches_empty_folder', { exact: true })).toBeVisible();

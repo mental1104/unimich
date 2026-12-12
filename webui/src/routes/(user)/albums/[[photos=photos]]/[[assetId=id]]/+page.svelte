@@ -9,7 +9,7 @@
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
@@ -29,13 +29,20 @@
 
   let { data }: Props = $props();
 
+  // 路由只负责认证。相册请求中断时保留上次结果和智能相册，允许在原地重试。
   const queries = {
-    ownedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isOwned: true })),
-    sharedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true })),
+    ownedAlbums: createQuery(
+      () => ({ ...getAllAlbumsQuery({ isOwned: true }), staleTime: 0 }),
+      () => queryClient,
+    ),
+    sharedAlbums: createQuery(
+      () => ({ ...getAllAlbumsQuery({ isShared: true }), staleTime: 0 }),
+      () => queryClient,
+    ),
   };
 
-  const ownedAlbums = $derived(queries.ownedAlbums.data);
-  const sharedAlbums = $derived(queries.sharedAlbums.data);
+  const ownedAlbums = $derived(queries.ownedAlbums.data ?? []);
+  const sharedAlbums = $derived(queries.sharedAlbums.data ?? []);
   let flat = $state(false);
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   const allAlbums = $derived([
@@ -252,32 +259,48 @@
             </div>
           {/if}
         </div>
-        <Albums
-          flat={flat && !selectionMode}
-          suppressEmpty={!!smartMatches?.presets.length}
-          {ownedAlbums}
-          {sharedAlbums}
-          userSettings={workspaceSettings}
-          allowEdit
-          {selectionMode}
-          {selectedAlbumIds}
-          onAlbumSelect={toggleAlbumSelection}
-          bind:selectableAlbumIds
-          {searchQuery}
-          directory={directory.data}
-          {categoryId}
-          {groupName}
-          compact
-          coversOnly={$albumViewSettings.coversOnly ?? true}
-        >
-          {#snippet empty()}
-            {#if !smartMatches?.presets.length}<EmptyPlaceholder
-                text={$t('no_albums_message')}
-                onClick={() => createAlbumAndRedirect()}
-                class="mx-auto mt-10"
-              />{/if}
-          {/snippet}
-        </Albums>
+        {#if queries.ownedAlbums.isError || queries.sharedAlbums.isError}
+          <div role="alert" class="flex items-center gap-2 py-3 text-sm">
+            {$t('error_loading_albums')}
+            <Button size="small" onclick={() => queries.ownedAlbums.refetch()}>{$t('retry')}</Button>
+          </div>
+        {/if}
+        {#if queries.ownedAlbums.isPending}
+          <p role="status" class="p-4 text-sm">{$t('loading')}</p>
+        {:else if queries.ownedAlbums.data && queries.sharedAlbums.data}
+          <Albums
+            flat={flat && !selectionMode}
+            suppressEmpty={!!smartMatches?.presets.length}
+            {ownedAlbums}
+            {sharedAlbums}
+            userSettings={workspaceSettings}
+            allowEdit
+            {selectionMode}
+            {selectedAlbumIds}
+            onAlbumSelect={toggleAlbumSelection}
+            bind:selectableAlbumIds
+            {searchQuery}
+            directory={directory.data}
+            {categoryId}
+            {groupName}
+            compact
+            coversOnly={$albumViewSettings.coversOnly ?? true}
+          >
+            {#snippet empty()}
+              {#if !smartMatches?.presets.length}<EmptyPlaceholder
+                  text={$t('no_albums_message')}
+                  onClick={() => createAlbumAndRedirect()}
+                  class="mx-auto mt-10"
+                />{/if}
+            {/snippet}
+          </Albums>
+        {/if}
+        {#if includeSmart && smartCatalog.isError}
+          <div role="alert" class="flex items-center gap-2 py-3 text-sm">
+            {$t('saved_searches')} · {$t('error_loading_albums')}
+            <Button size="small" onclick={() => smartCatalog.refetch()}>{$t('retry')}</Button>
+          </div>
+        {/if}
         {#if smartMatches?.presets.length}
           <SavedSearchOverview catalog={smartMatches} embedded />
         {/if}

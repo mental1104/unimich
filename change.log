@@ -1,3 +1,7 @@
+2026-12-12 相册请求失败时保留页面与重试入口
+- 来源 dev e86f7825a，沿用官方 v3.4.2，未同步上游。Web 相册 +page.ts 只等认证，+page.svelte 分开加载普通和智能目录，SavedSearchOverview 隔离异常卡片，保留 Fork 规则与普通相册接口。API、数据库、iOS 不变。
+- Mac mini Web Chromium 注入连接重置复现全页 Internal Error，修复后断连及目录 HTTP 500 可各自重试。Vitest 31、Playwright 20 通过，构建、svelte-check、tsc 和定向 ESLint 通过。线上原请求原因未确认，部署随下一项一起验证。若加载回归，回退本提交重建 Web。
+
 2026-12-12 图库自动上传与索引共用账号数据库连接
 - 来源 dev ac61f9a3b，沿用官方 v3.4.2，未同步上游。仅调整 Fork Swift 客户端。MediaLibraryController 用会话的 SQLiteLibraryIndexStore 创建默认 PhotoBackupController，让索引事务与任务领取、检查点写入在同一 actor 上串行执行；保留显式注入与原有取消、回执、重试及账号边界。PhotoBackupController 记录 SQLite 数字错误码，不记录 SQL 参数。服务端、HTTP、数据库结构均不变。
 - iPhone 15 Pro（iOS 27.3）旧版在查重后报 LibraryIndexStoreError。只加诊断的版本重启后自动处理两项，查重一项、新上传一项，待办和失败归零，服务端只读核对两组实况配对完整。随后两次 SQLITE_BUSY 均指向 ensureScope 的 INSERT OR IGNORE；原中断未捕获底层码，不能证明原因唯一。Mac mini 合成 WAL 库独立写事务占锁 6 秒，第二连接等 5 秒报错 5，提交后串行执行成功。

@@ -7,7 +7,11 @@
   import SavedSearchFolderEditor from '#lib/modals/SavedSearchFolderEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
-  import { searchPresetMoveMutation, type SearchPresetCatalog } from '#lib/queries/search-preset.query.ts';
+  import {
+    searchCatalogQueryKey,
+    searchPresetMoveMutation,
+    type SearchPresetCatalog,
+  } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { AlbumViewMode, albumViewSettings } from '#lib/stores/preferences.store.ts';
   import { Button, modalManager } from '@immich/ui';
@@ -62,6 +66,9 @@
   );
   const ids = $derived(visible.flatMap((g) => g.presets.map((p) => p.id)));
   const all = $derived(ids.length > 0 && ids.every((id) => selected.includes(id)));
+  async function directoryRetry() {
+    await queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey });
+  }
   function toggle(id: string) {
     if (moving) return;
     selected = selected.includes(id) ? selected.filter((key) => key !== id) : [...selected, id];
@@ -99,15 +106,29 @@
       </h2>
       <div class={list ? 'divide-y' : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,140px),1fr))] gap-3'}>
         {#each group.presets as preset (preset.id)}
-          <SavedSearchCard
-            {preset}
-            folders={catalog.folders}
-            {list}
-            coversOnly={$albumViewSettings.coversOnly ?? true}
-            {selecting}
-            selected={selected.includes(preset.id)}
-            toggle={() => toggle(preset.id)}
-          />
+          <svelte:boundary>
+            <SavedSearchCard
+              {preset}
+              folders={catalog.folders}
+              {list}
+              coversOnly={$albumViewSettings.coversOnly ?? true}
+              {selecting}
+              selected={selected.includes(preset.id)}
+              toggle={() => toggle(preset.id)}
+            />
+            {#snippet failed(_, reset)}
+              <div role="alert" class="rounded-xl border p-3 text-sm wrap-break-word">
+                {preset.name} · {$t('error_loading_albums')}
+                <Button
+                  size="small"
+                  onclick={async () => {
+                    await directoryRetry();
+                    reset();
+                  }}>{$t('retry')}</Button
+                >
+              </div>
+            {/snippet}
+          </svelte:boundary>
         {/each}
       </div>
     </section>
