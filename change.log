@@ -1,3 +1,10 @@
+2026-12-12 移动端在线状态与逐资产同步
+- 来源 dev 8ca68c8eb，Web 和 Go 构建跟进至 26f1f28de，iOS 合入 eee487c4d，沿用官方 v3.4.2，未同步上游。复用 Go /api/socket.io 的已认证会话。mobile.go 以会话去重，5 秒客户端心跳，断开或满 15 秒无心跳离线。Web 仅管理队列页每 2 秒请求在线快照，QueueGraph 右栏显示硬件型号、系统、App、前后台、最后心跳，不采集 MAC、会话或设备名称。
+- mobile_changes.go、postgres/mobile_change.go 在有在线设备时每秒读资产、EXIF、删除审计版本，分页按归属账号逐条通知。沿用原 on_upload_success 补取已就绪缩略图，DAG 不设整批屏障。保留原 HTTP、SDK、鉴权和队列，无表变更。单 API 进程状态，5 秒回看是尽力通知，长事务、断网或一个采样间隔内同一行反复修改可能只看到最终状态，仍依赖正常索引核对。只向所有者通知，不扩展共享库授权。
+- Mac 内置盘复用缓存。Go socketio race、目标 linux/amd64 vet 与构建、隔离 Valkey WebSocket 逐条推送/去重/隔离及 PostgreSQL 17 临时表游标测试通过。Darwin 不支持现有 Linux 适配器，API 在目标平台构建。生产只读 EXPLAIN 三个来源命中索引。Web Prettier、相关 lint、tsc、Svelte、Vite、Chromium 156 队列四项通过。地点回归三项通过、末项超时后独立重跑通过。设备截图采用模拟事件。
+- NAS API unimich-api:mobile-presence-20261212-r2 与 Web 从内置盘 unimich-deliveries/20261212-mobile-presence/r2 校验后部署。API healthy、ping pong，运行二进制 6ad94810、首页 90bfa1f9 与本地一致。若误报或同步异常，按 /volume2/docker/immich/mobile-presence-20261212 下 previous.yml 仅恢复 API 旧标签，恢复 previous Web 前须保留并行版本更新，客户端覆盖安装上一版。
+- 同步并行提交至 dc3cc516e，后续相簿 API 和地图 Web 已保留 MobileAssetChangedV1 和 MobileDevicesRequestV1，复核健康通过。Xcode 27.2 模拟器和真机 Debug 构建源码摘要 a80508ff6422 一致，签名验证通过。iOS 27.2 模拟器 MobilePresence、ConnectionRouting、MetadataDateIndexRefresh、LibraryIndexSynchronization 四组 54 项通过，包含回环 WebSocket 前后台心跳与重连、历史月份同计数刷新。iPhone 与 iPad 模拟器只展示样本图库。安装时 iPhone 15 Pro 与 iPad Pro 均不可用，CoreDevice 4016，未验证真机在线和实际新图到达。清理两套会话缓存约 5 GiB，内置盘保留签名包与测试记录。
+
 2026-12-12 Web 地图按照片、数量与热力浏览拍摄地点
 - 来源 dev 24cda0fe7，沿用官方 v3.4.2，未同步上游。地图主页沿用 MapLibre 和现有侧栏、时间线，移除重复标题，PhotoMapControls 集中模式、筛选和全图定位。map-style 仅为默认矢量底图调整浅深色、道路和简繁地名，保留自定义底图、来源署名及其他页面地图。无坐标链接时按照片范围定位，远景用分级计数，拉近后 PhotoMapPin 取组内拍摄时间最新的缩略图，失败时显示数量。热力按小范围聚合数量作对数加权，近景可同时点选照片。
 - Map.svelte 以资产 ID 合并跨瓦片的同一标记。cluster-selection 每批最多 5000 个成员，拒绝残缺或过期选择，保留点选固定与视口跟随两种行为。独立 Chromium 模拟 25661 个点，旧调用仅取到 10000 个，新版取得全部唯一 ID 并覆盖坐标范围。API、SDK、数据库、移动客户端无变更。

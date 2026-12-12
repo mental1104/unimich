@@ -55,6 +55,7 @@ actor LibraryIndexSynchronizer {
         scope: MediaAccountScope,
         recentOnly: Bool = false,
         dateProjections: [AssetMetadataDateProjection] = [],
+        changedIDs: Set<String> = [], changedMonths: Set<String> = [],
         validateContext: (@Sendable () async throws -> Void)? = nil,
         progress: (@Sendable (LibraryIndexProgress) async -> Void)? = nil
     ) async throws -> LibraryIndexSyncResult {
@@ -65,6 +66,7 @@ actor LibraryIndexSynchronizer {
             fullReconciliation: false,
             recentOnly: recentOnly,
             dateProjections: dateProjections,
+            changedIDs: changedIDs, changedMonths: changedMonths,
             validateContext: validateContext,
             progress: progress
         )
@@ -108,6 +110,7 @@ actor LibraryIndexSynchronizer {
         fullReconciliation: Bool,
         recentOnly: Bool = false,
         dateProjections: [AssetMetadataDateProjection] = [],
+        changedIDs: Set<String> = [], changedMonths: Set<String> = [],
         validateContext: (@Sendable () async throws -> Void)? = nil,
         progress: (@Sendable (LibraryIndexProgress) async -> Void)?
     ) async throws -> LibraryIndexSyncResult {
@@ -181,7 +184,7 @@ actor LibraryIndexSynchronizer {
             }
             let reader: any TimelineReading
             // 完整核验必须绕过可重放GET；旧缓存即使数量相等，也不能证明当前月份完整。
-            let usesOrdinaryReader = dateProjections.isEmpty && !forceFreshAllMonths && !needsFreshPartnerRead
+            let usesOrdinaryReader = changedIDs.isEmpty && changedMonths.isEmpty && dateProjections.isEmpty && !forceFreshAllMonths && !needsFreshPartnerRead
                 && !(fullReconciliation && partnerPolicy != nil)
             if usesOrdinaryReader {
                 reader = source
@@ -206,12 +209,13 @@ actor LibraryIndexSynchronizer {
                 recentOnly: recentOnly
             )
             // 旧桶只来自真正accepted记录，新桶只匹配fresh详情的服务器墙上年月。
-            let dateAssetIDs = Set(dateProjections.map { $0.assetID.lowercased() })
+            let dateAssetIDs = changedIDs.union(dateProjections.map { $0.assetID.lowercased() })
             let oldDateBuckets = Set(previous?.assets.filter { dateAssetIDs.contains($0.id.lowercased()) }.map(\.bucketKey) ?? [])
             let acceptedBucketKeys = Set(previous?.assets.map(\.bucketKey) ?? [])
             let forced = summaries.filter { summary in
                 forceFreshAllMonths || (forceFreshAcceptedMonths && acceptedBucketKeys.contains(summary.id.rawValue))
                     || incompleteBucketKeys.contains(summary.id.rawValue)
+                    || changedMonths.contains(String(summary.id.rawValue.prefix(7)))
                     || oldDateBuckets.contains(summary.id.rawValue) || dateProjections.contains { $0.occupiesMonth(summary.id) }
             }
             let forcedKeys = Set(forced.map(\.id.rawValue))

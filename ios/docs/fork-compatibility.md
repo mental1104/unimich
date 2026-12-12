@@ -1,3 +1,9 @@
+## 2026-12-12 在线心跳与逐资产增量刷新
+
+Unimich 0.7.1 (5)，dev eee487c4d，沿用官方 v3.4.2，无上游同步。MobilePresence 在路由验证后连接同一 API 的 Socket.IO，五秒心跳，重连后补同步，换账号清理。MobileAssetChangedV1 按 ID 和月份合并 250 毫秒窗口，LibraryIndexSynchronizer 强制读取旧月及目标月，历史同步在批次间让出。on_upload_success 独立预取就绪缩略图。保留手动暂停、原 HTTP 和旧服务端同步路径。后台只在系统允许时执行，挂起超时离线，不新增后台权限。异常时回退此提交并原位更新。
+
+Xcode 27.2 模拟器和真机 Debug 构建源码摘要 a80508ff6422 一致，签名验证通过。iOS 27.2 模拟器 MobilePresence、ConnectionRouting、MetadataDateIndexRefresh、LibraryIndexSynchronization 四组 54 项通过，包含回环 WebSocket 前后台心跳与重连、历史月份同计数刷新。iPhone 与 iPad 模拟器只展示样本图库。安装时 iPhone 15 Pro 与 iPad Pro 均不可用，CoreDevice 4016，未验证真机在线和实际新图到达。清理两套会话缓存约 5 GiB，内置盘保留签名包与测试记录。
+
 ## 2026-12-12 原生前台自动备份优先登记新增照片
 - 来源 dev 216f3ce5c，官方基线 v3.4.2，未同步上游。Unimich 0.7.1 (5) 的 PhotoBackupController、PhotoKitBackupChangeReader、SQLiteLibraryIndexStore 与 PhotoBackupQueuePresentation 在完整授权、已保存自动备份同意和有效游标下优先登记不超过 256 个新增项。按账号和本机 ID 查重，先持久化零尝试等待项并发布到列表，正式扫描才提交游标、核验版本并允许上传。扫描期间新增的等待项随快照合并，提交窗口到达的通知在提交后继续处理。初次建库、权限受限、历史失效或大批量变更仍走常规扫描。
 - PhotoBackupJournal 支持等值比较，原生检查点事务在头部、历史标识及来源前缀一致时仅写变化行。PhotoBackupContinuityChecker 保留已验证的下载来源。原生自动查重已有展示索引时不额外启动整库展示匹配，SQLite 忙或锁定时只对本地匹配事务有限重试。自动前置核验异常在进入 Worker 前最多延迟 2、5、10 秒重试，账号切换或取消时停止。沿用 Wi-Fi 限制、原件核验和上传回执，服务端、API、数据库结构及系统后台权限不变。系统挂起期间没有实时承诺。

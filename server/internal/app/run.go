@@ -339,6 +339,7 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 		return errors.New("socket transport setup failed")
 	}
 	defer realtime.Close()
+	realtime.WatchMobileChanges(mediaStore.MobileChanges)
 	media := application.NewMedia(mediaStore, files, metadata, workflows, realtime)
 	var mediaUploads *contentstorage.Uploads
 	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {

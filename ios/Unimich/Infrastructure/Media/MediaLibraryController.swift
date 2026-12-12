@@ -553,6 +553,15 @@ final class MediaLibraryController {
         Self.logger.info("App shell appeared startupElapsedMs=\(startupElapsed)")
     }
 
+    /// 就绪事件只预取服务端缩略图，沿用网格缓存与当前会话的鉴权。
+    func fetchReadyThumbnail(id: String, updatedAt: Date) async {
+        let descriptor = MediaRequestDescriptor(assetID: id, updatedAt: updatedAt, derivative: .thumbnail,
+                                                targetPixels: .init(width: 256, height: 256))
+        guard !Task.isCancelled, let pipeline,
+              let request = imageRequest(for: descriptor, priority: .low, useSavedPhotos: false, useLocalPhotos: false) else { return }
+        _ = try? await thumbnailEngine.response(for: request, pipeline: pipeline, priority: .low, speculative: true, diagnosticAssetID: id)
+    }
+
     /// descriptor固定资源/规格，priority为当前界面优先级，useSavedPhotos允许复用同模式离线回执。
     /// 远程派生图明确选edited=true并隔离旧缓存；显式original及本地Saved Photos保持原有读取语义。
     func imageRequest(

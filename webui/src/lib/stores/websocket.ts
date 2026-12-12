@@ -26,7 +26,16 @@ interface AppRestartEvent {
   isMaintenanceMode: boolean;
 }
 
+export interface MobileDevice {
+  model: string;
+  system: string;
+  version: string;
+  state: 'foreground' | 'background';
+  lastSeen: string;
+}
+
 export interface Events {
+  MobileDevicesV1: (devices: MobileDevice[]) => void;
   on_upload_success: (asset: AssetResponseDto) => void;
   on_user_delete: (id: string) => void;
   on_asset_delete: (assetId: string) => void;
@@ -48,7 +57,7 @@ export interface Events {
   AssetEditReadyV2: (data: { asset: SyncAssetV2; edit: SyncAssetEditV1[] }) => void;
 }
 
-const websocket: Socket<Events> = io({
+const websocket: Socket<Events, { MobileDevicesRequestV1: () => void }> = io({
   path: '/api/socket.io',
   transports: ['websocket'],
   reconnection: true,
@@ -147,3 +156,27 @@ export const waitForWebsocketEvent = <T extends keyof Events>(
     }, timeout);
   });
 };
+
+// 只在管理面板挂载期间读取。断线或过期立即撤掉旧的绿色状态。
+export function watchMobileDevices(update: (devices: MobileDevice[] | undefined) => void) {
+  let received = 0;
+  const receive = (devices: MobileDevice[]) => {
+    received = Date.now();
+    update(devices);
+  };
+  const clear = () => {
+    received = 0;
+    update(undefined);
+  };
+  const request = () => {
+    if (received && Date.now() - received >= 6000) clear();
+    if (websocket.connected) websocket.volatile.emit('MobileDevicesRequestV1');
+  };
+  websocket.on('MobileDevicesV1', receive).on('connect', request).on('disconnect', clear);
+  request();
+  const timer = setInterval(request, 2000);
+  return () => {
+    clearInterval(timer);
+    websocket.off('MobileDevicesV1', receive).off('connect', request).off('disconnect', clear);
+  };
+}

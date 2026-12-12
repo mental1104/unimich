@@ -6,7 +6,8 @@ import Testing
 @Suite("Metadata date index refresh", .serialized)
 nonisolated struct MetadataDateIndexRefreshTests {
     /// 历史月数量不变时普通增量确实保留旧记录；定向刷新必须改变真实SQLite日键和最终bootstrap顺序。
-    @Test func unchangedHistoricalCountStillRequiresItsMonthToBeRefetched() async throws {
+    @Test(arguments: ["projection", "knownID", "newMonth"])
+    func unchangedHistoricalCountStillRequiresItsMonthToBeRefetched(hint: String) async throws {
         let fixture = try DateIndexFixture()
         defer { fixture.cleanup() }
         let old = try dateIndexAsset(dateIndexTargetID, instant: "2019-06-15T12:00:00.000Z")
@@ -29,7 +30,12 @@ nonisolated struct MetadataDateIndexRefreshTests {
 
         await source.clearReads()
         let projection = try dateIndexProjection(changed)
-        _ = try await synchronizer.synchronizeRecent(scope: fixture.scope, dateProjections: [projection])
+        _ = try await synchronizer.synchronizeRecent(
+            scope: fixture.scope,
+            dateProjections: hint == "projection" ? [projection] : [],
+            changedIDs: hint == "knownID" ? [dateIndexTargetID.lowercased()] : [],
+            changedMonths: hint == "newMonth" ? ["2019-06"] : []
+        )
         let refreshedValue = try await store.snapshot(scope: fixture.scope)
         let refreshed = try #require(refreshedValue)
         let target = try #require(refreshed.assets.first { $0.id == dateIndexTargetID })

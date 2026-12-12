@@ -81,6 +81,7 @@ final class AppSessionController {
     private var preparationGeneration = 0
     private var didPrepareSession = false
     private(set) var foregroundResourcesReady = false
+    @ObservationIgnored private let presence = MobilePresence()
     private var isAppInForeground = true
     private var automaticSyncAllowed = true
     private var backgroundSyncID: UUID?
@@ -513,6 +514,7 @@ final class AppSessionController {
 
     /// Stop all readers and transfer ownership without revoking credentials.
     private func detachAccountRuntime(deleteLocalData: Bool = false) async -> Int {
+        presence.stop()
         backgroundSyncInvalidated?()
         invalidatePreparation()
         let generation = preparationGeneration
@@ -779,6 +781,7 @@ final class AppSessionController {
         guard evaluation == routeGeneration, !Task.isCancelled, automaticSyncAllowed,
               case let .signedIn(current) = state, current == session else { return }
         guard let route = outcome.route else {
+            presence.stop()
             guard evaluation == routeGeneration else { return }
             if !outcome.validationResults.isEmpty,
                outcome.validationResults.allSatisfy(\.isSessionRejected)
@@ -798,6 +801,7 @@ final class AppSessionController {
         }
         guard evaluation == routeGeneration else { return }
         if activeRoute == route {
+            connectPresence(session, endpoint: route.endpoint)
             routeStatus = .connected
             locations.configureMap(session: session, endpoint: route.endpoint)
             try? await libraryIndexStore.recordVerifiedEndpoint(route.endpoint, session: session)
@@ -810,6 +814,7 @@ final class AppSessionController {
             try await service.activateRoute(endpoint: route.endpoint, session: session)
             guard evaluation == routeGeneration else { return }
             activeRoute = route
+            connectPresence(session, endpoint: route.endpoint)
             routeStatus = .connected
             try? await libraryIndexStore.recordVerifiedEndpoint(route.endpoint, session: session)
             guard evaluation == routeGeneration else { return }
@@ -1019,6 +1024,7 @@ final class AppSessionController {
     func handleBackgroundTransition() {
         cancelRouteRecovery()
         isAppInForeground = false
+        presence.setForeground(false)
         if let transfers = libraryTransfers {
             let handoff = LibraryTransferEventCompletion(protectExecution: true) {}
             Task { @MainActor [weak self] in
@@ -1042,6 +1048,7 @@ final class AppSessionController {
         let context = LibraryTransferQueue.diagnosticContext()
         Self.routeLogger.info("App entered foreground; \(context, privacy: .public)")
         isAppInForeground = true
+        presence.setForeground(true)
         automaticSyncAllowed = true
         libraryIndex.setBackgroundRefreshOnly(false)
         await start()
@@ -1064,10 +1071,28 @@ final class AppSessionController {
         media.handleForegroundTransition()
     }
 
+    private func connectPresence(_ session: AccountSession, endpoint: URL) {
+        guard networkMonitoringEnabled, !ProcessInfo.processInfo.arguments.contains("-ui-testing-signed-in") else { return }
+        presence.connect(session: session, endpoint: endpoint, controller: self)
+    }
+
+    func canRefreshFromSocket(_ account: AccountSession, endpoint: URL) -> Bool {
+        guard case let .signedIn(current) = state else { return false }
+        return current == account && activeRoute?.endpoint == endpoint && routeStatus == .connected
+    }
+
+    /// 系统挂起前可预取就绪缩略图，索引写入仅在前台或系统授予后台执行时启动。
+    func refreshIndexFromSocket(ids: Set<String>, months: Set<String>) -> Bool {
+        guard automaticSyncAllowed else { return false }
+        libraryIndex.assetsChanged(ids: ids, months: months)
+        return true
+    }
+
     private func startLibraryIndexing(session: AccountSession) {
         guard automaticSyncAllowed,
               !ProcessInfo.processInfo.arguments.contains("-ui-testing-signed-in") else { return }
         libraryIndex.start(session: session, endpoint: activeRoute?.endpoint ?? session.apiURL, automatic: true)
+        if let route = activeRoute, routeStatus == .connected { connectPresence(session, endpoint: route.endpoint) }
     }
 
     /// id/kind为原调度器持有的系统租约；恢复认证路由后串行执行已同意备份及原索引，返回本轮合并结果。

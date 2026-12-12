@@ -32,7 +32,7 @@
         ? 'text-blue-700 dark:text-blue-300'
         : ['queued', 'paused', 'blocked', 'incomplete', 'ungrouped'].includes(runtime.state)
           ? 'text-amber-700 dark:text-amber-300'
-          : completed || runtime.state === 'present'
+          : completed || runtime.devices || runtime.state === 'present'
             ? 'text-emerald-700 dark:text-emerald-300'
             : 'text-gray-500 dark:text-gray-300',
   );
@@ -72,10 +72,14 @@
   {onclick}
   aria-pressed={selected}
   {title}
-  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary dark:bg-immich-dark-gray ${completed ? 'border-emerald-600 ring-1 ring-emerald-600 dark:border-emerald-400 dark:ring-emerald-400' : selected ? 'border-primary' : (runtime.failed && !runtime.retained) || coverage?.failed || runtime.state === 'failed' ? 'border-red-400 hover:border-primary' : 'border-gray-300 hover:border-primary dark:border-gray-600 dark:hover:border-primary'} ${selected ? 'outline-2 outline-offset-2 outline-primary' : ''}`}
+  class={`flex size-full flex-col gap-1 rounded-xl border bg-white px-3 py-2.5 text-start shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary dark:bg-immich-dark-gray ${completed || runtime.devices ? 'border-emerald-600 ring-1 ring-emerald-600 dark:border-emerald-400 dark:ring-emerald-400' : selected ? 'border-primary' : (runtime.failed && !runtime.retained) || coverage?.failed || runtime.state === 'failed' ? 'border-red-400 hover:border-primary' : 'border-gray-300 hover:border-primary dark:border-gray-600 dark:hover:border-primary'} ${selected ? 'outline-2 outline-offset-2 outline-primary' : ''}`}
 >
   <span class="flex w-full items-center gap-2 text-base font-semibold">
-    <Icon {icon} size="20" class="shrink-0 text-primary" /><span class="truncate">{title}</span>
+    <Icon
+      {icon}
+      size="20"
+      class={runtime.devices ? 'shrink-0 text-emerald-600 dark:text-emerald-400' : 'shrink-0 text-primary'}
+    /><span class="truncate">{title}</span>
     {#if terminal}<span class="ms-auto text-gray-500 dark:text-gray-300" title={$t('pipeline.end')}
         ><Icon icon={mdiFlagCheckered} size="16" /><span class="sr-only">{$t('pipeline.end')}</span></span
       >{/if}
@@ -87,7 +91,11 @@
       <span class="size-2 shrink-0 rounded-full bg-current"></span>
     {/if}
     <span class="truncate"
-      >{runtime.xmp ? 'XMP · ' : ''}{runtime.stale ? $t('pipeline.stale') : $t(stateKeys[runtime.state])}</span
+      >{#if runtime.devices !== undefined}{runtime.devices
+          ? $t('pipeline.online') + ' · ' + runtime.devices
+          : $t('pipeline.offline')}{:else}{runtime.xmp ? 'XMP · ' : ''}{runtime.stale
+          ? $t('pipeline.stale')
+          : $t(stateKeys[runtime.state])}{/if}</span
     >
     {#if gap}
       <span>{gap.toLocaleString($locale)}</span>

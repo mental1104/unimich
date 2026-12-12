@@ -6,6 +6,7 @@ import { getPipelineState, isSource, type PipelineNode, type PipelineState } fro
 
 export type Runtime = {
   state: PipelineState;
+  devices?: number;
   xmp?: boolean;
   waiting?: number;
   active?: number;
@@ -26,6 +27,7 @@ export type Runtime = {
 };
 
 type Snapshot = {
+  devices?: number;
   queues: QueueResponseDto[];
   pending?: boolean;
   previous?: QueueResponseDto['metadataProgress'];
@@ -40,6 +42,7 @@ type Snapshot = {
 export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled: boolean): Runtime {
   const { queues, asset, timeline, iphone, timelineStale, iphoneStale } = snapshot;
   const id = node.queue;
+  if (id === 'mobile' && snapshot.devices !== undefined) return { state: 'source', devices: snapshot.devices };
   if (isSource(id)) return { state: 'source' };
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {

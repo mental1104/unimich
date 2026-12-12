@@ -144,6 +144,9 @@ final class LibraryIndexController {
     private var pendingMetadataDates: [String: AssetMetadataDateProjection] = [:]
     @ObservationIgnored private weak var metadataDateManager: LibraryManagementController?
     private var pendingPartnerTimelineRefresh = false
+    private var pendingAssetIDs = Set<String>()
+    private var pendingAssetMonths = Set<String>()
+    private var pendingAssetRefresh = false
     private let verifiesPartnerTimelinePolicy: Bool
     private var bootstrapCatalogTask: Task<Void, Never>?
     private var localMaintenanceTask: Task<Void, Never>?
@@ -667,6 +670,15 @@ final class LibraryIndexController {
         requestIndexSync(fullReconciliation: false)
     }
 
+    /// 合并正在同步时到达的资产通知，不恢复用户暂停的索引。
+    func assetsChanged(ids: Set<String>, months: Set<String>) {
+        guard !indexPaused, scope != nil, endpoint != nil else { return }
+        pendingAssetIDs.formUnion(ids)
+        pendingAssetMonths.formUnion(months)
+        pendingAssetRefresh = true
+        run(fullReconciliation: false, restartTransferPass: true)
+    }
+
     func syncNow() {
         requestIndexSync(fullReconciliation: false)
     }
@@ -1121,6 +1133,9 @@ final class LibraryIndexController {
         // 路由/账号/显式暂停网络工作退休旧日期意图；用户可从元数据页重新核对，不能移到新上下文。
         pendingMetadataDates.removeAll()
         pendingPartnerTimelineRefresh = false
+        pendingAssetRefresh = false
+        pendingAssetIDs.removeAll()
+        pendingAssetMonths.removeAll()
         metadataDateManager = nil
         task?.cancel()
         task = nil
@@ -1320,6 +1335,10 @@ final class LibraryIndexController {
         let metadataDates = Array(pendingMetadataDates.values)
         pendingMetadataDates.removeAll()
         pendingPartnerTimelineRefresh = false
+        let changedIDs = pendingAssetIDs, changedMonths = pendingAssetMonths
+        pendingAssetRefresh = false
+        pendingAssetIDs.removeAll()
+        pendingAssetMonths.removeAll()
         let dateManager = metadataDateManager
         let dateEndpoint = endpoint
         let resetTransfers = restartTransferPass || fullReconciliation
@@ -1394,6 +1413,7 @@ final class LibraryIndexController {
                                                              validateContext: validateDateContext, progress: progress)
                 } else {
                     try await synchronizer.synchronizeRecent(scope: scope, recentOnly: refreshOnly, dateProjections: metadataDates,
+                                                             changedIDs: changedIDs, changedMonths: changedMonths,
                                                              validateContext: validateDateContext, progress: progress)
                 }
                 try await validateDateContext?()
@@ -1404,7 +1424,7 @@ final class LibraryIndexController {
                     guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
                     await publishAcceptedBootstrapIfNeeded(snapshot, scope: scope, runID: currentRunID)
                 }
-                while result.hasMoreHistory, result.deferredBucketReadCount == 0, !Task.isCancelled, !refreshOnly {
+                while result.hasMoreHistory, !pendingAssetRefresh, result.deferredBucketReadCount == 0, !Task.isCancelled, !refreshOnly {
                     await Task.yield()
                     result = try await synchronizer.resumeHistorical(scope: scope, progress: progress)
                     try await validateDateContext?()
@@ -1412,7 +1432,7 @@ final class LibraryIndexController {
                     publish(result, force: false)
                 }
                 guard currentRunID == runID else { return }
-                if !refreshOnly {
+                if !refreshOnly, !pendingAssetRefresh {
                     let maintenance = try await store.finishMaintenance(
                         scope: scope,
                         compact: true
@@ -1507,7 +1527,7 @@ final class LibraryIndexController {
             if currentRunID == runID {
                 task = nil
                 // 活跃run期间的新日期/伙伴需求尚未消费，完成/失败后只补这一轮；失败的已消费需求不自动重试。
-                if !pendingMetadataDates.isEmpty || pendingPartnerTimelineRefresh, !indexPaused {
+                if !pendingMetadataDates.isEmpty || pendingPartnerTimelineRefresh || pendingAssetRefresh, !indexPaused {
                     run(fullReconciliation: false, restartTransferPass: true)
                 }
             }

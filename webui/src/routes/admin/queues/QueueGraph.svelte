@@ -8,6 +8,7 @@
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
+  import { watchMobileDevices, type MobileDevice } from '#lib/stores/websocket.ts';
   import { isSource, nodeQueues, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
   import { pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
   import {
@@ -69,6 +70,12 @@
       saveHistory(historyKey, { timestamp, progress: live });
     }
   });
+  let devices = $state.raw<MobileDevice[]>();
+  $effect(() =>
+    watchMobileDevices((snapshot) => {
+      devices = snapshot;
+    }),
+  );
   let selected = $state<NodeId>();
   const iphone = watchProgress(requestIphoneBackupProgress);
   const dates = watchProgress(requestTimelineDate);
@@ -146,6 +153,7 @@
             {
               asset,
               queues: visibleQueues,
+              devices: devices?.length,
               pending,
               previous: history?.progress,
               timeline: dates.data,
@@ -338,7 +346,39 @@
           {/if}
 
           {#if isSource(selected)}
-            {#if selected === 'scan' || selected === 'watch'}
+            {#if selected === 'mobile'}
+              <section class="space-y-3">
+                {#if devices === undefined}
+                  <p>{$t('pipeline.stale')}</p>
+                {:else if devices.length === 0}
+                  <p>{$t('pipeline.no_devices')}</p>
+                {:else}
+                  <p class="font-semibold text-emerald-700 dark:text-emerald-300">
+                    {$t('pipeline.online')} · {devices.length}
+                  </p>
+                  <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {#each devices as device, index (index)}
+                      <li class="space-y-1 py-3">
+                        <div class="flex items-center gap-2">
+                          <span class="size-2 rounded-full bg-emerald-500"></span><strong class="break-all"
+                            >{device.model}</strong
+                          >
+                          <span class="ms-auto text-xs"
+                            >{$t(device.state === 'foreground' ? 'pipeline.foreground' : 'pipeline.background')}</span
+                          >
+                        </div>
+                        <p>{device.system} · Unimich {device.version}</p>
+                        <p class="text-xs text-gray-600 dark:text-gray-300">
+                          {$t('pipeline.last_heartbeat')} ·
+                          <time datetime={device.lastSeen}>{new Date(device.lastSeen).toLocaleTimeString()}</time>
+                        </p>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+                <p class="text-sm text-gray-600 dark:text-gray-300">{$t('pipeline.heartbeat_note')}</p>
+              </section>
+            {:else if selected === 'scan' || selected === 'watch'}
               {const enabled = $derived(library?.[selected]?.enabled)}
               <p>
                 {$t(selected === 'watch' ? 'admin.library_watching_settings' : 'admin.library_scanning')} · {$t(

@@ -21,6 +21,8 @@ type Authenticator func(context.Context, *http.Request) (domain.Actor, error)
 // Server 使用原 Socket.IO v4/Engine.IO 协议和 Redis adapter，负责连接、用户/会话房间及通知投递。
 // ctx 管理订阅和延迟通知，Close 在 HTTP 停止接收后关闭所有连接；不把 WebSocket 握手当业务验收。
 type Server struct {
+	mobile     mobileRegistry
+	mobileDone chan struct{}
 	hlsMutex   sync.Mutex
 	hlsPending map[string]*hlsPending
 	hlsEnd     func(string)
@@ -76,6 +78,7 @@ func New(parent context.Context, addr, username, password string, db int, auth A
 		peer.Join(socket.Room(actor.User.ID))
 		if actor.Session != nil {
 			peer.Join(socket.Room(actor.Session.ID))
+			result.bindMobile(peer, actor, auth)
 		}
 		_ = server.To(socket.Room(actor.User.ID)).Emit("on_server_version", map[string]any{"major": 3, "minor": 4, "patch": 2, "prerelease": nil, "featureLevel": 2})
 		// 原WebsocketConnect先向用户房间发版本，再读取发布配置/元数据；已有同用户连接也收到通知。
@@ -111,6 +114,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.S
 func (s *Server) Close() error {
 	s.close.Do(func() {
 		s.cancel()
+		if s.mobileDone != nil {
+			<-s.mobileDone
+		}
 		s.RejectHLS("", "Server closed")
 		if s.global != nil {
 			_ = s.global.Close()

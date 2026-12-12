@@ -69,6 +69,21 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(page).toHaveURL(Route.queues());
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
   await expect(canvas.getByRole('button')).toHaveCount(15);
+  const mobile = canvas.getByRole('button', { name: /pipeline.mobile / });
+  api.emit('MobileDevicesV1', [
+    { model: 'iPhone16,1', system: 'iOS 27.2', version: '1.0', state: 'background', lastSeen: '2026-12-12T11:00:00Z' },
+  ]);
+  await expect(mobile).toContainText('pipeline.online');
+  await expect(mobile).toHaveClass(/border-emerald-600/);
+  await mobile.click();
+  const mobilePanel = page.getByRole('complementary', { name: 'pipeline.mobile' });
+  await expect(mobilePanel).toContainText('iPhone16,1');
+  await expect(mobilePanel).toContainText('pipeline.background');
+  api.emit('MobileDevicesV1', []);
+  await expect(mobilePanel).not.toContainText('iPhone16,1');
+  await expect(mobile).toContainText('pipeline.offline');
+  await expect(mobile).not.toHaveClass(/border-emerald-600/);
+  await page.keyboard.press('Escape');
   const ingestNode = canvas.getByRole('button', { name: /pipeline.ingest / });
   await expect(ingestNode).toContainText('completed');
   await expect(ingestNode.getByText('✅')).toBeVisible();
