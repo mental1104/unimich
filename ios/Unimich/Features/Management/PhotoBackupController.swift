@@ -1770,6 +1770,9 @@ import Photos
             // 日志插值由 OSLog 闭包求值；先固定数值，兼容 Swift 6 的捕获检查及格式化规则。
             let done = phaseDone, count = phaseTotal
             Self.logger.error("Backup failed domain=\(value.domain, privacy: .public) code=\(value.code) phaseDone=\(done) phaseTotal=\(count)")
+            if let indexError = error as? LibraryIndexStoreError, case let .sqlite(code, _) = indexError {
+                Self.logger.error("Backup failed SQLite code=\(code)")
+            }
             if let write = error as? LibraryWriteError, case let .http(code) = write {
                 Self.logger.error("Backup failed HTTP status=\(code)")
             }

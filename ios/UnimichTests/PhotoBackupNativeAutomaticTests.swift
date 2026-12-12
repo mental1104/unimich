@@ -8,6 +8,15 @@ import Testing
 /// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test(.timeLimit(.minutes(1)))
+    func mediaBackupRestoresFromSessionIndex() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let media = MediaLibraryController(management: f.manager, libraryIndexStore: f.store)
+            await media.photoBackups.load(using: f.manager)
+            #expect(media.photoBackups.nativeForegroundBackupEnabled)
+        }
+    }
+
     @Test(.timeLimit(.minutes(3)))
     func nativeWindowPreservesHistoryAndRollsBackStaleWrites() async throws {
         try await withNativeAutomatic(enabled: true) { f in

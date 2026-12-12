@@ -1,3 +1,8 @@
+2026-12-12 图库自动上传与索引共用账号数据库连接
+- 来源 dev ac61f9a3b，沿用官方 v3.4.2，未同步上游。仅调整 Fork Swift 客户端。MediaLibraryController 用会话的 SQLiteLibraryIndexStore 创建默认 PhotoBackupController，让索引事务与任务领取、检查点写入在同一 actor 上串行执行；保留显式注入与原有取消、回执、重试及账号边界。PhotoBackupController 记录 SQLite 数字错误码，不记录 SQL 参数。服务端、HTTP、数据库结构均不变。
+- iPhone 15 Pro（iOS 27.3）旧版在查重后报 LibraryIndexStoreError。只加诊断的版本重启后自动处理两项，查重一项、新上传一项，待办和失败归零，服务端只读核对两组实况配对完整。随后两次 SQLITE_BUSY 均指向 ensureScope 的 INSERT OR IGNORE；原中断未捕获底层码，不能证明原因唯一。Mac mini 合成 WAL 库独立写事务占锁 6 秒，第二连接等 5 秒报错 5，提交后串行执行成功。
+- Unimich 0.7.1 (5)，Xcode 27.2，修复版源码摘要 96df8dcea730。iOS 27.2 模拟器 9 组 113 项通过，含 PhotoBackupNativeAutomaticTests 的会话库恢复、并发任务、索引与心跳。默认方案不包含 UI 目标，改用 UnimichSearchUI 运行 GalleryUploadAcceptanceUITests.testCompletedUploads，iPhone 18 Pro 与 iPad Pro 11 M5 合成完成态通过。签名校验与 iPhone 覆盖安装成功，锁屏未验证修复版启动及新增实况端到端；iPad 真机不可用。未验证其他独立连接的竞争。内置盘复用包缓存，移除本轮约 4.9 GiB 会话构建目录，保留测试记录和截图。若恢复异常，回退此提交并覆盖安装，保留队列。
+
 2026-12-12 永久清理指定空视频并在接入节点标记零轨道异常
 - dev b443dfc64，沿用官方 v3.4.2，未同步上游。保留并行的智能相册与流水线自动补齐。worker_metadata_probe 复用首次元数据探测的过滤前流列表、格式名和明确的 nb_streams=0。worker_metadata_events 在普通缩略图派发前写入既有 skipped/no-media-streams 标志，不制造缩略图尝试。保留原片、元数据完成、存储模板和工作流，恢复有效文件后按正常重新提取流程清除标志。缩略图复探兜底仍在。
 - queue_progress.sql 与 sqlc 投影将该状态映射到上传 / 图库接入异常，正常覆盖扣除该项，依赖节点保留跳过。管理端缩略图详情接口增加可选 scope=ingest 过滤；QueueGraph、PipelineNode、ThumbnailIssues 和三语文案显示异常数量、文件与恢复提示，无自动删除。无 DDL、SDK、上传协议或原生客户端修改。

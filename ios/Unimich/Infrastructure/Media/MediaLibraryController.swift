@@ -289,7 +289,8 @@ final class MediaLibraryController {
          management: LibraryManagementController = LibraryManagementController(), libraryIndexStore: SQLiteLibraryIndexStore = .init(),
          photoBackups: PhotoBackupController? = nil)
     {
-        self.photoBackups = photoBackups ?? .production()
+        // 增量索引和上传队列写同一账号库，共用 actor 让领取和回执等到索引事务提交。
+        self.photoBackups = photoBackups ?? .production(store: libraryIndexStore)
         self.imageDataLoader = imageDataLoader
         self.management = management
         self.libraryIndexStore = libraryIndexStore

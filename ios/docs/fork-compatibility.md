@@ -1,3 +1,8 @@
+## 2026-12-12 图库自动上传与索引共用账号数据库连接
+- 来源 dev ac61f9a3b，沿用官方 v3.4.2，未同步上游。仅调整 Fork Swift 客户端。MediaLibraryController 用会话的 SQLiteLibraryIndexStore 创建默认 PhotoBackupController，让索引事务与任务领取、检查点写入在同一 actor 上串行执行；保留显式注入与原有取消、回执、重试及账号边界。PhotoBackupController 记录 SQLite 数字错误码，不记录 SQL 参数。服务端、HTTP、数据库结构均不变。
+- iPhone 15 Pro（iOS 27.3）旧版在查重后报 LibraryIndexStoreError。只加诊断的版本重启后自动处理两项，查重一项、新上传一项，待办和失败归零，服务端只读核对两组实况配对完整。随后两次 SQLITE_BUSY 均指向 ensureScope 的 INSERT OR IGNORE；原中断未捕获底层码，不能证明原因唯一。Mac mini 合成 WAL 库独立写事务占锁 6 秒，第二连接等 5 秒报错 5，提交后串行执行成功。
+- Unimich 0.7.1 (5)，Xcode 27.2，修复版源码摘要 96df8dcea730。iOS 27.2 模拟器 9 组 113 项通过，含 PhotoBackupNativeAutomaticTests 的会话库恢复、并发任务、索引与心跳。默认方案不包含 UI 目标，改用 UnimichSearchUI 运行 GalleryUploadAcceptanceUITests.testCompletedUploads，iPhone 18 Pro 与 iPad Pro 11 M5 合成完成态通过。签名校验与 iPhone 覆盖安装成功，锁屏未验证修复版启动及新增实况端到端；iPad 真机不可用。未验证其他独立连接的竞争。内置盘复用包缓存，移除本轮约 4.9 GiB 会话构建目录，保留测试记录和截图。若恢复异常，回退此提交并覆盖安装，保留队列。
+
 ## 2026-12-12 本机原片自动备份按活动任务及照片标识增量处理
 - 来源 dev eee487c4d，最终验证基于 9c0c75d07，沿用官方 v3.4.2，无上游同步。原生 Swift 专属模块，服务端、上游客户端及 HTTP 契约不变。SQLiteLibraryIndexStore 按账号、阶段读取未结束任务，首次为本机 ID 建表达式索引并初始化分阶段计数，后续由同库触发器维护。自动扫描仅把变动或活跃来源的相关终态回执带入原有版本、取消与组合原片判断。核对当前任务原值后，变动行、新增行与游标一次提交，不以部分窗口替换整库。手动全库核查、首次建库、失效游标、受限授权和旧格式保留原路径。
 - PhotoBackupController、PhotoBackupJournal、PhotoBackupQueuePresentation 分离历史计数与可执行任务，保留失败和中断恢复。MediaLibraryController 按可见标识补查历史角标。小批量自动查重复用 LocalPhotoDisplayReconciliationStore 已验收快照的 cloud_id 索引，保留原解码和查重许可。首次建索引、Photos 和服务端同步、活动积压本身仍有成本。
