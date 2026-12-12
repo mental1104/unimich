@@ -21,6 +21,7 @@
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import SearchResultAlbumModal from '#lib/modals/SearchResultAlbumModal.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { collectionLoader, withTimelineVisibility } from '#lib/queries/collection.query.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import {
     UnifiedSearchError,
@@ -75,11 +76,12 @@
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
+    collection?: { albumIds?: string[] };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onAssetClick?: (asset: AssetResponseDto) => void;
   };
-  let { embedded = false, searchTerms, onAssetClick }: Props = $props();
+  let { collection, embedded = false, searchTerms, onAssetClick }: Props = $props();
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -117,20 +119,9 @@
 
   type SearchTerms = MetadataSearchDto & Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
 
-  const withTimelineVisibility = <T extends MetadataSearchDto | SmartSearchDto>(dto: T): T => {
-    if (!dto.filter) {
-      return { visibility: AssetVisibility.Timeline, ...dto } as T;
-    }
-
-    const { visibility, ...searchDto } = dto;
-    return {
-      ...searchDto,
-      filter: {
-        ...dto.filter,
-        visibility: dto.filter.visibility ?? { eq: visibility ?? AssetVisibility.Timeline },
-      },
-    } as T;
-  };
+  let loadCollection: ReturnType<typeof collectionLoader> | undefined;
+  let total = $state<number>();
+  let collectionFailed = $state(false);
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchTerms ?? (searchQuery ? JSON.parse(searchQuery) : {}));
   let searchTermKeys = $derived(getObjectKeys(terms));
@@ -176,6 +167,10 @@
 
   const onAssetDelete = (assetIds: string[]) => {
     assetMultiSelectManager.clear();
+    if (collection) {
+      handlePromiseError(onSearchQueryUpdate());
+      return;
+    }
     const assetIdSet = new SvelteSet(assetIds);
     allSearchResultAssets = allSearchResultAssets.filter((asset) => !assetIdSet.has(asset.id));
     searchResultAssets = collapseStackedAssets(allSearchResultAssets);
@@ -223,7 +218,7 @@
     allSearchResultAssets = allSearchResultAssets.map((asset) =>
       assetIdSet.has(asset.id) ? { ...asset, visibility, isArchived: visibility === AssetVisibility.Archive } : asset,
     );
-    searchResultAssets = collapseStackedAssets(allSearchResultAssets);
+    searchResultAssets = collection ? [...allSearchResultAssets] : collapseStackedAssets(allSearchResultAssets);
   };
 
   const handleSetVisibility = (assetIds: string[]) => {
@@ -251,7 +246,7 @@
       }
 
       const stackId = result.stack?.id;
-      if (!stackId) {
+      if (collection || !stackId) {
         assetIds.add(result.id);
         continue;
       }
@@ -342,6 +337,10 @@
     searchResultAssets = [];
     allSearchResultAssets = [];
     searchResultAlbums = [];
+    total = undefined;
+    loadCollection = collection
+      ? collectionLoader(collection.albumIds, $lang, config.machineLearning.clip.enabled)
+      : undefined;
     await loadNextPage(true);
   }
 
@@ -351,6 +350,7 @@
     }
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = undefined;
+    collectionFailed = false;
     isLoading = true;
     const requestGeneration = generation;
 
@@ -362,19 +362,22 @@
 
     try {
       const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
-      const result = unified
-        ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
-        : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
-          ? await searchSmart(
-              { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
-              { signal: searchAbort.signal },
-            )
-          : await searchAssets(
-              { metadataSearchDto: withTimelineVisibility(searchDto) },
-              { signal: searchAbort.signal },
-            );
+      const result = loadCollection
+        ? await loadCollection(nextPage, searchAbort.signal)
+        : unified
+          ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
+          : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
+            ? await searchSmart(
+                { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
+                { signal: searchAbort.signal },
+              )
+            : await searchAssets(
+                { metadataSearchDto: withTimelineVisibility(searchDto) },
+                { signal: searchAbort.signal },
+              );
       if (requestGeneration !== generation) return;
       const { albums, assets } = result;
+      if (collection && nextPage === 1 && 'total' in assets) total = assets.total;
       searchResultAlbums.push(...albums.items);
       const seen = new SvelteSet(allSearchResultAssets.map(({ id }) => id));
       allSearchResultAssets.push(
@@ -384,7 +387,7 @@
           return true;
         }),
       );
-      searchResultAssets = collapseStackedAssets(allSearchResultAssets);
+      searchResultAssets = collection ? [...allSearchResultAssets] : collapseStackedAssets(allSearchResultAssets);
       if ('semanticStatus' in result) {
         semanticStatus = result.semanticStatus;
         semanticPhase = result.phase === 'semantic';
@@ -408,6 +411,7 @@
       } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
     } catch (error) {
       if (requestGeneration === generation && !searchAbort.signal.aborted) {
+        if (collection) collectionFailed = true;
         if (error instanceof UnifiedSearchError && error.status === 409) {
           searchExpired = true;
           nextPage = 0;
@@ -518,6 +522,10 @@
   const onAlbumAddAssets = ({ assetIds }: { assetIds: string[] }) => {
     assetMultiSelectManager.clear();
 
+    if (collection) {
+      handlePromiseError(onSearchQueryUpdate());
+      return;
+    }
     if (terms.isNotInAlbum) {
       const assetIdSet = new SvelteSet(assetIds);
       allSearchResultAssets = allSearchResultAssets.filter((asset) => !assetIdSet.has(asset.id));
@@ -629,6 +637,15 @@
   bind:this={searchResultsElement}
 >
   <section id="search-content">
+    {#if collection && total !== undefined}<p class="mb-3 text-sm tabular-nums">
+        {collection.albumIds
+          ? $t('collection_count', { values: { count: total } })
+          : $t('pending_albums_description', { values: { count: total } })}
+      </p>{/if}
+    {#if collectionFailed}<div role="alert" class="p-4">
+        {$t('loading_search_results_failed')}
+        <button type="button" class="underline" onclick={() => loadNextPage()}>{$t('retry')}</button>
+      </div>{/if}
     {#if searchResultAssets.length > 0}
       <GalleryViewer
         enableAssetContextMenu={!onAssetClick}
@@ -636,7 +653,7 @@
         assets={searchResultAssets}
         matchTimelineSize={embedded}
         scrollTop={embedded ? embeddedScrollTop : undefined}
-        withStacked={true}
+        withStacked={!collection}
         {stackAssetIds}
         onViewerAction={handleViewerAction}
         assetInteraction={assetMultiSelectManager}
@@ -650,8 +667,10 @@
       <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
         <div class="flex flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3.5em" />
-          <p class="mt-5 text-3xl font-medium">{$t('no_results')}</p>
-          <p class="text-base font-normal">{$t('no_results_description')}</p>
+          <p class="mt-5 text-3xl font-medium">
+            {collection && !collection.albumIds ? $t('pending_albums_empty') : $t('no_results')}
+          </p>
+          {#if !collection}<p class="text-base font-normal">{$t('no_results_description')}</p>{/if}
         </div>
       </div>
     {/if}

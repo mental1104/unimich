@@ -15,8 +15,8 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { t } from 'svelte-i18n';
+  import AlbumsControls from '../../AlbumsControls.svelte';
   import type { PageData } from './$types';
-  import AlbumsControls from './AlbumsControls.svelte';
 
   interface Props {
     data: PageData;
@@ -29,12 +29,9 @@
     sharedAlbums: createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true })),
   };
 
-  // 仅在普通相簿页排除待整理分组，保留共享查询缓存供专用入口和相簿详情使用。
-  // album 是 API 返回的相簿；严格匹配去除首尾空白后的分组名，其他分组照常显示。
-  const ownedAlbums = $derived(queries.ownedAlbums.data.filter((album) => album.customGroupName?.trim() !== '待整理'));
-  const sharedAlbums = $derived(
-    queries.sharedAlbums.data.filter((album) => album.customGroupName?.trim() !== '待整理'),
-  );
+  const ownedAlbums = $derived(queries.ownedAlbums.data);
+  const sharedAlbums = $derived(queries.sharedAlbums.data);
+  let flat = $state(false);
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
@@ -229,8 +226,23 @@
         <p class="mb-2 text-sm text-immich-fg/70 dark:text-immich-dark-fg/70">
           {categoryName}{groupName === null ? '' : ` / ${groupName || $t('ungrouped')}`}
         </p>
-        <h2 class="mb-3 text-lg font-semibold">{groupName === null ? categoryName : groupName || $t('ungrouped')}</h2>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold">{groupName === null ? categoryName : groupName || $t('ungrouped')}</h2>
+          {#if !selectionMode}
+            <div class="flex rounded-full bg-gray-100 p-1 text-sm dark:bg-immich-dark-gray">
+              {#each [false, true] as mode (mode)}
+                <button
+                  type="button"
+                  class="rounded-full px-4 py-1.5 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-black"
+                  aria-pressed={flat === mode}
+                  onclick={() => (flat = mode)}>{mode ? $t('album_flat_view') : $t('albums')}</button
+                >
+              {/each}
+            </div>
+          {/if}
+        </div>
         <Albums
+          flat={flat && !selectionMode}
           {ownedAlbums}
           {sharedAlbums}
           userSettings={workspaceSettings}

@@ -7,8 +7,8 @@ import { test } from '#test/unit/fixtures.ts';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import Page from './+page.svelte';
-import { load } from './+page.ts';
+import Page from './[[photos=photos]]/[[assetId=id]]/+page.svelte';
+import { load } from './[[photos=photos]]/[[assetId=id]]/+page.ts';
 
 let directory: AlbumCategoryState;
 let commands: { method: string; body: unknown }[];

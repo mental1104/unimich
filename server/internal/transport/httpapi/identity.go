@@ -195,6 +195,7 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	s.route(r.With(expressFileJSONResponse), "HEAD", "/api/users/{id}/profile-image", "userProfileImage.read", false, s.userProfileImage)
 	s.route(r.With(expressFileJSONResponse), "DELETE", "/api/users/profile-image", "userProfileImage.delete", false, s.deleteUserProfileImage)
 	s.route(r, "POST", "/api/search/metadata", "asset.read", false, s.searchMetadata)
+	s.route(r, "POST", "/api/fork/search/collection", "asset.read", false, s.searchCollection)
 	s.route(r, "GET", "/api/search/person", "person.read", false, s.searchPeopleByName)
 	s.route(r, "GET", "/api/search/suggestions", "asset.read", false, s.searchSuggestions)
 	s.route(r, "GET", "/api/search/cities", "asset.read", false, s.searchCityAssets)

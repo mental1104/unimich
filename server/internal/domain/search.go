@@ -92,3 +92,11 @@ type StructuredSearch struct {
 	WithStacked                     *bool
 	Seed                            string
 }
+
+// CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
+type CollectionSearch struct {
+	Page                  int64
+	AlbumIDs, ExcludedIDs []string
+	Legacy                []MetadataSearch
+	Structured            []StructuredSearch
+}

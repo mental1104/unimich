@@ -76,3 +76,10 @@ func (s *Search) canReadSearchAlbum(ctx context.Context, actor domain.Actor, id 
 	}
 	return s.store.CanDownloadAlbum(ctx, actor.User.ID, id)
 }
+
+func (s *Search) Collection(ctx context.Context, actor domain.Actor, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	if actor.SharedLink != nil {
+		return domain.SearchPage{}, 0, fault(domain.Invalid, "Shared links cannot access collections")
+	}
+	return s.store.SearchCollection(ctx, actor.User.ID, q)
+}

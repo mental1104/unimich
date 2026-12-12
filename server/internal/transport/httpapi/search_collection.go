@@ -1,0 +1,72 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"github.com/mental1104/immich/server/internal/domain"
+	"net/http"
+	"regexp"
+)
+
+var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// searchCollection 仅接受固定查询结构，成员权限在读取资产时重新验证。
+func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	w.Header().Set("Cache-Control", "no-store")
+	var input struct {
+		Page                  int64
+		AlbumIDs, ExcludedIDs []string
+		Rules                 []map[string]json.RawMessage
+	}
+	if err := decode(r, &input); err != nil {
+		return err
+	}
+	if input.Page < 1 || input.Page > 10000000 || len(input.Rules) > 1000 || len(input.AlbumIDs) > 10000 || (input.AlbumIDs != nil && (len(input.AlbumIDs) == 0 || len(input.Rules)+len(input.ExcludedIDs) > 0)) {
+		return invalidBody()
+	}
+	for _, ids := range [][]string{input.AlbumIDs, input.ExcludedIDs} {
+		for _, id := range ids {
+			if !collectionID.MatchString(id) {
+				return invalidBody()
+			}
+		}
+	}
+	q := domain.CollectionSearch{Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	for _, raw := range input.Rules {
+		if len(raw) == 0 || raw["query"] != nil || raw["queryAssetId"] != nil {
+			return invalidBody()
+		}
+		if raw["filter"] != nil {
+			rule, e := parseStructuredSearch(raw)
+			if e != nil {
+				return e
+			}
+			for _, branch := range append(rule.Or, rule.Filter) {
+				for _, c := range branch.Conditions {
+					if c.Field == "albumIds" {
+						return invalidBody()
+					}
+				}
+			}
+			q.Structured = append(q.Structured, rule)
+		} else {
+			rule, e := parseLegacyMetadata(raw)
+			if e != nil {
+				return e
+			}
+			if len(rule.AlbumIDs) > 0 {
+				return invalidBody()
+			}
+			q.Legacy = append(q.Legacy, rule)
+		}
+	}
+	result, total, e := s.search.Collection(r.Context(), actor, q)
+	if e != nil {
+		return e
+	}
+	items := make([]any, 0, len(result.Items))
+	for _, row := range result.Items {
+		items = append(items, searchItemDTO(row, actor))
+	}
+	writeJSON(w, 200, map[string]any{"items": items, "total": total, "hasNext": result.HasNext})
+	return nil
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import AlbumCardGroup from '#lib/components/album-page/AlbumCardGroup.svelte';
   import AlbumsTable from '#lib/components/album-page/AlbumsTable.svelte';
+  import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
   import { handleDeleteAlbum, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
@@ -42,6 +43,7 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
+    flat?: boolean;
     compact?: boolean;
     coversOnly?: boolean;
   }
@@ -64,6 +66,7 @@
     directory,
     categoryId = null,
     groupName = null,
+    flat = false,
     compact = false,
     coversOnly = false,
   }: Props = $props();
@@ -237,7 +240,11 @@
 </script>
 
 {#if filteredAlbums.length > 0}
-  {#if userSettings.view === AlbumViewMode.Cover}
+  {#if flat}
+    {#key filteredAlbums.map((a) => a.id).join(',')}
+      <SearchResults embedded collection={{ albumIds: filteredAlbums.map((a) => a.id) }} searchTerms={{}} />
+    {/key}
+  {:else if userSettings.view === AlbumViewMode.Cover}
     <!-- Album Cards -->
     {#if albumGroupOption === AlbumGroupBy.None}
       <AlbumCardGroup

@@ -1,0 +1,78 @@
+import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
+import { readSearchPresets } from '#lib/queries/search-preset.query.ts';
+import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
+import {
+  AssetVisibility,
+  getBaseUrl,
+  searchSmart,
+  type AssetResponseDto,
+  type MetadataSearchDto,
+  type SmartSearchDto,
+} from '@immich/sdk';
+
+type Terms = MetadataSearchDto & Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
+
+export function withTimelineVisibility<T extends MetadataSearchDto | SmartSearchDto>(dto: T): T {
+  if (!dto.filter) return { visibility: AssetVisibility.Timeline, ...dto } as T;
+  const { visibility, ...rest } = dto;
+  return {
+    ...rest,
+    filter: { ...dto.filter, visibility: dto.filter.visibility ?? { eq: visibility ?? AssetVisibility.Timeline } },
+  } as T;
+}
+
+type Scope = { albumIds: string[] } | { rules: Terms[]; excludedIds: string[] };
+
+// 普通规则交给数据库整组排除。动态排名必须读到最后一页，不能用封面或第一页代表整条规则。
+async function pendingScope(signal: AbortSignal, language: string, clip: boolean): Promise<Scope> {
+  const rules: Terms[] = [];
+  const ids = new Set<string>();
+  for (const preset of await readSearchPresets(signal)) {
+    const terms: Terms = withTimelineVisibility({ withExif: true, ...getSearchPresetQuery(preset.conditions) });
+    const unified = unifiedTextQuery({ ...terms, language });
+    if (unified) {
+      let cursor: string | undefined;
+      try {
+        do {
+          signal.throwIfAborted();
+          const result = await fetchUnifiedSearch(unified, cursor, signal);
+          cursor = result.assets.nextCursor ?? undefined;
+          if (result.semanticStatus === 'failed') throw new Error('Incomplete semantic results');
+          for (const item of result.assets.items) ids.add(item.id);
+          if (cursor && result.phase === 'semantic' && result.semanticStatus === 'pending')
+            await new Promise((resolve) => setTimeout(resolve, 750));
+        } while (cursor);
+      } finally {
+        if (cursor) void cancelUnifiedSearch(cursor).catch(() => {});
+      }
+    } else if (terms.queryAssetId && clip) {
+      let page = 1;
+      while (page) {
+        const result = await searchSmart({ smartSearchDto: { ...terms, language, page } }, { signal });
+        for (const item of result.assets.items) ids.add(item.id);
+        page = Number(result.assets.nextPage) || 0;
+      }
+    } else {
+      delete terms.queryAssetId;
+      rules.push(terms);
+    }
+  }
+  return { rules, excludedIds: [...ids] };
+}
+
+export function collectionLoader(albumIds: string[] | undefined, language: string, clip: boolean) {
+  let scope: Scope | undefined;
+  return async (page: number, signal: AbortSignal) => {
+    scope ??= albumIds ? { albumIds } : await pendingScope(signal, language, clip);
+    const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...scope, page }),
+      signal,
+    });
+    if (!response.ok) throw new Error(`Collection failed: ${response.status}`);
+    const result: { items: AssetResponseDto[]; total: number; hasNext: boolean } = await response.json();
+    return { albums: { items: [] }, assets: { ...result, nextPage: result.hasNext ? String(page + 1) : null } };
+  };
+}
