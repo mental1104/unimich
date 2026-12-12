@@ -1,12 +1,16 @@
 <script lang="ts">
   import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
+  import AlbumCategories from '#lib/components/album-page/AlbumCategories.svelte';
+  import AlbumViewToggle from '#lib/components/album-page/AlbumViewToggle.svelte';
   import Albums from '#lib/components/album-page/AlbumsList.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import SavedSearchOverview from '#lib/components/search/SavedSearchOverview.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
@@ -15,6 +19,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { t } from 'svelte-i18n';
+  import { page } from '$app/state';
   import AlbumsControls from '../../AlbumsControls.svelte';
   import type { PageData } from './$types';
 
@@ -37,7 +42,10 @@
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
   const groupNames = $derived([...new Set(allAlbums.map((album) => album.customGroupName?.trim() || ''))].sort());
-  let categoryId = $state<string | null>(null);
+  let categoryId = $derived<string | null>(
+    page.url.searchParams.get('category') === 'default' ? '' : page.url.searchParams.get('category'),
+  );
+  const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
   let groupName = $state<string | null>(null);
   const categoryName = $derived(
     categoryId === null
@@ -95,6 +103,29 @@
   let selectableAlbumIds: string[] = $state([]);
   let selectedAlbumIds: string[] = $state([]);
   let selectionMode = $state(false);
+  const includeSmart = $derived(
+    categoryId === null &&
+      groupName === null &&
+      !flat &&
+      !selectionMode &&
+      findFilterOption($albumViewSettings.filter) !== AlbumFilter.Shared,
+  );
+
+  const smartMatches = $derived.by(() => {
+    const catalog = smartCatalog.data;
+    if (!includeSmart || !catalog) return;
+    const q = searchInput.trim().toLocaleLowerCase();
+    if (!q) return catalog;
+    const folders = new Set(catalog.folders.filter((f) => f.name.toLocaleLowerCase().includes(q)).map((f) => f.id));
+    return {
+      ...catalog,
+      presets: catalog.presets.filter(
+        (p) =>
+          p.name.toLocaleLowerCase().includes(q) ||
+          (p.folderId ? folders.has(p.folderId) : $t('saved_searches_ungrouped').toLocaleLowerCase().includes(q)),
+      ),
+    };
+  });
   let selectedAlbums = $derived(
     [...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values()].filter((album) =>
       selectedAlbumIds.includes(album.id),
@@ -124,28 +155,7 @@
 
 <UserPageLayout title={data.meta.title} {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   <section class="min-w-0 rounded-xl border border-gray-200 dark:border-immich-dark-gray">
-    <nav class="flex flex-wrap items-center gap-2 border-b p-3" aria-label={$t('album_categories')}>
-      <Button
-        size="small"
-        variant={categoryId === null ? 'filled' : 'ghost'}
-        aria-pressed={categoryId === null}
-        onclick={() => selectCategory(null)}>{$t('all_albums')}</Button
-      >
-      <Button
-        size="small"
-        variant={categoryId === '' ? 'filled' : 'ghost'}
-        aria-pressed={categoryId === ''}
-        onclick={() => selectCategory('')}>{$t('album_category_default')}</Button
-      >
-      {#each directory.data?.categories ?? [] as category (category.id)}
-        <Button
-          size="small"
-          variant={categoryId === category.id ? 'filled' : 'ghost'}
-          aria-pressed={categoryId === category.id}
-          onclick={() => selectCategory(category.id)}>{category.name}</Button
-        >
-      {/each}
-      <div class="grow"></div>
+    <AlbumCategories {categoryId} categories={directory.data?.categories} {selectCategory}>
       {#if directory.isError}
         <Button size="small" variant="ghost" onclick={() => directory.refetch()}>{$t('album_categories_retry')}</Button>
       {:else}
@@ -156,7 +166,7 @@
           onclick={() => modalManager.show(AlbumCategoryModal, { groupNames })}>{$t('album_categories_manage')}</Button
         >
       {/if}
-    </nav>
+    </AlbumCategories>
 
     <div
       role="group"
@@ -175,13 +185,7 @@
         onSetSelectionMode={setSelectionMode}
         onClearSelection={() => (selectedAlbumIds = [])}
       />
-      <Button
-        size="small"
-        variant="ghost"
-        aria-pressed={!($albumViewSettings.coversOnly ?? true)}
-        onclick={() => ($albumViewSettings.coversOnly = !($albumViewSettings.coversOnly ?? true))}
-        >{$t(($albumViewSettings.coversOnly ?? true) ? 'album_show_details' : 'album_covers_only')}</Button
-      >
+      <AlbumViewToggle />
     </div>
 
     <div class="grid min-w-0 md:grid-cols-[180px_minmax(0,1fr)]">
@@ -204,7 +208,14 @@
           onclick={() => (groupName = null)}
         >
           <span class="grow whitespace-nowrap md:whitespace-normal">{$t('album_all_groups')}</span><span
-            class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{categoryAlbums.length}</span
+            class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70"
+            >{categoryAlbums.length +
+              (categoryId === null &&
+              !flat &&
+              !selectionMode &&
+              findFilterOption($albumViewSettings.filter) !== AlbumFilter.Shared
+                ? (smartCatalog.data?.presets.length ?? 0)
+                : 0)}</span
           >
         </button>
         {#each navigationGroups as group (group.name)}
@@ -243,6 +254,7 @@
         </div>
         <Albums
           flat={flat && !selectionMode}
+          suppressEmpty={!!smartMatches?.presets.length}
           {ownedAlbums}
           {sharedAlbums}
           userSettings={workspaceSettings}
@@ -259,13 +271,16 @@
           coversOnly={$albumViewSettings.coversOnly ?? true}
         >
           {#snippet empty()}
-            <EmptyPlaceholder
-              text={$t('no_albums_message')}
-              onClick={() => createAlbumAndRedirect()}
-              class="mx-auto mt-10"
-            />
+            {#if !smartMatches?.presets.length}<EmptyPlaceholder
+                text={$t('no_albums_message')}
+                onClick={() => createAlbumAndRedirect()}
+                class="mx-auto mt-10"
+              />{/if}
           {/snippet}
         </Albums>
+        {#if smartMatches?.presets.length}
+          <SavedSearchOverview catalog={smartMatches} embedded />
+        {/if}
       </div>
     </div>
   </section>

@@ -51,6 +51,9 @@ for (const [width, theme] of [
       ],
     };
     api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await context.route('**/api/fork/album-categories', (route) =>
+      route.fulfill({ json: { categories: [], groups: [] } }),
+    );
     await context.route('**/api/fork/search-presets/catalog', (route) => route.fulfill({ json: catalog }));
     await page.goto(Route.savedSearches({ folderId: 'switch' }));
     await expect(page.getByRole('heading', { name: 'Nintendo Switch 截图', exact: true })).toBeVisible();

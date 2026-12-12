@@ -43,6 +43,7 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
+    suppressEmpty?: boolean;
     flat?: boolean;
     compact?: boolean;
     coversOnly?: boolean;
@@ -66,6 +67,7 @@
     directory,
     categoryId = null,
     groupName = null,
+    suppressEmpty = false,
     flat = false,
     compact = false,
     coversOnly = false,
@@ -278,6 +280,8 @@
     <!-- Album Table -->
     <AlbumsTable {groupedAlbums} {albumGroupOption} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />
   {/if}
+{:else if suppressEmpty}
+  <!-- 智能相册已有匹配项，共用相册页的空状态。 -->
 {:else if albums.length > 0}
   <p class="py-16 text-center text-immich-fg/70 dark:text-immich-dark-fg/70">{$t('no_albums_found')}</p>
 {:else}

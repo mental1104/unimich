@@ -10,6 +10,7 @@ import { page, userEvent } from 'vitest/browser';
 import Page from './[[photos=photos]]/[[assetId=id]]/+page.svelte';
 import { load } from './[[photos=photos]]/[[assetId=id]]/+page.ts';
 
+let smartAlbums: { id: string; name: string; conditions: object; coverAssetId: string }[] = [];
 let directory: AlbumCategoryState;
 let commands: { method: string; body: unknown }[];
 
@@ -17,6 +18,7 @@ let commands: { method: string; body: unknown }[];
 beforeEach(() => {
   directory = { categories: [], groups: [] };
   commands = [];
+  smartAlbums = [];
   albumViewSettings.update((settings) => ({
     ...settings,
     coversOnly: false,
@@ -28,6 +30,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
+    if (path === '/api/fork/search-presets/catalog') return Response.json({ folders: [], presets: smartAlbums });
     if (!path.startsWith('/api/fork/album-categories')) return original(input, init);
     if (request.method === 'GET') return Response.json(directory);
     const body = await request.json();
@@ -258,4 +261,25 @@ test('sidebar left open closes again when a narrow page renders', async ({ rende
 
   expect(sidebarStore.isOpen).toBe(false);
   await page.viewport(1280, 720);
+});
+
+test('finds smart albums in All and keeps rule IDs out of ordinary album operations', async ({
+  render,
+  settle,
+  data,
+}) => {
+  data.addAlbums(factory.album({ albumName: 'Regular' }));
+  const id = '44444444-4444-4444-8444-444444444444';
+  smartAlbums = [{ id, name: 'Steam', conditions: { city: 'Kyoto' }, coverAssetId: id }];
+  await render(Page, load);
+  await settle();
+  const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
+  await toolbar.getByPlaceholder('search_albums_and_groups').fill('steam');
+  await expect
+    .element(page.getByTestId('smart-album-card').getByRole('link', { name: 'Steam' }))
+    .toHaveAttribute('href', Route.savedSearches({ ruleId: id }));
+  await expect.element(page.getByText('no_albums_found')).not.toBeInTheDocument();
+  await toolbar.getByRole('button', { name: 'select_albums', exact: true }).click();
+  await expect.element(page.getByTestId('smart-album-card')).not.toBeInTheDocument();
+  expect(commands).toEqual([]);
 });

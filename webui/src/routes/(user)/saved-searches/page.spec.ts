@@ -44,6 +44,7 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
+    if (path === '/api/fork/album-categories') return Response.json({ categories: [], groups: [] });
     if (!path.startsWith('/api/fork/search-presets')) return original(input, init);
     if (request.method === 'GET')
       return failRead
@@ -52,6 +53,11 @@ beforeEach(async () => {
     const body = request.method === 'DELETE' ? undefined : await request.json();
     writes.push({ method: request.method, path, body });
     const id = path.split('/').at(-1)!;
+    if (!path.includes('/folders/') && path.endsWith('/position')) {
+      const item = catalog.presets.find((p) => p.id === path.split('/').at(-2))!;
+      item.folderId = body.folderId;
+      return new Response(null, { status: 204 });
+    }
     if (path.includes('/folders/') && path.endsWith('/position')) {
       const folderId = path.split('/').at(-2)!;
       const moved = catalog.folders.find((folder) => folder.id === folderId)!;
@@ -232,7 +238,12 @@ test('opens the grouped overview from the sidebar body', async ({ render, settle
     .element(page.getByRole('link', { name: 'saved_searches', exact: true }))
     .toHaveAttribute('href', Route.savedSearches());
   await expect.element(page.getByRole('heading', { name: 'Travel', exact: true })).toBeVisible();
-  await expect.element(page.getByText('city · Kyoto', { exact: true })).toBeVisible();
+  const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
+  await toolbar.getByPlaceholder('search_albums_and_groups').fill('Travel');
+  expect(document.querySelectorAll('article')).toHaveLength(1);
+  await toolbar.getByText('list', { exact: true }).click();
+  await expect.element(page.getByText(/city · Kyoto/)).toBeVisible();
+  await toolbar.getByText('covers', { exact: true }).click();
   expect(writes).toEqual([]);
 });
 /** 恢复自动封面独立写入，不影响并发编辑的条件。 */
@@ -286,4 +297,21 @@ test('does not fall back to all rules for an unknown folder', async ({ render, s
   await settle();
   await expect.element(page.getByText('saved_searches_folder_missing', { exact: true })).toBeVisible();
   expect(document.querySelectorAll('article').length).toBe(0);
+});
+
+test('moves only selected smart albums without rewriting their conditions', async ({ render, settle, router }) => {
+  await router.goto(Route.savedSearches());
+  const conditions = structuredClone(catalog.presets[0].conditions);
+  await render(Page, load);
+  await settle();
+  const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
+  await toolbar.getByRole('button', { name: 'select_albums', exact: true }).click();
+  await page.getByTestId('smart-album-card').getByRole('link', { name: 'Kyoto favorites' }).click();
+  await toolbar.getByRole('combobox').selectOptions('');
+  await toolbar.getByRole('button', { name: 'move (1)' }).click();
+  await settle();
+  expect(writes).toEqual([
+    { method: 'PATCH', path: `/api/fork/search-presets/${ruleId}/position`, body: { folderId: null, beforeId: null } },
+  ]);
+  expect(catalog.presets[0].conditions).toEqual(conditions);
 });

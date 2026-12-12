@@ -5,10 +5,13 @@ import { AssetTypeEnum } from '@immich/sdk';
 
 test.beforeEach(async ({ api, context }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/search-presets/catalog', (route) =>
+    route.fulfill({ json: { folders: [], presets: [] } }),
+  );
   await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
 });
 
-test('flat view keeps selected group while opening and closing a photo', async ({ page, context, data }) => {
+test('flat view keeps selected group while opening and closing a photo', async ({ page, context, data, app }) => {
   const a = factory.album({ customGroupName: 'North', albumName: 'A' });
   const b = factory.album({ customGroupName: 'North', albumName: 'B' });
   const c = factory.album({ customGroupName: 'South', albumName: 'C' });
@@ -28,6 +31,7 @@ test('flat view keeps selected group while opening and closing a photo', async (
   expect(requests.at(-1)).toEqual([a.id, b.id].sort());
   await thumb.click();
   await expect(page).toHaveURL(Route.albums() + '/photos/' + photo.id);
+  await app.viewer.waitForAsset(photo);
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(Route.albums());
   await expect(thumb).toBeVisible();

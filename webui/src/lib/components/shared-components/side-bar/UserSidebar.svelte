@@ -37,6 +37,10 @@
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
+
+  $effect(() => {
+    if (page.url.pathname.startsWith(Route.savedSearches())) $recentAlbumsDropdown = true;
+  });
 </script>
 
 <Sidebar ariaLabel={$t('primary')}>
@@ -45,7 +49,6 @@
   <NavbarItem title={$t('videos')} href={Route.videos()} icon={mdiVideoOutline} />
 
   <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
-  <SavedSearchesSidebar />
 
   <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
 
@@ -54,13 +57,16 @@
     href={Route.albums()}
     icon={mdiImageAlbum}
     flipped
-    active={page.url.pathname === Route.albums()}
+    active={page.url.pathname === Route.albums() || page.url.pathname.startsWith(Route.savedSearches())}
     toggleLabel={$t('albums_toggle')}
     controls="recent-albums"
     bind:expanded={$recentAlbumsDropdown}
   />
   {#if $recentAlbumsDropdown}
-    <div id="recent-albums"><RecentAlbums /></div>
+    <div id="recent-albums">
+      <RecentAlbums />
+      <div class="ps-4"><SavedSearchesSidebar /></div>
+    </div>
   {/if}
 
   <NavbarItem title={$t('pending_albums')} href={Route.pendingAlbums()} icon={mdiInboxArrowDownOutline} />

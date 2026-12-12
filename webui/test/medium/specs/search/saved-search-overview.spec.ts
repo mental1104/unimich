@@ -38,6 +38,9 @@ for (const width of [1440, 390]) {
         };
       },
     });
+    await context.route('**/api/fork/album-categories', (route) =>
+      route.fulfill({ json: { categories: [], groups: [] } }),
+    );
     await context.route('**/api/fork/search-presets/**', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: catalog });
       expect(route.request().url()).toContain('/game/cover');
@@ -52,6 +55,8 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(Route.savedSearches());
     await expect(page.getByRole('heading', { name: 'Steam games', exact: true })).toBeVisible();
     const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Onimusha', exact: true }) });
+    const details = page.getByRole('button', { name: 'album_show_details' });
+    if (await details.isVisible()) await details.click();
     await expect(card).toContainText('2638890_');
     await expect(card.locator('img')).toHaveAttribute('src', new RegExp(assets[0].id));
     const preview = api.searchAssets.calls.find(({ body }) => body.size === 1 && body.filter?.originalPath);

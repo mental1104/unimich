@@ -1,3 +1,8 @@
+2026-12-12 Web 相册合并智能相册入口
+- 基于 dev ac61f9a3b，沿用官方 v3.4.2，无上游同步。WebUI 的 UserSidebar、相册与 saved-searches 路由共用 AlbumCategories、AlbumViewToggle。全部相册展示智能相册并匹配名称和分组，智能相册支持分组、搜索、标题排序、封面、列表、规则编辑和批量移动。保留原规则、深链和动态匹配，普通相册分享、删除及照片平铺仍限普通相册。英简繁文案同步调整。
+- 复用 Fork 原有规则及位置接口，移动逐项提交，部分成功时保留未移动选项。未改 API、数据库、SDK 或原生客户端。Mac 内置盘复用 Web 依赖和 Chromium 缓存。Prettier、ESLint、Svelte、TypeScript、Vite 构建通过，Vitest 32 项及 Playwright Chromium 19 项通过，含 390px、1440px 和图库返回。
+- Web 3.4.2 已部署 NAS，核验 1302 个文件，重启加载入口后健康。/albums 和 /saved-searches 入口摘要与产物一致，两个目录接口未登录返回 401。线上静态资源配合模拟 API 的 Chromium 11 项通过。未验证线上登录账号写入及官方客户端。清理本轮本地压缩传输包约 22 MiB，NAS 已清理 stage 与传输包。入口或规则展示异常时恢复 deployments/web-smart-albums-20261212/previous.tar.gz 并重启 API，已保存的规则变更继续保留。
+
 2026-12-12 缩略图修复、零轨道视频与当前异常重试
 - 来源 dev bd909de6a，沿用官方 v3.4.2，未同步上游。保留并行发布的照片配对和原队列语义。worker_thumbnails_asset.go 对普通预览和缩略图按短边换算 8192 长边预算，严格 JPEG 解码失败时 workerthumbnails 用受限 FFmpeg 单帧 PNG 回退。无 asset_video 时仅将 ffprobe 确认零轨道的容器记作 skipped/no-media-streams，非强制补缺跳过未更新项，保留手动重试。沿用原视频选帧处理已入库 INSV，未改变新文件扫描策略或实现全景拼接。
 - queue_progress.sql 和 sqlc 生成查询按已完成优先，将零轨道和依赖它的未完成阶段单列 skipped。新增管理员 GET /api/fork/thumbnail-issues 与 POST /api/fork/thumbnail-issues/retry，限制 100 项，重查缺失产物、按资产去重。Web PipelineNode、QueueGraph、QueueCard、ThumbnailIssues 区分覆盖和历史，支持路径、原因、时间、尝试次数、单项和本页失败项重试。无生产 DDL、原片、官方 SDK 或原生客户端变更。

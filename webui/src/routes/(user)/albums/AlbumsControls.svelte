@@ -5,13 +5,7 @@
   import AddUsersModal from '#lib/modals/AddUsersModal.svelte';
   import BulkAlbumCustomGroupModal from '#lib/modals/BulkAlbumCustomGroupModal.svelte';
   import { handleAddUsersToAlbums, handleDeleteAlbums, isAlbumOwner } from '#lib/services/album.service.ts';
-  import {
-    AlbumFilter,
-    AlbumSortBy,
-    AlbumViewMode,
-    SortOrder,
-    albumViewSettings,
-  } from '#lib/stores/preferences.store.ts';
+  import { AlbumFilter, AlbumSortBy, SortOrder, albumViewSettings } from '#lib/stores/preferences.store.ts';
   import {
     createAlbumAndRedirect,
     findFilterOption,
@@ -26,11 +20,9 @@
     mdiArrowUpThin,
     mdiCheckboxMultipleMarkedOutline,
     mdiFolderEditOutline,
-    mdiFormatListBulletedSquare,
     mdiPlusBoxOutline,
     mdiShareVariantOutline,
     mdiTrashCanOutline,
-    mdiViewGridOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
@@ -76,11 +68,6 @@
       $albumViewSettings.sortBy = id;
       $albumViewSettings.sortOrder = defaultOrder;
     }
-  };
-
-  const handleChangeListMode = () => {
-    $albumViewSettings.view =
-      $albumViewSettings.view === AlbumViewMode.Cover ? AlbumViewMode.List : AlbumViewMode.Cover;
   };
 
   let albumFilterNames: Record<AlbumFilter, string> = $derived({
@@ -243,26 +230,3 @@
     icon: sortIcon,
   })}
 />
-
-<!-- Cover/List Display Toggle -->
-{#if $albumViewSettings.view === AlbumViewMode.List}
-  <Button
-    leadingIcon={mdiViewGridOutline}
-    onclick={() => handleChangeListMode()}
-    size="small"
-    variant="ghost"
-    color="secondary"
-  >
-    <Text class="hidden md:block">{$t('covers')}</Text>
-  </Button>
-{:else}
-  <Button
-    leadingIcon={mdiFormatListBulletedSquare}
-    onclick={() => handleChangeListMode()}
-    size="small"
-    variant="ghost"
-    color="secondary"
-  >
-    <Text class="hidden md:block">{$t('list')}</Text>
-  </Button>
-{/if}

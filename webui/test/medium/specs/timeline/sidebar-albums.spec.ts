@@ -11,6 +11,9 @@ for (const width of [1440, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 960 });
     api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await page.route('**/api/fork/search-presets/catalog', (route) =>
+      route.fulfill({ json: { folders: [], presets: [] } }),
+    );
     await page.route('**/api/fork/album-categories', (route) =>
       route.fulfill({ json: { categories: [], groups: [] } }),
     );
@@ -33,6 +36,7 @@ for (const width of [1440, 390]) {
     expect(x).toBeGreaterThan(await link.evaluate((el) => el.getBoundingClientRect().left));
     await toggle.click();
     await expect(recent).toBeHidden();
+    await expect(searches).toBeHidden();
     await expect(page).toHaveURL(Route.photos());
     await page.reload();
     await openSidebar();

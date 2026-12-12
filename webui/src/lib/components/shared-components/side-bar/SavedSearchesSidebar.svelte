@@ -286,9 +286,13 @@
           ondrop={dropRule}>{$t('saved_searches_ungrouped')}</button
         >
       {/if}
-      <div class="mt-1 flex gap-1 px-1">
-        <Button size="small" variant="ghost" leadingIcon={mdiPlus} onclick={() => create()}
-          >{$t('saved_searches_new')}</Button
+      <div class="mt-1 flex flex-wrap items-center gap-1">
+        <Button
+          size="small"
+          variant="ghost"
+          aria-label={$t('saved_searches_new')}
+          leadingIcon={mdiPlus}
+          onclick={() => create()}>{$t('create')}</Button
         >
         <Button
           size="small"

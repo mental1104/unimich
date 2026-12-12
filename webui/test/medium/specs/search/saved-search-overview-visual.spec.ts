@@ -70,6 +70,9 @@ for (const [width, theme] of [
         return { json: { ...r, assets: { ...r.assets, items: [assets[0]], nextPage: null } } };
       },
     });
+    await context.route('**/api/fork/album-categories', (route) =>
+      route.fulfill({ json: { categories: [], groups: [] } }),
+    );
     await context.route('**/api/fork/search-presets/catalog', (route) => route.fulfill({ json: catalog }));
     await page.goto(Route.savedSearches());
     await expect(page.getByRole('heading', { name: 'Steam 游戏', exact: true })).toBeVisible();

@@ -27,6 +27,9 @@ for (const width of [1440, 390]) {
     const asset = factory.asset({ ownerId: data.user.id });
     data.addAssets([asset]);
     api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await context.route('**/api/fork/album-categories', (route) =>
+      route.fulfill({ json: { categories: [], groups: [] } }),
+    );
     await context.route('**/api/fork/search-presets/**', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: catalog });
       expect(route.request().method()).toBe('PATCH');

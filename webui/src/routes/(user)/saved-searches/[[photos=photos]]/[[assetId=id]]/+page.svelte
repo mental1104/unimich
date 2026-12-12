@@ -13,7 +13,7 @@
   import { Route } from '#lib/route.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { Button, modalManager } from '@immich/ui';
-  import { mdiArrowDown, mdiArrowUp, mdiPencilOutline } from '@mdi/js';
+  import { mdiArrowDown, mdiArrowLeft, mdiArrowUp, mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -68,8 +68,15 @@
   }
 </script>
 
-<UserPageLayout truncateTitle={!!folder} title={preset?.name ?? folder?.name ?? $t('saved_searches')}>
+<UserPageLayout truncateTitle={!!folder} title={preset?.name ?? $t('albums')}>
   {#snippet buttons()}
+    {#if preset}<Button
+        size="small"
+        variant="ghost"
+        leadingIcon={mdiArrowLeft}
+        onclick={() => goto(Route.savedSearches({ folderId: preset?.folderId ?? undefined }))}
+        >{$t('saved_searches')}</Button
+      >{/if}
     {#if folder}
       <div class="flex shrink-0 items-center gap-1">
         <Button
@@ -115,11 +122,14 @@
   {/snippet}
   {#if catalog.isPending}<p role="status" class="p-8 text-sm">{$t('loading')}</p>
   {:else if catalog.isError}<div class="p-8"><Button onclick={() => catalog.refetch()}>{$t('retry')}</Button></div>
-  {:else if !requestedId && requestedFolderId && !folder}<div class="p-8">
+  {:else if !requestedId && requestedFolderId && requestedFolderId !== 'ungrouped' && !folder}<div class="p-8">
       <p class="mb-4 text-sm">{$t('saved_searches_folder_missing')}</p>
       <Button onclick={() => goto(Route.savedSearches())}>{$t('saved_searches')}</Button>
     </div>
-  {:else if !requestedId && catalog.data}<SavedSearchOverview catalog={catalog.data} folderId={folder?.id} />
+  {:else if !requestedId && catalog.data}<SavedSearchOverview
+      catalog={catalog.data}
+      folderId={requestedFolderId === 'ungrouped' ? '' : (requestedFolderId ?? undefined)}
+    />
   {:else if preset && searchTerms}
     {#if selectingCover}<p role="status" class="px-6 py-3 text-sm">{$t('saved_searches_cover_hint')}</p>{/if}
     {#key `${preset.id}:${JSON.stringify(preset.conditions)}`}

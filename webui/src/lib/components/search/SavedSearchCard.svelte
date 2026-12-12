@@ -1,18 +1,46 @@
 <script lang="ts">
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
+  import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { queryClient } from '#lib/queries/client.ts';
-  import { getSearchPresetCoverQuery, type SearchPreset } from '#lib/queries/search-preset.query.ts';
+  import {
+    getSearchPresetCoverQuery,
+    type SearchPreset,
+    type SearchPresetFolder,
+  } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
   import { AssetMediaSize } from '@immich/sdk';
-  import { Icon } from '@immich/ui';
-  import { mdiImageOutline, mdiRefresh } from '@mdi/js';
+  import { Checkbox, ContextMenuButton, Icon, menuManager, modalManager, type ActionItem } from '@immich/ui';
+  import { mdiImageAutoAdjust, mdiImageOutline, mdiPencilOutline, mdiRefresh } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  let { preset }: { preset: SearchPreset } = $props();
+  let {
+    preset,
+    folders,
+    list,
+    coversOnly,
+    selecting = false,
+    selected = false,
+    toggle,
+  }: {
+    preset: SearchPreset;
+    folders: SearchPresetFolder[];
+    list: boolean;
+    coversOnly: boolean;
+    selecting?: boolean;
+    selected?: boolean;
+    toggle: () => void;
+  } = $props();
+  const items = $derived<ActionItem[]>([
+    {
+      title: $t('saved_searches_edit'),
+      icon: mdiPencilOutline,
+      onAction: () => modalManager.show(SavedSearchEditor, { preset, folders }),
+    },
+  ]);
   let element: HTMLElement;
   let visible = $state(false);
   let brokenCover = $state<string>();
@@ -40,50 +68,85 @@
 
 <article
   bind:this={element}
-  class="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm dark:border-white/10 dark:bg-immich-dark-gray"
+  class="group relative min-w-0 rounded-2xl border border-transparent p-1 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
+  class:border-primary={selected}
+  data-testid="smart-album-card"
 >
-  <a href={Route.savedSearches({ ruleId: preset.id })} class="group block" aria-label={preset.name}>
-    <div class="relative aspect-4/3 overflow-hidden bg-black/5 dark:bg-white/5">
+  <a
+    href={Route.savedSearches({ ruleId: preset.id })}
+    aria-label={preset.name}
+    class={list ? 'flex items-center gap-3 pe-12' : 'block rounded-xl'}
+    onclick={(event) => {
+      if (selecting) {
+        event.preventDefault();
+        toggle();
+      }
+    }}
+    oncontextmenu={(event) => {
+      event.preventDefault();
+      void menuManager.show({ target: event.currentTarget, items });
+    }}
+  >
+    <div
+      class="relative overflow-hidden rounded-xl bg-black/5 dark:bg-white/5 {list
+        ? 'size-16 shrink-0'
+        : 'aspect-square'}"
+    >
       {#if coverId}
         {#key coverId}<ImageThumbnail
             url={getAssetMediaUrl({ id: coverId, size: AssetMediaSize.Thumbnail })}
             altText={preset.name}
             widthStyle="100%"
             heightStyle="100%"
-            class="transition-transform group-hover:scale-105"
             preload={false}
             onComplete={(errored) => {
               if (errored && custom) brokenCover = custom;
             }}
           />{/key}
-      {:else}
-        <div class="flex h-full items-center justify-center opacity-30">
-          <div class="text-center">
-            <Icon icon={mdiImageOutline} size="48" />{#if latest.isSuccess}<p class="mt-2 text-xs">
-                {$t('no_results')}
-              </p>{/if}
-          </div>
-        </div>
-      {/if}
-      <span class="absolute right-3 bottom-3 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white"
-        >{$t(custom ? 'saved_searches_custom_cover' : 'saved_searches_latest_cover')}</span
+      {:else}<div class="flex h-full items-center justify-center opacity-40">
+          <Icon icon={mdiImageOutline} size="32" />{#if latest.isSuccess && !list}<span class="text-xs"
+              >{$t('no_results')}</span
+            >{/if}
+        </div>{/if}
+      <span title={$t('saved_searches')} class="absolute inset-s-2 top-2 rounded-full bg-black/55 p-1 text-white"
+        ><Icon icon={mdiImageAutoAdjust} size="16" /></span
       >
     </div>
-    <div class="px-4 pt-4">
-      <h3 class="truncate text-base font-semibold group-hover:text-primary">{preset.name}</h3>
+    <div
+      class={list
+        ? 'min-w-0'
+        : coversOnly
+          ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white opacity-100 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 md:opacity-0'
+          : 'mt-2 px-1 pb-1'}
+    >
+      <h3 class="line-clamp-2 text-sm font-semibold wrap-break-word" title={preset.name}>{preset.name}</h3>
+      {#if !coversOnly || list}<p
+          class="line-clamp-2 text-xs wrap-break-word opacity-70"
+          title={atoms.map((a) => a.label).join(' · ')}
+        >
+          {atoms.map((a) => a.label).join(' · ')}
+        </p>{/if}
     </div>
   </a>
-  <div class="space-y-3 p-4 pt-2">
-    <p class="text-xs font-medium opacity-50">{$t('saved_searches_match_all')}</p>
-    <ul class="space-y-1.5 text-sm opacity-75">
-      {#each atoms as atom (atom.id)}<li class="line-clamp-2 wrap-break-word" title={atom.label}>
-          {atom.label}
-        </li>{/each}
-    </ul>
-    {#if latest.isError && !custom}<button
-        type="button"
-        class="flex items-center gap-1 text-xs text-primary"
-        onclick={() => latest.refetch()}><Icon icon={mdiRefresh} size="14" />{$t('retry')}</button
-      >{/if}
+  <div class="absolute inset-e-2 top-2">
+    {#if selecting}<Checkbox
+        id={'select-smart-' + preset.id}
+        checked={selected}
+        aria-label={$t('select_album_named', { values: { album: preset.name } })}
+        onCheckedChange={toggle}
+      />
+    {:else}<div class="opacity-100 group-hover:opacity-100 focus-within:opacity-100 md:opacity-0">
+        <ContextMenuButton
+          translations={{ open_menu: $t('show_album_options') }}
+          position="top-left"
+          variant="filled"
+          {items}
+        />
+      </div>{/if}
   </div>
+  {#if latest.isError && !custom}<button
+      type="button"
+      class="absolute inset-s-2 bottom-2 rounded-lg bg-white p-1 text-xs text-primary dark:bg-immich-dark-gray"
+      onclick={() => latest.refetch()}><Icon icon={mdiRefresh} size="14" />{$t('retry')}</button
+    >{/if}
 </article>
