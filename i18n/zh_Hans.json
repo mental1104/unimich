@@ -2691,6 +2691,8 @@
   "your_wifi_name": "您的 Wi-Fi 名称",
   "zoom_image": "缩放图像",
   "photo_pairs": {
+    "scope_label": "照片配对统计范围",
+    "coverage_scope": "已排除视频。只统计时间线和归档中的在线照片，不含上传的编辑版本。",
     "coverage": "配对覆盖",
     "preview": "预览历史配对",
     "hint": "仅检查当前账号，不修改照片。点击图片可查看原图。",

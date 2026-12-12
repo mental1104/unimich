@@ -2715,6 +2715,8 @@
   "your_wifi_name": "Your Wi-Fi name",
   "zoom_image": "Zoom Image",
   "photo_pairs": {
+    "scope_label": "Photo pairing coverage",
+    "coverage_scope": "Excludes videos. Counts online photos in the timeline and archive, excluding uploaded edit versions.",
     "coverage": "Pairing coverage",
     "preview": "Preview historical pairs",
     "hint": "Read-only preview of your own photos. Open either photo for a closer look.",

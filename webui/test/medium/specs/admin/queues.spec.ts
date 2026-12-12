@@ -68,7 +68,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await shortcut.click();
   await expect(page).toHaveURL(Route.queues());
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
-  await expect(canvas.getByRole('button')).toHaveCount(15);
+  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(15);
   const mobile = canvas.getByRole('button', { name: /pipeline.mobile / });
   api.emit('MobileDevicesV1', [
     { model: 'iPhone16,1', system: 'iOS 27.2', version: '1.0', state: 'background', lastSeen: '2026-12-12T11:00:00Z' },
@@ -353,6 +353,17 @@ test('previews photo pairs without writing until confirmation', async ({ page, a
   await page.goto(Route.queues());
   const pairing = page.getByRole('button', { name: /raw_pairing_job/ });
   await expect(pairing).toContainText('pipeline.backfill 78');
+  const scope = page.getByRole('button', { name: 'photo_pairs.scope_label' });
+  await scope.hover();
+  await expect(page.getByText('photo_pairs.coverage_scope', { exact: true })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByText('photo_pairs.coverage_scope', { exact: true })).toBeHidden();
+  await pairing.focus();
+  await page.keyboard.press('Tab');
+  await expect(scope).toBeFocused();
+  await expect(page.getByText('photo_pairs.coverage_scope', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('photo_pairs.coverage_scope', { exact: true })).toBeHidden();
   await pairing.click();
   await page.getByText('photo_pairs.preview').click();
   await expect(page.getByText('frame.dng')).toBeVisible();

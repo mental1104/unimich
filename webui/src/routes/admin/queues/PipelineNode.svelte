@@ -7,6 +7,7 @@
 
   let {
     title,
+    hasScopeHint = false,
     icon,
     runtime,
     selected,
@@ -16,6 +17,7 @@
     hint,
   }: {
     title: string;
+    hasScopeHint?: boolean;
     icon: IconLike;
     runtime: Runtime;
     selected: boolean;
@@ -102,7 +104,7 @@
       {icon}
       size="20"
       class={runtime.devices ? 'shrink-0 text-emerald-600 dark:text-emerald-400' : 'shrink-0 text-primary'}
-    /><span class="truncate">{title}</span>
+    /><span class="truncate" class:me-8={hasScopeHint}>{title}</span>
     {#if terminal}<span class="ms-auto text-gray-500 dark:text-gray-300" title={$t('pipeline.end')}
         ><Icon icon={mdiFlagCheckered} size="16" /><span class="sr-only">{$t('pipeline.end')}</span></span
       >{/if}

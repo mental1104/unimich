@@ -1,3 +1,7 @@
+2026-12-12 照片配对覆盖范围提示
+- 来源 dev c9184cc02，沿用官方 v3.4.2，未同步上游。Web PipelineCanvas 和 PipelineNode 复用 Tooltip，增加独立的照片配对信息按钮，解释视频及其他排除条件。同步中英文文案。保留接入旁路及配对操作，无调度、API、数据库、移动端变更。
+- Mac mini 内置盘复用缓存重建 Web 3.4.2，tsc、Svelte、定向 ESLint、Vitest 13 项通过。Chromium 本地和 NAS 实际网页配模拟接口各 8 项通过，含悬停、Tab 和 Escape；线上 1302 个文件校验及健康检查通过，未使用私人管理员登录态测试写操作。清理约 21 MiB 临时传输包。回退可恢复 web-pairing-scope-20261212/previous.tar.gz 并重启 Web 宿主。
+
 2026-12-12 统一主流程资产覆盖范围
 - 来源 dev aa86c3e14，沿用官方 v3.4.2，未同步上游。queue_progress.sql、sqlc 生成查询及 MetadataQueueProgress 共用同一快照，接入、元数据和缩略图覆盖排除软删除及 hidden 资产。保留旧账本回退和接入待导入路径，原始任务计数、调度、API 结构、数据库及客户端无需改动。
 - Mac mini 复用缓存，sqlc 1.31.1 生成、Linux 隔离 PostgreSQL 17 TestQueueProgressScope、amd64 API vet 与构建通过。NAS 同一只读快照主线三项均为 162012，照片配对 142562；真实队列可能另含待导入路径。API visiblecounts-1212-r2 双端 SHA 校验、容器健康与公网 ping 通过。未使用管理员登录态验收。清理已替换的 r1 镜像及归档和测试容器。统计回归恢复 visiblecounts-1212/api-r2.previous 并重建 API。

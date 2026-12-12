@@ -2,8 +2,9 @@
   import { getPipelineAncestors, type PipelineNode as Definition, type NodeId } from '#lib/utils/asset-pipeline.ts';
   import { layoutPipeline, nodeHeight, nodeWidth } from '#lib/utils/pipeline-layout.ts';
   import type { Runtime } from '#lib/utils/pipeline-runtime.ts';
-  import { Icon, type IconLike } from '@immich/ui';
-  import { mdiFitToScreenOutline, mdiFlagCheckered, mdiGraphOutline, mdiRestore } from '@mdi/js';
+  import { QueueName } from '@immich/sdk';
+  import { Icon, Tooltip, type IconLike } from '@immich/ui';
+  import { mdiFitToScreenOutline, mdiFlagCheckered, mdiGraphOutline, mdiInformationOutline, mdiRestore } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import PipelineNode from './PipelineNode.svelte';
 
@@ -178,6 +179,7 @@
         {const pos = $derived(graph.positions.get(node.queue)!)}
         <div class="absolute" style={`left:${pos.x}px;top:${pos.y}px;width:${nodeWidth}px;height:${nodeHeight}px`}>
           <PipelineNode
+            hasScopeHint={node.queue === QueueName.NikonPairing}
             title={node.title}
             icon={node.icon}
             runtime={node.runtime}
@@ -187,6 +189,20 @@
             terminal={graph.paths.every((edge) => edge.from !== node.queue)}
             onclick={() => onselect(node.queue)}
           />
+          {#if node.queue === QueueName.NikonPairing}
+            <Tooltip text={$t('photo_pairs.coverage_scope')}>
+              {#snippet child({ props })}
+                <button
+                  {...props}
+                  type="button"
+                  aria-label={$t('photo_pairs.scope_label')}
+                  class="absolute inset-e-9 top-2 grid size-7 cursor-help place-items-center rounded-full text-primary hover:bg-subtle focus-visible:outline-2"
+                >
+                  <Icon icon={mdiInformationOutline} size="18" />
+                </button>
+              {/snippet}
+            </Tooltip>
+          {/if}
         </div>
       {/each}
     </div>

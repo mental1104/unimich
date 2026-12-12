@@ -2627,6 +2627,8 @@
   "your_wifi_name": "您的 Wi-Fi 名稱",
   "zoom_image": "縮放圖片",
   "photo_pairs": {
+    "scope_label": "照片配對統計範圍",
+    "coverage_scope": "已排除影片。僅統計時間軸和封存中的線上照片，不含上傳的編輯版本。",
     "coverage": "配對涵蓋",
     "preview": "預覽歷史配對",
     "hint": "僅檢查目前帳戶，不修改照片。點選圖片可檢視原圖。",
