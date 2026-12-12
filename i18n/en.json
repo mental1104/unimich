@@ -2922,5 +2922,9 @@
   "saved_searches_folder_down": "Move folder down",
   "saved_searches_folder_hint": "Browse the saved rules in this folder.",
   "saved_searches_empty_folder": "This folder has no rules yet. Create a rule to get started.",
-  "saved_searches_folder_missing": "This folder no longer exists."
+  "saved_searches_folder_missing": "This folder no longer exists.",
+  "search_location_name": "Search country, state or city",
+  "search_location_prompt": "Type part of a place name to find locations in your library.",
+  "search_location_matches": "Matching locations",
+  "search_location_refine": "Showing the first 30 matches. Keep typing to narrow the results."
 }

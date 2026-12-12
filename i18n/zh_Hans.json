@@ -2898,5 +2898,9 @@
   "saved_searches_folder_down": "下移分组",
   "saved_searches_folder_hint": "浏览此文件夹下的规则，打开卡片查看匹配照片。",
   "saved_searches_empty_folder": "此文件夹还没有规则，可以新建一条规则。",
-  "saved_searches_folder_missing": "此文件夹已不存在。"
+  "saved_searches_folder_missing": "此文件夹已不存在。",
+  "search_location_name": "搜索国家、省州或城市",
+  "search_location_prompt": "输入部分地名，查找图库中的地点。",
+  "search_location_matches": "匹配的地点",
+  "search_location_refine": "显示前 30 个匹配地点，请继续输入以缩小范围。"
 }

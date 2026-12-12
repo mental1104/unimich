@@ -1,118 +1,199 @@
 <script lang="ts">
-  import Combobox, { asComboboxOptions } from '#lib/components/shared-components/Combobox.svelte';
   import { localizedLocationManager } from '#lib/managers/localized-location-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import type { LocationKind } from '#lib/utils/localized-location.ts';
   import { SearchSuggestionType, getSearchSuggestions } from '@immich/sdk';
-  import { Text } from '@immich/ui';
-  import { onMount } from 'svelte';
+  import { Icon } from '@immich/ui';
+  import { mdiCheck, mdiClose, mdiMagnify } from '@mdi/js';
+  import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
 
   let filters = $derived(searchManager.filter.location);
-  let countries: string[] = $state([]);
-  let states: string[] = $state([]);
-  let cities: string[] = $state([]);
-
-  function options(kind: LocationKind, values: string[]) {
-    const context = { country: filters.country, state: filters.state };
-    return asComboboxOptions(values).map((option) => ({
-      ...option,
-      id: option.value,
-      label: option.value ? localizedLocationManager.display(kind, option.value, context) : option.label,
-      searchTerms: localizedLocationManager.searchTerms(kind, option.value, context),
-    }));
-  }
-
-  let countryOptions = $derived(options('country', countries));
-  let stateOptions = $derived(options('state', states));
-  let cityOptions = $derived(options('city', cities));
-
-  async function updateCountries() {
-    const results: Array<string | null> = await getSearchSuggestions({
-      $type: SearchSuggestionType.Country,
-      includeNull: true,
-    });
-
-    countries = results.map((result) => result ?? '');
-
-    if (filters.country && !countries.includes(filters.country)) {
-      filters.country = undefined;
-    }
-  }
-
-  async function updateStates(country?: string) {
-    const results: Array<string | null> = await getSearchSuggestions({
-      $type: SearchSuggestionType.State,
-      country,
-      includeNull: true,
-    });
-
-    states = results.map((result) => result ?? '');
-
-    if (filters.state && !states.includes(filters.state)) {
-      filters.state = undefined;
-    }
-  }
-
-  async function updateCities(country?: string, state?: string) {
-    const results: Array<string | null> = await getSearchSuggestions({
-      $type: SearchSuggestionType.City,
-      country,
-      state,
-    });
-
-    cities = results.map((result) => result ?? '');
-
-    if (filters.city && !cities.includes(filters.city)) {
-      filters.city = undefined;
-    }
-  }
-  let countryFilter = $derived(filters.country);
+  let countries = $state<string[]>([]);
+  let states = $state<string[]>([]);
+  let cities = $state<string[]>([]);
+  let query = $state('');
+  let selectedIndex = $state(-1);
+  let pending = $state(0);
+  const id = $props.id();
+  const kinds: LocationKind[] = ['country', 'state', 'city'];
+  const normalize = (value: string) => value.normalize('NFKD').replaceAll(/\p{M}/gu, '').toLocaleLowerCase().trim();
+  let country = $derived(filters.country);
   let stateFilter = $derived(filters.state);
+  let entries = $derived([
+    ...countries.map((value) => ({ kind: 'country' as const, value })),
+    ...states.map((value) => ({ kind: 'state' as const, value })),
+    ...cities.map((value) => ({ kind: 'city' as const, value })),
+  ]);
+  let matches = $derived.by(() => {
+    const words = normalize(query).split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    const context = { country, state: stateFilter };
+    return entries.filter(({ kind, value }) => {
+      const terms = [
+        localizedLocationManager.display(kind, value, context) || $t('unknown'),
+        ...localizedLocationManager.searchTerms(kind, value, context),
+      ]
+        .map((value) => normalize(value))
+        .join(' ');
+      return words.every((word) => terms.includes(word));
+    });
+  });
 
-  // TODO replace by async $derived, at the latest when it's in stable https://svelte.dev/docs/svelte/await-expressions
-  $effect(() => handlePromiseError(updateStates(countryFilter)));
-  $effect(() => handlePromiseError(updateCities(countryFilter, stateFilter)));
-
+  async function suggestions(request: Parameters<typeof getSearchSuggestions>[0]) {
+    pending = untrack(() => pending) + 1;
+    try {
+      return await getSearchSuggestions(request);
+    } finally {
+      pending--;
+    }
+  }
+  async function updateCountries() {
+    const values = await suggestions({ $type: SearchSuggestionType.Country, includeNull: true });
+    countries = [...new Set(values.map((value) => (value === null ? '' : value)))];
+  }
+  async function updateStates(selectedCountry?: string) {
+    states = [];
+    const values = await suggestions({
+      $type: SearchSuggestionType.State,
+      country: selectedCountry,
+      includeNull: true,
+    });
+    // 旧请求不能覆盖用户刚切换的地点范围，也不因辅助列表刷新删除已保存条件。
+    if (filters.country === selectedCountry)
+      states = [...new Set(values.map((value) => (value === null ? '' : value)))];
+  }
+  async function updateCities(selectedCountry?: string, selectedState?: string) {
+    cities = [];
+    const values = await suggestions({
+      $type: SearchSuggestionType.City,
+      country: selectedCountry,
+      state: selectedState,
+    });
+    if (filters.country === selectedCountry && filters.state === selectedState)
+      cities = [...new Set(values.map((value) => (value === null ? '' : value)))];
+  }
+  $effect(() => handlePromiseError(updateStates(country)));
+  $effect(() => handlePromiseError(updateCities(country, stateFilter)));
   onMount(() => {
     void localizedLocationManager.load();
     handlePromiseError(updateCountries());
   });
+
+  function select(kind: LocationKind, value: string) {
+    const next = filters[kind] === value ? undefined : value;
+    if (next !== undefined) {
+      if (kind === 'country') {
+        filters.state = undefined;
+        filters.city = undefined;
+      } else if (kind === 'state') filters.city = undefined;
+    }
+    filters[kind] = next;
+  }
 </script>
 
 <div data-testid="search-location-section">
-  <Text>{$t('search_filter_location_description')}</Text>
-
-  <div class="mt-5 grid grid-auto-fit-40 gap-5">
-    <div class="w-full">
-      <Combobox
-        label={$t('country')}
-        onSelect={(option) => (filters.country = filters.country === option?.value ? undefined : option?.value)}
-        options={countryOptions}
-        placeholder={$t('search_country')}
-        selectedOption={countryOptions.find((option) => option.value === filters.country)}
-      />
-    </div>
-
-    <div class="w-full">
-      <Combobox
-        label={$t('state')}
-        onSelect={(option) => (filters.state = filters.state === option?.value ? undefined : option?.value)}
-        options={stateOptions}
-        placeholder={$t('search_state')}
-        selectedOption={stateOptions.find((option) => option.value === filters.state)}
-      />
-    </div>
-
-    <div class="w-full">
-      <Combobox
-        label={$t('city')}
-        onSelect={(option) => (filters.city = filters.city === option?.value ? undefined : option?.value)}
-        options={cityOptions}
-        placeholder={$t('search_city')}
-        selectedOption={cityOptions.find((option) => option.value === filters.city)}
-      />
-    </div>
+  <label for={id} class="mb-2 block text-sm font-medium">{$t('search_location_name')}</label>
+  <div
+    class="flex items-center gap-2 rounded-lg border border-light-200 px-3 focus-within:border-primary dark:border-dark-500"
+  >
+    <Icon icon={mdiMagnify} size="18" class="shrink-0 opacity-50" />
+    <input
+      {id}
+      type="search"
+      autocomplete="off"
+      class="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-hidden"
+      placeholder={$t('search_location_name')}
+      aria-describedby={`${id}-hint`}
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls={`${id}-results`}
+      aria-expanded={!!query.trim()}
+      aria-activedescendant={selectedIndex >= 0 && selectedIndex < Math.min(matches.length, 30)
+        ? `${id}-result-${selectedIndex}`
+        : undefined}
+      bind:value={query}
+      oninput={() => (selectedIndex = -1)}
+      onkeydown={(event) => {
+        if (event.isComposing) return;
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.stopPropagation();
+          const match = matches[selectedIndex] ?? matches[0];
+          if (match) select(match.kind, match.value);
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          const count = Math.min(matches.length, 30);
+          selectedIndex =
+            selectedIndex < 0
+              ? event.key === 'ArrowDown'
+                ? 0
+                : count - 1
+              : (selectedIndex + (event.key === 'ArrowDown' ? 1 : -1) + count) % (count || 1);
+          void tick().then(() =>
+            document
+              .querySelector(`[id="${CSS.escape(id)}-result-${CSS.escape(String(selectedIndex))}"]`)
+              ?.scrollIntoView({ block: 'nearest' }),
+          );
+        } else if (event.key === 'Escape' && query) {
+          event.stopPropagation();
+          query = '';
+          selectedIndex = -1;
+        }
+      }}
+    />
   </div>
+  <p id={`${id}-hint`} class="mt-2 text-xs text-immich-fg/60 dark:text-immich-dark-fg/60">
+    {$t('search_location_prompt')}
+  </p>
+  <div class="mt-3 flex flex-wrap gap-2">
+    {#each kinds as kind (kind)}
+      {#if filters[kind] !== undefined}
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs text-primary dark:text-immich-dark-primary"
+          aria-label={$t('search_panel_remove', {
+            values: {
+              condition: `${$t(kind)}: ${localizedLocationManager.display(kind, filters[kind], filters) || $t('unknown')}`,
+            },
+          })}
+          onclick={() => (filters[kind] = undefined)}
+        >
+          {$t(kind)} · {localizedLocationManager.display(kind, filters[kind], filters) || $t('unknown')}
+          <Icon icon={mdiClose} size="14" />
+        </button>
+      {/if}
+    {/each}
+  </div>
+  {#if query.trim()}
+    <div
+      class="mt-3 max-h-56 overflow-y-auto rounded-lg border border-light-200 dark:border-dark-500"
+      id={`${id}-results`}
+      role="listbox"
+      aria-label={$t('search_location_matches')}
+      aria-busy={pending > 0}
+    >
+      {#each matches.slice(0, 30) as match, index (`${match.kind}:${match.value}`)}
+        <button
+          type="button"
+          class="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-start text-sm hover:bg-light-100 focus-visible:outline-2 focus-visible:outline-primary data-[active=true]:bg-primary/10 dark:hover:bg-dark-600"
+          id={`${id}-result-${index}`}
+          role="option"
+          aria-selected={index === selectedIndex}
+          data-active={index === selectedIndex}
+          onclick={() => select(match.kind, match.value)}
+        >
+          <span class="min-w-0 flex-1 wrap-anywhere"
+            >{localizedLocationManager.display(match.kind, match.value, filters) || $t('unknown')}</span
+          >
+          <span class="shrink-0 text-xs opacity-50">{$t(match.kind)}</span>
+          {#if filters[match.kind] === match.value}<Icon icon={mdiCheck} size="16" class="shrink-0 text-primary" />{/if}
+        </button>
+      {:else}
+        <p class="p-3 text-sm opacity-60" role="status">{pending ? $t('loading') : $t('no_results')}</p>
+      {/each}
+    </div>
+    {#if matches.length > 30}<p class="mt-2 text-xs opacity-60">{$t('search_location_refine')}</p>{/if}
+  {/if}
 </div>

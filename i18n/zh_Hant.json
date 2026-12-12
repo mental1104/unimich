@@ -2713,5 +2713,9 @@
   "saved_searches_folder_down": "下移分組",
   "saved_searches_folder_hint": "瀏覽此資料夾下的規則，開啟卡片查看符合照片。",
   "saved_searches_empty_folder": "此資料夾還沒有規則，可以新增一條規則。",
-  "saved_searches_folder_missing": "此資料夾已不存在。"
+  "saved_searches_folder_missing": "此資料夾已不存在。",
+  "search_location_name": "搜尋國家、省州或城市",
+  "search_location_prompt": "輸入部分地名，尋找圖庫中的地點。",
+  "search_location_matches": "符合的地點",
+  "search_location_refine": "顯示前 30 個符合地點，請繼續輸入以縮小範圍。"
 }

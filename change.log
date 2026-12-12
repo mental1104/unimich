@@ -1,3 +1,9 @@
+2026-12-12 地点条件统一按名称搜索
+- 来源 dev 8ca68c8eb，沿用官方 v3.4.2，未同步上游。SearchLocationSection 将国家、省州和城市三个枚举框合并为一个显式输入框，在图库地点候选中按名称片段、已有中文别名及原始名称匹配，忽略大小写与重音符，结果标注类型并支持上下键、回车、Escape 和再次点击取消。最多展示 30 项并提示缩小范围，已选条件可单独移除。保留分级范围、原始地点值及 Fork 本地化数据，不因候选缺失删除已保存条件，旧范围请求不覆盖新范围结果。
+- 复用现有 suggestions 与本地化 API，输入过滤在 Web 内完成；API、SDK、数据库、移动端及实际地点搜索协议均不变。新增中英繁提示和 location-search、location-search-visual 浏览器用例。
+- Mac mini 内置盘复用依赖及输出目录，TypeScript、Svelte、相关 ESLint、Prettier 和生产构建通过。Chromium 156 共 15 项构建浏览器检查通过，含 1440/390 px 中文浅深色、别名与部分名称、键盘、回车不提交主搜索、取消、最终请求条件、旧规则保留、请求乱序及统一搜索回归。Safari、Firefox 和真实账号手工选择未验证；性能未专项测量。
+- 异常时回退本轮提交重建，或恢复 NAS web-location-search-20261212/previous.tar.gz 并重启 immich_server；无数据迁移。
+
 2026-12-12 任务队列区分资产覆盖缺口和实时作业
 - 来源 dev 34cca374e，沿用官方 v3.4.2，未同步上游。pipeline-runtime、PipelineNode、QueueCard 和中英文翻译复用已有统计，未完成时显示总缺口、队列空闲和非零账本分类，详情保留队列操作与统计。旧快照不判完成，跳过不计成功。API、数据库结构、客户端与调度不变。
 - Mac 内置盘复用缓存，TypeScript、Svelte、相关 ESLint、格式、Vite 构建、11 个流水线单测通过。Chromium 156 模拟账号回归含 queues.spec.ts 的 35 跳过和 2 账本排队场景，16 项通过。并行复测时无关窄屏搜索排序模拟 500 断言波动一次，串行复跑 16 项通过。未使用真实账号手动验证。Web 已上线，NAS 1311 文件、线上入口摘要和健康检查通过。清理临时工具、37 MiB 归档与 40 MiB 暂存目录。异常时回退本提交或恢复 web-metadata-gap-20261212/previous 后重启服务。
