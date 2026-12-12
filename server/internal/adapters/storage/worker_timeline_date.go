@@ -123,9 +123,20 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 			errorsList = append(errorsList, line)
 		}
 	}
+	// ExifTool 会修正 MicrosoftPhoto URI 末尾的斜杠。JSON 可能合并同名警告，
+	// 仅对这一种候选用非 JSON 的 -a 重新确认，其他异常仍阻止原片写入。
+	if commandErr == nil && len(errorsList) == 0 && len(warnings) == 1 && warnings[0] == timelineMicrosoftWarning &&
+		(tags["File:FileType"] == "JPEG" || tags["File:FileType"] == "PNG") {
+		probe := exec.CommandContext(child, s.binary, "-a", "-s", "-s", "-Warning", "-Error", "--", absolute)
+		if out, err := probe.CombinedOutput(); err == nil && strings.TrimSpace(string(out)) == "Warning: "+timelineMicrosoftWarning {
+			warnings = nil
+		}
+	}
 	tags["errors"], tags["warnings"] = errorsList, warnings
 	return tags, nil
 }
+
+const timelineMicrosoftWarning = "[minor] Fixed incorrect URI for xmlns:MicrosoftPhoto"
 
 var timelineSidecarWarning = regexp.MustCompile(`(?:^|:)(?:Error|Warning)$`)
 
@@ -514,7 +525,23 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	}
 	args = append(args, "-XMP-dc:Identifier="+strings.Join(encodedIdentifiers, "\x1f"), "-overwrite_original")
 	args = append(args, "--", stage)
-	if _, err = s.timelineTool(ctx, args...); err != nil {
+	if _, err = s.timelineTool(ctx, args...); err != nil && tags["File:FileType"] == "PNG" && tags["ExifTool:Warning"] == timelineMicrosoftWarning {
+		// 部分带 MicrosoftPhoto 标签的 PNG 在写入时才暴露 IFD0 自引用。只允许在未改变的临时副本重试。
+		var failure *exec.ExitError
+		if errors.As(err, &failure) && timelineIFDWarning(string(failure.Stderr), stage, false) {
+			if sum, check := s.WorkerTimelineChecksum(ctx, stage); check == nil && sum == before {
+				child, cancel := context.WithTimeout(ctx, 2*time.Minute)
+				defer cancel()
+				command := exec.CommandContext(child, s.binary, append([]string{"-m"}, args...)...)
+				var stderr bytes.Buffer
+				command.Stderr = &stderr
+				if command.Run() == nil && timelineIFDWarning(stderr.String(), stage, true) {
+					err = nil
+				}
+			}
+		}
+	}
+	if err != nil {
 		return
 	}
 	after, afterImage, _, afterSize, err := s.timelineImageEvidence(ctx, stage)
@@ -651,4 +678,12 @@ func timelineUnwrapRaw(value any) (any, any) {
 	default:
 		return value, nil
 	}
+}
+
+func timelineIFDWarning(output, stage string, retry bool) bool {
+	const pointer = "IFD0 pointer references previous IFD0 directory"
+	if retry {
+		return output == "Warning: "+pointer+" - "+stage+"\n"
+	}
+	return output == "Warning: "+timelineMicrosoftWarning+" - "+stage+"\nError: [minor] "+pointer+" - "+stage+"\n"
 }
