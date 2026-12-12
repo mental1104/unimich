@@ -83,7 +83,8 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 		}
 		return out
 	}
-	if len(hdr.Values) != 3 {
+	microsoft := len(hdr.Values) == 4 && hdr.Values[3] == history.MicrosoftWarning
+	if !microsoft && len(hdr.Values) != 3 {
 		return nil
 	}
 	date, offset, ident := hdr.Values[0], hdr.Values[1], hdr.Values[2]
@@ -91,8 +92,38 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 		return nil
 	}
 	// 命令和标签固定，输入只提供值，绝不接受外部命令行或目标路径。
-	out := run("-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal="+date, "-EXIF:OffsetTimeOriginal="+offset, "-XMP-exif:DateTimeOriginal="+date+offset, "-XMP-dc:Identifier="+ident, "-overwrite_original", "--", path)
-	if out == nil {
+	args := []string{"-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal=" + date, "-EXIF:OffsetTimeOriginal=" + offset, "-XMP-exif:DateTimeOriginal=" + date + offset, "-XMP-dc:Identifier=" + ident, "-overwrite_original", "--", path}
+	// 仅在 NAS 已确认单一 MicrosoftPhoto 警告且副本未变时允许受限重试。
+	if microsoft {
+		probe := run("-a", "-s", "-s", "-Warning", "-Error", "--", path)
+		if strings.TrimSpace(string(probe)) != "Warning: "+history.MicrosoftWarning {
+			return nil
+		}
+		write := func(a []string) (string, error) {
+			cmd := exec.CommandContext(child, h.binary, append([]string{"-config", ""}, a...)...)
+			cmd.Dir = dir
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+			return stderr.String(), err
+		}
+		msg, err := write(args)
+		if err != nil {
+			if !strings.EqualFold(hdr.Ext, ".png") || !history.IFDWarning(msg, path, false) {
+				return nil
+			}
+			unchanged, e := history.File(path)
+			if e != nil || !bytes.Equal(unchanged, data) {
+				return nil
+			}
+			msg, err = write(append([]string{"-m"}, args...))
+			if err != nil || !history.IFDWarning(msg, path, true) {
+				return nil
+			}
+		} else if msg != "" && msg != "Warning: "+history.MicrosoftWarning+" - "+path+"\n" {
+			return nil
+		}
+	} else if run(args...) == nil {
 		return nil
 	}
 	check := run("-s3", "-EXIF:DateTimeOriginal", "-EXIF:OffsetTimeOriginal", "--", path)

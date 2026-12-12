@@ -150,7 +150,7 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 	return tags, nil
 }
 
-const timelineMicrosoftWarning = "[minor] Fixed incorrect URI for xmlns:MicrosoftPhoto"
+const timelineMicrosoftWarning = history.MicrosoftWarning
 
 var timelineSidecarWarning = regexp.MustCompile(`(?:^|:)(?:Error|Warning)$`)
 
@@ -306,7 +306,7 @@ func timelineFingerprint(data []byte) (string, error) {
 }
 
 // timelineImageEvidence 在分组标签读取前后验证源签名，并返回原像素哈希+编码哈希、完整checksum和大小。
-func (s *WorkerTimelineFiles) timelineImageEvidence(ctx context.Context, path string) (checksum, image, signature string, size int64, err error) {
+func (s *WorkerTimelineFiles) timelineImageEvidence(ctx context.Context, path string) (checksum, image, signature string, size int64, tags map[string]any, err error) {
 	signature, err = s.WorkerTimelineSignature(ctx, path)
 	if err != nil {
 		return
@@ -323,7 +323,7 @@ func (s *WorkerTimelineFiles) timelineImageEvidence(ctx context.Context, path st
 	if err != nil {
 		return
 	}
-	tags, err := s.timelineRead(ctx, path, true)
+	tags, err = s.timelineRead(ctx, path, true)
 	if err != nil {
 		return
 	}
@@ -351,7 +351,7 @@ func (s *WorkerTimelineFiles) timelineImageEvidence(ctx context.Context, path st
 		return
 	}
 	sum := sha1.Sum(data)
-	return hex.EncodeToString(sum[:]), pixel + ":" + encoding, signature, int64(len(data)), nil
+	return hex.EncodeToString(sum[:]), pixel + ":" + encoding, signature, int64(len(data)), tags, nil
 }
 
 // timelineMetadataPreserved 逐字段保持原业务标签；只放行原源码列出的日期、指针和工具结构例外。
@@ -447,16 +447,12 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	if !ok || !info.Mode().IsRegular() || stat.Nlink != 1 || info.Size() > 64*1024*1024 || actual != path {
 		return plan, errors.New("UNSAFE_TIMELINE_FILE")
 	}
-	tags, err := s.timelineRead(ctx, path, true)
+	before, image, signature, _, tags, err := s.timelineImageEvidence(ctx, path)
 	if err != nil {
 		return
 	}
 	if tags["File:FileType"] != "JPEG" && tags["File:FileType"] != "PNG" {
 		return plan, errors.New("UNSUPPORTED_TIMELINE_FORMAT")
-	}
-	before, image, signature, _, err := s.timelineImageEvidence(ctx, path)
-	if err != nil {
-		return
 	}
 	root, err := filepath.Abs(backupRoot)
 	if err != nil {
@@ -544,7 +540,11 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 		if !history.ImagePath(stage) {
 			return nil, errors.New("unsupported history file")
 		}
-		return history.Image(stage, []string{rawDate, offset, strings.Join(encodedIdentifiers, "\x1f")})
+		values := []string{rawDate, offset, strings.Join(encodedIdentifiers, "\x1f")}
+		if tags["ExifTool:Warning"] == timelineMicrosoftWarning {
+			values = append(values, history.MicrosoftWarning)
+		}
+		return history.Image(stage, values)
 	}, history.MaxFile)
 	if len(updated) > 0 {
 		if err = replaceHistoryStage(stage, updated); err != nil {
@@ -572,11 +572,7 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	if err != nil {
 		return
 	}
-	after, afterImage, _, afterSize, err := s.timelineImageEvidence(ctx, stage)
-	if err != nil {
-		return
-	}
-	written, err := s.timelineRead(ctx, stage, true)
+	after, afterImage, _, afterSize, written, err := s.timelineImageEvidence(ctx, stage)
 	if err != nil {
 		return
 	}
@@ -709,11 +705,7 @@ func timelineUnwrapRaw(value any) (any, any) {
 }
 
 func timelineIFDWarning(output, stage string, retry bool) bool {
-	const pointer = "IFD0 pointer references previous IFD0 directory"
-	if retry {
-		return output == "Warning: "+pointer+" - "+stage+"\n"
-	}
-	return output == "Warning: "+timelineMicrosoftWarning+" - "+stage+"\nError: [minor] "+pointer+" - "+stage+"\n"
+	return history.IFDWarning(output, stage, retry)
 }
 
 // 只允许覆盖当前任务的独占暂存副本，拒绝链接，禁止意外创建文件。

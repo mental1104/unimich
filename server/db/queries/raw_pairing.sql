@@ -20,6 +20,17 @@ WHERE a."ownerId"=sqlc.arg(owner_id) AND a."libraryId" IS NOT DISTINCT FROM sqlc
  OR a."originalFileName" ILIKE sqlc.arg(pattern)::text ESCAPE '!')
 ORDER BY a.id LIMIT 129;
 
+-- name: PhotoPairNearbyIndexed :many
+-- 仅用于简单 ASCII 前缀。利用现有文件名三元组索引预筛，保持原 ILIKE 复核和统一截断。
+SELECT a.id FROM public.asset a
+WHERE a."ownerId"=sqlc.arg(owner_id) AND a."libraryId" IS NOT DISTINCT FROM sqlc.narg(library_id)::uuid
+ AND a."isExternal"=sqlc.arg(is_external) AND a.type='IMAGE' AND a.visibility=sqlc.arg(visibility)
+ AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND (a."fileCreatedAt" BETWEEN sqlc.arg(start_at)::timestamptz AND sqlc.arg(end_at)::timestamptz
+ OR f_unaccent(a."originalFileName") ILIKE sqlc.arg(pattern)::text ESCAPE '!'
+    AND a."originalFileName" ILIKE sqlc.arg(pattern)::text ESCAPE '!')
+ORDER BY a.id LIMIT 129;
+
 -- name: PhotoPairPreviews :many
 SELECT "assetId",path FROM public.asset_file WHERE "assetId"=ANY(sqlc.arg(ids)::uuid[]) AND type='preview' AND NOT "isEdited";
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/mental1104/immich/server/internal/history"
 	"reflect"
+	"regexp"
 	"strings"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/ports"
 )
+
+var indexedPairStem = regexp.MustCompile("^[A-Za-z0-9_-]{5,}$")
 
 // 保留 nikonPairing 的队列名、任务键、锁和原有客户端事件。
 type RawPairingStore struct {
@@ -39,8 +42,15 @@ func (s *RawPairingStore) AutoStackRawPair(ctx context.Context, assetID, ownerID
 	if a.DateTimeOriginal != nil {
 		t = *a.DateTimeOriginal
 	}
-	pattern := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(rootName(a)) + "%"
-	ids, e := q.PhotoPairNearby(ctx, sqlcgen.PhotoPairNearbyParams{OwnerID: ownerID, LibraryID: a.LibraryId, IsExternal: a.IsExternal, Visibility: a.Visibility, StartAt: t.Add(-2 * time.Second), EndAt: t.Add(2 * time.Second), Pattern: pattern})
+	root := rootName(a)
+	pattern := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(root) + "%"
+	nearby := sqlcgen.PhotoPairNearbyParams{OwnerID: ownerID, LibraryID: a.LibraryId, IsExternal: a.IsExternal, Visibility: a.Visibility, StartAt: t.Add(-2 * time.Second), EndAt: t.Add(2 * time.Second), Pattern: pattern}
+	var ids []string
+	if indexedPairStem.MatchString(root) {
+		ids, e = q.PhotoPairNearbyIndexed(ctx, sqlcgen.PhotoPairNearbyIndexedParams(nearby))
+	} else {
+		ids, e = q.PhotoPairNearby(ctx, nearby)
+	}
 	if e != nil || len(ids) >= 129 {
 		return "", e
 	}

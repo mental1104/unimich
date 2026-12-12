@@ -1,3 +1,8 @@
+2026-12-13 加速存量配对查询和日期固化并由 Mac 协助兼容写入
+- 来源 dev 235b17afb，沿用官方 v3.4.2，无上游同步。server/db/queries/raw_pairing.sql 和 postgres 适配器复用文件名三元组索引，简单 ASCII 前缀先预筛再按原 ILIKE 复核，其他名称沿用原查询。storage 在原片和暂存副本各自的签名检查范围内复用全量标签。cmd/history-helper 和 internal/history 共用严格警告匹配，Mac 仅在已确认的 MicrosoftPhoto 情况下处理兼容写入，遇指定 PNG IFD0 报错且副本未变才重试一次。保留 Fork 备份、最终校验、原子发布、原队列及本地回退。无迁移、API 和客户端变化。
+- Mac 内置盘复用构建缓存，sqlc 1.31.1 重新生成，Go vet、助手/协议 race、amd64 隔离容器照片配对、预览和 MicrosoftPhoto JPEG/PNG 测试通过。初次独立测试缺时区数据，按 worker 内嵌时区重测通过。线上只读比较 12 组有序候选 ID 一致。Apple Container amd64 构建、摘要核验和 NAS historyassist-1212-r2 健康检查通过，Mac 沿用原清单和 9 路连接。清理约 109 MiB 临时测试程序。
+- 在线自然负载，i7-1165G7 NAS，存量混合格式、缓存未清空。以 completedAt 统计，旧版切换前和新版启动后各 216 秒，配对 961→779，日期 115→131。新版扫描游标重启，进入密集区后 00:19:45 起 90 秒对比旧版切换前 90 秒，配对 270→701，执行 P50/P95 秒 0.62/1.60→0.07/0.33，日期 48→59，6.21/12.08→4.61/11.82。失败数未增加。新版约 00:19:24 起 90 秒 NAS CPU 空闲约 20%，iowait 3.35%，md3 读写约 2.2/54 MiB/s，worker 进程合计 RSS 约 500 MiB。不同样本和并行负载，非受控基准，不承诺持续倍率。未验证全批收尾、全格式差分和客户端。回退先停助手，待在途结束后恢复 r1 镜像、配置和助手，保留清单与原片备份。
+
 2026-12-13 Mac mini 临时协助历史照片配对及日期固化
 - 来源 dev 2b2bd4b6b 工作区，沿用官方 v3.4.2，无上游同步。server/cmd/history-helper、cmd/worker、internal/history 与配对、日期适配器按阶段和资产摘要限定存量，SSH 转接容器内 Unix socket，Mac 处理候选比较、预览采样及小型 JPEG/PNG 日期读写副本。保留 Fork 队列、NAS 备份验证、事务和增量本地处理。无 API、数据库结构和客户端变更。
 - Mac 内置盘复用 Go 缓存，原生助手及协议 race 测试通过，含合成 JPEG/PNG、配对、快照范围和断线回退。Linux 定向证据、预览、日期禁用和 IFD 警告测试通过。隔离数据库、TS 差分、MicrosoftPhoto 集成及客户端未验证。amd64 worker vet、Apple Container 构建和跨机摘要核验通过，清理两份测试二进制约 101 MiB。

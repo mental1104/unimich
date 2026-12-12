@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -64,6 +65,18 @@ func TestHistoryStage(t *testing.T) {
 		}
 		if src, _ := os.ReadFile(path); !bytes.Equal(src, img.Bytes()) {
 			t.Fatal("source changed")
+		}
+		xmp := filepath.Join(h.root, "test.xmp")
+		xml := `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:MicrosoftPhoto="http://ns.microsoft.com/photo/1.0/" MicrosoftPhoto:Rating="75" /></rdf:RDF></x:xmpmeta>`
+		if err := os.WriteFile(xmp, []byte(xml), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command(tool, "-xmp<="+xmp, "-overwrite_original", path).Run(); err != nil {
+			t.Fatal(err)
+		}
+		req, _ = history.Image(path, []string{"2022:01:02 12:34:56", "+08:00", "urn:immich:timeline-date:v1:fixture", history.MicrosoftWarning})
+		if len(h.process(context.Background(), history.WriteDate, req)) == 0 {
+			t.Fatal("MicrosoftPhoto", suffix)
 		}
 		if result := h.process(context.Background(), history.WriteDate, []byte("{\"Ext\":\"/../x.jpg\"}\nX")); len(result) != 0 {
 			t.Fatal("invalid path")

@@ -133,6 +133,56 @@ func (q *Queries) PhotoPairNearby(ctx context.Context, arg PhotoPairNearbyParams
 	return items, nil
 }
 
+const photoPairNearbyIndexed = `-- name: PhotoPairNearbyIndexed :many
+SELECT a.id FROM public.asset a
+WHERE a."ownerId"=$1 AND a."libraryId" IS NOT DISTINCT FROM $2::uuid
+ AND a."isExternal"=$3 AND a.type='IMAGE' AND a.visibility=$4
+ AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND (a."fileCreatedAt" BETWEEN $5::timestamptz AND $6::timestamptz
+ OR f_unaccent(a."originalFileName") ILIKE $7::text ESCAPE '!'
+    AND a."originalFileName" ILIKE $7::text ESCAPE '!')
+ORDER BY a.id LIMIT 129
+`
+
+type PhotoPairNearbyIndexedParams struct {
+	OwnerID    string
+	LibraryID  *string
+	IsExternal bool
+	Visibility AssetVisibilityEnum
+	StartAt    time.Time
+	EndAt      time.Time
+	Pattern    string
+}
+
+// 仅用于简单 ASCII 前缀。利用现有文件名三元组索引预筛，保持原 ILIKE 复核和统一截断。
+func (q *Queries) PhotoPairNearbyIndexed(ctx context.Context, arg PhotoPairNearbyIndexedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, photoPairNearbyIndexed,
+		arg.OwnerID,
+		arg.LibraryID,
+		arg.IsExternal,
+		arg.Visibility,
+		arg.StartAt,
+		arg.EndAt,
+		arg.Pattern,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const photoPairPreviews = `-- name: PhotoPairPreviews :many
 SELECT "assetId",path FROM public.asset_file WHERE "assetId"=ANY($1::uuid[]) AND type='preview' AND NOT "isEdited"
 `
