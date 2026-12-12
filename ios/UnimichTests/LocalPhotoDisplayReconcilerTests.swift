@@ -5,6 +5,15 @@ import Testing
 
 @Suite("Metadata-only full Photos reconciliation", .serialized)
 @MainActor struct LocalPhotoDisplayReconcilerTests {
+    @Test func plannedWorkCountsOnlyCurrentIDsAndKeepsInventoryOrder() async throws {
+        let ids = ["a", "b", "c", "d"]
+        let verified: Set = ["b", "removed"]
+        let rebase = try await LocalPhotoDisplayReconciler.pendingIDs(ids, verified: verified, eligible: ["d", "a", "b", "gone"])
+        #expect(rebase.0 == ["a", "d"] && rebase.1 == 1)
+        let remaining = try await LocalPhotoDisplayReconciler.pendingIDs(ids, verified: verified, eligible: nil)
+        #expect(remaining.0 == ["a", "c", "d"] && remaining.1 == 1)
+    }
+
     @Test func fullBatchOfAliasesKeepsOneCanonicalEvidenceDigestAndReusesCompletedProofs() async throws {
         let ids = (0 ..< 64).map { "alias-\($0)" }
         let fixture = try ReconciliationFixture(ids: ids)

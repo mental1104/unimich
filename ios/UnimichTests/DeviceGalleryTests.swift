@@ -251,6 +251,16 @@ struct GalleryPresenceTests {
         #expect(presentation(restored, online: false) == .both)
     }
 
+    @Test func coalescedGalleryUpdatesRespectInvalidationAndLaterEvidence() throws {
+        let link = LocalMediaAssociation(remoteID: remote, remoteRevision: date,
+                                         localIdentity: .init(localIdentifier: identity.localID, modificationDate: date, mediaKind: .image),
+                                         checksum: Data(repeating: 1, count: 20).base64EncodedString(), source: .checksum, displayRevision: date)
+        let revoke = DeviceGalleryController.AssociationChange(links: [link], invalidated: [remote])
+        let restore = DeviceGalleryController.AssociationChange(links: [link], invalidated: [])
+        #expect(try DeviceGalleryController.mergedAssociations([link], changes: [restore, revoke]).isEmpty)
+        #expect(try DeviceGalleryController.mergedAssociations([], changes: [revoke, restore, restore]) == [link])
+    }
+
     @Test @MainActor func earlyEmptyRestoreCannotEraseOpeningEvidenceAndSignOutRetiresIt() {
         let gallery = DeviceGalleryController()
         let scope = MediaAccountScope(session: .fixture)

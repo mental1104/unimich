@@ -220,10 +220,13 @@
             guard scenario == .details, detailTask == nil, claimNavigation(.details) else { return }
             observations["physicalGesturesExercised"] = false
             observations["detailMethod"] = "normalAppSelectionPreviewAndPanHandlers"
+            let timing = ProcessInfo.processInfo.arguments.contains("-remmich-detail-pan-timing")
+            let panSampler = timing ? GridMainThreadStallSampler() : nil
             heartbeatTask = Task { [weak self] in
                 var previous = Date()
                 while !Task.isCancelled, let self, !finished {
                     try? await Task.sleep(for: .milliseconds(10))
+                    panSampler?.heartbeat()
                     let now = Date()
                     if heartbeatGaps.count < 10000 {
                         heartbeatGaps.append(now.timeIntervalSince(previous) * 1000)
@@ -250,6 +253,36 @@
                     }
                     if ProcessInfo.processInfo.arguments.contains("-remmich-detail-pinch") {
                         try await inspectPinch(open: open, changeScale: changeScale, prepareGrid: prepareGrid)
+                        heartbeatTask?.cancel()
+                        finish(passed: true)
+                        return
+                    }
+                    if timing {
+                        var samples: [[String: Any]] = []
+                        for delay in [150, 800, 200, 900, 150, 800] {
+                            try await detailWait { open() }
+                            try await detailWait { detailActions != nil }
+                            guard let actions = detailActions else { throw CancellationError() }
+                            try await Task.sleep(for: .milliseconds(delay))
+                            panSampler?.beginWindow()
+                            let start = heartbeatGaps.count
+                            var native = 0
+                            for step in 1 ... 16 {
+                                if actions.drag(CGSize(width: 0, height: step * 12)) {
+                                    native += 1
+                                }
+                                try await Task.sleep(for: .milliseconds(16))
+                            }
+                            let end = heartbeatGaps.count
+                            actions.dragEnded(CGSize(width: 0, height: 192), CGSize(width: 0, height: 250))
+                            try await detailWait { detailActions == nil }
+                            panSampler?.endWindow()
+                            samples.append(["delayMs": delay, "nativeSteps": native, "thermal": ProcessInfo.processInfo.thermalState.rawValue,
+                                            "dragGapsMs": Array(heartbeatGaps[start ..< end]), "returnGapsMs": Array(heartbeatGaps[end...])])
+                            observations["panSamples"] = samples
+                            try await Task.sleep(for: .milliseconds(400))
+                        }
+                        observations["detailEvents"] = detailEvents
                         heartbeatTask?.cancel()
                         finish(passed: true)
                         return

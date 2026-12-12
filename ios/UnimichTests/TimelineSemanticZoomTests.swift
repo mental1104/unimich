@@ -1103,6 +1103,35 @@ struct TimelineSemanticZoomTests {
     }
 
     #if DEBUG
+        @Test @MainActor func viewerReturnKeepsInstalledGridInteractiveUntilLargeCatalogIsReady() async throws {
+            let items = (0 ..< 2100).map { asset("\($0)", "2027-01-01T12:00:00Z") }
+            let old = TimelineSemanticCatalog(assets: Array(items.prefix(60)))
+            let next = TimelineSemanticCatalog(assets: items)
+            let media = MediaLibraryController(), runtime = TimelineSemanticRuntime()
+            let controller = TimelineSemanticCollectionController()
+            defer { controller.stop() }
+            func grid(_ catalog: TimelineSemanticCatalog, active: Bool) -> TimelineSemanticCollectionView {
+                .init(catalog: catalog, revision: catalog === old ? 1 : 2, scale: .square, media: media, namespace: nil,
+                      bottomClearance: 96, topClearance: 90, runtime: runtime, latestRequest: 0, isActive: active,
+                      hiddenThumbnailID: nil, hiddenLivePhotoID: nil, selectAsset: { _, _ in }, selectGroup: { _, _ in },
+                      scaleChanged: { _ in }, scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {})
+            }
+            controller.update(grid(old, active: true))
+            controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+            controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+            let view = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+            let oldHeight = view.contentSize.height
+            controller.update(grid(next, active: false))
+            controller.update(grid(next, active: true))
+            #expect(view.isUserInteractionEnabled && !view.accessibilityElementsHidden)
+            #expect(view.contentSize.height == oldHeight)
+            for _ in 0 ..< 200 where view.contentSize.height == oldHeight {
+                try await Task.sleep(for: .milliseconds(10))
+                view.layoutIfNeeded()
+            }
+            #expect(view.contentSize.height > oldHeight)
+        }
+
         @Test(arguments: [TimelineSemanticScale.square, .natural], [false, true])
         @MainActor func viewerVisibilityRefreshesOnlyItsTargetNativePhoto(scale: TimelineSemanticScale, additional: Bool) throws {
             let catalog = TimelineSemanticCatalog(assets: (0 ..< 60).map { asset("\($0)", "2027-01-01T12:00:00Z") })

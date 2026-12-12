@@ -71,8 +71,8 @@ struct TimelineSemanticCollectionView: UIViewControllerRepresentable {
     var assetSelectionActive = false
     var selectedAssetIDs: Set<String> = []
     var toggleScene: (String) -> Bool = { _ in false }
-    let hiddenThumbnailID: String?
-    let hiddenLivePhotoID: String?
+    var hiddenThumbnailID: String?
+    var hiddenLivePhotoID: String?
     var additionalHiddenThumbnailIDs: Set<String> = []
     var additionalHiddenBadgeIDs: Set<String> = []
     let selectAsset: (TimelineAssetSummary, [TimelineAssetSummary]) -> Void
@@ -1292,7 +1292,8 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         let geometryNeedsPreparation = (value.catalog.assets.count > 2048
             && (revision != value.revision || (previous?.isOpeningWindow == true && !value.isOpeningWindow)))
             || (value.catalog.count(at: value.scale) > 2048 && completeProjections[value.scale] == nil)
-        if sceneChanged || geometryNeedsPreparation, value.isActive, previous?.isActive == true, !resumingProjection,
+        if sceneChanged || geometryNeedsPreparation, value.isActive, previous?.isActive == true,
+           !resumingProjection || (geometryNeedsPreparation && scale == value.scale && previous?.media === value.media),
            previous?.assetSelectionActive == value.assetSelectionActive,
            projection != nil, revision == value.revision || geometryNeedsPreparation,
            scale == value.scale || geometryNeedsPreparation, lastSize.width > 0
@@ -1304,6 +1305,21 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                                        dark: traitCollection.userInterfaceStyle == .dark, owner: value.media.management.generation)
             pendingSceneInput = value
             if preparedSceneGeometry?.key != key {
+                // 详情覆盖期间目录可能更新。先恢复仍在屏幕上的旧布局和来源缩略图，
+                // 让整库布局走已有后台准备流程，避免松手时在主线程同步计算全部照片。
+                if var installed = previous, scale == value.scale, installed.media === value.media {
+                    installed.hiddenThumbnailID = value.hiddenThumbnailID
+                    installed.hiddenLivePhotoID = value.hiddenLivePhotoID
+                    installed.additionalHiddenThumbnailIDs = value.additionalHiddenThumbnailIDs
+                    installed.additionalHiddenBadgeIDs = value.additionalHiddenBadgeIDs
+                    input = installed
+                    if resumingProjection {
+                        collection.isUserInteractionEnabled = true
+                        collection.accessibilityElementsHidden = false
+                        scheduleStartupPhotoDisplayCheck()
+                    }
+                    updateSourceVisibility(installed, previous: previousVisibility)
+                }
                 if sceneGeometryKey != key {
                     sceneGeometryTask?.cancel()
                     sceneGeometryKey = key
@@ -2006,7 +2022,15 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         cell.accessibilityCustomActions = actions
     }
 
-    // One UIKit adapter observes bounded visible demand; photo views receive values only.
+    /// One UIKit adapter observes bounded visible demand; photo views receive values only.
+    private struct PhotoObservationKey: Equatable {
+        let media: ObjectIdentifier
+        let catalog: ObjectIdentifier
+        let revision: UInt64
+        let visibleIDs: Set<String>
+    }
+
+    private var nativePhotoObservationKey: PhotoObservationKey?
     private var nativePhotoObservationOwner = UUID()
     private var nativePhotoObservationScheduled = false
 
@@ -2016,21 +2040,34 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         Task { @MainActor [weak self] in
             guard let self else { return }
             nativePhotoObservationScheduled = false
-            guard let input, scale.isAssets else { return }
+            guard let input, let catalog, let revision, scale.isAssets else {
+                nativePhotoObservationKey = nil
+                return
+            }
+            // 查看器遮挡、归位和角标显隐不会改变可见照片的订阅。只在集合变化或观察失效时重新读取备份状态。
+            let ids = Set(collection.visibleCells.compactMap { cell -> String? in
+                guard let photo = cell as? TimelineSemanticCollectionCell, photo.usesNativePhotoContent else { return nil }
+                return photo.coverAssetID
+            })
+            let key = PhotoObservationKey(media: ObjectIdentifier(input.media), catalog: ObjectIdentifier(catalog),
+                                          revision: revision, visibleIDs: ids)
+            guard nativePhotoObservationKey != key else { return }
+            nativePhotoObservationKey = key
             let owner = UUID(); nativePhotoObservationOwner = owner
             withObservationTracking {
                 _ = input.media.pipeline; _ = input.media.activeAPIURL; _ = input.media.playbackSessionGeneration
                 _ = input.media.management.generation; _ = input.media.thumbnailInventoryRevision
                 _ = input.media.localMediaMatches.revision; _ = input.media.localMediaMatches.sourcePolicyReady
-                for cell in collection.visibleCells {
-                    guard let cell = cell as? TimelineSemanticCollectionCell, cell.usesNativePhotoContent,
-                          let id = cell.coverAssetID, let index = catalog?.assetIndexes[id], let asset = catalog?.assets[index] else { continue }
+                for id in ids {
+                    guard let index = catalog.assetIndexes[id] else { continue }
+                    let asset = catalog.assets[index]
                     _ = input.media.exports.saved(asset); _ = input.media.exports.isDownloading(asset)
                     _ = input.media.gallerySyncState(for: asset)
                 }
             } onChange: { [weak self] in
                 Task { @MainActor [weak self] in
                     guard let self, nativePhotoObservationOwner == owner else { return }
+                    nativePhotoObservationKey = nil
                     for path in collection.indexPathsForVisibleItems where scale.isAssets {
                         configure(path)
                     }
@@ -3237,6 +3274,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     func stop() {
+        nativePhotoObservationKey = nil
         nativePhotoObservationOwner = UUID()
         cancelSelectionPresence()
         sceneGeometryTask?.cancel(); sceneGeometryTask = nil

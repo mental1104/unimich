@@ -22,40 +22,42 @@ nonisolated enum AssetViewerTransitionMotion {
 
 /// An opening drag owns the hero until both the opening spring and any
 /// cancelled drag have settled. A later drag invalidates an earlier cancel.
-nonisolated struct AssetViewerOpeningDrag {
+@Observable
+final nonisolated class AssetViewerOpeningDrag {
     private(set) var isActive = false
     private(set) var isCancelling = false
     private(set) var openingHasSettled = false
+    var backdropOpacity: CGFloat = 1
     private(set) var translation: CGSize = .zero
     private(set) var generation = 0
 
-    mutating func update(_ translation: CGSize) {
+    func update(_ translation: CGSize) {
         generation += 1
         isActive = true
         isCancelling = false
         self.translation = CGSize(width: translation.width, height: max(0, translation.height))
     }
 
-    mutating func openingSettled() -> Bool {
+    func openingSettled() -> Bool {
         openingHasSettled = true
         return !isActive
     }
 
-    mutating func beginCancellation() -> Int? {
+    func beginCancellation() -> Int? {
         guard isActive, !isCancelling else { return nil }
         isCancelling = true
         translation = .zero
         return generation
     }
 
-    mutating func finishCancellation(generation: Int) -> Bool {
+    func finishCancellation(generation: Int) -> Bool {
         guard self.generation == generation, isCancelling else { return false }
         isActive = false
         isCancelling = false
         return openingHasSettled
     }
 
-    mutating func beginReturn() {
+    func beginReturn() {
         generation += 1
         isCancelling = false
         translation = .zero
@@ -73,5 +75,27 @@ struct AssetViewerTransitionOpacity: AnimatableModifier {
 
     func body(content: Content) -> some View {
         content.opacity(min(1, max(0, value)))
+    }
+}
+
+/// 只有图像、角标和背景消费逐帧位移与透明度，避免每次移动都更新分页器和工具栏。
+struct AssetViewerOpeningOffset: ViewModifier {
+    let drag: AssetViewerOpeningDrag
+    let height: CGFloat
+    let reduceMotion: Bool
+
+    func body(content: Content) -> some View {
+        let offset = reduceMotion ? .zero : drag.translation
+        content.scaleEffect(AssetViewerDismissalGeometry.scale(translationHeight: offset.height, viewportHeight: height))
+            .offset(offset)
+    }
+}
+
+struct AssetViewerOpeningFade: ViewModifier {
+    let drag: AssetViewerOpeningDrag
+    let isOpening: Bool
+
+    func body(content: Content) -> some View {
+        content.modifier(AssetViewerTransitionOpacity(value: isOpening ? drag.backdropOpacity : 1))
     }
 }

@@ -1,3 +1,13 @@
+2026-12-12 降低照片详情下拉返回时的主线程停顿
+
+- 基于 dev 0cc9b9386，官方基线沿用 v3.4.2，本轮未同步上游。仅修改原生客户端及其测试和说明。保留翻页方向、缩放、取消返回、账号和权限检查、备份证据及原有队列，不改 HTTP、SDK、数据库、NAS 或原片。
+- AssetViewerView 和 AssetViewerTransitionMotion 将开场跟手位移和透明度交给局部视图，普通带工具栏照片保持状态栏可见。先提交回缩动画再交回图库输入。TimelineSemanticCollectionView 复用可见照片订阅，覆盖期间大目录变化时先启用原布局，再通过现有后台流程更新布局和缩略图。
+- 真机采样发现本机照片筛选、关联索引统计、备份诊断和设备图库合并与手势争用主线程。LocalPhotoDisplayReconciler 按当前库存顺序在后台计算待处理项，LocalMediaMatchController 按快照准备计数并复查上下文，PhotoBackupController 合并大队列 DEBUG 诊断扫描，DeviceGalleryController 按顺序在后台合并关联与失效记录，仍由最新账号和构建代次发布。
+- LiveDeviceAcceptanceProbe 的 DEBUG 专用参数 -remmich-detail-pan-timing 通过现有图库点击和拖动处理器，在打开后 150/800/200/900/150/800 毫秒各执行一次下拉。每轮 16 次移动，约每 10 毫秒采主线程心跳。样本包含系统调度开销，不能等同于屏幕帧率或手指到画面的延迟。
+- Unimich 0.7.1 (5) Debug，SwiftFormat 0.64.5 检查 13 文件通过。iPhone 18 Pro 模拟器 27.2 上 247 项相关测试及 53 项时间线测试通过，系统手势 UI 测试 iPhone 3 项、iPad Pro 11 M5 模拟器 27.2 共 4 项通过。iPad 模拟器覆盖查看器和布局修复，未重跑后续备份及图库合并调整。
+- iPhone 15 Pro 和 iPad Pro 11 第四代系统均为 27.3，签名校验通过后原位安装。正常启动经 Device Hub 分别点开并下拉，均返回原网格位置。真机应用内探针各 6/6 返回。排查过程中曾在 iPad 约 470 ms 停顿采到 TimelineSemanticProjection.complete 主线程调用。后台计算调整前后带采样的六轮最大拖动/返回心跳间隔，iPhone 175/252 → 42/209 ms，iPad 35/200 → 170/187 ms。最终关闭堆栈采样且两机热状态 serious 时分别为 34/379 和 344/327 ms。负载与热状态波动，未证实整体加速，偶发长间隔仍存在。Release 帧率及真实备份全流程未验证。
+- 复用内置盘 .cache/ios/sessions/viewer-return-20261212 及对应设备缓存。清理本轮中间测试结果和重复产物约 35 MB，删除临时真机截屏约 22 MB。保留 .cache/ios/results/viewer-pan-20261212/delivery/Unimich.app（118 MiB，来源 0cc9b9386 加本轮 13 个 Swift 文件）和测试证据。若返回位置、交互或备份状态异常，回退本次提交并重建，或原位安装 viewer-pending-dismiss-20261212/delivery 下的上一包。
+
 2026-12-12 修复翻页后下滑退出等待资源准备
 
 - 来源 dev a4b09e79a，官方基线沿用 v3.4.2，无上游同步。修改 AssetViewerView 的翻页选择/返回观察、SearchUITestHost 与 MediaLibraryController 的 DEBUG 隔离延迟夹具、SearchAcceptanceUITests 和兼容记录；无 HTTP/SDK、鉴权、持久化、数据库迁移或 NAS 部署变化。

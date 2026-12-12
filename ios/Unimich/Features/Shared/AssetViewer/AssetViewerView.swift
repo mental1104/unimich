@@ -345,10 +345,6 @@ struct AssetViewerView: View {
                 )
                 let openingCornerRadius = (openingTarget?.cornerRadius ?? 0)
                     / max(openingTransform?.scale ?? 1, 0.04) * openingRemainder
-                let openingDragTranslation = reduceMotion ? .zero : openingDrag.translation
-                let openingDragScale = AssetViewerDismissalGeometry.scale(
-                    translationHeight: openingDragTranslation.height, viewportHeight: fullRect.height
-                )
                 let isDraggingOrLanding = isDismissalInteractionActive || isLandingDismissal
                 let usesNativeDismissal = nativeDismissalTransitionActive && !isOpening
                 let viewerMaskRect = usesNativeDismissal ? fullRect : dismissalMaskRect
@@ -368,7 +364,7 @@ struct AssetViewerView: View {
                             .modifier(AssetViewerTransitionOpacity(value: usesNativeDismissal
                                     ? 0
                                     : (isOpening ? openingProgress : dismissalBackdropOpacity)))
-                            .modifier(AssetViewerTransitionOpacity(value: isOpening ? dismissalBackdropOpacity : 1))
+                            .modifier(AssetViewerOpeningFade(drag: openingDrag, isOpening: isOpening))
                     }
                     if isMemoryViewer {
                         if let memoryPanelRect {
@@ -446,8 +442,7 @@ struct AssetViewerView: View {
                         target: openingClipTarget ?? fullRect,
                         progress: openingClipTarget == nil ? 0 : openingRemainder
                     ))
-                    .scaleEffect(openingDragScale)
-                    .offset(openingDragTranslation)
+                    .modifier(AssetViewerOpeningOffset(drag: openingDrag, height: fullRect.height, reduceMotion: reduceMotion))
                     .modifier(AssetViewerReturnSourceOffset(source: returnSource))
                     .opacity(
                         (usesNativeDismissal ? 0 : dismissalAssetOpacity)
@@ -466,8 +461,7 @@ struct AssetViewerView: View {
                             savedToPhotos: media.exports.saved(asset),
                             isDownloading: media.exports.isDownloading(asset)
                         )
-                        .scaleEffect(openingDragScale)
-                        .offset(openingDragTranslation)
+                        .modifier(AssetViewerOpeningOffset(drag: openingDrag, height: fullRect.height, reduceMotion: reduceMotion))
                         .modifier(AssetViewerReturnSourceOffset(source: returnSource))
                     }
 
@@ -516,7 +510,7 @@ struct AssetViewerView: View {
                             ? openingProgress * (chromeVisible ? 1 : 0)
                             : (isolatesDismissalAsset ? 0 : (chromeVisible ? 1 : 0)))
                         * (isMemoryViewer ? memoryContentOpacity : 1)))
-                    .modifier(AssetViewerTransitionOpacity(value: isOpening ? dismissalBackdropOpacity : 1))
+                    .modifier(AssetViewerOpeningFade(drag: openingDrag, isOpening: isOpening))
                     .allowsHitTesting((!isolatesDismissalAsset || (isOpening && openingInputReady && !isDismissing && !isDismissalInteractionActive)) && (chromeVisible || showsInfo))
                     .accessibilityHidden((isolatesDismissalAsset && !(isOpening && openingInputReady && !isDismissing && !isDismissalInteractionActive)) || (!chromeVisible && !showsInfo))
                 }
@@ -2175,7 +2169,9 @@ struct AssetViewerView: View {
                                      viewportOrigin: CGPoint, viewerRect: CGRect, mediaRect: CGRect)
     {
         guard !(videoPlaybackSession?.isPanorama == true && videoFirstFrameReady && !showsInfo), !isDismissing, interactiveMapFrame?.offsetBy(dx: -viewportOrigin.x, dy: -viewportOrigin.y).contains(startLocation) != true else { return }
-        viewerDragAxis = AssetViewerDragAxis.resolve(translation, lockedAxis: viewerDragAxis)
+        if viewerDragAxis == nil {
+            viewerDragAxis = AssetViewerDragAxis.resolve(translation)
+        }
         guard viewerDragAxis == .vertical else { return }
         if openingIsActive, !isMemoryViewer, !showsInfo, translation.height > 0 {
             guard openingDrag.isActive || (translation.height > abs(translation.width) * 1.2) else { return }
@@ -2186,7 +2182,7 @@ struct AssetViewerView: View {
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 openingDrag.update(translation)
-                dismissalBackdropOpacity = AssetViewerDismissalGeometry.backgroundOpacity(
+                openingDrag.backdropOpacity = AssetViewerDismissalGeometry.backgroundOpacity(
                     translationHeight: max(0, translation.height), viewportHeight: viewportSize.height
                 )
             }
@@ -2577,7 +2573,7 @@ struct AssetViewerView: View {
         let generation = openingDrag.generation
         withAnimation(AssetViewerTransitionMotion.returning, completionCriteria: .removed) {
             _ = openingDrag.beginCancellation()
-            dismissalBackdropOpacity = 1
+            openingDrag.backdropOpacity = 1
         } completion: {
             guard !isDismissing else { return }
             var transaction = Transaction(animation: nil)
@@ -2610,7 +2606,7 @@ struct AssetViewerView: View {
             isLandingDismissal = true
             openingDrag.beginReturn()
             openingProgress = target == nil ? 1 : 0
-            dismissalBackdropOpacity = 0
+            openingDrag.backdropOpacity = 0
             if target == nil {
                 dismissalAssetOpacity = 0
             }
@@ -2872,7 +2868,11 @@ struct AssetViewerView: View {
         neighborLoadTask?.cancel()
         pagerSelectionTask?.cancel()
         media.cancelViewerPrefetching()
-        dismissalBegan()
+        if !reduceMotion, !isMemoryViewer, returnSource != nil, session.selectedAsset?.mediaKind == .image {
+            nativeDismissalController.afterReturnCommit { dismissalBegan() }
+        } else {
+            dismissalBegan()
+        }
     }
 
     private func closeWithoutAnimation() {
@@ -2945,6 +2945,11 @@ struct AssetViewerView: View {
            !isDismissalInteractionActive, !isDismissing
         {
             return !videoControlsVisible
+        }
+        // 普通照片从带工具栏的详情返回图库，两端状态栏都可见。跟手期间不临时隐藏再恢复，
+        // 避免在松手首帧触发系统栏和安全区重新布局。
+        if !isMemoryViewer, session.selectedAsset?.mediaKind == .image {
+            return !chromeVisible && !showsInfo
         }
         return isDismissalInteractionActive || isDismissing || (!chromeVisible && !showsInfo)
     }
@@ -4010,6 +4015,25 @@ private final class AssetViewerNativeDismissalController: NSObject {
     private var contentOrigin: CGPoint = .zero
 
     private(set) var isActive = false
+    private var returnLink: UIUpdateLink?
+
+    /// 让归位动画先提交给渲染服务，再恢复图库输入。无需等待弹簧结束或猜测固定延时。
+    func afterReturnCommit(_ action: @escaping @MainActor () -> Void) {
+        guard let scene = hostView?.window?.windowScene, scene.activationState == .foregroundActive else {
+            action()
+            return
+        }
+        let link = UIUpdateLink(windowScene: scene)
+        returnLink = link
+        link.addAction(to: .afterCATransactionCommit) { [weak self] link, _ in
+            link.isEnabled = false
+            guard let self, returnLink === link else { return }
+            returnLink = nil
+            action()
+        }
+        link.requiresContinuousUpdates = true
+        link.isEnabled = true
+    }
 
     func attach(to hostView: UIView) {
         if self.hostView !== hostView {
@@ -4182,6 +4206,8 @@ private final class AssetViewerNativeDismissalController: NSObject {
     }
 
     func reset() {
+        returnLink?.isEnabled = false
+        returnLink = nil
         stopAnimations()
         isActive = false
         imageView.image = nil

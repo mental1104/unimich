@@ -343,13 +343,28 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             }
             result = galleryAssociationCache?.links ?? [:]
         }
-        if access == expectedAccess {
-            result.merge(associations, uniquingKeysWith: { _, strong in strong })
+        let baseline = revision
+        let rejected = rejectedDisplayAssociationIDs
+        let merged = await Self.galleryLinks(display: result, strong: access == expectedAccess ? associations : [:], rejected: rejected)
+        try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: expectedAccess, requireOnline: false)
+        guard sourcePolicyReady, displayIndexEpoch == epoch, revision == baseline,
+              rejected == rejectedDisplayAssociationIDs else { throw CancellationError() }
+        return merged
+    }
+
+    /// 强关联按远端 ID 覆盖展示凭据，避免主线程复制整份展示索引再合并。
+    @concurrent private static func galleryLinks(display: [UUID: LocalMediaAssociation], strong: [UUID: LocalMediaAssociation],
+                                                 rejected: Set<UUID>) async -> [LocalMediaAssociation]
+    {
+        var links: [LocalMediaAssociation] = []
+        links.reserveCapacity(max(display.count, strong.count))
+        for (id, value) in display where strong[id] == nil && !rejected.contains(id) {
+            links.append(value)
         }
-        for id in rejectedDisplayAssociationIDs {
-            result[id] = nil
+        for (id, value) in strong where !rejected.contains(id) {
+            links.append(value)
         }
-        return Array(result.values)
+        return links
     }
 
     /// 冷启动首屏仅恢复已有只读凭据，不启动匹配，也不为图片读取授予许可。
@@ -605,9 +620,22 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
             guard let last = page.last, page.count == 64 else { break }
             after = last.remoteID
         }
+        // 仅在快照仍属于同一轮、同一权限且没有新关联时提交后台统计。
+        let baseline = revision
+        let rejected = rejectedDisplayAssociationIDs
+        let displayIDs = known.subtracting(rejected)
+        let counts = await Self.prepareCounts(associations, displayIDs: displayIDs)
+        try validate(manager, owner: owner, scope: scope, run: run, expectedAccess: expectedAccess, requireOnline: false)
         knownDisplayRemoteIDs = known.subtracting(rejectedDisplayAssociationIDs)
         displayAssociations = hot; displayHotOrder = order; displayAssociationsAccess = expectedAccess
-        publishCounts(); sourcePolicyReady = true; revision += 1
+        if revision == baseline, rejected == rejectedDisplayAssociationIDs {
+            checksumAssociationIDs = counts.index
+            metadataMatches = counts.metadata
+            checksumMatches = counts.checksums
+        } else {
+            publishCounts()
+        }
+        sourcePolicyReady = true; revision += 1
     }
 
     @discardableResult
@@ -1191,16 +1219,27 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
 
     /// 派生来源计数与已确认远端对象一致；本机重复副本不伪造新增照片数。
     private func publishCounts() {
-        checksumAssociationIDs = [:]
-        for value in associations.values where value.source != .downloadReceipt {
-            checksumAssociationIDs[value.checksum, default: []].insert(value.remoteID)
-        }
         let displayIDs = fullLibraryReconciler == nil ? Set(displayAssociations.keys) : knownDisplayRemoteIDs
-        // The durable display index can contain the whole library. Count the
-        // overlap from the strong associations instead of filtering/copying that set.
+        let counts = Self.counts(associations, displayIDs: displayIDs)
+        checksumAssociationIDs = counts.index
+        metadataMatches = counts.metadata
+        checksumMatches = counts.checksums
+    }
+
+    private typealias AssociationCounts = (index: [String: Set<UUID>], metadata: Int, checksums: Int)
+
+    @concurrent private static func prepareCounts(_ associations: [UUID: LocalMediaAssociation], displayIDs: Set<UUID>) async -> AssociationCounts {
+        counts(associations, displayIDs: displayIDs)
+    }
+
+    private nonisolated static func counts(_ associations: [UUID: LocalMediaAssociation], displayIDs: Set<UUID>) -> AssociationCounts {
+        var index: [String: Set<UUID>] = [:]
         var metadata = displayIDs.count
         var checksums = 0
         for value in associations.values {
+            if value.source != .downloadReceipt {
+                index[value.checksum, default: []].insert(value.remoteID)
+            }
             if displayIDs.contains(value.remoteID) {
                 metadata -= 1
             }
@@ -1210,8 +1249,7 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
                 checksums += 1
             }
         }
-        metadataMatches = metadata
-        checksumMatches = checksums
+        return (index, metadata, checksums)
     }
 
     /// 强proof不足只撤销强层；明确身份拒绝还撤销同ID展示层，不把它解释为Photos对象不存在。

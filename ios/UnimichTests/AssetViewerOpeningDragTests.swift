@@ -4,8 +4,22 @@ import Testing
 
 @Suite("Viewer opening interruption")
 struct AssetViewerOpeningDragTests {
+    @Test func continuousDragDoesNotInvalidateViewerOwnership() {
+        let drag = AssetViewerOpeningDrag()
+        drag.update(CGSize(width: 0, height: 16))
+        withObservationTracking {
+            _ = drag.isActive
+        } onChange: {
+            Issue.record("Continuous movement invalidated viewer ownership")
+        }
+        for y in 17 ... 160 {
+            drag.update(CGSize(width: 0, height: y))
+        }
+        #expect(drag.translation.height == 160)
+    }
+
     @Test func dragDoesNotWaitForOpeningToSettle() {
-        var drag = AssetViewerOpeningDrag()
+        let drag = AssetViewerOpeningDrag()
         drag.update(CGSize(width: 8, height: 188))
         #expect(drag.isActive)
         #expect(!drag.openingHasSettled)
@@ -17,7 +31,7 @@ struct AssetViewerOpeningDragTests {
 
     @Test func cancellationWaitsForBothAnimationsInEitherOrder() throws {
         for openingFinishesFirst in [true, false] {
-            var drag = AssetViewerOpeningDrag()
+            let drag = AssetViewerOpeningDrag()
             drag.update(CGSize(width: 4, height: 24))
             let cancellationGeneration = drag.beginCancellation()
             let generation = try #require(cancellationGeneration)
@@ -39,7 +53,7 @@ struct AssetViewerOpeningDragTests {
     }
 
     @Test func lateCancelCompletionCannotReleaseANewerDragOrReturn() throws {
-        var drag = AssetViewerOpeningDrag()
+        let drag = AssetViewerOpeningDrag()
         drag.update(CGSize(width: 4, height: 24))
         let oldCancellation = drag.beginCancellation()
         let oldGeneration = try #require(oldCancellation)
@@ -57,7 +71,7 @@ struct AssetViewerOpeningDragTests {
     }
 
     @Test func reversedDragStaysOwnedUntilCancellationCompletes() throws {
-        var drag = AssetViewerOpeningDrag()
+        let drag = AssetViewerOpeningDrag()
         drag.update(CGSize(width: 0, height: 100))
         drag.update(CGSize(width: 0, height: -20))
         #expect(drag.isActive)

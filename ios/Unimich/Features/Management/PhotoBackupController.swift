@@ -215,6 +215,7 @@ import Photos
     @ObservationIgnored private let diagnosticsURL: URL?
     @ObservationIgnored private var lastDiagnosticWrite = Date.distantPast
     @ObservationIgnored private var diagnosticPhase = "idle"
+    @ObservationIgnored private var diagnosticTask: Task<Void, Never>?
     private(set) var scannedNativeCount = 0
     private(set) var deferredNativeCount = 0
     private(set) var skipped = 0
@@ -1247,7 +1248,10 @@ import Photos
                     try await store.savePhotoBackups(current, scope: scope)
                     try Self.validate(manager, owner: owner, scope: scope)
                 }
-                apply(current, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan))
+                let prepared = mode.isNativeAutomatic ? await Self.prepareColdRestoration(current.jobs) : nil
+                try Self.validate(manager, owner: owner, scope: scope)
+                apply(current, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan),
+                      preparedSummary: prepared?.summary, preparedQueue: prepared?.queue)
                 statusMessage = result.stopped ? "已暂停；先处理连接、权限或未确认结果，再明确继续。" : "本轮新备份 \(result.completed) 项（重复 \(result.duplicates)），已匹配 \(result.skipped)，备份未确认 \(result.review)，失败 \(result.failed) 项。"
                 if mode.isBackground {
                     backgroundLastResult = !result.stopped && result.failed == 0 && result.review == 0
@@ -1512,19 +1516,56 @@ import Photos
             diagnosticValues["lastRetryKind"] = retryDiagnosticKind
             diagnosticValues["lastRetryCode"] = retryDiagnosticCode
             diagnosticValues["lastRetryAttempt"] = retryDiagnosticAttempt
-            diagnosticValues["completedOriginalMotionGroups"] = jobs.count { $0.stage == .completed && $0.hasOriginalPairedVideo == true }
-            diagnosticValues["completedOriginalImageGroups"] = jobs.count { $0.stage == .completed && $0.originalImagePair != nil }
-            diagnosticValues["savedInterruptedTasks"] = jobs.count { $0.stage == .paused && $0.failure == .interrupted }
             diagnosticValues["savedQueueTotal"] = queue.total
             diagnosticValues["savedQueueCompleted"] = queue.completed
             diagnosticValues["savedQueuePending"] = queue.pending
             diagnosticValues["savedQueueFailed"] = queue.failed
             diagnosticValues["startReason"] = startReason; diagnosticValues["startGates"] = startGates
-            if let data = try? JSONSerialization.data(withJSONObject: diagnosticValues, options: [.sortedKeys]) {
-                try? data.write(to: diagnosticsURL, options: .atomic)
+            diagnosticTask?.cancel()
+            let snapshot = jobs
+            let save = { @MainActor (counts: (Int, Int, Int)) in
+                diagnosticValues["completedOriginalMotionGroups"] = counts.0
+                diagnosticValues["completedOriginalImageGroups"] = counts.1
+                diagnosticValues["savedInterruptedTasks"] = counts.2
+                if let data = try? JSONSerialization.data(withJSONObject: diagnosticValues, options: [.sortedKeys]) {
+                    try? data.write(to: diagnosticsURL, options: .atomic)
+                }
+            }
+            // 小队列维持同步诊断；整库只读快照在后台单次遍历，过期结果不能覆盖新阶段。
+            if snapshot.count <= 256 {
+                save(Self.diagnosticCounts(snapshot))
+            } else {
+                diagnosticTask = Task {
+                    let counts = await Self.largeDiagnosticCounts(snapshot)
+                    guard !Task.isCancelled else { return }
+                    save(counts)
+                }
             }
         #endif
     }
+
+    #if DEBUG
+        @concurrent private static func largeDiagnosticCounts(_ jobs: [PhotoBackupJob]) async -> (Int, Int, Int) {
+            diagnosticCounts(jobs)
+        }
+
+        private nonisolated static func diagnosticCounts(_ jobs: [PhotoBackupJob]) -> (Int, Int, Int) {
+            var motion = 0, image = 0, interrupted = 0
+            for job in jobs {
+                if job.stage == .completed {
+                    if job.hasOriginalPairedVideo == true {
+                        motion += 1
+                    }
+                    if job.originalImagePair != nil {
+                        image += 1
+                    }
+                } else if job.stage == .paused, job.failure == .interrupted {
+                    interrupted += 1
+                }
+            }
+            return (motion, image, interrupted)
+        }
+    #endif
 
     func matchingAssociations(scope: MediaAccountScope) async throws -> [LocalMediaAssociation] {
         try await store.loadPhotoSyncAssociations(scope: scope)
@@ -1944,7 +1985,11 @@ extension PhotoBackupController {
                         automaticMonitor?.stop(); automaticMonitor = nil
                         return
                     }
-                    apply(saved, scope: scope, restoreConfiguration: false)
+                    // 自动检查也复用冷启动的后台队列索引，避免查看照片时同步扫描整份日志。
+                    let prepared = await Self.prepareColdRestoration(saved.jobs)
+                    try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
+                    guard !running, !configuringAutomatic else { return }
+                    apply(saved, scope: scope, restoreConfiguration: false, preparedSummary: prepared.summary, preparedQueue: prepared.queue)
                     installNativePhotoMonitor()
                     // Keep one pending event while another management operation owns the write lane.
                     // This wait is cancellable and never exports or uploads anything by itself.

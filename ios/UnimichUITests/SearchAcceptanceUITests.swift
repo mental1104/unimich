@@ -142,6 +142,22 @@ final class SearchAcceptanceUITests: XCTestCase {
         capture("viewer-current-photo-returned-grid", app: app)
     }
 
+    @MainActor func testDirectPhotoPullDownAndReopen() {
+        let app = launch()
+        submit("synthetic", in: app)
+        for id in ["search-alpha-1", "search-alpha-2", "search-alpha-1"] {
+            let tile = app.buttons["search-result-\(id)"]
+            XCTAssertTrue(tile.waitForExistence(timeout: 5))
+            tile.tap()
+            XCTAssertTrue(element("asset-viewer-rendered-pixels-\(id)", in: app).waitForExistence(timeout: 10))
+            capture("direct-open-\(id)", app: app)
+            app.swipeDown()
+            XCTAssertTrue(element("asset-viewer-back", in: app).waitForNonExistence(timeout: 3))
+            XCTAssertTrue(tile.isHittable)
+        }
+        capture("direct-return-grid", app: app)
+    }
+
     @MainActor func testPendingNextPhotoCanDismissWithoutWaitingForPreparation() {
         assertPendingPhotoDismissal(landscape: false)
     }

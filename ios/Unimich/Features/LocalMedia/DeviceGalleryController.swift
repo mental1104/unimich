@@ -15,6 +15,12 @@ import Photos
     @ObservationIgnored private var remoteAliases: [String: DeviceGalleryIdentity] = [:]
     @ObservationIgnored private var jobs: [PhotoBackupJob] = []
     @ObservationIgnored private var associations: [LocalMediaAssociation] = []
+    nonisolated struct AssociationChange: Sendable {
+        let links: [LocalMediaAssociation]
+        let invalidated: Set<UUID>
+    }
+
+    @ObservationIgnored private var pendingChanges: [AssociationChange] = []
     @ObservationIgnored private var states: [String: GallerySyncState] = [:]
     @ObservationIgnored private var checkpoints: [String: PhotoBackupJob] = [:]
     @ObservationIgnored private var openingAliases: [String: DeviceGalleryIdentity] = [:]
@@ -31,7 +37,7 @@ import Photos
     func configure(_ next: MediaAccountScope?) {
         guard scope != next else { return }
         scope = next; epoch = UUID(); task?.cancel(); task = nil
-        summaries = [:]; remoteAliases = [:]; jobs = []; associations = []
+        summaries = [:]; remoteAliases = [:]; jobs = []; associations = []; pendingChanges = []
         states = [:]; syncCounts = [:]; checkpoints = [:]
         openingAliases = [:]
         remoteVersions = [:]
@@ -54,13 +60,9 @@ import Photos
     {
         guard self.scope == scope else { return }
         self.jobs = jobs
-        if let associations {
-            // 恢复中的空页不是撤销证据；仅已明确失效的远端 ID、Photos 当前版本或权限变化能撤销事实。
-            let saved = Dictionary(self.associations.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })
-            let fresh = Dictionary(associations.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })
-            self.associations = Array(saved.merging(fresh) { _, new in new }.values)
+        if associations?.isEmpty == false || !invalidatedRemoteIDs.isEmpty {
+            pendingChanges.append(.init(links: associations ?? [], invalidated: invalidatedRemoteIDs))
         }
-        self.associations.removeAll { invalidatedRemoteIDs.contains($0.remoteID) }
         for id in invalidatedRemoteIDs {
             openingAliases[id.uuidString.lowercased()] = nil
         }
@@ -180,10 +182,30 @@ import Photos
                 remoteID: link.remoteID.uuidString.lowercased(), remoteDisplayRevision: link.displayRevision ?? link.remoteRevision
             )
         }
-        let byID = Dictionary(associations.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })
-        associations = Array(byID.merging(Dictionary(links.map { ($0.remoteID, $0) }, uniquingKeysWith: { _, new in new })) { _, new in new }.values)
+        pendingChanges.append(.init(links: links, invalidated: []))
         rebuild()
         revision &+= 1
+    }
+
+    /// 按到达顺序合并，空页保留已有证据，同批撤销优先。旧构建取消时由下一轮重新消费。
+    nonisolated static func mergedAssociations(_ saved: [LocalMediaAssociation], changes: [AssociationChange]) throws -> [LocalMediaAssociation] {
+        guard !changes.isEmpty else { return saved }
+        var links: [UUID: LocalMediaAssociation] = [:]
+        links.reserveCapacity(saved.count)
+        for link in saved {
+            links[link.remoteID] = link
+        }
+        for change in changes {
+            try Task.checkCancellation()
+            for link in change.links {
+                links[link.remoteID] = link
+            }
+            for id in change.invalidated {
+                links.removeValue(forKey: id)
+            }
+        }
+        try Task.checkCancellation()
+        return Array(links.values)
     }
 
     /// 在后台构建元数据投影；epoch 只接受最新目录和账号，取消不会发布半份图库。
@@ -191,17 +213,19 @@ import Photos
         guard let scope else { return }
         task?.cancel()
         let epoch = UUID(); self.epoch = epoch
-        let items = library.items, jobs = jobs, associations = associations, previousSummaries = summaries
+        let items = library.items, jobs = jobs, saved = associations, changes = pendingChanges, previousSummaries = summaries
         task = Task { [weak self] in
             // 合并同一批 PhotoKit/队列通知，避免每份回执都重新枚举全量元数据。
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             let operation = Task.detached(priority: .utility) {
-                let result = try Self.build(items: items, jobs: jobs, associations: associations, ownerID: scope.userID)
-                return (result, result.0 != previousSummaries)
+                let merged = try Self.mergedAssociations(saved, changes: changes)
+                let result = try Self.build(items: items, jobs: jobs, associations: merged, ownerID: scope.userID)
+                return (result, result.0 != previousSummaries ? Array(result.0.values) : nil, merged)
             }
             do {
-                let (result, changed) = try await withTaskCancellationHandler { try await operation.value } onCancel: { operation.cancel() }
+                let (result, changed, merged) = try await withTaskCancellationHandler { try await operation.value } onCancel: { operation.cancel() }
                 guard let self, !Task.isCancelled, self.epoch == epoch, self.scope == scope else { return }
+                associations = merged; pendingChanges = []
                 summaries = result.0; remoteAliases = result.1
                 states = result.2; syncCounts = result.3
                 // 只重放构建期间的队列检查点，全量设备计数已在后台完成。
@@ -209,8 +233,8 @@ import Photos
                     checkpoint(job)
                 }
                 revision &+= 1
-                if changed {
-                    didChange?(Array(result.0.values))
+                if let changed {
+                    didChange?(changed)
                 }
             } catch { /* 被更新目录或账号替代的结果不能发布。 */ }
         }

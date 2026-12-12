@@ -153,7 +153,6 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                     let sameInventory = previousCheckpoint.map {
                         $0.inventoryFingerprint == fingerprint && $0.totalLocal == ids.count && $0.access == access
                     } ?? false
-                    let currentIDs = Set(ids)
                     let verified: Set<String>
                     if mode == .resumePersistedIdentities, previousCheckpoint?.access == access {
                         // A changed inventory does not revoke an already proven logical Photos ID.
@@ -161,14 +160,15 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                         // validity is checked again by commitBatch before the new inventory owns it.
                         let currentVerified: Set<String>
                         if sameInventory {
-                            currentVerified = try await store.verifiedLocalIDs(scope: scope, access: access).intersection(currentIDs)
+                            currentVerified = try await store.verifiedLocalIDs(scope: scope, access: access)
                             try checkBatch()
                         } else {
                             currentVerified = []
                         }
-                        let reusable = try await store.reusableLocalIDs(scope: scope, access: access).intersection(currentIDs)
+                        let reusable = try await store.reusableLocalIDs(scope: scope, access: access)
                         try checkBatch()
-                        let rebasing = ids.filter { reusable.contains($0) && !currentVerified.contains($0) }
+                        let (rebasing, verifiedCount) = try await Self.pendingIDs(ids, verified: currentVerified, eligible: reusable)
+                        try checkBatch()
                         var migrated = 0
                         for start in stride(from: 0, to: rebasing.count, by: 64) {
                             try checkBatch()
@@ -184,7 +184,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                                 snapshotID: snapshot.id, evidenceVersion: snapshot.evidenceVersion,
                                 inventoryFingerprint: fingerprint, access: access, photosGeneration: photosGeneration,
                                 totalLocal: ids.count,
-                                processedLocal: min(ids.count, max(resumedProcessed, currentVerified.count + migrated + rows.count)),
+                                processedLocal: min(ids.count, max(resumedProcessed, verifiedCount + migrated + rows.count)),
                                 completed: false
                             )
                             guard try await store.commitBatch(rows, links: [], checkpoint: checkpoint,
@@ -198,12 +198,13 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                         }
                         // Include rows migrated by earlier interrupted runs, regardless of their old
                         // inventory fingerprint. No rebase transaction counts as a native Photos read.
-                        verified = try await store.verifiedLocalIDs(scope: scope, access: access).intersection(currentIDs)
+                        verified = try await store.verifiedLocalIDs(scope: scope, access: access)
                         try checkBatch()
                     } else {
                         verified = []
                     }
-                    let todo = ids.filter { !verified.contains($0) }
+                    let (todo, verifiedCount) = try await Self.pendingIDs(ids, verified: verified, eligible: nil)
+                    try checkBatch()
                     todoTotal = todo.count
                     progress = try await store.progress(scope: scope)
                     try checkBatch()
@@ -221,7 +222,7 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                         let checkpoint = LocalPhotoDisplayReconciliationCheckpoint(
                             snapshotID: snapshot.id, evidenceVersion: snapshot.evidenceVersion,
                             inventoryFingerprint: fingerprint, access: access, photosGeneration: photosGeneration,
-                            totalLocal: ids.count, processedLocal: min(ids.count, max(resumedProcessed, verified.count + start + batch.count)), completed: start + batch.count == todo.count
+                            totalLocal: ids.count, processedLocal: min(ids.count, max(resumedProcessed, verifiedCount + start + batch.count)), completed: start + batch.count == todo.count
                         )
                         guard try await store.commitBatch(result.rows, links: result.links, checkpoint: checkpoint,
                                                           scope: scope, permit: writePermit) else { throw CancellationError() }
@@ -757,6 +758,23 @@ private typealias IdleTimerLease = PhotoLibraryIdleTimerLease
                                     "adjusted": snapshot.hasAdjustments, "width": snapshot.pixelWidth, "height": snapshot.pixelHeight,
                                     "duration": snapshot.duration.bitPattern.description, "subtypes": snapshot.mediaSubtypes]
         return SHA256.hash(data: (try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])) ?? Data()).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// 只遍历当前库存，旧快照已删除的 ID 不计入进度。保留排序和批次边界。
+    @concurrent static func pendingIDs(_ ids: [String], verified: Set<String>, eligible: Set<String>?) async throws -> ([String], Int) {
+        var pending: [String] = []
+        var count = 0
+        for (index, id) in ids.enumerated() {
+            if index.isMultiple(of: 1024) {
+                try Task.checkCancellation()
+            }
+            if verified.contains(id) {
+                count += 1
+            } else if eligible?.contains(id) != false {
+                pending.append(id)
+            }
+        }
+        return (pending, count)
     }
 
     @concurrent private static func prepareInventoryIdentity(_ allIDs: [String]) async throws -> ([String], String) {
