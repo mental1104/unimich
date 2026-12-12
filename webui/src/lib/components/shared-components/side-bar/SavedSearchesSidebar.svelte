@@ -50,11 +50,13 @@
   const presets = $derived(catalog.data?.presets ?? []);
   const selectedFolderId = $derived(
     page.url.pathname === Route.albums()
-      ? (page.url.searchParams.get('folderId') ??
-          (page.url.searchParams.has('group') ? 'group:' + page.url.searchParams.get('group') : null))
+      ? ((page.shallow?.url ?? page.url).searchParams.get('folderId') ??
+          ((page.shallow?.url ?? page.url).searchParams.has('group')
+            ? 'group:' + (page.shallow?.url ?? page.url).searchParams.get('group')
+            : null))
       : null,
   );
-  const selectedId = $derived(isSavedSearch ? page.url.searchParams.get('ruleId') : null);
+  const selectedId = $derived(isSavedSearch ? (page.shallow?.url ?? page.url).searchParams.get('ruleId') : null);
 
   $effect(() => {
     if (!isSavedSearch && !selectedFolderId) return;

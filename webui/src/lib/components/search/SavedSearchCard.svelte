@@ -9,6 +9,7 @@
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
   import { AssetMediaSize } from '@immich/sdk';
   import { Checkbox, ContextMenuButton, Icon, menuManager, modalManager, type ActionItem } from '@immich/ui';
@@ -16,6 +17,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { page } from '$app/state';
 
   let {
     preset,
@@ -75,7 +77,7 @@
   data-testid="smart-album-card"
 >
   <a
-    href={Route.savedSearches({ ruleId: preset.id })}
+    href={withAlbumScope(Route.savedSearches({ ruleId: preset.id }), page.shallow?.url ?? page.url)}
     aria-label={preset.name}
     class={list ? 'flex items-center gap-3 pe-12' : 'block rounded-xl'}
     onclick={(event) => {

@@ -59,7 +59,10 @@ for (const width of [1440, 390]) {
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'Switch screenshots', exact: true })).toBeVisible();
     await expect(main.getByTestId('album-card')).toHaveCount(1);
-    await expect(main.getByRole('link', { name: regular.albumName })).toHaveAttribute('href', Route.viewAlbum(regular));
+    await expect(main.getByRole('link', { name: regular.albumName })).toHaveAttribute(
+      'href',
+      `${Route.viewAlbum(regular)}?folderId=${a}`,
+    );
     expect(await main.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await expect(main.getByRole('heading', { name: 'Steam screenshots', exact: true })).toHaveCount(0);
     const openSidebar = async () => {

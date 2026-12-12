@@ -5,11 +5,13 @@
   import { Route } from '#lib/route.ts';
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
+  import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { AlbumUserRole, type AlbumResponseDto } from '@immich/sdk';
   import { Checkbox, Icon, menuManager } from '@immich/ui';
   import { mdiShareVariantOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
 
   type Props = {
     album: AlbumResponseDto;
@@ -50,7 +52,7 @@
     if (selectionMode && isAlbumEditor(album)) {
       onAlbumSelect?.(album.id);
     } else {
-      void goto(Route.viewAlbum(album));
+      void goto(withAlbumScope(Route.viewAlbum(album), page.shallow?.url ?? page.url));
     }
   }}
   {oncontextmenu}

@@ -7,6 +7,7 @@
   import { getSearchCatalogQuery, searchPresetCoverMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { handlePromiseError } from '#lib/utils.ts';
+  import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { Button, modalManager } from '@immich/ui';
   import { mdiArrowLeft, mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -40,14 +41,17 @@
   async function edit() {
     if (!preset) return;
     const id = await modalManager.show(SavedSearchEditor, { preset, folders: catalog.data?.folders ?? [] });
-    if (id === null) await goto(Route.albums());
+    if (id === null) await goto(withAlbumScope(Route.albums(), page.url));
   }
 </script>
 
 <UserPageLayout title={preset?.name ?? $t('albums')}>
   {#snippet buttons()}
-    {#if preset}<Button size="small" variant="ghost" leadingIcon={mdiArrowLeft} onclick={() => goto(Route.albums())}
-        >{$t('albums')}</Button
+    {#if preset}<Button
+        size="small"
+        variant="ghost"
+        leadingIcon={mdiArrowLeft}
+        onclick={() => goto(withAlbumScope(Route.albums(), page.url))}>{$t('albums')}</Button
       >{/if}
     {#if preset}
       {#if selectingCover}<Button

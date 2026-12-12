@@ -4,6 +4,7 @@
   import { Route } from '#lib/route.ts';
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { albumViewSettings } from '#lib/stores/preferences.store.ts';
+  import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import {
     isAlbumGroupCollapsed,
     toggleAlbumGroupCollapsing,
@@ -17,6 +18,7 @@
   import { t } from 'svelte-i18n';
   import { flip } from 'svelte/animate';
   import { slide } from 'svelte/transition';
+  import { page } from '$app/state';
 
   type Props = {
     smartCard?: Snippet<[SmartAlbum]>;
@@ -110,7 +112,7 @@
               </div>
             {/if}
             <a
-              href={Route.viewAlbum(album)}
+              href={withAlbumScope(Route.viewAlbum(album), page.shallow?.url ?? page.url)}
               class="block h-fit rounded-xl focus-visible:outline-2 focus-visible:outline-primary"
               aria-label={album.albumName || $t('unnamed_album')}
               onclick={(event) => {

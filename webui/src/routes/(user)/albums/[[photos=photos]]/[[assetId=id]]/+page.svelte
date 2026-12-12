@@ -14,12 +14,14 @@
   import { Route } from '#lib/route.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
+  import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { Button, modalManager } from '@immich/ui';
   import { mdiArrowDown, mdiArrowUp } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { t } from 'svelte-i18n';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import AlbumsControls from '../../AlbumsControls.svelte';
   import type { PageData } from './$types';
@@ -50,7 +52,9 @@
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
   let categoryId = $derived<string | null>(
-    page.url.searchParams.get('category') === 'default' ? '' : page.url.searchParams.get('category'),
+    (page.shallow?.url ?? page.url).searchParams.get('category') === 'default'
+      ? ''
+      : (page.shallow?.url ?? page.url).searchParams.get('category'),
   );
   const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
   const folders = $derived(smartCatalog.data?.folders ?? []);
@@ -65,10 +69,12 @@
   const groupNames = $derived(
     [...new Set([...allAlbums, ...smartAlbums].map((album) => album.customGroupName?.trim() || ''))].sort(),
   );
-  const requestedFolderId = $derived(page.url.searchParams.get('folderId'));
+  const requestedFolderId = $derived((page.shallow?.url ?? page.url).searchParams.get('folderId'));
   const linkedFolder = $derived(folders.find((f) => f.id === requestedFolderId));
   let groupName = $derived<string | null>(
-    requestedFolderId === 'ungrouped' ? '' : (linkedFolder?.name.trim() ?? page.url.searchParams.get('group')),
+    requestedFolderId === 'ungrouped'
+      ? ''
+      : (linkedFolder?.name.trim() ?? (page.shallow?.url ?? page.url).searchParams.get('group')),
   );
   const folder = $derived(folders.find((f) => f.name.trim() === groupName));
   const folderIndex = $derived(smartCatalog.data?.folders.findIndex((item) => item.id === folder?.id) ?? -1);
@@ -117,12 +123,21 @@
   /** 切换顶部大组时回到其全部分组；id为null时跨大组，空字符串为默认大组。 */
   function selectCategory(id: string | null) {
     categoryId = id;
-    groupName = null;
+    selectGroup(null);
+  }
+
+  function selectGroup(name: string | null) {
+    groupName = name;
+    flat = false;
+    const folderId = folders.find((item) => item.name.trim() === name)?.id;
+    void goto(albumScope(categoryId, name, folderId), { replace: true, shallow: true });
   }
 
   // 删除/移动分组或切换所有权后清除已失效的左栏选择，保留跨范围的相簿勾选。
   $effect(() => {
     if (
+      directory.data &&
+      queries.sharedAlbums.data &&
       queries.ownedAlbums.data &&
       smartCatalog.data &&
       !folder &&
@@ -272,7 +287,7 @@
             ? 'bg-immich-primary/10'
             : ''}"
           aria-pressed={groupName === null}
-          onclick={() => (groupName = null)}
+          onclick={() => selectGroup(null)}
         >
           <span class="grow whitespace-nowrap md:whitespace-normal">{$t('album_all_groups')}</span><span
             class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{categoryAlbums.length}</span
@@ -286,7 +301,7 @@
               ? 'bg-immich-primary/10'
               : ''}"
             aria-pressed={groupName === group.name}
-            onclick={() => (groupName = group.name)}
+            onclick={() => selectGroup(group.name)}
           >
             <span class="grow whitespace-nowrap md:break-all md:whitespace-normal">{group.name || $t('ungrouped')}</span
             ><span class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{group.count}</span>
