@@ -95,6 +95,53 @@ final class SearchAcceptanceUITests: XCTestCase {
         capture("search-native-viewer", app: app)
     }
 
+    /// 左滑选胶片条左邻、右滑选右邻；下滑仍返回当前资源，不能反向切换。
+    @MainActor func testSwipeDirectionsFollowThumbnailNeighborsAndDismissCurrentPhoto() {
+        assertSwipeDirections(landscape: false)
+    }
+
+    @MainActor func testLandscapeSwipeDirectionsFollowThumbnailNeighborsAndDismissCurrentPhoto() {
+        assertSwipeDirections(landscape: true)
+    }
+
+    @MainActor private func assertSwipeDirections(landscape: Bool) {
+        let app = launch()
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        submit("synthetic", in: app)
+        let first = app.buttons["search-result-search-alpha-1"]
+        let second = app.buttons["search-result-search-alpha-2"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-1", in: app).waitForExistence(timeout: 10))
+        let left = app.buttons["asset-viewer-filmstrip-search-alpha-2"]
+        let right = app.buttons["asset-viewer-filmstrip-search-alpha-1"]
+        XCTAssertTrue(left.waitForExistence(timeout: 5))
+        XCTAssertLessThan(left.frame.midX, right.frame.midX)
+        func expectSelected(_ button: XCUIElement) {
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: button)
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        }
+        app.swipeLeft()
+        expectSelected(left)
+        XCTAssertFalse(right.isSelected)
+        capture("viewer-left-swipe-left-photo", app: app)
+        app.swipeRight()
+        expectSelected(right)
+        XCTAssertFalse(left.isSelected)
+        capture("viewer-right-swipe-right-photo", app: app)
+        app.swipeLeft()
+        expectSelected(left)
+        XCTAssertTrue(element("asset-viewer-rendered-pixels-search-alpha-2", in: app).waitForExistence(timeout: 10))
+        capture("viewer-current-photo-before-return", app: app)
+        app.swipeDown()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                  object: element("asset-viewer-back", in: app))
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 5), .completed)
+        XCTAssertTrue(first.isHittable && second.isHittable)
+        XCTAssertFalse(first.frame.intersects(second.frame))
+        capture("viewer-current-photo-returned-grid", app: app)
+    }
+
     /// 首次续页失败必须保留首屏；显式重试后按ID去重，不能显示重复照片。
     @MainActor func testPaginationFailureRetry() {
         let app = launch()

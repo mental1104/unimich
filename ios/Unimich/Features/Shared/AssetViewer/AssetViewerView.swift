@@ -915,7 +915,8 @@ struct AssetViewerView: View {
         ZStack {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(pagerWindowAssets) { asset in
+                    // 手指向左选择胶片条左邻，向右选择右邻；只反转大图空间排列，保留资源身份和胶片条顺序。
+                    ForEach(pagerWindowAssets.reversed()) { asset in
                         viewerPage(
                             asset: asset,
                             pageSize: pageSize,
@@ -4300,10 +4301,10 @@ nonisolated enum AssetViewerMemoryBoundaryNavigation {
         let projectedWidth = abs(predictedEndTranslation.width) > abs(translation.width)
             ? predictedEndTranslation.width
             : translation.width
-        if selectedIndex == assetCount - 1, projectedWidth <= -minimumTranslation {
+        if selectedIndex == assetCount - 1, projectedWidth >= minimumTranslation {
             return 1
         }
-        if selectedIndex == 0, projectedWidth >= minimumTranslation {
+        if selectedIndex == 0, projectedWidth <= -minimumTranslation {
             return -1
         }
         return nil

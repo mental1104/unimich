@@ -1554,14 +1554,14 @@ struct UnimichTests {
         #expect(AssetViewerMemoryBoundaryNavigation.offset(
             selectedIndex: 2,
             assetCount: 3,
-            translation: CGSize(width: -54, height: 8),
-            predictedEndTranslation: CGSize(width: -90, height: 12)
+            translation: CGSize(width: 54, height: 8),
+            predictedEndTranslation: CGSize(width: 90, height: 12)
         ) == 1)
         #expect(AssetViewerMemoryBoundaryNavigation.offset(
             selectedIndex: 0,
             assetCount: 3,
-            translation: CGSize(width: 54, height: 8),
-            predictedEndTranslation: CGSize(width: 90, height: 12)
+            translation: CGSize(width: -54, height: 8),
+            predictedEndTranslation: CGSize(width: -90, height: 12)
         ) == -1)
         #expect(AssetViewerMemoryBoundaryNavigation.offset(
             selectedIndex: 1,
@@ -1572,8 +1572,16 @@ struct UnimichTests {
         #expect(AssetViewerMemoryBoundaryNavigation.offset(
             selectedIndex: 2,
             assetCount: 3,
-            translation: CGSize(width: -20, height: 4),
-            predictedEndTranslation: CGSize(width: -30, height: 6)
+            translation: CGSize(width: 20, height: 4),
+            predictedEndTranslation: CGSize(width: 30, height: 6)
+        ) == nil)
+        #expect(AssetViewerMemoryBoundaryNavigation.offset(
+            selectedIndex: 0, assetCount: 3,
+            translation: CGSize(width: 54, height: 8), predictedEndTranslation: CGSize(width: 90, height: 12)
+        ) == nil)
+        #expect(AssetViewerMemoryBoundaryNavigation.offset(
+            selectedIndex: 2, assetCount: 3,
+            translation: CGSize(width: -54, height: 8), predictedEndTranslation: CGSize(width: -90, height: 12)
         ) == nil)
     }
 

@@ -18,6 +18,48 @@ final class LivePhotoRoutingAcceptanceUITests: XCTestCase {
         }
     }
 
+    /// 现有真机账号只读检查左右邻图；不修改照片、账号、权限、备份或原片读取设置。
+    @MainActor func testLiveSwipeDirectionsFollowThumbnailNeighbors() throws {
+        let app = try activateLiveApp()
+        let back = app.buttons.matching(identifier: "asset-viewer-back").firstMatch
+        if !back.exists {
+            let root = app.descendants(matching: .any).matching(identifier: "photos-root").firstMatch
+            XCTAssertTrue(root.waitForExistence(timeout: 30))
+            let photo = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
+                                    "asset-", ", Photo", "Video", "Live Photo")
+            guard let frame = firstVisibleOrdinaryPhotoFrame(in: app, matching: photo) else {
+                throw XCTSkip("No visible ordinary still; no unknown control was pressed.")
+            }
+            tapFrame(frame, in: app)
+        }
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        let strip = app.collectionViews.matching(identifier: "asset-viewer-filmstrip").firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 8))
+        let visible = strip.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.width > 10 }.sorted { $0.frame.midX < $1.frame.midX }
+        guard visible.count >= 3 else { throw XCTSkip("Need both visible filmstrip neighbors.") }
+        let center = strip.buttons.matching(identifier: visible[visible.count / 2].identifier).firstMatch
+        let left = strip.buttons.matching(identifier: visible[visible.count / 2 - 1].identifier).firstMatch
+        center.tap()
+        func expectSelected(_ button: XCUIElement) {
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: button)
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 8), .completed)
+        }
+        expectSelected(center)
+        app.swipeLeft()
+        expectSelected(left)
+        XCTAssertFalse(center.isSelected)
+        app.swipeRight()
+        expectSelected(center)
+        XCTAssertFalse(left.isSelected)
+        app.swipeLeft()
+        expectSelected(left)
+        app.swipeDown()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: back)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 8), .completed)
+        attachAnonymous(["leftSwipeSelectsLeftNeighbor=true", "rightSwipeSelectsRightNeighbor=true", "downSwipeDismissed=true",
+                         "physicalTouch=false", "systemGestureInjection=true"], name: "live-viewer-swipe-direction")
+    }
+
     /// 用现有登录图库走系统两指输入；只浏览与缩放，匿名记录是否回到Fit，不操作媒体管理。
     @MainActor func testLiveRepeatedListAndStillPinch() throws {
         let app = try activateLiveApp()
