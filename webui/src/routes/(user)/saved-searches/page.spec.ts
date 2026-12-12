@@ -122,7 +122,10 @@ test('shows photos directly and keeps rule conditions hidden until editing', asy
   searchManager.filter.location.country = 'France';
   await render(Page, load);
   await settle();
-  await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).toBeVisible();
+  await expect
+    .element(page.getByTestId('album-directory').getByRole('link', { name: 'Kyoto favorites', exact: true }))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'saved_searches_toggle_folder: ungrouped' }).click();
   await expect.element(page.getByRole('link', { name: 'Videos', exact: true })).toBeVisible();
   await expect.element(page.getByText('city · Kyoto', { exact: true })).not.toBeInTheDocument();
   expect(document.querySelector('#search-chips')).toBeNull();
@@ -143,10 +146,14 @@ test('toggles the rule tree without navigating away from photos', async ({ rende
   await settle();
   const url = router.url.href;
   await page.getByRole('button', { name: 'album_groups_toggle', exact: true }).click();
-  await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByTestId('album-directory').getByRole('link', { name: 'Kyoto favorites', exact: true }))
+    .not.toBeInTheDocument();
   expect(router.url.href).toBe(url);
   await page.getByRole('button', { name: 'album_groups_toggle', exact: true }).click();
-  await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).toBeVisible();
+  await expect
+    .element(page.getByTestId('album-directory').getByRole('link', { name: 'Kyoto favorites', exact: true }))
+    .toBeVisible();
   expect(router.url.href).toBe(url);
   expect(writes).toEqual([]);
 });
@@ -166,7 +173,9 @@ test('edits and moves the selected rule without exposing condition cards', async
     method: 'PATCH',
     body: { name: 'Japan photos', folderId: null, conditions: { city: 'Kyoto', isFavorite: true, mediaType: 'image' } },
   });
-  await expect.element(page.getByRole('link', { name: 'Japan photos', exact: true })).toBeVisible();
+  await expect
+    .element(page.getByTestId('album-directory').getByRole('link', { name: 'Japan photos', exact: true }))
+    .toBeVisible();
   expect(document.querySelector('#search-chips')).toBeNull();
 });
 
@@ -183,7 +192,9 @@ test('preserves rules when deleting their folder', async ({ render, settle, rout
   await settle();
   expect(writes).toEqual([{ method: 'DELETE', path: `/api/fork/search-presets/folders/${folderId}`, body: undefined }]);
   expect(catalog.presets).toHaveLength(2);
-  await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).toBeVisible();
+  await expect
+    .element(page.getByTestId('album-directory').getByRole('link', { name: 'Kyoto favorites', exact: true }))
+    .toBeVisible();
 });
 
 /** 新建规则保留多个独立EXIF运算符，不需要先打开独立规则管理页。 */

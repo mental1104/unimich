@@ -1,8 +1,10 @@
 <script lang="ts">
   import SidebarGroupHeader from '#lib/components/shared-components/side-bar/SidebarGroupHeader.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import SavedSearchFolderEditor from '#lib/modals/SavedSearchFolderEditor.svelte';
+  import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import {
@@ -12,6 +14,23 @@
     type SearchPreset,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
+  import { isAlbumOwner } from '#lib/services/album.service.ts';
+  import {
+    AlbumFilter,
+    AlbumSortBy,
+    albumViewSettings,
+    customAlbumOrders,
+    locale,
+  } from '#lib/stores/preferences.store.ts';
+  import {
+    albumMatcher,
+    categoryFor,
+    directoryGroups,
+    mixedEntries,
+    smartEntries,
+  } from '#lib/utils/album-directory.ts';
+  import { albumScope, withAlbumScope } from '#lib/utils/album-navigation.ts';
+  import { sortAlbums } from '#lib/utils/album-utils.ts';
   import { Button, Icon, modalManager } from '@immich/ui';
   import {
     mdiChevronDown,
@@ -19,6 +38,9 @@
     mdiFolderMultipleOutline,
     mdiFolderOutline,
     mdiFolderPlusOutline,
+    mdiImageAlbum,
+    mdiImageSearchOutline,
+    mdiMagnify,
     mdiPencilOutline,
     mdiPlus,
   } from '@mdi/js';
@@ -37,17 +59,56 @@
     () => ({ ...getAllAlbumsQuery(), enabled: tree.expanded }),
     () => queryClient,
   );
-  const groups = $derived.by(() => {
-    const result = folders.map((f) => ({ ...f, regularOnly: false }));
-    for (const album of regular.data ?? []) {
-      const name = album.customGroupName?.trim();
-      if (name && result.every((f) => f.name.trim() !== name))
-        result.push({ name, id: 'group:' + name, regularOnly: true });
-    }
-    return result;
-  });
-  const groupNames = $derived(groups.map((f) => f.name));
+
+  const directory = createQuery(
+    () => ({ ...getAlbumCategoriesQuery(), enabled: tree.expanded }),
+    () => queryClient,
+  );
   const presets = $derived(catalog.data?.presets ?? []);
+  const smart = $derived(smartEntries(catalog.data));
+  const groupNames = $derived([
+    ...new Set([
+      ...folders.map((f) => f.name.trim()),
+      ...(regular.data ?? []).map((a) => a.customGroupName?.trim() || ''),
+    ]),
+  ]);
+  const searching = $derived(tree.search.trim().length > 0);
+  const groups = $derived.by(() => {
+    const settings = $albumViewSettings;
+    const match = albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default'));
+    const albums = (regular.data ?? []).filter((a) =>
+      settings.filter === AlbumFilter.Shared ? a.shared : settings.filter !== AlbumFilter.Owned || isAlbumOwner(a),
+    );
+    const rules = settings.filter === AlbumFilter.Shared ? [] : smart;
+    const custom = settings.sortBy === AlbumSortBy.Custom;
+    const ordered = custom ? albums : sortAlbums(albums, { sortBy: settings.sortBy, orderBy: settings.sortOrder });
+    const saved = custom
+      ? [
+          ...new Set([
+            ...($customAlbumOrders[authManager.user.id] ?? []),
+            ...albums.map((a) => a.id),
+            ...rules.map((a) => a.id),
+          ]),
+        ]
+      : undefined;
+    const entries = mixedEntries(
+      ordered.filter((album) => match(album)),
+      rules.filter((album) => match(album)),
+      settings,
+      $locale,
+      saved,
+    );
+    return directoryGroups(entries, folders, $locale, !searching && settings.filter !== AlbumFilter.Shared);
+  });
+  const categories = $derived(
+    [{ id: '', name: $t('album_category_default') }, ...(directory.data?.categories ?? [])]
+      .map((category) => ({
+        ...category,
+        groups: groups.filter((folder) => categoryFor(directory.data, folder.name) === category.id),
+      }))
+      .filter((category) => !searching || category.groups.length),
+  );
+  const current = $derived(page.shallow?.url ?? page.url);
   const selectedFolderId = $derived(
     page.url.pathname === Route.albums()
       ? ((page.shallow?.url ?? page.url).searchParams.get('folderId') ??
@@ -61,8 +122,8 @@
   $effect(() => {
     if (!isSavedSearch && !selectedFolderId) return;
     tree.expanded = true;
-    const folderId = presets.find(({ id }) => id === selectedId)?.folderId;
-    if (folderId) tree.folders.add(folderId);
+    const active = presets.find(({ id }) => id === selectedId);
+    if (active) tree.folders.add(active.folderId ?? 'ungrouped');
   });
 
   const folderDragType = 'application/x-immich-search-folder';
@@ -155,6 +216,7 @@
     moving = true;
     try {
       await executeMutation(searchPresetMoveMutation, [command]);
+      if (!command.folderId) tree.folders.add('ungrouped');
     } finally {
       moving = false;
     }
@@ -193,15 +255,14 @@
   }
 </script>
 
-{#snippet ruleLink(preset: SearchPreset)}
+{#snippet ruleLink(preset: SearchPreset, scope: URL)}
   <a
-    class="block truncate rounded-e-full px-3 py-2 hover:bg-subtle"
+    class="flex items-start gap-2 rounded-lg border-y-2 border-transparent px-2 py-1 text-sm hover:bg-subtle"
     class:font-semibold={selectedId === preset.id}
     class:text-primary={selectedId === preset.id}
     class:opacity-40={draggingId === preset.id}
-    class:border-t-2={dropTarget?.id === preset.id && !dropTarget.after}
-    class:border-b-2={dropTarget?.id === preset.id && dropTarget.after}
-    class:border-primary={dropTarget?.id === preset.id}
+    class:border-t-primary={dropTarget?.id === preset.id && !dropTarget.after}
+    class:border-b-primary={dropTarget?.id === preset.id && dropTarget.after}
     aria-current={selectedId === preset.id ? 'page' : undefined}
     draggable={!moving}
     title={$t('saved_searches_drag_rule')}
@@ -210,12 +271,15 @@
     ondragend={endDrag}
     ondragover={(event) => hoverRule(event, preset)}
     ondrop={dropRule}
-    href={Route.savedSearches({ ruleId: preset.id })}>{preset.name}</a
+    href={withAlbumScope(Route.savedSearches({ ruleId: preset.id }), scope)}
+    ><Icon icon={mdiImageSearchOutline} size="16" class="mt-0.5 shrink-0 text-primary" /><span
+      class="min-w-0 wrap-anywhere">{preset.name}</span
+    ></a
   >
 {/snippet}
 
 <SidebarGroupHeader
-  title={$t('album_all_groups')}
+  title={$t('all_albums')}
   href={Route.albums()}
   icon={mdiFolderMultipleOutline}
   active={false}
@@ -224,82 +288,152 @@
   bind:expanded={tree.expanded}
 />
 {#if tree.expanded}
-  <div aria-busy={moving} id="saved-search-rule-tree" class="ps-7 pb-2 text-sm" aria-label={$t('album_all_groups')}>
-    {#if catalog.isPending || regular.isPending}<p role="status" class="px-3 py-2 opacity-60">{$t('loading')}</p>
-    {:else if catalog.isError}<Button size="small" variant="ghost" onclick={() => catalog.refetch()}
-        >{$t('retry')}</Button
-      >
+  <div
+    aria-busy={moving}
+    id="saved-search-rule-tree"
+    data-testid="album-directory"
+    class="px-2 pb-2 text-sm"
+    aria-label={$t('album_all_groups')}
+  >
+    <label
+      class="mx-1 mb-2 flex items-center gap-2 rounded-lg bg-subtle px-2 py-1.5 focus-within:ring-1 focus-within:ring-primary"
+    >
+      <Icon icon={mdiMagnify} size="17" class="shrink-0" />
+      <input
+        type="search"
+        class="min-w-0 grow bg-transparent text-sm outline-none"
+        placeholder={$t('search_albums')}
+        aria-label={$t('search_albums')}
+        bind:value={tree.search}
+      />
+    </label>
+    {#if catalog.isPending || regular.isPending || directory.isPending}
+      <p role="status" class="px-3 py-2 opacity-60">{$t('loading')}</p>
     {:else}
-      {#each presets.filter((preset) => !preset.folderId) as preset (preset.id)}
-        {@render ruleLink(preset)}
-      {/each}
-      {#each groups as folder (folder.id)}
-        <div class="group">
-          <div class="flex items-center">
-            <button
-              type="button"
-              class="shrink-0 rounded-full p-2 hover:bg-subtle"
-              aria-label={`${$t('saved_searches_toggle_folder')}: ${folder.name}`}
-              aria-expanded={tree.folders.has(folder.id)}
-              aria-controls={`saved-search-folder-${folder.id}`}
-              ondragover={(event) => !folder.regularOnly && hoverFolder(event, folder.id)}
-              ondrop={dropRule}
-              onclick={() => {
-                if (tree.folders.has(folder.id)) tree.folders.delete(folder.id);
-                else tree.folders.add(folder.id);
-              }}
-            >
-              <Icon icon={tree.folders.has(folder.id) ? mdiChevronDown : mdiChevronRight} size="14" class="shrink-0" />
-            </button>
-            <a
-              href={Route.albumGroups(folder.regularOnly ? { group: folder.name } : { folderId: folder.id })}
-              class="flex min-w-0 grow items-center gap-2 rounded-lg py-2 pr-1 text-sm font-medium hover:bg-subtle"
-              class:text-primary={selectedFolderId === folder.id}
-              class:bg-subtle={selectedFolderId === folder.id}
-              class:opacity-40={draggingFolderId === folder.id}
-              class:border-t-2={folderDropTarget?.id === folder.id && !folderDropTarget.after}
-              class:border-b-2={folderDropTarget?.id === folder.id && folderDropTarget.after}
-              class:border-primary={folderDropTarget?.id === folder.id}
-              class:ring-2={dropTarget?.id === folder.id}
-              class:ring-primary={dropTarget?.id === folder.id}
-              aria-current={selectedFolderId === folder.id ? 'page' : undefined}
-              draggable={!moving && !folder.regularOnly}
-              title={folder.regularOnly ? folder.name : folder.name + ' · ' + $t('saved_searches_drag_folder')}
-              oncontextmenu={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!folder.regularOnly && !moving) void modalManager.show(SavedSearchFolderEditor, { folder });
-              }}
-              ondragstart={(event) => !folder.regularOnly && startFolderDrag(event, folder.id)}
-              ondragend={endDrag}
-              ondragover={(event) => !folder.regularOnly && hoverFolder(event, folder.id)}
-              ondrop={dropRule}
-            >
-              <Icon icon={mdiFolderOutline} size="18" class="shrink-0" /><span class="min-w-0 truncate"
-                >{folder.name}</span
-              >
-            </a>
-            {#if !folder.regularOnly}<button
-                type="button"
-                class="shrink-0 rounded-sm p-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
-                aria-label={`${$t('saved_searches_rename_folder')}: ${folder.name}`}
-                onclick={() => modalManager.show(SavedSearchFolderEditor, { folder })}
-                ><Icon icon={mdiPencilOutline} size="14" /></button
-              >{/if}
-          </div>
-          {#if tree.folders.has(folder.id)}
-            <div id={`saved-search-folder-${folder.id}`} class="ps-6">
-              {#each (regular.data ?? []).filter((a) => a.customGroupName?.trim() === folder.name.trim()) as album (album.id)}
-                <a class="block truncate rounded-e-full px-3 py-2 hover:bg-subtle" href={Route.viewAlbum(album)}
-                  >{album.albumName || $t('unnamed_album')}</a
-                >
-              {/each}
-              {#each presets.filter((preset) => preset.folderId === folder.id) as preset (preset.id)}
-                {@render ruleLink(preset)}
-              {/each}
-            </div>
-          {/if}
+      {#if catalog.isError || regular.isError || directory.isError}
+        <Button
+          size="small"
+          variant="ghost"
+          onclick={() => {
+            if (catalog.isError) void catalog.refetch();
+            if (regular.isError) void regular.refetch();
+            if (directory.isError) void directory.refetch();
+          }}>{$t('retry')}</Button
+        >
+      {/if}
+      {#each categories as category (category.id)}
+        {const expanded = $derived(searching || !tree.collapsedCategories.has(category.id))}
+        <div class="mt-1 flex min-w-0 items-center">
+          <button
+            type="button"
+            class="shrink-0 rounded-sm p-1 hover:bg-subtle"
+            aria-expanded={expanded}
+            aria-label={category.name}
+            disabled={searching}
+            onclick={() => {
+              if (expanded) tree.collapsedCategories.add(category.id);
+              else tree.collapsedCategories.delete(category.id);
+            }}
+          >
+            <Icon icon={expanded ? mdiChevronDown : mdiChevronRight} size="16" /></button
+          >
+          <a
+            class="min-w-0 grow rounded-lg px-1 py-1.5 text-sm font-semibold wrap-anywhere hover:bg-subtle"
+            href={Route.albumCategory(category.id)}
+            class:text-primary={current.pathname === Route.albums() &&
+              current.searchParams.get('category') === (category.id || 'default') &&
+              !selectedFolderId}>{category.name}</a
+          >
         </div>
+        {#if expanded}
+          {#each category.groups as folder (folder.id)}
+            {const label = $derived(folder.name || $t('ungrouped'))}
+            {const opened = $derived(searching || tree.folders.has(folder.id))}
+            {const scope = $derived(
+              new URL(
+                albumScope(category.id || null, folder.name, folder.regularOnly ? undefined : folder.id),
+                page.url.href,
+              ),
+            )}
+            <div class="group ps-2">
+              <div class="flex items-center">
+                <button
+                  type="button"
+                  class="shrink-0 rounded-full p-1 hover:bg-subtle"
+                  aria-label={`${$t('saved_searches_toggle_folder')}: ${label}`}
+                  aria-expanded={opened}
+                  disabled={searching}
+                  aria-controls={`saved-search-folder-${folder.id}`}
+                  ondragover={(event) => !folder.regularOnly && hoverFolder(event, folder.id)}
+                  ondrop={dropRule}
+                  onclick={() => {
+                    if (tree.folders.has(folder.id)) tree.folders.delete(folder.id);
+                    else tree.folders.add(folder.id);
+                  }}
+                >
+                  <Icon icon={opened ? mdiChevronDown : mdiChevronRight} size="14" class="shrink-0" />
+                </button>
+                <a
+                  href={scope.pathname + scope.search.replaceAll('+', '%20')}
+                  class="flex min-w-0 grow items-center gap-1.5 rounded-lg border-y-2 border-transparent py-1 pr-1 text-sm font-medium hover:bg-subtle"
+                  class:text-primary={selectedFolderId === folder.id}
+                  class:bg-subtle={selectedFolderId === folder.id}
+                  class:opacity-40={draggingFolderId === folder.id}
+                  class:border-t-primary={folderDropTarget?.id === folder.id && !folderDropTarget.after}
+                  class:border-b-primary={folderDropTarget?.id === folder.id && folderDropTarget.after}
+                  class:ring-2={dropTarget?.id === folder.id}
+                  class:ring-primary={dropTarget?.id === folder.id}
+                  aria-current={selectedFolderId === folder.id ? 'page' : undefined}
+                  draggable={!moving && !folder.regularOnly}
+                  title={folder.regularOnly ? label : folder.name + ' · ' + $t('saved_searches_drag_folder')}
+                  oncontextmenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!folder.regularOnly && !moving) void modalManager.show(SavedSearchFolderEditor, { folder });
+                  }}
+                  ondragstart={(event) => !folder.regularOnly && startFolderDrag(event, folder.id)}
+                  ondragend={endDrag}
+                  ondragover={(event) => !folder.regularOnly && hoverFolder(event, folder.id)}
+                  ondrop={dropRule}
+                >
+                  <Icon icon={mdiFolderOutline} size="18" class="shrink-0" /><span class="min-w-0 wrap-anywhere"
+                    >{label}</span
+                  >
+                </a>
+                {#if !folder.regularOnly}<button
+                    type="button"
+                    class="shrink-0 rounded-sm p-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+                    aria-label={`${$t('saved_searches_rename_folder')}: ${folder.name}`}
+                    onclick={() => modalManager.show(SavedSearchFolderEditor, { folder })}
+                    ><Icon icon={mdiPencilOutline} size="14" /></button
+                  >{/if}
+              </div>
+
+              {#if opened}
+                <div id={`saved-search-folder-${folder.id}`} class="ms-3 border-s ps-1">
+                  {#each folder.entries as album (album.id)}
+                    {#if 'preset' in album}
+                      {@render ruleLink(album.preset, scope)}
+                    {:else}
+                      <a
+                        class="flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-subtle"
+                        class:text-primary={page.url.pathname === Route.viewAlbum(album)}
+                        aria-current={page.url.pathname === Route.viewAlbum(album) ? 'page' : undefined}
+                        href={withAlbumScope(Route.viewAlbum(album), scope)}
+                      >
+                        <Icon icon={mdiImageAlbum} size="16" class="mt-0.5 shrink-0" /><span
+                          class="min-w-0 wrap-anywhere">{album.albumName || $t('unnamed_album')}</span
+                        ></a
+                      >
+                    {/if}
+                  {/each}
+                </div>
+              {/if}
+            </div>
+          {/each}
+        {/if}
+      {:else}
+        <p role="status" class="px-2 py-1.5 text-immich-fg/70 dark:text-immich-dark-fg/70">{$t('no_albums_found')}</p>
       {/each}
       {#if draggingId}
         <button

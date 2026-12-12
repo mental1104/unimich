@@ -1,3 +1,8 @@
+## 2026-12-13 Web 相册侧栏与相册页共用分组和搜索
+- 基于 dev 9dbe1f40a 工作区构建，沿用官方 v3.4.2，无上游同步。album-directory.ts、AlbumsList、相册页、SavedSearchesSidebar 共用大组、分组、检索和混排逻辑，保留 Fork 智能文件夹排序和编辑、账号自定义相簿顺序及原权限。长名称换行，拖动提示不挤动列表。UserSidebar、RecentAlbums 和偏好设置按账号在浏览器保存最多三个最近访问 ID，无记录时回退最近更新。未改 API、数据库或原生客户端。
+- Mac 内置盘复用 Web 依赖，TypeScript、Svelte、ESLint、Vite 和 23 项 Vitest 通过。Web 3.4.2 Chromium 本地及 NAS 静态页面各通过 16 项 Playwright 模拟接口测试，含混合相簿、搜索、返回和排序，390px 拖动额外重复 3 次通过。未验证真实账号图库、移动客户端。
+- NAS web-album-tree-1212 私有暂存中误传的 Web 源目录和压缩包已在发布前清理。重新从 build 打包，1302 文件 SHA256、/albums 入口及 ping、健康检查通过。清理两端 22 MiB 临时包及 NAS 44 MiB 解包目录，保留校验记录和 previous.tar.gz。导航异常时恢复该备份并重启 immich_server。
+
 2026-12-12 流水线节点显示执行中的文件名
 - 源自 dev 2b2bd4b6b，沿用官方 v3.4.2，无上游同步。Go 新增仅管理员且需 queueJob.read 的 GET /api/fork/active-files，按白名单只读 Valkey active 作业并批量解析资产或人脸对应文件名，不返回目录。Web ActiveFiles 在全库节点详情每 3 秒更新，关闭停止，最多 100 项。区分 XMP、批次成员、无法定位文件的任务及读取失败。手机与 Web 上传无实时清单，全库索引批次缺少逐文件标识，手机指纹仅展示已报告项。
 - 保留原 SDK/队列接口，扩展说明见 openapi/README.md，旧校验工具引用已移除的 TS 控制器。无数据库迁移或调度变更。Mac 内置盘复用依赖。Go 定向单测、linux/amd64 vet 和 API 构建通过，隔离 PostgreSQL 17 + Valkey 9 验证视频元数据、人脸、日期与手机指纹任务移出 active 后消失。Web tsc、Svelte、相关 ESLint/Prettier、Vite 和 Chromium 队列 8 项通过，含刷新、错误和停止轮询。

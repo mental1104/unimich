@@ -17,7 +17,8 @@
     locale,
     type AlbumViewSettings,
   } from '#lib/stores/preferences.store.ts';
-  import { moveAlbum, orderAlbums } from '#lib/utils/album-order.ts';
+  import { albumMatcher, categoryFor, mixedEntries } from '#lib/utils/album-directory.ts';
+  import { moveAlbum } from '#lib/utils/album-order.ts';
   import {
     getSelectedAlbumGroupOption,
     sortAlbums,
@@ -25,7 +26,6 @@
     type AlbumGroup,
     type SmartAlbum,
   } from '#lib/utils/album-utils.ts';
-  import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button } from '@immich/ui';
   import { groupBy } from 'lodash-es';
@@ -191,36 +191,17 @@
       }
     }
   });
-  const normalizedSearchQuery = $derived(normalizeSearchString(searchQuery));
-  /** @param groupName 原分组名。@returns 个人归属；空字符串表示虚拟默认大组。 */
-  function categoryFor(groupName: string | null | undefined) {
-    return directory?.groups.find((group) => group.groupName === (groupName?.trim() || ''))?.categoryId ?? '';
-  }
   // 大组和左栏分组同时限定结果，后续文字搜索和全选均沿用这一范围。
   const categoryAlbums = $derived(
     albums.filter(
       (album) =>
-        (categoryId === null || categoryFor(album.customGroupName) === categoryId) &&
+        (categoryId === null || categoryFor(directory, album.customGroupName) === categoryId) &&
         (groupName === null || (album.customGroupName?.trim() || '') === groupName),
     ),
   );
-  function matches<T extends { albumName: string; description?: string; customGroupName?: string | null }>(items: T[]) {
-    return normalizedSearchQuery
-      ? items.filter(
-          ({ albumName, description = '', customGroupName }) =>
-            normalizeSearchString(albumName).includes(normalizedSearchQuery) ||
-            normalizeSearchString(description).includes(normalizedSearchQuery) ||
-            normalizeSearchString(customGroupName?.trim() || $t('ungrouped')).includes(normalizedSearchQuery) ||
-            (directory &&
-              normalizeSearchString(
-                directory?.categories.find((category) => category.id === categoryFor(customGroupName))?.name ??
-                  $t('album_category_default'),
-              ).includes(normalizedSearchQuery)),
-        )
-      : items;
-  }
-  const filteredAlbums = $derived(matches(categoryAlbums));
-  const filteredSmart = $derived(matches(smartAlbums));
+  const match = $derived(albumMatcher(searchQuery, directory, $t('ungrouped'), $t('album_category_default')));
+  const filteredAlbums = $derived(categoryAlbums.filter((album) => match(album)));
+  const filteredSmart = $derived(smartAlbums.filter((album) => match(album)));
 
   let albumGroupOption = $derived(getSelectedAlbumGroupOption(userSettings));
   let groupedAlbums = $derived.by(() => {
@@ -252,17 +233,9 @@
     );
   }
   const onMove = $derived(custom && !selectionMode && !flat ? reorder : undefined);
-  const entries = $derived.by(() => {
-    const regular = groupedAlbums[0]?.albums ?? [];
-    if (custom) return orderAlbums([...regular, ...filteredSmart], savedOrder);
-    if (filteredSmart.length === 0) return regular;
-    const result = [...regular, ...filteredSmart];
-    if (userSettings.sortBy === AlbumSortBy.Title) {
-      const sign = stringToSortOrder(userSettings.sortOrder) === SortOrder.Desc ? -1 : 1;
-      result.sort((a, b) => sign * a.albumName.localeCompare(b.albumName, $locale));
-    }
-    return result;
-  });
+  const entries = $derived(
+    mixedEntries(groupedAlbums[0]?.albums ?? [], filteredSmart, userSettings, $locale, custom ? savedOrder : undefined),
+  );
   // TODO get rid of this
   $effect(() => {
     albumGroupIds = groupedAlbums.map(({ id }) => id);

@@ -1,0 +1,91 @@
+import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
+import type { SearchPresetCatalog, SearchPresetFolder } from '#lib/queries/search-preset.query.ts';
+import { AlbumSortBy, SortOrder, type AlbumViewSettings } from '#lib/stores/preferences.store.ts';
+import { orderAlbums } from '#lib/utils/album-order.ts';
+import { stringToSortOrder, type SmartAlbum } from '#lib/utils/album-utils.ts';
+import { normalizeSearchString } from '#lib/utils/string-utils.ts';
+import type { AlbumResponseDto } from '@immich/sdk';
+
+export type DirectoryAlbum = AlbumResponseDto | SmartAlbum;
+export function smartEntries(catalog?: SearchPresetCatalog): SmartAlbum[] {
+  const folders = new Map(catalog?.folders.map((f) => [f.id, f.name.trim()]));
+  return (catalog?.presets ?? []).map((preset) => ({
+    id: 'smart:' + preset.id,
+    albumName: preset.name,
+    customGroupName: folders.get(preset.folderId ?? '') ?? '',
+    preset,
+  }));
+}
+
+export function categoryFor(directory: AlbumCategoryState | undefined, name?: string | null) {
+  return directory?.groups.find((g) => g.groupName === (name?.trim() || ''))?.categoryId ?? '';
+}
+
+export function albumMatcher(
+  query: string,
+  directory: AlbumCategoryState | undefined,
+  ungrouped: string,
+  defaultName: string,
+) {
+  const term = normalizeSearchString(query.trim());
+  return (album: DirectoryAlbum) => {
+    if (!term) return true;
+    const name = album.customGroupName?.trim() || '';
+    const parent = directory?.categories.find((c) => c.id === categoryFor(directory, name));
+    return [
+      album.albumName,
+      'description' in album ? album.description : '',
+      name || ungrouped,
+      parent?.name ?? defaultName,
+    ].some((value = '') => normalizeSearchString(value).includes(term));
+  };
+}
+
+// 先按名称将两种来源的分组混排，保留已保存的文件夹相对顺序，未分组始终置底。
+export function directoryGroups(
+  albums: DirectoryAlbum[],
+  folders: SearchPresetFolder[],
+  locale: string,
+  includeEmpty = false,
+) {
+  const items = new Map<string, DirectoryAlbum[]>();
+  for (const album of albums) {
+    const name = album.customGroupName?.trim() || '';
+    if (!items.has(name)) items.set(name, []);
+    items.get(name)?.push(album);
+  }
+  const known = new Map(folders.map((f) => [f.name.trim(), f.id]));
+  for (const name of known.keys()) if (!items.has(name)) items.set(name, []);
+  const ordered = [...known.keys()];
+  let index = 0;
+  return [...items.keys()]
+    .sort((a, b) => (a ? (b ? a.localeCompare(b, locale, { numeric: true }) : -1) : 1))
+    .map((key) => {
+      const name = known.has(key) ? ordered[index++] : key;
+      const entries = items.get(name) ?? [];
+      return {
+        id: known.get(name) ?? (name ? 'group:' + name : 'ungrouped'),
+        name,
+        regularOnly: !known.has(name),
+        entries,
+        count: entries.length,
+      };
+    })
+    .filter((group) => includeEmpty || group.count > 0);
+}
+
+export function mixedEntries(
+  regular: AlbumResponseDto[],
+  smart: SmartAlbum[],
+  settings: AlbumViewSettings,
+  locale: string,
+  custom?: string[],
+) {
+  const result = [...regular, ...smart];
+  if (custom) return orderAlbums(result, custom);
+  if (smart.length > 0 && settings.sortBy === AlbumSortBy.Title) {
+    const sign = stringToSortOrder(settings.sortOrder) === SortOrder.Desc ? -1 : 1;
+    result.sort((a, b) => sign * a.albumName.localeCompare(b.albumName, locale));
+  }
+  return result;
+}

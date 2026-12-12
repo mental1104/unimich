@@ -5,6 +5,7 @@
   import Albums from '#lib/components/album-page/AlbumsList.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
+  import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
@@ -13,18 +14,24 @@
   import { getSearchCatalogQuery, searchFolderMoveMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
-  import { AlbumFilter, AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
+  import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
+  import { albumMatcher, categoryFor, directoryGroups, smartEntries } from '#lib/utils/album-directory.ts';
   import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { Button, modalManager } from '@immich/ui';
   import { mdiArrowDown, mdiArrowUp } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import AlbumsControls from '../../AlbumsControls.svelte';
   import type { PageData } from './$types';
+
+  onDestroy(() => {
+    tree.search = '';
+  });
 
   interface Props {
     data: PageData;
@@ -60,14 +67,7 @@
   // 首次加载时并行请求两份目录，避免只渲染规则并抢先为每张智能卡片请求封面。
   const loadingDirectory = $derived(queries.ownedAlbums.isPending || smartCatalog.isPending);
   const folders = $derived(smartCatalog.data?.folders ?? []);
-  const smartAlbums = $derived(
-    (smartCatalog.data?.presets ?? []).map((preset) => ({
-      id: 'smart:' + preset.id,
-      albumName: preset.name,
-      customGroupName: folders.find((f) => f.id === preset.folderId)?.name.trim() ?? '',
-      preset,
-    })),
-  );
+  const smartAlbums = $derived(smartEntries(smartCatalog.data));
   const groupNames = $derived(
     [...new Set([...allAlbums, ...smartAlbums].map((album) => album.customGroupName?.trim() || ''))].sort(),
   );
@@ -107,21 +107,13 @@
       const filter = findFilterOption($albumViewSettings.filter);
       if (filter === AlbumFilter.Owned && !('preset' in album) && !isAlbumOwner(album)) return false;
       if (filter === AlbumFilter.Shared && sharedAlbums.every(({ id }) => id !== album.id)) return false;
-      const parent =
-        directory.data?.groups.find((group) => group.groupName === (album.customGroupName?.trim() || ''))?.categoryId ??
-        '';
+      const parent = categoryFor(directory.data, album.customGroupName);
       return categoryId === null || parent === categoryId;
     }),
   );
-  const navigationGroups = $derived(
-    [...new Set(categoryAlbums.map((album) => album.customGroupName?.trim() || ''))]
-      .sort((a, b) => (a ? (b ? a.localeCompare(b) : -1) : 1))
-      .map((name) => ({
-        name,
-        count: categoryAlbums.filter((album) => (album.customGroupName?.trim() || '') === name).length,
-      })),
-  );
-
+  const match = $derived(albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default')));
+  const matchedAlbums = $derived(categoryAlbums.filter((album) => match(album)));
+  const navigationGroups = $derived(directoryGroups(matchedAlbums, folders, $locale));
   /** 切换顶部大组时回到其全部分组；id为null时跨大组，空字符串为默认大组。 */
   function selectCategory(id: string | null) {
     categoryId = id;
@@ -144,7 +136,7 @@
       smartCatalog.data &&
       !folder &&
       groupName !== null &&
-      navigationGroups.every(({ name }) => name !== groupName)
+      categoryAlbums.every((album) => (album.customGroupName?.trim() || '') !== groupName)
     )
       groupName = null;
   });
@@ -154,13 +146,12 @@
       categoryId = null;
   });
 
-  let searchInput = $state('');
-  const searchQuery = $derived(searchInput);
+  const searchQuery = $derived(tree.search);
 
   // 绑定值直接驱动筛选，避免oninput先于bind更新时读取上一字符。
   const onSearch = noop;
   const onReset = () => {
-    searchInput = '';
+    tree.search = '';
   };
   // 分组由左栏统一导航；仅在本页平铺结果，不改写已有偏好或其他页面的折叠状态。
   const workspaceSettings = $derived({ ...$albumViewSettings, groupBy: AlbumGroupBy.None });
@@ -231,7 +222,7 @@
         {selectedPresets}
         {groupNames}
         {selectionMode}
-        bind:searchQuery={searchInput}
+        bind:searchQuery={tree.search}
         {onSearch}
         {onReset}
         onSelectAll={selectAllAlbums}
@@ -293,7 +284,7 @@
             onclick={() => selectGroup(null)}
           >
             <span class="grow whitespace-nowrap md:whitespace-normal">{$t('album_all_groups')}</span><span
-              class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{categoryAlbums.length}</span
+              class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{matchedAlbums.length}</span
             >
           </button>
           {#each navigationGroups as group (group.name)}

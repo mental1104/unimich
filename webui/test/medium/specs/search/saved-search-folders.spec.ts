@@ -66,7 +66,10 @@ for (const width of [1440, 390]) {
     expect(await main.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await expect(main.getByRole('heading', { name: 'Steam screenshots', exact: true })).toHaveCount(0);
     const openSidebar = async () => {
-      if (width < 640) await page.getByRole('button', { name: 'main_menu', exact: true }).click();
+      if (width < 640) {
+        await page.getByRole('button', { name: 'main_menu', exact: true }).click();
+        await expect(page.getByTestId('sidebar-parent')).toHaveCSS('width', '256px');
+      }
     };
     await openSidebar();
     const switchLink = page.getByRole('link', { name: longName, exact: true });
@@ -104,6 +107,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'saved_searches_folder_down', exact: true }).click();
     await expect.poll(() => catalog.folders.map((f) => f.id)).toEqual([b, a, c]);
     await openSidebar();
+    await expect(page.locator('#saved-search-rule-tree a[href*="folderId="]').first()).toHaveText('Steam 游戏');
     await switchLink.dragTo(steamLink, { targetPosition: { x: 50, y: 2 } });
     await expect.poll(() => catalog.folders.map((f) => f.id)).toEqual([a, b, c]);
     expect(page.url()).toBe(url);

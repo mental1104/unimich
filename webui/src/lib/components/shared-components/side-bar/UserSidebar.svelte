@@ -5,10 +5,11 @@
   import SidebarGroupHeader from '#lib/components/shared-components/side-bar/SidebarGroupHeader.svelte';
   import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
-  import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
+  import { recentAlbumVisits, recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
   import { NavbarItem } from '@immich/ui';
   import {
     mdiAccount,
@@ -34,6 +35,15 @@
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
+
+  $effect(() => {
+    const account = authManager.user.id;
+    const ruleId = page.url.pathname.startsWith(Route.savedSearches()) ? page.url.searchParams.get('ruleId') : null;
+    const id = ruleId ? 'smart:' + ruleId : page.params.albumId;
+    if (!id) return;
+    const visits = $recentAlbumVisits[account] ?? [];
+    if (visits[0] !== id) $recentAlbumVisits[account] = [id, ...visits.filter((item) => item !== id)].slice(0, 3);
+  });
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -64,7 +74,7 @@
   />
   {#if $recentAlbumsDropdown}
     <div id="recent-albums">
-      <RecentAlbums />
+      {#if !tree.search.trim()}<RecentAlbums />{/if}
       <div class="ps-4"><SavedSearchesSidebar /></div>
     </div>
   {/if}

@@ -27,7 +27,9 @@ const test = base.extend({
 });
 
 /** 桩出既有场景分组和地名依赖，不改变待测搜索查询。 */
+
 test.beforeEach(async ({ context, api }) => {
+  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
 });
@@ -93,8 +95,8 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
   await page.getByRole('button', { name: '展开或收起相册分组', exact: true }).click();
   await expect(page).toHaveURL(Route.photos());
   await page.getByRole('button', { name: '展开或收起文件夹: 旅行与生活', exact: true }).click();
-  await page.getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
-  await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId }));
+  await page.getByTestId('album-directory').getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
+  await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId, folderId }));
   await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
   await expect
     .poll(async () => app.timeline.thumbnail(assets[0]).evaluate((element) => element.getBoundingClientRect().height))
@@ -121,18 +123,19 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
   }
 
   // 切换规则只替换右侧照片，原规则条件不混入下一次请求。
+  await page.getByRole('button', { name: '展开或收起文件夹: 未分组' }).click();
   await page.getByRole('link', { name: '高感光度照片', exact: true }).click();
   await expect(app.timeline.thumbnail(assets[80])).toBeVisible();
   await expect(app.timeline.thumbnail(assets[0])).toHaveCount(0);
   expect(api.searchAssets).toHaveBeenCalledWith({
     body: expect.objectContaining({ filter: expect.objectContaining({ iso: { gte: 1600 } }) }),
   });
-  await page.getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
+  await page.getByTestId('album-directory').getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
   await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
   await app.timeline.thumbnail(assets[0]).click();
   await app.viewer.waitForAsset(assets[0]);
   await page.goBack();
-  await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId }));
+  await expect(page).toHaveURL(Route.savedSearches({ ruleId: firstId, folderId }));
   await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
 
   await page.getByRole('button', { name: '编辑', exact: true }).click();
@@ -143,7 +146,7 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
   await dialog.getByRole('combobox', { name: '所属文件夹' }).selectOption('');
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '旅途精选', exact: true })).toBeVisible();
+  await expect(page.getByTestId('album-directory').getByRole('link', { name: '旅途精选', exact: true })).toBeVisible();
   await page.reload();
   await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
   await expect(page.locator('#search-chips')).toHaveCount(0);
@@ -261,9 +264,9 @@ test('drags rules between ordered positions and folders without changing conditi
   await page.getByRole('button', { name: '展开或收起文件夹: 测试相机', exact: true }).click();
   const tree = page.locator('#saved-search-rule-tree');
   const links = tree.locator('a[href*="ruleId="]');
-  const one = page.getByRole('link', { name: '拖拽规则1', exact: true });
-  const two = page.getByRole('link', { name: '拖拽规则2', exact: true });
-  const three = page.getByRole('link', { name: '拖拽规则3', exact: true });
+  const one = tree.getByRole('link', { name: '拖拽规则1', exact: true });
+  const two = tree.getByRole('link', { name: '拖拽规则2', exact: true });
+  const three = tree.getByRole('link', { name: '拖拽规则3', exact: true });
   await three.dragTo(one, { targetPosition: { x: 20, y: 3 } });
   await expect(links).toHaveText(['拖拽规则3', '拖拽规则1', '拖拽规则2']);
   expect(moves.at(-1)).toEqual({ id: third, folderId: folderA, beforeId: first });
@@ -283,12 +286,13 @@ test('drags rules between ordered positions and folders without changing conditi
   await page.reload();
   await page.getByRole('button', { name: '展开或收起相册分组', exact: true }).click();
   await page.getByRole('button', { name: '展开或收起文件夹: 测试相机', exact: true }).click();
+  await page.getByRole('button', { name: '展开或收起文件夹: 未分组' }).click();
   await expect(one).toBeVisible();
-  await expect(links).toHaveText(['拖拽规则1', '拖拽规则3', '拖拽规则2']);
+  await expect(links).toHaveText(['拖拽规则3', '拖拽规则2', '拖拽规则1']);
   fail = true;
   await two.dragTo(three, { targetPosition: { x: 20, y: 3 } });
   await expect(tree).toHaveAttribute('aria-busy', 'false');
-  await expect(links).toHaveText(['拖拽规则1', '拖拽规则3', '拖拽规则2']);
+  await expect(links).toHaveText(['拖拽规则3', '拖拽规则2', '拖拽规则1']);
   for (const rule of catalog.presets)
     expect(rule.conditions).toEqual(original.find((item) => item.id === rule.id)?.conditions);
   await expect(page).toHaveURL(Route.photos());
@@ -348,4 +352,64 @@ test('edits sidebar rules and renames folders in place without navigating', asyn
   await expect(dialog).toHaveCount(0);
   expect(writes).toBe(2);
   await expect(page).toHaveURL(Route.photos());
+});
+
+test('searches one nested directory across sidebar and album page', async ({ page, context, data }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  const folder = { id: crypto.randomUUID(), name: 'Nintendo Switch 游戏截图合集' };
+  const travel = { id: crypto.randomUUID(), name: '旅行' };
+  const asset = factory.asset({ ownerId: data.user.id });
+  data.addAssets(asset);
+  data.addAlbums([
+    factory.album({ albumName: '山谷清晨', customGroupName: '雪山', description: '霞光' }),
+    factory.album({ albumName: '旅程存档', customGroupName: folder.name }),
+    factory.album({ albumName: '日常记录', customGroupName: null }),
+  ]);
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [travel], groups: [{ groupName: '雪山', categoryId: travel.id }] } }),
+  );
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({
+      json: {
+        folders: [folder],
+        presets: [
+          {
+            id: crypto.randomUUID(),
+            name: '游戏精选',
+            folderId: folder.id,
+            coverAssetId: asset.id,
+            conditions: { isFavorite: true },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(Route.albums());
+  const tree = page.locator('#saved-search-rule-tree');
+  if (!(await tree.isVisible())) await page.getByRole('button', { name: '展开或收起相册分组' }).click();
+  const search = tree.getByRole('searchbox');
+  await expect(tree.getByRole('link', { name: '旅行', exact: true })).toHaveAttribute(
+    'href',
+    Route.albumCategory(travel.id),
+  );
+  await expect(tree.getByRole('link', { name: '未分组', exact: true })).toBeVisible();
+  await tree.getByRole('button', { name: '展开或收起文件夹: ' + folder.name }).click();
+  await expect(tree.getByRole('link', { name: '旅程存档' })).toBeVisible();
+  await expect(tree.getByRole('link', { name: '游戏精选' })).toBeVisible();
+  await expect(tree.getByRole('link', { name: folder.name })).toHaveCount(1);
+  await expect(tree.getByRole('link', { name: folder.name }).locator('span').last()).toHaveCSS('white-space', 'normal');
+  await page.getByTestId('sidebar-parent').screenshot({ path: info.outputPath('sidebar.png') });
+  await search.fill('霞光');
+  const main = page.getByPlaceholder('搜索相簿、描述或分组');
+  await expect(main).toHaveValue('霞光');
+  await expect(tree.getByRole('link', { name: '山谷清晨' })).toBeVisible();
+  await expect(page.getByTestId('album-card')).toHaveCount(1);
+  await expect(tree.getByRole('link', { name: folder.name })).toHaveCount(0);
+  await main.fill('游戏精选');
+  await expect(search).toHaveValue('游戏精选');
+  await expect(tree.getByRole('link', { name: '游戏精选' })).toBeVisible();
+  await expect(tree.getByRole('link', { name: '旅程存档' })).toHaveCount(0);
+  await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
+  await search.clear();
+  await expect(tree.getByRole('link', { name: '旅程存档' })).toBeVisible();
 });
