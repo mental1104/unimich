@@ -299,3 +299,25 @@ func (s *MediaStore) unifiedDetails(ctx context.Context, order, allowed []string
 	}
 	return result, nil
 }
+
+// UnifiedLatestText 为展示封面读取最新文字匹配，复用同一授权与字段匹配，不创建语义搜索任务。
+func (s *MediaStore) UnifiedLatestText(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest) (*string, error) {
+	b, e := unifiedBase(user, elevated, q)
+	if e != nil {
+		return nil, e
+	}
+	matches, e := s.unifiedMatches(ctx, &b, *q.Query)
+	if e != nil {
+		return nil, e
+	}
+	b.conditions = append(b.conditions, "("+unifiedTextUnion(matches)+")")
+	var id string
+	e = s.pool.QueryRow(ctx, `SELECT asset.id::text FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE `+strings.Join(b.conditions, " AND ")+` ORDER BY asset."fileCreatedAt" DESC,asset.id DESC LIMIT 1`, b.args...).Scan(&id)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	return &id, nil
+}

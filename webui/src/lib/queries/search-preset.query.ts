@@ -1,6 +1,17 @@
+import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
+import { unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
-import { getBaseUrl } from '@immich/sdk';
+import {
+  AssetOrder,
+  AssetVisibility,
+  SearchOrderField,
+  getBaseUrl,
+  searchAssets,
+  searchSmart,
+  type MetadataSearchDto,
+  type SmartSearchDto,
+} from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 /** 当前账号登记项；内置登记项不存储在用户表中。 */
@@ -9,6 +20,7 @@ export interface SearchPreset {
   name: string;
   conditions: SearchPresetConditions;
   folderId?: string | null;
+  coverAssetId?: string | null;
 }
 export const searchPresetsQueryKey = ['fork-search-presets'];
 
@@ -127,4 +139,60 @@ export const searchPresetMoveMutation = () =>
   asMutation(moveSearchPreset, {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
     meta: { error: { toast: 'errors.something_went_wrong' } },
+  });
+
+/** 封面单独写入，避免覆盖其他浏览器刚修改的搜索条件。 */
+export const searchPresetCoverMutation = () =>
+  asMutation(
+    async ({ id, assetId }: { id: string; assetId: string | null }) => {
+      const response = await fetch(`${getBaseUrl()}/fork/search-presets/${id}/cover`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assetId }),
+      });
+      if (!response.ok) throw new Error(`Search cover update failed: ${response.status}`);
+    },
+    {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: searchCatalogQueryKey }),
+      meta: { error: { toast: 'errors.something_went_wrong' } },
+    },
+  );
+
+/** 卡片自动封面读取；文字匹配直接取最新照片，不创建后台语义搜索。 */
+export const getSearchPresetCoverQuery = (preset: SearchPreset) =>
+  queryOptions({
+    queryKey: ['saved-search-latest', preset.id, preset.conditions],
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const terms = getSearchPresetQuery(preset.conditions) as MetadataSearchDto &
+        Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
+      const options = {
+        ...terms,
+        page: 1,
+        size: 1,
+        ...(terms.filter
+          ? {
+              orderBy: { field: SearchOrderField.FileCreatedAt, direction: AssetOrder.Desc },
+              filter: { ...terms.filter, visibility: terms.filter.visibility ?? { eq: AssetVisibility.Timeline } },
+            }
+          : { order: AssetOrder.Desc, visibility: terms.visibility ?? AssetVisibility.Timeline }),
+      };
+      const unified = unifiedTextQuery(options);
+      if (unified) {
+        const response = await fetch(`${getBaseUrl()}/fork/search-presets/cover-preview`, {
+          method: 'POST',
+          credentials: 'include',
+          signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(unified),
+        });
+        if (!response.ok) throw new Error(`Search cover preview failed: ${response.status}`);
+        return ((await response.json()) as { assetId: string | null }).assetId;
+      }
+      const result = terms.queryAssetId
+        ? await searchSmart({ smartSearchDto: options }, { signal })
+        : await searchAssets({ metadataSearchDto: options }, { signal });
+      return result.assets.items[0]?.id ?? null;
+    },
   });

@@ -348,3 +348,12 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 	}
 	return out, nil
 }
+
+// LatestText 复用统一搜索权限检查，只查询最新文字命中，不入队、不创建搜索游标。
+func (s *UnifiedSearch) LatestText(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest) (*string, error) {
+	q, e := s.scope(ctx, actor, q)
+	if e != nil {
+		return nil, e
+	}
+	return s.store.UnifiedLatestText(ctx, actor.User.ID, smartElevated(actor), q)
+}

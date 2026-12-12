@@ -31,7 +31,23 @@ func (s *MediaStore) SearchPresets(ctx context.Context, userID string, byPositio
 	for _, row := range rows {
 		result = append(result, searchPresetModel(row))
 	}
-	return result, e
+	if e != nil {
+		return nil, e
+	}
+	covers, e := s.q.SearchPresetCovers(ctx, userID)
+	if e != nil {
+		return nil, e
+	}
+	byID := map[string]string{}
+	for _, cover := range covers {
+		byID[cover.ID] = cover.AssetID
+	}
+	for i := range result {
+		if id, ok := byID[result[i].ID]; ok {
+			result[i].CoverAssetID = &id
+		}
+	}
+	return result, nil
 }
 
 // SearchPresetFolders 在 ctx 下按名称读取 userID 的一级目录。
@@ -66,8 +82,26 @@ func (s *MediaStore) UpdateSearchPreset(ctx context.Context, userID, id string, 
 
 // DeleteSearchPreset 在 ctx 下删除 userID/id，返回实际影响一行与否。
 func (s *MediaStore) DeleteSearchPreset(ctx context.Context, userID, id string) (bool, error) {
-	n, e := s.q.DeleteSearchPreset(ctx, sqlcgen.DeleteSearchPresetParams{UserId: userID, ID: id})
-	return n == 1, e
+
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return false, e
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	if _, e = q.LockSearchPresetOwner(ctx, userID); e != nil {
+		return false, e
+	}
+	n, e := q.DeleteSearchPreset(ctx, sqlcgen.DeleteSearchPresetParams{UserId: userID, ID: id})
+	if e != nil {
+		return false, e
+	}
+	if n == 1 {
+		if e = q.ClearSearchPresetCover(ctx, sqlcgen.ClearSearchPresetCoverParams{UserId: userID, Column2: id}); e != nil {
+			return false, e
+		}
+	}
+	return n == 1, tx.Commit(ctx)
 }
 
 // SaveSearchPresetFolder 在 ctx 下为 userID 保存 name；id 空时新建，其他情况只改自有目录。
@@ -156,4 +190,44 @@ func (s *MediaStore) MoveSearchPreset(ctx context.Context, userID, id string, p 
 		return false, e
 	}
 	return true, nil
+}
+
+// SetSearchPresetCover 使用同一 owner 锁避免删除规则与写入封面交叉；无目标时不泄漏其他账号资料。
+func (s *MediaStore) SetSearchPresetCover(ctx context.Context, userID, id string, assetID *string) (bool, error) {
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return false, e
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	if _, e = q.LockSearchPresetOwner(ctx, userID); e != nil {
+		return false, e
+	}
+	rows, e := q.SearchPresets(ctx, sqlcgen.SearchPresetsParams{UserID: userID, ByPosition: true})
+	if e != nil {
+		return false, e
+	}
+	found := false
+	for _, row := range rows {
+		if row.ID == id {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return false, nil
+	}
+	if assetID == nil {
+		e = q.ClearSearchPresetCover(ctx, sqlcgen.ClearSearchPresetCoverParams{UserId: userID, Column2: id})
+	} else {
+		var n int64
+		n, e = q.SetSearchPresetCover(ctx, sqlcgen.SetSearchPresetCoverParams{UserID: userID, ID: id, AssetID: *assetID})
+		if e == nil && n == 0 {
+			return false, nil
+		}
+	}
+	if e != nil {
+		return false, e
+	}
+	return true, tx.Commit(ctx)
 }

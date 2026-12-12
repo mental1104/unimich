@@ -9,6 +9,20 @@ import (
 	"context"
 )
 
+const clearSearchPresetCover = `-- name: ClearSearchPresetCover :exec
+DELETE FROM public.user_metadata WHERE "userId"=$1 AND key='fork-search-cover:'||$2::uuid::text
+`
+
+type ClearSearchPresetCoverParams struct {
+	UserId  string
+	Column2 string
+}
+
+func (q *Queries) ClearSearchPresetCover(ctx context.Context, arg ClearSearchPresetCoverParams) error {
+	_, err := q.db.Exec(ctx, clearSearchPresetCover, arg.UserId, arg.Column2)
+	return err
+}
+
 const createSearchPreset = `-- name: CreateSearchPreset :one
 INSERT INTO public.fork_search_preset(id,"userId",name,conditions,"folderId") VALUES(gen_random_uuid(),$1,$2,$3,$4)
 ON CONFLICT("userId",name) DO NOTHING RETURNING id, "userId", name, "folderId", "sortOrder", conditions
@@ -107,6 +121,41 @@ func (q *Queries) LockSearchPresetOwner(ctx context.Context, id string) (string,
 	return id_2, err
 }
 
+const searchPresetCovers = `-- name: SearchPresetCovers :many
+SELECT p.id, a.id AS asset_id FROM public.fork_search_preset p
+JOIN public.user_metadata m ON m."userId"=p."userId" AND m.key='fork-search-cover:'||p.id::text
+JOIN public.asset a ON a.id::text=m.value->>'assetId' AND (a."ownerId"=p."userId" OR (a.visibility='timeline' AND EXISTS(
+ SELECT 1 FROM public.partner access JOIN public."user" shared ON shared.id=access."sharedById" AND shared."deletedAt" IS NULL
+ WHERE access."sharedById"=a."ownerId" AND access."sharedWithId"=p."userId" AND access."inTimeline"))) AND a."deletedAt" IS NULL AND a.visibility<>'locked'
+WHERE p."userId"=$1
+`
+
+type SearchPresetCoversRow struct {
+	ID      string
+	AssetID string
+}
+
+// 封面是个人展示设置，复用 user_metadata，不改变搜索条件或数据库结构。
+func (q *Queries) SearchPresetCovers(ctx context.Context, userid string) ([]SearchPresetCoversRow, error) {
+	rows, err := q.db.Query(ctx, searchPresetCovers, userid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchPresetCoversRow{}
+	for rows.Next() {
+		var i SearchPresetCoversRow
+		if err := rows.Scan(&i.ID, &i.AssetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchPresetFolderExists = `-- name: SearchPresetFolderExists :one
 SELECT EXISTS(SELECT 1 FROM public.fork_search_preset_folder WHERE "userId"=$1 AND id=$2)::boolean
 `
@@ -187,6 +236,31 @@ func (q *Queries) SearchPresets(ctx context.Context, arg SearchPresetsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const setSearchPresetCover = `-- name: SetSearchPresetCover :execrows
+INSERT INTO public.user_metadata("userId",key,value)
+SELECT p."userId",'fork-search-cover:'||p.id::text,jsonb_build_object('assetId',a.id::text)
+FROM public.fork_search_preset p JOIN public.asset a ON a.id=$1::uuid
+ AND (a."ownerId"=p."userId" OR (a.visibility='timeline' AND EXISTS(
+ SELECT 1 FROM public.partner access JOIN public."user" shared ON shared.id=access."sharedById" AND shared."deletedAt" IS NULL
+ WHERE access."sharedById"=a."ownerId" AND access."sharedWithId"=p."userId" AND access."inTimeline"))) AND a."deletedAt" IS NULL AND a.visibility<>'locked'
+WHERE p.id=$2::uuid AND p."userId"=$3::uuid
+ON CONFLICT("userId",key) DO UPDATE SET value=EXCLUDED.value
+`
+
+type SetSearchPresetCoverParams struct {
+	AssetID string
+	ID      string
+	UserID  string
+}
+
+func (q *Queries) SetSearchPresetCover(ctx context.Context, arg SetSearchPresetCoverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSearchPresetCover, arg.AssetID, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setSearchPresetPosition = `-- name: SetSearchPresetPosition :exec

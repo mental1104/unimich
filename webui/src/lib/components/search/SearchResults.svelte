@@ -74,8 +74,12 @@
   import { page } from '$app/state';
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
-  type Props = { embedded?: boolean; searchTerms?: MetadataSearchDto | SmartSearchDto };
-  let { embedded = false, searchTerms }: Props = $props();
+  type Props = {
+    embedded?: boolean;
+    searchTerms?: MetadataSearchDto | SmartSearchDto;
+    onAssetClick?: (asset: AssetResponseDto) => void;
+  };
+  let { embedded = false, searchTerms, onAssetClick }: Props = $props();
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -627,7 +631,8 @@
   <section id="search-content">
     {#if searchResultAssets.length > 0}
       <GalleryViewer
-        enableAssetContextMenu
+        enableAssetContextMenu={!onAssetClick}
+        {onAssetClick}
         assets={searchResultAssets}
         matchTimelineSize={embedded}
         scrollTop={embedded ? embeddedScrollTop : undefined}

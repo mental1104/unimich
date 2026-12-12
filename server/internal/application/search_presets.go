@@ -106,3 +106,15 @@ func (s *SearchPresets) Move(ctx context.Context, actor domain.Actor, id string,
 	}
 	return nil
 }
+
+// SetCover 只修改 actor 的规则展示设置，不覆盖并发编辑的名称、条件或排序。
+func (s *SearchPresets) SetCover(ctx context.Context, actor domain.Actor, id string, assetID *string) error {
+	ok, e := s.store.SetSearchPresetCover(ctx, actor.User.ID, id, assetID)
+	if e != nil {
+		return e
+	}
+	if !ok {
+		return fault(domain.Missing, "Search preset or cover not found")
+	}
+	return nil
+}

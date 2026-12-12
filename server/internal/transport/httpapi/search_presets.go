@@ -14,10 +14,11 @@ type presetResponse struct {
 	Conditions json.RawMessage `json:"conditions"`
 }
 
-// presetCatalogResponse 为目录增加显式可空 folderId，旧接口不受影响。
+// presetCatalogResponse 为目录增加显式可空 folderId 与 coverAssetId，旧接口不受影响。
 type presetCatalogResponse struct {
 	presetResponse
-	FolderID *string `json:"folderId"`
+	FolderID     *string `json:"folderId"`
+	CoverAssetID *string `json:"coverAssetId"`
 }
 
 // presetDTO 将 value 转为原公开规则，不输出 owner/sortOrder。
@@ -25,15 +26,17 @@ func presetDTO(value domain.SearchPreset) presetResponse {
 	return presetResponse{ID: value.ID, Name: value.Name, Conditions: value.Conditions}
 }
 
-// searchPresetRoutes 注册九个 Fork 入口，分享身份默认拒绝，使用原 userPreference scope。
+// searchPresetRoutes 注册已保存搜索的 Fork 入口，分享身份默认拒绝，使用原 userPreference scope。
 func (s *Server) searchPresetRoutes(r chi.Router) {
 	base := "/api/fork/search-presets"
 	s.route(r, "GET", base, "userPreference.read", false, s.presetList)
 	s.route(r, "POST", base, "userPreference.update", false, s.presetCreate)
+	s.route(r, "POST", base+"/cover-preview", "asset.read", false, s.presetCoverPreview)
 	s.route(r, "GET", base+"/catalog", "userPreference.read", false, s.presetCatalog)
 	s.route(r, "POST", base+"/folders", "userPreference.update", false, s.presetFolderCreate)
 	s.route(r, "PATCH", base+"/folders/{id}", "userPreference.update", false, s.presetFolderUpdate)
 	s.route(r, "DELETE", base+"/folders/{id}", "userPreference.update", false, s.presetFolderDelete)
+	s.route(r, "PATCH", base+"/{id}/cover", "userPreference.update", false, s.presetCover)
 	s.route(r, "PATCH", base+"/{id}/position", "userPreference.update", false, s.presetMove)
 	s.route(r, "PATCH", base+"/{id}", "userPreference.update", false, s.presetUpdate)
 	s.route(r, "DELETE", base+"/{id}", "userPreference.update", false, s.presetDelete)
@@ -65,7 +68,7 @@ func (s *Server) presetCatalog(w http.ResponseWriter, r *http.Request, actor dom
 	}
 	presets := make([]presetCatalogResponse, 0, len(rows))
 	for _, row := range rows {
-		presets = append(presets, presetCatalogResponse{presetResponse: presetDTO(row), FolderID: row.FolderID})
+		presets = append(presets, presetCatalogResponse{presetResponse: presetDTO(row), FolderID: row.FolderID, CoverAssetID: row.CoverAssetID})
 	}
 	writeJSON(w, 200, struct {
 		Presets []presetCatalogResponse     `json:"presets"`
@@ -225,5 +228,49 @@ func (s *Server) presetMove(w http.ResponseWriter, r *http.Request, actor domain
 		return e
 	}
 	w.WriteHeader(204)
+	return nil
+}
+
+// presetCover 严格限定一个可空照片 ID，沿用规则权限和路径校验。
+func (s *Server) presetCover(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	id, e := notificationID(r)
+	if e != nil {
+		return e
+	}
+	var object map[string]json.RawMessage
+	if e = decode(r, &object); e != nil {
+		return e
+	}
+	if len(object) != 1 {
+		return invalidBody()
+	}
+	assetID, e := presetUUID(object["assetId"], true)
+	if e != nil {
+		return e
+	}
+	if e = s.presets.SetCover(r.Context(), actor, id, assetID); e != nil {
+		return e
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+// presetCoverPreview 读取文字条件下最新照片的 ID；HTTP 搜索条件仍由共用解析器及授权用例验证。
+func (s *Server) presetCoverPreview(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	var raw json.RawMessage
+	if e := decode(r, &raw); e != nil {
+		return e
+	}
+	q, e := parseSmartRequest(raw, false)
+	if e != nil {
+		return e
+	}
+	id, e := s.unifiedSearch.LatestText(r.Context(), actor, q)
+	if e != nil {
+		return e
+	}
+	writeJSON(w, 200, struct {
+		AssetID *string `json:"assetId"`
+	}{id})
 	return nil
 }

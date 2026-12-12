@@ -7,6 +7,7 @@ import (
 
 // UnifiedSearchStore 复用原授权范围；文字按渠道游标查询，智能近邻候选不包含任何文字命中。
 type UnifiedSearchStore interface {
+	UnifiedLatestText(context.Context, string, bool, domain.SmartSearchRequest) (*string, error)
 	UnifiedText(context.Context, string, bool, domain.SmartSearchRequest, domain.UnifiedPosition) (domain.UnifiedTextPage, error)
 	UnifiedCandidates(context.Context, string, bool, domain.SmartSearchRequest, string, int64) (domain.UnifiedCandidates, error)
 	UnifiedItems(context.Context, string, bool, domain.SmartSearchRequest, []string, bool) ([]domain.AssetDetail, error)

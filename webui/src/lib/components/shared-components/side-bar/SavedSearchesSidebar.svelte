@@ -31,7 +31,7 @@
   );
   const folders = $derived(catalog.data?.folders ?? []);
   const presets = $derived(catalog.data?.presets ?? []);
-  const selectedId = $derived(isSavedSearch ? (page.url.searchParams.get('ruleId') ?? presets[0]?.id ?? null) : null);
+  const selectedId = $derived(isSavedSearch ? page.url.searchParams.get('ruleId') : null);
 
   $effect(() => {
     if (!isSavedSearch) return;
@@ -129,18 +129,27 @@
   >
 {/snippet}
 
-<button
-  type="button"
-  class="flex w-full items-center gap-4 rounded-e-full py-3 ps-5 pe-4 text-left hover:bg-subtle hover:text-primary"
-  aria-expanded={tree.expanded}
-  aria-controls="saved-search-rule-tree"
-  onclick={() => (tree.expanded = !tree.expanded)}
->
-  <!-- 与NavbarItem保持相同左边距、图标尺寸及文字样式。 -->
-  <Icon icon={mdiBookmarkMultipleOutline} size="1.375em" class="shrink-0" /><span class="grow text-sm font-medium"
-    >{$t('saved_searches')}</span
-  ><Icon icon={tree.expanded ? mdiChevronDown : mdiChevronRight} size="18" />
-</button>
+<div class="flex items-center rounded-e-full hover:bg-subtle">
+  <a
+    href={Route.savedSearches()}
+    aria-current={isSavedSearch && !selectedId ? 'page' : undefined}
+    class="flex min-w-0 grow items-center gap-4 rounded-e-full py-3 ps-5 text-sm font-medium hover:text-primary"
+    class:text-primary={isSavedSearch && !selectedId}
+  >
+    <Icon icon={mdiBookmarkMultipleOutline} size="1.375em" class="shrink-0" />
+    <span class="truncate">{$t('saved_searches')}</span>
+  </a>
+  <button
+    type="button"
+    class="rounded-full p-3 hover:text-primary"
+    aria-label={$t('saved_searches_toggle')}
+    aria-expanded={tree.expanded}
+    aria-controls="saved-search-rule-tree"
+    onclick={() => (tree.expanded = !tree.expanded)}
+  >
+    <Icon icon={tree.expanded ? mdiChevronDown : mdiChevronRight} size="18" />
+  </button>
+</div>
 {#if tree.expanded}
   <div aria-busy={moving} id="saved-search-rule-tree" class="ps-7 pb-2 text-sm" aria-label={$t('saved_searches')}>
     {#if catalog.isPending}<p role="status" class="px-3 py-2 opacity-60">{$t('loading')}</p>

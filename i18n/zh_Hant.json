@@ -2673,5 +2673,12 @@
   "search_semantic_pending": "正在準備智慧補充結果",
   "search_semantic_failed": "智慧補充暫時無法使用，仍可查看文字結果。",
   "search_expired": "搜尋工作階段已過期，請重新搜尋。",
-  "search_restart": "重新搜尋"
+  "search_restart": "重新搜尋",
+  "saved_searches_toggle": "展開或收起已儲存搜尋",
+  "saved_searches_select_cover": "選擇封面",
+  "saved_searches_auto_cover": "恢復最新照片封面",
+  "saved_searches_cover_hint": "點擊一張符合的照片，將它設為此規則的封面。",
+  "saved_searches_overview_hint": "按資料夾瀏覽已儲存的規則，開啟後查看持續更新的符合照片。",
+  "saved_searches_custom_cover": "自訂封面",
+  "saved_searches_latest_cover": "最新照片"
 }

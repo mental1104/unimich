@@ -38,6 +38,7 @@
 
   /** 媒体网格与查看器的输入；默认使用整页滚动，内部容器可显式提供 scrollTop。 */
   type Props = {
+    onAssetClick?: (asset: AssetResponseDto) => void;
     assets: AssetResponseDto[];
     /** 已保存搜索沿用首页目标行高，禁止少量照片被拉高填满整行。 */
     matchTimelineSize?: boolean;
@@ -63,6 +64,7 @@
 
   let {
     assets = $bindable(),
+    onAssetClick,
     matchTimelineSize = false,
     viewerAssets,
     withStacked = false,
@@ -385,13 +387,17 @@
               ? (event, asset) => void assetContextMenu?.show(event, asset)
               : undefined}
             onClick={() => {
+              if (onAssetClick) {
+                onAssetClick(asset);
+                return;
+              }
               if (assetInteraction.selectionActive) {
                 handleSelectAssets(currentAsset);
                 return;
               }
               void navigateToAsset(asset);
             }}
-            onSelect={() => handleSelectAssets(currentAsset)}
+            onSelect={() => (onAssetClick ? onAssetClick(asset) : handleSelectAssets(currentAsset))}
             onPreview={assetInteraction.selectionActive ? () => void navigateToAsset(asset) : undefined}
             onMouseEvent={() => assetMouseEventHandler(currentAsset)}
             {showArchiveIcon}

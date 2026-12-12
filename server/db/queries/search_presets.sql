@@ -33,3 +33,25 @@ SELECT id FROM public."user" WHERE id=$1 FOR UPDATE;
 
 -- name: SetSearchPresetPosition :exec
 UPDATE public.fork_search_preset SET "folderId"=$3,"sortOrder"=$4 WHERE "userId"=$1 AND id=$2;
+
+-- 封面是个人展示设置，复用 user_metadata，不改变搜索条件或数据库结构。
+-- name: SearchPresetCovers :many
+SELECT p.id, a.id AS asset_id FROM public.fork_search_preset p
+JOIN public.user_metadata m ON m."userId"=p."userId" AND m.key='fork-search-cover:'||p.id::text
+JOIN public.asset a ON a.id::text=m.value->>'assetId' AND (a."ownerId"=p."userId" OR (a.visibility='timeline' AND EXISTS(
+ SELECT 1 FROM public.partner access JOIN public."user" shared ON shared.id=access."sharedById" AND shared."deletedAt" IS NULL
+ WHERE access."sharedById"=a."ownerId" AND access."sharedWithId"=p."userId" AND access."inTimeline"))) AND a."deletedAt" IS NULL AND a.visibility<>'locked'
+WHERE p."userId"=$1;
+
+-- name: SetSearchPresetCover :execrows
+INSERT INTO public.user_metadata("userId",key,value)
+SELECT p."userId",'fork-search-cover:'||p.id::text,jsonb_build_object('assetId',a.id::text)
+FROM public.fork_search_preset p JOIN public.asset a ON a.id=sqlc.arg(asset_id)::uuid
+ AND (a."ownerId"=p."userId" OR (a.visibility='timeline' AND EXISTS(
+ SELECT 1 FROM public.partner access JOIN public."user" shared ON shared.id=access."sharedById" AND shared."deletedAt" IS NULL
+ WHERE access."sharedById"=a."ownerId" AND access."sharedWithId"=p."userId" AND access."inTimeline"))) AND a."deletedAt" IS NULL AND a.visibility<>'locked'
+WHERE p.id=sqlc.arg(id)::uuid AND p."userId"=sqlc.arg(user_id)::uuid
+ON CONFLICT("userId",key) DO UPDATE SET value=EXCLUDED.value;
+
+-- name: ClearSearchPresetCover :exec
+DELETE FROM public.user_metadata WHERE "userId"=$1 AND key='fork-search-cover:'||$2::uuid::text;

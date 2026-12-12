@@ -524,3 +524,28 @@ func TestUnifiedPublishedPagesStayReadableWhileExtensionIsUnpublished(t *testing
 		t.Fatal("unpublished rows escaped", tail, e)
 	}
 }
+
+func (s *unifiedFakeStore) UnifiedLatestText(_ context.Context, _ string, _ bool, _ domain.SmartSearchRequest) (*string, error) {
+	id := "latest-text"
+	return &id, nil
+}
+
+// 封面预览不创建持久化搜索会话或启动编码任务。
+func TestUnifiedLatestTextPreviewDoesNotQueue(t *testing.T) {
+	s, cache, store, actor, q, _ := unifiedFixture(t)
+	s.encode = func(context.Context, domain.SmartSearchRequest) (string, bool, error) {
+		t.Error("cover preview must not encode")
+		return "", false, nil
+	}
+	id, e := s.LatestText(context.Background(), actor, q)
+	if e != nil || id == nil || *id != "latest-text" {
+		t.Fatal(id, e)
+	}
+	if len(cache.sessions) != 0 || len(store.textCalls) != 0 {
+		t.Fatal("preview created paged search state")
+	}
+	q.Query = nil
+	if _, e = s.LatestText(context.Background(), actor, q); e == nil {
+		t.Fatal("blank query accepted")
+	}
+}

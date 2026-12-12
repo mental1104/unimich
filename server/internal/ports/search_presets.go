@@ -11,6 +11,9 @@ var ErrSearchPresetConflict = errors.New("search preset name conflict")
 
 // SearchPresetStore 按 userID 隔离规则和目录；所有 ctx 取消向数据库传播，不操作媒体。
 type SearchPresetStore interface {
+	// SetSearchPresetCover 只允许自有规则和未删除的自有或仍可读的时间线伙伴照片，nil 恢复自动封面。
+	SetSearchPresetCover(ctx context.Context, userID, id string, assetID *string) (bool, error)
+
 	// SearchPresets 读取 userID 的规则，byPosition 决定目录位置排序而非旧名称排序。
 	SearchPresets(ctx context.Context, userID string, byPosition bool) ([]domain.SearchPreset, error)
 	// SearchPresetFolders 按名称返回 userID 的一级目录。

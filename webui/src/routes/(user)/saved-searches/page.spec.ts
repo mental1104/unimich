@@ -125,10 +125,10 @@ test('toggles the rule tree without navigating away from photos', async ({ rende
   await render(Page, load);
   await settle();
   const url = router.url.href;
-  await page.getByRole('button', { name: 'saved_searches', exact: true }).click();
+  await page.getByRole('button', { name: 'saved_searches_toggle', exact: true }).click();
   await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).not.toBeInTheDocument();
   expect(router.url.href).toBe(url);
-  await page.getByRole('button', { name: 'saved_searches', exact: true }).click();
+  await page.getByRole('button', { name: 'saved_searches_toggle', exact: true }).click();
   await expect.element(page.getByRole('link', { name: 'Kyoto favorites', exact: true })).toBeVisible();
   expect(router.url.href).toBe(url);
   expect(writes).toEqual([]);
@@ -200,4 +200,31 @@ test('creates a rule from the sidebar with independent EXIF bounds', async ({ re
       },
     },
   });
+});
+
+/** 总览显示规则条件，文字入口导航，箭头独立折叠。 */
+test('opens the grouped overview from the sidebar body', async ({ render, settle, router }) => {
+  await router.goto(Route.savedSearches());
+  await render(Page, load);
+  await settle();
+  await expect
+    .element(page.getByRole('link', { name: 'saved_searches', exact: true }))
+    .toHaveAttribute('href', Route.savedSearches());
+  await expect.element(page.getByRole('heading', { name: 'Travel', exact: true })).toBeVisible();
+  await expect.element(page.getByText('city · Kyoto', { exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+/** 恢复自动封面独立写入，不影响并发编辑的条件。 */
+test('restores the automatic cover without changing search conditions', async ({ render, settle, router }) => {
+  catalog.presets[0].coverAssetId = '77777777-7777-4777-8777-777777777777';
+  const conditions = structuredClone(catalog.presets[0].conditions);
+  await router.goto(Route.savedSearches({ ruleId }));
+  await render(Page, load);
+  await settle();
+  await page.getByRole('button', { name: 'saved_searches_auto_cover', exact: true }).click();
+  await settle();
+  expect(writes).toEqual([
+    { method: 'PATCH', path: `/api/fork/search-presets/${ruleId}/cover`, body: { assetId: null } },
+  ]);
+  expect(catalog.presets[0].conditions).toEqual(conditions);
 });

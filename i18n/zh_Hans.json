@@ -2862,5 +2862,12 @@
   "search_semantic_pending": "正在准备智能补充结果",
   "search_semantic_failed": "智能补充暂时不可用，文字结果仍可查看。",
   "search_expired": "搜索会话已过期，请重新搜索。",
-  "search_restart": "重新搜索"
+  "search_restart": "重新搜索",
+  "saved_searches_toggle": "展开或收起已保存搜索",
+  "saved_searches_select_cover": "选择封面",
+  "saved_searches_auto_cover": "恢复最新照片封面",
+  "saved_searches_cover_hint": "点击一张匹配的照片，将它设为此规则的封面。",
+  "saved_searches_overview_hint": "按文件夹浏览已保存的规则，打开后查看持续更新的匹配照片。",
+  "saved_searches_custom_cover": "自定义封面",
+  "saved_searches_latest_cover": "最新照片"
 }
