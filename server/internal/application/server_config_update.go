@@ -121,6 +121,13 @@ func (s *ServerInfo) UpdateConfiguration(ctx context.Context, input map[string]a
 	if e != nil {
 		return nil, e
 	}
+	// 旧 SDK 可能只回传标准队列，保留未随请求发送的 Fork 配置。
+	jobs := next["job"].(map[string]any)
+	for _, name := range []string{"nikonPairing", "timelineDate"} {
+		if _, sent := jobs[name]; !sent {
+			jobs[name] = configValue(old, "job", name)
+		}
+	}
 	if configValue(next, "oauth", "mobileOverrideEnabled") == true {
 		redirect, _ := configValue(next, "oauth", "mobileRedirectUri").(string)
 		if redirect != "" && !configURL(redirect) {

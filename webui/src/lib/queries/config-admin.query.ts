@@ -33,20 +33,44 @@ export const updateAdminConfigMutation = () =>
 
       return updateAdminConfig({ adminConfigDto });
     },
-    onSuccess: async (config) => {
-      if (!config) {
-        return;
-      }
-
-      queryClient.setQueryData(getAdminConfigQuery().queryKey, config);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getUserConfigQuery().queryKey }),
-        queryClient.invalidateQueries({ queryKey: getPublicConfigQuery().queryKey }),
-      ]);
-      eventManager.emit('SystemConfigUpdate', config);
-
-      const $t = await getFormatter();
-      toastManager.primary($t('settings_saved'));
-    },
+    onSuccess: notifyConfigSaved,
     meta: { error: { toast: 'errors.unable_to_save_settings' } },
   });
+
+// 按最新配置只替换一个队列。合并元数据节点中的两个保存操作也要串行，避免相互覆盖。
+export const updateConcurrencyMutation = () =>
+  mutationOptions({
+    scope: { id: 'queue-concurrency' },
+    mutationFn: async ({ name, value }: { name: string; value: number }) => {
+      const config = await getAdminConfig();
+      const jobs: Record<string, { concurrency: number }> = config.job;
+      if (!Object.hasOwn(jobs, name)) throw new Error('Queue concurrency unavailable');
+      if (jobs[name].concurrency !== value) {
+        await updateAdminConfig({
+          adminConfigDto: { ...config, job: { ...config.job, [name]: { ...jobs[name], concurrency: value } } },
+        });
+      }
+      const saved = await getAdminConfig();
+      const effective: Record<string, { concurrency: number }> = saved.job;
+      if (effective[name]?.concurrency !== value) throw new Error('Queue concurrency not applied');
+      return saved;
+    },
+    onSuccess: notifyConfigSaved,
+    meta: { error: { toast: 'errors.unable_to_save_settings' } },
+  });
+
+async function notifyConfigSaved(config?: AdminConfigDto) {
+  if (!config) {
+    return;
+  }
+
+  queryClient.setQueryData(getAdminConfigQuery().queryKey, config);
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: getUserConfigQuery().queryKey }),
+    queryClient.invalidateQueries({ queryKey: getPublicConfigQuery().queryKey }),
+  ]);
+  eventManager.emit('SystemConfigUpdate', config);
+
+  const $t = await getFormatter();
+  toastManager.primary($t('settings_saved'));
+}

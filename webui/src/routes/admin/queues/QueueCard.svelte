@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -17,7 +16,6 @@
     mdiPlay,
     mdiSelectionSearch,
   } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import type { Component } from 'svelte';
   import { t } from 'svelte-i18n';
   import QueueCardButton from './QueueCardButton.svelte';
@@ -51,9 +49,6 @@
   let waitingCount = $derived(statistics.waiting);
   let isIdle = $derived(statistics.active + statistics.waiting === 0 && !queue.isPaused);
   let multipleButtons = $derived(allText || refreshText);
-
-  const config = createQuery(getAdminConfigQuery);
-  const concurrency = $derived(config.data?.job?.[queue.name as keyof typeof config.data.job]?.concurrency);
 </script>
 
 <div class="flex flex-col rounded-2xl bg-gray-100 dark:bg-immich-dark-gray">
@@ -86,9 +81,6 @@
         </div>
       </div>
 
-      {#if concurrency !== undefined}<p class="text-sm">
-          {$t('admin.job_concurrency', { values: { job: title } })} · {concurrency}
-        </p>{/if}
       {#if subtitle && !embedded}
         <div class="text-sm whitespace-pre-line dark:text-white">{subtitle}</div>
       {/if}

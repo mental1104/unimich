@@ -2667,6 +2667,7 @@
     "faces_count": "已歸組 {completed} / {total} 張人臉",
     "remaining_count": "待處理 {pending} · 失敗 {failed} · 阻塞 {blocked}",
     "blocked": "上游阻塞",
+    "concurrency_invalid": "請輸入允許範圍內的正整數。",
     "backfill": "待補齊",
     "incomplete": "未完成",
     "recorded_queued": "帳本排隊",

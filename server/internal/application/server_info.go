@@ -64,6 +64,15 @@ func NewServerInfo(store ports.ServerInfoStore, disk ports.ServerDisk, file port
 	if e := json.Unmarshal(serverDefaults, &data); e != nil {
 		return nil, e
 	}
+	// Fork 队列仅扩展管理员配置；旧版客户端可以省略这两个字段。
+	jobs := data.Defaults["job"].(map[string]any)
+	properties := data.Schema.Defs["AdminConfigJobDto"].Properties
+	jobs["nikonPairing"] = map[string]any{"concurrency": float64(1)}
+	properties["nikonPairing"] = properties["thumbnailGeneration"]
+	// 日期固化保留已有全局上限，允许下调本地执行槽。
+	jobs["timelineDate"] = map[string]any{"concurrency": float64(4)}
+	minDate, maxDate := float64(1), float64(4)
+	properties["timelineDate"] = &configSchema{Type: "object", Required: []string{"concurrency"}, Properties: map[string]*configSchema{"concurrency": {Type: "integer", Minimum: &minDate, Maximum: &maxDate}}}
 	ml := data.Defaults["machineLearning"].(map[string]any)
 	ml["enabled"] = environment.MachineLearningEnabled
 	ml["urls"] = []any{environment.MachineLearningURL}

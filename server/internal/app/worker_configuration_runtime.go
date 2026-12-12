@@ -27,6 +27,7 @@ type workerConfigurationRuntime struct {
 	core        *application.WorkerConfigurationLifecycle
 	library     workerLibraryConfiguration
 	clip        *application.WorkerCLIPConfiguration
+	timeline    *workerTimelineRuntime
 	initialized bool
 }
 
@@ -109,6 +110,18 @@ func (s *workerConfigurationRuntime) configureRemaining(ctx context.Context, cur
 	}
 	if err := s.worker.exifConcurrency.Configure(ctx, int(concurrency)); err != nil {
 		return err
+	}
+	if s.timeline != nil && s.timeline.consumer != nil {
+		if settings, exists := job["timelineDate"]; exists {
+			entry, _ := settings.(map[string]any)
+			limit, ok := entry["concurrency"].(float64)
+			if !ok || limit < 1 || limit > 4 || math.Trunc(limit) != limit {
+				return errors.New("invalid timeline concurrency")
+			}
+			if err := s.timeline.consumer.SetConcurrency(ctx, int(limit)); err != nil {
+				return err
+			}
+		}
 	}
 	if err := s.core.ConfigureQueues(ctx, current); err != nil {
 		return err

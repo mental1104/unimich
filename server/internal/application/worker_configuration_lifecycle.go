@@ -153,9 +153,13 @@ func (s *WorkerConfigurationLifecycle) applyConcurrency(ctx context.Context, con
 		}
 		concurrency := 1
 		switch queue {
-		case "facialRecognition", "storageTemplateMigration", "duplicateDetection", "backupDatabase", "videoMetadataExtraction", "nikonPairing":
+		case "facialRecognition", "storageTemplateMigration", "duplicateDetection", "backupDatabase", "videoMetadataExtraction":
 		default:
-			value, ok := configValue(config, "job", queue, "concurrency").(float64)
+			raw := configValue(config, "job", queue, "concurrency")
+			if queue == "nikonPairing" && configValue(config, "job", queue) == nil {
+				raw = float64(1)
+			}
+			value, ok := raw.(float64)
 			if !ok || value < 1 || value > 9007199254740991 || value != math.Trunc(value) || math.IsNaN(value) || math.IsInf(value, 0) || value > float64(int(^uint(0)>>1)) {
 				return errors.New("invalid worker queue concurrency: " + queue)
 			}

@@ -2757,6 +2757,7 @@
     "insv": "INSV metadata extraction is disabled. Existing successful records are preserved.",
     "asset_legend": "Asset states come from PostgreSQL task records. Unrecorded steps are not inferred as successful or failed.",
     "blocked": "Blocked upstream",
+    "concurrency_invalid": "Enter a positive integer within the allowed range.",
     "backfill": "Pending backfill",
     "incomplete": "Incomplete",
     "recorded_queued": "Queued in ledger",

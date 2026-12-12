@@ -131,6 +131,7 @@ func (w *workerRole) Start(ctx context.Context, pool *pgxpool.Pool) error {
 	if err = w.standard.background.StartVersion(ctx); err != nil {
 		return err
 	}
+	w.configuration.timeline = w.timeline
 	if err = w.configuration.Initialize(ctx); err != nil {
 		return err
 	}

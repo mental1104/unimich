@@ -482,3 +482,69 @@ test('reports empty videos on ingestion without offering destructive actions', a
     0,
   );
 });
+
+test('updates only the selected node concurrency and checks the persisted value', async ({ page, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/queues/*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/admin/fork/*', (route) => route.fulfill({ json: { enabled: false, state: 'disabled' } }));
+  await page.route('**/api/queues', (route) =>
+    route.fulfill({
+      json: Object.values(QueueName).map((name) => ({
+        name,
+        isPaused: false,
+        statistics: { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 },
+      })),
+    }),
+  );
+  let job = {
+    nikonPairing: { concurrency: 1 },
+    metadataExtraction: { concurrency: 3 },
+    sidecar: { concurrency: 2 },
+    thumbnailGeneration: { concurrency: 6 },
+    timelineDate: { concurrency: 4 },
+  };
+  let writes = 0;
+  let verified = false;
+  await page.route('**/api/admin/config', (route) => {
+    if (route.request().method() === 'PUT') {
+      job = route.request().postDataJSON().job;
+      writes++;
+    } else if (writes > 0) verified = true;
+    return route.fulfill({ json: { job } });
+  });
+  await page.goto(Route.queues());
+  const pairing = page.getByRole('button', { name: /raw_pairing_job/ });
+  await pairing.click();
+  const panel = page.getByRole('complementary');
+  const input = panel.getByRole('spinbutton');
+  const save = panel.getByRole('button', { name: 'save', exact: true });
+  await expect(input).toHaveValue('1');
+  await expect(save).toBeDisabled();
+  for (const invalid of ['0', '1.5', '']) {
+    await input.fill(invalid);
+    await expect(save).toBeDisabled();
+  }
+  job.thumbnailGeneration.concurrency = 9;
+  await input.fill('3');
+  await save.click();
+  await expect.poll(() => verified).toBe(true);
+  await expect(page.getByText('settings_saved')).toBeVisible();
+  expect(writes).toBe(1);
+  expect(job.nikonPairing.concurrency).toBe(3);
+  expect(job.thumbnailGeneration.concurrency).toBe(9);
+  await page.keyboard.press('Escape');
+  await pairing.click();
+  await expect(input).toHaveValue('3');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /metadata_extraction_job/ }).click();
+  await expect(input).toHaveCount(2);
+  await expect(input.nth(1)).toHaveValue('2');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /pipeline.date / }).click();
+  await input.fill('5');
+  await expect(save).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /machine_learning_facial_recognition/ }).click();
+  await expect(input).toBeDisabled();
+  await expect(save).toHaveCount(0);
+});

@@ -33,6 +33,7 @@
   import PhotoPairs from './PhotoPairs.svelte';
   import PipelineCanvas from './PipelineCanvas.svelte';
   import PipelineDetails from './PipelineDetails.svelte';
+  import QueueConcurrency from './QueueConcurrency.svelte';
   import QueuePanel from './QueuePanel.svelte';
   import ThumbnailIssues from './ThumbnailIssues.svelte';
   import { readHistory, saveHistory } from './pipeline-history.ts';
@@ -323,6 +324,22 @@
     {#if current && selected}
       {#key selected}
         <PipelineDetails node={current} {nodes} onselect={select} onclose={() => (selected = undefined)}>
+          {#if !isSource(selected)}
+            {#if config.data?.job}
+              <QueueConcurrency
+                name={selected === 'timeline' ? 'timelineDate' : selected}
+                title={current.title}
+                jobs={config.data.job}
+              />
+              {#if selected === QueueName.MetadataExtraction}
+                <QueueConcurrency name={QueueName.Sidecar} title={$t('admin.sidecar_job')} jobs={config.data.job} />
+              {/if}
+            {:else if config.isError}
+              <button type="button" class="text-primary" onclick={() => config.refetch()}
+                >{$t('admin.job_settings')} · {$t('retry')}</button
+              >
+            {/if}
+          {/if}
           {#if asset}
             <p>
               {$t(stateKeys[current.runtime.state])}

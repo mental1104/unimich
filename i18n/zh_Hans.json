@@ -2733,6 +2733,7 @@
     "insv": "INSV 元数据提取目前已禁用；已有成功记录仍会保留。",
     "asset_legend": "单资产状态来自 PostgreSQL 任务记录；未记录的步骤不推断为成功或失败。",
     "blocked": "上游阻塞",
+    "concurrency_invalid": "请输入允许范围内的正整数。",
     "backfill": "待补齐",
     "incomplete": "未完成",
     "recorded_queued": "账本排队",
