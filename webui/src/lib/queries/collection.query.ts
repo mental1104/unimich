@@ -1,16 +1,19 @@
-import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
-import { readSearchPresets } from '#lib/queries/search-preset.query.ts';
+import type { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
+import { getSearchPresetQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
+import { readSearchPresets, type SearchPreset } from '#lib/queries/search-preset.query.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import {
   AssetVisibility,
   getBaseUrl,
+  searchAssets,
   searchSmart,
   type AssetResponseDto,
   type MetadataSearchDto,
   type SmartSearchDto,
 } from '@immich/sdk';
 
-type Terms = MetadataSearchDto & Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
+export type SearchTerms = MetadataSearchDto &
+  Pick<SmartSearchDto, 'query' | 'queryAssetId'> & { forkAlbumBrowse?: ReturnType<typeof albumBrowse>['query'] };
 
 export function withTimelineVisibility<T extends MetadataSearchDto | SmartSearchDto>(dto: T): T {
   if (!dto.filter) return { visibility: AssetVisibility.Timeline, ...dto } as T;
@@ -21,7 +24,7 @@ export function withTimelineVisibility<T extends MetadataSearchDto | SmartSearch
   } as T;
 }
 
-type Scope = { albumIds: string[] } | { rules: Terms[]; excludedIds: string[] };
+type Scope = { albumIds: string[] } | { rules: SearchTerms[]; excludedIds: string[] };
 
 // 普通规则交给数据库整组排除。动态排名必须读到最后一页，不能用封面或第一页代表整条规则。
 async function pendingScope(
@@ -30,37 +33,16 @@ async function pendingScope(
   clip: boolean,
   ratings?: (number | null)[],
 ): Promise<Scope> {
-  const rules: Terms[] = [];
+  const rules: SearchTerms[] = [];
   const ids = new Set<string>();
   for (const preset of await readSearchPresets(signal)) {
-    const terms: Terms = withTimelineVisibility({ withExif: true, ...getSearchPresetQuery(preset.conditions) });
-    const unified = unifiedTextQuery({ ...terms, language });
-    if (unified) {
-      let cursor: string | undefined;
-      try {
-        do {
-          signal.throwIfAborted();
-          const result = await fetchUnifiedSearch(unified, cursor, signal);
-          cursor = result.assets.nextCursor ?? undefined;
-          if (result.semanticStatus === 'failed') throw new Error('Incomplete semantic results');
-          for (const item of result.assets.items) ids.add(item.id);
-          if (cursor && result.phase === 'semantic' && result.semanticStatus === 'pending')
-            await new Promise((resolve) => setTimeout(resolve, 750));
-        } while (cursor);
-      } finally {
-        if (cursor) void cancelUnifiedSearch(cursor).catch(() => {});
-      }
-    } else if (terms.queryAssetId && clip) {
-      let page = 1;
-      while (page) {
-        const result = await searchSmart({ smartSearchDto: { ...terms, language, page } }, { signal });
-        for (const item of result.assets.items) ids.add(item.id);
-        page = Number(result.assets.nextPage) || 0;
-      }
-    } else {
-      delete terms.queryAssetId;
-      rules.push(terms);
+    const terms: SearchTerms = withTimelineVisibility({ withExif: true, ...getSearchPresetQuery(preset.conditions) });
+    if (await addRankedIds(terms, ids, signal, language, clip)) {
+      continue;
     }
+
+    delete terms.queryAssetId;
+    rules.push(terms);
   }
   // 待整理规则按命中排除。SQL 的 NOT IN 不命中 NULL，未评级需单独处理。
   if (ratings) {
@@ -152,4 +134,97 @@ export function collectionLoader(
       return total;
     },
   };
+}
+
+async function addRankedIds(
+  terms: SearchTerms,
+  ids: Set<string>,
+  signal: AbortSignal,
+  language: string,
+  clip: boolean,
+) {
+  const unified = unifiedTextQuery({ ...terms, language });
+  if (unified) {
+    let cursor: string | undefined;
+    try {
+      do {
+        signal.throwIfAborted();
+        const result = await fetchUnifiedSearch(unified, cursor, signal);
+        cursor = result.assets.nextCursor ?? undefined;
+        if (result.semanticStatus === 'failed') throw new Error('Incomplete semantic results');
+        for (const item of result.assets.items) ids.add(item.id);
+        if (cursor && result.phase === 'semantic' && result.semanticStatus === 'pending')
+          await new Promise((resolve) => setTimeout(resolve, 750));
+      } while (cursor);
+    } finally {
+      if (cursor) void cancelUnifiedSearch(cursor).catch(() => {});
+    }
+  } else if (terms.queryAssetId && clip) {
+    let page = 1;
+    while (page) {
+      const result = await searchSmart({ smartSearchDto: { ...terms, language, page } }, { signal });
+      for (const item of result.assets.items) ids.add(item.id);
+      page = Number(result.assets.nextPage) || 0;
+    }
+  } else return false;
+  return true;
+}
+
+export type AlbumSearchScope = { key: string; name: string; browse: ReturnType<typeof albumBrowse>['query'] } & (
+  { albumId: string; preset?: never } | { preset: SearchPreset; albumId?: never }
+);
+
+// 查询参数只携带临时条件，原规则始终独立求交，避免同名字段相互覆盖。
+export function albumSearch(
+  terms: SearchTerms,
+  scope?: AlbumSearchScope,
+): { terms: SearchTerms; membership?: SearchTerms } {
+  if (!scope) return { terms };
+  const extra: SearchTerms = { ...structuredTerms(terms), forkAlbumBrowse: scope.browse };
+  const filter = extra.filter ?? {};
+  if (scope.albumId) {
+    return {
+      terms: {
+        ...extra,
+        filter: {
+          ...filter,
+          albumIds: { any: [scope.albumId] },
+          visibility: filter.visibility ?? { in: [AssetVisibility.Timeline, AssetVisibility.Archive] },
+        },
+      },
+    };
+  }
+  if (!scope.preset) throw new Error('Invalid search scope');
+  const saved: SearchTerms = { ...getSearchPresetQuery(scope.preset.conditions), forkAlbumBrowse: scope.browse };
+  const base: SearchTerms = { ...structuredTerms(saved), forkAlbumBrowse: scope.browse };
+  // 后端以根条件 AND (分支1 OR 分支2) 查询。将追加条件分配到文件名分支，保留原有前缀、路径等限制。
+  const { or: savedNames, ...savedFilter } = base.filter ?? {};
+  const { or: extraNames, ...extraFilter } = filter;
+  const visibility = savedFilter.visibility ?? { eq: AssetVisibility.Timeline };
+  const newText = extra.query || extra.queryAssetId;
+  // 两组独立的文件名候选或两次文字排名都无法无损合成一个请求，按原规则全部命中的 ID 求交。
+  if ((savedNames && extraNames) || (newText && (base.query || base.queryAssetId))) {
+    return { terms: { ...extra, filter: { visibility, ...filter } }, membership: saved };
+  }
+  const names = savedNames ?? extraNames;
+  const or = names
+    ? names.map((branch) => ({ ...extraFilter, ...branch }))
+    : Object.keys(extraFilter).length > 0
+      ? [extraFilter]
+      : undefined;
+  return { terms: { ...(newText ? extra : base), filter: { ...savedFilter, visibility, or } } };
+}
+
+export async function albumMemberIds(terms: SearchTerms, signal: AbortSignal, language: string, clip: boolean) {
+  const ids = new Set<string>();
+  const query = withTimelineVisibility({ ...terms, withExif: true });
+  if (await addRankedIds(query, ids, signal, language, clip)) return ids;
+  if (query.queryAssetId) throw new Error('Smart album search unavailable');
+  let page = 1;
+  while (page) {
+    const { assets } = await searchAssets({ metadataSearchDto: { ...query, page } }, { signal });
+    for (const item of assets.items) ids.add(item.id);
+    page = Number(assets.nextPage) || 0;
+  }
+  return ids;
 }

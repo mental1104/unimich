@@ -38,6 +38,9 @@ test('keeps both album types after ordinary and smart detail navigation', async 
   await check();
   await page.getByTestId('smart-album-card').getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(rule.id));
+  const scope = page.getByRole('search').getByRole('button', { name: 'search_remove_scope' });
+  await expect(scope).toHaveCount(1);
+  await expect(scope).toContainText('Automatic');
   await page.getByRole('button', { name: 'albums', exact: true }).click();
   await check();
   await page.reload();

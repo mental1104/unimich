@@ -10,10 +10,12 @@
   import SkipLink from '#lib/elements/SkipLink.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getNotificationsQuery } from '#lib/queries/notification.query.ts';
+  import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { getGlobalActions } from '#lib/services/app.service.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
+  import { isAlbumsRoute } from '#lib/utils/navigation.ts';
   import { ActionButton, Button, IconButton } from '@immich/ui';
   import { mdiBellBadge, mdiBellOutline, mdiMagnify, mdiMenu, mdiTrayArrowUp } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -34,6 +36,19 @@
   let shouldShowAccountInfoPanel = $state(false);
   let shouldShowNotificationPanel = $state(false);
   let innerWidth: number = $state(0);
+  const ruleId = $derived(
+    page.route.id?.startsWith('/(user)/saved-searches/') ? page.url.searchParams.get('ruleId') : null,
+  );
+  const catalog = createQuery(() => ({ ...getSearchCatalogQuery(), enabled: false }));
+  const scope = $derived.by(() => {
+    if (isAlbumsRoute(page.route.id) && page.params.albumId)
+      return { key: 'album:' + page.params.albumId, name: page.data.meta?.title || $t('album') };
+    if (ruleId)
+      return {
+        key: 'rule:' + ruleId,
+        name: catalog.data?.presets.find((p) => p.id === ruleId)?.name || $t('smart_album'),
+      };
+  });
   const query = createQuery(getNotificationsQuery);
   const unreadCount = $derived(query.data?.length ?? 0);
   const hasUnreadNotifications = $derived(unreadCount > 0);
@@ -76,7 +91,7 @@
     </div>
     <div class="flex justify-between gap-4 pe-6 lg:gap-8">
       <div class="hidden w-full max-w-5xl flex-1 sm:block tall:ps-0">
-        <SearchBar grayTheme={true} />
+        <SearchBar grayTheme={true} {scope} />
       </div>
 
       <section class="flex w-full place-items-center justify-end gap-1 sm:w-auto md:gap-2">
@@ -86,7 +101,7 @@
           variant="ghost"
           size="medium"
           icon={mdiMagnify}
-          href={Route.search()}
+          href={Route.search(undefined, scope?.key)}
           id="search-button"
           class="sm:hidden"
           aria-label={$t('go_to_search')}

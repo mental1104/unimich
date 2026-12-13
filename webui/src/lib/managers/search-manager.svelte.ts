@@ -161,8 +161,8 @@ class SearchManager {
     this.#filter.exifConditions = this.#filter.exifConditions.filter((_, conditionIndex) => conditionIndex !== index);
   }
 
-  async submit() {
-    await goto(Route.search(this.#toQuery()));
+  async submit(within?: string) {
+    await goto(Route.search(this.#toQuery(), within));
   }
 
   #mergeFilter(target: SearchFilter, source: SearchFilter) {
@@ -344,7 +344,11 @@ class SearchManager {
   }
 
   /** 生成现有搜索 API 参数；全景开关关闭时省略字段，保留原有请求语义。 */
-  #toQuery(): SearchQuery {
+  get structuredQuery(): SearchQuery {
+    return this.#toQuery(true);
+  }
+
+  #toQuery(structured = false): SearchQuery {
     const filter = this.effectiveFilter;
     let type: AssetTypeEnum | undefined = undefined;
     if (filter.mediaType === MediaType.Image) {
@@ -362,7 +366,7 @@ class SearchManager {
     }
 
     // 明确的照片备注文字使用结构化条件，避免与旧版平铺 description 语义入口混淆。
-    if (Object.keys(exifFilter).length > 0) {
+    if (structured || Object.keys(exifFilter).length > 0) {
       const structuredFilter = exifFilter as unknown as Record<string, unknown>;
       const addEquals = (field: string, value: unknown) => {
         if (value !== undefined) {
@@ -488,4 +492,12 @@ export function getSearchPresetQuery(conditions: SearchPresetConditions): Search
   manager.applyPreset(conditions);
   // 与普通搜索URL序列化保持一致，省略未定义字段，避免被字段存在性判断误识别为语义搜索。
   return Object.fromEntries(Object.entries(manager.query).filter(([, value]) => value !== undefined)) as SearchQuery;
+}
+
+/** 将搜索栏的普通条件转换成可与相簿规则求交的筛选分支。 */
+export function structuredTerms(query: SearchQuery) {
+  if (query.filter) return query;
+  const manager = new SearchManager();
+  manager.setQuery(query);
+  return manager.structuredQuery;
 }

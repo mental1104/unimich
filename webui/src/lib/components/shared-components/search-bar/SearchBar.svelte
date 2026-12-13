@@ -14,9 +14,17 @@
 
   type Props = {
     grayTheme: boolean;
+    onRemoveScope?: () => void;
+    scope?: { key: string; name: string };
   };
 
-  let { grayTheme }: Props = $props();
+  let { grayTheme, scope, onRemoveScope }: Props = $props();
+  let within = $derived(scope?.key);
+  function clearScope() {
+    within = undefined;
+    onRemoveScope?.();
+    input?.focus();
+  }
 
   let showClearIcon = $derived(searchManager.filter.query.length > 0);
   let placeholder = $derived($t('search_unified_placeholder'));
@@ -46,7 +54,7 @@
     if (searchFilters && !searchFilters.commitPendingCondition()) return;
     closeDropdown();
     searchStore.isSearchEnabled = false;
-    await searchManager.submit();
+    await searchManager.submit(within);
   };
 
   const clearSearchTerm = (searchTerm: string) => {
@@ -208,11 +216,24 @@
       tabindex="-1"
     >
       <label for="main-search-bar" class="sr-only">{$t('search_your_photos')}</label>
+      {#if scope && within}
+        <button
+          type="button"
+          class="absolute inset-s-12 top-1/2 z-1 flex w-32 -translate-y-1/2 items-center justify-between gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs text-primary max-md:inset-s-10 max-md:w-20 dark:text-immich-dark-primary"
+          title={scope.name}
+          aria-label={$t('search_remove_scope', { values: { name: scope.name } })}
+          onclick={clearScope}
+        >
+          <span class="truncate">{scope.name}</span><span aria-hidden="true">×</span>
+        </button>
+      {/if}
       <input
         type="text"
         name="q"
         id="main-search-bar"
-        class="w-full border-b py-4 ps-14 text-immich-fg/75 transition-all max-md:py-2 dark:text-immich-dark-fg
+        class="w-full border-b py-4 {within
+          ? 'ps-46 max-md:ps-32'
+          : 'ps-14'} text-immich-fg/75 transition-all max-md:py-2 dark:text-immich-dark-fg
         {showClearIcon ? 'pe-22.5' : 'pe-14'}
         {grayTheme || showSuggestions ? 'dark:bg-immich-dark-gray' : 'dark:bg-immich-dark-bg'}
         {showSuggestions ? 'rounded-t-3xl shadow-[0_8px_20px_rgba(0,0,0,0.12)]' : 'rounded-3xl bg-gray-200'}

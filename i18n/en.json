@@ -3006,6 +3006,8 @@
     "stale": "Could not refresh progress or apply command. Last known values may be out of date.",
     "worker_offline": "Backfill worker is offline. Tasks are retained and will resume when the worker is available."
   },
+  "search_remove_scope": "Search the whole library instead of {name}",
+  "search_scope_unavailable": "This album is unavailable.",
   "search_unified_placeholder": "Search text or describe a photo",
   "search_unified_sources": "Search photo notes, filenames, full paths or folders, and OCR, with visual search as a supplement.",
   "search_semantic_pending": "Preparing related visual results",

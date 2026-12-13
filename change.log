@@ -1,3 +1,8 @@
+2026-12-13 普通和智能相簿内继续搜索
+- dev 8944dc222，构建时基于 a0f66d7e7 和同期相簿工具栏，已核对 e80c5193b 后的 Web 源码与本次差异。沿用官方 v3.4.2，无上游同步。NavigationBar、SearchBar、Route 和搜索页通过 within 保留可移除的相簿范围，继承媒体、星级和收藏选择，失效规则拒绝回落全库。search-manager、collection.query、SearchResults 复用相簿成员过滤、规则分支与统一搜索，结果另建相册也限定在交集。两组文件名候选或双文字排名需先分页收集原规则 ID，较大范围可能耗时。临时搜索不写回原规则。
+- 复用 Fork 相簿筛选参数，没有 API、数据库、SDK 和原生端变更。Mac mini 内置盘复用依赖。Web 3.4.2 类型检查、Svelte、变更文件 ESLint、Vite、16 项单测与 Chromium 本地和 NAS 各 28 项浏览器测试通过，覆盖相簿切换、刷新返回、同字段交集、跨页及清除范围。模拟接口，真实登录图库、超大规则耗时及原生端未验证。
+- NAS Web 1326 文件和线上入口校验通过，服务健康。Mac 临时构建与包约 238 MiB 移至废纸篓，NAS 移除暂存及传输包。交付 20261213-album-refine，若搜索越界或导航异常，恢复 web-album-refine-20261213/previous.tar.gz 和原站点保留的静态资源并重启服务。
+
 2026-12-13 全库内容指纹核验通过后自动封存
 - 基于 dev a0f66d7e7，沿用上游 v3.4.2，本轮无上游同步。Fork 独立内容指纹队列统一所有新全库任务的 coverage 和 finish 参数，修正 --enqueue 0 漏封存。--scan 仅在无失败、变更及缺口后复核并封存。独立 --seal 复用有序核验的 ContentIndexSignature 及卷身份检查。样本和日期增量补核不封存，未修改历史任务、上传开关、API、数据库结构或客户端。同步 fork-global-content.md。
 - 应用层 ContentIndex/ContentInventory race、Linux amd64 vet、CLI 单测、隔离 Valkey 有序重试和并发及依赖测试通过。macOS 队列包受 Linux inotify 依赖限制，改在 Linux amd64 容器执行。NAS 仅更新内容指纹消费者 autoseal-1213-r1，镜像摘要一致。OCI 构建未继承原健康检查，已在运行时 Compose 显式恢复原参数，消费者健康。清理 Mac 248 MiB 临时构建资料，保留共享缓存及回退证据。

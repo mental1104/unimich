@@ -2804,6 +2804,8 @@
   "saved_searches_delete_folder": "刪除資料夾",
   "saved_searches_rename_folder": "重新命名資料夾",
   "saved_searches_select_rule": "新增智慧相簿，自動收集符合條件的相片。",
+  "search_remove_scope": "移除「{name}」限制，搜尋整個圖庫",
+  "search_scope_unavailable": "相簿已刪除或無法存取。",
   "search_unified_placeholder": "搜尋文字，或描述你想找的照片",
   "search_unified_sources": "搜尋照片備註、檔案名稱、完整路徑或資料夾及 OCR，智慧搜圖作為補充。",
   "search_semantic_pending": "正在準備智慧補充結果",

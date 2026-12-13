@@ -2982,6 +2982,8 @@
     "stale": "无法刷新进度或执行命令，当前显示可能已过期。",
     "worker_offline": "回填消费者离线，任务已保留，消费者恢复后继续执行。"
   },
+  "search_remove_scope": "移除「{name}」限制，搜索整个图库",
+  "search_scope_unavailable": "相簿已删除或不可访问。",
   "search_unified_placeholder": "搜索文字，或描述你想找的照片",
   "search_unified_sources": "搜索照片备注、文件名、完整路径或文件夹及 OCR，智能搜图作为补充。",
   "search_semantic_pending": "正在准备智能补充结果",

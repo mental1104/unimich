@@ -21,7 +21,14 @@
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import SearchResultAlbumModal from '#lib/modals/SearchResultAlbumModal.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
-  import { collectionLoader, withTimelineVisibility } from '#lib/queries/collection.query.ts';
+  import {
+    albumMemberIds,
+    albumSearch,
+    collectionLoader,
+    withTimelineVisibility,
+    type AlbumSearchScope,
+    type SearchTerms,
+  } from '#lib/queries/collection.query.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import {
     UnifiedSearchError,
@@ -77,12 +84,13 @@
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
+    scope?: AlbumSearchScope;
     collection?: { latest?: boolean; albumIds?: string[]; shuffleSeed?: number; ratings?: (number | null)[] };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onAssetClick?: (asset: AssetResponseDto) => void;
   };
-  let { collection, embedded = false, searchTerms, onAssetClick }: Props = $props();
+  let { scope, collection, embedded = false, searchTerms, onAssetClick }: Props = $props();
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -118,11 +126,6 @@
   let embeddedScrollTop = $state(0);
   let scrollYHistory = 0;
 
-  type SearchTerms = MetadataSearchDto & { forkAlbumBrowse?: { ratings?: string; favorites?: boolean } } & Pick<
-      SmartSearchDto,
-      'query' | 'queryAssetId'
-    >;
-
   const pending = $derived(collection && !collection.albumIds && !collection.latest);
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
   let total = $state<number>();
@@ -143,13 +146,18 @@
   let collectionFailed = $state(false);
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchTerms ?? (searchQuery ? JSON.parse(searchQuery) : {}));
+  const scoped = $derived(albumSearch(terms, scope));
+  let members: Set<string> | undefined;
   let searchTermKeys = $derived(getObjectKeys(terms));
 
   $effect(() => {
-    // we want this to *only* be reactive on `terms`
+    // 范围变化和临时条件变化都应重置分页。
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    terms;
-    untrack(() => handlePromiseError(onSearchQueryUpdate()));
+    scoped;
+    untrack(() => {
+      if (!embedded) searchManager.setQuery(terms);
+      handlePromiseError(onSearchQueryUpdate());
+    });
   });
 
   $effect(() => {
@@ -171,7 +179,7 @@
       previousRoute = Route.photos();
     }
 
-    if (isAlbumsRoute(route)) {
+    if (!scope && isAlbumsRoute(route)) {
       previousRoute = Route.explore();
     }
 
@@ -226,6 +234,7 @@
   };
 
   const handleArchive = (assetIds: string[], visibility: AssetVisibility) => {
+    if (scope) return handlePromiseError(onSearchQueryUpdate());
     assetMultiSelectManager.clear();
     const expectedVisibility = terms.visibility ?? AssetVisibility.Timeline;
     if (visibility !== expectedVisibility) {
@@ -283,7 +292,7 @@
   };
 
   const createAlbumFromSearchResults = async (albumName: string): Promise<boolean> => {
-    const searchTerms = { ...terms };
+    const searchTerms = { ...scoped.terms };
     const smartSearch =
       Boolean(searchTerms.query?.trim() || searchTerms.queryAssetId) && config.machineLearning.clip.enabled;
     const assetIds: string[] = [];
@@ -313,7 +322,7 @@
         } else pageNumber = Number(result.assets.nextPage) || 0;
 
         for (const asset of assets.items) {
-          if (seenAssetIds[asset.id]) {
+          if ((members && !members.has(asset.id)) || seenAssetIds[asset.id]) {
             continue;
           }
 
@@ -350,9 +359,13 @@
         }
       } else if (
         (rating !== undefined &&
-          (terms.forkAlbumBrowse?.ratings || terms.rating !== undefined || terms.filter?.rating !== undefined)) ||
+          (scope ||
+            terms.forkAlbumBrowse?.ratings ||
+            terms.rating !== undefined ||
+            terms.filter?.rating !== undefined)) ||
         (isFavorite !== undefined &&
-          (terms.forkAlbumBrowse?.favorites ||
+          (scope ||
+            terms.forkAlbumBrowse?.favorites ||
             terms.isFavorite !== undefined ||
             terms.filter?.isFavorite !== undefined))
       ) {
@@ -364,6 +377,7 @@
 
   async function onSearchQueryUpdate() {
     if (unifiedCursor) void cancelUnifiedSearch(unifiedCursor).catch(() => {});
+    members = undefined;
     generation++;
     searchAbort.abort();
     searchAbort = new AbortController();
@@ -406,10 +420,24 @@
     const searchDto: SearchTerms = {
       page: nextPage,
       withExif: true,
-      ...terms,
+      ...scoped.terms,
     };
 
     try {
+      if (scoped.membership && !members) {
+        const ids = await albumMemberIds(
+          scoped.membership,
+          searchAbort.signal,
+          $lang,
+          config.machineLearning.clip.enabled,
+        );
+        if (requestGeneration !== generation) return;
+        members = ids;
+        if (ids.size === 0) {
+          nextPage = 0;
+          return;
+        }
+      }
       const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
       const result = loadCollection
         ? await loadCollection.page(nextPage, searchAbort.signal)
@@ -430,11 +458,12 @@
         total = assets.total;
         if (total === undefined && pending) void loadPendingCount();
       }
-      searchResultAlbums.push(...albums.items);
+      if (!scope) searchResultAlbums.push(...albums.items);
+      const before = allSearchResultAssets.length;
       const seen = new SvelteSet(allSearchResultAssets.map(({ id }) => id));
       allSearchResultAssets.push(
         ...assets.items.filter(({ id }) => {
-          if (seen.has(id)) return false;
+          if (seen.has(id) || (members && !members.has(id))) return false;
           seen.add(id);
           return true;
         }),
@@ -461,6 +490,9 @@
           }, 750);
         }
       } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
+      if (members && nextPage && before === allSearchResultAssets.length && !pollTimer && semanticStatus !== 'failed') {
+        pollTimer = setTimeout(() => handlePromiseError(loadNextPage()), 0);
+      }
     } catch (error) {
       if (requestGeneration === generation && !searchAbort.signal.aborted) {
         if (collection) collectionFailed = true;
@@ -597,17 +629,14 @@
   }
 
   function removeFilter(key: keyof SearchTerms) {
-    delete terms[key];
+    const next = { ...terms };
+    delete next[key];
     assetMultiSelectManager.clear();
-    void goto(Route.search(terms));
-    searchManager.setQuery(terms);
+    void goto(Route.search(next, scope?.key));
   }
 
   onMount(() => {
-    if (!embedded) {
-      searchManager.setQuery(terms);
-      return;
-    }
+    if (!embedded) return;
     // 规则照片位于首页同款内部滚动区；虚拟网格必须读取该滚动位置，不能依赖window。
     const scroller = searchResultsElement?.closest<HTMLElement>('.immich-scrollbar');
     if (!scroller) return;
@@ -824,7 +853,7 @@
       <div class="fixed inset-s-0 top-0 z-2 w-full">
         <ControlAppBar onClose={() => goto(previousRoute)} backIcon={mdiArrowLeft}>
           <div class="mx-auto w-full max-w-2xl pe-2">
-            <SearchBar grayTheme={false} />
+            <SearchBar grayTheme={false} {scope} onRemoveScope={() => handlePromiseError(searchManager.submit())} />
           </div>
           {#if searchResultAssets.length > 0 && !isLoading}
             <IconButton
