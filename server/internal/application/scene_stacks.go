@@ -115,3 +115,17 @@ func sceneTimestamp(value string) (time.Time, bool) {
 	}
 	return time.Time{}, false
 }
+
+func (s *SceneStacks) Progress(ctx context.Context) domain.SceneProgress {
+	if !s.configured {
+		return domain.SceneProgress{}
+	}
+	return s.evidence.ReadSceneProgress(ctx)
+}
+
+func (s *SceneStacks) Versions(ctx context.Context, actor domain.Actor, ids []string) ([]string, error) {
+	if actor.SharedLink != nil || len(ids) == 0 {
+		return []string{}, nil
+	}
+	return s.store.PhotoVersionStacks(ctx, actor.User.ID, ids)
+}

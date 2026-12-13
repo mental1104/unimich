@@ -4,6 +4,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+  import { versionLabel } from '#lib/queries/photo-versions.svelte.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { locale, playVideoThumbnailOnHover } from '#lib/stores/preferences.store.ts';
   import { getAssetHlsUrl, getAssetMediaUrl, getAssetPlaybackUrl } from '#lib/utils.ts';
@@ -14,11 +15,12 @@
   import { Icon } from '@immich/ui';
   import {
     mdiArchiveArrowDownOutline,
-    mdiCameraBurst,
     mdiCheckCircle,
     mdiFileGifBox,
+    mdiFolderMultipleImage,
     mdiHeart,
     mdiImageMultipleOutline,
+    mdiLayersOutline,
     mdiMagnifyPlusOutline,
     mdiMotionPauseOutline,
     mdiMotionPlayOutline,
@@ -111,6 +113,9 @@
   let width = $derived(thumbnailSize || thumbnailWidth || 235);
   let height = $derived(thumbnailSize || thumbnailHeight || 235);
 
+  const versions = versionLabel(() =>
+    showStackedIcon && asset.stack && asset.stack.assetCount > 1 ? asset.stack.id : undefined,
+  );
   let assetOwner = $derived(albumUsers?.find((user) => user.id === asset.ownerId) ?? null);
 
   const onIconClickedHandler = (e?: MouseEvent) => {
@@ -376,7 +381,7 @@
 
         <!-- Favorite asset star -->
         {#if !authManager.isSharedLink && asset.isFavorite}
-          <div class="absolute inset-s-2 bottom-2 z-2">
+          <div class={['absolute inset-s-2 z-2', asset.sceneStack ? 'bottom-11' : 'bottom-2']}>
             <Icon data-testid="favorite-icon" icon={mdiHeart} size="24" class="text-white" />
           </div>
         {/if}
@@ -390,7 +395,18 @@
         {/if}
 
         {#if !authManager.isSharedLink && showArchiveIcon && asset.visibility === AssetVisibility.Archive}
-          <div class={['absolute inset-s-2 z-2', asset.isFavorite ? 'bottom-10' : 'bottom-2']}>
+          <div
+            class={[
+              'absolute inset-s-2 z-2',
+              asset.sceneStack
+                ? asset.isFavorite
+                  ? 'bottom-18'
+                  : 'bottom-11'
+                : asset.isFavorite
+                  ? 'bottom-10'
+                  : 'bottom-2',
+            ]}
+          >
             <Icon data-testid="archive-icon" icon={mdiArchiveArrowDownOutline} size="24" class="text-white" />
           </div>
         {/if}
@@ -408,19 +424,6 @@
             <span class="pe-2 pt-2">
               <Icon icon={mouseOver ? mdiMotionPauseOutline : mdiFileGifBox} size="24" />
             </span>
-          </div>
-        {/if}
-
-        <!-- Stacked asset -->
-        {#if asset.stack && showStackedIcon}
-          <div
-            class={[
-              'absolute z-2 flex place-items-center gap-1 pe-2 pt-2 text-xs font-medium text-white',
-              asset.isImage && !asset.livePhotoVideoId ? 'inset-e-0 top-0' : 'inset-e-1 top-7',
-            ]}
-          >
-            <p>{asset.stack.assetCount.toLocaleString($locale)}</p>
-            <Icon icon={mdiCameraBurst} size="24" />
           </div>
         {/if}
       </div>
@@ -448,11 +451,39 @@
       ></div>
     {/if}
 
+    {#if asset.stack && showStackedIcon && asset.stack.assetCount > 1}
+      <span
+        class={[
+          'pointer-events-none absolute inset-e-2 z-3 flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-white shadow-sm',
+          asset.isImage &&
+          !asset.livePhotoVideoId &&
+          !asset.duration &&
+          asset.projectionType !== ProjectionType.EQUIRECTANGULAR
+            ? 'top-2'
+            : 'top-8',
+          versions.matched ? 'bg-indigo-950/85' : 'bg-black/70',
+        ]}
+      >
+        <Icon icon={versions.matched ? mdiLayersOutline : mdiFolderMultipleImage} size="16" />
+        {$t(versions.matched ? 'scene_ui.versions' : 'scene_ui.group', {
+          values: { count: asset.stack.assetCount.toLocaleString($locale) },
+        })}
+      </span>
+    {/if}
     {#if asset.sceneStack && onSceneToggle}
+      {#if !asset.sceneStack.expanded}
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-2 bottom-1 z-2 h-1 rounded-b bg-white/80 shadow-sm"
+        ></span>
+        <span aria-hidden="true" class="pointer-events-none absolute inset-x-4 bottom-0 z-2 h-1 rounded-b bg-white/50"
+        ></span>
+      {/if}
       <button
         type="button"
-        class="absolute inset-e-2 bottom-2 z-3 flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-xs text-white"
+        class="absolute inset-s-2 bottom-3 z-3 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-lg bg-teal-950/90 px-2 py-1 text-xs text-white"
         aria-label={$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'expand_scene_stack')}
+        title={$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'expand_scene_stack')}
         aria-expanded={asset.sceneStack.expanded}
         onclick={(event) => {
           event.stopPropagation();
@@ -462,7 +493,11 @@
         onkeydown={(event) => event.stopPropagation()}
       >
         <Icon icon={mdiImageMultipleOutline} size="16" />
-        {$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'expand')} · {asset.sceneStack.count}
+        <span class="truncate"
+          >{$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'scene_ui.scene_count', {
+            values: { count: asset.sceneStack.count },
+          })}</span
+        >
       </button>
     {/if}
 

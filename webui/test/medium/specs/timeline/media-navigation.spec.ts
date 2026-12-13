@@ -65,3 +65,32 @@ test('random gallery keeps its batch through viewer navigation and supports shuf
   await expect(thumbnail(replacement.id)).toBeVisible();
   expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ type: AssetTypeEnum.Image }) });
 });
+
+test('scene expansion and version navigation remain independent', async ({ page, api, data, app }) => {
+  const cover = factory.asset({ originalFileName: 'frame.jpg' });
+  const raw = factory.asset({ originalFileName: 'frame.NEF' });
+  const second = factory.asset({ fileCreatedAt: cover.fileCreatedAt, localDateTime: cover.localDateTime });
+  const stack = factory.stack({ assets: [cover, raw] });
+  cover.stack = { id: stack.id, primaryAssetId: cover.id, assetCount: 2 };
+  raw.stack = cover.stack;
+  api.on({ getStack: () => ({ json: stack }) });
+  data.addAssets([cover, second]);
+  await page.route('**/api/fork/photo-versions/query', (route) => route.fulfill({ json: [stack.id] }));
+  await page.route('**/api/fork/scene-stacks/query', (route) =>
+    route.fulfill({ json: { groups: [{ id: 'scene', coverId: cover.id, members: [cover.id, second.id] }] } }),
+  );
+  await page.goto(Route.photos());
+  const first = app.timeline.thumbnail(cover);
+  await expect(first.getByText('scene_ui.versions')).toBeVisible();
+  await expect(app.timeline.thumbnail(second)).toHaveCount(0);
+  await first.getByRole('button', { name: 'expand_scene_stack' }).click();
+  await expect(app.timeline.thumbnail(second)).toBeVisible();
+  await first.getByRole('button', { name: 'collapse_scene_stack' }).click();
+  await expect(app.timeline.thumbnail(second)).toHaveCount(0);
+  await first.click();
+  await app.viewer.waitForAsset(cover);
+  const versions = page.getByTestId('stack-slideshow');
+  await expect(versions).toContainText('scene_ui.version_title');
+  await versions.locator('[data-asset="' + raw.id + '"]').click();
+  await expect(versions).toContainText('frame.NEF');
+});

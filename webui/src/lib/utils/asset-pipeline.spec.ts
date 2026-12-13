@@ -340,3 +340,30 @@ it('branches to indexing and extraction after the intake date check', () => {
   expect(getPipelineAncestors('fingerprints').has(QueueName.MetadataExtraction)).toBe(false);
   expect(getPipelineAncestors(QueueName.MetadataExtraction).has('fingerprints')).toBe(false);
 });
+
+it('counts scene candidate groups separately from visual duplicates and photos', () => {
+  const node = { queue: 'scenes' } as const;
+  const scenes = {
+    available: true,
+    phase: 'incremental',
+    generatedAt: new Date().toISOString(),
+    candidates: 7,
+    successful: 4,
+    failed: 1,
+    published: 12,
+  };
+  const snapshot = { queues: [], timelineStale: false, iphoneStale: false, scenes };
+  expect(nodeQueues('scenes')).toEqual([]);
+  expect(getPipelineAncestors('scenes').has(QueueName.SmartSearch)).toBe(true);
+  expect(getPipelineAncestors('scenes').has(QueueName.DuplicateDetection)).toBe(false);
+  expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
+    state: 'failed',
+    remainingGroups: 2,
+    coverage: { completed: 4, total: 7 },
+  });
+  expect(pipelineRuntime(node, { ...snapshot, scenes: { ...scenes, successful: 7, failed: 0 } }, false).state).toBe(
+    'completed',
+  );
+  expect(pipelineRuntime(node, { ...snapshot, sceneError: true }, false).state).toBe('unavailable');
+  expect(pipelineRuntime(node, { ...snapshot, asset: {} as AssetResponseDto }, false).state).toBe('unknown');
+});

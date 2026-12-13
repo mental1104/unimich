@@ -26,8 +26,8 @@ import {
   mdiFileJpgBox,
   mdiFileXmlBox,
   mdiFolderMove,
-  mdiImageMultipleOutline,
   mdiImageSearch,
+  mdiLayersOutline,
   mdiLibraryShelves,
   mdiOcr,
   mdiPause,
@@ -187,7 +187,7 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       subtitle: $t('admin.video_metadata_extraction_job_description'),
     },
     [QueueName.NikonPairing]: {
-      icon: mdiImageMultipleOutline,
+      icon: mdiLayersOutline,
       title: $t('admin.raw_pairing_job'),
       subtitle: $t('admin.raw_pairing_job_description'),
     },

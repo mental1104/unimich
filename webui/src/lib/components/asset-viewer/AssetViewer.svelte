@@ -15,6 +15,7 @@
   import { EditToolType, editManager } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+  import { versionLabel } from '#lib/queries/photo-versions.svelte.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
@@ -113,6 +114,7 @@
 
   let previewStackedAsset: AssetResponseDto | undefined = $state();
   let stack: StackResponseDto | undefined = $state();
+  const versions = versionLabel(() => stack?.id);
   const visibleStackAssets = $derived(stack?.assets.filter(({ id }) => !stackAssetIds || stackAssetIds.has(id)) ?? []);
 
   const asset = $derived(previewStackedAsset ?? cursor.current);
@@ -140,7 +142,7 @@
       stack = await getStack({ id: asset.stack.id });
     }
 
-    if (!visibleStackAssets.some(({ id }) => id === asset.id)) {
+    if (visibleStackAssets.every(({ id }) => id !== asset.id)) {
       stack = undefined;
     }
   };
@@ -309,10 +311,11 @@
       return;
     }
     const nextIndex = direction === 'previous' ? currentIndex - 1 : currentIndex + 1;
-    if (nextIndex < 0 || nextIndex >= stack.assets.length) {
+    if (nextIndex < 0 || nextIndex >= assets.length) {
       return;
     }
-    cursor.current = stack.assets[nextIndex];
+    previewStackedAsset = undefined;
+    cursor.current = assets[nextIndex];
   };
 
   /** Slide show mode */
@@ -464,11 +467,10 @@
   });
 
   /**
-   * 将当前 X5 INSP 资源的增强预览失败降级为普通照片预览。
-   *
-   * @param fallback 失败资源 ID 与稳定原因码；过期资源的失败结果会被忽略。
-   * 副作用：记录当前资源的降级状态，并显示短暂提示；不修改服务端数据。
-   */
+  将当前 X5 INSP 资源的增强预览失败降级为普通照片预览。
+  @param fallback 失败资源 ID 与稳定原因码；过期资源的失败结果会被忽略。
+  副作用：记录当前资源的降级状态，并显示短暂提示；不修改服务端数据。
+  */
   const handleX5Fallback = (fallback: X5InspFallback): void => {
     if (fallback.assetId !== asset.id) {
       return;
@@ -718,12 +720,18 @@
   {/if}
 
   {#if stack && withStacked && !assetViewerManager.isShowEditor && $slideshowState === SlideshowState.None}
-    {@const stackedAssets = visibleStackAssets}
+    {const stackedAssets = $derived(visibleStackAssets)}
     <div
       id="stack-slideshow"
       data-testid="stack-slideshow"
-      class="absolute bottom-0 col-span-4 col-start-1 w-fit max-w-full"
+      class="absolute bottom-0 col-span-4 col-start-1 w-fit max-w-full rounded-t-xl bg-black/70 px-2 pt-2 text-white"
     >
+      <div class="flex items-center justify-center gap-2 px-1 pb-1 text-xs">
+        <span class="shrink-0 font-semibold"
+          >{$t(versions.matched ? 'scene_ui.version_title' : 'scene_ui.group_title')} · {stackedAssets.length}</span
+        >
+        <span class="truncate text-white/80" title={asset.originalFileName}>{asset.originalFileName}</span>
+      </div>
       <div class="no-wrap horizontal-scrollbar relative flex flex-row overflow-x-auto overflow-y-hidden">
         {#each stackedAssets as stackedAsset (stackedAsset.id)}
           <div
@@ -745,6 +753,10 @@
               disableLinkMouseOver
             />
 
+            <div class="max-w-16 truncate text-center text-xs" title={stackedAsset.originalFileName}>
+              {stackedAsset.originalFileName.match(/\.([a-zA-Z0-9]{1,8})$/)?.[1]?.toUpperCase() ??
+                stackedAsset.originalFileName}
+            </div>
             {#if stackedAsset.id === asset.id}
               <div class="flex w-full place-content-center place-items-center">
                 <div class="mt-0.5 flex size-2 rounded-full bg-white"></div>

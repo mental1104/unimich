@@ -30,11 +30,14 @@ export async function loadFromTimeBuckets(
     return;
   }
 
-  if (options.timelineAlbumId) {
+  const membershipAlbumId =
+    options.timelineAlbumId ??
+    (options.withStacked && bucketResponse.stack?.some(Boolean) ? options.albumId : undefined);
+  if (membershipAlbumId) {
     const albumAssets = await getTimeBucket(
       {
         ...authManager.params,
-        albumId: options.timelineAlbumId,
+        albumId: membershipAlbumId,
         timeBucket,
       },
       { signal },

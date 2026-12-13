@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"github.com/mental1104/immich/server/internal/adapters/postgres"
+	"github.com/mental1104/immich/server/internal/config"
 	"sync"
 	"testing"
 )
@@ -37,6 +38,15 @@ func TestPhotoPairTransaction(t *testing.T) {
 		assets, stacks := readRawPairState(t, ctx, pool)
 		if len(stacks) != 1 || stacks[0].PrimaryAssetID != jpg || assets[0].StackID == nil || assets[1].StackID == nil || *assets[0].StackID != *assets[1].StackID || orphan && stacks[0].ID != id {
 			t.Fatal("unexpected stack")
+		}
+		store := postgres.NewWorkerMediaStore(pool, config.IphoneBackup{})
+		versions, e := store.PhotoVersionStacks(ctx, owner, []string{stacks[0].ID})
+		if e != nil || len(versions) != 1 || versions[0] != stacks[0].ID {
+			t.Fatal("missing photo versions", e)
+		}
+		foreign, e := store.PhotoVersionStacks(ctx, "10000000-0000-4000-8000-000000000002", versions)
+		if e != nil || len(foreign) != 0 {
+			t.Fatal("cross owner versions", e)
 		}
 		if changed, e := s.AutoStackRawPair(ctx, jpg, owner); e != nil || changed != "" {
 			t.Fatal("not idempotent", e)

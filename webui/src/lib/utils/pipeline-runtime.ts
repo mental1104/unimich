@@ -1,4 +1,5 @@
 import type { ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
+import type { SceneProgress } from '#lib/queries/scene-progress.query.ts';
 import type { IphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
@@ -7,6 +8,7 @@ import { getPipelineState, isSource, type PipelineNode, type PipelineState } fro
 
 export type Runtime = {
   state: PipelineState;
+  remainingGroups?: number;
   dateCoverage?: number;
   dateSettled?: boolean;
   devices?: number;
@@ -32,6 +34,8 @@ export type Runtime = {
 };
 
 type Snapshot = {
+  scenes?: SceneProgress;
+  sceneError?: boolean;
   devices?: number;
   queues: QueueResponseDto[];
   pending?: boolean;
@@ -111,6 +115,27 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       failed: timeline.failed,
       stale: timelineStale,
       coverage: { completed: processed, total, failed: timeline.failed },
+    };
+  }
+  if (id === 'scenes') {
+    const p = snapshot.scenes;
+    if (!p?.available) return { state: snapshot.sceneError ? 'unavailable' : 'loading' };
+    const remainingGroups = p.candidates - p.successful - p.failed;
+    const stale = snapshot.sceneError;
+    return {
+      state: stale
+        ? 'unavailable'
+        : p.failed
+          ? 'failed'
+          : remainingGroups
+            ? 'incomplete'
+            : p.candidates
+              ? 'completed'
+              : 'idle',
+      stale,
+      remainingGroups,
+      failed: p.failed,
+      coverage: { completed: p.successful, total: p.candidates },
     };
   }
   if (id === 'fingerprints') return fingerprintRuntime(snapshot);

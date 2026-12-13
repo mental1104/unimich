@@ -180,6 +180,8 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 		s.route(r, "DELETE", "/api/fork/search/unified", "asset.read", false, s.cancelUnifiedSearch)
 	}
 	s.route(r, "POST", "/api/fork/scene-stacks/query", "asset.read", false, s.querySceneStacks)
+	s.route(r, "GET", "/api/admin/fork/scene-progress", "queue.read", true, s.sceneProgress)
+	s.route(r, "POST", "/api/fork/photo-versions/query", "stack.read", false, s.queryPhotoVersions)
 	s.route(r, "GET", "/api/admin/fork/pipeline", "queue.read", true, s.getPipelinePolicy)
 	s.route(r, "PUT", "/api/admin/fork/pipeline/{name}", "queue.update", true, s.commandPipeline)
 	s.route(r, "GET", "/api/admin/fork/iphone-backup", "queue.read", true, s.iphonePreparationProgress)

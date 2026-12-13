@@ -42,6 +42,7 @@
   );
   const metrics = $derived(
     [
+      { label: $t('scene_ui.remaining'), value: runtime.remainingGroups, color: 'text-amber-700 dark:text-amber-300' },
       { label: $t('waiting'), value: runtime.waiting, color: 'text-amber-700 dark:text-amber-300' },
       { label: $t('active'), value: runtime.active, color: 'text-blue-700 dark:text-blue-300' },
       { label: $t('completed'), value: runtime.retained ? runtime.coverage?.completed : runtime.completed, color: '' },

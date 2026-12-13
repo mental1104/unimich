@@ -46,3 +46,14 @@ type SceneStackReply struct {
 	Available bool              `json:"available"`
 	Groups    []SceneStackGroup `json:"groups"`
 }
+
+// SceneProgress 只发布候选组统计，不能从候选组数推算照片数或运行中的任务数。
+type SceneProgress struct {
+	Available   bool      `json:"available"`
+	Phase       string    `json:"phase"`
+	GeneratedAt time.Time `json:"generatedAt"`
+	Candidates  int64     `json:"candidates"`
+	Successful  int64     `json:"successful"`
+	Failed      int64     `json:"failed"`
+	Published   int       `json:"published"`
+}

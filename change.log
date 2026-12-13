@@ -1,3 +1,9 @@
+2026-12-13 照片版本与相似场景分开展示
+- dev b20c8fb8d，沿用官方 v3.4.2 基线，本次未同步上游。API 以 05d163998 加已上线的 zonescope 改动构建，核对 c4ef9e945 后仅本轮服务端差异。保留 Fork 版本配对、独立场景服务和视觉查重，未修改调度、数据库与原片。
+- Thumbnail、Timeline、AssetViewer 按可见批次查询本人图片组的版本证据，无法确认的保留中性标签，相册内限制成员。QueueGraph、PipelineNode 和 pipeline-runtime 分列 EXIF 版本配对与 CLIP 场景复核，按发布快照统计候选组。Go photo_versions、scene_progress 和 httpapi 新增私有 POST /api/fork/photo-versions/query 与管理员 GET /api/admin/fork/scene-progress，原接口及 SDK 不变。
+- Mac mini 上 Go vet、存储测试、独立 PostgreSQL 17 三项测试、Web 类型检查、Svelte 检查、变更文件 Lint、24 项单测和构建通过。NAS API sceneview-1213-r1 healthy，未登录两接口均 401。Web 入口和静态文件校验通过，本地及 NAS Web 各 21 项 Chromium 模拟数据测试通过。只读比对协调器与发布清单 24837/28120，失败 0。生产登录态、官方客户端和真机未验证。
+- 交付记录 20261213-scene-view。NAS 移除已核验重复包及临时站点，Mac 构建副本与临时包约 3.6 GiB 移至废纸篓，保留共享缓存。如展示或授权异常，恢复 web-scene-view-1213/previous.tar.gz 到原站点并按 sceneview-1213/api-r1.previous 恢复旧 API，保留旧静态资源。
+
 2026-12-13 Web 日期固化区分任务进度和原片日期覆盖率
 - 来源 dev 725d7f7fa，构建输入已逐文件比对，沿用官方 v3.4.2，无上游同步。Fork pipeline-runtime、PipelineNode、QueueGraph 与英简繁翻译按在线图片分别显示终态（成功、跳过、失败）与已核验拍摄日期（已有、补写）。结束时保留失败提示，详情拆分未覆盖原因，视频单列。未改 API、数据库、原片、队列行为或原生客户端。
 - Mac 内置盘复用依赖，修正禁用时缺统计的详情回归，最终 TypeScript、Svelte、ESLint、Vite、16 项单测通过。Web v3.4.2 在 Chromium 156 本地及 NAS 各 10 项通过，含中文汇总数据回放，接口模拟。线上 1320 个文件摘要一致，入口缓存更新重启 immich_server 后健康。未验证真实管理员交互或移动端。临时构建与测试副本约 249 MiB，保留摘要与验证记录。显示异常可恢复 deployments/web-date-progress-20261213/previous.tar.gz 并刷新服务入口。

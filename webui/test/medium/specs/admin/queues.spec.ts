@@ -55,6 +55,18 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   });
   await page.route('**/api/admin/fork/*', (route) => {
     const name = route.request().url().split('/').at(-1);
+    if (name === 'scene-progress')
+      return route.fulfill({
+        json: {
+          available: true,
+          phase: 'incremental',
+          candidates: 120,
+          successful: 95,
+          failed: 2,
+          published: 66,
+          generatedAt: new Date().toISOString(),
+        },
+      });
     expect(route.request().method()).toBe('GET');
     return route.fulfill({
       json:
@@ -88,7 +100,15 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(page).toHaveURL(Route.queues());
   await expect(shortcut).toHaveAttribute('aria-current', 'page');
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
-  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(15);
+  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(16);
+  const scenes = canvas.getByRole('button', { name: /scene_ui.node/ });
+  await expect(scenes).toContainText('95 / 120');
+  await scenes.click();
+  const scenePanel = page.getByRole('complementary', { name: 'scene_ui.node' });
+  await expect(scenePanel).toContainText('23');
+  await expect(scenePanel).toContainText('66');
+  await expect(scenePanel.getByRole('spinbutton')).toHaveCount(0);
+  await scenePanel.getByRole('button', { name: 'close' }).click();
   for (const name of ['face', 'duplicate', 'fingerprint']) {
     const info = canvas.getByRole('button', { name: `pipeline.${name}_scope_label` });
     const description = page.getByText(`pipeline.${name}_scope`, { exact: true });

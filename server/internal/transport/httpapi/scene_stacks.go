@@ -10,19 +10,50 @@ import (
 func (s *Server) querySceneStacks(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	// 原 @Header 在 DTO/业务执行前生效；权限门禁由外层先执行，校验和业务 400 仍需禁止缓存。
 	w.Header().Set("Cache-Control", "private, no-store")
-	body, e := passkeyObject(r)
+	ids, e := sceneIDs(r, 5000)
 	if e != nil {
 		return e
 	}
+	value, e := s.sceneStacks.Query(r.Context(), actor, ids)
+	if e != nil {
+		return e
+	}
+	writeJSON(w, 201, value)
+	return nil
+}
+
+func (s *Server) sceneProgress(w http.ResponseWriter, r *http.Request, _ domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, s.sceneStacks.Progress(r.Context()))
+	return nil
+}
+func (s *Server) queryPhotoVersions(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	ids, e := sceneIDs(r, 250)
+	if e != nil {
+		return e
+	}
+	versions, e := s.sceneStacks.Versions(r.Context(), actor, ids)
+	if e != nil {
+		return e
+	}
+	writeJSON(w, 200, versions)
+	return nil
+}
+func sceneIDs(r *http.Request, limit int) ([]string, error) {
+	body, e := passkeyObject(r)
+	if e != nil {
+		return nil, e
+	}
 	raw := body["ids"]
 	if queueJSONType(raw) != "array" {
-		return hlsValidation([]domain.ValidationIssue{operationTypeIssue("array", raw, []any{"ids"})})
+		return nil, hlsValidation([]domain.ValidationIssue{operationTypeIssue("array", raw, []any{"ids"})})
 	}
 	var items []json.RawMessage
 	_ = json.Unmarshal(raw, &items)
 	issues := []domain.ValidationIssue{}
-	if len(items) > 5000 {
-		issues = append(issues, statisticBoundIssue([]any{"ids"}, "array", 5000, true))
+	if len(items) > limit {
+		issues = append(issues, statisticBoundIssue([]any{"ids"}, "array", float64(limit), true))
 	}
 	ids := make([]string, len(items))
 	for i, item := range items {
@@ -37,12 +68,7 @@ func (s *Server) querySceneStacks(w http.ResponseWriter, r *http.Request, actor 
 		}
 	}
 	if len(issues) > 0 {
-		return hlsValidation(issues)
+		return nil, hlsValidation(issues)
 	}
-	value, e := s.sceneStacks.Query(r.Context(), actor, ids)
-	if e != nil {
-		return e
-	}
-	writeJSON(w, 201, value)
-	return nil
+	return ids, nil
 }
