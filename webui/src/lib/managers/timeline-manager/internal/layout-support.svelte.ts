@@ -30,7 +30,7 @@ export function layoutTimelineMonth(timelineManager: TimelineManager, month: Tim
   let timelineDayRow = 0;
   let timelineDayCol = 0;
 
-  const options = timelineManager.justifiedLayoutOptions;
+  const options = { ...timelineManager.justifiedLayoutOptions, square: timelineManager.squareThumbnails };
   for (const timelineDay of month.timelineDays) {
     timelineDay.layout(options, noDefer);
 

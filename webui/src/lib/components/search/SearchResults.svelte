@@ -97,12 +97,13 @@
       shuffleSeed?: number;
       ratings?: (number | null)[];
     };
+    square?: boolean;
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onSetCover?: (id: string) => Promise<void>;
     onAssetClick?: (asset: AssetResponseDto) => void;
   };
-  let { scope, collection, embedded = false, searchTerms, onAssetClick, onSetCover }: Props = $props();
+  let { scope, collection, square = false, embedded = false, searchTerms, onAssetClick, onSetCover }: Props = $props();
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -785,6 +786,7 @@
         {onAssetClick}
         {onSetCover}
         assets={searchResultAssets}
+        {square}
         matchTimelineSize={embedded}
         {scrollTop}
         withStacked={!collection}

@@ -106,6 +106,11 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
   expect(api.searchAssets).toHaveBeenCalledWith({
     body: expect.objectContaining({ city: 'Kyoto', isFavorite: true, type: 'IMAGE' }),
   });
+  const square = page.getByRole('button', { name: '正方形', exact: true });
+  await square.click();
+  await expect(square).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => app.timeline.thumbnail(assets[0]).evaluate((el) => el.clientWidth - el.clientHeight)).toBe(0);
+  await square.click();
   // 大于一屏的结果必须能在内部滚动容器中继续呈现，切换规则时回到顶部。
   const scroller = page.locator('main > .immich-scrollbar');
   await scroller.evaluate((element) => {

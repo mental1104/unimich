@@ -31,6 +31,11 @@ test('flat view keeps selected group while opening and closing a photo', async (
   const thumb = page.locator(`[data-thumbnail-focus-container][data-asset="${photo.id}"]`);
   await expect(thumb).toBeVisible();
   expect(requests.at(-1)).toEqual([a.id, b.id].sort());
+  const square = page.getByRole('button', { name: 'album_square_thumbnails', exact: true });
+  await square.click();
+  await expect(square).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => thumb.evaluate((el) => el.clientWidth - el.clientHeight)).toBe(0);
+  await square.click();
   const group = page.getByRole('group', { name: 'rating', exact: true });
   await expect(group.locator('[aria-pressed=true]')).toHaveCount(4);
   expect(ratings.at(-1)).toBe('5,4,3,0');

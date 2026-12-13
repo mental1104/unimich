@@ -741,6 +741,8 @@ export class TimelineManager extends VirtualScrollManager {
     return { updated, notUpdated, changedGeometry };
   }
 
+  squareThumbnails = false;
+
   override refreshLayout() {
     for (const month of this.months) {
       updateGeometry(this, month, { invalidateHeight: true });

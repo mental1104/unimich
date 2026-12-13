@@ -125,3 +125,41 @@ test('regular albums ignore old likes and persist personal favorites', async ({ 
   await expect.poll(() => queries.at(-1)?.has('isFavorite')).toBe(false);
   expect(queries.some((query) => query.has('albumLike'))).toBe(false);
 });
+
+test('switches album thumbnails to a uniform square grid and remembers the layout', async ({
+  page,
+  data,
+  app,
+}, info) => {
+  const assets = Array.from({ length: 13 }, (_, i) =>
+    factory.asset({
+      width: i % 2 ? 800 : 1600,
+      height: i % 2 ? 1600 : 800,
+      ownerId: data.user.id,
+      fileCreatedAt: '2026-06-20T12:00:00.000Z',
+    }),
+  );
+  data.addAssets(assets);
+  const album = factory.album();
+  data.addAlbums(album).addToAlbum(album.id, assets);
+  await page.goto(Route.viewAlbum({ id: album.id }));
+  const toggle = page.getByRole('button', { name: 'album_square_thumbnails' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  const geometry = () => app.timeline.thumbnail(assets[0]).evaluate((el) => [el.clientWidth, el.clientHeight]);
+  await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+  await toggle.click();
+  await expect
+    .poll(async () => {
+      const sizes = await Promise.all(
+        assets.map((a) => app.timeline.thumbnail(a).evaluate((el) => [el.clientWidth, el.clientHeight])),
+      );
+      return new Set(sizes.flat()).size;
+    })
+    .toBe(1);
+  await page.screenshot({ path: info.outputPath('square.png'), animations: 'disabled' });
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => new Set(await geometry()).size).toBe(1);
+  await toggle.click();
+  await expect.poll(async () => new Set(await geometry()).size).toBe(2);
+});

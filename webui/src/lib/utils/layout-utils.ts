@@ -20,16 +20,38 @@ export type CommonJustifiedLayout = {
 };
 
 export type CommonLayoutOptions = {
+  square?: boolean;
   rowHeight: number;
   rowWidth: number;
   spacing: number;
   heightTolerance: number;
 };
 
+// 固定列宽，不拉伸最后一行。虚拟滚动和缩略图共用相同坐标，原图比例保持不变。
+function squareLayout(count: number, { rowWidth, rowHeight, spacing }: CommonLayoutOptions): CommonJustifiedLayout {
+  const width = Math.max(1, rowWidth);
+  const target = Math.min(rowHeight, 180);
+  const columns = Math.max(1, Math.ceil((width + spacing) / (target + spacing)));
+  const size = Math.floor((width + spacing) / columns) - spacing;
+  const pitch = size + spacing;
+  const getLeft = (i: number) => (i % columns) * pitch;
+  const getTop = (i: number) => Math.floor(i / columns) * pitch;
+  return {
+    containerWidth: count ? Math.min(count, columns) * pitch - spacing : 0,
+    containerHeight: count ? Math.ceil(count / columns) * pitch - spacing : 0,
+    getLeft,
+    getTop,
+    getWidth: () => size,
+    getHeight: () => size,
+    getPosition: (i) => ({ left: getLeft(i), top: getTop(i), width: size, height: size }),
+  };
+}
+
 export function getJustifiedLayoutFromAssets(
   assets: TimelineAsset[] | AssetResponseDto[],
   options: CommonLayoutOptions,
 ): CommonJustifiedLayout {
+  if (options.square) return squareLayout(assets.length, options);
   if (useWasm) {
     return isTimelineAssets(assets) ? wasmLayoutFromTimeline(assets, options) : wasmLayoutFromDto(assets, options);
   }

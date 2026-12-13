@@ -1944,6 +1944,7 @@
   "pending_count_error": "待整理数量统计失败。",
   "pending_albums": "待整理",
   "album_flat_regular": "平铺普通相册",
+  "album_square_thumbnails": "正方形",
   "album_flat_view": "平铺",
   "collection_count": "共 {count} 项",
   "pending_albums_description": "共 {count} 项照片和视频，均未加入相簿，也未命中任何智能相册。",

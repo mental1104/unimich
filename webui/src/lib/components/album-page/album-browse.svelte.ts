@@ -4,6 +4,21 @@ import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
 import { AssetOrder, AssetTypeEnum } from '@immich/sdk';
 
+// 相簿内照片共用布局偏好，独立于每个相簿的筛选、排序和封面设置。
+export function albumPhotoLayout() {
+  const preferences = browsePreferences('albums');
+  let square = $state(preferences.read('square') === 'true');
+  return {
+    get square() {
+      return square;
+    },
+    toggle() {
+      square = !square;
+      preferences.save('square', String(square));
+    },
+  };
+}
+
 export function albumBrowse(id: string, conditions?: SearchPresetConditions, fallback = AssetOrder.Desc) {
   const preferences = browsePreferences(`album:${id}`);
   const sorting = photoOrder(preferences, fallback);
@@ -29,6 +44,7 @@ export function albumBrowse(id: string, conditions?: SearchPresetConditions, fal
   return {
     id,
     sorting,
+    layout: albumPhotoLayout(),
     get query() {
       return query;
     },

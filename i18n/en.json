@@ -1963,6 +1963,7 @@
   "pending_count_error": "Could not load the total.",
   "pending_albums": "To organize",
   "album_flat_regular": "Flat view (regular albums only)",
+  "album_square_thumbnails": "Square",
   "album_flat_view": "Flat view",
   "collection_count": "{count} items",
   "pending_albums_description": "{count} photos and videos outside all albums and smart albums.",

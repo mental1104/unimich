@@ -152,6 +152,7 @@
     {#key `${preset.id}:${JSON.stringify(searchTerms)}:${refresh}`}
       <SearchResults
         embedded
+        square={browse.layout.square}
         {searchTerms}
         onSetCover={setCover}
         onAssetClick={selectingCover

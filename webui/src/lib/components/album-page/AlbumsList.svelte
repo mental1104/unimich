@@ -53,6 +53,7 @@
     smartAlbums?: SmartAlbum[];
     folders?: SearchPresetFolder[];
     groupNames?: string[];
+    square?: boolean;
     flat?: boolean;
     oldest?: boolean;
     shuffleSeed?: number;
@@ -83,6 +84,7 @@
     smartAlbums = [],
     folders = [],
     groupNames = [],
+    square = false,
     flat = false,
     oldest,
     shuffleSeed,
@@ -290,6 +292,7 @@
     {#key JSON.stringify([filteredAlbums.map((a) => a.id), ratings, shuffleSeed, oldest])}
       <SearchResults
         embedded
+        {square}
         collection={{ albumIds: filteredAlbums.map((a) => a.id), ratings, shuffleSeed, oldest }}
         searchTerms={{}}
       />

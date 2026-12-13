@@ -42,6 +42,7 @@
     assets: AssetResponseDto[];
     /** 已保存搜索沿用首页目标行高，禁止少量照片被拉高填满整行。 */
     matchTimelineSize?: boolean;
+    square?: boolean;
     viewerAssets?: AssetResponseDto[];
     withStacked?: boolean;
     stackAssetIds?: ReadonlySet<string>;
@@ -68,6 +69,7 @@
     assets = $bindable(),
     onAssetClick,
     matchTimelineSize = false,
+    square = false,
     viewerAssets,
     withStacked = false,
     stackAssetIds,
@@ -93,6 +95,7 @@
 
   const geometry = $derived(
     getJustifiedLayoutFromAssets(assets, {
+      square,
       spacing: 2,
       // 首页基准为桌面235px、手机100px；该模式不允许为了凑满一行而放大。
       heightTolerance: matchTimelineSize ? 0 : 0.5,

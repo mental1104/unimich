@@ -11,6 +11,7 @@
   import { mdiEyeOffOutline, mdiHeart, mdiHeartOutline, mdiRefresh } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
+  import AlbumPhotoLayout from './AlbumPhotoLayout.svelte';
   import RatingFilter from './RatingFilter.svelte';
   import type { albumBrowse } from './album-browse.svelte.ts';
 
@@ -40,7 +41,7 @@
   {#if active && count !== undefined}<span class="me-auto text-sm text-gray-500 dark:text-gray-400"
       >{$t('album_filter_result_count', { values: { count } })}</span
     >{/if}
-  <div class="flex flex-wrap items-center justify-end gap-2">
+  <div class="contents">
     {#if directory.isError}
       <button type="button" class={button} onclick={() => directory.refetch()}>{$t('retry')}</button>
     {:else}
@@ -97,6 +98,8 @@
         browse.setRatings(next);
       }}
     />
+  </div>
+  <div class="flex max-w-full items-center gap-1 overflow-x-auto">
     <PhotoOrder
       value={browse.sorting.value}
       onchange={(value) => {
@@ -104,6 +107,7 @@
         browse.sorting.select(value);
       }}
     />
+    <AlbumPhotoLayout layout={browse.layout} />
     <IconButton icon={mdiRefresh} aria-label={$t('refresh')} size="small" variant="ghost" onclick={refresh} />
   </div>
 </section>

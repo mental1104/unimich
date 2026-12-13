@@ -62,7 +62,7 @@
     mdiPlus,
     mdiPresentationPlay,
   } from '@mdi/js';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
   import { goto, onNavigate } from '$app/navigation';
@@ -90,6 +90,14 @@
   const browseId = $derived(params.albumId);
   const initialOrder = $derived(album.order);
   const browse = $derived(albumBrowse(browseId, undefined, initialOrder));
+  $effect(() => {
+    const manager = timelineManager;
+    const square = browse.layout.square && viewMode !== AlbumPageViewMode.SELECT_ASSETS;
+    if (manager && manager.squareThumbnails !== square) {
+      manager.squareThumbnails = square;
+      untrack(() => manager.refreshLayout());
+    }
+  });
   function clearSelection() {
     assetMultiSelectManager.clear();
     timelineMultiSelectManager.clear();

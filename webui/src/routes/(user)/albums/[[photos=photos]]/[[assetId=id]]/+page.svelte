@@ -1,9 +1,11 @@
 <script lang="ts">
   import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
   import AlbumCategories from '#lib/components/album-page/AlbumCategories.svelte';
+  import AlbumPhotoLayout from '#lib/components/album-page/AlbumPhotoLayout.svelte';
   import AlbumViewToggle from '#lib/components/album-page/AlbumViewToggle.svelte';
   import Albums from '#lib/components/album-page/AlbumsList.svelte';
   import RatingFilter, { selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
+  import { albumPhotoLayout } from '#lib/components/album-page/album-browse.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
@@ -71,6 +73,7 @@
   const mirrors = $derived(new Set(smartCatalog.data?.presets.map((p) => p.sharedAlbumId)));
   const ownedAlbums = $derived((queries.ownedAlbums.data ?? []).filter((a) => !mirrors.has(a.id)));
   const preferences = $derived(browsePreferences('albums'));
+  const layout = albumPhotoLayout();
   const sorting = $derived(photoOrder(preferences));
   let flat = $derived(preferences.read('flat') === 'true');
   let ratings = $derived(preferences.ratings());
@@ -381,6 +384,7 @@
         onSetSelectionMode={setSelectionMode}
         onClearSelection={() => (selectedAlbumIds = [])}
       />
+      {#if flat && hasRegular && !selectionMode}<AlbumPhotoLayout {layout} />{/if}
       {#if !selectionMode && smartCatalog.data}
         <Button
           size="small"
@@ -510,6 +514,7 @@
           </p>
         {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
+            square={layout.square}
             flat={flat && hasRegular && !selectionMode}
             shuffleSeed={sorting.seed}
             oldest={sorting.value === 'oldest'}

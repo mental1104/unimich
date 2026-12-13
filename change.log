@@ -1,3 +1,9 @@
+2026-12-14｜Web 相簿浏览支持正方形缩略图
+- dev ae24ea051，参考官方 v3.4.2 layout-utils 原比例布局，未同步上游。保留 Fork 全景、虚拟滚动、星级和随机分页。AlbumPhotoLayout、AlbumBrowseToolbar 与相簿页共用正方形开关，沿用 albums 的账号级浏览器偏好，普通、智能和平铺照片共用，默认原布局。布局不写入搜索条件。
+- layout-utils 为 TimelineManager、GalleryViewer 提供等边网格，按可用宽度计算列数，末行不放大；AlbumsList 和 SearchResults 透传显示选项。只改变缩略图排列，不改原片、查看器、Go、数据库、SDK 或原生端。窄屏筛选控件换行。
+- Mac mini 内置盘复用依赖，Web 3.4.2 Prettier、ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium 156 本地与 NAS 页面各通过 album、collection、saved-searches 共 29 项和中文 1536/390 像素补充检查，覆盖等边尺寸、刷新记忆及切回原布局；合成数据与模拟接口，Safari、真实图库和移动设备未验证。
+- NAS web-square-20261214 核验 1479 项，重启 immich_server 刷新缓存后健康，入口摘要 6bad3ef069ac。清理隔离构建约 278 MiB 和传输包约 33 MiB。若网格滚动或点击定位异常，可先关闭正方形，必要时恢复本次部署 previous.tar.gz 与保留的静态资源后刷新入口。
+
 2026-12-13｜照片详情显示白平衡并补充历史原片提取
 - 基于 dev 561ae2d1d，对照官方 v3.4.2 照片详情和 EXIF 扩展点，未同步上游。Go 的 internal/whitebalance 解析原片的拍摄模式、色温和厂商微调。保留零值、正负号和双轴顺序，不用预设或旁车调色值推算色温。Worker 在原有 ExifTool 读取中提取，校验源校验和，读取失败时保留旧值。
 - worker_metadata.sql 复用 asset_metadata 的保留键 fork.white-balance。无服务端表结构变更。asset_read.sql 只在单张详情提供可选 exifInfo.whiteBalance，沿用 EXIF 权限。保留 Fork 的共享限制、位置补位和通用元数据保护，生成同步查询时在分页前排除该键。官方 OpenAPI 和 Web SDK 不变，扩展见 openapi/README.md。
