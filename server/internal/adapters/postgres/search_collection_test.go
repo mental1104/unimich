@@ -297,3 +297,29 @@ func TestCollectionThemeCovers(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumBrowseIntersection(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	_, err = conn.Exec(ctx, `CREATE TEMP TABLE asset(id int,"ownerId" uuid,"isFavorite" boolean,type text);
+ CREATE TEMP TABLE asset_exif(id int,rating integer);
+ INSERT INTO asset SELECT i,CASE WHEN i=2 THEN '00000000-0000-4000-8000-000000000002'::uuid ELSE '00000000-0000-4000-8000-000000000001'::uuid END,i!=3,CASE WHEN i=4 THEN 'VIDEO' ELSE 'IMAGE' END FROM generate_series(1,6)i;
+ INSERT INTO asset_exif VALUES (5,2),(6,5);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := searchSQL{}
+	b.filterAlbumBrowse(b.bind("00000000-0000-4000-8000-000000000001")+"::uuid", domain.AlbumBrowse{Favorites: true, Media: "IMAGE", Ratings: []int32{5, 0}})
+	var ids string
+	if err = conn.QueryRow(ctx, "SELECT string_agg(asset.id::text,',' ORDER BY asset.id) FROM asset LEFT JOIN asset_exif USING(id) WHERE "+strings.Join(b.conditions, " AND "), b.args...).Scan(&ids); err != nil || ids != "1,6" {
+		t.Fatalf("ids=%s err=%v", ids, err)
+	}
+}

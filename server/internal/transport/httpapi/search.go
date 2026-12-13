@@ -42,7 +42,7 @@ func (s *Server) searchMetadata(w http.ResponseWriter, r *http.Request, actor do
 	if e := decode(r, &raw); e != nil {
 		return e
 	}
-	if raw == nil {
+	if _, browsing := raw["forkAlbumBrowse"]; raw == nil || (browsing && actor.SharedLink != nil) {
 		return invalidBody()
 	}
 	for _, key := range []string{"filter", "orderBy", "cursor"} {
@@ -74,6 +74,26 @@ func (s *Server) searchMetadata(w http.ResponseWriter, r *http.Request, actor do
 	return nil
 }
 
+func parseAlbumBrowse(raw json.RawMessage) (domain.AlbumBrowse, error) {
+	var input struct {
+		Ratings   *string `json:"ratings"`
+		Media     string  `json:"media"`
+		Favorites bool    `json:"favorites"`
+	}
+	if queueJSONType(raw) != "object" || json.Unmarshal(raw, &input) != nil || !oneOf(input.Media, "", "IMAGE", "VIDEO") {
+		return domain.AlbumBrowse{}, invalidBody()
+	}
+	browse := domain.AlbumBrowse{Media: input.Media, Favorites: input.Favorites}
+	if input.Ratings != nil {
+		ratings, err := parseRatings(*input.Ratings)
+		if err != nil {
+			return domain.AlbumBrowse{}, err
+		}
+		browse.Ratings = ratings
+	}
+	return browse, nil
+}
+
 // parseLegacyMetadata 把已按端点 schema 过滤的 raw 转为旧版条件；不执行目录分流、授权或数据库查询。
 func parseLegacyMetadata(raw map[string]json.RawMessage) (domain.MetadataSearch, error) {
 	query := domain.MetadataSearch{Size: 250, Page: 1}
@@ -81,6 +101,12 @@ func parseLegacyMetadata(raw map[string]json.RawMessage) (domain.MetadataSearch,
 		term := domain.SearchTerm{Field: domain.SearchField(field)}
 		isNull := string(value) == "null"
 		switch field {
+		case "forkAlbumBrowse":
+			browse, err := parseAlbumBrowse(value)
+			if err != nil {
+				return query, err
+			}
+			query.Browse = browse
 		case "withDeleted", "withExif", "withPeople", "withStacked", "isEncoded", "isFavorite", "isMotion", "isPanorama", "isPhoneVideo", "isScreenshot", "isDeltaScreenshot", "isSteamScreenshot", "isSwitchScreenshot", "isNintendo3dsScreenshot", "isOffline", "isNotInAlbum", "isInAlbum":
 			if isNull || json.Unmarshal(value, &term.Flag) != nil {
 				return domain.MetadataSearch{}, invalidBody()

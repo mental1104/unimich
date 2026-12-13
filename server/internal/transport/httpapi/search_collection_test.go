@@ -144,3 +144,33 @@ func TestCollectionCoverRatios(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumBrowseSearch(t *testing.T) {
+	for _, suffix := range []string{"", `,"filter":{"model":{"eq":"Camera"}}`} {
+		q, err := parseSmartRequest([]byte(`{"query":"city","forkAlbumBrowse":{"ratings":"5,0","media":"VIDEO","favorites":true}`+suffix+"}"), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := q.Legacy.Browse
+		if suffix != "" {
+			b = q.Structured.Browse
+		}
+		if !b.Favorites || b.Media != "VIDEO" || len(b.Ratings) != 2 || b.Ratings[0] != 5 || b.Ratings[1] != 0 {
+			t.Fatalf("lost browse filter: %+v", b)
+		}
+	}
+	for _, bad := range []string{`{"ratings":"5,5"}`, `{"ratings":"6"}`, `{"media":"OTHER"}`, `null`} {
+		if _, err := parseAlbumBrowse([]byte(bad)); err == nil {
+			t.Fatalf("accepted %s", bad)
+		}
+	}
+}
+
+func TestAlbumBrowseRejectsSharedLinks(t *testing.T) {
+	for _, body := range []string{`{"forkAlbumBrowse":{"favorites":true}}`, `{"filter":{},"forkAlbumBrowse":{"ratings":"5"}}`} {
+		r := httptest.NewRequest("POST", "/api/search/metadata", strings.NewReader(body))
+		if err := (&Server{}).searchMetadata(httptest.NewRecorder(), r, domain.Actor{SharedLink: &domain.SharedLink{}}); err == nil {
+			t.Fatal("shared link accepted private album filter")
+		}
+	}
+}

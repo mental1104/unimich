@@ -147,18 +147,6 @@
     }
   };
 
-  const handleFavorite = async () => {
-    if (!album || !album.isActivityEnabled) {
-      return;
-    }
-
-    try {
-      await activityManager.toggleLike();
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_change_favorite'));
-    }
-  };
-
   const onAssetUpdate = (updatedAsset: AssetResponseDto) => {
     if (asset.id === updatedAsset.id) {
       cursor = { ...cursor, current: updatedAsset };
@@ -671,13 +659,7 @@
 
     {#if showActivityStatus}
       <div class="absolute inset-e-0 bottom-0 me-8 mb-20">
-        <ActivityStatus
-          disabled={!album?.isActivityEnabled}
-          isLiked={activityManager.isLiked}
-          numberOfComments={activityManager.commentCount}
-          numberOfLikes={activityManager.likeCount}
-          onFavorite={handleFavorite}
-        />
+        <ActivityStatus numberOfComments={activityManager.commentCount} />
       </div>
     {/if}
 
@@ -777,7 +759,6 @@
     >
       <ActivityViewer
         disabled={!album.isActivityEnabled}
-        assetType={asset.type}
         albumUsers={album.albumUsers}
         albumId={album.id}
         assetId={asset.id}

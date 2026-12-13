@@ -52,6 +52,7 @@ func (s *MediaStore) SearchStructured(ctx context.Context, userID string, query 
 func structuredSearchConditions(userID string, query domain.StructuredSearch) (searchSQL, error) {
 	b := searchSQL{}
 	viewer := b.bind(userID) + "::uuid"
+	b.filterAlbumBrowse(viewer, query.Browse)
 	owner := `(asset."ownerId"=` + viewer + ` OR asset."ownerId" IN (SELECT p."sharedById" FROM partner p JOIN "user" shared ON shared.id=p."sharedById" JOIN "user" recipient ON recipient.id=p."sharedWithId" WHERE p."sharedWithId"=` + viewer + ` AND p."inTimeline" AND shared."deletedAt" IS NULL AND recipient."deletedAt" IS NULL))`
 	b.conditions = append(b.conditions, `(asset.visibility!='locked' OR asset."ownerId"=`+viewer+`)`)
 	topConfined := albumConfined(query.Filter)

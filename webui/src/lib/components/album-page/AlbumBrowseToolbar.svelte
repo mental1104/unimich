@@ -1,0 +1,72 @@
+<script lang="ts">
+  import { AssetTypeEnum } from '@immich/sdk';
+  import { Icon, IconButton } from '@immich/ui';
+  import { mdiHeart, mdiHeartOutline, mdiRefresh } from '@mdi/js';
+  import { t } from 'svelte-i18n';
+  import RatingFilter from './RatingFilter.svelte';
+  import type { albumBrowse } from './album-browse.svelte.ts';
+
+  let {
+    browse,
+    count,
+    refresh,
+    onchange,
+  }: {
+    browse: ReturnType<typeof albumBrowse>;
+    count?: number | undefined;
+    refresh: () => void;
+    onchange?: () => void;
+  } = $props();
+  const active = $derived(browse.query.media || browse.query.favorites || browse.query.ratings);
+  const button =
+    'rounded-full px-3 text-sm font-medium hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg';
+</script>
+
+<section
+  aria-label={$t('album_asset_filters')}
+  class="flex shrink-0 flex-wrap items-center justify-end gap-2 px-1 py-2"
+>
+  {#if active && count !== undefined}<span class="me-auto text-sm text-gray-500 dark:text-gray-400"
+      >{$t('album_filter_result_count', { values: { count } })}</span
+    >{/if}
+  <div class="flex flex-wrap items-center justify-end gap-2">
+    <div
+      role="group"
+      aria-label={$t('media_type')}
+      class="flex items-center gap-0.5 rounded-full bg-gray-100 p-1 dark:bg-gray-800"
+    >
+      {#each [{ value: undefined, label: $t('all') }, { value: AssetTypeEnum.Image, label: $t('image') }, { value: AssetTypeEnum.Video, label: $t('video') }] as option (option.label)}
+        <button
+          class={[button, 'h-8']}
+          type="button"
+          aria-pressed={browse.query.media === option.value}
+          onclick={() => {
+            onchange?.();
+            browse.setMedia(option.value);
+          }}>{option.label}</button
+        >
+      {/each}
+    </div>
+    <button
+      class={[button, 'flex h-10 items-center gap-1 bg-gray-100 dark:bg-gray-800']}
+      type="button"
+      aria-pressed={browse.query.favorites}
+      onclick={() => {
+        onchange?.();
+        browse.toggleFavorites();
+      }}
+    >
+      <Icon icon={browse.query.favorites ? mdiHeart : mdiHeartOutline} size="18" />{$t('album_filter_favorites')}
+    </button>
+  </div>
+  <div class="flex max-w-full items-center gap-1 overflow-x-auto">
+    <RatingFilter
+      ratings={browse.ratings}
+      onchange={(next) => {
+        onchange?.();
+        browse.setRatings(next);
+      }}
+    />
+    <IconButton icon={mdiRefresh} aria-label={$t('refresh')} size="small" variant="ghost" onclick={refresh} />
+  </div>
+</section>

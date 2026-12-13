@@ -197,6 +197,12 @@ func parseStructuredSearch(root map[string]json.RawMessage) (domain.StructuredSe
 	_, hasFilter := root["filter"]
 	for field, raw := range root {
 		switch field {
+		case "forkAlbumBrowse":
+			browse, err := parseAlbumBrowse(raw)
+			if err != nil {
+				return result, err
+			}
+			result.Browse = browse
 		case "filter":
 			branch, e := parseSearchBranch(raw, true)
 			if e != nil {

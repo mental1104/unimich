@@ -47,6 +47,10 @@ node openapi/verify.mjs
 
 TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼容文档生成，再独立构建；不以完整 Fork 操作 ID 替换既有客户端合同。
 
+## 智能相簿浏览筛选
+
+Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api/fork/search/unified` 的请求体顶层附加 `forkAlbumBrowse` 对象。可选字段包括 `media`（IMAGE 或 VIDEO）、`favorites`（true 仅查询当前用户拥有且已收藏的资产）、`ratings`（0 至 5 的不重复逗号分隔数字，0 表示未评级）。平铺及结构化搜索都在分页前与原条件取交集。省略时保留原语义。此 Fork 扩展不写入已保存规则，不改静态规范和 SDK。普通相簿继续使用原时间线参数，点赞接口保留。
+
 ## Go 扩展接口的待整理分页
 
 `POST /api/fork/search/collection` 使用当前登录用户的权限。此扩展未收录在上述静态规范中。省略 `mode` 时沿用原响应，首页包含总数。指定 `albumIds` 时支持原模式和 `themeCovers`。

@@ -29,10 +29,10 @@
     );
   };
 
-  const textClasses = 'text-2xl lg:text-6xl text-primary';
+  const textClasses = 'resize-none text-base text-dark';
 </script>
 
-<div class="mb-2">
+<div class="min-w-0 flex-1 truncate">
   {#if isEditor}
     <Textarea
       bind:value={newAlbumName}
@@ -40,6 +40,7 @@
       title={$t('edit_title')}
       onblur={handleUpdate}
       placeholder={$t('add_a_title')}
+      rows={1}
       class={textClasses}
       {@attach fromAction(shortcut, () => ({
         shortcut: { key: 'Enter' },

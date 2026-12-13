@@ -1,3 +1,9 @@
+2026-12-13 Web 普通与智能相簿共用页头和右上角筛选，隐藏点赞
+- 来源 dev a0f66d7e7，沿用官方 v3.4.2，未同步上游。普通详情复用 UserPageLayout 和智能相簿导航样式，保留标题编辑、共享、地图、选片和评论。AlbumBrowseToolbar 和 album-browse.svelte.ts 按用户及相簿独立记忆媒体类型、我收藏的、星级。旧点赞偏好不再参与浏览。ActivityStatus、ActivityViewer、AssetViewer 隐藏相簿和大图点赞及活动列表中的点赞，原记录、接口与评论保留。
+- 智能相簿 SearchResults 与已存条件取交集，不改规则。默认 3–5 星及未评级，已指定评级的规则初始不叠加默认星级。Go 搜索增加可选 forkAlbumBrowse，平铺、结构化和统一搜索在分页前限制媒体、本人收藏及评级，拒绝分享链接使用该私人筛选。见 openapi/README.md。保留原时间线、官方 SDK 和数据库，无迁移，原生端未变。
+- Mac mini 通过 Go HTTP 8 项、隔离 PostgreSQL 17 测试 7 项及 go vet。Web v3.4.2 生产构建、ESLint、tsc、Svelte、Vitest 38 项通过。Chromium 本地相簿 11 项、返回刷新 1 项通过，核对合成数据中文桌面 1340px 和窄屏 390px，分区测试显式选择样本所属分区。NAS Web 静态资源搭配模拟 API 的相簿测试 11 项通过。真实用户图库、iOS 与 Android 未验证。
+- NAS API linux/amd64 albumtoolbar-1213-r2 和 Web 清单核验，健康、未认证 401 和入口摘要已检查。异常撤销本次补丁重建，部署前备份 web-albumtoolbar-20261213/previous.tar.gz 和 albumtoolbar-1213/api-r1.previous。清理本轮隔离构建约 1.3 GiB 和已核验传输包约 2 GiB，保留共用缓存及交付证据。
+
 2026-12-13 日期固化按可展示的图库日期完成受保护图片
 - dev e070b2aea，沿用上游 v3.4.2，无上游同步。保留 Fork 独立队列、共享恢复校验及原片保护。worker_timeline_date、存储端口、Postgres 账本及 timeline_dates.sql/sqlc 在受保护、元数据警告或无效原日期时，按有效的图库本地日期和详情日期完成，保留原因。未决发布、未来超界日期、缺日期和普通 I/O 失败不走该路径。共享组允许核验新旧两种保护记录，关联确认后只计关联项。复用 databaseOnly，无迁移、接口、Web 或原生端修改。
 - 本次核验的 6104 项保护和 319 项失败按数据库日期完成。一般处理失败和内容校验失败仅限本次已复核的存量。一个未发布的计划在比对写前原片、备份及临时文件后退回 locked。未改写原片、备份或日期。线上统计代入 Web 3.4.2 pipelineRuntime 返回 completed，162012/162012。历史队列失败日志保留。未验证真实账号浏览器显示、真机和所有日期的拍摄准确性。

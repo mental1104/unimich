@@ -118,7 +118,10 @@
   let embeddedScrollTop = $state(0);
   let scrollYHistory = 0;
 
-  type SearchTerms = MetadataSearchDto & Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
+  type SearchTerms = MetadataSearchDto & { forkAlbumBrowse?: { ratings?: string; favorites?: boolean } } & Pick<
+      SmartSearchDto,
+      'query' | 'queryAssetId'
+    >;
 
   const pending = $derived(collection && !collection.albumIds && !collection.latest);
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
@@ -346,8 +349,12 @@
           return onSearchQueryUpdate();
         }
       } else if (
-        (rating !== undefined && (terms.rating !== undefined || terms.filter?.rating !== undefined)) ||
-        (isFavorite !== undefined && (terms.isFavorite !== undefined || terms.filter?.isFavorite !== undefined))
+        (rating !== undefined &&
+          (terms.forkAlbumBrowse?.ratings || terms.rating !== undefined || terms.filter?.rating !== undefined)) ||
+        (isFavorite !== undefined &&
+          (terms.forkAlbumBrowse?.favorites ||
+            terms.isFavorite !== undefined ||
+            terms.filter?.isFavorite !== undefined))
       ) {
         return onSearchQueryUpdate();
       }

@@ -18,8 +18,16 @@ type SearchTerm struct {
 	Null   bool
 }
 
+// AlbumBrowse 在已保存规则之上取交集，不改变规则本身。
+type AlbumBrowse struct {
+	Ratings   []int32
+	Media     string
+	Favorites bool
+}
+
 // MetadataSearch 保存旧版搜索条件及分页选项；不会把 HTTP JSON 或 SQL 语句传入领域层。
 type MetadataSearch struct {
+	Browse                                       AlbumBrowse
 	Ratings                                      []int32
 	Terms                                        []SearchTerm
 	AlbumIDs                                     []string
@@ -84,6 +92,7 @@ type SearchBranch struct{ Conditions []SearchCondition }
 // StructuredSearch 保存新形状及其经过用例解析的偏移；Cursor/Page 保留未提供与显式值的区别。
 // Seed 仅由目录分流设置，不是公开排序表达式。
 type StructuredSearch struct {
+	Browse                          AlbumBrowse
 	Ratings                         []int32
 	Filter                          SearchBranch
 	Or                              []SearchBranch

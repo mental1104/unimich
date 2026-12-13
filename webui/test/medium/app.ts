@@ -54,7 +54,7 @@ export const createApp = (page: Page, data: MockData) => {
     },
 
     album: {
-      backButton: page.getByTestId('control-bar').getByLabel('Close'),
+      backButton: page.getByRole('main').getByRole('button', { name: 'albums', exact: true }),
       summary: page.getByTestId('album-details'),
       selectPhotosButton: button('select_photos'),
       mapButton: labelled('map'),

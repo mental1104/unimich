@@ -97,3 +97,31 @@ test('album ratings filter both monthly totals and files and can be reset', asyn
   await group.getByText('reset', { exact: true }).click();
   await check('5,4,3,0');
 });
+
+test('regular albums ignore old likes and persist personal favorites', async ({ page, data }) => {
+  const album = factory.album();
+  const asset = factory.asset({ ownerId: data.user.id, isFavorite: true });
+  data.addAssets([asset]).addAlbums(album).addToAlbum(album.id, [asset]);
+  await page.addInitScript((key) => {
+    if (location.protocol.startsWith('http') && !localStorage.getItem(key)) localStorage.setItem(key, 'mine');
+  }, `immich.browse.${data.user.id}.album:${album.id}.albumFilter`);
+  const queries: URLSearchParams[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/timeline/buckets' && url.searchParams.get('albumId') === album.id)
+      queries.push(url.searchParams);
+  });
+  await page.goto(Route.viewAlbum(album));
+  const bar = page.getByRole('region', { name: 'album_asset_filters' });
+  await expect(bar.getByText(/album_filter_.*likes/)).toHaveCount(0);
+  const favorites = bar.getByRole('button', { name: 'album_filter_favorites' });
+  await expect(favorites).toHaveAttribute('aria-pressed', 'false');
+  await favorites.click();
+  await expect.poll(() => queries.at(-1)?.get('isFavorite')).toBe('true');
+  expect(queries.at(-1)?.get('userId')).toBe(data.user.id);
+  await page.reload();
+  await expect(favorites).toHaveAttribute('aria-pressed', 'true');
+  await favorites.click();
+  await expect.poll(() => queries.at(-1)?.has('isFavorite')).toBe(false);
+  expect(queries.some((query) => query.has('albumLike'))).toBe(false);
+});

@@ -77,6 +77,7 @@ func (s *MediaStore) SearchMetadata(ctx context.Context, userID string, elevated
 func legacySearchConditions(userID string, elevated bool, query domain.MetadataSearch, constrainOwners bool) (searchSQL, error) {
 	b := searchSQL{}
 	viewer := b.bind(userID) + "::uuid"
+	b.filterAlbumBrowse(viewer, query.Browse)
 	b.conditions = append(b.conditions, `(asset.visibility!='locked' OR asset."ownerId"=`+viewer+`)`)
 	if query.Visibility != "" {
 		b.conditions = append(b.conditions, "asset.visibility="+b.bind(query.Visibility))
@@ -286,3 +287,14 @@ func (b *searchSQL) legacyTerm(term domain.SearchTerm, inAlbum bool) (string, er
 func searchTokens(text string) string { return domain.OCRSearchTokens(text) }
 
 var _ ports.SearchStore = (*MediaStore)(nil)
+
+// 先限定本人收藏和临时浏览范围，再做分页，避免混入伙伴自己的收藏。
+func (b *searchSQL) filterAlbumBrowse(viewer string, browse domain.AlbumBrowse) {
+	b.filterRatings(browse.Ratings)
+	if browse.Media != "" {
+		b.conditions = append(b.conditions, "asset.type="+b.bind(browse.Media))
+	}
+	if browse.Favorites {
+		b.conditions = append(b.conditions, `asset."ownerId"=`+viewer+` AND asset."isFavorite"`)
+	}
+}

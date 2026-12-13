@@ -190,7 +190,7 @@ func parseSmartRequest(body json.RawMessage, fork bool) (domain.SmartSearchReque
 	}
 	raw := map[string]json.RawMessage{}
 	for key, value := range input {
-		if smartBaseField(key) {
+		if smartBaseField(key) || (!fork && key == "forkAlbumBrowse") {
 			raw[key] = value
 		}
 	}
@@ -311,6 +311,9 @@ func parseSmartRequest(body json.RawMessage, fork bool) (domain.SmartSearchReque
 			if value, ok := raw["page"]; ok {
 				values["page"] = value
 			}
+		}
+		if browse, ok := raw["forkAlbumBrowse"]; ok {
+			values["forkAlbumBrowse"] = browse
 		}
 		parsed, e := parseStructuredSearch(values)
 		if e != nil {

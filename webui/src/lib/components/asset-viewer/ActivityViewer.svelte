@@ -8,15 +8,15 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { isTenMinutesApart } from '#lib/utils/timesince.ts';
-  import { AssetTypeEnum, ReactionType, type ActivityResponseDto, type AlbumUserResponseDto } from '@immich/sdk';
-  import { ContextMenuButton, Icon, IconButton, LoadingSpinner, Textarea, toastManager } from '@immich/ui';
-  import { mdiClose, mdiSend, mdiThumbUp, mdiTrashCanOutline } from '@mdi/js';
+  import { ReactionType, type ActivityResponseDto, type AlbumUserResponseDto } from '@immich/sdk';
+  import { ContextMenuButton, IconButton, LoadingSpinner, Textarea, toastManager } from '@immich/ui';
+  import { mdiClose, mdiSend, mdiTrashCanOutline } from '@mdi/js';
   import * as luxon from 'luxon';
   import { t } from 'svelte-i18n';
   import { fromAction } from 'svelte/attachments';
   import UserAvatar from '../shared-components/UserAvatar.svelte';
 
+  const comments = $derived(activityManager.activities.filter((item) => item.type === ReactionType.Comment));
   const units: Intl.RelativeTimeFormatUnit[] = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second'];
 
   const shouldGroup = (currentDate: string, nextDate: string): boolean => {
@@ -39,12 +39,11 @@
   interface Props {
     assetId?: string | undefined;
     albumId: string;
-    assetType?: AssetTypeEnum | undefined;
     albumUsers: AlbumUserResponseDto[];
     disabled: boolean;
   }
 
-  let { assetId = undefined, albumId, assetType = undefined, albumUsers, disabled }: Props = $props();
+  let { assetId = undefined, albumId, albumUsers, disabled }: Props = $props();
 
   let innerHeight: number = $state(0);
   let activityHeight: number = $state(0);
@@ -105,7 +104,7 @@
   });
 
   $effect(() => {
-    if (scrollContainer && activityManager.activities.length > 0 && !hasScrolledToBottom) {
+    if (scrollContainer && comments.length > 0 && !hasScrolledToBottom) {
       hasScrolledToBottom = true;
       scrollContainer.scrollTop = scrollContainer.scrollHeight;
     }
@@ -158,7 +157,7 @@
         class="relative w-full immich-scrollbar overflow-y-auto px-2"
         style="height: {divHeight}px;padding-bottom: {chatHeight}px"
       >
-        {#each activityManager.activities as reaction, index (reaction.id)}
+        {#each comments as reaction, index (reaction.id)}
           {#if reaction.type === ReactionType.Comment}
             <div class="mt-3 flex justify-start gap-4 rounded-lg bg-gray-200 p-3 dark:bg-gray-800">
               <div class="flex items-center">
@@ -178,7 +177,7 @@
               {@render reactionMenu(reaction, $t('comment_options'))}
             </div>
 
-            {#if (index !== activityManager.activities.length - 1 && !shouldGroup(activityManager.activities[index].createdAt, activityManager.activities[index + 1].createdAt)) || index === activityManager.activities.length - 1}
+            {#if (index !== comments.length - 1 && !shouldGroup(comments[index].createdAt, comments[index + 1].createdAt)) || index === comments.length - 1}
               <div
                 class="w-full px-2 pt-1 text-right text-sm text-gray-500 dark:text-gray-300"
                 title={new Date(reaction.createdAt).toLocaleDateString(undefined, timeOptions)}
@@ -186,37 +185,6 @@
                 {timeSince(luxon.DateTime.fromISO(reaction.createdAt, { locale: $locale }))}
               </div>
             {/if}
-          {:else if reaction.type === ReactionType.Like}
-            {const type = $derived(
-              assetType === AssetTypeEnum.Image || assetType === AssetTypeEnum.Video ? assetType.toLowerCase() : null,
-            )}
-            <div class="relative">
-              <div class="mt-3 flex items-center gap-4 p-3 text-sm">
-                <div class="text-primary"><Icon icon={mdiThumbUp} size="20" /></div>
-
-                <div class="w-full" title={`${reaction.user.name} (${reaction.user.email})`}>
-                  {$t('user_liked', { values: { user: reaction.user.name, type } })}
-                </div>
-                {#if assetId === undefined && reaction.assetId}
-                  <a class="aspect-square size-19" href={Route.viewAlbumAsset({ albumId, assetId: reaction.assetId })}>
-                    <img
-                      class="size-19 rounded-lg object-cover"
-                      src={getAssetMediaUrl({ id: reaction.assetId })}
-                      alt="Profile picture of {reaction.user.name}, who liked this asset"
-                    />
-                  </a>
-                {/if}
-                {@render reactionMenu(reaction, $t('reaction_options'))}
-              </div>
-              {#if (index !== activityManager.activities.length - 1 && isTenMinutesApart(activityManager.activities[index].createdAt, activityManager.activities[index + 1].createdAt)) || index === activityManager.activities.length - 1}
-                <div
-                  class="w-full px-2 pt-1 text-right text-sm text-gray-500 dark:text-gray-300"
-                  title={new Date(reaction.createdAt).toLocaleDateString(navigator.language, timeOptions)}
-                >
-                  {timeSince(luxon.DateTime.fromISO(reaction.createdAt, { locale: $locale }))}
-                </div>
-              {/if}
-            </div>
           {/if}
         {/each}
       </div>

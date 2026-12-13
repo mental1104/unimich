@@ -17,7 +17,14 @@ test('album list shows albums added elsewhere', async ({ page, data, api, app })
   expect(api.getAllAlbums.calls.length).toBeGreaterThan(requests);
 });
 
-test('album shows changes made elsewhere', async ({ page, data, api, app }) => {
+test('album shows changes made elsewhere', async ({ page, data, api, app, context }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/search-presets/catalog', (route) =>
+    route.fulfill({ json: { folders: [], presets: [] } }),
+  );
+  await context.route('**/api/fork/album-categories', (route) =>
+    route.fulfill({ json: { categories: [], groups: [] } }),
+  );
   const album = factory.album({ albumName: 'Original name' });
   data.addAlbums(album);
   await page.goto(Route.viewAlbum(album));

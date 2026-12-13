@@ -399,12 +399,17 @@ test('searches one nested directory across sidebar and album page', async ({ pag
   await expect(tree.getByRole('link', { name: folder.name })).toHaveCount(1);
   await expect(tree.getByRole('link', { name: folder.name }).locator('span').last()).toHaveCSS('white-space', 'normal');
   await page.getByTestId('sidebar-parent').screenshot({ path: info.outputPath('sidebar.png') });
+  await page.getByRole('navigation', { name: '相册分区' }).getByRole('button', { name: '旅行', exact: true }).click();
   await search.fill('霞光');
   const main = page.getByPlaceholder('搜索相簿、描述或分组');
   await expect(main).toHaveValue('霞光');
   await expect(tree.getByRole('link', { name: '山谷清晨' })).toBeVisible();
   await expect(page.getByTestId('album-card')).toHaveCount(1);
   await expect(tree.getByRole('link', { name: folder.name })).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: '相册分区' })
+    .getByRole('button', { name: '默认分区', exact: true })
+    .click();
   await main.fill('游戏精选');
   await expect(search).toHaveValue('游戏精选');
   await expect(tree.getByRole('link', { name: '游戏精选' })).toBeVisible();
@@ -412,4 +417,40 @@ test('searches one nested directory across sidebar and album page', async ({ pag
   await expect(page.getByTestId('smart-album-card')).toHaveCount(1);
   await search.clear();
   await expect(tree.getByRole('link', { name: '旅程存档' })).toBeVisible();
+});
+
+test('smart albums combine saved conditions with per-album browse filters', async ({ page, api, context, data }) => {
+  const id = crypto.randomUUID();
+  const preset = { id, name: '相机', folderId: null, conditions: { city: 'Kyoto' } };
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  const requests: unknown[] = [];
+  api.on({
+    searchAssets: ({ body }) => {
+      requests.push(body);
+      return { json: data.searchAssets({}) };
+    },
+  });
+  await page.goto(Route.savedSearches({ ruleId: id }));
+  const bar = page.getByRole('region', { name: '相簿内筛选' });
+  const favorites = bar.getByRole('button', { name: '我收藏的' });
+  await expect(favorites).toBeVisible();
+  await expect(bar.getByText(/点赞/)).toHaveCount(0);
+  await favorites.click();
+  await bar.getByRole('button', { name: '视频', exact: true }).click();
+  const verify = async () =>
+    expect
+      .poll(() => requests.at(-1))
+      .toMatchObject({ city: 'Kyoto', forkAlbumBrowse: { favorites: true, media: 'VIDEO', ratings: '5,4,3,0' } });
+  await verify();
+  await page.reload();
+  await expect(favorites).toHaveAttribute('aria-pressed', 'true');
+  await verify();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(favorites).toBeInViewport();
+  await favorites.click();
+  await expect
+    .poll(() => requests.at(-1))
+    .toMatchObject({ city: 'Kyoto', forkAlbumBrowse: { favorites: false, media: 'VIDEO' } });
 });
