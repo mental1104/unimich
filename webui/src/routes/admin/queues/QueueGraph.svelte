@@ -7,7 +7,6 @@
   import { readInitialQueues } from '#lib/queries/queue.query.ts';
   import { getSceneProgressQuery } from '#lib/queries/scene-progress.query.ts';
   import { Route } from '#lib/route.ts';
-  import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
   import { watchMobileDevices, type MobileDevice } from '#lib/stores/websocket.ts';
@@ -34,7 +33,6 @@
   import { t } from 'svelte-i18n';
   import ActiveFiles from './ActiveFiles.svelte';
   import ContentInventoryPanel from './ContentInventoryPanel.svelte';
-  import IphoneBackupPanel from './IphoneBackupPanel.svelte';
   import PhotoPairs from './PhotoPairs.svelte';
   import PipelineCanvas from './PipelineCanvas.svelte';
   import PipelineDetails from './PipelineDetails.svelte';
@@ -85,7 +83,6 @@
     }),
   );
   let selected = $state<NodeId>();
-  const iphone = watchProgress(requestIphoneBackupProgress);
   const dates = watchProgress(requestTimelineDate);
   const dateCommands: TimelineDateCommand[] = ['start', 'pause', 'resume', 'retry'];
   let assetId = $state('');
@@ -187,11 +184,9 @@
               scenes: scenes.data,
               sceneError: scenes.isError,
               timeline: dates.data,
-              iphone: iphone.data,
               inventory: inventory.data,
               inventoryStale: inventory.isError,
               timelineStale: dates.stale,
-              iphoneStale: iphone.stale,
             },
             isDisabled(id),
           ),
@@ -201,7 +196,6 @@
   const current = $derived(nodes.find((node) => node.queue === selected));
   const selectedTask = $derived(asset?.taskStatuses?.find((task) => task.taskName === current?.taskName));
   const stage = $derived(selected && (live ?? history?.progress)?.pipeline[selected]);
-  const hash = $derived(visibleQueues.find((q) => q.name === QueueName.Library)?.externalContentHashProgress);
   function select(id: NodeId) {
     selected = id;
   }
@@ -479,40 +473,6 @@
             {:else if !scenes.data}<p>{$t('loading')}</p>{/if}
           {:else if selected === 'fingerprints'}
             <ContentInventoryPanel progress={inventory.data} stale={inventory.isError} />
-            {#if hash && hash.total > 0}
-              <p>
-                {$t('pipeline.external_hashes_count', {
-                  values: {
-                    completed: hash.indexed,
-                    total: hash.total,
-                    percent: ((hash.indexed * 100) / hash.total).toFixed(1),
-                  },
-                })}
-              </p>
-              <progress
-                class="w-full"
-                aria-label={$t('pipeline.external_hashes_progress')}
-                value={hash.indexed}
-                max={hash.total}
-              ></progress>
-            {/if}
-
-            {#if iphone.data?.enabled}
-              <h2 class="border-t border-gray-200 pt-3 text-lg font-semibold dark:border-gray-700">
-                {$t('iphone_backup.title')}
-              </h2>
-              {#if config.data?.job}<QueueConcurrency
-                  name="iphone"
-                  title={$t('iphone_backup.title')}
-                  jobs={config.data.job}
-                />{/if}
-              <IphoneBackupPanel
-                progress={iphone.data}
-                stale={iphone.stale}
-                busy={iphone.busy}
-                oncommand={iphone.refresh}
-              />
-            {:else if iphone.stale}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
           {:else if selected === 'timeline'}
             {#if dates.stale && !asset}<p role="alert">{$t('pipeline.stale')}</p>{/if}
             {#if dates.data && !asset && current.runtime.coverage}

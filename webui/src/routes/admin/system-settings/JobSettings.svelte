@@ -5,11 +5,16 @@
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
+  import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { QueueName, type AdminConfigJobDto } from '@immich/sdk';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
+  import IphoneBackupPanel from '../queues/IphoneBackupPanel.svelte';
+  import QueueConcurrency from '../queues/QueueConcurrency.svelte';
+  import { watchProgress } from '../queues/pipeline-progress.svelte.ts';
 
+  const iphone = watchProgress(requestIphoneBackupProgress);
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
 
@@ -89,5 +94,12 @@
         <SettingButtonsRow bind:configToEdit keys={['job']} {disabled} />
       </div>
     </form>
+    {#if iphone.data?.enabled}
+      <h2 class="border-t border-gray-200 pt-3 text-lg font-semibold dark:border-gray-700">
+        {$t('iphone_backup.title')}
+      </h2>
+      {#if config.job}<QueueConcurrency name="iphone" title={$t('iphone_backup.title')} jobs={config.job} />{/if}
+      <IphoneBackupPanel progress={iphone.data} stale={iphone.stale} busy={iphone.busy} oncommand={iphone.refresh} />
+    {:else if iphone.stale}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
   </div>
 </div>

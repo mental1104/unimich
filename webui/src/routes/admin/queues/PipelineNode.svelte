@@ -153,11 +153,6 @@
     {/if}
   </span>
   {#if coverage}{@render progressRow(coverageLabel, coverage.completed, coverage.total)}{/if}
-  {#if runtime.phone}{@render progressRow(
-      $t('content_inventory.backup'),
-      runtime.phone.ready,
-      runtime.phone.total,
-    )}{/if}
   {#if reasons.length}
     <span
       class="mt-auto flex w-full flex-wrap gap-x-3 text-xs font-medium text-amber-700 tabular-nums dark:text-amber-300"

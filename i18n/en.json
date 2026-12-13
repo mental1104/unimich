@@ -2828,8 +2828,6 @@
     "faces_count": "Processed {completed} / {total} faces",
     "remaining_count": "Pending {pending} · Failed {failed} · Blocked {blocked}",
     "assets_count": "Database completed {completed} / {total} assets",
-    "external_hashes_count": "Content hashes {completed} / {total} ({percent}%)",
-    "external_hashes_progress": "External library content hash progress",
     "attempts": "{count} attempts",
     "retry_asset": "Reprocess this asset",
     "global_controls": "Library-wide controls",
@@ -2975,8 +2973,7 @@
   "content_inventory": {
     "node": "Content fingerprints",
     "index": "Library index",
-    "backup": "Phone matching",
-    "hint": "Verify files after the date check. Date writes invalidate file hashes for those files only. SHA-1 supports backup matching and SHA-256 identifies exact files. Supported images also get a body fingerprint that excludes editable EXIF.",
+    "hint": "Verify files after the date check. Date writes invalidate file hashes for those files only. SHA-256 identifies exact files. Supported images also get a body fingerprint that excludes editable EXIF.",
     "title": "Content fingerprint backfill",
     "description": "Index all stored content before enabling global deduplication. Upload deduplication remains synchronous.",
     "counts": "Verified {ready} / {total}; pending {pending}, failed {failed}, offline {offline}",

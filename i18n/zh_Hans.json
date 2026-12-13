@@ -2804,8 +2804,6 @@
     "faces_count": "已处理 {completed} / {total} 张人脸",
     "remaining_count": "待处理 {pending} · 失败 {failed} · 阻塞 {blocked}",
     "assets_count": "数据库已完成 {completed} / {total} 个资产",
-    "external_hashes_count": "内容哈希 {completed} / {total}（{percent}%）",
-    "external_hashes_progress": "外部图库内容哈希进度",
     "attempts": "已尝试 {count} 次",
     "retry_asset": "重新处理此资产",
     "global_controls": "全图库控制",
@@ -2951,8 +2949,7 @@
   "content_inventory": {
     "node": "内容指纹",
     "index": "全库索引",
-    "backup": "手机匹配",
-    "hint": "日期检查后独立核验。日期写回后只补核失效的指纹。整文件 SHA-1 用于备份匹配，SHA-256 用于精确判重。支持的图片另算忽略可编辑 EXIF 的本体指纹。",
+    "hint": "日期检查后独立核验。日期写回后只补核失效的指纹。整文件 SHA-256 用于精确判重。支持的图片另算忽略可编辑 EXIF 的本体指纹。",
     "title": "内容指纹回填",
     "description": "核验全部存量内容后启用全局去重；每次上传的判重仍同步完成。",
     "counts": "已核验 {ready} / {total}；待核验 {pending}，失败 {failed}，离线 {offline}",

@@ -1,6 +1,5 @@
 import type { ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
 import type { SceneProgress } from '#lib/queries/scene-progress.query.ts';
-import type { IphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
@@ -11,7 +10,6 @@ export type Runtime = {
   remainingGroups?: number;
   devices?: number;
   xmp?: boolean;
-  phone?: Pick<IphoneBackupProgress, 'ready' | 'total'>;
   waiting?: number;
   active?: number;
   completed?: number;
@@ -42,37 +40,25 @@ type Snapshot = {
   timeline?: TimelineDateProgress;
   inventory?: ContentInventoryProgress;
   inventoryStale?: boolean;
-  iphone?: IphoneBackupProgress;
   timelineStale: boolean;
-  iphoneStale: boolean;
 };
 
-// 全库与手机备份存在交集。两个分母单列，批次的作业数不能当作资产数。
-function fingerprintRuntime({ inventory, inventoryStale, iphone, iphoneStale }: Snapshot): Runtime {
-  const phone = iphone?.enabled ? iphone : undefined;
-  const stale = inventoryStale || iphoneStale;
-  const result: Runtime = { state: 'loading', stale, phone };
+// 全库覆盖只按资产计数，手机备份匹配独立运行。
+function fingerprintRuntime({ inventory, inventoryStale: stale }: Snapshot): Runtime {
+  const result: Runtime = { state: 'loading', stale };
   if (inventory) result.coverage = { completed: inventory.ready, total: inventory.total, failed: inventory.failed };
   if (stale) return { ...result, state: 'unavailable' };
   const queue = inventory?.queue;
   const counts = queue?.counts;
-  if (counts?.active || phone?.state === 'running') result.state = 'running';
-  else if (inventory?.failed || phone?.state === 'failed' || (counts?.failed && inventory?.pending))
-    result.state = 'failed';
-  else if (queue?.paused || phone?.state === 'paused') result.state = 'paused';
-  else if (phone?.state === 'queued') result.state = 'queued';
+  if (counts?.active) result.state = 'running';
+  else if (inventory?.failed || (counts?.failed && inventory?.pending)) result.state = 'failed';
+  else if (queue?.paused) result.state = 'paused';
   else if (counts && ['waiting', 'paused', 'waiting-children', 'delayed'].some((key) => counts[key]))
     result.state = queue?.workerOnline ? 'queued' : 'blocked';
-  else if (inventory && iphone) {
-    if (
-      inventory.pending ||
-      inventory.ready !== inventory.total ||
-      phone?.pending ||
-      (phone && phone.ready !== phone.total)
-    )
-      result.state = 'incomplete';
+  else if (inventory) {
+    if (inventory.pending || inventory.ready !== inventory.total) result.state = 'incomplete';
     else if (inventory.gateRequested && !inventory.gateReady) result.state = 'blocked';
-    else result.state = inventory.total || phone?.total ? 'completed' : 'idle';
+    else result.state = inventory.total ? 'completed' : 'idle';
   }
   return result;
 }

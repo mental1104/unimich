@@ -69,7 +69,7 @@ describe('pipeline presentation', () => {
   });
   it('requires fresh full coverage and a drained queue regardless of retained job counts', () => {
     const queue = { ...busyQueue, statistics: { ...busyQueue.statistics, active: 0, waiting: 0, failed: 3 } };
-    const snapshot = { queues: [queue], timelineStale: false, iphoneStale: false };
+    const snapshot = { queues: [queue], timelineStale: false };
     const progress = {
       completed: 4,
       total: 4,
@@ -118,7 +118,7 @@ describe('pipeline presentation', () => {
       },
       ...[QueueName.Ocr, QueueName.FacialRecognition].map((name) => ({ ...busyQueue, name, statistics })),
     ];
-    const snapshot = { queues, timelineStale: false, iphoneStale: false };
+    const snapshot = { queues, timelineStale: false };
     expect(pipelineRuntime({ queue: QueueName.Ocr }, snapshot, false).state).toBe('blocked');
     expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('unverified');
     Object.assign(pipeline.facialRecognition, { assigned: 8, completed: 10, notStarted: 0 });
@@ -130,7 +130,7 @@ describe('pipeline presentation', () => {
   });
 
   it('leaves continuous input sources uncounted', () => {
-    const snapshot = { queues: [busyQueue], timelineStale: false, iphoneStale: false };
+    const snapshot = { queues: [busyQueue], timelineStale: false };
     for (const queue of ['scan', 'watch', 'mobile', 'web'] as const)
       expect(pipelineRuntime({ queue }, snapshot, false)).toEqual({ state: 'source' });
   });
@@ -153,7 +153,7 @@ describe('pipeline presentation', () => {
         pipeline: {},
       },
     };
-    const snapshot = { queues: [idle, sidecar], timelineStale: false, iphoneStale: false };
+    const snapshot = { queues: [idle, sidecar], timelineStale: false };
     expect(pipelineRuntime(metadata, snapshot, false)).toMatchObject({
       xmp: true,
       state: 'running',
@@ -184,7 +184,7 @@ describe('pipeline presentation', () => {
         running: 0,
       },
     };
-    const snapshot = { queues: [queue], timelineStale: false, iphoneStale: false };
+    const snapshot = { queues: [queue], timelineStale: false };
     const offline = { ...snapshot, queues: [], previous: queue.metadataProgress };
     expect(pipelineRuntime(metadata, { ...offline, pending: true }, false)).toMatchObject({
       state: 'loading',
@@ -226,37 +226,23 @@ describe('content fingerprints', () => {
     gateReady: false,
     queue: { workerOnline: true, paused: false, runId: '', counts: {}, jobs: [] },
   };
-  const iphone = {
-    enabled: true,
-    uploadsEnabled: true,
-    continuous: false,
-    total: 80,
-    ready: 80,
-    pending: 0,
-    state: 'completed' as const,
-    batch: null,
-  };
-  const snapshot = { queues: [], timelineStale: false, iphoneStale: false, inventory: index, iphone };
+  const snapshot = { queues: [], timelineStale: false, inventory: index };
   it('branches at ingestion without gating metadata', () => {
     const ancestors = getPipelineAncestors(node.queue);
     expect(ancestors.has(QueueName.Library)).toBe(true);
     expect(ancestors.has(QueueName.MetadataExtraction)).toBe(false);
     expect(getPipelineAncestors(QueueName.MetadataExtraction).has(node.queue)).toBe(false);
   });
-  it('requires both enabled scopes without adding overlapping counts', () => {
+  it('uses only library coverage, including when phone matching is unavailable', () => {
     expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
       state: 'completed',
       coverage: { completed: 100, total: 100 },
-      phone: { ready: 80, total: 80 },
     });
-    expect(
-      pipelineRuntime(node, { ...snapshot, iphone: { ...iphone, ready: 77, pending: 3, state: 'idle' } }, false).state,
-    ).toBe('incomplete');
-    expect(
-      pipelineRuntime(node, { ...snapshot, iphone: { ...iphone, enabled: false, state: 'disabled' } }, false).state,
-    ).toBe('completed');
+    expect(pipelineRuntime(node, { ...snapshot, inventory: { ...index, ready: 99, pending: 1 } }, false).state).toBe(
+      'incomplete',
+    );
     expect(pipelineRuntime(node, { ...snapshot, inventoryStale: true }, false).state).toBe('unavailable');
-    expect(pipelineRuntime(node, { ...snapshot, iphone: undefined }, false).state).toBe('loading');
+    expect(pipelineRuntime(node, { ...snapshot, inventory: undefined }, false).state).toBe('loading');
     expect(
       pipelineRuntime(node, { ...snapshot, inventory: { ...index, ready: 99, pending: 1, failed: 1 } }, false).state,
     ).toBe('failed');
@@ -286,7 +272,7 @@ it('counts existing dates, confirmed writes and user confirmations exactly once'
     backfill: true,
     state: 'idle' as const,
   };
-  const snapshot = { queues: [], timelineStale: false, iphoneStale: false, timeline };
+  const snapshot = { queues: [], timelineStale: false, timeline };
   const node = { queue: 'timeline' as const };
   expect(
     pipelineRuntime(
@@ -388,7 +374,7 @@ it('counts scene candidate groups separately from visual duplicates and photos',
     failed: 1,
     published: 12,
   };
-  const snapshot = { queues: [], timelineStale: false, iphoneStale: false, scenes };
+  const snapshot = { queues: [], timelineStale: false, scenes };
   expect(nodeQueues('scenes')).toEqual([]);
   expect(getPipelineAncestors('scenes').has(QueueName.SmartSearch)).toBe(true);
   expect(getPipelineAncestors('scenes').has(QueueName.DuplicateDetection)).toBe(false);

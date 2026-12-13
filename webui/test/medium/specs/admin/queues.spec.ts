@@ -236,10 +236,11 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   expect(await node.boundingBox()).toEqual(initial);
   const fingerprints = canvas.getByRole('button', { name: /content_inventory.node/ });
   await expect(fingerprints).toContainText('55 / 100');
-  await expect(fingerprints).toContainText('75 / 100');
+  await expect(fingerprints.getByRole('progressbar')).toHaveCount(1);
   await fingerprints.click();
   await expect(panel.getByRole('button', { name: 'pipeline.date' })).toBeVisible();
-  await expect(panel.getByText('iphone_backup.title', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('progressbar')).toHaveCount(1);
+  await expect(panel.getByText('iphone_backup.title', { exact: true })).toHaveCount(0);
   await expect(panel.getByText('content_inventory.title')).toBeVisible();
   expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await panel.getByRole('button', { name: 'close', exact: true }).click();
@@ -316,7 +317,7 @@ test('opens the canvas and inspector while queue statistics are pending', async 
     const fingerprints = page.getByRole('button', { name: /content_inventory.node/ });
     await expect(fingerprints).toContainText('42 / 42');
     await expect(fingerprints).toHaveClass(/border-emerald-600/);
-    await expect(fingerprints).not.toContainText('content_inventory.backup');
+    await expect(fingerprints.getByRole('progressbar')).toHaveCount(1);
     await expect(node).toContainText('XMP');
     await expect(node).not.toContainText('pipeline.state.unknown');
     const thumbnail = page
