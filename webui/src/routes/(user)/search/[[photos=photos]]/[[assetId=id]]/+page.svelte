@@ -14,4 +14,4 @@
   });
 </script>
 
-<SearchResults {scope} />
+<div class="h-dvh immich-scrollbar overflow-y-auto overscroll-contain"><SearchResults {scope} /></div>

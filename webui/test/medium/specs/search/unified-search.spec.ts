@@ -16,6 +16,56 @@ test.beforeEach(async ({ api, context }) => {
   });
 });
 
+test('wheel scrolls search results independently of the document', async ({ page, context, data, app }) => {
+  const items = Array.from({ length: 100 }, (_, i) =>
+    factory.asset({ ownerId: data.user.id, originalFileName: 'wheel-' + i + '.jpg' }),
+  );
+  data.addAssets(items);
+  await context.route('**/api/fork/search/unified', (r) =>
+    r.fulfill({ json: response(items, null, 'text', 'disabled') }),
+  );
+  await page.goto(Route.photos());
+  const input = page.locator('#main-search-bar:visible');
+  await input.fill('wheel');
+  await input.press('Enter');
+  const first = page.locator(`#search-content [data-asset="${items[0].id}"]`).first();
+  await expect(first).toBeInViewport();
+  await page.evaluate(() => {
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+  });
+  await page.mouse.move(500, 430);
+  await page.mouse.wheel(0, 850);
+  await expect(first).not.toBeInViewport();
+  const thumbnails = page.locator('#search-content [data-thumbnail-focus-container]');
+  const index = await thumbnails.evaluateAll((nodes) =>
+    nodes.findIndex((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.top > 150 && rect.bottom < innerHeight;
+    }),
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  const id = await thumbnails.nth(index).getAttribute('data-asset');
+  await thumbnails.nth(index).click();
+  await expect(page).toHaveURL(/search\/photos\//);
+  await expect(page.locator('#search-content')).toBeHidden();
+  await app.viewer.waitForAsset(items.find((item) => item.id === id)!);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/search\?/);
+  await expect(input).toBeVisible();
+  await expect
+    .poll(() => page.locator('#search-content').evaluate((el) => el.getBoundingClientRect().top))
+    .toBeLessThan(-300);
+  await expect(first).not.toBeInViewport();
+  await page.mouse.wheel(0, -850);
+  await expect(first).toBeInViewport();
+  await page.mouse.wheel(0, 850);
+  await expect(first).not.toBeInViewport();
+  await input.fill('second');
+  await input.press('Enter');
+  await expect(first).toBeInViewport();
+});
+
 test('pages through all text before appending delayed semantic results', async ({ page, context, data }, info) => {
   const assets = Array.from({ length: 104 }, (_, i) =>
     factory.asset({ ownerId: data.user.id, originalFileName: `Unified-${i}.jpg` }),
@@ -46,14 +96,16 @@ test('pages through all text before appending delayed semantic results', async (
   const thumbnail = (id: string) => page.locator(`[data-thumbnail-focus-container][data-asset="${id}"]`);
   await expect(thumbnail(assets[0].id)).toBeVisible();
   await expect.poll(() => calls.includes('first')).toBe(true);
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.mouse.move(500, 430);
+  await page.mouse.wheel(0, 30_000);
   await expect.poll(() => calls.includes('text-tail')).toBe(true);
   await expect.poll(() => calls.includes('semantic-zero')).toBe(true);
   await expect(page.getByRole('status').filter({ hasText: 'search_semantic_pending' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('semantic-pending.png') });
   ready = true;
   await expect.poll(() => calls.filter((value) => value === 'semantic-zero').length).toBeGreaterThan(1);
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.mouse.move(500, 430);
+  await page.mouse.wheel(0, 30_000);
   await expect(thumbnail(assets[103].id)).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'search_semantic_pending' })).toHaveCount(0);
   const visibleIDs = await page

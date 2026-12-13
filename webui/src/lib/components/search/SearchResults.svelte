@@ -80,7 +80,7 @@
     mdiPlusBoxOutline,
     mdiSelectAll,
   } from '@mdi/js';
-  import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { afterNavigate, goto } from '$app/navigation';
@@ -106,6 +106,7 @@
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
 
+  // 查看照片时父级会隐藏，保留网格尺寸，避免内容高度归零导致滚动位置丢失。
   const viewport: Viewport = $state({ width: 0, height: 0 });
   let searchResultsElement: HTMLElement | undefined = $state();
 
@@ -133,9 +134,7 @@
   let allSearchResultAssets: AssetResponseDto[] = $state([]);
   let stackAssetIds = $derived(new SvelteSet(allSearchResultAssets.map(({ id }) => id)));
   let isLoading = $state(true);
-  let scrollY = $state(0);
-  let embeddedScrollTop = $state(0);
-  let scrollYHistory = 0;
+  let scrollTop = $state<number>();
 
   const pending = $derived(collection && !collection.albumIds && !collection.latest);
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
@@ -166,16 +165,13 @@
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     scoped;
     untrack(() => {
-      if (!embedded) searchManager.setQuery(terms);
+      if (!embedded) {
+        searchManager.setQuery(terms);
+        searchResultsElement?.closest('.immich-scrollbar')?.scrollTo(0, 0);
+      }
       if (!embedded && terms.filter && 'forkGeo' in terms.filter) void offlinePlaces.load();
       handlePromiseError(onSearchQueryUpdate());
     });
-  });
-
-  $effect(() => {
-    if (scrollY) {
-      scrollYHistory = scrollY;
-    }
   });
 
   afterNavigate(({ from, shallow, type }) => {
@@ -194,14 +190,6 @@
     if (!scope && isAlbumsRoute(route)) {
       previousRoute = Route.explore();
     }
-
-    tick()
-      .then(() => {
-        window.scrollTo(0, scrollYHistory);
-      })
-      .catch(() => {
-        // do nothing
-      });
   });
 
   const onAssetDelete = (assetIds: string[]) => {
@@ -681,13 +669,12 @@
   }
 
   onMount(() => {
-    if (!embedded) return;
-    // 规则照片位于首页同款内部滚动区；虚拟网格必须读取该滚动位置，不能依赖window。
+    // 独立搜索页和内嵌结果都使用各自的滚动容器。
     const scroller = searchResultsElement?.closest<HTMLElement>('.immich-scrollbar');
     if (!scroller) return;
     /** 同步内部容器的像素偏移，保持离屏照片和分页触发随用户滚动更新。 */
     const updateScroll = () => {
-      embeddedScrollTop = scroller.scrollTop;
+      scrollTop = scroller.scrollTop;
     };
     scroller.scrollTop = 0;
     updateScroll();
@@ -696,7 +683,6 @@
   });
 </script>
 
-<svelte:window bind:scrollY />
 <OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} />
 
 {#if !embedded && searchTermKeys.length > 0}
@@ -758,8 +744,18 @@
 
 <section
   class="m-4 mb-12 max-h-screen bg-immich-bg dark:bg-immich-dark-bg"
-  bind:clientHeight={viewport.height}
-  bind:clientWidth={viewport.width}
+  bind:clientHeight={
+    null,
+    (height) => {
+      if (height) viewport.height = height;
+    }
+  }
+  bind:clientWidth={
+    null,
+    (width) => {
+      if (width) viewport.width = width;
+    }
+  }
   bind:this={searchResultsElement}
 >
   <section id="search-content">
@@ -788,7 +784,7 @@
         {onAssetClick}
         assets={searchResultAssets}
         matchTimelineSize={embedded}
-        scrollTop={embedded ? embeddedScrollTop : undefined}
+        {scrollTop}
         withStacked={!collection}
         {stackAssetIds}
         onContextTrash={removeSearchAssets}
