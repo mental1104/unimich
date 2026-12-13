@@ -98,6 +98,30 @@ func (q *Queries) FinishTimelineDatabaseDate(ctx context.Context, id string) (in
 	return result.RowsAffected(), nil
 }
 
+const finishTimelineDisplayDate = `-- name: FinishTimelineDisplayDate :execrows
+UPDATE fork_asset_task_status t SET status='completed',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),
+ "errorMessage"='TIMELINE_DISPLAY_DATE/' || $1::text
+FROM asset a WHERE a.id=t."assetId" AND a.id=$2 AND t."taskName"='timeline-date-freeze' AND t.status='running'
+ AND $1::text IN ('TIMELINE_EXIF_PROTECTED','TIMELINE_METADATA_WARNING','TIMELINE_INVALID_ORIGINAL_DATE')
+ AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE' AND a."localDateTime" BETWEEN '1900-01-01' AND now()+interval '1 day'
+ AND EXISTS (SELECT FROM asset_exif de WHERE de."assetId"=a.id AND de."dateTimeOriginal" BETWEEN '1900-01-01' AND now()+interval '1 day')
+ AND NOT EXISTS (SELECT FROM asset_metadata fm WHERE fm."assetId"=a.id AND fm.key='fork.timeline-date-freeze' AND (fm.value->>'phase' IS DISTINCT FROM 'locked' OR fm.value->'plan' IS NOT NULL))
+`
+
+type FinishTimelineDisplayDateParams struct {
+	Reason  string
+	AssetID string
+}
+
+// 仅对已识别的只读障碍接受图库展示日期，保留原因。写入中断、内容变更和 I/O 异常仍需单独核验。
+func (q *Queries) FinishTimelineDisplayDate(ctx context.Context, arg FinishTimelineDisplayDateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishTimelineDisplayDate, arg.Reason, arg.AssetID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const startTimelineTask = `-- name: StartTimelineTask :execrows
 INSERT INTO public.fork_asset_task_status("assetId","taskName",status,attempts,"startedAt")
 VALUES($1,'timeline-date-freeze','running',1,now())
@@ -138,6 +162,12 @@ WITH valid_dates AS (
  date_trunc('second',a."localDateTime")=date_trunc('second',de."dateTimeOriginal"+(CASE WHEN replace(de."timeZone",'UTC','') LIKE '%:%' THEN replace(de."timeZone",'UTC','') ELSE replace(de."timeZone",'UTC','')||':00' END)::interval)
  WHEN de."timeZone" IN (SELECT name FROM pg_timezone_names()) THEN date_trunc('second',a."localDateTime" AT TIME ZONE 'UTC')=date_trunc('second',de."dateTimeOriginal" AT TIME ZONE de."timeZone")
  ELSE false END)
+ UNION ALL
+ SELECT a.id FROM asset a JOIN fork_asset_task_status t ON t."assetId"=a.id AND t."taskName"='timeline-date-freeze'
+ WHERE t.status='completed' AND starts_with(t."errorMessage",'TIMELINE_DISPLAY_DATE/')
+ AND a.type='IMAGE' AND a."localDateTime" BETWEEN '1900-01-01' AND now()+interval '1 day'
+ AND EXISTS (SELECT FROM asset_exif de WHERE de."assetId"=a.id AND de."dateTimeOriginal" BETWEEN '1900-01-01' AND now()+interval '1 day')
+ AND NOT EXISTS (SELECT FROM asset_metadata fm WHERE fm."assetId"=a.id AND fm.key='fork.timeline-date-freeze' AND (fm.value->>'phase' IS DISTINCT FROM 'locked' OR fm.value->'plan' IS NOT NULL))
 )
 SELECT
 (SELECT count(*)::integer FROM asset v WHERE v.type='VIDEO' AND v.visibility!='hidden' AND v."deletedAt" IS NULL AND NOT v."isOffline") AS videos,

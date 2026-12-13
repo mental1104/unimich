@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
 )
 
@@ -55,4 +56,9 @@ func (s *WorkerTimelineStore) NeedsIntakeDate(ctx context.Context, id string) (b
  AND (t.status IS NULL OR t.status IN ('queued','running') OR EXISTS(
  SELECT 1 FROM asset_metadata m WHERE m."assetId"=a.id AND m.key='fork.timeline-date-freeze' AND m.value->>'phase'='prepared')))`, id).Scan(&need)
 	return need, err
+}
+
+func (s *WorkerTimelineStore) FinishTimelineDisplayDate(ctx context.Context, id, reason string) (bool, error) {
+	n, err := s.queries.FinishTimelineDisplayDate(ctx, sqlcgen.FinishTimelineDisplayDateParams{AssetID: id, Reason: reason})
+	return n > 0, workerStoreFailure(err)
 }

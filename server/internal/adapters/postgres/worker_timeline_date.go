@@ -299,7 +299,7 @@ func (s *WorkerTimelineStore) PublishWorkerTimelineDate(ctx context.Context, ass
 
 func finishTimelineGroup(ctx context.Context, tx pgx.Tx, shared map[string]string) error {
 	for id := range shared {
-		tag, e := tx.Exec(ctx, `UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_SHARED_DATE',"completedAt"=now(),"updatedAt"=now() WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' AND status='skipped' AND "errorMessage"='TIMELINE_EXIF_PROTECTED'`, id)
+		tag, e := tx.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped',"errorMessage"='TIMELINE_SHARED_DATE',"completedAt"=now(),"updatedAt"=now() WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' AND ((status='skipped' AND "errorMessage"='TIMELINE_EXIF_PROTECTED') OR (status='completed' AND "errorMessage"='TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED'))`, id)
 		if e != nil {
 			return workerStoreFailure(e)
 		}

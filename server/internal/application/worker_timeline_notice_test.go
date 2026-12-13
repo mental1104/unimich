@@ -83,3 +83,29 @@ func TestTimelineNoRewrite(t *testing.T) {
 		})
 	}
 }
+
+type displayDateStore struct {
+	noticeStore
+	ok, failed bool
+	reason     string
+}
+
+func (s *displayDateStore) StartTimelineTask(context.Context, string) (bool, error) { return true, nil }
+func (s *displayDateStore) FinishTimelineDisplayDate(_ context.Context, _ string, reason string) (bool, error) {
+	s.reason = reason
+	return s.ok, nil
+}
+func (s *displayDateStore) FailWorkerTask(_ context.Context, _ domain.WorkerTaskRef, _ error, _ bool) error {
+	s.failed = true
+	return nil
+}
+func TestTimelineWarningNeedsDisplayDate(t *testing.T) {
+	for _, ok := range []bool{true, false} {
+		s := &displayDateStore{ok: ok}
+		h := NewWorkerTimelineDate(s, noticeFiles{tags: map[string]any{"warnings": []any{"warning"}}}, nil, "")
+		got, err := h.HandleWorkerJob(context.Background(), ports.QueuedJob{Queue: "fork-timeline-date-freeze", Data: []byte(`{"id":"test"}`)})
+		if s.reason != "TIMELINE_METADATA_WARNING" || s.failed == ok || (err == nil) != ok || ok && got != domain.WorkerJobSuccess {
+			t.Fatal(got, err, s.reason, s.failed)
+		}
+	}
+}

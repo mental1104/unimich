@@ -1,3 +1,8 @@
+2026-12-13 日期固化按可展示的图库日期完成受保护图片
+- dev e070b2aea，沿用上游 v3.4.2，无上游同步。保留 Fork 独立队列、共享恢复校验及原片保护。worker_timeline_date、存储端口、Postgres 账本及 timeline_dates.sql/sqlc 在受保护、元数据警告或无效原日期时，按有效的图库本地日期和详情日期完成，保留原因。未决发布、未来超界日期、缺日期和普通 I/O 失败不走该路径。共享组允许核验新旧两种保护记录，关联确认后只计关联项。复用 databaseOnly，无迁移、接口、Web 或原生端修改。
+- 本次核验的 6104 项保护和 319 项失败按数据库日期完成。一般处理失败和内容校验失败仅限本次已复核的存量。一个未发布的计划在比对写前原片、备份及临时文件后退回 locked。未改写原片、备份或日期。线上统计代入 Web 3.4.2 pipelineRuntime 返回 completed，162012/162012。历史队列失败日志保留。未验证真实账号浏览器显示、真机和所有日期的拍摄准确性。
+- 应用层日期 race、Linux amd64 vet、隔离 PostgreSQL 17 范围及共享组测试通过。NAS dateunblock-1213 API r1 和 worker r2 摘要及健康核对通过。回收 Mac 本轮约 6.4 GiB 构建缓存副本、已核验镜像与传输包，删除临时预览。误判时暂停队列，回退 datereview-1213 API r1、worker r2；核对当前版本和后续操作后按私有交付 20261213-date-unblock 的 before 恢复相关账本和原计划，回退镜像不会恢复数据。
+
 2026-12-13 日期固化复核异常日期、厂商警告与无日期视频
 - 来源 dev bc93c5cff，沿用上游 v3.4.2，本轮无上游同步。保留 Fork 范围、原片保护和视频用户确认。worker_timeline_date 对无冲突、锁定时间与图库一致的单张 IFD0 JPEG 只读确认。worker_timeline_notice 对指定厂商目录警告要求 ExifTool 和 exiv2 交叉核对、手机和图库时间相符并保留警告。未放宽写入检查。
 - timeline_dates.sql、sqlc、任务账本和统计增加实测无日期视频的数据库日期核验及可选 videoDatabaseOnly 计数。Web QueueGraph、pipeline-runtime 和英简繁翻译纳入同一主进度并区分完成来源。无迁移、原生端或官方接口变更。

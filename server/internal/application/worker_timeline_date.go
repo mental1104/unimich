@@ -52,6 +52,19 @@ func (s *WorkerTimelineDate) HandleWorkerJob(ctx context.Context, job ports.Queu
 		return domain.WorkerJobSkipped, nil
 	}
 	outcome, err := s.FreezeWorkerTimelineDate(ctx, data.ID)
+	// 先完成原片核验。仅在没有未决发布且图库日期可用时，允许按展示日期完成。
+	reason := string(outcome)
+	if err != nil {
+		reason = err.Error()
+	}
+	switch reason {
+	case string(domain.TimelineExifProtected), "TIMELINE_METADATA_WARNING", "TIMELINE_INVALID_ORIGINAL_DATE":
+		if done, e := s.store.FinishTimelineDisplayDate(ctx, data.ID, reason); e != nil {
+			return "", e
+		} else if done {
+			return domain.WorkerJobSuccess, nil
+		}
+	}
 	if err == nil {
 		err = s.store.FinishWorkerTask(ctx, ref, outcome)
 	}

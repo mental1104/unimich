@@ -71,7 +71,10 @@ func TestTimelineGroup(t *testing.T) {
 		}
 	}
 	check(false)
+	exec(`UPDATE fork_asset_task_status SET status='completed',"errorMessage"='TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED' WHERE "assetId"=md5('2')::uuid`)
+	check(false)
 	for _, q := range []string{
+		`UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING' WHERE "assetId"=md5('2')::uuid`,
 		`UPDATE asset_exif SET "dateTimeOriginal"="dateTimeOriginal"+interval '1 second' WHERE "assetId"=md5('2')::uuid`,
 		`UPDATE asset SET "localDateTime"=now() WHERE id=md5('2')::uuid`,
 		`UPDATE asset SET "backupChecksum"=decode(repeat('00',20),'hex') WHERE id=md5('2')::uuid`,

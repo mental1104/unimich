@@ -112,6 +112,34 @@ func TestTimelineLiveScope(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// 展示时间与拍摄时区可能有分歧。必须有日期，且不可覆盖未决发布。
+	if _, err = conn.Exec(ctx, `UPDATE asset_exif SET "dateTimeOriginal"=now();
+ UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=md5('1')::uuid;
+ UPDATE asset SET "localDateTime"=now() WHERE id=md5('1')::uuid`); err != nil {
+		t.Fatal(err)
+	}
+	arg := sqlcgen.FinishTimelineDisplayDateParams{AssetID: "c4ca4238-a0b9-2382-0dcc-509a6f75849b", Reason: "TIMELINE_PROCESSING_FAILED"}
+	if n, err = q.FinishTimelineDisplayDate(ctx, arg); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+	arg.Reason = "TIMELINE_EXIF_PROTECTED"
+	for _, phase := range []string{"prepared", "embedded", "locked"} {
+		if _, err = conn.Exec(ctx, `UPDATE asset_metadata SET value=jsonb_build_object('phase',$1::text) WHERE "assetId"=md5('1')::uuid`, phase); err != nil {
+			t.Fatal(err)
+		}
+		if n, err = q.FinishTimelineDisplayDate(ctx, arg); err != nil || (n == 1) != (phase == "locked") {
+			t.Fatal(phase, n, err)
+		}
+	}
+	for _, want := range []int32{1, 0} {
+		row, err = q.TimelineDateTotals(ctx)
+		if err != nil || row.DatabaseOnly != want || row.Written != 0 {
+			t.Fatal(row, err)
+		}
+		if _, err = conn.Exec(ctx, `UPDATE asset_exif SET "dateTimeOriginal"=NULL`); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestTimelineAuditCAS(t *testing.T) {

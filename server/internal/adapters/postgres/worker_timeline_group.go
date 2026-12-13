@@ -119,7 +119,9 @@ func (s *WorkerTimelineStore) timelineGroup(ctx context.Context, tx pgx.Tx, asse
 		if err != nil {
 			return nil, true, err
 		}
-		if taken == nil || !taken.Equal(instant) || status != "skipped" || reason == nil || *reason != string(domain.TimelineExifProtected) {
+		// 兼容仅按图库日期完成的受保护引用，仍逐一核验时间、快照和恢复配方。
+		eligible := reason != nil && ((status == "skipped" && *reason == string(domain.TimelineExifProtected)) || (status == "completed" && *reason == "TIMELINE_DISPLAY_DATE/"+string(domain.TimelineExifProtected)))
+		if taken == nil || !taken.Equal(instant) || !eligible {
 			return nil, true, nil
 		}
 	}

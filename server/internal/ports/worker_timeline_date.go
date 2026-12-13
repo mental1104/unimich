@@ -44,6 +44,7 @@ type WorkerTimelineSaved struct{ Record, Manual json.RawMessage }
 type WorkerTimelineStore interface {
 	WorkerTaskLedger
 	StartTimelineTask(context.Context, string) (bool, error)
+	FinishTimelineDisplayDate(context.Context, string, string) (bool, error)
 	WorkerTimelineAsset(context.Context, string) (*WorkerTimelineAsset, error)
 	SaveTimelineNotice(context.Context, string, []string) error
 	WorkerTimelineSaved(context.Context, string) (WorkerTimelineSaved, error)
