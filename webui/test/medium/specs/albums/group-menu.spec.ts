@@ -231,3 +231,72 @@ test('creates an empty custom group in the selected category and offers it as a 
   await expect(dialog).toHaveCount(0);
   expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName: 'Winter' } });
 });
+
+for (const view of ['covers', 'list']) {
+  test('drags regular and smart albums into a custom group from ' + view, async ({ page, data, api }) => {
+    data.addAlbums(factory.album({ albumName: 'Destination', customGroupName: 'Winter' }));
+    await page.goto(Route.albums());
+    if (view === 'list') await page.getByRole('button', { name: 'list', exact: true }).click();
+    const main = page.getByRole('main');
+    const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+    const winter = nav.getByRole('button', { name: /Winter/ });
+    const mixed = nav.getByRole('button', { name: /Mixed/ });
+    const card = (name: string) =>
+      view === 'list' ? main.getByRole('row').filter({ hasText: name }) : main.getByRole('link', { name, exact: true });
+    await card('One').dragTo(mixed);
+    await card('One').dragTo(winter);
+    await expect(winter).toContainText('2');
+    expect(api.updateAlbumInfo.calls).toHaveLength(1);
+    expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName: 'Winter' } });
+    await card('Automatic').dragTo(winter);
+    await expect(winter).toContainText('3');
+    await page.reload();
+    await winter.click();
+    await expect(card('One')).toBeVisible();
+    await expect(card('Automatic')).toBeVisible();
+    await expect(card('Two')).toHaveCount(0);
+    await card('Automatic').dragTo(mixed);
+    await expect(mixed).toContainText('2');
+    await expect(card('Automatic')).toHaveCount(0);
+    expect(api.updateAlbumInfo.calls).toHaveLength(1);
+    if (view === 'list') await page.getByRole('button', { name: 'covers', exact: true }).click();
+  });
+}
+
+test('custom sorting allows drops into empty groups and protects read-only albums', async ({ page, data, api }) => {
+  data.addAlbums(
+    factory.album({
+      albumName: 'Viewer album',
+      customGroupName: 'Mixed',
+      shared: true,
+      albumUsers: [
+        { role: AlbumUserRole.Owner, user: factory.user() },
+        { role: AlbumUserRole.Viewer, user: data.user },
+      ],
+    }),
+  );
+  await page.goto(Route.albums());
+  const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+  await nav.getByRole('button', { name: 'album_group_new' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('Weekend');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toHaveCount(0);
+  await nav.getByRole('button', { name: /album_all_groups/ }).click();
+  const sort = page.getByRole('button', { name: /^sort_(recent|custom)$/ });
+  await expect(sort).toBeVisible();
+  if (await page.getByRole('button', { name: 'sort_recent', exact: true }).isVisible()) {
+    await sort.click();
+    await page.getByRole('button', { name: 'sort_custom', exact: true }).click();
+  }
+  await expect(page.locator('[data-order-id]').first()).toBeVisible();
+  const target = nav.getByRole('button', { name: /Weekend/ });
+  const card = (name: string) => page.getByRole('main').getByRole('link', { name, exact: true });
+  await card('Viewer album').dragTo(target);
+  await card('Automatic').dragTo(target);
+  await expect(target).toContainText('1');
+  await card('Two').dragTo(target);
+  await expect(target).toContainText('2');
+  expect(api.updateAlbumInfo.calls).toHaveLength(1);
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[1] }, body: { customGroupName: 'Weekend' } });
+});

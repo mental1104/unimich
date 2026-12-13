@@ -234,6 +234,7 @@
       target,
     );
   }
+  const groupDrag = $derived(categoryId !== null && !selectionMode && !flat);
   const onMove = $derived(custom && !selectionMode && !flat ? reorder : undefined);
   const entries = $derived(
     mixedEntries(groupedAlbums[0]?.albums ?? [], filteredSmart, userSettings, $locale, custom ? savedOrder : undefined),
@@ -288,6 +289,7 @@
     {#if albumGroupOption === AlbumGroupBy.None}
       <AlbumCardGroup
         {onMove}
+        {groupDrag}
         albums={entries}
         {smartCard}
         {showOwner}
@@ -319,6 +321,7 @@
     <!-- Album Table -->
     <AlbumsTable
       {onMove}
+      {groupDrag}
       {entries}
       {smartCard}
       {groupedAlbums}

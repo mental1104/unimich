@@ -15,6 +15,7 @@
   import { page } from '$app/state';
 
   type Props = {
+    groupDrag?: boolean;
     reorderable?: boolean;
     album: AlbumResponseDto;
     selectionMode?: boolean;
@@ -22,7 +23,14 @@
     onAlbumSelect?: (albumId: string) => void;
   };
 
-  const { reorderable = false, album, selectionMode = false, selectedAlbumIds = [], onAlbumSelect }: Props = $props();
+  const {
+    groupDrag = false,
+    reorderable = false,
+    album,
+    selectionMode = false,
+    selectedAlbumIds = [],
+    onAlbumSelect,
+  }: Props = $props();
 
   let contextMenuAnchor: HTMLDivElement | undefined = $state();
   const items = $derived.by(() => {
@@ -49,7 +57,8 @@
 </Portal>
 
 <tr
-  draggable={reorderable ? true : undefined}
+  draggable={reorderable || (groupDrag && isAlbumEditor(album)) ? true : undefined}
+  data-group-album-id={groupDrag && isAlbumEditor(album) ? album.id : undefined}
   data-order-id={reorderable ? album.id : undefined}
   class="flex w-full place-items-center border-3 border-transparent p-2 text-center odd:bg-subtle/80 even:bg-subtle/20 hover:cursor-pointer hover:border-immich-primary/75 md:px-5 md:py-2 odd:dark:bg-immich-dark-gray/75 even:dark:bg-immich-dark-gray/50 dark:hover:border-immich-dark-primary/75"
   onclick={() => {

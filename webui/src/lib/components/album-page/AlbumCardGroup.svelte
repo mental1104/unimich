@@ -23,6 +23,7 @@
   import { page } from '$app/state';
 
   type Props = {
+    groupDrag?: boolean;
     onMove?: MoveCard;
     smartCard?: Snippet<[SmartAlbum]>;
 
@@ -40,6 +41,7 @@
 
   const {
     onMove,
+    groupDrag = false,
     smartCard,
     albums,
     group = undefined,
@@ -102,7 +104,8 @@
     >
       {#each albums as album, index (album.id)}
         <div
-          draggable={onMove ? true : undefined}
+          draggable={onMove || (groupDrag && ('preset' in album || isAlbumEditor(album))) ? true : undefined}
+          data-group-album-id={groupDrag && ('preset' in album || isAlbumEditor(album)) ? album.id : undefined}
           data-order-id={onMove ? album.id : undefined}
           class="relative h-fit"
           class:cursor-grab={!!onMove}

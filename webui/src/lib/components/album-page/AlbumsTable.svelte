@@ -17,6 +17,7 @@
   import { slide } from 'svelte/transition';
 
   type Props = {
+    groupDrag?: boolean;
     onMove?: MoveCard;
     smartCard?: Snippet<[SmartAlbum]>;
     entries: (AlbumGroup['albums'][number] | SmartAlbum)[];
@@ -29,6 +30,7 @@
 
   const {
     onMove,
+    groupDrag = false,
     smartCard,
     entries,
     groupedAlbums,
@@ -56,11 +58,19 @@
     >
       {#each entries as album (album.id)}
         {#if 'preset' in album}<tr
-            draggable={onMove ? true : undefined}
+            draggable={onMove || groupDrag ? true : undefined}
+            data-group-album-id={groupDrag ? album.id : undefined}
             data-order-id={onMove ? album.id : undefined}
             class="block w-full"><td class="block w-full">{@render smartCard?.(album)}</td></tr
           >{:else}
-          <AlbumTableRow reorderable={!!onMove} {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />{/if}
+          <AlbumTableRow
+            {groupDrag}
+            reorderable={!!onMove}
+            {album}
+            {selectionMode}
+            {selectedAlbumIds}
+            {onAlbumSelect}
+          />{/if}
       {/each}
     </tbody>
   {:else}

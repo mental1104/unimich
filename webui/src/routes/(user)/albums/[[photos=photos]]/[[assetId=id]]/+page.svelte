@@ -12,10 +12,15 @@
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
-  import { getSearchCatalogQuery, searchFolderMoveMutation } from '#lib/queries/search-preset.query.ts';
+  import {
+    getSearchCatalogQuery,
+    moveSmartAlbumsMutation,
+    resolveAlbumFolder,
+    searchFolderMoveMutation,
+  } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
-  import { isAlbumOwner } from '#lib/services/album.service.ts';
+  import { handleUpdateAlbumsCustomGroup, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
   import { albumMatcher, categoryFor, directoryGroups, smartEntries } from '#lib/utils/album-directory.ts';
   import { albumScope } from '#lib/utils/album-navigation.ts';
@@ -149,6 +154,55 @@
     void goto(albumScope(categoryId, name, folderId), { replace: true, shallow: true });
   }
 
+  // 拖动仅接受本页卡片，排序仍由卡片容器处理。分组名为空表示移到未分组。
+  const albumDragType = 'application/x-unimich-group-album';
+  let draggedId: string | undefined;
+  let dropGroup = $state<string | null>(null);
+  let movingAlbum = false;
+
+  function startAlbumDrag(event: DragEvent) {
+    if (movingAlbum || !event.dataTransfer || !(event.target instanceof Element)) return;
+    draggedId = event.target.closest<HTMLElement>('[data-group-album-id]')?.dataset.groupAlbumId;
+    if (!draggedId) return;
+    event.dataTransfer.setData(albumDragType, draggedId);
+    event.dataTransfer.effectAllowed = 'move';
+  }
+
+  function endAlbumDrag() {
+    draggedId = undefined;
+    dropGroup = null;
+  }
+
+  function acceptAlbum(event: DragEvent, name: string) {
+    if (!draggedId || movingAlbum || selectionMode || !event.dataTransfer?.types.includes(albumDragType)) return;
+    const album = categoryAlbums.find((item) => item.id === draggedId);
+    if (!album || (!('preset' in album) && !isAlbumEditor(album)) || (album.customGroupName?.trim() || '') === name)
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    dropGroup = name;
+    return album;
+  }
+
+  async function dropAlbum(event: DragEvent, name: string) {
+    const album = acceptAlbum(event, name);
+    endAlbumDrag();
+    if (!album || event.dataTransfer?.getData(albumDragType) !== album.id) return;
+    movingAlbum = true;
+    try {
+      if ('preset' in album) {
+        const folderId = await resolveAlbumFolder(name);
+        if (folderId !== undefined)
+          await executeMutation(moveSmartAlbumsMutation, [{ presets: [album.preset], folderId }]);
+      } else {
+        await handleUpdateAlbumsCustomGroup([album.id], name || null);
+      }
+    } finally {
+      movingAlbum = false;
+    }
+  }
+
   function groupMenu(event: MouseEvent, name: string) {
     const active = groupName === name;
     showGroupMenu(event, $t, name, (result) => {
@@ -231,7 +285,13 @@
       <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
     {/if}
   {/snippet}
-  <section class="min-w-0 rounded-xl border border-gray-200 dark:border-immich-dark-gray">
+  <div
+    role="group"
+    aria-label={$t('albums')}
+    ondragstart={startAlbumDrag}
+    ondragend={endAlbumDrag}
+    class="min-w-0 rounded-xl border border-gray-200 dark:border-immich-dark-gray"
+  >
     <AlbumCategories {categoryId} categories={directory.data?.categories} {selectCategory}>
       {#if directory.isError}
         <Button size="small" variant="ghost" onclick={() => directory.refetch()}>{$t('album_categories_retry')}</Button>
@@ -340,6 +400,17 @@
                 ? 'bg-immich-primary/10'
                 : ''}"
               aria-pressed={groupName === group.name}
+              class:ring-2={dropGroup === group.name}
+              class:ring-primary={dropGroup === group.name}
+              ondragover={(event) => acceptAlbum(event, group.name)}
+              ondragleave={(event) => {
+                if (
+                  !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) &&
+                  dropGroup === group.name
+                )
+                  dropGroup = null;
+              }}
+              ondrop={(event) => dropAlbum(event, group.name)}
               onclick={() => selectGroup(group.name)}
               oncontextmenu={(event) => groupMenu(event, group.name)}
             >
@@ -426,5 +497,5 @@
         {/if}
       </div>
     </div>
-  </section>
+  </div>
 </UserPageLayout>
