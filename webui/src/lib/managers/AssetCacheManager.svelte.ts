@@ -42,6 +42,9 @@ class AssetCacheManager {
 
   constructor() {
     eventManager.on({
+      PhotosChanged: (ids) => {
+        for (const id of ids) this.invalidateAsset(id);
+      },
       AssetEditsApplied: (assetId) => {
         this.invalidateAsset(assetId);
       },

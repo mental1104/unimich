@@ -38,6 +38,7 @@
   import { parseUtcDate } from '#lib/utils/date-time.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
+  import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
     AssetVisibility,
@@ -334,6 +335,27 @@
 
   const openCreateAlbumFromSearch = () =>
     modalManager.show(SearchResultAlbumModal, { onCreate: createAlbumFromSearchResults });
+
+  onPhotoChanges((changes) => {
+    applyPhotoChanges(allSearchResultAssets, changes);
+    // 待整理还取决于已保存搜索的排除规则，需重新计算范围与总数。
+    for (const { rating, isFavorite } of changes.values()) {
+      if (collection) {
+        if (
+          !collection.albumIds ||
+          (rating !== undefined && collection.ratings && !collection.ratings.includes(rating))
+        ) {
+          return onSearchQueryUpdate();
+        }
+      } else if (
+        (rating !== undefined && (terms.rating !== undefined || terms.filter?.rating !== undefined)) ||
+        (isFavorite !== undefined && (terms.isFavorite !== undefined || terms.filter?.isFavorite !== undefined))
+      ) {
+        return onSearchQueryUpdate();
+      }
+    }
+    if (!collection) searchResultAssets = collapseStackedAssets(allSearchResultAssets);
+  });
 
   async function onSearchQueryUpdate() {
     if (unifiedCursor) void cancelUnifiedSearch(unifiedCursor).catch(() => {});

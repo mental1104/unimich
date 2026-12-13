@@ -8,6 +8,7 @@
   import { getRandomPhotosQuery } from '#lib/queries/search.query.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { ActionButton, Button } from '@immich/ui';
   import { mdiShuffleVariant } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -27,6 +28,17 @@
   let assets = $state([...(query.data ?? [])]);
   $effect(() => {
     assets = [...(query.data ?? [])];
+  });
+  // 保留当前随机批次和顺序，只移除不再符合星级的照片。
+  onPhotoChanges((changes) => {
+    applyPhotoChanges(assets, changes);
+    const remaining = assets.filter(({ id }) => {
+      const rating = changes.get(id)?.rating;
+      if (rating === undefined || ratings.length === 0 || ratings.includes(rating)) return true;
+      assetMultiSelectManager.removeAssetFromMultiselectGroup(id);
+      return false;
+    });
+    queryClient.setQueryData(getRandomPhotosQuery(ratings).queryKey, $state.snapshot(remaining));
   });
 
   /** event 来自当前内部滚动容器；同步偏移供网格计算可见缩略图，无返回值。 */

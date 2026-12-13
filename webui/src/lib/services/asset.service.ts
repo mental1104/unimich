@@ -84,8 +84,7 @@ export const getAssetBulkActions = (
     title: $t('add_to_album'),
     icon: mdiPlus,
     shortcuts: [{ key: 'l' }],
-    onAction: () =>
-      modalManager.show(AssetAddToAlbumModal, { assetIds: addToAlbumAssetIds?.() ?? assetIds }),
+    onAction: () => modalManager.show(AssetAddToAlbumModal, { assetIds: addToAlbumAssetIds?.() ?? assetIds }),
   };
 
   const Archive: ActionItem = {
@@ -485,6 +484,7 @@ const handleFavorite = async (asset: AssetResponseDto) => {
     const response = await updateAsset({ id: asset.id, updateAssetDto: { isFavorite: true } });
     toastManager.primary($t('added_to_favorites'));
     eventManager.emit('AssetUpdate', response);
+    eventManager.emit('PhotosChanged', [asset.id], { isFavorite: true });
   } catch (error) {
     handleError(error, $t('errors.unable_to_add_remove_favorites', { values: { favorite: asset.isFavorite } }));
   }
@@ -497,6 +497,7 @@ const handleUnfavorite = async (asset: AssetResponseDto) => {
     const response = await updateAsset({ id: asset.id, updateAssetDto: { isFavorite: false } });
     toastManager.primary($t('removed_from_favorites'));
     eventManager.emit('AssetUpdate', response);
+    eventManager.emit('PhotosChanged', [asset.id], { isFavorite: false });
   } catch (error) {
     handleError(error, $t('errors.unable_to_add_remove_favorites', { values: { favorite: asset.isFavorite } }));
   }
@@ -520,6 +521,7 @@ export const toggleFavoriteAssets = async (
     }
 
     onFavorite?.(ids, isFavorite);
+    if (ids.length > 0) eventManager.emit('PhotosChanged', ids, { isFavorite });
 
     toastManager.primary(
       isFavorite
@@ -547,6 +549,7 @@ const handleRate = async (asset: AssetResponseDto, rating: number) => {
   try {
     const response = await updateAsset({ id: asset.id, updateAssetDto: { rating: newRating } });
     eventManager.emit('AssetUpdate', response);
+    eventManager.emit('PhotosChanged', [asset.id], { rating: newRating });
   } catch (error) {
     handleError(error, $t('errors.unable_to_set_rating'));
   }

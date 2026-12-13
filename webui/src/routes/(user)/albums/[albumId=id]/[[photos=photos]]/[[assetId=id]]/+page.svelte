@@ -132,7 +132,7 @@
 
   $effect(() => {
     const viewing = assetViewerManager.isViewing;
-    if (wasViewing && !viewing && isAlbumFiltered) {
+    if (wasViewing && !viewing && (albumAssetFilter === 'mine' || albumAssetFilter === 'any')) {
       untrack(() => handlePromiseError(timelineManager.updateOptions(options, true)));
     }
     wasViewing = viewing;
@@ -546,7 +546,6 @@
             removeFavorite={assetMultiSelectManager.isAllFavorite}
             onFavorite={(ids, isFavorite) => {
               timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite));
-              if (albumAssetFilter === 'favorite') handlePromiseError(timelineManager.updateOptions(options, true));
             }}
           />
         {/if}

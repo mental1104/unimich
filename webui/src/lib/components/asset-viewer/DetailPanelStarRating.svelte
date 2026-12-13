@@ -1,6 +1,7 @@
 <script lang="ts">
   import StarRating, { type Rating } from '#lib/elements/StarRating.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { updateAsset, type AssetResponseDto } from '@immich/sdk';
@@ -17,7 +18,9 @@
 
   const handleChangeRating = async (rating: Rating) => {
     try {
-      await updateAsset({ id: asset.id, updateAssetDto: { rating } });
+      const updated = await updateAsset({ id: asset.id, updateAssetDto: { rating } });
+      eventManager.emit('AssetUpdate', updated);
+      eventManager.emit('PhotosChanged', [updated.id], { rating });
     } catch (error) {
       handleError(error, $t('errors.cant_apply_changes'));
     }

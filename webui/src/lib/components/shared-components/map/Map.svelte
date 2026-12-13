@@ -18,6 +18,7 @@
   import { getAssetMediaUrl, handlePromiseError } from '#lib/utils.ts';
   import type { LocationFormatter } from '#lib/utils/localized-location.ts';
   import { photoMapStyle } from '#lib/utils/map-style.ts';
+  import { leavesPhotoFilter, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { getMapMarkers, type MapMarkerResponseDto } from '@immich/sdk';
   import { Alert, Container, Icon, Text, Theme, modalManager, themeManager } from '@immich/ui';
   import { mdiCog, mdiMap, mdiMapMarker } from '@mdi/js';
@@ -330,6 +331,14 @@
       },
     );
   }
+
+  onPhotoChanges(async (changes) => {
+    if (!leavesPhotoFilter(changes, ratings, $mapSettings.onlyFavorites || undefined)) return;
+    selectionVersion++;
+    mapMarkers = await loadMapMarkers();
+    if (viewportSelectionActive) handleViewportSelect();
+    else if (viewportGridActive) onViewportClose?.();
+  });
 
   const handleSettingsClick = async () => {
     const settings = await modalManager.show(MapSettingsModal);

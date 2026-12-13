@@ -21,7 +21,7 @@ for (const rating of [1, 2, 3, 4, 5]) {
     const assets = Array.from({ length: 2 }, () => factory.asset({ ownerId: data.user.id }));
     data.addAssets(assets);
     await page.goto(Route.photos());
-    await app.timeline.thumbnail(assets[1]).click({ modifiers: ['Control'] });
+    await app.timeline.thumbnail(assets[1]).click({ modifiers: ['ControlOrMeta'] });
     await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'actions', exact: true });
     await expect(menu.getByRole('menuitem', { name: 'to_favorite', exact: true })).toBeVisible();
@@ -53,7 +53,7 @@ for (const rating of [4, null]) {
     expect(api.searchRandom).toHaveBeenCalledWith({
       body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
     });
-    for (const asset of assets.slice(0, 2)) await app.timeline.thumbnail(asset).click({ modifiers: ['Control'] });
+    for (const asset of assets.slice(0, 2)) await app.timeline.thumbnail(asset).click({ modifiers: ['ControlOrMeta'] });
     await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'actions', exact: true });
     await expect(menu.getByRole('menuitem', { name: 'unfavorite', exact: true })).toBeVisible();
@@ -124,7 +124,7 @@ test('other owners and mixed ownership cannot rate or favorite from the context 
   for (const name of ['rate_asset', 'to_favorite', 'unfavorite', 'add_tag'])
     await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  for (const asset of assets) await app.timeline.thumbnail(asset).click({ modifiers: ['Control'] });
+  for (const asset of assets) await app.timeline.thumbnail(asset).click({ modifiers: ['ControlOrMeta'] });
   await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
   for (const name of ['rate_asset', 'to_favorite', 'unfavorite', 'add_tag'])
     await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
@@ -142,7 +142,8 @@ for (const bulk of [false, true]) {
     api.on({ bulkTagAssets: () => ({ json: { count: bulk ? 2 : 1 } }) });
     await page.goto(Route.photos());
     if (bulk)
-      for (const asset of assets.slice(0, 2)) await app.timeline.thumbnail(asset).click({ modifiers: ['Control'] });
+      for (const asset of assets.slice(0, 2))
+        await app.timeline.thumbnail(asset).click({ modifiers: ['ControlOrMeta'] });
     await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
     await page
       .getByRole('menu', { name: 'actions', exact: true })

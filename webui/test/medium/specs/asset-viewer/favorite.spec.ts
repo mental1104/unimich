@@ -2,6 +2,10 @@ import { Route } from '#lib/route.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 test('favorite and unfavorite an asset from the viewer by button and shortcut', async ({ page, data, api, app }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.addInitScript(() => {
+    if (location.protocol.startsWith('http')) localStorage.setItem('immich.scene-stacks', 'false');
+  });
   const [asset] = data.addTimeline({ years: 1 });
   await page.goto(Route.photos());
 

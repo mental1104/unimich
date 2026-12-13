@@ -155,6 +155,13 @@
     // if the browser theme changes, changes the Immich theme too
   });
 
+  // 随机批次长期缓存，其他页面的修改也要使未打开的批次失效。
+  onMount(() =>
+    eventManager.on({
+      PhotosChanged: () => queryClient.removeQueries({ queryKey: ['search', 'random-photos'], type: 'inactive' }),
+    }),
+  );
+
   eventManager.emit('AppInit');
 
   beforeNavigate(({ from, to, shallow, type }) => {

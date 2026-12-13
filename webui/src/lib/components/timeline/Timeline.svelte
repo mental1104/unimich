@@ -26,6 +26,7 @@
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { isAssetViewerRoute, navigate } from '#lib/utils/navigation.ts';
+  import { leavesPhotoFilter, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { getTimes, type ScrubberListener } from '#lib/utils/timeline-util.ts';
   import { type AlbumResponseDto, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { DateTime } from 'luxon';
@@ -100,6 +101,21 @@
 
   timelineManager = new TimelineManager();
   onDestroy(() => timelineManager.destroy());
+  onPhotoChanges(async (changes) => {
+    const favorites: string[] = [];
+    for (const [id, patch] of changes) {
+      if (patch.isFavorite !== undefined) favorites.push(id);
+    }
+    if (favorites.length > 0) {
+      timelineManager.update(favorites, (asset) => {
+        asset.isFavorite = changes.get(asset.id)?.isFavorite ?? asset.isFavorite;
+      });
+    }
+    if (!options || !leavesPhotoFilter(changes, options.albumRatings ?? options.ratings, options.isFavorite)) return;
+    for (const id of changes.keys()) assetInteraction.removeAssetFromMultiselectGroup(id);
+    await timelineManager.updateOptions(options, true);
+  });
+
   $effect(() => options && void timelineManager.updateOptions(options));
 
   let scrollableElement: HTMLElement | undefined = $state();

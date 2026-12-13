@@ -1,6 +1,5 @@
 <script lang="ts">
   import StarRating, { type Rating } from '#lib/elements/StarRating.svelte';
-  import { assetCacheManager } from '#lib/managers/AssetCacheManager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { updateAsset, updateAssets } from '@immich/sdk';
@@ -39,8 +38,8 @@
         eventManager.emit('AssetUpdate', asset);
       } else {
         await updateAssets({ assetBulkUpdateDto: { ids: assetIds, rating } });
-        for (const id of assetIds) assetCacheManager.invalidateAsset(id);
       }
+      eventManager.emit('PhotosChanged', assetIds, { rating });
       onClose(true);
     } catch (error) {
       handleError(error, $t('errors.unable_to_set_rating'));
