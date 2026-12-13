@@ -42,7 +42,7 @@ func TestNodeConcurrency(t *testing.T) {
 		t.Fatal(e)
 	}
 	jobs := config["job"].(map[string]any)
-	if configValue(jobs, "nikonPairing", "concurrency") != float64(1) || configValue(jobs, "timelineDate", "concurrency") != float64(4) {
+	if configValue(jobs, "nikonPairing", "concurrency") != float64(1) || configValue(jobs, "timelineDate", "concurrency") != float64(8) {
 		t.Fatal("defaults")
 	}
 	for _, bad := range []float64{0, -1, 1.5} {
@@ -52,11 +52,11 @@ func TestNodeConcurrency(t *testing.T) {
 		}
 	}
 	jobs["nikonPairing"] = map[string]any{"concurrency": float64(3)}
-	jobs["timelineDate"] = map[string]any{"concurrency": float64(5)}
+	jobs["timelineDate"] = map[string]any{"concurrency": float64(9)}
 	if _, e = s.UpdateConfiguration(ctx, config); e == nil {
 		t.Fatal("exceeded global limit")
 	}
-	jobs["timelineDate"] = map[string]any{"concurrency": float64(2)}
+	jobs["timelineDate"] = map[string]any{"concurrency": float64(8)}
 	if _, e = s.UpdateConfiguration(ctx, config); e != nil {
 		t.Fatal(e)
 	}
@@ -66,7 +66,7 @@ func TestNodeConcurrency(t *testing.T) {
 	delete(jobs, "nikonPairing")
 	delete(jobs, "timelineDate")
 	current, e := s.UpdateConfiguration(ctx, config)
-	if e != nil || configValue(current, "job", "nikonPairing", "concurrency") != float64(3) || configValue(current, "job", "timelineDate", "concurrency") != float64(2) {
+	if e != nil || configValue(current, "job", "nikonPairing", "concurrency") != float64(3) || configValue(current, "job", "timelineDate", "concurrency") != float64(8) {
 		t.Fatal("legacy update reset concurrency", e)
 	}
 }

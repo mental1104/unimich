@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/mental1104/immich/server/internal/application"
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/observability"
 	"github.com/mental1104/immich/server/internal/ports"
 )
@@ -115,7 +116,7 @@ func (s *workerConfigurationRuntime) configureRemaining(ctx context.Context, cur
 		if settings, exists := job["timelineDate"]; exists {
 			entry, _ := settings.(map[string]any)
 			limit, ok := entry["concurrency"].(float64)
-			if !ok || limit < 1 || limit > 4 || math.Trunc(limit) != limit {
+			if !ok || limit < 1 || limit > domain.TimelineDateMaxConcurrency || math.Trunc(limit) != limit {
 				return errors.New("invalid timeline concurrency")
 			}
 			if err := s.timeline.consumer.SetConcurrency(ctx, int(limit)); err != nil {

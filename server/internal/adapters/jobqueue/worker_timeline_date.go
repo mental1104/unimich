@@ -11,7 +11,7 @@ import (
 	"log/slog"
 )
 
-// WorkerTimelineConsumer 借用已注册的独立队列，使用原并发4/全局4及maxStalledCount=1，不更改普通队列。
+// WorkerTimelineConsumer 借用已注册的独立队列，使用统一并发上限及maxStalledCount=1，不更改普通队列。
 type WorkerTimelineConsumer struct{ *Consumer }
 
 // NewWorkerTimelineConsumer 对已启用timeline注册原全局上限并创建真实消费者；保留原未设置worker.name的行为。
@@ -23,10 +23,10 @@ func NewWorkerTimelineConsumer(ctx context.Context, queue *TimelineDates, option
 	if process == nil {
 		return nil, errors.New("timeline processor required")
 	}
-	if err := queue.queue.SetGlobalConcurrency(ctx, 4); err != nil {
+	if err := queue.queue.SetGlobalConcurrency(ctx, domain.TimelineDateMaxConcurrency); err != nil {
 		return nil, err
 	}
-	client := newProducerRedisClient(options.Address, options.Username, options.Password, options.Database, 6)
+	client := newProducerRedisClient(options.Address, options.Username, options.Password, options.Database, domain.TimelineDateMaxConcurrency+2)
 	stalled := 1
 	worker, err := bullmq.NewWorker(timelineDateQueueName, func(ctx context.Context, job *bullmq.Job) (any, error) {
 		attempts := int64(1)
@@ -40,7 +40,7 @@ func NewWorkerTimelineConsumer(ctx context.Context, queue *TimelineDates, option
 			return nil, bullmq.NewUnrecoverableError("%s", permanent.Message)
 		}
 		return nil, err
-	}, &bullmq.WorkerOptions{Backend: redisbackend.New(redisbackend.Options{Client: client, Prefix: "immich_bull"}), Concurrency: 4, MaxStalledCount: &stalled, OnError: func(err error) { slog.Error("Timeline worker connection failed", "error", err) }})
+	}, &bullmq.WorkerOptions{Backend: redisbackend.New(redisbackend.Options{Client: client, Prefix: "immich_bull"}), Concurrency: domain.TimelineDateMaxConcurrency, MaxStalledCount: &stalled, OnError: func(err error) { slog.Error("Timeline worker connection failed", "error", err) }})
 	if err != nil {
 		_ = client.Close()
 		return nil, err

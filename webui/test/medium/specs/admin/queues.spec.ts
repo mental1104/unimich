@@ -635,7 +635,11 @@ test('updates only the selected node concurrency and checks the persisted value'
   await expect(input.nth(1)).toHaveValue('2');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /pipeline.date / }).click();
-  await input.fill('5');
+  await input.fill('9');
+  await expect(save).toBeDisabled();
+  await input.fill('8');
+  await save.click();
+  await expect.poll(() => job.timelineDate.concurrency).toBe(8);
   await expect(save).toBeDisabled();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /machine_learning_facial_recognition/ }).click();

@@ -69,9 +69,9 @@ func NewServerInfo(store ports.ServerInfoStore, disk ports.ServerDisk, file port
 	properties := data.Schema.Defs["AdminConfigJobDto"].Properties
 	jobs["nikonPairing"] = map[string]any{"concurrency": float64(1)}
 	properties["nikonPairing"] = properties["thumbnailGeneration"]
-	// 日期固化保留已有全局上限，允许下调本地执行槽。
-	jobs["timelineDate"] = map[string]any{"concurrency": float64(4)}
-	minDate, maxDate := float64(1), float64(4)
+	// 日期固化默认使用全局上限，允许下调本地执行槽。
+	jobs["timelineDate"] = map[string]any{"concurrency": float64(domain.TimelineDateMaxConcurrency)}
+	minDate, maxDate := float64(1), float64(domain.TimelineDateMaxConcurrency)
 	properties["timelineDate"] = &configSchema{Type: "object", Required: []string{"concurrency"}, Properties: map[string]*configSchema{"concurrency": {Type: "integer", Minimum: &minDate, Maximum: &maxDate}}}
 	ml := data.Defaults["machineLearning"].(map[string]any)
 	ml["enabled"] = environment.MachineLearningEnabled

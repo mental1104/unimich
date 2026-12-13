@@ -1,3 +1,6 @@
+2026-12-13 日期固化节点并发可调至 8
+- 来源 dev 0e1b23e82，未同步上游。保留 Fork 独立任务，Go domain、server_info、worker_configuration_runtime 与 worker_timeline_date 统一默认及全局上限 8，保留显式较低设置，QueueConcurrency 复用管理配置接口限制整数 1–8。无库表、端点或客户端协议变化。
+- Mac 应用层 NodeConcurrency、TimelineDate 测试通过。jobqueue 在 Darwin 因既有 Linux stat 字段无法编译，linux/amd64 交叉编译及 vet 通过。Web 路由生成后 tsc、svelte-check、定向 ESLint、Vite、Chromium 队列 9 例通过。API/worker date8-1213-r1 和 Web 已部署，健康检查、入口摘要及 8 个活跃任务核实。历史图片出现元数据警告，未跳过保护，未验证移动端或同批性能对比。异常时在节点下调至 4，恢复原配置后可回退上一版 Web 与镜像。
 2026-12-13 Mac mini 核验回收镜像传输包和过期会话编译目录
 - 来源 dev 63038b92b，未同步官方基线。更新 AGENTS.md、unimich、docker/mac-development 的 ios-build.rb、reclaim-images.py 与测试。增加 ios finish 显式结束标记，复用时取消。内置盘不足 80 GB 时仅锁定已结束且静置至少 7 天的 DerivedData，达到 100 GB 停止。后台回收单镜像传输包前核对 SHA-256、NAS 同标签配置摘要、文件状态和保留标记。仅涉及 Fork 开发工具，无产品 API、数据库或客户端变更。
 - Mac 上回收 24 个已核验传输包约 12.46 GB，保留摘要、回退资料、未核验包及共享缓存。清理 8 台已关机旧测试模拟器和过期验证中间产物，保留两台运行设备。16 项 Ruby 测试 59 个断言、2 项 Python 测试通过，磁盘水位用夹具测试。更新 LaunchAgent 后运行成功，周期 600 秒。BuildKit 保持运行。

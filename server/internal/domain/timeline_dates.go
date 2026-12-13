@@ -3,6 +3,9 @@ package domain
 // TimelineDateTask 保留原独立日期固化任务名，不并入官方元数据队列。
 const TimelineDateTask = "timeline-date-freeze"
 
+// TimelineDateMaxConcurrency 限制日期固化的全局并发，也是未配置时的默认值。
+const TimelineDateMaxConcurrency = 8
+
 // 日期队列仍用 skipped 终态，区分已核验原片和无法安全补写的原因。
 const (
 	TimelineExifPresent     WorkerJobOutcome = "TIMELINE_EXIF_PRESENT"

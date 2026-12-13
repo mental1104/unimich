@@ -13,7 +13,7 @@
   const fixed = $derived(['iphone', QueueName.FacialRecognition, QueueName.DuplicateDetection].includes(name));
   const current = $derived(fixed ? 1 : limits[name]?.concurrency);
   const max = $derived(
-    name === 'timelineDate' ? 4 : name === QueueName.MetadataExtraction ? 2_147_483_647 : Number.MAX_SAFE_INTEGER,
+    name === 'timelineDate' ? 8 : name === QueueName.MetadataExtraction ? 2_147_483_647 : Number.MAX_SAFE_INTEGER,
   );
   const byFile = $derived(featureFlagsManager.value.configFile);
   const label = $derived($t('admin.job_concurrency', { values: { job: title } }));
@@ -52,10 +52,10 @@
       </p>
     {:else if invalid}
       <p role="alert" class="text-xs text-red-600 dark:text-red-300">
-        {$t('pipeline.concurrency_invalid')}{name === 'timelineDate' ? ' (1–4)' : ''}
+        {$t('pipeline.concurrency_invalid')}{name === 'timelineDate' ? ` (1–${max})` : ''}
       </p>
     {:else if name === 'timelineDate'}
-      <p class="text-xs text-gray-600 dark:text-gray-300">{label} · 1–4</p>
+      <p class="text-xs text-gray-600 dark:text-gray-300">{label} · 1–{max}</p>
     {/if}
   </form>
 {/if}
