@@ -19,9 +19,14 @@ test('photos and videos remain separate across navigation and reload', async ({ 
   await expect(app.timeline.thumbnail(image)).toBeVisible();
   await expect(app.timeline.thumbnail(video)).toHaveCount(0);
   await expect(app.memories.card()).toHaveCount(0);
-  await page.getByRole('link', { name: 'videos', exact: true }).click();
+  await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'videos', exact: true }).click();
   await expect(app.timeline.thumbnail(video)).toBeVisible();
   await expect(app.timeline.thumbnail(image)).toHaveCount(0);
+  await page.getByRole('button', { name: 'only_favorites' }).click();
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.isFavorite).toBe(true);
+  expect(api.getTimeBuckets.calls.at(-1)?.params?.withPartners).toBeUndefined();
+  await page.getByRole('button', { name: 'only_favorites' }).click();
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.isFavorite).toBeUndefined();
   await page.reload();
   await expect(app.timeline.thumbnail(video)).toBeVisible();
   expect(api.getTimeBuckets).toHaveBeenCalledWith({

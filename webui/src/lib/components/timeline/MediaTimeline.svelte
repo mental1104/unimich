@@ -25,21 +25,36 @@
   import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { AssetTypeEnum, AssetVisibility } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
-  import { mdiDotsVertical } from '@mdi/js';
+  import { ActionButton, CommandPaletteDefaultProvider, Icon } from '@immich/ui';
+  import { mdiDotsVertical, mdiHeart, mdiHeartOutline } from '@mdi/js';
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
 
   /** assetType 限定当前媒体入口；title 为可选的本地化页面标题。 */
   interface Props {
     assetType: AssetTypeEnum;
     title?: string;
   }
-  let { assetType, title }: Props = $props();
+  let { assetType: initialType, title }: Props = $props();
+  const main = $derived(initialType === AssetTypeEnum.Image);
+  const media = $derived(main ? page.url.searchParams.get('media') : 'video');
+  const assetType = $derived(
+    media === 'video' ? AssetTypeEnum.Video : media === 'all' ? undefined : AssetTypeEnum.Image,
+  );
+  const onlyFavorites = $derived(main && page.url.searchParams.get('favorites') === '1');
+  function setFilter(key: 'media' | 'favorites', value: string | undefined) {
+    const url = new URL(page.url.href);
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    url.searchParams.delete('at');
+    return goto(url, { replace: true, reset: false });
+  }
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   // 首次查询即使用保存的显示方式，避免onMount触发两轮并行初始化。
-  let sceneStacks = $state(untrack(() => assetType === AssetTypeEnum.Image && readScenePreference()));
+  let sceneStacks = $state(untrack(readScenePreference));
 
   /** @returns 外层显示默认开启；仅显式保存false时关闭，存储不可用时仍使用默认值。 */
   function readScenePreference(): boolean {
@@ -63,11 +78,12 @@
   let ratings = $state.raw(defaultRatings);
   const options = $derived({
     ratings: encodeRatings(ratings),
-    visibility: AssetVisibility.Timeline,
+    visibility: onlyFavorites ? undefined : AssetVisibility.Timeline,
+    isFavorite: onlyFavorites || undefined,
     withStacked: true,
-    withPartners: true,
+    withPartners: !onlyFavorites || undefined,
     assetType,
-    sceneStacks,
+    sceneStacks: sceneStacks && assetType === AssetTypeEnum.Image,
   });
 
   let selectedAssets = $derived(assetMultiSelectManager.assets);
@@ -101,7 +117,7 @@
   /** still 和 motion 为解除关联后的资产；由当前媒体筛选决定接纳哪些资产。 */
   const handleUnlink: OnUnlink = ({ still, motion }) => {
     // 照片页解除实况关联后，独立视频交给视频页展示。
-    if (assetType === AssetTypeEnum.Video) {
+    if (assetType !== AssetTypeEnum.Image) {
       timelineManager.upsertAssets([motion]);
     }
     timelineManager.upsertAssets([still]);
@@ -129,13 +145,41 @@
 <UserPageLayout {title} hideNavbar={assetMultiSelectManager.selectionActive} scrollbar={false}>
   {#snippet buttons()}
     <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
+      {#if main}
+        <div
+          role="group"
+          aria-label={$t('media_type')}
+          class="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-100 p-1 text-sm dark:bg-gray-800"
+        >
+          {#each [{ value: undefined, label: $t('photos') }, { value: 'video', label: $t('videos') }, { value: 'all', label: $t('all') }] as item (item.label)}
+            <button
+              type="button"
+              aria-pressed={item.value === (media === 'all' || media === 'video' ? media : undefined)}
+              class="h-8 rounded-full px-3 hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg"
+              onclick={() => setFilter('media', item.value)}>{item.label}</button
+            >
+          {/each}
+        </div>
+        <button
+          type="button"
+          class="flex h-10 shrink-0 items-center gap-1 rounded-full bg-gray-100 px-3 text-sm hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white dark:bg-gray-800 dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg"
+          aria-pressed={onlyFavorites}
+          aria-label={$t('only_favorites')}
+          title={$t('only_favorites')}
+          onclick={() => setFilter('favorites', onlyFavorites ? undefined : '1')}
+        >
+          <Icon icon={onlyFavorites ? mdiHeart : mdiHeartOutline} size="18" /><span class="hidden xl:inline"
+            >{$t('only_favorites')}</span
+          ></button
+        >
+      {/if}
       <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
       {#if assetType === AssetTypeEnum.Image}{@render sceneStackButton()}{/if}
     </div>
   {/snippet}
   <Timeline
     enableRouting={true}
-    enableAssetContextMenu={assetType === AssetTypeEnum.Image}
+    enableAssetContextMenu={main}
     bind:timelineManager
     {options}
     assetInteraction={assetMultiSelectManager}
@@ -162,7 +206,10 @@
     {#if assetMultiSelectManager.isAllUserOwned}
       <FavoriteAction
         removeFavorite={assetMultiSelectManager.isAllFavorite}
-        onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
+        onFavorite={(ids, isFavorite) => {
+          if (onlyFavorites && !isFavorite) timelineManager.removeAssets(ids);
+          else timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite));
+        }}
       />
 
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>

@@ -18,8 +18,6 @@
     mdiCards,
     mdiCardsOutline,
     mdiFolderOutline,
-    mdiHeart,
-    mdiHeartOutline,
     mdiImageAlbum,
     mdiImageMultiple,
     mdiImageMultipleOutline,
@@ -32,7 +30,6 @@
     mdiTagMultipleOutline,
     mdiTrayFull,
     mdiUploadOutline,
-    mdiVideoOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
@@ -57,11 +54,8 @@
 <Sidebar ariaLabel={$t('primary')}>
   <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
   <NavbarItem title={$t('random_photos')} href={Route.randomPhotos()} icon={mdiShuffleVariant} />
-  <NavbarItem title={$t('videos')} href={Route.videos()} icon={mdiVideoOutline} />
 
   <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
-
-  <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
 
   <SidebarGroupHeader
     title={$t('albums')}

@@ -80,10 +80,11 @@ for (const wasm of [true, false]) {
     expect(await page.evaluate(() => localStorage.getItem('LAYOUT.WASM'))).toBe(String(wasm));
     expect(api.searchAssets.calls.length).toBe(1);
     expect(api.getAssetInfo.calls).toHaveLength(0);
-    await app.timeline.thumbnail(assets[1]).click({ modifiers: ['Control'] });
+    await app.timeline.thumbnail(assets[1]).click({ modifiers: ['ControlOrMeta'] });
     await expect(app.timeline.thumbnail(assets[1])).toHaveAttribute('data-selected', 'true');
     await app.timeline.thumbnail(assets[1]).click({ button: 'right' });
     await expect(page.getByRole('menu', { name: 'actions', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     expect(api.updateAsset.calls).toHaveLength(0);
     expect(api.updateAssets.calls).toHaveLength(0);
@@ -94,9 +95,9 @@ for (const wasm of [true, false]) {
         return { body: Buffer.from(png, 'base64'), contentType: 'image/png' };
       },
     });
-    await page.getByRole('link', { name: 'videos', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(Route.videos() + '$'));
-    await page.getByRole('link', { name: 'photos', exact: true }).click();
+    await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'videos', exact: true }).click();
+    await expect(app.timeline.thumbnail(assets[0])).toHaveCount(0);
+    await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'photos', exact: true }).click();
     for (const asset of assets.slice(0, 3)) {
       await expect(app.timeline.thumbnail(asset).getByTestId('panorama-sphere-thumbnail')).toBeVisible();
       await expect(app.timeline.thumbnail(asset).getByTestId('thumbhash')).toHaveCount(0);

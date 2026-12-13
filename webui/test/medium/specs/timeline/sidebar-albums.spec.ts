@@ -32,14 +32,14 @@ for (const width of [1440, 390]) {
     await expect(sidebar.getByRole('link', { name: 'saved_searches', exact: true })).toHaveCount(0);
     const recent = sidebar.getByRole('link', { name: album.albumName });
     await expect(recent).toBeVisible();
-    const favorites = sidebar.getByRole('link', { name: 'favorites', exact: true });
+    const explore = sidebar.getByRole('link', { name: 'explore', exact: true });
     const rowLayout = (row: HTMLElement | SVGElement) => ({
       height: row.getBoundingClientRect().height,
       iconLeft: row.querySelector('svg')!.getBoundingClientRect().left,
       iconWidth: row.querySelector('svg')!.getBoundingClientRect().width,
       textLeft: row.querySelector('span.truncate')!.getBoundingClientRect().left,
     });
-    expect(await link.evaluate(rowLayout)).toEqual(await favorites.evaluate(rowLayout));
+    expect(await link.evaluate(rowLayout)).toEqual(await explore.evaluate(rowLayout));
     // 大组改为整行按钮，比较两个折叠箭头的位置。
     const x = await toggle.locator('svg').evaluate((el) => el.getBoundingClientRect().left);
     expect(x).toBe(
