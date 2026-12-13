@@ -60,6 +60,7 @@ export class TimelineMonth {
     loaded: boolean,
     order: AssetOrder = AssetOrder.Desc,
     orderBy: AssetOrderBy = AssetOrderBy.TakenAt,
+    readonly random = false,
   ) {
     this.timelineManager = timelineManager;
     this.#initialCount = initialCount;
@@ -241,6 +242,13 @@ export class TimelineMonth {
   }
 
   addTimelineAsset(timelineAsset: TimelineAsset, addContext: GroupInsertionCache) {
+    if (this.random) {
+      const group = this.timelineDays[0] ?? new TimelineDay(this, 0, 1, get(t)('shuffle'), this.#orderBy);
+      if (this.timelineDays.length === 0) this.timelineDays.push(group);
+      group.viewerAssets.push(new ViewerAsset(timelineAsset));
+      addContext.changedTimelineDays.add(group);
+      return;
+    }
     const dateTime = getOrderingDate(timelineAsset, this.#orderBy);
 
     const { year, month } = this.yearMonth;

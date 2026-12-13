@@ -66,6 +66,13 @@ CREATE TABLE stack(id uuid PRIMARY KEY,"primaryAssetId" uuid);`)
 	}
 	store := &MediaStore{pool: pool}
 	actor := domain.Actor{User: domain.User{ID: owner}}
+	for _, ids := range [][]string{nil, {video, foreign, archive}} {
+		raw, e := store.TimelineBucket(ctx, actor, domain.TimelineQuery{Random: true, SelectedIDs: ids, Visibility: "timeline", ScopeUsers: []string{owner}}, "random")
+		var got struct{ ID []string }
+		if e != nil || json.Unmarshal(raw, &got) != nil || (ids == nil && len(got.ID) != 2) || (ids != nil && (len(got.ID) != 1 || got.ID[0] != video)) {
+			t.Fatalf("random scope: %v %v", got.ID, e)
+		}
+	}
 	for _, zone := range []string{"UTC", "Asia/Shanghai", "America/Los_Angeles"} {
 		t.Run(zone, func(t *testing.T) {
 			if _, e := pool.Exec(ctx, `SELECT set_config('TimeZone',$1,false)`, zone); e != nil {
@@ -125,5 +132,26 @@ CREATE TABLE stack(id uuid PRIMARY KEY,"primaryAssetId" uuid);`)
 				})
 			}
 		})
+	}
+
+	if _, err = pool.Exec(ctx, `CREATE TABLE album_asset("albumId" uuid,"assetId" uuid);
+ INSERT INTO asset(id,"ownerId",type) SELECT md5(i::text)::uuid,'`+owner+`','IMAGE' FROM generate_series(1,100)i;
+ INSERT INTO album_asset SELECT '`+owner+`',id FROM asset WHERE "originalFileName"='synthetic' AND id IN(SELECT md5(i::text)::uuid FROM generate_series(1,100)i)`); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := store.TimelineBucket(ctx, actor, domain.TimelineQuery{AlbumID: owner, Random: true, Stacked: true}, "random")
+	var batch struct {
+		ID      []string
+		Members [][]string
+	}
+	if err != nil || json.Unmarshal(raw, &batch) != nil || len(batch.ID) != 60 || len(batch.Members) != 60 {
+		t.Fatalf("album random batch: %d %v", len(batch.ID), err)
+	}
+	seen := map[string]bool{}
+	for _, id := range batch.ID {
+		if seen[id] || id == photo || id == video {
+			t.Fatal("wrong random membership")
+		}
+		seen[id] = true
 	}
 }

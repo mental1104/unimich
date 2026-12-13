@@ -146,12 +146,18 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 	if strings.HasPrefix(bucket, "+") || strings.HasPrefix(bucket, "-") {
 		bucket = bucket[1:]
 	}
-	target := b.bind(bucket) + "::text"
-	if q.OrderBy == "createdAt" {
-		b.conditions = append(b.conditions, `asset."createdAt">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."createdAt"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
+	if q.Random {
+		if q.SelectedIDs != nil {
+			b.conditions = append(b.conditions, "asset.id=ANY("+b.bind(q.SelectedIDs)+"::uuid[])")
+		}
 	} else {
-		// 月桶标识是UTC墙上日期，不能让数据库会话时区把午夜移到前一天或后一天。
-		b.conditions = append(b.conditions, truncated+`=(`+target+`::timestamp AT TIME ZONE 'UTC')`)
+		target := b.bind(bucket) + "::text"
+		if q.OrderBy == "createdAt" {
+			b.conditions = append(b.conditions, `asset."createdAt">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."createdAt"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
+		} else {
+			// 月桶标识是UTC墙上日期，不能让数据库会话时区把午夜移到前一天或后一天。
+			b.conditions = append(b.conditions, truncated+`=(`+target+`::timestamp AT TIME ZONE 'UTC')`)
+		}
 	}
 	viewer := b.bind(actor.User.ID) + "::uuid"
 	// 与详情DTO的JS Date毫秒UTC口径一致；客户端以这些时间固定展示版本，微秒差异会拆开同一远端ID。
@@ -178,10 +184,17 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 		}
 		columns = append(columns, `CASE `+shared+`WHEN asset."stackId" IS NOT NULL AND (`+count+`)> '0' THEN ARRAY[asset."stackId"::text,(`+count+`)] END AS stack`)
 		names = append(names, "stack")
+		if q.Random && q.AlbumID != "" {
+			// 随机结果跨月，直接给出该相簿内可展开的堆叠成员，避免为每张图片再查询整月。
+			columns = append(columns, `CASE WHEN asset."stackId" IS NOT NULL THEN (SELECT json_agg(stacked.id) FROM asset stacked JOIN album_asset aa ON aa."assetId"=stacked.id WHERE aa."albumId"=`+b.bind(q.AlbumID)+`::uuid AND stacked."stackId"=asset."stackId" AND stacked."deletedAt" IS NULL AND stacked.visibility IN ('archive','timeline')) END AS members`)
+			names = append(names, "members")
+		}
 	}
 	aggregates := []string{}
 	for _, name := range names {
-		if name == "stack" {
+		if name == "members" {
+			aggregates = append(aggregates, `coalesce(json_agg(members),'[]'::json) AS members`)
+		} else if name == "stack" {
 			aggregates = append(aggregates, `coalesce(json_agg(stack),'[]'::json) AS stack`)
 		} else {
 			aggregates = append(aggregates, `coalesce(array_agg("`+name+`"),'{}') AS "`+name+`"`)
@@ -195,7 +208,11 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 	if q.OrderBy == "createdAt" {
 		dateOrder = `asset."createdAt"`
 	}
-	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + dateOrder + ` ` + direction + `,asset."fileCreatedAt" ` + direction + `,asset."originalFileName" ` + direction + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
+	ordering := dateOrder + ` ` + direction + `,asset."fileCreatedAt" ` + direction + `,asset."originalFileName" ` + direction
+	if q.Random {
+		ordering = "random() LIMIT 60"
+	}
+	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + ordering + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
 	var raw string
 	e := s.pool.QueryRow(ctx, statement, b.args...).Scan(&raw)
 	return []byte(raw), e

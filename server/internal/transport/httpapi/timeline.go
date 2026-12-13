@@ -183,8 +183,34 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 	}
 	if r.Method == http.MethodPost {
 		var raw json.RawMessage
-		if result.AlbumID != "" || result.Trashed || decode(r, &raw) != nil {
+		if result.Trashed || decode(r, &raw) != nil {
 			return result, bucket, invalidBody()
+		}
+		if detail && bucket == "random" {
+			var selection struct{ SelectedIDs []string }
+			if json.Unmarshal(raw, &selection) != nil || queueJSONType(raw) != "object" || (result.Box == nil && result.PersonID == "" && result.AlbumID == "") {
+				return result, bucket, invalidBody()
+			}
+			if result.Box != nil {
+				if len(selection.SelectedIDs) == 0 || len(selection.SelectedIDs) > 1000 {
+					return result, bucket, invalidBody()
+				}
+				for _, id := range selection.SelectedIDs {
+					if !validID(id) {
+						return result, bucket, invalidBody()
+					}
+				}
+			} else if selection.SelectedIDs != nil {
+				return result, bucket, invalidBody()
+			}
+			result.Random = true
+			result.SelectedIDs = selection.SelectedIDs
+		}
+		if result.AlbumID != "" {
+			if !result.Random {
+				return result, bucket, invalidBody()
+			}
+			return result, bucket, nil
 		}
 		result.Exclusions, err = parseTimelineExclusions(raw)
 	}

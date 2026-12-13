@@ -28,8 +28,11 @@ func (s *MediaStore) SearchStructured(ctx context.Context, userID string, query 
 		nullOrder = " NULLS LAST"
 	}
 	order := column + direction + nullOrder + ",asset.id" + direction
-	if query.Seed != "" {
+	if query.Seed != "" && query.Browse.Order == "" {
 		order = `md5(asset.id::text || ` + b.bind(query.Seed) + `),asset.id ASC`
+	}
+	if query.Browse.Order != "" {
+		order = collectionOrder(&b, domain.CollectionSearch{Oldest: query.Browse.Order == "oldest", ShuffleSeed: query.Browse.ShuffleSeed})
 	}
 	statement := `SELECT asset.id::text FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + " ORDER BY " + order + " LIMIT " + b.bind(query.Size+1) + " OFFSET " + b.bind(query.Offset)
 	rows, e := s.pool.Query(ctx, statement, b.args...)

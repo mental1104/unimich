@@ -76,14 +76,19 @@ func (s *Server) searchMetadata(w http.ResponseWriter, r *http.Request, actor do
 
 func parseAlbumBrowse(raw json.RawMessage) (domain.AlbumBrowse, error) {
 	var input struct {
-		Ratings   *string `json:"ratings"`
-		Media     string  `json:"media"`
-		Favorites bool    `json:"favorites"`
+		ShuffleSeed *uint32
+		Order       string
+		Ratings     *string `json:"ratings"`
+		Media       string  `json:"media"`
+		Favorites   bool    `json:"favorites"`
 	}
 	if queueJSONType(raw) != "object" || json.Unmarshal(raw, &input) != nil || !oneOf(input.Media, "", "IMAGE", "VIDEO") {
 		return domain.AlbumBrowse{}, invalidBody()
 	}
-	browse := domain.AlbumBrowse{Media: input.Media, Favorites: input.Favorites}
+	if !oneOf(input.Order, "", "latest", "oldest", "random") || (input.Order == "random") != (input.ShuffleSeed != nil) {
+		return domain.AlbumBrowse{}, invalidBody()
+	}
+	browse := domain.AlbumBrowse{Order: input.Order, ShuffleSeed: input.ShuffleSeed, Media: input.Media, Favorites: input.Favorites}
 	if input.Ratings != nil {
 		ratings, err := parseRatings(*input.Ratings)
 		if err != nil {

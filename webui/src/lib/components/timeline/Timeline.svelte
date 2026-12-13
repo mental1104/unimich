@@ -614,7 +614,7 @@
   }}
 />
 
-{#if timelineManager.months.length > 0}
+{#if timelineManager.months.length > 0 && options?.shuffleSeed === undefined}
   <Scrubber
     {timelineManager}
     height={timelineManager.viewportHeight}
@@ -644,7 +644,7 @@
 <section
   id="asset-grid"
   class={['h-full scrollbar-hidden overflow-y-auto outline-none', { 'm-0': isEmpty }, { 'ms-0': !isEmpty }]}
-  style:margin-inline-end={(usingMobileDevice ? 0 : scrubberWidth) + 'px'}
+  style:margin-inline-end={(usingMobileDevice || options?.shuffleSeed !== undefined ? 0 : scrubberWidth) + 'px'}
   tabindex="-1"
   bind:clientHeight={timelineManager.viewportHeight}
   bind:clientWidth={timelineManager.viewportWidth}

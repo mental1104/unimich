@@ -444,7 +444,15 @@ test('smart albums combine saved conditions with per-album browse filters', asyn
       .poll(() => requests.at(-1))
       .toMatchObject({ city: 'Kyoto', forkAlbumBrowse: { favorites: true, media: 'VIDEO', ratings: '5,4,3,0' } });
   await verify();
+  const order = bar.getByRole('combobox');
+  await order.selectOption('oldest');
+  await expect.poll(() => requests.at(-1)).toMatchObject({ forkAlbumBrowse: { order: 'oldest' } });
+  await order.selectOption('random');
+  await expect
+    .poll(() => requests.at(-1))
+    .toMatchObject({ forkAlbumBrowse: { order: 'random', shuffleSeed: expect.any(Number) } });
   await page.reload();
+  await expect(order).toHaveValue('random');
   await expect(favorites).toHaveAttribute('aria-pressed', 'true');
   await verify();
   await page.setViewportSize({ width: 390, height: 844 });

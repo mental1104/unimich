@@ -72,6 +72,10 @@ test('flat photos reshuffle independently of album sorting and keep the current 
   expect(requests[0].shuffleSeed).toBeUndefined();
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('newest_first').click();
+  await button('oldest_first').click();
+  await expect.poll(() => requests.at(-1)).toMatchObject({ oldest: true });
+  await expect(button('oldest_first')).toHaveCount(1);
+  await button('oldest_first').click();
   await button('shuffle').click();
   await expect.poll(() => requests.at(-1)?.shuffleSeed).toEqual(expect.any(Number));
   const seed = requests.at(-1)?.shuffleSeed;

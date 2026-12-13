@@ -8,6 +8,7 @@ export type AssetApiGetTimeBucketsRequest = Parameters<typeof import('@immich/sd
 export type TimelineManagerOptions = Omit<AssetApiGetTimeBucketsRequest, 'size'> & {
   timelineAlbumId?: string;
   deferInit?: boolean;
+  shuffleSeed?: number;
   assetFilter?: Set<string>;
   /** 仅Web显示选项，不传给原生时间线API。 */
   sceneStacks?: boolean;

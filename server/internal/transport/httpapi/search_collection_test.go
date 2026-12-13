@@ -147,7 +147,7 @@ func TestCollectionCoverRatios(t *testing.T) {
 
 func TestAlbumBrowseSearch(t *testing.T) {
 	for _, suffix := range []string{"", `,"filter":{"model":{"eq":"Camera"}}`} {
-		q, err := parseSmartRequest([]byte(`{"query":"city","forkAlbumBrowse":{"ratings":"5,0","media":"VIDEO","favorites":true}`+suffix+"}"), false)
+		q, err := parseSmartRequest([]byte(`{"query":"city","forkAlbumBrowse":{"ratings":"5,0","media":"VIDEO","favorites":true,"order":"random","shuffleSeed":42}`+suffix+"}"), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -155,11 +155,11 @@ func TestAlbumBrowseSearch(t *testing.T) {
 		if suffix != "" {
 			b = q.Structured.Browse
 		}
-		if !b.Favorites || b.Media != "VIDEO" || len(b.Ratings) != 2 || b.Ratings[0] != 5 || b.Ratings[1] != 0 {
+		if b.Order != "random" || b.ShuffleSeed == nil || *b.ShuffleSeed != 42 || !b.Favorites || b.Media != "VIDEO" || len(b.Ratings) != 2 || b.Ratings[0] != 5 || b.Ratings[1] != 0 {
 			t.Fatalf("lost browse filter: %+v", b)
 		}
 	}
-	for _, bad := range []string{`{"ratings":"5,5"}`, `{"ratings":"6"}`, `{"media":"OTHER"}`, `null`} {
+	for _, bad := range []string{`{"order":"random"}`, `{"order":"oldest","shuffleSeed":1}`, `{"ratings":"5,5"}`, `{"ratings":"6"}`, `{"media":"OTHER"}`, `null`} {
 		if _, err := parseAlbumBrowse([]byte(bad)); err == nil {
 			t.Fatalf("accepted %s", bad)
 		}
@@ -208,6 +208,23 @@ func TestCollectionCoverIDs(t *testing.T) {
 		r := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(`{"mode":"coverIds","page":1`+tc.extra+"}"))
 		err := s.searchCollection(httptest.NewRecorder(), r, domain.Actor{})
 		if (err == nil) != tc.valid || (tc.valid && store.query.Mode != "coverIds") {
+			t.Fatal(tc, err)
+		}
+	}
+}
+
+func TestTimelineRandom(t *testing.T) {
+	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	for _, tc := range []struct {
+		query, body string
+		ok          bool
+	}{
+		{"personId=" + id, "{}", true}, {"albumId=" + id, "{}", true}, {"bbox=1,2,3,4", `{"selectedIds":["` + id + `"]}`, true},
+		{"bbox=1,2,3,4", "{}", false}, {"bbox=1,2,3,4", `{"selectedIds":["bad"]}`, false}, {"", "{}", false},
+	} {
+		r := httptest.NewRequest("POST", "/api/fork/timeline/bucket?timeBucket=random&"+tc.query, strings.NewReader(tc.body))
+		q, _, err := timelineQuery(r, true)
+		if (err == nil && q.Random) != tc.ok {
 			t.Fatal(tc, err)
 		}
 	}

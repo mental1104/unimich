@@ -47,7 +47,14 @@ node openapi/verify.mjs
 
 TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼容文档生成，再独立构建；不以完整 Fork 操作 ID 替换既有客户端合同。
 
+## 限定范围的随机时间线
+
+已登录 Web 可用 `POST /api/fork/timeline/bucket?timeBucket=random`，通过原查询参数指定相簿、人物或地图范围。保留相同的权限和筛选。请求体是 JSON 对象，人物与地图可附原时间线排除条件，地图必须携带 `selectedIds`（1 至 1000 个选中资产 UUID，较大范围由 Web 先随机抽样）。返回跨月随机一批，最多 60 项，沿用时间线平行数组。相簿启用堆叠时额外返回与各行对应的 `members`，仅限相簿内可见成员。共享链接不可用。
+
 ## 智能相簿浏览筛选
+
+`forkAlbumBrowse.order` 可取 `latest`、`oldest` 或 `random`。仅随机排序需同时提供无符号 32 位整数 `shuffleSeed`。元数据查询按拍摄时间或稳定种子分页。文字和语义检索沿用相关性游标，Web 对已加载结果按时间排序，随机时每批单独打乱。
+
 
 Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api/fork/search/unified` 的请求体顶层附加 `forkAlbumBrowse` 对象。可选字段包括 `media`（IMAGE 或 VIDEO）、`favorites`（true 仅查询当前用户拥有且已收藏的资产）、`ratings`（0 至 5 的不重复逗号分隔数字，0 表示未评级）。平铺及结构化搜索都在分页前与原条件取交集。省略时保留原语义。此 Fork 扩展不写入已保存规则，不改静态规范和 SDK。普通相簿继续使用原时间线参数，点赞接口保留。
 
@@ -61,7 +68,7 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 旧版探索页用 `mode: "themeCovers"`、`page: 1`、1 至 8 个 `albumIds` 和等长的目标宽高比数组 `coverRatios`（0.25 至 4）请求主题封面。按相册访问权限、照片可见性、评级、比例与分辨率选图，返回相册 ID 到资产 ID 的映射，无候选的相册省略。不会写回相册封面。
 
-相册平铺可随 `albumIds` 传入可选的 `shuffleSeed`（0 至 4294967295 的整数）。同一轮分页复用同一个种子，重新随机时更换种子并从第一页开始。省略时按拍摄时间从新到旧排列。待整理不接受此字段。
+相册平铺可随 `albumIds` 传入可选的 `shuffleSeed`（0 至 4294967295 的整数）。同一轮分页复用同一个种子，重新随机时更换种子并从第一页开始。可改传 `oldest: true` 按拍摄时间从旧到新排列，与随机种子互斥。两者省略时默认从新到旧。待整理不接受这两个排序字段。
 
 待整理可以用相同的 `rules` 和 `excludedIds` 分两次查询。传入 `mode: "page"` 和从 1 开始的 `page` 返回 `items` 和 `hasNext`，每页最多 100 条。传入 `mode: "count"` 和 `page: 1` 仅返回 `total`。两次查询之间若图库发生变化，统计反映计数时的匹配情况。
 

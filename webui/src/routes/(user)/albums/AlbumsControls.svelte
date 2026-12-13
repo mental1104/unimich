@@ -14,6 +14,7 @@
     sortOptionsMetadata,
     type AlbumSortOptionMetadata,
   } from '#lib/utils/album-utils.ts';
+  import type { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button, Text, modalManager } from '@immich/ui';
   import {
@@ -31,7 +32,7 @@
 
   interface Props {
     flat?: boolean;
-    shuffleSeed?: number;
+    sorting: ReturnType<typeof photoOrder>;
     selectableAlbumIds: string[];
     selectedAlbumIds: string[];
     selectedAlbums: AlbumResponseDto[];
@@ -50,7 +51,7 @@
 
   let {
     flat = false,
-    shuffleSeed = $bindable(),
+    sorting,
     selectableAlbumIds,
     selectedAlbumIds,
     selectedAlbums,
@@ -251,14 +252,18 @@
 {#if flat}
   <Dropdown
     title={$t('display_order')}
-    options={['newest_first', 'shuffle']}
-    selectedOption={shuffleSeed === undefined ? 'newest_first' : 'shuffle'}
+    options={['newest_first', 'oldest_first', 'shuffle']}
+    selectedOption={sorting.value === 'random'
+      ? 'shuffle'
+      : sorting.value === 'oldest'
+        ? 'oldest_first'
+        : 'newest_first'}
     onSelect={(option) => {
-      shuffleSeed = option === 'shuffle' ? crypto.getRandomValues(new Uint32Array(1))[0] : undefined;
+      sorting.select(option === 'shuffle' ? 'random' : option === 'oldest_first' ? 'oldest' : 'latest');
     }}
     render={(option) => ({
-      title: option === 'shuffle' ? $t('shuffle') : $t('newest_first'),
-      icon: option === 'shuffle' ? mdiShuffleVariant : mdiArrowDownThin,
+      title: option === 'shuffle' ? $t('shuffle') : option === 'oldest_first' ? $t('oldest_first') : $t('newest_first'),
+      icon: option === 'shuffle' ? mdiShuffleVariant : option === 'oldest_first' ? mdiArrowUpThin : mdiArrowDownThin,
     })}
   />
 {:else}

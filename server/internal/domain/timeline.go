@@ -5,6 +5,8 @@ type TimelineBox struct{ West, South, East, North float64 }
 
 // TimelineQuery 保存原时间轴筛选；ScopeUsers nil 表示仅按已授权相簿过滤，不能默认为任意用户。
 type TimelineQuery struct {
+	Random                                                                             bool
+	SelectedIDs                                                                        []string
 	Exclusions                                                                         *CollectionSearch
 	Ratings                                                                            []int32
 	AlbumRatings                                                                       []int32

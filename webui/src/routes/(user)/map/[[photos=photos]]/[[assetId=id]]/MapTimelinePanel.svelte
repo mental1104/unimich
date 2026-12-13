@@ -3,6 +3,7 @@
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import type { SelectionBBox } from '#lib/components/shared-components/map/types.ts';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
+  import PhotoOrder from '#lib/components/timeline/PhotoOrder.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
   import ChangeDescription from '#lib/components/timeline/actions/ChangeDescriptionAction.svelte';
@@ -20,6 +21,8 @@
   import { getStackBulkActions } from '#lib/services/stack.service.ts';
   import { mapSettings } from '#lib/stores/preferences.store.ts';
   import { type OnLink, type OnUnlink } from '#lib/utils/actions.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import { AssetVisibility } from '@immich/sdk';
   import { ActionButton, CloseButton, CommandPaletteDefaultProvider, Icon } from '@immich/ui';
   import { mdiDotsVertical, mdiImageMultiple } from '@mdi/js';
@@ -72,7 +75,9 @@
     `${floor(bbox.west, 6)},${floor(bbox.south, 6)},${ceil(bbox.east, 6)},${ceil(bbox.north, 6)}`,
   );
 
+  const sorting = $derived(photoOrder(browsePreferences('map')));
   const timelineOptions = $derived({
+    ...sorting.timeline,
     ratings,
     bbox: timelineBoundingBox,
     visibility: $mapSettings.withPartners
@@ -101,7 +106,10 @@
         {$t('assets_count', { values: { count: assetCount } })}
       </p>
     </div>
-    <CloseButton onclick={onClose} />
+    <div class="flex items-center">
+      <PhotoOrder value={sorting.value} onchange={sorting.select} />
+      <CloseButton onclick={onClose} />
+    </div>
   </div>
 
   <div class="min-h-0 flex-1">

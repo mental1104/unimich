@@ -5,6 +5,7 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
+  import PhotoOrder from '#lib/components/timeline/PhotoOrder.svelte';
   import RandomGallery from '#lib/components/timeline/RandomGallery.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
@@ -28,7 +29,7 @@
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { AssetOrder, AssetTypeEnum, AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon } from '@immich/ui';
-  import { mdiDotsVertical, mdiHeart, mdiHeartOutline, mdiImageMultipleOutline, mdiShuffleVariant } from '@mdi/js';
+  import { mdiDotsVertical, mdiHeart, mdiHeartOutline, mdiImageMultipleOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -183,28 +184,7 @@
         {#if !random && assetType === AssetTypeEnum.Image}{@render sceneStackButton()}{/if}
       </div>
       {#if main}
-        {#if random}
-          <button
-            type="button"
-            disabled={assetMultiSelectManager.selectionActive}
-            aria-label={$t('shuffle_photos')}
-            title={$t('shuffle_photos')}
-            class="shrink-0 rounded-full p-2 text-primary hover:bg-subtle"
-            onclick={() => gallery?.refresh()}><Icon icon={mdiShuffleVariant} size="20" /></button
-          >
-        {/if}
-        <select
-          aria-label={$t('display_order')}
-          title={$t('display_order')}
-          class="h-10 shrink-0 rounded-full bg-gray-100 px-3 text-sm dark:bg-gray-800"
-          disabled={assetMultiSelectManager.selectionActive}
-          value={random ? 'random' : sort === 'oldest' ? 'oldest' : 'latest'}
-          onchange={(event) => changeSort(event.currentTarget.value)}
-        >
-          <option value="latest">{$t('newest_first')}</option>
-          <option value="oldest">{$t('oldest_first')}</option>
-          <option value="random">{$t('shuffle')}</option>
-        </select>
+        <PhotoOrder value={sort} onchange={changeSort} reshuffle={() => gallery?.refresh()} />
       {/if}
     </div>
   {/snippet}

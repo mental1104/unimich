@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PhotoOrder from '#lib/components/timeline/PhotoOrder.svelte';
   import { albumCategoryMutation, getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { AssetTypeEnum } from '@immich/sdk';
@@ -94,6 +95,13 @@
       onchange={(next) => {
         onchange?.();
         browse.setRatings(next);
+      }}
+    />
+    <PhotoOrder
+      value={browse.sorting.value}
+      onchange={(value) => {
+        onchange?.();
+        browse.sorting.select(value);
       }}
     />
     <IconButton icon={mdiRefresh} aria-label={$t('refresh')} size="small" variant="ghost" onclick={refresh} />

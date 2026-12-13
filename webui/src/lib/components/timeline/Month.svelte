@@ -91,7 +91,10 @@
         </div>
       {/if}
 
-      <span class="w-full truncate first-letter:capitalize" title={getTimelineDayFullDate(timelineDay)}>
+      <span
+        class="w-full truncate first-letter:capitalize"
+        title={timelineDay.timelineMonth.random ? undefined : getTimelineDayFullDate(timelineDay)}
+      >
         {timelineDay.groupTitle}
       </span>
     </div>

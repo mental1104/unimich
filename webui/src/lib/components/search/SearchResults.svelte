@@ -77,6 +77,7 @@
     mdiPlusBoxOutline,
     mdiSelectAll,
   } from '@mdi/js';
+  import { shuffle } from 'lodash-es';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -86,7 +87,13 @@
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
     scope?: AlbumSearchScope;
-    collection?: { latest?: boolean; albumIds?: string[]; shuffleSeed?: number; ratings?: (number | null)[] };
+    collection?: {
+      latest?: boolean;
+      albumIds?: string[];
+      oldest?: boolean;
+      shuffleSeed?: number;
+      ratings?: (number | null)[];
+    };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onAssetClick?: (asset: AssetResponseDto) => void;
@@ -403,6 +410,7 @@
           collection.ratings,
           collection.shuffleSeed,
           collection.latest,
+          collection.oldest,
         )
       : undefined;
     await loadNextPage(true);
@@ -469,6 +477,17 @@
           return true;
         }),
       );
+      // 文字和语义查询按相关性分批返回。只调整智能相簿的浏览顺序，不改变检索游标。
+      const order = searchDto.forkAlbumBrowse?.order;
+      if (order && (unified || searchDto.queryAssetId)) {
+        if (order === 'random') {
+          const incoming = allSearchResultAssets.splice(before);
+          allSearchResultAssets.push(...shuffle(incoming));
+        } else {
+          const direction = order === 'oldest' ? 1 : -1;
+          allSearchResultAssets.sort((a, b) => direction * (Date.parse(a.fileCreatedAt) - Date.parse(b.fileCreatedAt)));
+        }
+      }
       searchResultAssets = collection ? [...allSearchResultAssets] : collapseStackedAssets(allSearchResultAssets);
       if ('semanticStatus' in result) {
         semanticStatus = result.semanticStatus;

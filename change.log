@@ -1,3 +1,9 @@
+2026-12-13 相册、人物和地图照片排序
+- 来源 dev 59e3e5cd7，交付合并并行改动至 c49e27a0a，沿用官方 v3.4.2，未同步上游。Web PhotoOrder、photo-order、时间线管理器及各浏览页提供最新、最旧、随机，按用户和范围本地记忆。普通相册未设置时沿用相册原排序，人物卡片和相册封面顺序不变。
+- Go timeline 与搜索扩展详见 openapi/README.md。人物、普通相册和地图沿用权限与筛选，随机最多 60 项，可换批，地图在超过 1000 个选中 ID 时先随机抽取候选。平铺和智能相册元数据查询支持稳定种子分页，文本及语义结果仅在已加载范围按时间排序或逐批随机。不改变保存的规则、数据库和官方 SDK。
+- Mac mini 完成 Go vet、19 项 HTTP 与隔离 PostgreSQL 17 测试、Web 3.4.2 ESLint、tsc、Svelte 检查和 Vite 构建。Chromium 本地与 NAS 所供静态资源配模拟接口各通过 34 项，覆盖切换、持久化、地图范围、跨月查看和返回不换批。媒体导航并发测试曾出现堆叠折叠断言失败，独立串行复测通过。真实账号交互、移动客户端未验证。
+- 交付 20261213-scope-sort，NAS linux/amd64 unimich-api:scopesort-1213-r2 摘要匹配，健康，匿名随机接口 401，Web 入口 SHA256 前缀 49b4bd9a5413。回收本轮隔离目录约 396 MiB 和已核验传输包，保留依赖、摘要及 NAS 备份。如发生越界、分页重复或浏览回退异常，恢复 web-scope-sort-20261213/previous.tar.gz 和 scopesort-1213/api-r2.previous，已有更新时单独撤销本次补丁重建。
+
 2026-12-13 搜索与智能相册共用像素尺寸条件
 - 来源 dev 59e3e5cd7，沿用官方 v3.4.2，未同步上游。PixelSizeEditor 在搜索和 SavedSearchEditor 中共用，支持最多 32 组宽高、逐组横竖互换及窄长竖图。原 iPhone 和 iPad 分类在编辑草稿展开，保存后写入 pixelSizes，未保存的规则与旧链接仍可用。其他内置分类也能从搜索栏选择。
 - Go 结构化搜索 forkPixelSize.in 和智能规则校验使用同一白名单，参数绑定后逐对比较，与其他字段取交集。openapi/README.md 记录 Fork 扩展，不改官方 SDK、鉴权、库表和原片。Mac mini 通过 Go vet、16 项接口和隔离 PostgreSQL 测试、Web 3.4.2 ESLint、tsc、Svelte 检查、30 项单测与 Vite 构建。本地 Chromium 17 项通过，包含尺寸回显、宽高编辑、移除、重加及保存其余条件。

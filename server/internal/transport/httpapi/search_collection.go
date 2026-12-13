@@ -13,8 +13,9 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
-		Exclusions   json.RawMessage              `json:"forkExclusions"`
-		CoverRatios  []float64                    `json:"coverRatios"`
+		Exclusions   json.RawMessage `json:"forkExclusions"`
+		CoverRatios  []float64       `json:"coverRatios"`
+		Oldest       bool
 		ShuffleSeed  *uint32                      `json:"shuffleSeed"`
 		AlbumRatings *string                      `json:"albumRatings"`
 		Mode         string                       `json:"mode"`
@@ -26,7 +27,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	if err := decode(r, &input); err != nil {
 		return err
 	}
-	if input.ShuffleSeed != nil && input.AlbumIDs == nil {
+	if (input.Oldest && (input.AlbumIDs == nil || input.ShuffleSeed != nil || input.Mode != "")) || (input.ShuffleSeed != nil && input.AlbumIDs == nil) {
 		return invalidBody()
 	}
 	if input.CoverRatios != nil && input.Mode != "themeCovers" {
@@ -64,7 +65,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 			}
 		}
 	}
-	q := domain.CollectionSearch{CoverRatios: input.CoverRatios, ShuffleSeed: input.ShuffleSeed, Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	q := domain.CollectionSearch{Oldest: input.Oldest, CoverRatios: input.CoverRatios, ShuffleSeed: input.ShuffleSeed, Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
 	if input.AlbumRatings != nil {
 		if input.AlbumIDs == nil || actor.SharedLink != nil {
 			return invalidBody()

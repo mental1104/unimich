@@ -16,7 +16,9 @@ import {
 import { get } from 'svelte/store';
 
 export type SearchTerms = MetadataSearchDto &
-  Pick<SmartSearchDto, 'query' | 'queryAssetId'> & { forkAlbumBrowse?: ReturnType<typeof albumBrowse>['query'] };
+  Pick<SmartSearchDto, 'query' | 'queryAssetId'> & {
+    forkAlbumBrowse?: ReturnType<typeof albumBrowse>['query'] & { order?: string; shuffleSeed?: number };
+  };
 
 export function withTimelineVisibility<T extends MetadataSearchDto | SmartSearchDto>(dto: T): T {
   if (!dto.filter) return { visibility: AssetVisibility.Timeline, ...dto } as T;
@@ -104,6 +106,7 @@ export function collectionLoader(
   ratings?: (number | null)[],
   shuffleSeed?: number,
   latest = false,
+  oldest = false,
 ) {
   let scope: Scope | undefined;
   async function request(page: number, signal: AbortSignal, mode?: 'page' | 'count') {
@@ -114,6 +117,7 @@ export function collectionLoader(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...scope,
+        oldest: (albumIds && oldest) || undefined,
         shuffleSeed: albumIds ? shuffleSeed : undefined,
         albumRatings: albumIds ? ratings?.map((value) => value ?? 0).join(',') : undefined,
         page,

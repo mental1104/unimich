@@ -119,7 +119,10 @@ func collectionCount(user string, q domain.CollectionSearch) (string, []any, err
 
 func collectionOrder(b *searchSQL, q domain.CollectionSearch) string {
 	// 同一轮翻页使用相同种子，哈希相同时按唯一 ID 排序。
-	if q.AlbumIDs != nil && q.ShuffleSeed != nil {
+	if q.Oldest {
+		return `asset."fileCreatedAt" ASC,asset.id ASC`
+	}
+	if q.ShuffleSeed != nil {
 		return "hashtextextended(asset.id::text," + b.bind(int64(*q.ShuffleSeed)) + "::bigint),asset.id"
 	}
 	return `asset."fileCreatedAt" DESC,asset.id DESC`

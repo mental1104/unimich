@@ -54,6 +54,7 @@
     folders?: SearchPresetFolder[];
     groupNames?: string[];
     flat?: boolean;
+    oldest?: boolean;
     shuffleSeed?: number;
     ratings?: (number | null)[];
     compact?: boolean;
@@ -83,6 +84,7 @@
     folders = [],
     groupNames = [],
     flat = false,
+    oldest,
     shuffleSeed,
     ratings,
     compact = false,
@@ -285,10 +287,10 @@
 {#if filteredAlbums.length > 0 || (!flat && filteredSmart.length > 0)}
   {#if onMove && entries.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
   {#if flat}
-    {#key JSON.stringify([filteredAlbums.map((a) => a.id), ratings, shuffleSeed])}
+    {#key JSON.stringify([filteredAlbums.map((a) => a.id), ratings, shuffleSeed, oldest])}
       <SearchResults
         embedded
-        collection={{ albumIds: filteredAlbums.map((a) => a.id), ratings, shuffleSeed }}
+        collection={{ albumIds: filteredAlbums.map((a) => a.id), ratings, shuffleSeed, oldest }}
         searchTerms={{}}
       />
     {/key}

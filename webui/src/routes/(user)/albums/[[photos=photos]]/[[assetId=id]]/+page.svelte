@@ -26,6 +26,7 @@
   import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import { Button, IconButton, modalManager } from '@immich/ui';
   import { mdiArrowDown, mdiArrowUp, mdiPlus } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -62,7 +63,7 @@
   const ownedAlbums = $derived(queries.ownedAlbums.data ?? []);
   const sharedAlbums = $derived(queries.sharedAlbums.data ?? []);
   const preferences = $derived(browsePreferences('albums'));
-  let shuffleSeed = $state<number>();
+  const sorting = $derived(photoOrder(preferences));
   let flat = $derived(preferences.read('flat') === 'true');
   let ratings = $derived(preferences.ratings());
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
@@ -354,7 +355,7 @@
     >
       <AlbumsControls
         flat={flat && hasRegular && !selectionMode}
-        bind:shuffleSeed
+        {sorting}
         {categoryId}
         onCustomSort={() => (flat = false)}
         {selectableAlbumIds}
@@ -500,7 +501,8 @@
         {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
             flat={flat && hasRegular && !selectionMode}
-            {shuffleSeed}
+            shuffleSeed={sorting.seed}
+            oldest={sorting.value === 'oldest'}
             ratings={selectedRatings(ratings)}
             customAlbumIds={[...allAlbums, ...smartAlbums].map((album) => album.id)}
             smartAlbums={visibleSmart}

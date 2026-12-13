@@ -1,10 +1,12 @@
 import { browsePreferences } from '#lib/utils/browse-preferences.ts';
 import { ratingOptions } from '#lib/utils/browse-ratings.ts';
+import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
-import { AssetTypeEnum } from '@immich/sdk';
+import { AssetOrder, AssetTypeEnum } from '@immich/sdk';
 
-export function albumBrowse(id: string, conditions?: SearchPresetConditions) {
+export function albumBrowse(id: string, conditions?: SearchPresetConditions, fallback = AssetOrder.Desc) {
   const preferences = browsePreferences(`album:${id}`);
+  const sorting = photoOrder(preferences, fallback);
   const media = preferences.read('media');
   let type = $state(media === AssetTypeEnum.Image || media === AssetTypeEnum.Video ? media : undefined);
   let favorites = $state(preferences.read('albumFilter') === 'favorite');
@@ -25,6 +27,7 @@ export function albumBrowse(id: string, conditions?: SearchPresetConditions) {
   });
   return {
     id,
+    sorting,
     get query() {
       return query;
     },

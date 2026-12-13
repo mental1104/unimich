@@ -40,7 +40,12 @@
   const browse = $derived(preset ? albumBrowse('smart:' + preset.id, preset.conditions) : undefined);
   let refresh = $state(0);
   const searchTerms = $derived(
-    preset && browse ? { ...getSearchPresetQuery(preset.conditions), forkAlbumBrowse: browse.query } : undefined,
+    preset && browse
+      ? {
+          ...getSearchPresetQuery(preset.conditions),
+          forkAlbumBrowse: { ...browse.query, order: browse.sorting.value, shuffleSeed: browse.sorting.seed },
+        }
+      : undefined,
   );
 
   /** @returns 只有编辑弹框展示规则明细；保存后刷新照片，删除后打开剩余规则。取消保留原页面。 */

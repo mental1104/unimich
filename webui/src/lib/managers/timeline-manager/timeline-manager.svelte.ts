@@ -340,6 +340,27 @@ export class TimelineManager extends VirtualScrollManager {
       const { timelineExclusions } = await import('#lib/queries/collection.query.ts');
       this.exclusions = await timelineExclusions(signal);
     }
+    if (nativeOptions.shuffleSeed !== undefined) {
+      const batch = await postTimeline('bucket', { ...nativeOptions, timeBucket: 'random' }, this.exclusions, signal);
+      if (signal.aborted || batch.id.length === 0) return;
+      // 随机批次使用单个虚拟分组，保留每张照片的实际日期和原始操作。
+      const group = new TimelineMonth(
+        this,
+        { year: 2000, month: 1 },
+        batch.id.length,
+        true,
+        undefined,
+        undefined,
+        true,
+      );
+      group.addAssets(batch, true);
+      if ('members' in batch && Array.isArray(batch.members)) {
+        for (const ids of batch.members) if (ids) for (const id of ids) this.albumStackAssetIds.add(id);
+      }
+      this.months = [group];
+      this.updateViewportGeometry(false);
+      return;
+    }
     const timebuckets = this.exclusions
       ? await postTimeline('buckets', nativeOptions, this.exclusions, signal)
       : await getTimeBuckets({
@@ -591,6 +612,7 @@ export class TimelineManager extends VirtualScrollManager {
   }
 
   protected upsertSegmentForAsset(asset: TimelineAsset) {
+    if (this.months[0]?.random) return this.months[0];
     const dateTime = getOrderingDate(asset, this.#options.orderBy || AssetOrderBy.TakenAt);
     let month = getTimelineMonthByDate(this, dateTime);
 
@@ -743,7 +765,12 @@ export class TimelineManager extends VirtualScrollManager {
     if (this.isExcluded(asset)) {
       return false;
     }
-    if (this.#options.albumId || this.#options.personId || this.#options.timelineAlbumId) {
+    if (
+      this.#options.shuffleSeed !== undefined ||
+      this.#options.albumId ||
+      this.#options.personId ||
+      this.#options.timelineAlbumId
+    ) {
       return false;
     }
     if (this.#options.userId && !this.#options.withPartners && asset.ownerId !== this.#options.userId) {

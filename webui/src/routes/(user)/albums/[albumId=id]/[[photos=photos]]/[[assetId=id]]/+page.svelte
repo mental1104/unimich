@@ -87,7 +87,9 @@
   let showAlbumUsers = $derived(timelineManager?.showAssetOwners ?? false);
 
   const timelineMultiSelectManager = new AssetMultiSelectManager();
-  const browse = $derived(albumBrowse(params.albumId));
+  const browseId = $derived(params.albumId);
+  const initialOrder = $derived(album.order);
+  const browse = $derived(albumBrowse(browseId, undefined, initialOrder));
   function clearSelection() {
     assetMultiSelectManager.clear();
     timelineMultiSelectManager.clear();
@@ -226,7 +228,7 @@
     if (viewMode !== AlbumPageViewMode.VIEW) return { albumId, order: album.order };
     return {
       albumId,
-      order: album.order,
+      ...browse.sorting.timeline,
       withStacked: true,
       albumRatings: browse.query.ratings,
       assetType: browse.query.media,
@@ -388,7 +390,9 @@
           <AlbumBrowseToolbar
             {browse}
             onchange={clearSelection}
-            count={timelineManager?.isInitialized ? timelineManager.assetCount : undefined}
+            count={browse.sorting.value !== 'random' && timelineManager?.isInitialized
+              ? timelineManager.assetCount
+              : undefined}
             refresh={() => handlePromiseError(timelineManager.updateOptions(options, true))}
           />
         {:else}<div class="h-16 shrink-0"></div>{/if}

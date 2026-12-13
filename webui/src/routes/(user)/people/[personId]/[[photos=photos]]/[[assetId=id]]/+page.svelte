@@ -11,6 +11,7 @@
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
+  import PhotoOrder from '#lib/components/timeline/PhotoOrder.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
   import ChangeDescription from '#lib/components/timeline/actions/ChangeDescriptionAction.svelte';
@@ -36,6 +37,7 @@
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
   import {
@@ -78,8 +80,8 @@
   let thumbnailData = $derived(getPeopleThumbnailUrl(person));
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  const numberOfAssets = $derived(timelineManager?.assetCount ?? data.statistics.assets);
-  const preferences = $derived(browsePreferences(`person:${data.person.id}`));
+  const personId = $derived(data.person.id);
+  const preferences = $derived(browsePreferences(`person:${personId}`));
   let ratings = $derived(preferences.ratings(page.url.searchParams.get('ratings')));
   function selectRatings(next: (number | null)[]) {
     ratings = preferences.saveRatings(next);
@@ -89,7 +91,12 @@
       void goto(url, { replace: true, reset: false });
     }
   }
+  const sorting = $derived(photoOrder(preferences));
+  const numberOfAssets = $derived(
+    sorting.value === 'random' ? data.statistics.assets : (timelineManager?.assetCount ?? data.statistics.assets),
+  );
   const options = $derived({
+    ...sorting.timeline,
     ratings: encodeRatings(ratings),
     visibility: AssetVisibility.Timeline,
     personId: data.person.id,
@@ -566,6 +573,7 @@
       <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(previousRoute)}>
         {#snippet trailing()}
           <RatingFilter {ratings} onchange={selectRatings} />
+          <PhotoOrder value={sorting.value} onchange={sorting.select} />
           <ActionButton action={Access} />
           <ContextMenuButton
             items={[SelectFeaturePhoto, Edit, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}

@@ -20,9 +20,11 @@ type SearchTerm struct {
 
 // AlbumBrowse 在已保存规则之上取交集，不改变规则本身。
 type AlbumBrowse struct {
-	Ratings   []int32
-	Media     string
-	Favorites bool
+	ShuffleSeed *uint32
+	Order       string
+	Ratings     []int32
+	Media       string
+	Favorites   bool
 }
 
 // MetadataSearch 保存旧版搜索条件及分页选项；不会把 HTTP JSON 或 SQL 语句传入领域层。
@@ -109,6 +111,7 @@ type StructuredSearch struct {
 
 // CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
 type CollectionSearch struct {
+	Oldest                bool
 	Exclusions            *CollectionSearch
 	CoverRatios           []float64
 	ShuffleSeed           *uint32

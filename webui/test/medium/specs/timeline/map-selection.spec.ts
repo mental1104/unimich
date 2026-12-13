@@ -71,6 +71,25 @@ test('cluster selection remains pinned across panel layout and map movement', as
   await page.mouse.up();
   await expect(page.locator('[data-thumbnail-focus-container][data-asset]')).toHaveCount(2);
   for (const asset of assets.slice(2)) await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
+  const sort = page.getByRole('combobox', { name: 'display_order' });
+  await sort.selectOption('oldest');
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.order).toBe('asc');
+  await page.route('**/api/fork/timeline/bucket?*', (r) =>
+    r.fulfill({ json: data.timeBucket(assets[0].fileCreatedAt) }),
+  );
+  const selected = page.waitForRequest((r) => r.url().includes('timeBucket=random'));
+  await sort.selectOption('random');
+  const request = await selected;
+  expect(request.postDataJSON().selectedIds.sort()).toEqual(
+    assets
+      .slice(0, 2)
+      .map((a) => a.id)
+      .sort(),
+  );
+  expect(new URL(request.url()).searchParams.has('bbox')).toBe(true);
+  await expect(page.getByText('shuffle', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  for (const asset of assets.slice(0, 2)) await expect(app.timeline.thumbnail(asset)).toBeVisible();
+  for (const asset of assets.slice(2)) await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
   expect(api.getTimeBuckets.calls.length).toBeGreaterThan(0);
   for (const call of api.getTimeBuckets.calls) {
     const [west, south, east, north] = call.params!.bbox!.split(',').map(Number);
