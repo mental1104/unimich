@@ -64,6 +64,13 @@ func NewConsumer(options ConsumerOptions, process ports.JobProcessor) (*Consumer
 		envelope := ports.QueuedJob{ID: job.ID, Name: job.Name, Queue: job.QueueName, Data: append([]byte(nil), job.Data...), Attempt: job.AttemptsMade + 1, MaxAttempts: attempts}
 		slog.Info("Worker job started", "queue", envelope.Queue, "job", envelope.Name, "job_id", envelope.ID, "attempt", envelope.Attempt)
 		err := process(ctx, envelope)
+		if errors.Is(err, errAwaitIntakeDate) {
+			// 释放元数据槽位，保留原 jobId、优先级、来源与重试预算。
+			if err = job.MoveToDelayed(ctx, 3*time.Second); err != nil {
+				return nil, err
+			}
+			return nil, bullmq.ErrDelayed
+		}
 		if err != nil {
 			slog.Error("Worker job attempt failed", "queue", envelope.Queue, "job", envelope.Name, "job_id", envelope.ID, "error", err)
 		} else {

@@ -313,3 +313,32 @@ func (s *ContentIndexQueue) RunWithConcurrency(ctx context.Context, concurrency 
 	defer w.Close()
 	return w.Run(ctx)
 }
+
+// WakeDateInventory 在有序队列空闲时投递单个增量批次。成功释放固定 ID，失败保留供管理员重试。
+// 不唤醒已暂停队列，不创建全库覆盖或封存节点。
+func (s *ContentIndexQueue) WakeDateInventory(ctx context.Context, plan func(context.Context) ([]domain.ContentInventoryOrder, error)) error {
+	if !s.ordered {
+		return errors.New("ordered inventory required")
+	}
+	return s.WithControl(ctx, func(ctx context.Context) error {
+		state, err := s.Overview(ctx)
+		if err != nil || state.Paused {
+			return err
+		}
+		for _, key := range []string{"active", "waiting", "paused", "delayed", "waiting-children"} {
+			if state.Counts[key] > 0 {
+				return nil
+			}
+		}
+		const id = "date-refresh"
+		if j, err := s.q.Job(ctx, id); err != nil || j != nil {
+			return err
+		}
+		pending, err := plan(ctx)
+		if err != nil || len(pending) == 0 {
+			return err
+		}
+		_, err = s.q.Add(ctx, id, ContentIndexBatch{}, &bullmq.JobOptions{JobID: id, Attempts: bullmq.Int64(3), Backoff: &bullmq.Backoff{Type: bullmq.BackoffExponential, Delay: 5000}, RemoveOnComplete: bullmq.RemoveAll(), StackTraceLimit: bullmq.Int64(0)})
+		return err
+	})
+}

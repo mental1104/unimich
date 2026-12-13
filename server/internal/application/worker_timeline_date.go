@@ -19,6 +19,7 @@ type WorkerTimelineDate struct {
 	files      ports.WorkerTimelineFiles
 	control    ports.WorkerTimelineControl
 	backupRoot string
+	Intake     *WorkerMetadata
 }
 
 // NewWorkerTimelineDate 只借用依赖与原备份根；不扫描、开启队列或读取真实媒体。
@@ -26,7 +27,7 @@ func NewWorkerTimelineDate(store ports.WorkerTimelineStore, files ports.WorkerTi
 	if backupRoot == "" {
 		backupRoot = "/data/backups/timeline-date-freeze"
 	}
-	return &WorkerTimelineDate{store, files, control, backupRoot}
+	return &WorkerTimelineDate{store: store, files: files, control: control, backupRoot: backupRoot}
 }
 
 var workerTimelineFixedError = regexp.MustCompile(`^[A-Z_]+$`)
@@ -230,7 +231,13 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 			at, ok := workerTimelineParse(*control.ActivatedAt, "UTC")
 			historical = !ok || asset.CreatedAt.Before(at)
 		}
-		date, err = workerTimelineChoose(*asset, historical || preserveDate, manual, embedded)
+		evidence := *asset
+		if asset.Initial && s.Intake != nil && manual == nil && embedded == nil {
+			if err = s.Intake.intakeDate(ctx, &evidence); err != nil {
+				return "", err
+			}
+		}
+		date, err = workerTimelineChoose(evidence, historical || preserveDate, manual, embedded)
 		if err != nil {
 			return "", err
 		}

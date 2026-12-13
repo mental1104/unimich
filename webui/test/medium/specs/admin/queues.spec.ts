@@ -176,7 +176,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(fingerprints).toContainText('55 / 100');
   await expect(fingerprints).toContainText('75 / 100');
   await fingerprints.click();
-  await expect(panel.getByRole('button', { name: 'pipeline.ingest' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'pipeline.date' })).toBeVisible();
   await expect(panel.getByText('iphone_backup.title', { exact: true })).toBeVisible();
   await expect(panel.getByText('content_inventory.title')).toBeVisible();
   expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

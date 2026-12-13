@@ -36,11 +36,11 @@ export type PipelineEdge = {
 export const pipelineNodes: PipelineNode[] = [
   ...sources.map((queue) => ({ queue })),
   { queue: QueueName.Library },
-  { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
+  { queue: 'timeline', taskName: 'timeline-date-freeze' },
   { queue: 'fingerprints' },
+  { queue: QueueName.MetadataExtraction, taskName: 'metadata-extraction' },
   { queue: QueueName.NikonPairing, taskName: 'raw-pairing' },
   { queue: QueueName.ThumbnailGeneration, taskName: 'thumbnail-generation' },
-  { queue: 'timeline', taskName: 'timeline-date-freeze' },
   { queue: QueueName.SmartSearch, taskName: 'smart-search' },
   { queue: QueueName.FaceDetection, taskName: 'face-detection' },
   { queue: QueueName.Ocr, taskName: 'ocr' },
@@ -51,11 +51,11 @@ export const pipelineNodes: PipelineNode[] = [
 export const pipelineEdges: PipelineEdge[] = [
   // 来源是可选的数据入口，不要求四种来源都完成。
   ...sources.map<PipelineEdge>((from) => ({ from, to: QueueName.Library, kind: 'source' })),
-  { from: QueueName.Library, to: QueueName.MetadataExtraction, kind: 'main' },
+  { from: QueueName.Library, to: 'timeline', kind: 'main' },
+  { from: 'timeline', to: QueueName.MetadataExtraction, kind: 'main' },
   { from: QueueName.MetadataExtraction, to: QueueName.ThumbnailGeneration, kind: 'main' },
   { from: QueueName.MetadataExtraction, to: QueueName.NikonPairing, kind: 'branch', conditional: true },
-  { from: QueueName.MetadataExtraction, to: 'timeline', kind: 'branch', conditional: true },
-  { from: QueueName.Library, to: 'fingerprints', kind: 'branch', conditional: true },
+  { from: 'timeline', to: 'fingerprints', kind: 'branch', conditional: true },
   { from: QueueName.ThumbnailGeneration, to: QueueName.SmartSearch, kind: 'parallel' },
   { from: QueueName.ThumbnailGeneration, to: QueueName.FaceDetection, kind: 'parallel' },
   { from: QueueName.ThumbnailGeneration, to: QueueName.Ocr, kind: 'parallel' },

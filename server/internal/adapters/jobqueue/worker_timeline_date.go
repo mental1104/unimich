@@ -83,3 +83,39 @@ func (c *WorkerTimelineConsumer) Run(ctx context.Context) error {
 		return err
 	}
 }
+
+var errAwaitIntakeDate = errors.New("waiting for intake date")
+
+// AfterIntakeDate 只延后已有的首次提取，不从日期回填创建元数据任务。
+func AfterIntakeDate(q *TimelineDates, needs func(context.Context, string) (bool, error), next ports.JobProcessor) ports.JobProcessor {
+	return func(ctx context.Context, job ports.QueuedJob) error {
+		if job.Queue != "metadataExtraction" || job.Name != "AssetExtractMetadata" {
+			return next(ctx, job)
+		}
+		var data struct{ ID string }
+		if json.Unmarshal(job.Data, &data) != nil || data.ID == "" {
+			return next(ctx, job)
+		}
+		wait, err := needs(ctx, data.ID)
+		if err != nil {
+			return err
+		}
+		if !wait {
+			return next(ctx, job)
+		}
+		state, err := q.Job(ctx, data.ID)
+		if err != nil {
+			return err
+		}
+		if !state.Exists {
+			// 新接入排在存量回填前；固定 ID 防止并发投递，原队列控制暂停、并发和三次尝试。
+			_, err = addObserved(ctx, q.queue, "freeze-date", map[string]string{"id": data.ID}, &bullmq.JobOptions{JobID: data.ID, LIFO: bullmq.Bool(true)})
+			if err != nil {
+				return err
+			}
+		} else if state.State == "failed" {
+			return errors.New("intake date publication unresolved")
+		}
+		return errAwaitIntakeDate
+	}
+}

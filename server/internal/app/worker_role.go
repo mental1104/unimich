@@ -82,7 +82,12 @@ func newWorkerRole(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, c
 	w.backfill = func(ctx context.Context) error {
 		return runPipelineBackfill(ctx, pool, client, w.standard.background.configuration)
 	}
-	w.consumers, err = newStandardConsumers(ctx, cfg, w.standard.execution.Run)
+	process := w.standard.execution.Run
+	if w.timeline.body != nil {
+		w.timeline.body.Intake = w.standard.metadata.single
+		process = jobqueue.AfterIntakeDate(w.timeline.queue, postgres.NewWorkerTimelineStore(pool).NeedsIntakeDate, process)
+	}
+	w.consumers, err = newStandardConsumers(ctx, cfg, process)
 	if err != nil {
 		return nil, err
 	}

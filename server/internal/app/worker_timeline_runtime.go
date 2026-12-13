@@ -21,6 +21,7 @@ import (
 // 正常停止先等待发现器，再关闭消费者并等待原子发布，Abort才取消在途工作。
 type workerTimelineRuntime struct {
 	Dates     *application.TimelineDates
+	body      *application.WorkerTimelineDate
 	audit     func(context.Context)
 	queue     *jobqueue.TimelineDates
 	consumer  *jobqueue.WorkerTimelineConsumer
@@ -66,6 +67,7 @@ func newWorkerTimelineRuntime(ctx context.Context, cfg config.Config, pool *pgxp
 	store := postgres.NewWorkerTimelineStore(pool)
 	w.audit = func(ctx context.Context) { w.auditDates(ctx, store, files) }
 	body := application.NewWorkerTimelineDate(store, files, w.queue, backupRoot)
+	w.body = body
 	// 自定义队列维护自己的日期账本，不能再次包进标准任务执行器。
 	process := func(ctx context.Context, job ports.QueuedJob) error {
 		_, err := body.HandleWorkerJob(history.WithID(ctx, job.ID), job)

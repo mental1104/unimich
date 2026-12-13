@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/mental1104/immich/server/internal/domain"
 )
@@ -73,4 +74,38 @@ ORDER BY CASE a.type::text WHEN 'IMAGE' THEN 0 WHEN 'VIDEO' THEN 1 ELSE 2 END, C
 		}
 	}
 	return out, rows.Err()
+}
+
+// DateInventory 将自动核验限制在接入生效点之后的新资产，以及确有写回回执的历史失效指纹。
+type DateInventory struct {
+	*ContentCatalog
+	Since time.Time
+}
+
+// PlanPendingInventory 每批重新检查当前状态。已核验、失败、离线、不可变版本均不自动重算。
+func (s DateInventory) PlanPendingInventory(ctx context.Context) ([]domain.ContentInventoryOrder, error) {
+	rows, err := s.pool.Query(ctx, `SELECT a.id::text,a.type::text FROM asset a
+ LEFT JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=$1
+ LEFT JOIN fork_asset_task_status t ON t."assetId"=a.id AND t."taskName"='timeline-date-freeze'
+ WHERE a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND (i.status='changed' OR i."assetId" IS NULL)
+ AND ((a."createdAt">=$2 AND (a.type='VIDEO' OR (a.type='IMAGE' AND t.status IN ('completed','skipped'))))
+ OR (a.type='IMAGE' AND i.status='changed' AND t.status='completed' AND EXISTS (
+ SELECT 1 FROM asset_metadata m WHERE m."assetId"=a.id AND m.key='fork.timeline-date-freeze'
+ AND m.value->>'phase'='embedded' AND m.value#>>'{plan,afterChecksum}'=encode(a."contentChecksum",'hex'))))
+ AND NOT EXISTS(SELECT 1 FROM fork_asset_version v WHERE v."assetId"=a.id AND v.current)
+ ORDER BY coalesce(t."completedAt",a."createdAt"),a.id LIMIT 128`, domain.ContentFingerprintVersion, s.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var plan []domain.ContentInventoryOrder
+	for rows.Next() {
+		var item domain.ContentInventoryOrder
+		if err = rows.Scan(&item.ID, &item.Type); err != nil {
+			return nil, err
+		}
+		plan = append(plan, item)
+	}
+	return plan, rows.Err()
 }

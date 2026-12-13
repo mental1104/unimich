@@ -33,3 +33,16 @@ func (s *WorkerTimelineStore) FinishWorkerTask(ctx context.Context, task domain.
 func (s *WorkerTimelineStore) FailWorkerTask(ctx context.Context, task domain.WorkerTaskRef, cause error, retrying bool) error {
 	return workerStoreFailure(s.IdentityStore.FailWorkerTask(ctx, task, cause, retrying))
 }
+
+// NeedsIntakeDate 只拦截首次接入的在线图片。已完成元数据、已有日期终态或视频不重排。
+// 日期警告仍保留在独立账本；未提交的 prepared 写入不能放行。
+func (s *WorkerTimelineStore) NeedsIntakeDate(ctx context.Context, id string) (bool, error) {
+	var need bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM asset a
+ LEFT JOIN asset_job_status j ON j."assetId"=a.id
+ LEFT JOIN fork_asset_task_status t ON t."assetId"=a.id AND t."taskName"='timeline-date-freeze'
+ WHERE a.id=$1 AND a.type='IMAGE' AND a."deletedAt" IS NULL AND NOT a."isOffline" AND j."metadataExtractedAt" IS NULL
+ AND (t.status IS NULL OR t.status IN ('queued','running') OR EXISTS(
+ SELECT 1 FROM asset_metadata m WHERE m."assetId"=a.id AND m.key='fork.timeline-date-freeze' AND m.value->>'phase'='prepared')))`, id).Scan(&need)
+	return need, err
+}

@@ -312,3 +312,11 @@ it('keeps partial progress distinct from both endpoints', () => {
   expect(coveragePercent(6, 8, 'en')).toBe('75%');
   expect(coveragePercent(8, 8, 'en')).toBe('100%');
 });
+
+it('branches to indexing and extraction after the intake date check', () => {
+  const from = (id: string) => pipelineEdges.filter((edge) => edge.from === id).map((edge) => edge.to);
+  expect(from(QueueName.Library)).toEqual(['timeline']);
+  expect(from('timeline')).toEqual([QueueName.MetadataExtraction, 'fingerprints']);
+  expect(getPipelineAncestors('fingerprints').has(QueueName.MetadataExtraction)).toBe(false);
+  expect(getPipelineAncestors(QueueName.MetadataExtraction).has('fingerprints')).toBe(false);
+});

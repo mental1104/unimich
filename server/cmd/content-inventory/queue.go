@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/adapters/contentremote"
@@ -140,8 +141,34 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 			// 每个有序 DAG 节点内部并发处理文件；全局一次只运行一个节点，保持阶段依赖。
 			queueConcurrency = 1
 		}
+		var intake *postgres.DateInventory
+		if stamp := os.Getenv("IMMICH_FORK_CONTENT_DATE_REFRESH_SINCE"); stamp != "" {
+			since, cause := time.Parse(time.RFC3339, stamp)
+			if cause != nil || !ordered || !remoteEnabled {
+				return errors.New("Date refresh requires ordered remote inventory and an RFC3339 cutoff")
+			}
+			intake = &postgres.DateInventory{ContentCatalog: catalog, Since: since}
+			watch, stop := context.WithCancel(ctx)
+			stopped := make(chan struct{})
+			defer func() { stop(); <-stopped }()
+			go func() {
+				defer close(stopped)
+				tick := time.NewTicker(15 * time.Second)
+				defer tick.Stop()
+				for {
+					select {
+					case <-watch.Done():
+						return
+					case <-tick.C:
+						if cause := q.WakeDateInventory(watch, intake.PlanPendingInventory); cause != nil && watch.Err() == nil {
+							fmt.Fprintln(os.Stderr, "Date inventory dispatch failed")
+						}
+					}
+				}
+			}()
+		}
 		err = q.RunWithConcurrency(ctx, queueConcurrency, func(ctx context.Context, phase string, batch jobqueue.ContentIndexBatch, checkpoint func(any) error) (any, error) {
-			if ordered && (phase == "scan" || phase == "coverage") {
+			if ordered && (phase == "scan" || phase == "coverage" || phase == "date-refresh") {
 				fmt.Fprintf(os.Stderr, "Ordered inventory started; images first; capture time descending; concurrency=%d read_concurrency=%d\n", concurrency, readConcurrency)
 				// 每个协程独占 SSH 客户端；读取信号量仍是所有协程共享的四路上限。
 				factory := func(ctx context.Context) (ports.ContentIndexFiles, func()) {
@@ -150,6 +177,17 @@ func queueCommand(ctx context.Context, pool *pgxpool.Pool, cfg config.Config) er
 						return storage.NewRemoteInventoryFiles(files, computer, reads), computer.Close
 					}
 					return files, func() {}
+				}
+				if phase == "date-refresh" {
+					if intake == nil || batch.Seal || batch.Sample {
+						return nil, errors.New("Invalid date refresh")
+					}
+					summary, cause := application.RunPendingContentInventory(ctx, intake, concurrency, factory, checkpoint)
+					if cause == nil && summary.Changed > 0 {
+						return summary, errors.New("Date refresh source changed")
+					}
+					fmt.Fprintf(os.Stderr, "Date refresh verified=%d failed=%d changed=%d\n", summary.Verified, summary.Failed, summary.Changed)
+					return summary, cause
 				}
 				// 已知仍有未解决项时，先保留封存失败，不为必然失败的完整覆盖重读全部照片。
 				if phase == "coverage" && batch.Seal && !batch.Sample && os.Getenv("IMMICH_FORK_CONTENT_INVENTORY_RESUME_VERIFIED") == "true" {

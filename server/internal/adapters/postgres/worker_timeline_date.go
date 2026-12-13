@@ -16,7 +16,7 @@ import (
 // WorkerTimelineAsset 在 ctx 下保留原左连EXIF和全部状态，不提前用发现条件隐藏显式任务资产。
 func (s *IdentityStore) WorkerTimelineAsset(ctx context.Context, id string) (*ports.WorkerTimelineAsset, error) {
 	var a ports.WorkerTimelineAsset
-	err := s.pool.QueryRow(ctx, `SELECT a.id,a.type,a."originalPath",a."originalFileName",a."checksumAlgorithm",a."deletedAt",a."isOffline",a."isExternal",a."backupChecksum",a."backupMetadata",a."contentChecksum",a."backupSourceId",a."createdAt",a."fileCreatedAt",a."localDateTime",e."dateTimeOriginal",e."timeZone",e.make,e.model,e."lockedProperties" FROM asset a LEFT JOIN asset_exif e ON e."assetId"=a.id WHERE a.id=$1`, id).Scan(&a.ID, &a.Type, &a.OriginalPath, &a.OriginalFileName, &a.ChecksumAlgorithm, &a.DeletedAt, &a.IsOffline, &a.IsExternal, &a.BackupChecksum, &a.BackupMetadata, &a.ContentChecksum, &a.BackupSourceID, &a.CreatedAt, &a.FileCreatedAt, &a.LocalDateTime, &a.DateTimeOriginal, &a.TimeZone, &a.Make, &a.Model, &a.LockedProperties)
+	err := s.pool.QueryRow(ctx, `SELECT a.id,a.type,a."originalPath",a."originalFileName",a."checksumAlgorithm",a."deletedAt",a."isOffline",a."isExternal",a."backupChecksum",a."backupMetadata",a."contentChecksum",a."backupSourceId",a."createdAt",a."fileCreatedAt",a."localDateTime",e."dateTimeOriginal",e."timeZone",e.make,e.model,e."lockedProperties",NOT EXISTS(SELECT 1 FROM asset_job_status j WHERE j."assetId"=a.id AND j."metadataExtractedAt" IS NOT NULL),e."assetId" IS NULL FROM asset a LEFT JOIN asset_exif e ON e."assetId"=a.id WHERE a.id=$1`, id).Scan(&a.ID, &a.Type, &a.OriginalPath, &a.OriginalFileName, &a.ChecksumAlgorithm, &a.DeletedAt, &a.IsOffline, &a.IsExternal, &a.BackupChecksum, &a.BackupMetadata, &a.ContentChecksum, &a.BackupSourceID, &a.CreatedAt, &a.FileCreatedAt, &a.LocalDateTime, &a.DateTimeOriginal, &a.TimeZone, &a.Make, &a.Model, &a.LockedProperties, &a.Initial, &a.MissingExif)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -113,6 +113,17 @@ func (s *IdentityStore) LockWorkerTimelineDate(ctx context.Context, asset ports.
 	var current *time.Time
 	var locked []string
 	err = tx.QueryRow(ctx, `SELECT "dateTimeOriginal","lockedProperties" FROM asset_exif WHERE "assetId"=$1 FOR UPDATE`, asset.ID).Scan(&current, &locked)
+	if errors.Is(err, pgx.ErrNoRows) && asset.Initial && asset.MissingExif {
+		// 首次接入允许尚无 EXIF 行；并发创建时重新读取，不能覆盖他人写入。
+		tag, e := tx.Exec(ctx, `INSERT INTO asset_exif("assetId") VALUES($1) ON CONFLICT DO NOTHING`, asset.ID)
+		if e != nil {
+			return workerStoreFailure(e)
+		}
+		if tag.RowsAffected() != 1 {
+			return errors.New("TIMELINE_DATE_CHANGED")
+		}
+		err = nil
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errors.New("TIMELINE_DATE_CHANGED")
 	}

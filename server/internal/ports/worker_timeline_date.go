@@ -9,6 +9,7 @@ import (
 
 // WorkerTimelineAsset 是原 freeze 左连 EXIF 快照；身份字段只读，发布只修改 contentChecksum 与日期。
 type WorkerTimelineAsset struct {
+	Initial, MissingExif                                        bool
 	ID, Type, OriginalPath, OriginalFileName, ChecksumAlgorithm string
 	DeletedAt                                                   *time.Time
 	IsOffline, IsExternal                                       bool

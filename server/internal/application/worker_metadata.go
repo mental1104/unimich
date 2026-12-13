@@ -315,3 +315,34 @@ func (s *WorkerMetadata) applyTagList(ctx context.Context, asset ports.WorkerMet
 	}
 	return s.deps.Store.ReplaceWorkerMetadataTags(ctx, asset.ID, ids)
 }
+
+// intakeDate 仅为首次待写图片提供时间、时区和相机证据。不提交元数据或触发下游任务。
+func (s *WorkerMetadata) intakeDate(ctx context.Context, a *ports.WorkerTimelineAsset) error {
+	asset, err := s.deps.Store.WorkerMetadataAsset(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	if asset == nil || asset.OriginalPath != a.OriginalPath || asset.BackupChecksum != nil {
+		return errors.New("TIMELINE_DATE_CHANGED")
+	}
+	read, err := s.deps.Reader.ReadWorkerMetadata(ctx, ports.WorkerMetadataReadAsset{OriginalPath: asset.OriginalPath, Type: asset.Type, Files: asset.Files})
+	if err != nil {
+		return err
+	}
+	stats, err := s.deps.Files.StatWorkerMetadataFile(ctx, asset.OriginalPath)
+	if err != nil {
+		return err
+	}
+	dates := workerMetadataChooseDates(*asset, read.Parsed, stats, s.deps.Clock(), s.deps.BackupLocation, s.deps.BackupRoot)
+	if v, ok := read.Parsed.Tags["Make"].(string); ok {
+		a.Make = &v
+	}
+	if v, ok := read.Parsed.Tags["Model"].(string); ok {
+		a.Model = &v
+	}
+	if a.DateTimeOriginal == nil {
+		a.LocalDateTime = dates.LocalDateTime
+		a.TimeZone = dates.TimeZone
+	}
+	return nil
+}
