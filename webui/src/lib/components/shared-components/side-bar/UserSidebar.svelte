@@ -19,7 +19,6 @@
     mdiCardsOutline,
     mdiCompass,
     mdiCompassOutline,
-    mdiFolderOutline,
     mdiImageAlbum,
     mdiImageMultiple,
     mdiImageMultipleOutline,
@@ -28,8 +27,9 @@
     mdiMap,
     mdiMapOutline,
     mdiTagMultipleOutline,
+    mdiTrashCan,
+    mdiTrashCanOutline,
     mdiTrayFull,
-    mdiUploadOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
@@ -73,8 +73,6 @@
     </div>
   {/if}
 
-  <NavbarItem title={$t('pending_albums')} href={Route.pendingAlbums()} icon={mdiInboxArrowDownOutline} />
-
   {#if config.map.enabled}
     <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
   {/if}
@@ -95,18 +93,6 @@
     <NavbarItem title={$t('tags')} href={Route.tags()} icon={{ icon: mdiTagMultipleOutline, flipped: true }} />
   {/if}
 
-  {#if authManager.preferences.recentlyAdded.sidebarWeb}
-    <NavbarItem
-      title={$t('recently_added')}
-      href={Route.recentlyAdded()}
-      icon={{ icon: mdiUploadOutline, flipped: true }}
-    />
-  {/if}
-
-  {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
-    <NavbarItem title={$t('folders')} href={Route.folders()} icon={{ icon: mdiFolderOutline, flipped: true }} />
-  {/if}
-
   {#if authManager.user.isAdmin}
     <NavbarItem
       title={$t('admin.queues')}
@@ -114,6 +100,12 @@
       icon={mdiTrayFull}
       active={isQueueRoute(page.route.id)}
     />
+  {/if}
+
+  <NavbarItem title={$t('pending_albums')} href={Route.pendingAlbums()} icon={mdiInboxArrowDownOutline} />
+
+  {#if config.trash.enabled}
+    <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />
   {/if}
 
   <BottomInfo />

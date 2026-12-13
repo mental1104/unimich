@@ -10,7 +10,15 @@ for (const width of [1440, 390]) {
     api,
   }) => {
     await page.setViewportSize({ width, height: 960 });
-    api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    api.on({
+      getForkLocalizedNames: () => ({ json: [] }),
+      getMyPreferences: () => ({
+        json: factory.preferences({
+          folders: { enabled: true, sidebarWeb: true },
+          recentlyAdded: { sidebarWeb: true },
+        }),
+      }),
+    });
     await page.route('**/api/fork/search-presets/catalog', (route) =>
       route.fulfill({ json: { folders: [], presets: [] } }),
     );
@@ -26,6 +34,12 @@ for (const width of [1440, 390]) {
     };
     await page.goto(Route.photos());
     await openSidebar();
+    const links = await sidebar
+      .getByRole('link')
+      .evaluateAll((items) => items.map((item) => item.getAttribute('href')));
+    expect(links).not.toContain(Route.folders());
+    expect(links).not.toContain(Route.recentlyAdded());
+    expect(links.slice(-2)).toEqual([Route.pendingAlbums(), Route.trash()]);
     const toggle = sidebar.getByRole('button', { name: 'albums_toggle', exact: true });
     const searches = sidebar.getByRole('button', { name: 'album_groups_toggle', exact: true });
     const link = sidebar.getByRole('link', { name: 'albums', exact: true });

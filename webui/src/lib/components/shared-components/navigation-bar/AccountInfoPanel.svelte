@@ -3,7 +3,6 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import AvatarEditModal from '#lib/modals/AvatarEditModal.svelte';
   import HelpAndFeedbackModal from '#lib/modals/HelpAndFeedbackModal.svelte';
-  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getAboutInfoQuery } from '#lib/queries/server-info.query.ts';
   import { Route } from '#lib/route.ts';
   import { isQueueRoute } from '#lib/utils/navigation.ts';
@@ -18,7 +17,6 @@
     mdiLogout,
     mdiPencil,
     mdiToolboxOutline,
-    mdiTrashCanOutline,
     mdiWrench,
   } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -35,7 +33,6 @@
 
   const query = createQuery(getAboutInfoQuery);
   const info = $derived(query.data);
-  const configQuery = createQuery(getUserConfigQuery);
   let showMore = $state(false);
 
   /** 展开或收起低频入口；不修改功能开关、权限或当前路由。@returns 更新后的展开状态。 */
@@ -158,16 +155,6 @@
             color="secondary"
             size="small">{$t('locked_folder')}</Button
           >
-          {#if configQuery.data?.trash.enabled}
-            <Button
-              href={Route.trash()}
-              onclick={onClose}
-              leadingIcon={mdiTrashCanOutline}
-              variant="ghost"
-              color="secondary"
-              size="small">{$t('trash')}</Button
-            >
-          {/if}
         </nav>
       {/if}
     </div>

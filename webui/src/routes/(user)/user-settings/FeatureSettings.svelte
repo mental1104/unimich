@@ -17,7 +17,6 @@
 
   // Folders
   let foldersEnabled = $state(authManager.preferences.folders?.enabled ?? false);
-  let foldersSidebar = $state(authManager.preferences.folders?.sidebarWeb ?? false);
 
   // Memories
   let memoriesEnabled = $state(authManager.preferences.memories?.enabled ?? true);
@@ -46,15 +45,12 @@
   // Cast
   let gCastEnabled = $state(authManager.preferences.cast?.gCastEnabled ?? false);
 
-  // Recently added
-  let recentlyAddedSidebar = $state(authManager.preferences.recentlyAdded?.sidebarWeb ?? false);
-
   const handleSave = async () => {
     try {
       const response = await updateMyPreferences({
         userPreferencesUpdateDto: {
           albums: { defaultAssetOrder },
-          folders: { enabled: foldersEnabled, sidebarWeb: foldersSidebar },
+          folders: { enabled: foldersEnabled, sidebarWeb: authManager.preferences.folders.sidebarWeb },
           memories: { enabled: memoriesEnabled, duration: memoriesDuration, sidebarWeb: memoriesSidebar },
           people: {
             enabled: peopleEnabled,
@@ -66,7 +62,6 @@
           sharedLinks: { enabled: sharedLinksEnabled, sidebarWeb: sharedLinkSidebar },
           tags: { enabled: tagsEnabled, sidebarWeb: tagsSidebar },
           cast: { gCastEnabled },
-          recentlyAdded: { sidebarWeb: recentlyAddedSidebar },
         },
       });
 
@@ -105,12 +100,6 @@
             <Field label={$t('enable')}>
               <Switch bind:checked={foldersEnabled} />
             </Field>
-
-            {#if foldersEnabled}
-              <Field label={$t('sidebar')} description={$t('sidebar_display_description')}>
-                <Switch bind:checked={foldersSidebar} />
-              </Field>
-            {/if}
           </div>
         </SettingAccordion>
 
@@ -198,14 +187,6 @@
           <div class="mt-4 flex flex-col gap-4 sm:ms-4">
             <Field label={$t('gcast_enabled')} description={$t('gcast_enabled_description')}>
               <Switch bind:checked={gCastEnabled} />
-            </Field>
-          </div>
-        </SettingAccordion>
-
-        <SettingAccordion key="recentlyAdded" title={$t('recently_added')} subtitle={$t('recently_added_description')}>
-          <div class="mt-4 flex flex-col gap-4 sm:ms-4">
-            <Field label={$t('sidebar')} description={$t('sidebar_display_description')}>
-              <Switch bind:checked={recentlyAddedSidebar} />
             </Field>
           </div>
         </SettingAccordion>

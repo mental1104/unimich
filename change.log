@@ -1,3 +1,8 @@
+2026-12-13 精简 Web 侧栏并调整待整理和回收站顺序
+- 来源 dev 759b553b3，沿用官方 v3.4.2，未同步上游。UserSidebar.svelte 移除文件夹和近期添加入口，保留页面与直达链接。保留 Fork 待整理并置于导航末尾的回收站上方，回收站仍受服务配置控制。AccountInfoPanel.svelte 移除原入口，FeatureSettings.svelte 移除对应侧栏开关。API、数据库、SDK 和原生客户端不变。
+- Mac mini Web 3.4.2 复用依赖，ESLint、TypeScript、Vite 构建及 Chromium 5 项通过。sidebar-albums.spec.ts 在旧偏好开启时检查 1440 和 390 像素宽度。NAS 核验 1335 文件，重启 API 刷新入口缓存后健康，线上静态页配模拟接口通过 3 项及中文截图检查，真实账号和原生端未验证。临时截图脚本首次在空白页访问存储报错，限定 HTTP 页面后通过。
+- 交付 20261213-sidebar-order，隔离构建目录 151 MiB 及传输包 22 MiB 已移入废纸篓。导航异常可撤销本次改动重建，或核对后续发布后使用 web-sidebar-order-20261213/previous.tar.gz 回退。
+
 2026-12-13 减少相似场景目录刷新时的向量内存占用
 - 来源 dev aca1ec23b，核对至 759b553b3，官方 v3.4.2 未同步。server/scene-stacks 的 source.py 交付全量键及变化条目，catalog.py 按键保留稳定候选和租约、按需加载旧向量，缺变化载荷拒绝提交。延续已复核成员保护、补传时间窗和十张上限。无主库、对外 API、客户端改动。
 - Mac mini 的 test_catalog.py 等共 28 项测试、ruff、mypy 通过。NAS 照片和截图隔离黑盒均通过，使用模拟模型。复用 scene-v1.3 容器只读挂载验证源码，健康接口 200，Windows 继续提交。未验证真实客户端。异常可停接单并恢复 cpu1213/compose.active 对应的原挂载后重建两个场景容器，不回写旧库。
