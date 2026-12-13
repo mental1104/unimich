@@ -14,6 +14,8 @@ type TimelineDateStore interface {
 	TimelineDateImage(context.Context, string) (bool, error)
 	// FailedTimelineDates 返回原无 ORDER BY 的最多 100 个失败记录，不额外过滤资产。
 	FailedTimelineDates(context.Context) ([]string, error)
+	// RecheckProtectedDate 仅核验本次提取后的受保护图片，不重排原片或下游任务。
+	RecheckProtectedDate(context.Context, string) error
 	// DiscoverTimelineDates 按原元数据就绪/时间边界/状态/顺序读取最多 budget 个候选。
 	DiscoverTimelineDates(context.Context, bool, time.Time, int32) ([]domain.TimelineDateCandidate, error)
 	// QueueAssetTasks 保存原 queued 及代次；false 保留累计 attempts。

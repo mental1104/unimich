@@ -22,6 +22,7 @@ func TestTimelineLiveScope(t *testing.T) {
 	}
 	defer conn.Close(ctx)
 	_, err = conn.Exec(ctx, `
+ CREATE TEMP TABLE asset_job_status("assetId" uuid PRIMARY KEY,"metadataExtractedAt" timestamptz);
  CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea,"backupSourceId" uuid,"ownerId" uuid,"libraryId" uuid,"originalPath" text,"localDateTime" timestamptz,"fileCreatedAt" timestamptz,"backupChecksum" bytea,"backupMetadata" bytea);
  CREATE TEMP TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea);
  CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz,"timeZone" text);
@@ -139,6 +140,32 @@ func TestTimelineLiveScope(t *testing.T) {
 		if _, err = conn.Exec(ctx, `UPDATE asset_exif SET "dateTimeOriginal"=NULL`); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// 先跳过、后提取。未就绪、真实失败、其他跳过和未决写入不得被复核覆盖。
+	arg.Recheck = true
+	for _, tc := range []struct {
+		sql  string
+		want int64
+	}{
+		{`UPDATE fork_asset_task_status SET status='skipped',"errorMessage"='TIMELINE_EXIF_PROTECTED' WHERE "assetId"=md5('1')::uuid; UPDATE asset_exif SET "dateTimeOriginal"=now()`, 0},
+		{`INSERT INTO asset_job_status VALUES (md5('1')::uuid,now()); UPDATE asset_exif SET "dateTimeOriginal"=NULL`, 0},
+		{`UPDATE asset_exif SET "dateTimeOriginal"=now(); UPDATE fork_asset_task_status SET status='failed'`, 0},
+		{`UPDATE fork_asset_task_status SET status='running'`, 0},
+		{`UPDATE fork_asset_task_status SET status='skipped',"errorMessage"='TIMELINE_SHARED_DATE'`, 0},
+		{`UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_EXIF_PROTECTED'; UPDATE asset_metadata SET value='{"phase":"locked","plan":{}}'`, 0},
+		{`DELETE FROM asset_metadata; UPDATE asset SET "isOffline"=true`, 0},
+		{`UPDATE asset SET "isOffline"=false WHERE id=md5('1')::uuid`, 1},
+		{`SELECT 1`, 0},
+	} {
+		if _, err := conn.Exec(ctx, tc.sql); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := q.FinishTimelineDisplayDate(ctx, arg); err != nil || n != tc.want {
+			t.Fatal(tc.sql, n, err)
+		}
+	}
+	if row, err := q.TimelineDateTotals(ctx); err != nil || row.DatabaseOnly != 1 || row.Written != 0 {
+		t.Fatal(row, err)
 	}
 }
 

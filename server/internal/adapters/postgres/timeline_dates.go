@@ -23,6 +23,14 @@ func (s *MediaStore) FailedTimelineDates(ctx context.Context) ([]string, error) 
 	return s.q.FailedTimelineDates(ctx)
 }
 
+// RecheckProtectedDate 复用日期完成条件，重复事件或任务状态变化时不覆盖新结果。
+func (s *MediaStore) RecheckProtectedDate(ctx context.Context, id string) error {
+	_, err := s.q.FinishTimelineDisplayDate(ctx, sqlcgen.FinishTimelineDisplayDateParams{
+		AssetID: id, Reason: string(domain.TimelineExifProtected), Recheck: true,
+	})
+	return err
+}
+
 // DiscoverTimelineDates 在 ctx 下保留原时间边界和候选顺序，已有 queued/running 行不重复提升代次。
 func (s *MediaStore) DiscoverTimelineDates(ctx context.Context, backfill bool, activated time.Time, budget int32) ([]domain.TimelineDateCandidate, error) {
 	rows, e := s.q.DiscoverTimelineDates(ctx, sqlcgen.DiscoverTimelineDatesParams{Backfill: backfill, ActivatedAt: activated, Budget: budget})

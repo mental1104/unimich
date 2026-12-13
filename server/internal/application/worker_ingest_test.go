@@ -40,3 +40,29 @@ func TestIngestSkipsEmptyAndRequeuesRestoredVideo(t *testing.T) {
 		}
 	}
 }
+
+type recheckRecorder struct {
+	*ingestRecorder
+	ports.TimelineDateStore
+	checked []string
+}
+
+func (*recheckRecorder) Enabled() bool { return true }
+func (r *recheckRecorder) RecheckProtectedDate(_ context.Context, id string) error {
+	r.checked = append(r.checked, id)
+	return nil
+}
+
+func TestIngestRechecksProtectedImageAfterMetadata(t *testing.T) {
+	r := &recheckRecorder{ingestRecorder: &ingestRecorder{}}
+	dates := &TimelineDates{store: r, queue: r, scanning: true}
+	events := WorkerMetadataEvents{store: r, jobs: r, timeline: dates, references: &WorkerMetadataIphoneEvents{}, notifications: r}
+	for _, kind := range []string{"IMAGE", "VIDEO"} {
+		if err := events.WorkerMetadataExtracted(t.Context(), ports.WorkerMetadataAsset{Type: kind, ID: kind + "-id"}, json.RawMessage(`"sidecar-write"`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(r.checked) != 1 || r.checked[0] != "IMAGE-id" || r.dispatched != 2 {
+		t.Fatal(r.checked, r.dispatched)
+	}
+}

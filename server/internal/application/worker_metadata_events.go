@@ -81,6 +81,12 @@ func (s *WorkerMetadataEvents) WorkerMetadataExtracted(ctx context.Context, asse
 		return err
 	}
 	if asset.ID != "" && s.timeline.queue.Enabled() {
+		// 首次接入可能先保护原片、后提取出日期。复核只更新日期账本，不影响其余监听者。
+		if asset.Type == "IMAGE" {
+			if err := s.timeline.store.RecheckProtectedDate(ctx, asset.ID); err != nil {
+				slog.Error("Timeline protected date recheck failed", "asset_id", asset.ID, "error", err)
+			}
+		}
 		s.timeline.requestReconciliation()
 	}
 	s.references.EnqueueAsset(ctx, asset.ID)

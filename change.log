@@ -1,3 +1,8 @@
+2026-12-13 日期固化在图片元数据提取后复核受保护的跳过项
+- 基于 dev 9a6f77acf，沿用官方 v3.4.2，未同步上游。保留 Fork 日期队列及原片保护。worker_metadata_events 通过 TimelineDateStore 按资产复核，timeline_dates.sql 与 sqlc 复用已有展示日期判定。仅在线可见图片、已提取、有有效日期、无未决写入且账本仍为受保护跳过时原子完成，保留原因。重复事件不再更新，不触发额外下游任务。复核数据库异常记日志，后续元数据事件可再次核验。无 API、SDK、库表或原片改动。
+- Mac mini 通过 Go race 10 项、Linux amd64 vet、隔离 PostgreSQL 17 两项（含缺日期、失败、离线、未决写入与重复复核）。生产单项备份后按同一 SQL 复核，覆盖 162013/162013，失败 0。按图库展示日期计入，未宣称原片已有 EXIF。未验证真实新上传和客户端交互。
+- NAS worker daterecheck-1213-r2 摘要核对及健康检查通过。清理本轮 2.8G 临时构建目录、733M 传输包及无引用本机镜像。异常时回退至 dateunblock-1213-r2；如需撤回单项账本，先比对私有交付 20261213-date-recheck 的 after 与当前状态，再按 before 恢复，不覆盖后续变更。
+
 2026-12-13 跨层级目录智能相簿空结果修复
 - dev 9a6f77acf 开始，Web 最终构建包含 ca9922fbf，沿用官方 v3.4.2，未同步上游。Go httpapi/search_file_rules.go、search_filter.go、search_collection.go 在 Fork 相簿浏览及集合规则中兼容旧页面传入的 /**/目录/，保留直接子项限制及可见范围。普通搜索语义不变。Web album-browse.svelte.ts 对跨层级目录首次显示全部评级，保留用户已保存的筛选和时间线排除。无接口结构、数据库、SDK 或原生端变更。
 - Mac 内置盘复用缓存。search_directory_compat_test.go 先失败后通过，Linux 隔离 PostgreSQL 17 及 HTTP 定向测试共 21 项通过，go vet 通过。Web 3.4.2 类型、Svelte、ESLint 和构建通过。album-refine.spec.ts 增补两星缩略图断言，Chromium 本地及线上静态页面各 16 项通过（模拟接口）。Go 处理请求后生成的筛选 SQL 对线上图库只读计数，旧字面前缀 0，兼容后仅时间线 5639，包含归档 5711，旧默认评级仅 4。未取得用户原标签页请求体，个人登录态端到端未验证。

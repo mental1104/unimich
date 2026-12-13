@@ -101,7 +101,11 @@ func (q *Queries) FinishTimelineDatabaseDate(ctx context.Context, id string) (in
 const finishTimelineDisplayDate = `-- name: FinishTimelineDisplayDate :execrows
 UPDATE fork_asset_task_status t SET status='completed',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),
  "errorMessage"='TIMELINE_DISPLAY_DATE/' || $1::text
-FROM asset a WHERE a.id=t."assetId" AND a.id=$2 AND t."taskName"='timeline-date-freeze' AND t.status='running'
+FROM asset a WHERE a.id=t."assetId" AND a.id=$2 AND t."taskName"='timeline-date-freeze' AND (
+   (NOT $3::boolean AND t.status='running') OR
+   ($3::boolean AND t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_PROTECTED'
+    AND $1::text=t."errorMessage" AND a.visibility!='hidden'
+    AND EXISTS (SELECT FROM asset_job_status j WHERE j."assetId"=a.id AND j."metadataExtractedAt" IS NOT NULL)))
  AND $1::text IN ('TIMELINE_EXIF_PROTECTED','TIMELINE_METADATA_WARNING','TIMELINE_INVALID_ORIGINAL_DATE')
  AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE' AND a."localDateTime" BETWEEN '1900-01-01' AND now()+interval '1 day'
  AND EXISTS (SELECT FROM asset_exif de WHERE de."assetId"=a.id AND de."dateTimeOriginal" BETWEEN '1900-01-01' AND now()+interval '1 day')
@@ -111,11 +115,12 @@ FROM asset a WHERE a.id=t."assetId" AND a.id=$2 AND t."taskName"='timeline-date-
 type FinishTimelineDisplayDateParams struct {
 	Reason  string
 	AssetID string
+	Recheck bool
 }
 
 // 仅对已识别的只读障碍接受图库展示日期，保留原因。写入中断、内容变更和 I/O 异常仍需单独核验。
 func (q *Queries) FinishTimelineDisplayDate(ctx context.Context, arg FinishTimelineDisplayDateParams) (int64, error) {
-	result, err := q.db.Exec(ctx, finishTimelineDisplayDate, arg.Reason, arg.AssetID)
+	result, err := q.db.Exec(ctx, finishTimelineDisplayDate, arg.Reason, arg.AssetID, arg.Recheck)
 	if err != nil {
 		return 0, err
 	}
