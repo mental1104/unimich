@@ -1,3 +1,8 @@
+2026-12-13 Mac mini 核验回收镜像传输包和过期会话编译目录
+- 来源 dev 63038b92b，未同步官方基线。更新 AGENTS.md、unimich、docker/mac-development 的 ios-build.rb、reclaim-images.py 与测试。增加 ios finish 显式结束标记，复用时取消。内置盘不足 80 GB 时仅锁定已结束且静置至少 7 天的 DerivedData，达到 100 GB 停止。后台回收单镜像传输包前核对 SHA-256、NAS 同标签配置摘要、文件状态和保留标记。仅涉及 Fork 开发工具，无产品 API、数据库或客户端变更。
+- Mac 上回收 24 个已核验传输包约 12.46 GB，保留摘要、回退资料、未核验包及共享缓存。清理 8 台已关机旧测试模拟器和过期验证中间产物，保留两台运行设备。16 项 Ruby 测试 59 个断言、2 项 Python 测试通过，磁盘水位用夹具测试。更新 LaunchAgent 后运行成功，周期 600 秒。BuildKit 保持运行。
+- 回退时还原本次工具提交并重新运行 install-image-reclaimer.py。已删除的本地传输包需从 NAS 再导出，测试设备可重建，已删除的模拟器本地状态不会恢复。
+
 2026-12-13 Web 照片、随机照片、视频、收藏夹、地图和人物星级过滤
 - 来源 dev 03253c920，未同步上游。MediaTimeline 和上述路由复用 RatingFilter，多选 1–5 星、未评级和全部，重置为 3–5 星及未评级。地图切换时关闭旧选区并刷新标记。人物列表按可见匹配照片筛选，保留已有最低面孔数规则，详情继承筛选并显示结果数。
 - Go timeline、search_samples、geodata、people 增加可选 ratings 查询参数，月计数与明细、随机抽样前、地图、人物分页前统一过滤。0 表示未评级。省略保持旧行为，保留相册专用参数与权限边界。更新 sqlc、OpenAPI 和 Web SDK，无迁移或原生客户端变更。

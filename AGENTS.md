@@ -97,6 +97,8 @@
 - iOS/iPadOS 使用原生 Xcode，遵循 `ios/AGENTS.md`。多聊天构建使用 `./unimich ios ... --session <会话ID>`，默认读取 `CODEX_THREAD_ID`；每个会话/平台独立 DerivedData 与测试产物，禁止并发写同一 `build.db`。只共享下载和可安全并发的模块缓存；同一会话、同一设备的安装测试分别加锁，linked worktree 通过主仓库 `.cache/ios/locks/` 共享设备锁与总构建名额，独立会话可并行编译。当前主机实测 24 GiB/12 核，默认最多两个构建、各 `-jobs 1`；低于 16 GiB 的主机默认一个构建，不盲目加大并行度。并行需求优先使用独立 worktree，避免源文件在构建期间被另一聊天覆盖。
 - Mac mini 的 iPhone、iPad 模拟器跨聊天、跨 worktree 合计最多同时运行 3 台，手动已启动和正在切换状态的设备也占名额。超额排队，禁止绕过调度直接启动或开启并行克隆。测试用 `./unimich ios test` 或 `test-built`，截图及交互脚本用 `ruby docker/mac-development/ios-build.rb sim-run <UDID> <命令> [参数...]`，子进程读取 `SIMULATOR_UDID`。任务结束或失败后关闭本任务启动的设备，保留设备数据，不关停其他任务的设备。通过限制并发降低交换空间占用，保留 macOS 动态管理。
 - Mac 本地 Unimich 服务端成品镜像不做历史归档。每次使用唯一标签，NAS Docker 导入后核对同标签配置摘要，匹配且无本地容器引用即可自动删除本地镜像，最新版本也无需常驻。传输失败、摘要不同或仍在使用时保留重试。Mac 登录用户运行 `python3 docker/mac-development/install-image-reclaimer.py` 安装或更新后台任务，登录时和每 10 分钟核验一次。可用 `python3 docker/mac-development/reclaim-images.py` 预览，加 `--apply` 立即回收。禁止全局 prune，不改动 NAS 镜像、卷、数据库及共享构建缓存。
+- 导出传输包随镜像核验回收。仅处理项目交付目录与服务端 artifacts 下带同名 `.tar.sha256` 的单镜像 Docker 包，核对本地 SHA-256 和 NAS 同标签配置摘要，跳过占用中及回退包。需留存时预先创建同名 `.tar.keep`，清理后保留摘要和交付记录。
+- iOS 任务确实结束后执行 `./unimich ios finish --session <会话ID>` 标记，重新构建或测试自动撤销。可用空间低于 80 GB 时，后台任务仅对已标记且至少 7 天未使用的会话加锁回收 DerivedData，达到 100 GB 即停止。保留签名交付、验证证据、Swift 依赖、Go 编译缓存及 BuildKit 环境。空间仍不足时单独核查 BuildKit 长期未用层，不清空共享缓存。
 - 服务端镜像使用 Apple Container 构建 OCI 镜像，NAS 目标必须明确为 `linux/amd64`。Mac 为 arm64，不能以本机默认架构替代目标；原生依赖和基础镜像也须匹配目标。安装及实际构建能力须验证后才可宣布完成，不把 OCI 兼容性当作构建成功。
 - 镜像导出至内置 SSD 的项目交付目录，核对平台、来源提交与文件摘要后传至 NAS，再由 NAS Docker 导入。构建、传输、部署分别记录结果，生产部署仍遵循本文件现有授权及数据安全约束。
 - code-server 原生运行并由 launchd 管理；用户登录启动与系统开机启动必须分别验证。域名入口保留 HTTPS 与既有登录保护，禁止向 LAN 或公网开放无鉴权编辑器。域名、路由与服务配置修改前保留可恢复副本。

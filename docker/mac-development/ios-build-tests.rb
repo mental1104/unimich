@@ -112,6 +112,16 @@ class UnimichIOSBuildTests < Minitest::Test
     assert_equal 'Shutdown', state.call('d')
   end
 
+  def test_finish_keeps_products_and_reuse_cancels_expiration
+    run_build('build', '--session', 'finished')
+    run_build('finish', '--session', 'finished')
+    marker = File.join(@root, '.cache/ios/sessions/finished/.finished')
+    assert File.file?(marker)
+    run_build('test-built', '--session', 'finished')
+    refute File.exist?(marker)
+    assert_equal 1, builds.length
+  end
+
   def test_unchanged_tests_reuse_products_and_filters_do_not_limit_the_build
     run_build('test', '--session', 'a', '--only-testing', 'UnimichTests/First')
     run_build('test', '--session', 'a', '--only-testing', 'UnimichTests/Second')

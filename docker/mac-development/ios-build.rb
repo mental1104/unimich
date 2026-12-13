@@ -22,7 +22,7 @@ class UnimichIOSBuild
       p.on('--jobs N') { |v| @options[:jobs] = v }
     end.parse!(argv)
     raise 'Unexpected arguments.' unless argv.empty?
-    raise 'Unknown iOS action.' unless %w[build test test-built clean].include?(@action)
+    raise 'Unknown iOS action.' unless %w[build test test-built clean finish].include?(@action)
     raise 'Invalid session ID.' unless @options[:session].match?(/\A[A-Za-z0-9._-]{1,100}\z/) && !%w[. ..].include?(@options[:session])
     raise 'Invalid platform.' unless %w[simulator device].include?(@options[:platform])
     raise 'Invalid job count.' unless @options[:jobs].match?(/\A[1-8]\z/)
@@ -45,6 +45,12 @@ class UnimichIOSBuild
 
   def run
     locked(File.join(@locks, "session-#{@options[:session]}.lock")) do
+      marker = File.join(@session, '.finished')
+      if @action == 'finish'
+        FileUtils.touch(marker)
+        return
+      end
+      FileUtils.rm_f(marker)
       if @action == 'clean'
         # 只清理本会话的受管目录，不触及源码、其他会话或共享下载缓存。
         remove_owned_simulator

@@ -59,14 +59,14 @@ case "${1:-}:${2:-}" in
       "$@" --filter immich-web check:svelte
     fi
     ;;
-  ios:build|ios:check|ios:test|ios:test-built|ios:clean)
+  ios:build|ios:check|ios:test|ios:test-built|ios:finish|ios:clean)
     action=$2
     shift 2
     if [ "$action" = check ]; then cd ios; exec bash Scripts/check-fork-contracts.sh; fi
     exec ruby docker/mac-development/ios-build.rb "$action" "$@"
     ;;
   *)
-    echo 'Usage: ./unimich {api|worker|web|ios} {build|check}; ./unimich ios {test|test-built|clean} [options]; ./unimich {api|worker} image ...' >&2
+    echo 'Usage: ./unimich {api|worker|web|ios} {build|check}; ./unimich ios {test|test-built|finish|clean} [options]; ./unimich {api|worker} image ...' >&2
     exit 2
     ;;
 esac
