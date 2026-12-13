@@ -115,7 +115,7 @@ func (s *Uploads) Prepare(ctx context.Context, input domain.StagedMedia) (*domai
 	if err != nil {
 		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Content inventory requires verification; retry later"}
 	}
-	evidence, _, err := s.files.Inspect(ctx, input.Path)
+	evidence, err := s.uploadEvidence(ctx, input)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -146,6 +146,7 @@ func (s *Uploads) Prepare(ctx context.Context, input domain.StagedMedia) (*domai
 		return nil, nil, err
 	}
 	object, err := lease.Find(ctx)
+	reused := object != nil
 	if err != nil {
 		return nil, nil, err
 	}
@@ -210,7 +211,7 @@ func (s *Uploads) Prepare(ctx context.Context, input domain.StagedMedia) (*domai
 		return nil, nil, err
 	}
 	keep = true
-	return &domain.ContentBinding{Generation: generation, Object: *object, Evidence: evidence, Legacy: retired}, lease.Close, nil
+	return &domain.ContentBinding{Reused: reused, Generation: generation, Object: *object, Evidence: evidence, Legacy: retired}, lease.Close, nil
 }
 
 // Complete 只在旧逻辑资产已原子引用同一对象后回收其独立旧副本，不修改外部图库文件。
@@ -226,4 +227,13 @@ func (s *Uploads) Complete(ctx context.Context, binding domain.ContentBinding) e
 		return errors.New("Legacy content migration not committed")
 	}
 	return s.files.RetireManaged(ctx, *binding.Legacy)
+}
+
+// uploadEvidence 只复用服务端接收流的证据。其他来源仍走稳定文件检查，发布和版本回读继续独立校验。
+func (s *Uploads) uploadEvidence(ctx context.Context, input domain.StagedMedia) (domain.ContentEvidence, error) {
+	if input.Evidence != nil && input.Evidence.Version == domain.ContentFingerprintVersion {
+		return *input.Evidence, ctx.Err()
+	}
+	evidence, _, err := s.files.Inspect(ctx, input.Path)
+	return evidence, err
 }

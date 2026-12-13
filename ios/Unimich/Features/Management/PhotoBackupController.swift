@@ -1042,7 +1042,7 @@ import Photos
                 }
             }
             do {
-                let result = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store, exporter] in
+                let result = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store] in
                     try Self.validate(manager, owner: owner, scope: scope)
                     let initial = try await store.backupWindow(scope: scope, native: self.usesPersistentNativeChanges && mode.isNativeAutomatic)
                     var journal = initial.journal
@@ -1286,10 +1286,10 @@ import Photos
                                 self.preflightRetryCount = 0
                             }
                         }
-                        return try await PhotoBackupWorker(store: store, exporter: self.retryingExporter(exporter, manager: manager, owner: owner, scope: scope,
+                        return try await PhotoBackupWorker(store: store, exporter: self.retryingExporter(self.exporterForOrigins(plan), manager: manager, owner: owner, scope: scope,
                                                                                                          keepWaiting: !mode.isBackground),
                                                            refreshChangedSources: refreshChangedSources).run(
-                            scope: scope, userID: client.userID, allowCloud: cloud, client: self.retryingUploader(client, manager: manager, owner: owner, scope: scope, keepWaiting: !mode.isBackground),
+                            scope: scope, userID: client.userID, allowCloud: cloud, client: self.retryingUploader(client, manager: manager, owner: owner, scope: scope, precompute: plan.precompute, keepWaiting: !mode.isBackground),
                             preflight: plan, concurrency: self.transferSettings.concurrentUploads,
                             transferProgress: { [weak self] id, value in
                                 guard manager.generation == owner, manager.backupScope == scope else { return }
@@ -1340,6 +1340,9 @@ import Photos
                     try await store.savePhotoBackups(current, scope: scope)
                     try Self.validate(manager, owner: owner, scope: scope)
                 }
+                let baseline = await transferBaseline(scope)
+                try Self.validate(manager, owner: owner, scope: scope)
+                try baseline.finish(current, history: final.history, result: result)
                 let prepared = mode.isNativeAutomatic ? await Self.prepareColdRestoration(current.jobs, history: final.history) : nil
                 try Self.validate(manager, owner: owner, scope: scope)
                 apply(current, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan),
@@ -1610,6 +1613,17 @@ import Photos
             try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
         }
         try plan.validate(sources: Set(queued.map(\.source)))
+        if !plan.allowed.isEmpty {
+            let baseline = await transferBaseline(scope)
+            if let phase = try baseline.phase() {
+                plan.precompute = phase == .populated
+            } else {
+                let populated = try await client.hasBackupMedia()
+                try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
+                try baseline.save(populated ? .populated : .empty)
+                plan.precompute = populated
+            }
+        }
         continuityMessage = "已匹配服务器已有 \(plan.existing.count) 项，待上传 \(plan.allowed.count) 项，备份未确认 \(plan.review.count) 项。"
         return plan
     }
@@ -1717,8 +1731,13 @@ import Photos
         try await store.cachePhotoSyncAssociations(values, scope: scope)
     }
 
+    private func transferBaseline(_ scope: MediaAccountScope) async -> BackupTransferBaseline {
+        let catalog = await store.databaseFiles(scope: scope).catalog
+        return .init(file: catalog.appendingPathExtension("transfer"))
+    }
+
     private func retryingUploader(_ client: LibraryMutationClient, manager: LibraryManagementController, owner: UUID,
-                                  scope: MediaAccountScope, keepWaiting: Bool = true, retryTransientFailures: Bool = true) -> PhotoSyncRetryingUploader
+                                  scope: MediaAccountScope, precompute: Bool, keepWaiting: Bool = true, retryTransientFailures: Bool = true) -> PhotoSyncRetryingUploader
     {
         var retry = PhotoSyncRetry(keepWaiting: keepWaiting, validate: {
             try Self.validate(manager, owner: owner, scope: scope)
@@ -1730,7 +1749,13 @@ import Photos
             // 已保存的旧相簿网络恢复策略由外层接管；单轮失败保留日志并等待明确的新路线事件。
             retry.delays = []
         }
-        return .init(base: client, retry: retry, wifiOnly: transferSettings.wifiOnly == true)
+        return .init(base: client, retry: retry, wifiOnly: transferSettings.wifiOnly == true, precompute: precompute)
+    }
+
+    private func exporterForOrigins(_ plan: PhotoBackupPreflightPlan) -> any PhotoBackupResourceExporting {
+        guard var kit = exporter as? PhotoKitBackupResourceExporter else { return exporter }
+        kit.checkDownloadOrigins = !plan.downloadOrigins.isEmpty
+        return kit
     }
 
     private func retryingExporter(_ base: any PhotoBackupResourceExporting, manager: LibraryManagementController, owner: UUID,
@@ -2314,8 +2339,8 @@ extension PhotoBackupController {
                         let result = try await manager.perform(publishChange: false) { [self, journal] _ in
                             let plan = try await prepareContinuity(journal, manager: manager, owner: owner, scope: scope, client: client, verificationIDs: verificationIDs)
                             try await validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
-                            return try await PhotoBackupWorker(store: store, exporter: exporter).run(
-                                scope: scope, userID: client.userID, allowCloud: cloud, client: retryingUploader(client, manager: manager, owner: owner, scope: scope, keepWaiting: false, retryTransientFailures: false),
+                            return try await PhotoBackupWorker(store: store, exporter: exporterForOrigins(plan)).run(
+                                scope: scope, userID: client.userID, allowCloud: cloud, client: retryingUploader(client, manager: manager, owner: owner, scope: scope, precompute: plan.precompute, keepWaiting: false, retryTransientFailures: false),
                                 preflight: plan,
                                 downloadedMatch: { self.didConfirmDownloadedCopy?($0) },
                                 // cleanup仍须在Task取消后保存安全暂停；正常Worker检查点先检查Task取消。
@@ -2332,6 +2357,9 @@ extension PhotoBackupController {
                         try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
                         var current = try await store.loadPhotoBackups(scope: scope)
                         try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
+                        let baseline = await transferBaseline(scope)
+                        try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
+                        try baseline.finish(current, result: result)
                         if result.stopped || result.failed > 0 {
                             let failures = current.jobs.filter { attempted.contains($0.id) && $0.stage == .failed }
                             if current.foregroundNetworkRecoveryEnabled == true, !failures.isEmpty,
@@ -2411,5 +2439,40 @@ extension PhotoBackupController {
         guard automaticEpoch == epoch, automaticActive, automaticScope == scope,
               authorizationStatus() == authorization, !(requiresSelectionScan && configurationScope == scope)
         else { throw CancellationError() }
+    }
+}
+
+/// 与账号目录同生命周期，排除系统迁移。首次策略在发放上传许可前原子写入。
+struct BackupTransferBaseline {
+    enum Phase: String { case empty, populated, incremental }
+    let file: URL
+
+    func phase() throws -> Phase? {
+        do {
+            let raw = try String(contentsOf: file, encoding: .utf8)
+            guard let value = Phase(rawValue: raw) else { throw PhotoBackupStateError.invalidJournal }
+            return value
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+    }
+
+    func save(_ phase: Phase) throws {
+        var url = file
+        try Data(phase.rawValue.utf8).write(to: url, options: .atomic)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+    }
+
+    func finish(_ journal: PhotoBackupJournal, history: [String: Int] = [:], result: PhotoBackupRunResult) throws {
+        guard !result.stopped, result.failed == 0, result.review == 0, result.sourceRefreshCount == 0,
+              journal.scanSource == .nativeLibrary || !journal.selectedAlbumIDs.isEmpty,
+              journal.jobs.allSatisfy({ [.completed, .existing, .cancelled].contains($0.stage) }),
+              journal.jobs.contains(where: { $0.stage == .completed || $0.stage == .existing })
+              || history["completed", default: 0] + history["existing", default: 0] > 0,
+              try phase() != .incremental else { return }
+        try Task.checkCancellation()
+        try save(.incremental)
     }
 }

@@ -1,4 +1,5 @@
 import CryptoKit
+import OSLog
 import Foundation
 
 /// 仅候选详情GET的精确服务端拒绝可产生此错误；不代表所有400或其他读取/写入失败都是未匹配。
@@ -238,6 +239,63 @@ final nonisolated class LibraryMutationClient: Sendable {
     private let session: URLSession
     private let contentUploadCapabilities = ContentUploadCapabilityCache()
     private let contentUploadProofQueue = ContentUploadProofQueue()
+    enum UploadAdmission: Sendable { case calculate, prepared(Digests?) }
+
+    /// 同一认证客户端在 15 ms 内到达的上传合成小批，最多 64 项，逐一核对随机 ID。
+    private let uploadChecks = UploadChecks()
+    private actor UploadChecks {
+        struct Item: Codable, Sendable { let id: UUID; let checksum: String }
+        typealias Reply = CheckedContinuation<String?, any Error>
+        private var pending: [(Item, Reply)] = []
+
+        func lookup(_ checksum: String, client: LibraryMutationClient) async throws -> String? {
+            try Task.checkCancellation()
+            return try await withCheckedThrowingContinuation { reply in
+                pending.append((Item(id: UUID(), checksum: checksum), reply))
+                if pending.count == 1 {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(15))
+                        await flush(client)
+                    }
+                }
+            }
+        }
+
+        private func flush(_ client: LibraryMutationClient) async {
+            struct Check: Encodable { let assets: [Item] }
+            struct Checks: Decodable {
+                let results: [Result]
+                struct Result: Decodable { let id: UUID; let action: String; let assetId: String?; let isTrashed: Bool? }
+            }
+            while !pending.isEmpty {
+                let batch = Array(pending.prefix(64))
+                pending.removeFirst(batch.count)
+                do {
+                    let body = try JSONEncoder().encode(Check(assets: batch.map(\.0)))
+                    let data = try await client.send("POST", ["assets", "bulk-upload-check"], body: body)
+                    let results = try JSONDecoder().decode(Checks.self, from: data).results
+                    guard results.count == batch.count, Set(results.map(\.id)) == Set(batch.map(\.0.id)) else {
+                        throw LibraryWriteError.malformedResponse
+                    }
+                    let indexed = Dictionary(uniqueKeysWithValues: results.map { ($0.id, $0) })
+                    for (item, reply) in batch {
+                        switch indexed[item.id] {
+                        case let result? where result.action == "accept" && result.assetId == nil && result.isTrashed != true:
+                            reply.resume(returning: nil)
+                        case let result? where result.action == "reject" && result.isTrashed == true:
+                            reply.resume(throwing: LibraryWriteError.trashedDuplicate)
+                        case let result? where result.action == "reject" && result.assetId != nil:
+                            reply.resume(returning: result.assetId)
+                        default: reply.resume(throwing: LibraryWriteError.malformedResponse)
+                        }
+                    }
+                } catch {
+                    for (_, reply) in batch { reply.resume(throwing: error) }
+                }
+            }
+        }
+    }
+
     private let identitySyncScope: MediaAccountScope?
     private let identitySyncDirectory: URL?
     /// 隔离故障检查与真机冷恢复通过后，两端正常启动默认启用同一实现。
@@ -1356,36 +1414,42 @@ final nonisolated class LibraryMutationClient: Sendable {
         }
     }
 
-    /// 流式计算校验和、先查重、再从磁盘上传；绝不把大视频整体读入内存。
+    private static let transferLog = Logger(subsystem: "io.github.ender-wang.Remmich", category: "BackupTransfer")
+
+    @concurrent func hasBackupMedia() async throws -> Bool {
+        struct Statistics: Decodable { let total: Int }
+        let data = try await send("GET", ["assets", "statistics"], expectedStatus: 200)
+        let count = try JSONDecoder().decode(Statistics.self, from: data).total
+        guard count >= 0 else { throw LibraryWriteError.malformedResponse }
+        return count > 0
+    }
+
+    /// nil 直接构造 multipart，SHA1 回执随写入生成。预检只消费本次私有导出文件的摘要。
     @concurrent func uploadWithNetworkPolicy(file: URL, filename: String, created: Date, modified: Date,
                                              favorite: Bool, hidden: Bool = false, livePhotoVideoID: String? = nil,
                                              progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void = { _ in },
-                                             allowsCellularAccess: Bool) async throws -> UploadResult
+                                             allowsCellularAccess: Bool, admission: UploadAdmission = .calculate) async throws -> UploadResult
     {
-        let digests = try Self.checksumValues(file)
-        let checksum = digests.hex
-        struct Check: Encodable { let assets: [Item]; struct Item: Encodable { let id: String; let checksum: String } }
-        struct Checks: Decodable {
-            let results: [Item]
-            struct Item: Decodable { let id: String; let action: String; let assetId: String?; let isTrashed: Bool? }
+        let digests: Digests?
+        switch admission {
+        case .calculate: digests = try await Self.checksumValues(file)
+        case let .prepared(value): digests = value
         }
-        let key = UUID().uuidString
-        let checkBody = try JSONEncoder().encode(Check(assets: [.init(id: key, checksum: checksum)]))
-        let check = try await JSONDecoder().decode(Checks.self, from: send("POST", ["assets", "bulk-upload-check"], body: checkBody))
-        guard check.results.count == 1, let result = check.results.first, result.id == key else { throw LibraryWriteError.malformedResponse }
-        if result.action == "reject" {
-            guard result.isTrashed != true else { throw LibraryWriteError.trashedDuplicate }
-            guard let id = result.assetId else { throw LibraryWriteError.malformedResponse }
-            return try UploadResult(id: validID(id), status: "duplicate", checksum: digests.base64)
-        }
-        guard result.action == "accept" else { throw LibraryWriteError.malformedResponse }
-        if let verified = try await contentUploadProofQueue.perform({ [self] in
-            try await tryContentUploadProof(file: file, filename: filename, created: created, modified: modified,
-                                            favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
-                                            allowsCellularAccess: allowsCellularAccess, digest: digests.sha256, bytes: digests.size)
-        })
-        {
-            return .init(id: verified.id, status: verified.status, checksum: digests.base64)
+        if let digests {
+            let match = try await uploadChecks.lookup(digests.hex, client: self)
+            try Task.checkCancellation()
+            if let match {
+                Self.transferLog.info("preflight_hit files=1 bytes=\(digests.size)")
+                return try UploadResult(id: validID(match), status: "duplicate", checksum: digests.base64)
+            }
+            if let verified = try await contentUploadProofQueue.perform({ [self] in
+                try await tryContentUploadProof(file: file, filename: filename, created: created, modified: modified,
+                                                favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
+                                                allowsCellularAccess: allowsCellularAccess, digest: digests.sha256, bytes: digests.size)
+            }) {
+                Self.transferLog.info("preflight_hit files=1 bytes=\(digests.size)")
+                return .init(id: verified.id, status: verified.status, checksum: digests.base64)
+            }
         }
         let boundary = "Remmich-\(UUID().uuidString)"
         let bodyFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1412,8 +1476,12 @@ final nonisolated class LibraryMutationClient: Sendable {
         try write("--\(boundary)\r\nContent-Disposition: form-data; name=\"assetData\"; filename=\"\(safeName)\"\r\nContent-Type: application/octet-stream\r\n\r\n")
         let input = try FileHandle(forReadingFrom: file)
         defer { try? input.close() }
-        while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+        var receipt = Insecure.SHA1()
+        var size: Int64 = 0
+        while let chunk = try autoreleasepool(invoking: { try input.read(upToCount: 1024 * 1024) }), !chunk.isEmpty {
             try Task.checkCancellation()
+            if digests == nil { receipt.update(data: chunk) }
+            size += Int64(chunk.count)
             try output.write(contentsOf: chunk)
         }
         try write("\r\n--\(boundary)--\r\n")
@@ -1421,16 +1489,19 @@ final nonisolated class LibraryMutationClient: Sendable {
         var request = try request("POST", ["assets"])
         // Do not wait an hour on a silent response. This is the request's idle
         // wait, not a new total-duration cap on the complete resource transfer.
-        // The backup retry wrapper always repeats checksum admission first.
         request.timeoutInterval = 120
         request.allowsCellularAccess = allowsCellularAccess
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue(checksum, forHTTPHeaderField: "x-immich-checksum")
+        guard size > 0, digests == nil || digests?.size == size else { throw LibraryWriteError.malformedResponse }
+        if let digests {
+            request.setValue(digests.hex, forHTTPHeaderField: "x-immich-checksum")
+            request.setValue(digests.sha256, forHTTPHeaderField: "X-Unimich-SHA256")
+        }
         let (data, response) = try await session.upload(for: request, fromFile: bodyFile, delegate: PhotoBackupUploadProgressDelegate(progress: progress))
         let uploaded = try JSONDecoder().decode(UploadResult.self, from: checked(data, response))
         _ = try validID(uploaded.id)
         guard ["created", "duplicate"].contains(uploaded.status) else { throw LibraryWriteError.malformedResponse }
-        return .init(id: uploaded.id, status: uploaded.status, checksum: digests.base64)
+        return .init(id: uploaded.id, status: uploaded.status, checksum: digests?.base64 ?? Data(receipt.finalize()).base64EncodedString())
     }
 
     /// 对file尝试新鲜的完整文件持有证明；缺少协议或明确要求普通上传时返回nil；新协议繁忙必须重试预检。
@@ -1529,7 +1600,7 @@ final nonisolated class LibraryMutationClient: Sendable {
         var hash = SHA256()
         var mac = nonce.map { HMAC<SHA256>(key: SymmetricKey(data: $0)) }
         var size: Int64 = 0
-        while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+        while let chunk = try autoreleasepool(invoking: { try handle.read(upToCount: 1024 * 1024) }), !chunk.isEmpty {
             try Task.checkCancellation()
             size += Int64(chunk.count)
             hash.update(data: chunk); mac?.update(data: chunk)
@@ -1540,17 +1611,25 @@ final nonisolated class LibraryMutationClient: Sendable {
 
     /// file为现有导出原图；返回原有小写hex SHA1，保持独立契约和旧调用不变。
     static func checksum(_ file: URL) throws -> String {
-        try checksumValues(file).hex
+        try readDigests(file).hex
     }
 
     /// file为调用方现有导出文件；只流式读一次，以同一SHA1同时输出原查重hex和组织证明Base64。
-    private static func checksumValues(_ file: URL) throws -> (hex: String, base64: String, sha256: String, size: Int64) {
+    typealias Digests = (hex: String, base64: String, sha256: String, size: Int64)
+
+    @concurrent static func checksumValues(_ file: URL) async throws -> Digests {
+        try readDigests(file)
+    }
+
+    private static func readDigests(_ file: URL) throws -> Digests {
+        let start = ContinuousClock.now
+        defer { transferLog.info("fingerprint files=1 duration=\(start.duration(to: .now).description, privacy: .public)") }
         var hash = Insecure.SHA1()
         var full = SHA256()
         var size: Int64 = 0
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
-        while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+        while let chunk = try autoreleasepool(invoking: { try handle.read(upToCount: 1024 * 1024) }), !chunk.isEmpty {
             try Task.checkCancellation()
             hash.update(data: chunk); full.update(data: chunk); size += Int64(chunk.count)
         }

@@ -8,6 +8,47 @@ import Testing
 /// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test func emptyLibrarySkipsPreflightAndPersists() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            f.server.initialCount.withLock { $0 = 0 }
+            f.port.assets.append(nativeAutomaticAsset("empty-first", at: 2))
+            await f.activate()?.value
+            #expect(f.server.counts == [0, 1, 1, 0])
+            #expect(f.server.direct.withLock { $0 } == 1)
+            let file = await f.store.databaseFiles(scope: f.scope).catalog.appendingPathExtension("transfer")
+            let phase = try BackupTransferBaseline(file: file).phase()
+            let excluded = try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+            #expect(phase == .incremental)
+            #expect(excluded == true)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func interruptedBaselineSurvivesReopen(populated: Bool) async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let file = await f.store.databaseFiles(scope: f.scope).catalog.appendingPathExtension("transfer")
+            let state = BackupTransferBaseline(file: file)
+            try state.save(populated ? .populated : .empty)
+            var paused = PhotoBackupRunResult()
+            paused.stopped = true
+            try state.finish(await f.journal(), result: paused)
+            #expect(try BackupTransferBaseline(file: file).phase() == (populated ? .populated : .empty))
+            f.server.initialCount.withLock { $0 = populated ? 0 : 1 }
+            f.port.assets.append(nativeAutomaticAsset("resumed", at: 2))
+            await f.activate()?.value
+            #expect(f.server.statisticsReads.withLock { $0 } == 0)
+            #expect(f.server.counts == [populated ? 1 : 0, 1, 1, 0])
+            #expect(try state.phase() == .incremental)
+            try FileManager.default.removeItem(at: file)
+            f.server.initialCount.withLock { $0 = 1 }
+            f.port.assets.append(nativeAutomaticAsset("reinstalled", at: 3))
+            await f.request()?.value
+            #expect(f.server.statisticsReads.withLock { $0 } == 1)
+            #expect(f.server.counts == [populated ? 2 : 1, 1, 2, 0])
+        }
+    }
+
+
     @Test(.timeLimit(.minutes(1)))
     func mediaBackupRestoresFromSessionIndex() async throws {
         try await withNativeAutomatic(enabled: true) { f in
@@ -417,7 +458,7 @@ import Testing
             #expect(f.port.scans == 2)
             #expect(saved.jobs.allSatisfy { $0.stage == .completed })
             #expect(f.exporter.observations.map(\.localID) == ["manual-held", "arrived-during-manual"])
-            #expect(f.server.counts == [2, 1, 2, 0])
+            #expect(f.server.counts == [1, 2, 2, 0])
         }
     }
 
@@ -696,8 +737,11 @@ import Testing
             f.port.assets.append(nativeAutomaticAsset("new-two-same-bytes", at: 3))
             await f.request()?.value
             let cold = try await f.journal()
-            #expect(f.server.counts == [2, 1, 2, 0] && f.exporter.observations.count == 2)
+            #expect(f.server.counts == [1, 2, 2, 0] && f.exporter.observations.count == 2)
             #expect(cold.jobs.allSatisfy { $0.stage == .completed } && f.exporter.observations.allSatisfy { $0.stage == .exporting && $0.allowCloud })
+            #expect(f.server.statisticsReads.withLock { $0 } == 1)
+            #expect(f.server.direct.withLock { $0 } == 1)
+            #expect(cold.jobs.last { $0.source.localID == "new-two-same-bytes" }?.primaryWasDuplicate == true)
             let retained = try #require(cold.jobs.first { $0.source.localID == "baseline" })
             #expect(try nativeAutomaticPayload(retained) == before)
             #expect(f.exporter.directories.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
@@ -1167,6 +1211,9 @@ private final nonisolated class NativeAutomaticServer: Sendable {
         state.withLock { $0.counts }
     }
 
+    let initialCount = Mutex(1)
+    let statisticsReads = Mutex(0)
+    let direct = Mutex(0)
     var uploadAllowsCellular: Bool? {
         state.withLock { $0.uploadAllowsCellular }
     }
@@ -1198,6 +1245,10 @@ private final nonisolated class NativeAutomaticServer: Sendable {
             state.withLock { $0.metadataAcknowledged = true }
             return (204, Data())
         }
+        if request.httpMethod == "GET", url == endpoint.appending(path: "assets/statistics") {
+            statisticsReads.withLock { $0 += 1 }
+            return try (200, JSONSerialization.data(withJSONObject: ["total": initialCount.withLock { $0 }]))
+        }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets/bulk-upload-check") {
             struct Check: Decodable { struct Item: Decodable { let id: String; let checksum: String }; let assets: [Item] }
             let value = try JSONDecoder().decode(Check.self, from: Self.body(request)), item = try #require(value.assets.first)
@@ -1209,10 +1260,21 @@ private final nonisolated class NativeAutomaticServer: Sendable {
             return try (200, JSONSerialization.data(withJSONObject: ["results": [result]]))
         }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets") {
-            guard request.value(forHTTPHeaderField: "x-immich-checksum") == nativeAutomaticHex,
+            if request.value(forHTTPHeaderField: "x-immich-checksum") == nil {
+                guard request.value(forHTTPHeaderField: "X-Unimich-SHA256") == nil else { throw URLError(.badServerResponse) }
+                direct.withLock { $0 += 1 }
+            } else {
+                guard request.value(forHTTPHeaderField: "x-immich-checksum") == nativeAutomaticHex,
+                      request.value(forHTTPHeaderField: "X-Unimich-SHA256") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" else { throw URLError(.badServerResponse) }
+            }
+            guard
                   request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") == true else { throw URLError(.cannotDecodeContentData) }
-            state.withLock { $0.counts[1] += 1; $0.uploaded = true; $0.uploadAllowsCellular = request.allowsCellularAccess }
-            return try (201, JSONSerialization.data(withJSONObject: ["id": nativeAutomaticRemote, "status": "created"]))
+            let duplicate = state.withLock { value in
+                let previous = value.uploaded
+                value.counts[1] += 1; value.uploaded = true; value.uploadAllowsCellular = request.allowsCellularAccess
+                return previous
+            }
+            return try (duplicate ? 200 : 201, JSONSerialization.data(withJSONObject: ["id": nativeAutomaticRemote, "status": duplicate ? "duplicate" : "created"]))
         }
         if request.httpMethod == "GET", url == endpoint.appending(path: "assets/" + nativeAutomaticRemote) {
             state.withLock { $0.counts[2] += 1 }

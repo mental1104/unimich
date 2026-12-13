@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"github.com/mental1104/immich/server/internal/domain"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -20,7 +22,8 @@ type mediaMetadataBody struct {
 
 // uploadMedia 接收 actor 的真实 multipart r，流式写入新文件；持久引用后不再按失败暂存回收，w 返回创建或判重。
 func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
-	if checksum := r.Header.Get("x-immich-checksum"); checksum != "" {
+	claimed := r.Header.Values("X-Unimich-SHA256")
+	if checksum := r.Header.Get("x-immich-checksum"); checksum != "" && len(claimed) == 0 {
 		if actor.SharedLink != nil && !actor.SharedLink.AllowUpload {
 			return &domain.Fault{Kind: domain.Invalid, Message: "Not found or no asset.upload access"}
 		}
@@ -125,6 +128,12 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request, actor domai
 	if asset == nil {
 		return invalidBody()
 	}
+	if len(claimed) > 0 {
+		digest, err := hex.DecodeString(claimed[0])
+		if len(claimed) != 1 || err != nil || len(digest) != 32 || asset.Evidence == nil || !bytes.Equal(digest, asset.Evidence.FileSHA256) {
+			return invalidBody()
+		}
+	}
 	created, e := time.Parse(time.RFC3339Nano, fields["fileCreatedAt"])
 	if e != nil {
 		return invalidBody()
@@ -195,6 +204,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request, actor domai
 	}
 	status := 201
 	if result.Status == "duplicate" {
+		slog.Info("upload_deduplicated", "kind", "owner", "files", 1, "bytes", asset.Size)
 		status = 200
 	}
 	writeJSON(w, status, result)

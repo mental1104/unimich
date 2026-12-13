@@ -330,6 +330,9 @@ private actor TakeoverHTTPScript {
             metadataAcknowledged = true
             return .init(step: -1, data: Data(), status: 204)
         }
+        if request.method == "GET", request.url == endpoint.appending(path: "assets/statistics") {
+            return .init(step: -1, data: Data(#"{"total":1}"#.utf8))
+        }
         let step = observations.count
         guard step < 6, request.authorization == "Bearer takeover-fixture", request.cookie == nil else { throw URLError(.badServerResponse) }
         let journal = try await store.loadPhotoBackups(scope: scope)

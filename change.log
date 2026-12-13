@@ -1,3 +1,14 @@
+2026-12-13 原生备份按首次图库状态选择指纹免传
+- 来源 dev 7a4ffe9ab，集成到 4eb894ae0，保留官方 v3.4.2 基线，未同步上游。PhotoBackupController 在账号目录原子保存首次库状态并排除系统备份。首次允许上传时查询本用户 assets/statistics，默认统计未删除的时间线与归档。完成扫描且有成功记录，无失败、暂停、待核查、变版重扫或待执行任务后进入增量。取消项不算成功。旧版无标记时保守按首次重新判断。重装或新设备没有该标记。
+- 保留元数据连续性检查、历史摘要匹配、下载副本防回传、组合资源逐项回读及来源关联。PhotoSyncRetry 仅为首次非空库预读私有导出并在该导出的重试期复用摘要。LibraryMutationClient 合并同时到达的官方 SHA1 请求，跨账号仍逐文件走 SHA256 和新鲜 HMAC，不以指纹获权。空库及增量直接 multipart，在必要写入中计算回执 SHA1。PhotoBackupResourceExporter 有下载来源时在导出流中校验 SHA1。BackupTransfer 记录耗时、跳过数和命中字节。
+- Go MediaFiles.Stage 用 InspectUploadStream 同步写入并生成实际内容证据，兼容可选十六进制 X-Unimich-SHA256，已提供时必须与接收流一致。本人判重使用实际 SHA1 与原唯一约束，保留旧客户端 x-immich-checksum 快速响应。内容目录就绪时复用内容租约、不可变对象与事务，保留独立逻辑资产及版本回读。upload_deduplicated 分 owner 和 physical。无数据库迁移、SDK 或 Web 手动上传变更。按原就绪门禁运行，未强制全库封存。
+- 验证使用 Mac mini 内置 SSD，Go 应用、领域、HTTP 测试通过，旧 worker 清单测试用临时 docs → doc 链接后通过并移除。Linux amd64 vet；Apple Container Linux arm64 隔离测试 multipart 同内容 8 并发，模拟唯一键，实文件 1 份、201 一次及 200 七次，校验失败和中断零留存。PostgreSQL 17 独立库 TestContentCatalogOwnedDatabase 验证内容租约、跨账号版本、并发和取消。未在生产图库压测。
+- API 首次部署 backupscenario-1213-r1 后被同期版本替换。以线上 excludealbum-1213-r2 对应源码叠加本轮补丁，再跑 Linux vet 和并发测试。Mac 上 Apple Container 构建 linux/amd64 backupscenario-1213-r2，经 regctl 导出及传输校验，NAS 配置摘要 231a33eefbfb，运行二进制 SHA256 c21c51a9882a 与 4eb894ae0 加本轮源码重建一致。服务健康、ping 返回 pong，匿名上传和统计均 401，照片和视频内容存储及持有证明开关都开启。未用生产用户上传。鉴权或引用异常时暂停相关备份，恢复 NAS backupscenario-1213/api-r2.previous 指向的旧 API 和前版客户端，不删除已存资产。
+- Unimich 0.7.1 (5)，Xcode 27.2，iOS 27.2 iPhone 17 模拟器 16 组 188 项通过，iPadOS 27.2 iPad Pro 11 英寸 M5 同组 189 项通过（含另加的临时队列截图测试）。真实 Controller、Worker、SQLite，合成导出与 HTTP，覆盖空库、恢复、清除本机标记模拟新安装、增量直传及重复、摘要批查、网络重试、组合原片、65 MiB 视频持有证明。设备迁移和真实图库端到端未验证。
+- 交付目录 20261213-backup-strategy 的 bench.swift 为 Swift -O 本地循环对照。Mac mini M6 内置 SSD，65 MiB 随机文件，1 MiB 分块，单并发热缓存预热 1 次，20 次无失败。旧流程与新直传的源文件逻辑读量 195/65 MiB，均写 65 MiB；P50 93.3/37.9 ms，P95 100.4/40.2 ms，10.59/26.20 文件每秒。含预热 user+sys 1.81/0.70 s，峰值 RSS 79.3/8.8 MB。只测本地读、摘要、落盘与同步，不代表物理盘吞吐、网络、真机耗电或总备份速度。
+- 后续同期部署的 appleshots-1213-r3 已逐一比对本轮 8 个 Go 生产文件，全部一致，NAS 二进制 SHA256 07f21b13ee0c 与该次构建一致，服务健康。后续回退应仅撤销本轮补丁并重建，避免丢失同期功能。
+- 最终集成 dev 3d1201c45。以该版本及本次补丁重建的 API 与线上 appleshots-1213-r4 二进制 SHA256 同为 b7dd02c54e1e，ping 正常。签名版与最终模拟器测试源码摘要均为 1579c39f75bf，iPhone 15 Pro 原位安装、启动及进程确认通过。实体 iPad 不可达，真机备份未验证。交付目录保留签名安装包、收据及测试证据。复用 Go 和 Swift 包缓存，临时工作区约 5.6 GiB iOS、257 MiB 服务端构建随收尾移除，约 5.8 GiB 中间归档和转换资料移至废纸篓，保留共享缓存及回退记录。
+
 2026-12-13 Web 默认分区的 iPhone 和 iPad 截图智能相簿
 - 基于 dev 4eb894ae0，沿用官方 v3.4.2，未同步上游。Go search_media、search_structured 及 HTTP 校验增加两种 Fork 结构化分类，保留原 isScreenshot 行为。Web media-categories、搜索管理器、搜索摘要、相簿浏览及三种语言沿用已保存搜索，首次显示全部星级，后续使用个人选择。openapi/README.md 记录扩展，不改官方 SDK、鉴权或数据库结构。
 - 以屏幕尺寸、描述和文件名识别，额外接纳缺相机参数的窄长竖图及指定 iPad 尺寸的历史编号图。推断可能误收壁纸、压缩照片，或漏掉裁剪和重命名截图。智能相簿按已有逻辑参与待整理过滤，不改原片、评级、主时间线排除设置或已有相簿成员。

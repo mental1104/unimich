@@ -133,14 +133,12 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     defer { try? FileManager.default.removeItem(at: resources.directory) }
                     try await resourceSize(job.id, Self.resourceBytes(resources))
                     try checkContext(validateContext)
-                    var downloadedDigest: String?
                     if !downloadedByDigest.isEmpty, resources.jpeg == nil {
-                        let digest = try await Self.originalChecksum(resources.primary.file)
-                        downloadedDigest = digest
+                        let digest = try await Self.verifiedDigest(resources.primary.exportChecksum, file: resources.primary.file)
                         let matches = downloadedByDigest[digest, default: []]
                         if !matches.isEmpty {
                             let motionDigest: String? = if let motion = resources.motion {
-                                try await Self.originalChecksum(motion.file)
+                                try await Self.verifiedDigest(motion.exportChecksum, file: motion.file)
                             } else {
                                 nil
                             }
@@ -206,19 +204,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                                                transferProgress: transferProgress, progress: { progress($0, result) })
                     } else {
                         // 普通原片的字节证明独立于可选云身份；不能因缺cloudID/creationDate跳过fresh校验。
-                        let originalChecksum: String? = if let downloadedDigest {
-                            downloadedDigest
-                        } else {
-                            try await Self.originalChecksum(resources.primary.file)
-                        }
-                        try checkContext(validateContext)
-                        let motionChecksum: String?
-                        if let motion = resources.motion {
-                            motionChecksum = try await Self.originalChecksum(motion.file)
-                            try checkContext(validateContext)
-                        } else {
-                            motionChecksum = nil
-                        }
+                        var motionChecksum: String?
                         if let motion = resources.motion {
                             let transferID = job.id
                             let receipt = try await client.reportingUpload(file: motion.file, filename: motion.name, created: resources.created,
@@ -227,6 +213,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                             guard let id = UUID(uuidString: receipt.id), ["created", "duplicate"].contains(receipt.status) else {
                                 throw LibraryWriteError.malformedResponse
                             }
+                            motionChecksum = try await Self.receiptDigest(receipt, client: client, file: motion)
                             try job.recordMotion(id)
                             try await checkpoint(job, scope: scope, validateContext: validateContext)
                             progress(job, result)
@@ -240,7 +227,8 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                         guard let primaryID = UUID(uuidString: primary.id), ["created", "duplicate"].contains(primary.status) else {
                             throw LibraryWriteError.malformedResponse
                         }
-                        try job.recordPrimary(primaryID, duplicate: primary.status == "duplicate", checksum: originalChecksum ?? primary.checksum)
+                        let originalChecksum = try await Self.receiptDigest(primary, client: client, file: resources.primary)
+                        try job.recordPrimary(primaryID, duplicate: primary.status == "duplicate", checksum: originalChecksum)
                         try await checkpoint(job, scope: scope, validateContext: validateContext)
                         progress(job, result)
                         try checkContext(validateContext)
@@ -252,11 +240,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                         else {
                             throw LibraryWriteError.malformedResponse
                         }
-                        if let originalChecksum {
-                            guard confirmed.checksum == originalChecksum, confirmed.isOffline == false else {
-                                throw LibraryWriteError.malformedResponse
-                            }
-                        }
+                        guard confirmed.checksum == originalChecksum, confirmed.isOffline == false else { throw LibraryWriteError.malformedResponse }
                         if job.requiresMotion {
                             guard let motionID = job.motionAssetID,
                                   confirmed.livePhotoVideoId.flatMap(UUID.init(uuidString:)) == motionID
@@ -276,7 +260,8 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                         }
                         if let metadata = preflight?.uploadMetadata[job.source] {
                             // 保存来源前必须确认这份实际摘要仍属于当前资产；只有ID回执不能生成byteVerified=true。
-                            guard let checksum = originalChecksum ?? primary.checksum, confirmed.checksum == checksum, confirmed.isOffline == false else {
+                            let checksum = originalChecksum
+                            guard confirmed.checksum == checksum, confirmed.isOffline == false else {
                                 throw LibraryWriteError.malformedResponse
                             }
                             try await client.recordBackupOrigin(assetID: primaryID, origin: PhotoBackupOrigin(metadata: metadata, checksum: checksum))
@@ -428,8 +413,6 @@ nonisolated struct PhotoBackupRunResult: Sendable {
         }
         for (role, file) in [(PhotoBackupImageRole.raw, resources.primary), (.jpeg, jpeg)] {
             try checkContext(validateContext)
-            let checksum = try await Self.originalChecksum(file.file)
-            try checkContext(validateContext)
             let transferID = job.id
             let uploaded = try await client.reportingUpload(file: file.file, filename: file.name, created: resources.created,
                                                             modified: resources.modified, favorite: resources.favorite, hidden: false, livePhotoVideoID: nil, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
@@ -437,6 +420,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
             guard let id = UUID(uuidString: uploaded.id), ["created", "duplicate"].contains(uploaded.status) else {
                 throw LibraryWriteError.malformedResponse
             }
+            let checksum = try await Self.receiptDigest(uploaded, client: client, file: file)
             let receipt = PhotoBackupImageReceipt(assetID: id, checksum: checksum, duplicate: uploaded.status == "duplicate")
             let asset = try await client.asset(id.uuidString)
             try checkContext(validateContext)
@@ -470,13 +454,29 @@ nonisolated struct PhotoBackupRunResult: Sendable {
               asset.checksum == receipt.checksum, asset.isOffline == false else { throw LibraryWriteError.malformedResponse }
     }
 
+    /// 只有本地计算摘要的真实传输端口可提供字节证据。其他端口不能用远端回执代替本机校验。
+    private static func receiptDigest(_ receipt: LibraryMutationClient.UploadResult, client: any PhotoBackupUploading,
+                                      file: PhotoBackupResources.File) async throws -> String {
+        if client is PhotoSyncRetryingUploader || client is LibraryMutationClient {
+            guard let digest = receipt.checksum else { throw LibraryWriteError.malformedResponse }
+            return digest
+        }
+        return try await verifiedDigest(file.exportChecksum, file: file.file)
+    }
+
+
+    private static func verifiedDigest(_ checksum: String?, file: URL) async throws -> String {
+        if let checksum { return checksum }
+        return try await originalChecksum(file)
+    }
+
     /// 从完整私有临时文件流式SHA1，不占主Actor、不接受空文件；当前Task取消在每块读取前传播。
     @concurrent private static func originalChecksum(_ file: URL) async throws -> String {
         var hash = Insecure.SHA1(); var count: Int64 = 0
         let handle = try FileHandle(forReadingFrom: file); defer { try? handle.close() }
         while true {
             try Task.checkCancellation()
-            guard let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty else { break }
+            guard let data = try autoreleasepool(invoking: { try handle.read(upToCount: 1024 * 1024) }), !data.isEmpty else { break }
             hash.update(data: data); count += Int64(data.count)
         }
         guard count > 0 else { throw PhotoBackupExportError(reason: .unsupportedResources) }

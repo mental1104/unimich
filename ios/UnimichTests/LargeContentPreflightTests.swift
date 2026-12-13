@@ -6,6 +6,27 @@ import Testing
 
 @Suite("Large video preflight")
 struct LargeContentPreflightTests {
+    @Test func preparedBatchDoesNotRehashOnDuplicate() async throws {
+        let fixture = LargePreflightFixture(busy: false, digest: "", proof: "")
+        let host = "cached-\(UUID().uuidString.lowercased()).invalid"
+        LargePreflightProtocol.fixtures.withLock { $0[host] = fixture }
+        defer { LargePreflightProtocol.fixtures.withLock { $0.removeValue(forKey: host) } }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LargePreflightProtocol.self]
+        let client = LibraryMutationClient(apiURL: URL(string: "https://\(host)/api")!, token: "synthetic", userID: UUID().uuidString, configuration: configuration)
+        defer { client.cancel() }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data("abc".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let cached = try await LibraryMutationClient.checksumValues(file)
+        #expect(cached.sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        async let first = client.uploadWithNetworkPolicy(file: file, filename: "one.jpg", created: .now, modified: .now, favorite: false, allowsCellularAccess: true, admission: .prepared(cached))
+        async let second = client.uploadWithNetworkPolicy(file: file, filename: "two.jpg", created: .now, modified: .now, favorite: false, allowsCellularAccess: true, admission: .prepared(cached))
+        let results = try await [first, second]
+        #expect(results.allSatisfy { $0.status == "duplicate" && $0.checksum == cached.base64 })
+        #expect(fixture.batchSizes.withLock { $0 } == [2])
+    }
+
     @Test(arguments: [false, true])
     func largeVideoNeverUploadsBeforeDefinitiveProof(busy: Bool) async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -50,6 +71,7 @@ struct LargeContentPreflightTests {
 private final nonisolated class LargePreflightFixture: Sendable {
     struct State { var challenge = false; var verified = false; var originalUploads = 0; var polls = 0; var activeProofs = 0; var peakProofs = 0 }
     let state = Mutex(State())
+    let batchSizes = Mutex<[Int]>([])
     let busy: Bool
     let digest: String
     let proof: String
@@ -71,7 +93,12 @@ private final nonisolated class LargePreflightFixture: Sendable {
         let response: [String: Any]
         if path.hasSuffix("bulk-upload-check") {
             let items = try #require(object["assets"] as? [[String: String]])
-            response = ["results": [["id": try #require(items.first?["id"]), "action": "accept"]]]
+            batchSizes.withLock { $0.append(items.count) }
+            if digest.isEmpty {
+                let results = try items.reversed().map { ["id": try #require($0["id"]), "action": "reject", "assetId": assetID] }
+                return try (200, JSONSerialization.data(withJSONObject: ["results": results]))
+            }
+            response = ["results": try items.map { ["id": try #require($0["id"]), "action": "accept"] }]
         } else if path.hasSuffix("capabilities") {
             response = ["enabled": true, "protocol": 1, "maxBytes": 67108864, "maxFileBytes": 9007199254740991, "proofProtocols": [1, 2]]
         } else if path.hasSuffix("challenges") {

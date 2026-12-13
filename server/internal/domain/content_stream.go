@@ -11,6 +11,15 @@ import (
 // InspectContentStream 从 reader 的当前位置读取至 EOF；ctx 取消终止读取，返回完整文件证据。
 // 只有可解析的小图像进入内存；视频、RAW 及大文件流式计算完整摘要，不随文件大小增长内存。
 func InspectContentStream(ctx context.Context, reader io.Reader) (ContentEvidence, error) {
+	return inspectStream(ctx, reader, false)
+}
+
+// InspectUploadStream 保留普通上传兼容性。图片解析失败只提供文件摘要，内容门禁仍会重新检查。
+func InspectUploadStream(ctx context.Context, reader io.Reader) (ContentEvidence, error) {
+	return inspectStream(ctx, reader, true)
+}
+
+func inspectStream(ctx context.Context, reader io.Reader, upload bool) (ContentEvidence, error) {
 	input := &contentContextReader{ctx: ctx, reader: reader}
 	// HEIF ftyp 最多包含 64 个兼容 brand，加上扩展头仍不足 512 字节。
 	prefix := make([]byte, 512)
@@ -29,7 +38,13 @@ func InspectContentStream(ctx context.Context, reader io.Reader) (ContentEvidenc
 			return ContentEvidence{}, err
 		}
 		if len(remaining)+n <= backupImageLimit {
-			return InspectContent(append(prefix, remaining...))
+			data := append(prefix, remaining...)
+			evidence, err := InspectContent(data)
+			if err != nil && upload {
+				_, _ = writer.Write(remaining)
+				return ContentEvidence{FileSHA1: one.Sum(nil), FileSHA256: two.Sum(nil), Size: int64(len(data))}, nil
+			}
+			return evidence, err
 		}
 		_, _ = writer.Write(remaining)
 		size += int64(len(remaining))
@@ -40,6 +55,9 @@ func InspectContentStream(ctx context.Context, reader io.Reader) (ContentEvidenc
 	}
 	size += more
 	if size == 0 {
+		if upload {
+			return ContentEvidence{}, nil
+		}
 		return InspectContent(nil)
 	}
 	return ContentEvidence{Version: ContentFingerprintVersion, Kind: "whole-file", Format: "binary",

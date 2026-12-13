@@ -383,6 +383,9 @@ private final nonisolated class NetworkRecoveryHTTPServer: Sendable {
         if request.httpMethod == "GET", url == endpoint.appending(path: "fork/content/capabilities") {
             return (404, Data())
         }
+        if request.httpMethod == "GET", url == endpoint.appending(path: "assets/statistics") {
+            return (200, Data(#"{"total":1}"#.utf8))
+        }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets/bulk-upload-check") {
             state.withLock { $0.check += 1 }
             if let failure {

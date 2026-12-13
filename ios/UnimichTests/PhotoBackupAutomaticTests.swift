@@ -129,7 +129,7 @@ struct PhotoBackupAutomaticTests {
             #expect(fixture.server.counts == [1, 1] && fixture.exporter.observations.count == 1)
             fixture.port.sources.append(.init(localID: "new-screenshot", modifiedAt: nil, kind: .photo))
             await fixture.request()?.value
-            #expect(fixture.server.counts == [2, 2] && fixture.exporter.observations.count == 2)
+            #expect(fixture.server.counts == [1, 2] && fixture.server.directUploads.withLock { $0 } == 1 && fixture.exporter.observations.count == 2)
             do {
                 let persistedSnapshot = try await fixture.coldJournal()
                 #expect(persistedSnapshot.jobs.allSatisfy { $0.stage == .completed })
@@ -989,6 +989,7 @@ private final nonisolated class AutomaticBackupHTTPServer: Sendable {
     let endpoint: URL
     private let failing: Mutex<Bool>
     private let requests = Mutex<[Int]>([0, 0])
+    let directUploads = Mutex(0)
     private let metadataAcknowledged = Mutex(false)
     var counts: [Int] {
         requests.withLock { $0 }
@@ -1024,6 +1025,15 @@ private final nonisolated class AutomaticBackupHTTPServer: Sendable {
             guard body == ["acks": ["SyncCompleteV1|11111111-1111-4111-8111-111111111111"]] else { throw URLError(.cannotDecodeContentData) }
             metadataAcknowledged.withLock { $0 = true }
             return (204, Data())
+        }
+        if request.httpMethod == "GET", url == endpoint.appending(path: "assets/statistics") {
+            return (200, Data(#"{"total":1}"#.utf8))
+        }
+        if request.httpMethod == "POST", url == endpoint.appending(path: "assets") {
+            guard request.value(forHTTPHeaderField: "x-immich-checksum") == nil,
+                  request.value(forHTTPHeaderField: "X-Unimich-SHA256") == nil else { throw URLError(.badServerResponse) }
+            directUploads.withLock { $0 += 1 }
+            return (200, Data(#"{"status":"duplicate","id":"22222222-2222-4222-8222-222222222222"}"#.utf8))
         }
         if request.httpMethod == "POST", url == endpoint.appending(path: "assets/bulk-upload-check") {
             let body = try Self.body(request)

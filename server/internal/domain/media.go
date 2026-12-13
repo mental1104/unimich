@@ -6,6 +6,7 @@ import "time"
 type StagedMedia struct {
 	Path, Name, Type string
 	Hash             []byte
+	Evidence         *ContentEvidence
 	Size             int64
 }
 

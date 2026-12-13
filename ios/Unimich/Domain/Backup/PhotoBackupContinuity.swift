@@ -48,6 +48,7 @@ nonisolated struct PhotoBackupPreflightPlan: Sendable {
     var downloadOrigins: [MediaDownloadOrigin] = []
     var downloadedSources = Set<PhotoBackupSource>()
     var downloadOriginsVerified = false
+    var precompute = true
 
     /// 三个集合完整分区；uploadMetadata仅附加已许可源的公开云身份，缺省空兼容无云ID与既有测试端口。
     init(allowed: Set<PhotoBackupSource>, existing: Set<PhotoBackupSource>, review: Set<PhotoBackupSource>,

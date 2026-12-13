@@ -6,6 +6,7 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"io"
+	"log/slog"
 	"path/filepath"
 	"time"
 )
@@ -113,6 +114,17 @@ func (s *Media) Upload(ctx context.Context, actor domain.Actor, input domain.Med
 
 // uploadOrdinary 只走原普通/分享上传事务，input为本次暂存数据；返回bool说明暂存文件是否已被资产引用。
 func (s *Media) uploadOrdinary(ctx context.Context, actor domain.Actor, input domain.MediaCreate) (domain.MediaResult, bool, error) {
+	// 直接上传没有客户端预检。用接收流的实际摘要先处理本人重复，避免配额及动态资源副作用。
+	// 并发未命中仍由 CreateMedia 的唯一约束及下方冲突分支收敛。
+	if input.File.Evidence != nil {
+		existing, err := s.Duplicate(ctx, actor, input.File.Hash)
+		if err != nil {
+			return domain.MediaResult{}, false, err
+		}
+		if existing != nil {
+			return *existing, false, s.attachSharedUpload(ctx, actor, existing.ID)
+		}
+	}
 	if actor.User.QuotaSize != nil && *actor.User.QuotaSize < actor.User.QuotaUsage+input.File.Size {
 		return domain.MediaResult{}, false, fault(domain.Invalid, "Quota has been exceeded!")
 	}
@@ -157,6 +169,9 @@ func (s *Media) uploadOrdinary(ctx context.Context, actor domain.Actor, input do
 	// 内容版本已经与资产原子提交，上传暂存文件可在响应或失败时回收；后续任务读取版本引用。
 	retained := true
 	if input.Content != nil {
+		if input.Content.Reused {
+			slog.Info("upload_deduplicated", "kind", "physical", "files", 1, "bytes", input.File.Size)
+		}
 		if err := s.content.Complete(ctx, *input.Content); err != nil {
 			return domain.MediaResult{}, true, err
 		}

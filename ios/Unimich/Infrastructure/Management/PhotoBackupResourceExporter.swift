@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Photos
 import Synchronization
@@ -5,7 +6,7 @@ import Synchronization
 /// 一次完整导出的临时原始资源；调用者负责清理directory，不将临时路径或文件字节写入持久队列。
 nonisolated struct PhotoBackupResources: Sendable {
     /// file为私有临时文件，name为服务端保存的原始文件名；二者不能互相替代。
-    struct File: Sendable { let file: URL; let name: String }
+    struct File: Sendable { let file: URL; let name: String; var exportChecksum: String? }
     let directory: URL
     let primary: File
     let motion: File?
@@ -54,6 +55,7 @@ nonisolated struct PhotoBackupExportError: Error, Sendable {
 
 /// 重新从授权照片库读取原始照片/视频、Live Photo动态及明确的RAW+JPEG双图；不改原片，不猜复杂资源完整性。
 @MainActor struct PhotoKitBackupResourceExporter: PhotoBackupResourceExporting {
+    var checkDownloadOrigins = false
     private let rawJPEGReader: any PhotoBackupRawJPEGResourceReading
 
     #if DEBUG
@@ -288,12 +290,12 @@ nonisolated struct PhotoBackupExportError: Error, Sendable {
     private func exportResource(_ resource: PHAssetResource, directory: URL, allowCloud: Bool) async throws -> PhotoBackupResources.File {
         try Task.checkCancellation()
         let file = directory.appending(path: UUID().uuidString).appendingPathExtension((resource.originalFilename as NSString).pathExtension)
-        let writer = try PhotoBackupResourceFileWriter(file: file)
+        let writer = try PhotoBackupResourceFileWriter(file: file, checkDownloadOrigins: checkDownloadOrigins)
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = allowCloud
         try await writer.read(resource, options: options)
         try Task.checkCancellation()
-        return .init(file: file, name: resource.originalFilename)
+        return .init(file: file, name: resource.originalFilename, exportChecksum: writer.exportChecksum)
     }
 }
 
@@ -347,18 +349,20 @@ final nonisolated class PhotoBackupResourceFileWriter: @unchecked Sendable {
         var requestID: PHAssetResourceDataRequestID?
         var finished = false
         var cancelled = false
+        var digest: Insecure.SHA1?
         var writeFailure: (any Error)?
     }
 
+    var exportChecksum: String? { state.withLock { $0.digest.map { Data($0.finalize()).base64EncodedString() } } }
     private let state: Mutex<State>
     private let manager = PHAssetResourceManager.default()
     private let cancelRequest: @Sendable (PHAssetResourceDataRequestID) -> Void
 
     /// file必须是新的私有临时路径；无法创建/打开时失败，不覆盖已有文件。
-    init(file: URL, cancelRequest: (@Sendable (PHAssetResourceDataRequestID) -> Void)? = nil) throws {
+    init(file: URL, checkDownloadOrigins: Bool = false, cancelRequest: (@Sendable (PHAssetResourceDataRequestID) -> Void)? = nil) throws {
         guard !FileManager.default.fileExists(atPath: file.path),
               FileManager.default.createFile(atPath: file.path, contents: nil) else { throw CocoaError(.fileWriteFileExists) }
-        state = try Mutex(State(handle: FileHandle(forWritingTo: file)))
+        state = try Mutex(State(handle: FileHandle(forWritingTo: file), digest: checkDownloadOrigins ? Insecure.SHA1() : nil))
         self.cancelRequest = cancelRequest ?? { PHAssetResourceManager.default().cancelDataRequest($0) }
     }
 
@@ -400,7 +404,7 @@ final nonisolated class PhotoBackupResourceFileWriter: @unchecked Sendable {
     private func write(_ data: Data) {
         let failure: (any Error)? = state.withLock { value in
             guard !value.finished, let handle = value.handle else { return nil }
-            do { try handle.write(contentsOf: data); return nil } catch { value.writeFailure = error; return error }
+            do { try handle.write(contentsOf: data); value.digest?.update(data: data); return nil } catch { value.writeFailure = error; return error }
         }
         if let failure {
             finish(failure)

@@ -1562,6 +1562,7 @@ private actor AlbumSyncHTTPServer {
             metadataAcknowledged = true
             return .init(status: 204, data: Data())
         }
+        if request.method == "GET", request.url.path == "/api/assets/statistics" { return try json(["total": 1]) }
         events.append((request.method, request.url.path))
         let path = request.url.path
         let targets = [albumSyncTarget1, albumSyncTarget2] + created.keys.sorted { $0.uuidString < $1.uuidString }

@@ -34,7 +34,7 @@ func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*
 	if err != nil {
 		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory requires verification; retry later"}
 	}
-	evidence, _, err := s.files.Inspect(ctx, input.Path)
+	evidence, err := s.uploadEvidence(ctx, input)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -60,6 +60,7 @@ func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*
 		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory changed; retry later"}
 	}
 	object, err := lease.Find(ctx)
+	reused := object != nil
 	if err != nil {
 		return nil, nil, err
 	}
@@ -107,7 +108,7 @@ func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*
 		return nil, nil, err
 	}
 	keep = true
-	return &domain.ContentBinding{MediaType: input.Type, PhotoOnly: input.Type == "IMAGE", Generation: generation, Object: *object, Evidence: evidence}, lease.Close, nil
+	return &domain.ContentBinding{Reused: reused, MediaType: input.Type, PhotoOnly: input.Type == "IMAGE", Generation: generation, Object: *object, Evidence: evidence}, lease.Close, nil
 }
 
 // NewMediaUploads 按图片、视频独立选择同步门禁；关闭的一类保留原上传路径。

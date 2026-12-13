@@ -3,7 +3,6 @@ package storage
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha1"
 	"errors"
 	"fmt"
 	"github.com/mental1104/immich/server/internal/domain"
@@ -75,8 +74,8 @@ func (s *MediaFiles) Stage(ctx context.Context, ownerID, name, extension, typeNa
 			_ = s.root.Remove(relative)
 		}
 	}()
-	hash := sha1.New()
-	size, e := io.Copy(io.MultiWriter(file, hash), reader)
+	evidence, e := domain.InspectUploadStream(ctx, io.TeeReader(reader, file))
+	size := evidence.Size
 	if e != nil {
 		return domain.StagedMedia{}, e
 	}
@@ -90,7 +89,7 @@ func (s *MediaFiles) Stage(ctx context.Context, ownerID, name, extension, typeNa
 		return domain.StagedMedia{}, e
 	}
 	keep = true
-	return domain.StagedMedia{Path: filepath.Join(s.location, relative), Name: name, Type: typeName, Size: size, Hash: hash.Sum(nil)}, nil
+	return domain.StagedMedia{Path: filepath.Join(s.location, relative), Name: name, Type: typeName, Size: size, Hash: evidence.FileSHA1, Evidence: &evidence}, nil
 }
 
 // relative 将本请求 file 的绝对路径限制到 upload 子树，返回受 os.Root 保护的相对路径。
