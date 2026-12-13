@@ -65,6 +65,17 @@ class UnimichIOSBuild
     end
   end
 
+  def simulator_command(device, command)
+    raise 'Usage: sim-run UDID COMMAND [ARGS...]' if device.to_s.empty? || command.empty?
+    device = device.upcase
+    locked(File.join(@locks, "device-#{Digest::SHA256.hexdigest(device)}.lock")) do
+      with_simulator(device) do
+        ok = system({ 'SIMULATOR_UDID' => device }, [command.first, command.first], *command.drop(1))
+        raise 'Simulator command failed.' unless ok
+      end
+    end
+  end
+
   private
 
   def prepare_environment
@@ -147,28 +158,58 @@ class UnimichIOSBuild
 
   def test
     device = @options[:device] || simulator
+    device = device.upcase if @options[:platform] == 'simulator'
     raise 'Device UDID required for physical-device tests.' if @options[:platform] == 'device' && !@options[:device]
     # 同一设备的安装与测试串行，避免一个聊天替换另一个聊天正在运行的 App。
     locked(File.join(@locks, "device-#{Digest::SHA256.hexdigest(device)}.lock")) do
       if @options[:platform] == 'simulator'
-        devices = JSON.parse(capture('xcrun', 'simctl', 'list', 'devices', '--json'))['devices'].values.flatten
-        state = devices.find { |d| d['udid'] == device }
-        capture('xcrun', 'simctl', 'boot', device) unless state && state['state'] == 'Booted'
-        capture('xcrun', 'simctl', 'bootstatus', device, '-b')
+        with_simulator(device) { run_tests(device) }
+      else
+        run_tests(device)
       end
-      results = File.join(@cache, 'results', @options[:session], @options[:platform])
-      FileUtils.mkdir_p(results)
-      result = File.join(results, Time.now.utc.strftime('%Y%m%dT%H%M%S.%6N') + "-#{Process.pid}.xcresult")
-      destination = "platform=#{@options[:platform] == 'device' ? 'iOS' : 'iOS Simulator'},id=#{device}"
-      args = ['xcodebuild', 'test-without-building', '-xctestrun', read_json(@receipt).fetch('manifest'),
-              '-destination', destination, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result]
-      args.concat(@options[:only].map { |name| "-only-testing:#{name}" })
-      begin
-        execute(args, File.join(@platform, 'test.log'))
-      ensure
-        # 默认仅保留最近两轮测试证据；发布验收证据另行导出。
-        Dir.glob(File.join(results, '*.xcresult')).sort_by { |path| [File.mtime(path), path] }.reverse.drop(2).each { |p| FileUtils.rm_rf(p) }
+    end
+  end
+
+  # Serialize admission across worktrees, counting manual boots and transitions too.
+  def with_simulator(device)
+    owned = false
+    waiting = false
+    loop do
+      ready = locked(File.join(@locks, 'simulator-admission.lock')) do
+        devices = JSON.parse(capture('xcrun', 'simctl', 'list', 'devices', '--json')).fetch('devices').values.flatten
+        target = devices.find { |d| d['udid'] == device }
+        raise 'Simulator unavailable.' unless target && target['isAvailable']
+        next true if target['state'] == 'Booted'
+        next false unless target['state'] == 'Shutdown' && devices.count { |d| d['state'] != 'Shutdown' } < 3
+
+        capture('xcrun', 'simctl', 'boot', device)
+        owned = true
+        true
       end
+      break if ready
+      warn 'Waiting for one of three simulator slots.' unless waiting
+      waiting = true
+      sleep 1
+    end
+    capture('xcrun', 'simctl', 'bootstatus', device, '-b')
+    yield
+  ensure
+    capture('xcrun', 'simctl', 'shutdown', device) if owned
+  end
+
+  def run_tests(device)
+    results = File.join(@cache, 'results', @options[:session], @options[:platform])
+    FileUtils.mkdir_p(results)
+    result = File.join(results, Time.now.utc.strftime('%Y%m%dT%H%M%S.%6N') + "-#{Process.pid}.xcresult")
+    destination = "platform=#{@options[:platform] == 'device' ? 'iOS' : 'iOS Simulator'},id=#{device}"
+    args = ['xcodebuild', 'test-without-building', '-xctestrun', read_json(@receipt).fetch('manifest'),
+            '-destination', destination, '-parallel-testing-enabled', 'NO', '-resultBundlePath', result]
+    args.concat(@options[:only].map { |name| "-only-testing:#{name}" })
+    begin
+      execute(args, File.join(@platform, 'test.log'))
+    ensure
+      # 默认仅保留最近两轮测试证据；发布验收证据另行导出。
+      Dir.glob(File.join(results, '*.xcresult')).sort_by { |path| [File.mtime(path), path] }.reverse.drop(2).each { |p| FileUtils.rm_rf(p) }
     end
   end
 
@@ -272,7 +313,11 @@ end
 
 if $PROGRAM_NAME == __FILE__
   begin
-    UnimichIOSBuild.new(ARGV).run
+    if ARGV.first == 'sim-run'
+      UnimichIOSBuild.new(['test']).simulator_command(ARGV[1], ARGV.drop(2))
+    else
+      UnimichIOSBuild.new(ARGV).run
+    end
   rescue StandardError => e
     warn e.message
     exit 1

@@ -1,3 +1,8 @@
+2026-12-13 Mac mini 模拟器限流和本地服务端镜像回收
+- 来源 dev 03253c920，未同步官方基线。AGENTS.md、docker/mac-development/ios-build.rb 和测试增加跨会话三台上限、排队、受管脚本与退出关机。新增 reclaim-images.py、install-image-reclaimer.py，登录和每 600 秒只读核对 NAS 同标签配置摘要并清理未引用的本地成品镜像。仅调整 Fork 开发工具，无 API、数据库、客户端或生产服务变更。
+- 15 项测试 56 个断言通过。真实第四台等待、腾位后启动并自动关机，sim-run 复用已有设备通过。Mac 首次核验回收 38 个，LaunchAgent 另回收 1 个，按历史交付记录一次性清理 17 个已被替代的旧版本，保留未确认导入的 timeline-exif-20261212。内置盘可用约 108 GB。手工从 Xcode 启动仍需遵守并发约束，交换空间由系统动态调节。
+- 回退时用 launchctl bootout gui/$(id -u)/xyz.unimich.reclaim-images 并移除对应用户 LaunchAgents plist，回退本次开发工具和约束。回收的本地镜像需要从留存副本恢复或重新构建。
+
 2026-12-13 日期节点统计在线视频，画布切换数量与百分比
 - 来源 dev ad5c7053d，Web 合入已发布的相册默认组 14793b059 并核对文件，官方 v3.4.2 未同步。timeline_dates.sql 和管理员统计保留图片 total，增加 videos、videoDates，日期节点按在线未删除图片和视频显示覆盖，视频原片待核验，数据库日期单列。无视频写入、表结构或官方 SDK 变更。PipelineCanvas、PipelineNode、QueueGraph 和 pipeline-runtime 增加进度显示切换，默认数量，排队与异常保留件数，零分母无百分比，未完成不舍入到 100%。
 - Mac 内置盘复用缓存。sqlc、隔离 PostgreSQL 17 范围与并发测试、Go vet、linux/amd64 API 构建通过。Web 3.4.2 TypeScript、定向 ESLint、Svelte、Vite、15 项单测、Chromium 模拟接口本地及 NAS 各 9 项通过。NAS date-media-1213-r1 API 运行摘要与健康通过，匿名 401，核验 1320 个 Web 文件及公网入口 e4219f39。真实账号和移动端未验证。清理 Web 隔离目录 151 MiB、传输包 22 MiB、API 临时产物和两端已有镜像的前轮重复传输包约 3.3 GiB。

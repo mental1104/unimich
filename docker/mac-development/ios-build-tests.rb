@@ -83,6 +83,35 @@ class UnimichIOSBuildTests < Minitest::Test
     calls.select { |c| c['action'] == 'build-for-testing' }
   end
 
+  def test_simulator_capacity_and_ownership
+    builder = UnimichIOSBuild.new(['test'], repo: @root)
+    devices = %w[a b c d].map do |id|
+      [id, { udid: id, isAvailable: true, state: id == 'd' ? 'Shutdown' : 'Booted' }]
+    end.to_h
+    path = ENV.fetch('MOCK_DEVICES')
+    File.write(path, JSON.generate(devices))
+    state = ->(id) { JSON.parse(File.read(path)).fetch(id).fetch('state') }
+    builder.send(:with_simulator, 'a') {}
+    assert_equal 'Booted', state.call('a')
+    waits = 0
+    builder.define_singleton_method(:sleep) do |_seconds|
+      waits += 1
+      raise 'queue stuck' if waits > 1
+      raise 'fourth booted early' unless state.call('d') == 'Shutdown'
+      devices['c'][:state] = 'Shutdown'
+      File.write(path, JSON.generate(devices))
+    end
+    error = assert_raises(RuntimeError) do
+      builder.send(:with_simulator, 'd') do
+        assert_equal 'Booted', state.call('d')
+        raise 'test failure'
+      end
+    end
+    assert_equal 'test failure', error.message
+    assert_equal 1, waits
+    assert_equal 'Shutdown', state.call('d')
+  end
+
   def test_unchanged_tests_reuse_products_and_filters_do_not_limit_the_build
     run_build('test', '--session', 'a', '--only-testing', 'UnimichTests/First')
     run_build('test', '--session', 'a', '--only-testing', 'UnimichTests/Second')
