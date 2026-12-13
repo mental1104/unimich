@@ -169,6 +169,10 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 			if _, e = presetEnum(value, "phone-video", "screenshot", "iphone-screenshot", "ipad-screenshot", "delta-screenshot", "steam-screenshot", "switch-screenshot", "3ds-screenshot"); e != nil {
 				return nil, e
 			}
+		case "pixelSizes":
+			if !validPixelSizes(value) {
+				return nil, invalidBody()
+			}
 		case "resolution":
 			if _, e = presetEnum(value, "720p", "1080p", "2k", "4k"); e != nil {
 				return nil, e

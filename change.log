@@ -1,3 +1,8 @@
+2026-12-13 搜索与智能相册共用像素尺寸条件
+- 来源 dev 59e3e5cd7，沿用官方 v3.4.2，未同步上游。PixelSizeEditor 在搜索和 SavedSearchEditor 中共用，支持最多 32 组宽高、逐组横竖互换及窄长竖图。原 iPhone 和 iPad 分类在编辑草稿展开，保存后写入 pixelSizes，未保存的规则与旧链接仍可用。其他内置分类也能从搜索栏选择。
+- Go 结构化搜索 forkPixelSize.in 和智能规则校验使用同一白名单，参数绑定后逐对比较，与其他字段取交集。openapi/README.md 记录 Fork 扩展，不改官方 SDK、鉴权、库表和原片。Mac mini 通过 Go vet、16 项接口和隔离 PostgreSQL 测试、Web 3.4.2 ESLint、tsc、Svelte 检查、30 项单测与 Vite 构建。本地 Chromium 17 项通过，包含尺寸回显、宽高编辑、移除、重加及保存其余条件。
+- NAS linux/amd64 API pixelsize-1213-r4 摘要与健康核验通过，后续 scopesort-1213-r2 构建保留尺寸条件。Web 保留并行 DAG 调整，入口摘要通过。线上静态资源 Chromium 配合模拟接口通过 17 项，真实账号及原生客户端未验证。回退前需导出并处理已保存的 pixelSizes 规则，避免旧服务无法解析，再同步回退 Web 和 API。
+
 2026-12-13 队列有向图旁路与主链路分行
 - 来源 dev 59e3e5cd7，沿用官方 v3.4.2，未同步上游。Web pipeline-layout.ts 按主链路边固定行，内容指纹和照片版本配对上移，人脸检测与识别保留水平连接。保留 Fork 拓扑，不改队列、API、数据库或原生端。
 - asset-pipeline.spec.ts 核对全图、单资产与紧凑布局。Mac mini Web 3.4.2 的 ESLint、TypeScript、Vite 构建、19 项单测通过。Chromium 本地和 NAS 各通过 9 项队列页面用例和独立中文截图检查，采用模拟接口，真实账号与原生客户端未验证。

@@ -1,7 +1,8 @@
 import { MediaType, QueryType } from '#lib/constants.ts';
 import type { SearchExifCondition, SearchFilter } from '#lib/types.ts';
 import type { DirectoryRule, FileNameRule } from '#lib/utils/file-search-rules.ts';
-import { mediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
+import { mediaCategories, selectableMediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
+import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
 import type { MediaResolution } from '@immich/sdk';
 import { DateTime } from 'luxon';
 import type { MessageFormatter } from 'svelte-i18n';
@@ -28,6 +29,7 @@ export interface SearchPresetConditions {
   mediaType?: MediaType.Image | MediaType.Video;
   isPanorama?: true;
   mediaCategory?: MediaCategory;
+  pixelSizes?: string[];
   resolution?: MediaResolution;
   orientation?: SearchFilter['orientation'];
   rating?: number | null;
@@ -63,6 +65,7 @@ export function captureSearchConditions(filter: SearchFilter): SearchPresetCondi
     mediaType: filter.mediaType === MediaType.All ? undefined : filter.mediaType,
     isPanorama: filter.isPanorama ? true : undefined,
     mediaCategory: filter.mediaCategory,
+    pixelSizes: filter.pixelSizes?.length ? [...filter.pixelSizes] : undefined,
     resolution: filter.resolution,
     orientation: filter.orientation,
     rating: filter.rating,
@@ -98,6 +101,7 @@ export function getSearchConditionAtoms(
     mediaType: t('media'),
     isPanorama: t('panorama'),
     mediaCategory: t('media_categories'),
+    pixelSizes: t('pixel_size'),
     resolution: t('resolution'),
     orientation: t('orientation'),
     rating: t('rating'),
@@ -120,6 +124,10 @@ export function getSearchConditionAtoms(
       }
       case 'query': {
         detail = conditions.query!.value;
+        break;
+      }
+      case 'pixelSizes': {
+        detail = pixelSizeLabel(conditions.pixelSizes!, t);
         break;
       }
       case 'mediaCategory': {
@@ -173,6 +181,7 @@ export function applySearchConditions(target: SearchFilter, conditions: SearchPr
   if (conditions.mediaType !== undefined) target.mediaType = conditions.mediaType;
   if (conditions.isPanorama !== undefined) target.isPanorama = conditions.isPanorama;
   if (conditions.mediaCategory !== undefined) target.mediaCategory = conditions.mediaCategory;
+  if (conditions.pixelSizes) target.pixelSizes = [...conditions.pixelSizes];
   if (conditions.resolution !== undefined) target.resolution = conditions.resolution;
   if (conditions.orientation !== undefined) target.orientation = conditions.orientation;
   if (conditions.rating !== undefined) target.rating = conditions.rating;
@@ -198,7 +207,7 @@ export function combineSearchConditions(atoms: readonly SearchConditionAtom[]): 
 }
 
 /** 内置项沿用既有来源识别规则，集中在登记弹框展示，不再占用原子筛选菜单。 */
-export const builtInSearchPresets = mediaCategories.map((category) => ({
+export const builtInSearchPresets = selectableMediaCategories.map((category) => ({
   id: `builtin:${category.id}`,
   title: category.title,
   description: category.description,

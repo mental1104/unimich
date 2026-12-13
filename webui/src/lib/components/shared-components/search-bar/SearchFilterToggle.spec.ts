@@ -136,3 +136,25 @@ test('toggles location options including unknown and toggles tags from the picke
     searchManager.reset();
   }
 });
+
+test('searches by paired pixel dimensions and restores them', async () => {
+  await authManager.load();
+  searchManager.reset();
+  try {
+    await render(SearchBarHost);
+    await page.getByRole('combobox').click();
+    await button('search_panel_more').click();
+    await button('pixel_size').click();
+    await page.getByRole('textbox', { name: 'width', exact: true }).fill('1179');
+    await page.getByRole('textbox', { name: 'height', exact: true }).fill('2556');
+    await page.getByRole('checkbox', { name: 'pixel_rotate' }).click();
+    const query = searchManager.query;
+    expect(query.filter).toMatchObject({ forkPixelSize: { in: ['1179x2556:rotate'] } });
+    searchManager.setQuery(query);
+    expect(searchManager.filter.pixelSizes).toEqual(['1179x2556:rotate']);
+    searchManager.removeConditionAtom('pixelSizes');
+    expect(searchManager.query.filter).toBeUndefined();
+  } finally {
+    searchManager.reset();
+  }
+});

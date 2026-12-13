@@ -46,6 +46,7 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
+  import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
     AssetVisibility,
@@ -554,7 +555,7 @@
       description: $t('description'),
       queryAssetId: $t('query_asset_id'),
       ocr: $t('ocr'),
-      filter: '曝光条件',
+      filter: $t('filter_by'),
     };
     return keyMap[key] || key;
   }
@@ -564,6 +565,8 @@
     const operators: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' };
     return Object.entries(filter)
       .flatMap(([field, conditions]) => {
+        if (field === 'forkPixelSize')
+          return $t('pixel_size') + ' · ' + pixelSizeLabel((conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');
         if (field === 'forkIpadScreenshot') return $t('ipad_screenshots');
         return Object.entries(conditions).map(

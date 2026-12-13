@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/mental1104/immich/server/internal/domain"
 )
 
 func TestAppleScreenshotMembership(t *testing.T) {
@@ -31,6 +32,26 @@ func TestAppleScreenshotMembership(t *testing.T) {
  (16,'VIDEO',1668,2388),(17,'IMAGE',null,2388),(18,'IMAGE',1179,null);`)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		sizes []string
+		want  string
+	}{
+		{[]string{"1179x2556"}, "1,6"},
+		{[]string{"1179x2556:rotate", "2388x1668"}, "1,2,3,6"},
+		{[]string{"1179x2087", "2556x1179"}, "3,10"},
+		{[]string{"tall-portrait"}, "1,6,7"},
+	} {
+		b := searchSQL{}
+		pred, err := b.structuredCondition(domain.SearchCondition{Field: "forkPixelSize", Operator: "in", Value: domain.SearchValue{Kind: domain.SearchTexts, Texts: tc.sizes}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		err = conn.QueryRow(ctx, `SELECT string_agg(id::text,',' order by id) FROM asset WHERE `+pred, b.args...).Scan(&got)
+		if err != nil || got != tc.want {
+			t.Fatalf("%v: got %q want %q err %v", tc.sizes, got, tc.want, err)
+		}
 	}
 	for field, want := range map[string]string{"forkIphoneScreenshot": "1,3,7", "forkIpadScreenshot": "2,4,11,12,13,15", "isScreenshot": "1"} {
 		pred, ok := mediaSearchPredicate(field, "")

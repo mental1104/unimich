@@ -49,11 +49,13 @@ func mediaSearchPredicate(field, value string) (string, bool) {
 	return "", false
 }
 
+const tallPortrait = "(asset.width BETWEEN 360 AND 1800 AND asset.height BETWEEN asset.width*2.14 AND asset.width*2.19)"
+
 // 两个智能相簿只看图片尺寸。历史窄长竖图也归入手机，平板只接受明确的屏幕尺寸。
 func appleScreenshotPredicate(sizes string, includeTallPortrait bool) string {
 	screen := "(least(asset.width,asset.height),greatest(asset.width,asset.height)) IN (" + sizes + ")"
 	if includeTallPortrait {
-		screen += " OR (asset.width BETWEEN 360 AND 1800 AND asset.height BETWEEN asset.width*2.14 AND asset.width*2.19)"
+		screen += " OR " + tallPortrait
 	}
 	return "coalesce(asset.type='IMAGE' AND (" + screen + "),false)"
 }

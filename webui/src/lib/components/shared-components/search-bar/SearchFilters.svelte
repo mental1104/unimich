@@ -8,6 +8,7 @@
   import { mdiChevronDown, mdiChevronRight, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
+  import PixelSizeEditor from './PixelSizeEditor.svelte';
   import SearchButton from './SearchButton.svelte';
   import SearchExifSection from './SearchExifSection.svelte';
   import SearchHistorySection from './SearchHistorySection.svelte';
@@ -292,6 +293,8 @@
                 >
               {/each}
             </div>
+          {:else if active.editor.kind === 'pixelSizes'}
+            <PixelSizeEditor bind:sizes={searchManager.filter.pixelSizes} />
           {:else if active.editor.kind === 'custom'}
             <active.editor.component />
           {:else}

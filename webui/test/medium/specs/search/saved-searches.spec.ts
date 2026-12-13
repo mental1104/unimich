@@ -491,7 +491,7 @@ for (const [mediaCategory, flag] of [
   });
 }
 
-test('edits and re-adds the screenshot category without losing other conditions', async ({
+test('edits and re-adds the screenshot dimensions without losing other conditions', async ({
   page,
   context,
   api,
@@ -515,19 +515,26 @@ test('edits and re-adds the screenshot category without losing other conditions'
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const field = dialog.getByRole('combobox', { name: '筛选条件' });
-  const value = dialog.getByRole('combobox', { name: '条件值' });
-  await dialog.getByRole('button', { name: '编辑: 媒体分类 · iPad截图' }).click();
-  await expect(field).toHaveValue('mediaCategory');
-  await expect(value).toHaveValue('ipad-screenshot');
-  await expect(value.locator('option[value="phone-video"]')).toHaveCount(0);
-  await value.selectOption('iphone-screenshot');
-  await expect(dialog.getByText(/19\.5:9|2\.14/)).toBeVisible();
-  await dialog.getByRole('button', { name: '完成' }).click();
-  await dialog.getByRole('button', { name: '移除条件: 媒体分类 · iPhone截图' }).click();
-  await field.selectOption('mediaCategory');
-  await value.selectOption('iphone-screenshot');
+  await dialog.getByRole('button', { name: /编辑: 像素尺寸/ }).click();
+  await expect(field).toHaveValue('pixelSizes');
+  const widths = dialog.getByRole('textbox', { name: '宽度' });
+  const heights = dialog.getByRole('textbox', { name: '高度' });
+  await expect(widths).toHaveCount(10);
+  await expect(widths.first()).toHaveValue('768');
+  await expect(heights.first()).toHaveValue('1024');
+  await widths.first().fill('888');
+  await dialog.getByRole('button', { name: '完成', exact: true }).click();
+  await expect(dialog.getByText(/像素尺寸 · 888 × 1024/)).toBeVisible();
+  await dialog.getByRole('button', { name: /移除条件: 像素尺寸/ }).click();
+  await field.selectOption('pixelSizes');
+  await widths.first().fill('1234');
+  await heights.first().fill('2345');
+  await dialog.getByRole('checkbox', { name: '横竖互换' }).check();
   await dialog.getByRole('button', { name: '添加条件' }).click();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(saved).toMatchObject({ conditions: { ...preset.conditions, mediaCategory: 'iphone-screenshot' } });
+  expect(saved).toMatchObject({
+    conditions: { mediaType: MediaType.Image, pixelSizes: ['1234x2345:rotate'], isFavorite: true },
+  });
+  expect(saved).not.toHaveProperty('conditions.mediaCategory');
 });

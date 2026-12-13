@@ -78,3 +78,7 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 已保存搜索的 `conditions.mediaCategory` 支持 `iphone-screenshot` 和 `ipad-screenshot`。Web 在结构化 `filter` 中分别发送 `forkIphoneScreenshot` 或 `forkIpadScreenshot`，值为 `{"eq":true}`。两者沿用现有搜索的权限与可见性，均为 Fork 扩展，不改变官方 SDK 和原有 `isScreenshot` 条件。
 
 两类均只按图片像素尺寸识别，横竖屏均匹配，不要求目录、文件名、扩展名或 EXIF。iPhone 还接纳宽 360–1800 像素且高宽比 2.14–2.19 的历史竖图。iPad 仅匹配列出的屏幕尺寸，避免按比例收入全部 4:3 图片。相同尺寸的非截图也会命中，不写入资产元数据。
+
+### 自定义像素尺寸
+
+Web 搜索和智能相簿编辑器使用同一套宽高条件。已保存条件 `pixelSizes` 与结构化查询 `filter.forkPixelSize.in` 均为 1 至 32 个字符串。每组为 `宽x高`，两边均为 1 至 999999 的整数，例如 `1179x2556`。后缀 `:rotate` 同时匹配交换宽高。特殊项 `tall-portrait` 保留上述历史竖图范围。组内宽高一起匹配，多组取并集，和其他条件取交集。可用于照片或视频，不占用文件名规则的 or 分支。旧截图分类继续可查，在编辑器中展开为可修改的尺寸。此扩展沿用现有鉴权，无需修改官方 SDK。

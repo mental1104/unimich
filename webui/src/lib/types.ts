@@ -79,6 +79,7 @@ export type SearchFilter = {
   /** 仅筛选全景，可与照片／视频等已有条件组合。 */
   isPanorama?: boolean;
   mediaCategory?: MediaCategory;
+  pixelSizes?: string[];
   resolution?: MetadataSearchDto['resolution'];
   /** 构图方向；缺省时不按方向过滤。 */
   orientation?: 'landscape' | 'portrait';

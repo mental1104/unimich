@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MediaType } from '#lib/constants.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
-  import { mediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
+  import { mediaCategories, selectableMediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
   import { Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import SearchButton from './SearchButton.svelte';
@@ -21,7 +21,7 @@
       <SearchButton checked active={!searchManager.filter.mediaCategory} onclick={() => selectCategory(undefined)}>
         {$t('all')}
       </SearchButton>
-      {#each mediaCategories as category (category.id)}
+      {#each selectableMediaCategories as category (category.id)}
         <SearchButton
           checked
           active={searchManager.filter.mediaCategory === category.id}

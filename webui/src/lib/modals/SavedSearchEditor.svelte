@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PixelSizeEditor from '#lib/components/shared-components/search-bar/PixelSizeEditor.svelte';
   import { MediaType, QueryType } from '#lib/constants.ts';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
@@ -11,6 +12,7 @@
   import type { SearchExifCondition } from '#lib/types.ts';
   import { groupPath } from '#lib/utils/album-directory.ts';
   import type { FileNameRule } from '#lib/utils/file-search-rules.ts';
+  import { editableSizes } from '#lib/utils/pixel-sizes.ts';
   import {
     builtInSearchPresets,
     combineSearchConditions,
@@ -53,8 +55,9 @@
       (groupName ? (folders.find((f) => f.name.trim() === groupName)?.id ?? 'group:' + groupName) : ''),
   );
 
-  let atoms = $state(getSearchConditionAtoms(preset?.conditions ?? conditions, $t));
-  let field = $state<SearchRuleField>('mediaType');
+  let atoms = $state(getSearchConditionAtoms(editableSizes(preset?.conditions ?? conditions), $t));
+  let field = $state<SearchRuleField | 'pixelSizes'>('mediaType');
+  let sizes = $state<string[]>();
   let value = $state('image');
   let fileOperator = $state<FileNameRule['operator']>('startsWith');
   let recursive = $state(true);
@@ -77,6 +80,7 @@
   const selectedCategory = $derived(categories.find((item) => item.conditions.mediaCategory === value));
   const fields = [
     ['mediaType', 'media'],
+    ['pixelSizes', 'pixel_size'],
     ['mediaCategory', 'media_categories'],
     ['fileName', 'search_file_name'],
     ['directory', 'search_directory'],
@@ -103,11 +107,12 @@
     return exif?.field ?? fields.find(([id]) => id === atom.id && id !== 'isFavorite' && id !== 'isArchive')?.[0];
   }
 
-  async function editCondition(atom: SearchConditionAtom, key: SearchRuleField) {
+  async function editCondition(atom: SearchConditionAtom, key: SearchRuleField | 'pixelSizes') {
     editing = atom;
     field = key;
     error = false;
     const c = atom.conditions;
+    sizes = c.pixelSizes ? [...c.pixelSizes] : undefined;
     const exif = c.exifConditions?.[0];
     operator = exif?.operator ?? 'eq';
     fileOperator = c.fileName?.operator ?? 'startsWith';
@@ -125,6 +130,7 @@
 
   function resetEditor() {
     editing = undefined;
+    sizes = undefined;
     field = 'mediaType';
     value = MediaType.Image;
     error = false;
@@ -133,11 +139,23 @@
   /** @returns 校验输入后按稳定原子ID替换同字段槽位；EXIF上下界保持独立。无效输入保留旧条件。 */
   function add() {
     try {
+      if (field === 'pixelSizes' && (!sizes?.length || !form.reportValidity())) {
+        error = true;
+        return;
+      }
       const added = getSearchConditionAtoms(
-        createSearchRule(field, value, operator, (editing?.conditions.query?.type as QueryType) ?? QueryType.SMART, {
-          operator: fileOperator,
-          recursive,
-        }),
+        field === 'pixelSizes'
+          ? { pixelSizes: [...new Set(sizes)] }
+          : createSearchRule(
+              field,
+              value,
+              operator,
+              (editing?.conditions.query?.type as QueryType) ?? QueryType.SMART,
+              {
+                operator: fileOperator,
+                recursive,
+              },
+            ),
         $t,
       );
       // 修改 EXIF 运算符时不能覆盖另一条已有边界。
@@ -146,7 +164,7 @@
         return;
       }
       atoms = [...atoms.filter((atom) => atom.id !== editing?.id && added.every(({ id }) => id !== atom.id)), ...added];
-      if (editing) resetEditor();
+      if (editing || field === 'pixelSizes') resetEditor();
       error = false;
     } catch {
       error = true;
@@ -166,9 +184,9 @@
   }
   /** @returns 仅持久化当前草稿；日期倒置时拒绝保存，失败保留表单，成功关闭弹框。 */
   async function save() {
-    if (editing) {
+    if (editing || (field === 'pixelSizes' && sizes?.length)) {
       add();
-      if (editing) return;
+      if (editing || error) return;
     }
     const conditions = combineSearchConditions(atoms);
     if (conditions.takenAfter && conditions.takenBefore && conditions.takenAfter > conditions.takenBefore) {
@@ -277,6 +295,7 @@
             class="min-w-32 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={field}
             onchange={() => {
+              sizes = field === 'pixelSizes' && draft.pixelSizes ? [...draft.pixelSizes] : undefined;
               if (field === 'mediaCategory') value = draft.mediaCategory ?? '';
               else if (field === 'mediaType') value = categoryType ?? MediaType.Image;
               else value = field === 'rating' ? '5' : '';
@@ -323,6 +342,8 @@
                 disabled={categoryType === MediaType.Image}>{$t('videos')}</option
               >
             </select>
+          {:else if field === 'pixelSizes'}
+            <PixelSizeEditor bind:sizes />
           {:else if field === 'mediaCategory'}
             <select
               class="max-w-full min-w-0 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
@@ -356,7 +377,12 @@
           {#if field === 'directory'}<label class="flex items-center gap-2 text-sm"
               ><input type="checkbox" bind:checked={recursive} />{$t('search_directory_recursive')}</label
             >{/if}
-          <Button type="submit" variant="outline" disabled={busy || (field === 'mediaCategory' && !selectedCategory)}
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={busy ||
+              (field === 'pixelSizes' && !sizes?.length) ||
+              (field === 'mediaCategory' && !selectedCategory)}
             >{$t(editing ? 'done' : 'saved_searches_add_condition')}</Button
           >
           {#if editing}<Button type="button" variant="ghost" onclick={resetEditor}>{$t('cancel')}</Button>{/if}

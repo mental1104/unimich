@@ -27,6 +27,7 @@ import SearchDeviceSection from './SearchDeviceSection.svelte';
 import SearchDirectorySection from './SearchDirectorySection.svelte';
 import SearchFileNameSection from './SearchFileNameSection.svelte';
 import SearchLocationSection from './SearchLocationSection.svelte';
+import SearchMediaCategorySection from './SearchMediaCategorySection.svelte';
 import SearchPeopleFilter from './SearchPeopleFilter.svelte';
 import SearchResolutionSection from './SearchResolutionSection.svelte';
 import SearchTagsFilter from './SearchTagsFilter.svelte';
@@ -47,7 +48,11 @@ export interface SearchFilterDefinition {
   fields: Array<keyof SearchPresetConditions>;
   common?: boolean;
   combination?: 'search-mode';
-  editor: { kind: 'choices'; choices: SearchChoice[] } | { kind: 'custom'; component: Component } | { kind: 'exif' };
+  editor:
+    | { kind: 'choices'; choices: SearchChoice[] }
+    | { kind: 'custom'; component: Component }
+    | { kind: 'pixelSizes' }
+    | { kind: 'exif' };
 }
 
 export function isSmartAlbumFilter(item: SearchFilterDefinition) {
@@ -161,6 +166,24 @@ export function getSearchFilterDefinitions(
       icon: mdiTune,
       fields: ['exifConditions'],
       editor: { kind: 'exif' },
+    },
+    {
+      id: 'pixelSizes',
+      title: t('pixel_size'),
+      description: t('pixel_size_hint'),
+      group: 'content',
+      icon: mdiImageSizeSelectLarge,
+      fields: ['pixelSizes'],
+      editor: { kind: 'pixelSizes' },
+    },
+    {
+      id: 'mediaCategory',
+      title: t('media_categories'),
+      description: t('media_type_description'),
+      group: 'content',
+      icon: mdiImage,
+      fields: ['mediaCategory'],
+      editor: { kind: 'custom', component: SearchMediaCategorySection },
     },
     {
       id: 'resolution',
@@ -317,6 +340,7 @@ export function describeSearchAtom(atom: SearchConditionAtom, t: MessageFormatte
 export function searchRelationshipMode(filter: SearchFilter, clipEnabled: boolean): 'any' | 'all' {
   return Boolean(filter.fileName) ||
     Boolean(filter.directory) ||
+    Boolean(filter.pixelSizes?.length) ||
     filter.exifConditions.length > 0 ||
     (clipEnabled && Boolean(filter.queryAssetId))
     ? 'any'

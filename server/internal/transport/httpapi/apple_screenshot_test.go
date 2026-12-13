@@ -18,3 +18,14 @@ func TestAppleScreenshotPreset(t *testing.T) {
 		}
 	}
 }
+
+func TestAppleScreenshotPixelSizes(t *testing.T) {
+	for _, s := range []string{`["1179x2556:rotate","tall-portrait"]`, `["123x456"]`, `[]`, `["0x23"]`, `["1x-2"]`, `["1x2:bad"]`, `["1234567x1"]`, `["1x2) OR true"]`, `null`} {
+		valid := s == `["1179x2556:rotate","tall-portrait"]` || s == `["123x456"]`
+		_, pe := presetConditions(json.RawMessage(`{"pixelSizes":` + s + `}`))
+		_, se := parseSearchBranch(json.RawMessage(`{"forkPixelSize":{"in":`+s+`}}`), true)
+		if (pe == nil) != valid || (se == nil) != valid {
+			t.Fatalf("%s: preset=%v search=%v", s, pe, se)
+		}
+	}
+}

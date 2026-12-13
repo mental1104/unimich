@@ -1,6 +1,7 @@
 import { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
 import { MediaType, QueryType } from '#lib/constants.ts';
 import { getSearchPresetQuery, searchManager } from '#lib/managers/search-manager.svelte.ts';
+import { editableSizes } from '#lib/utils/pixel-sizes.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 import { goto } from '$app/navigation';
 
@@ -195,4 +196,16 @@ it('uses the same text query for every legacy mode', () => {
     expect('originalPath' in dto ? dto.originalPath : undefined).toBeUndefined();
     expect(dto.ocr).toBeUndefined();
   }
+});
+
+test('keeps dimensions paired alongside filename alternatives and a saved phone rule', () => {
+  const legacy = { mediaCategory: 'iphone-screenshot', mediaType: MediaType.Image } as const;
+  const draft = editableSizes(legacy);
+  expect(legacy.mediaCategory).toBe('iphone-screenshot');
+  expect(draft.mediaCategory).toBeUndefined();
+  expect(draft.pixelSizes).toContain('1179x2556:rotate');
+  expect(draft.pixelSizes).toContain('tall-portrait');
+  const query = getSearchPresetQuery({ ...draft, fileName: { operator: 'startsWith', values: ['A', 'B'] } });
+  expect(query.filter).toMatchObject({ forkPixelSize: { in: draft.pixelSizes }, type: { eq: 'IMAGE' } });
+  expect(query.filter?.or).toHaveLength(2);
 });

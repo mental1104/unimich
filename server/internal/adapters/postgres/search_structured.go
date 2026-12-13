@@ -155,6 +155,28 @@ func (b *searchSQL) structuredCondition(condition domain.SearchCondition) (strin
 	switch field {
 	case "personIds", "tagIds", "albumIds":
 		return b.structuredIDs(condition)
+	case "forkPixelSize":
+		var matches []string
+		for _, size := range value.Texts {
+			if size == "tall-portrait" {
+				matches = append(matches, tallPortrait)
+				continue
+			}
+			pair, rotate := strings.CutSuffix(size, ":rotate")
+			width, height, ok := strings.Cut(pair, "x")
+			if !ok {
+				return "", errors.New("invalid pixel size")
+			}
+			w, h := b.bind(width)+"::text::int", b.bind(height)+"::text::int"
+			matches = append(matches, "(asset.width="+w+" AND asset.height="+h+")")
+			if rotate && width != height {
+				matches = append(matches, "(asset.width="+h+" AND asset.height="+w+")")
+			}
+		}
+		if len(matches) == 0 {
+			return "", errors.New("empty pixel sizes")
+		}
+		return "coalesce((" + strings.Join(matches, " OR ") + "),false)", nil
 	case "isMotion":
 		if value.Flag {
 			return `asset."livePhotoVideoId" IS NOT NULL`, nil

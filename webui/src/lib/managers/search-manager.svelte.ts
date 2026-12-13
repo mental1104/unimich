@@ -87,6 +87,7 @@ class SearchManager {
       filter.mediaType !== MediaType.All ||
       filter.isPanorama ||
       filter.mediaCategory ||
+      filter.pixelSizes?.length ||
       filter.resolution ||
       filter.orientation ||
       filter.rating !== undefined ||
@@ -197,6 +198,7 @@ class SearchManager {
     if (source.mediaType !== MediaType.All) target.mediaType = source.mediaType;
     target.isPanorama ||= source.isPanorama;
     target.mediaCategory = source.mediaCategory || target.mediaCategory;
+    target.pixelSizes = source.pixelSizes ?? target.pixelSizes;
     target.resolution = source.resolution || target.resolution;
     target.orientation = source.orientation || target.orientation;
     if (source.rating !== undefined) target.rating = source.rating;
@@ -338,6 +340,7 @@ class SearchManager {
         }
         return searchQuery[flag];
       })?.id,
+      pixelSizes: (structured as { forkPixelSize?: { in: string[] } } | undefined)?.forkPixelSize?.in,
       resolution: searchQuery.resolution,
       orientation: searchQuery.orientation,
     };
@@ -366,6 +369,7 @@ class SearchManager {
 
     const exifFilter: ApiSearchFilter = fileSearchFilter(filter);
     // Fork 设备分类只使用结构化分支，避免旧版平铺接口忽略未知字段。
+    if (filter.pixelSizes?.length) Object.assign(exifFilter, { forkPixelSize: { in: [...filter.pixelSizes] } });
     const flag = mediaCategories.find(({ id }) => id === filter.mediaCategory)?.flag;
     if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot')
       Object.assign(exifFilter, { [flag]: { eq: true } });
