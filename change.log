@@ -1,3 +1,9 @@
+2026-12-13 日期固化复核异常日期、厂商警告与无日期视频
+- 来源 dev bc93c5cff，沿用上游 v3.4.2，本轮无上游同步。保留 Fork 范围、原片保护和视频用户确认。worker_timeline_date 对无冲突、锁定时间与图库一致的单张 IFD0 JPEG 只读确认。worker_timeline_notice 对指定厂商目录警告要求 ExifTool 和 exiv2 交叉核对、手机和图库时间相符并保留警告。未放宽写入检查。
+- timeline_dates.sql、sqlc、任务账本和统计增加实测无日期视频的数据库日期核验及可选 videoDatabaseOnly 计数。Web QueueGraph、pipeline-runtime 和英简繁翻译纳入同一主进度并区分完成来源。无迁移、原生端或官方接口变更。
+- 隔离 PostgreSQL 17 范围与共享组、应用日期 race、Linux amd64 vet 和实际容器合成文件存储测试通过。macOS 存储包因 Linux 文件监听依赖未能运行 race。Web 3.4.2 单测 17 项、类型和 Svelte 检查、ESLint、Vite 构建及 Chromium 队列本地与上线各 9 项通过（模拟接口）。未验证真实账号逐张渲染和真机。NAS datereview-1213 API r1、worker r2 健康，核对镜像摘要、Web 1323 个文件与入口。回收 Mac 本轮服务端约 6.3 GiB、Web 244 MiB、已核验镜像与传输包和 NAS 66 MiB 暂存文件。
+- 线上抽取指定 557 项，授权错配文件先试 1 再处理 7，已核对备份和写后日期。另只读确认 13 项，数据库日期完成 12 项，纠正 3 项图库时间。仍有 319 项失败，另保留 202 项时间分歧。误判或偏移时暂停该队列，回退 datealign-1213 API r2、worker r3 和 web-date-review-20261213 的 previous.tar.gz。数据回退需核对当前版本，再按私有交付目录 20261213-date-review 中写前记录、逐文件备份和数据库旧值逐项恢复，单独回退镜像不恢复数据。
+
 2026-12-13 日期固化校正手机时间解释并支持仅数据库日期
 - 来源 dev 5051f9344，合并验证至 3a0532402，沿用官方 v3.4.2，未同步上游。Go worker_timeline_date、worker_timeline_group 和存储适配核对手机时间与历史 UTC 数值，避免重复扣除时差。共享组在发布前重验手机时间。托管图片读取当前版本，备份恢复后核对摘要。只读核对 IFD0 和 MakerNotes 警告，临时副本按真实 JPEG/PNG 编码选择后缀。保留原文件名、原件校验、写前备份和共享引用恢复配方。
 - timeline_dates.sql、sqlc 和任务账本对不支持写入的图片检查数据库展示日期，成功记录 TIMELINE_DATABASE_DATE。进度新增可选 databaseOnly 统计，Web QueueGraph、pipeline-runtime 与英简繁翻译单独说明，不计为写入原片。保留 Fork 非隐藏范围和视频确认规则。无迁移和原生端变更。

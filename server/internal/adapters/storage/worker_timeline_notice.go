@@ -53,13 +53,18 @@ func (s *WorkerTimelineFiles) dateNotices(ctx context.Context, path, date string
 	}
 	var warnings []string
 	dates := 0
+	checkMaker, rebuildWarning := false, false
 	for k, v := range rows[0] {
 		text, _ := v.(string)
 		switch {
 		case strings.HasSuffix(k, ":Error"):
 			return nil
 		case strings.HasSuffix(k, ":Warning"):
-			if !NonDateWarning(text) && !timelineOffsetNotice.MatchString(text) {
+			if text == "Error rebuilding maker notes (may be corrupt)" {
+				rebuildWarning = true
+			} else if timelineMakerNotice.MatchString(text) {
+				checkMaker = true
+			} else if !NonDateWarning(text) && !timelineOffsetNotice.MatchString(text) {
 				return nil
 			}
 			warnings = append(warnings, text)
@@ -70,8 +75,18 @@ func (s *WorkerTimelineFiles) dateNotices(ctx context.Context, path, date string
 			dates++
 		}
 	}
-	if dates != 1 {
+	if dates != 1 || (rebuildWarning && !checkMaker) {
 		return nil
+	}
+	if checkMaker {
+		data, err := history.Prefix(path)
+		if err != nil {
+			return nil
+		}
+		other, _, ok := history.ExivDate(ctx, "/usr/local/bin/exiv2", "", data, false)
+		if !ok || other != date {
+			return nil
+		}
 	}
 	sort.Strings(warnings)
 	return warnings
@@ -88,3 +103,6 @@ func NonDateWarning(w string) bool {
 
 // 只读提示仍须由应用层核对手机时间、图库和 EXIF。
 var timelineOffsetNotice = regexp.MustCompile(`^\[minor\] Possibly incorrect maker notes offsets \(fix by [+-]?[0-9]+\?\)$`)
+
+// 仅对厂商私有目录的这两类提示增加第二个解析器的独立核验。
+var timelineMakerNotice = regexp.MustCompile(`^\[minor\] (Bad MakerNotes directory|Bad format \([0-9]+\) for MakerNotes entry [0-9]+)$`)

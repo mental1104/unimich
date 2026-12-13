@@ -226,3 +226,17 @@ func TestTimelineStageExtension(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineMakerNotice(t *testing.T) {
+	for w, want := range map[string]bool{
+		"[minor] Bad MakerNotes directory":               true,
+		"[minor] Bad format (18) for MakerNotes entry 0": true,
+		"Bad MakerNotes directory":                       false,
+		"[minor] Bad MakerNotes directory extra":         false,
+		"[minor] Bad format (18) for ExifIFD entry 0":    false,
+	} {
+		if timelineMakerNotice.MatchString(w) != want || NonDateWarning(w) {
+			t.Errorf("unexpected warning classification %q", w)
+		}
+	}
+}

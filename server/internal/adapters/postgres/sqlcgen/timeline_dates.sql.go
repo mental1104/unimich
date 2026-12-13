@@ -79,9 +79,9 @@ func (q *Queries) FailedTimelineDates(ctx context.Context) ([]string, error) {
 const finishTimelineDatabaseDate = `-- name: FinishTimelineDatabaseDate :execrows
 UPDATE fork_asset_task_status t SET status='completed',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),"errorMessage"='TIMELINE_DATABASE_DATE'
 FROM asset a WHERE a.id=t."assetId" AND a.id=$1 AND t."taskName"='timeline-date-freeze' AND t.status='running'
- AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE' AND a."localDateTime" IS NOT NULL AND isfinite(a."localDateTime")
+ AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type IN ('IMAGE','VIDEO') AND a."localDateTime" IS NOT NULL AND isfinite(a."localDateTime")
  AND a."localDateTime">='1900-01-01' AND EXISTS(
- SELECT 1 FROM asset_exif de WHERE de."assetId"=a.id AND isfinite(de."dateTimeOriginal") AND
+ SELECT 1 FROM asset_exif de WHERE de."assetId"=a.id AND isfinite(de."dateTimeOriginal") AND (a.type='IMAGE' OR a."fileCreatedAt"=de."dateTimeOriginal") AND
  CASE WHEN coalesce(de."timeZone",'')='' THEN true
  WHEN de."timeZone" ~ '^(UTC)?[+-]([0-9]|0[0-9]|1[0-4])(:[0-5][0-9])?$' THEN
  date_trunc('second',a."localDateTime")=date_trunc('second',de."dateTimeOriginal"+(CASE WHEN replace(de."timeZone",'UTC','') LIKE '%:%' THEN replace(de."timeZone",'UTC','') ELSE replace(de."timeZone",'UTC','')||':00' END)::interval)
@@ -89,7 +89,7 @@ FROM asset a WHERE a.id=t."assetId" AND a.id=$1 AND t."taskName"='timeline-date-
  ELSE false END)
 `
 
-// 仅用于文件格式不支持的图片。详情有时区时须与时间线同秒，否则沿用 localDateTime。
+// 仅用于不支持写入的图片或容器实测无日期的视频。详情有时区时须与时间线同秒，否则沿用 localDateTime。
 func (q *Queries) FinishTimelineDatabaseDate(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, finishTimelineDatabaseDate, id)
 	if err != nil {
@@ -128,6 +128,17 @@ func (q *Queries) TimelineDateImage(ctx context.Context, id string) (bool, error
 }
 
 const timelineDateTotals = `-- name: TimelineDateTotals :one
+WITH valid_dates AS (
+ SELECT a.id FROM asset a JOIN fork_asset_task_status t ON t."assetId"=a.id AND t."taskName"='timeline-date-freeze'
+ WHERE t.status='completed' AND t."errorMessage"='TIMELINE_DATABASE_DATE' AND a.type IN ('IMAGE','VIDEO') AND a."localDateTime" IS NOT NULL AND isfinite(a."localDateTime")
+ AND a."localDateTime">='1900-01-01' AND EXISTS(
+ SELECT 1 FROM asset_exif de WHERE de."assetId"=a.id AND isfinite(de."dateTimeOriginal") AND (a.type='IMAGE' OR a."fileCreatedAt"=de."dateTimeOriginal") AND
+ CASE WHEN coalesce(de."timeZone",'')='' THEN true
+ WHEN de."timeZone" ~ '^(UTC)?[+-]([0-9]|0[0-9]|1[0-4])(:[0-5][0-9])?$' THEN
+ date_trunc('second',a."localDateTime")=date_trunc('second',de."dateTimeOriginal"+(CASE WHEN replace(de."timeZone",'UTC','') LIKE '%:%' THEN replace(de."timeZone",'UTC','') ELSE replace(de."timeZone",'UTC','')||':00' END)::interval)
+ WHEN de."timeZone" IN (SELECT name FROM pg_timezone_names()) THEN date_trunc('second',a."localDateTime" AT TIME ZONE 'UTC')=date_trunc('second',de."dateTimeOriginal" AT TIME ZONE de."timeZone")
+ ELSE false END)
+)
 SELECT
 (SELECT count(*)::integer FROM asset v WHERE v.type='VIDEO' AND v.visibility!='hidden' AND v."deletedAt" IS NULL AND NOT v."isOffline") AS videos,
 (SELECT count(*)::integer FROM asset v JOIN asset_exif e ON e."assetId"=v.id
@@ -160,14 +171,8 @@ count(*) FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_SHARED_D
  AND sm.value#>>'{verifiedShared,checksum}'=encode(a."contentChecksum",'hex')
  AND sm.value->'verifiedShared'->'members'->>(a.id::text)=encode(a."backupChecksum",'hex')||':'||encode(sha256(a."backupMetadata"),'hex')))))::integer AS linked,
 count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_UNSUPPORTED')::integer AS unsupported,
-count(*) FILTER(WHERE t.status='completed' AND t."errorMessage"='TIMELINE_DATABASE_DATE' AND a.type='IMAGE' AND a."localDateTime" IS NOT NULL AND isfinite(a."localDateTime")
- AND a."localDateTime">='1900-01-01' AND EXISTS(
- SELECT 1 FROM asset_exif de WHERE de."assetId"=a.id AND isfinite(de."dateTimeOriginal") AND
- CASE WHEN coalesce(de."timeZone",'')='' THEN true
- WHEN de."timeZone" ~ '^(UTC)?[+-]([0-9]|0[0-9]|1[0-4])(:[0-5][0-9])?$' THEN
- date_trunc('second',a."localDateTime")=date_trunc('second',de."dateTimeOriginal"+(CASE WHEN replace(de."timeZone",'UTC','') LIKE '%:%' THEN replace(de."timeZone",'UTC','') ELSE replace(de."timeZone",'UTC','')||':00' END)::interval)
- WHEN de."timeZone" IN (SELECT name FROM pg_timezone_names()) THEN date_trunc('second',a."localDateTime" AT TIME ZONE 'UTC')=date_trunc('second',de."dateTimeOriginal" AT TIME ZONE de."timeZone")
- ELSE false END))::integer AS database_only,
+count(*) FILTER(WHERE a.type='IMAGE' AND a.id IN (SELECT id FROM valid_dates))::integer AS database_only,
+count(*) FILTER(WHERE a.type='VIDEO' AND a.id IN (SELECT id FROM valid_dates))::integer AS video_database_only,
 count(*)FILTER(WHERE t.status='failed')::integer AS failed,
 count(*)FILTER(WHERE t.status='running')::integer AS running,
 count(*)FILTER(WHERE t.status='queued')::integer AS queued
@@ -177,27 +182,28 @@ WHERE a.visibility!='hidden' AND a.type IN ('IMAGE','VIDEO') AND a."deletedAt" I
 `
 
 type TimelineDateTotalsRow struct {
-	Videos         int32
-	VideoDates     int32
-	HiddenVideos   int32
-	VideoConfirmed int32
-	Total          int32
-	VideoProcessed int32
-	VideoExisting  int32
-	VideoMissing   int32
-	VideoFailed    int32
-	Frozen         int32
-	Completed      int32
-	Skipped        int32
-	Written        int32
-	Existing       int32
-	Protected      int32
-	Linked         int32
-	Unsupported    int32
-	DatabaseOnly   int32
-	Failed         int32
-	Running        int32
-	Queued         int32
+	Videos            int32
+	VideoDates        int32
+	HiddenVideos      int32
+	VideoConfirmed    int32
+	Total             int32
+	VideoProcessed    int32
+	VideoExisting     int32
+	VideoMissing      int32
+	VideoFailed       int32
+	Frozen            int32
+	Completed         int32
+	Skipped           int32
+	Written           int32
+	Existing          int32
+	Protected         int32
+	Linked            int32
+	Unsupported       int32
+	DatabaseOnly      int32
+	VideoDatabaseOnly int32
+	Failed            int32
+	Running           int32
+	Queued            int32
 }
 
 func (q *Queries) TimelineDateTotals(ctx context.Context) (TimelineDateTotalsRow, error) {
@@ -222,6 +228,7 @@ func (q *Queries) TimelineDateTotals(ctx context.Context) (TimelineDateTotalsRow
 		&i.Linked,
 		&i.Unsupported,
 		&i.DatabaseOnly,
+		&i.VideoDatabaseOnly,
 		&i.Failed,
 		&i.Running,
 		&i.Queued,

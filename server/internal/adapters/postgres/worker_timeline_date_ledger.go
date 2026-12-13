@@ -25,7 +25,7 @@ func (s *WorkerTimelineStore) StartTimelineTask(ctx context.Context, id string) 
 
 // FinishWorkerTask 仍使用原共享账本SQL；失败返回给run的原处理错误分类。
 func (s *WorkerTimelineStore) FinishWorkerTask(ctx context.Context, task domain.WorkerTaskRef, outcome domain.WorkerJobOutcome) error {
-	if outcome == domain.TimelineExifUnsupported {
+	if outcome == domain.TimelineExifUnsupported || outcome == domain.TimelineVideoMissing {
 		n, err := s.queries.FinishTimelineDatabaseDate(ctx, task.AssetID)
 		if err != nil || n > 0 {
 			return workerStoreFailure(err)

@@ -22,7 +22,7 @@ func TestTimelineLiveScope(t *testing.T) {
 	}
 	defer conn.Close(ctx)
 	_, err = conn.Exec(ctx, `
- CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea,"backupSourceId" uuid,"ownerId" uuid,"libraryId" uuid,"originalPath" text,"localDateTime" timestamptz,"backupChecksum" bytea,"backupMetadata" bytea);
+ CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea,"backupSourceId" uuid,"ownerId" uuid,"libraryId" uuid,"originalPath" text,"localDateTime" timestamptz,"fileCreatedAt" timestamptz,"backupChecksum" bytea,"backupMetadata" bytea);
  CREATE TEMP TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea);
  CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz,"timeZone" text);
  CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
@@ -87,9 +87,25 @@ func TestTimelineLiveScope(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
+	if _, err = conn.Exec(ctx, `UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=md5('4')::uuid`); err != nil {
+		t.Fatal(err)
+	}
+	var video string
+	if err = conn.QueryRow(ctx, `SELECT md5('4')::uuid::text`).Scan(&video); err != nil {
+		t.Fatal(err)
+	}
+	if n, err = q.FinishTimelineDatabaseDate(ctx, video); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+	if _, err = conn.Exec(ctx, `UPDATE asset SET "fileCreatedAt"=e."dateTimeOriginal" FROM asset_exif e WHERE e."assetId"=id AND id=md5('4')::uuid`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err = q.FinishTimelineDatabaseDate(ctx, video); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
 	for _, want := range []int32{1, 0} {
 		row, err = q.TimelineDateTotals(ctx)
-		if err != nil || row.DatabaseOnly != want {
+		if err != nil || row.VideoDatabaseOnly != want || row.VideoExisting != 1 || row.VideoMissing != 0 || row.DatabaseOnly != want {
 			t.Fatal(row, err)
 		}
 		if _, err = conn.Exec(ctx, `UPDATE asset_exif SET "dateTimeOriginal"=NULL`); err != nil {

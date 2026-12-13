@@ -220,7 +220,7 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 	if (record == nil || record["phase"] == "locked") && hasOriginal && (manual == nil || asset.DateTimeOriginal != nil) {
 		notes, _ := tags["dateNotices"].([]string)
 		for _, note := range notes {
-			if strings.HasPrefix(note, "[minor] Possibly incorrect maker notes offsets") && !timelineNoticeMatches(*asset, tags) {
+			if (strings.HasPrefix(note, "[minor] Possibly incorrect maker notes offsets") || strings.HasPrefix(note, "[minor] Bad MakerNotes directory") || strings.HasPrefix(note, "[minor] Bad format (")) && !timelineNoticeMatches(*asset, tags) {
 				return "", errors.New("TIMELINE_METADATA_WARNING")
 			}
 		}
@@ -362,7 +362,7 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 	}
 	// 一些 JPEG 把拍摄时间写在 IFD0。只读确认一致的组，不为移动标签而重写原片。
 	if record["phase"] == "locked" && manual == nil && tags["EXIF:IFD0:DateTimeOriginal"] != nil {
-		if !workerTimelineSharedExisting(tags, date) || (len(shared) == 0 && (asset.MobileCreated == nil || asset.DateTimeOriginal == nil || !asset.MobileCreated.Equal(*asset.DateTimeOriginal))) {
+		if !workerTimelineSharedExisting(tags, date) || (len(shared) == 0 && !timelineStandaloneIFD(*asset, tags, date)) {
 			return domain.TimelineExifProtected, nil
 		}
 		if len(shared) == 0 {
@@ -480,4 +480,13 @@ func timelineDatabaseFallback(tags map[string]any, phase string) bool {
 	}
 	kind := workerTimelineText(tags["File:FileType"])
 	return kind != "" && kind != "JPEG" && kind != "PNG" && (!ValidOriginalDate(workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"])) || workerTimelineWarnings(tags))
+}
+
+// 非标准 IFD0 只读确认。锁定瞬间、照片详情和时间线必须一致，手机证据存在时也要吻合。
+func timelineStandaloneIFD(a ports.WorkerTimelineAsset, tags map[string]any, date ports.WorkerTimelineDate) bool {
+	if a.DateTimeOriginal == nil || !a.FileCreatedAt.Equal(*a.DateTimeOriginal) || a.MobileCreated != nil && !a.MobileCreated.Equal(*a.DateTimeOriginal) {
+		return false
+	}
+	instant, ok := workerTimelineParse(workerTimelineText(date["instant"]), "UTC")
+	return ok && instant.Equal(*a.DateTimeOriginal) && workerTimelineText(tags["EXIF:IFD0:DateTimeOriginal"]) == a.LocalDateTime.UTC().Format("2006:01:02 15:04:05")
 }

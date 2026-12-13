@@ -21,27 +21,28 @@ const (
 // TimelineDateTotals 主进度只统计在线、未删除且非隐藏的图片和视频，保留历史账本。
 type TimelineDateTotals struct {
 	// 视频是总数的子集。数据库日期不证明视频内嵌时间。
-	VideoConfirmed int64 `json:"videoConfirmed"`
-	HiddenVideos   int64 `json:"hiddenVideos"`
-	VideoProcessed int64 `json:"videoProcessed"`
-	VideoExisting  int64 `json:"videoExisting"`
-	VideoMissing   int64 `json:"videoMissing"`
-	VideoFailed    int64 `json:"videoFailed"`
-	Videos         int64 `json:"videos"`
-	VideoDates     int64 `json:"videoDates"`
-	Written        int64 `json:"written"`
-	Existing       int64 `json:"existing"`
-	DatabaseOnly   int64 `json:"databaseOnly"`
-	Linked         int64 `json:"linked"`
-	Protected      int64 `json:"protected"`
-	Unsupported    int64 `json:"unsupported"`
-	Total          int64 `json:"total"`
-	Frozen         int64 `json:"frozen"`
-	Completed      int64 `json:"completed"`
-	Skipped        int64 `json:"skipped"`
-	Failed         int64 `json:"failed"`
-	Running        int64 `json:"running"`
-	Queued         int64 `json:"queued"`
+	VideoDatabaseOnly int64 `json:"videoDatabaseOnly"`
+	VideoConfirmed    int64 `json:"videoConfirmed"`
+	HiddenVideos      int64 `json:"hiddenVideos"`
+	VideoProcessed    int64 `json:"videoProcessed"`
+	VideoExisting     int64 `json:"videoExisting"`
+	VideoMissing      int64 `json:"videoMissing"`
+	VideoFailed       int64 `json:"videoFailed"`
+	Videos            int64 `json:"videos"`
+	VideoDates        int64 `json:"videoDates"`
+	Written           int64 `json:"written"`
+	Existing          int64 `json:"existing"`
+	DatabaseOnly      int64 `json:"databaseOnly"`
+	Linked            int64 `json:"linked"`
+	Protected         int64 `json:"protected"`
+	Unsupported       int64 `json:"unsupported"`
+	Total             int64 `json:"total"`
+	Frozen            int64 `json:"frozen"`
+	Completed         int64 `json:"completed"`
+	Skipped           int64 `json:"skipped"`
+	Failed            int64 `json:"failed"`
+	Running           int64 `json:"running"`
+	Queued            int64 `json:"queued"`
 }
 
 // TimelineDateProgress 是原控制面公开状态，停用时仍返回数据库计数但控制字段为 false/null。

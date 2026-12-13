@@ -297,6 +297,13 @@ it('counts existing dates, confirmed writes and user confirmations exactly once'
     ),
   ).toMatchObject({ state: 'failed', coverage: { completed: 90, skipped: 8, failed: 2, total: 100 } });
   const videos = { ...timeline, total: 12, videos: 2, videoDates: 2, videoExisting: 0 };
+  expect(
+    pipelineRuntime(
+      node,
+      { ...snapshot, timeline: { ...videos, completed: 2, skipped: 10, videoDatabaseOnly: 2 } },
+      false,
+    ),
+  ).toMatchObject({ coverage: { completed: 12, skipped: 0, total: 12 } });
   expect(pipelineRuntime(node, { ...snapshot, timeline: videos }, false)).toMatchObject({
     state: 'backfill',
     coverage: { completed: 10, total: 12 },

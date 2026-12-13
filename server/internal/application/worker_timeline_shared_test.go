@@ -65,3 +65,28 @@ func TestTimelineDatabaseFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineStandaloneIFD(t *testing.T) {
+	stamp := time.Date(2026, 1, 1, 22, 0, 0, 0, time.UTC)
+	a := ports.WorkerTimelineAsset{FileCreatedAt: stamp, DateTimeOriginal: &stamp, LocalDateTime: stamp.Add(8 * time.Hour)}
+	tags := map[string]any{"EXIF:IFD0:DateTimeOriginal": "2026:01:02 06:00:00"}
+	date := ports.WorkerTimelineDate{"instant": "2026-01-01T22:00:00Z"}
+	if !timelineStandaloneIFD(a, tags, date) {
+		t.Fatal("matching date")
+	}
+	changed := stamp.Add(time.Minute)
+	a.MobileCreated = &changed
+	if timelineStandaloneIFD(a, tags, date) {
+		t.Fatal("phone conflict")
+	}
+	a.MobileCreated = nil
+	a.LocalDateTime = stamp
+	if timelineStandaloneIFD(a, tags, date) {
+		t.Fatal("local date conflict")
+	}
+	a.LocalDateTime = stamp.Add(8 * time.Hour)
+	a.FileCreatedAt = changed
+	if timelineStandaloneIFD(a, tags, date) {
+		t.Fatal("file date changed")
+	}
+}

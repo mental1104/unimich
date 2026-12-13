@@ -528,6 +528,7 @@
                       values: {
                         existing: progress.videoExisting ?? 0,
                         confirmed: progress.videoConfirmed ?? 0,
+                        databaseOnly: progress.videoDatabaseOnly ?? 0,
                         missing: progress.videoMissing ?? 0,
                         failed: progress.videoFailed ?? 0,
                         pending: progress.videos - progress.videoProcessed,
