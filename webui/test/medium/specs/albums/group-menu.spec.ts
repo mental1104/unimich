@@ -175,3 +175,26 @@ test('a read-only member blocks a partial group deletion', async ({ page, data, 
   await dialog.getByRole('button', { name: 'cancel' }).click();
   expect(api.updateAlbumInfo).not.toHaveBeenCalled();
 });
+
+test('starts in the default category and resolves old group links without an aggregate category', async ({ page }) => {
+  await page.goto(Route.albums());
+  const tabs = page.getByRole('navigation', { name: 'album_categories', exact: true });
+  const groups = page.getByRole('navigation', { name: 'album_group_navigation' });
+  await expect(tabs.getByRole('button', { name: 'album_category_default', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByText('all_albums', { exact: true })).toHaveCount(0);
+  await expect(groups.getByRole('button', { name: /Mixed/ })).toBeVisible();
+  await expect(groups.getByRole('button', { name: /Away/ })).toHaveCount(0);
+  await page.goto(Route.albums() + '?group=Away');
+  await expect(tabs.getByRole('button', { name: 'Trips' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(groups.getByRole('button', { name: /Away/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Three', exact: true })).toBeVisible();
+  await page.goto(Route.albums() + '?category=deleted');
+  await expect(tabs.getByRole('button', { name: 'album_category_default', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(groups.getByRole('button', { name: /Mixed/ })).toBeVisible();
+});

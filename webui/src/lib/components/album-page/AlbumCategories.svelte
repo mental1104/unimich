@@ -9,20 +9,14 @@
     selectCategory,
     children,
   }: {
-    categoryId?: string | null;
+    categoryId: string;
     categories?: { id: string; name: string }[];
-    selectCategory: (id: string | null) => void;
+    selectCategory: (id: string) => void;
     children?: Snippet;
   } = $props();
 </script>
 
 <nav class="flex flex-wrap items-center gap-2 border-b p-3" aria-label={$t('album_categories')}>
-  <Button
-    size="small"
-    variant={categoryId === null ? 'filled' : 'ghost'}
-    aria-pressed={categoryId === null}
-    onclick={() => selectCategory(null)}>{$t('all_albums')}</Button
-  >
   <Button
     size="small"
     variant={categoryId === '' ? 'filled' : 'ghost'}

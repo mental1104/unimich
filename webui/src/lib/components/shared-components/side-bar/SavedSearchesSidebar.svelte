@@ -1,5 +1,4 @@
 <script lang="ts">
-  import SidebarGroupHeader from '#lib/components/shared-components/side-bar/SidebarGroupHeader.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
@@ -293,15 +292,20 @@
   >
 {/snippet}
 
-<SidebarGroupHeader
-  title={$t('all_albums')}
-  href={Route.albums()}
-  icon={mdiFolderMultipleOutline}
-  active={false}
-  toggleLabel={$t('album_groups_toggle')}
-  controls="saved-search-rule-tree"
-  bind:expanded={tree.expanded}
-/>
+<button
+  type="button"
+  aria-label={$t('album_groups_toggle')}
+  aria-expanded={tree.expanded}
+  aria-controls={tree.expanded ? 'saved-search-rule-tree' : undefined}
+  class="flex w-full items-center rounded-e-full hover:bg-subtle hover:text-primary"
+  onclick={() => (tree.expanded = !tree.expanded)}
+>
+  <span class="flex min-w-0 grow items-center gap-4 py-3 ps-5">
+    <Icon icon={mdiFolderMultipleOutline} size="1.375em" class="shrink-0" />
+    <span class="truncate text-sm font-medium">{$t('album_categories')}</span>
+  </span>
+  <span class="shrink-0 p-3"><Icon icon={tree.expanded ? mdiChevronDown : mdiChevronRight} size="18" /></span>
+</button>
 {#if tree.expanded}
   <div
     aria-busy={moving}
@@ -356,7 +360,7 @@
             class="min-w-0 grow rounded-lg px-1 py-1.5 text-sm font-semibold wrap-anywhere hover:bg-subtle"
             href={Route.albumCategory(category.id)}
             class:text-primary={current.pathname === Route.albums() &&
-              current.searchParams.get('category') === (category.id || 'default') &&
+              (current.searchParams.get('category') ?? 'default') === (category.id || 'default') &&
               !selectedFolderId}>{category.name}</a
           >
         </div>
@@ -410,7 +414,7 @@
                       showGroupMenu(event, $t, folder.name, ({ group, category }) => {
                         if (!active) return;
                         const destination = albumScope(
-                          current.searchParams.has('category') ? category : null,
+                          category,
                           group,
                           group && !folder.regularOnly ? folder.id : undefined,
                         );

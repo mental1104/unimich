@@ -61,14 +61,9 @@
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
-  let categoryId = $derived<string | null>(
-    (page.shallow?.url ?? page.url).searchParams.get('category') === 'default'
-      ? ''
-      : (page.shallow?.url ?? page.url).searchParams.get('category'),
-  );
   const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
   // 首次加载时并行请求两份目录，避免只渲染规则并抢先为每张智能卡片请求封面。
-  const loadingDirectory = $derived(queries.ownedAlbums.isPending || smartCatalog.isPending);
+  const loadingDirectory = $derived(directory.isPending || queries.ownedAlbums.isPending || smartCatalog.isPending);
   const folders = $derived(smartCatalog.data?.folders ?? []);
   const smartAlbums = $derived(smartEntries(smartCatalog.data));
   const groupNames = $derived(
@@ -81,6 +76,15 @@
       ? ''
       : (linkedFolder?.name.trim() ?? (page.shallow?.url ?? page.url).searchParams.get('group')),
   );
+  // 旧链接可能只有分组或文件夹，按目录归属打开。普通入口始终进入默认大组。
+  let categoryId = $derived.by(() => {
+    const params = (page.shallow?.url ?? page.url).searchParams;
+    const category = params.get('category');
+    if (category === 'default') return '';
+    if (category) return category;
+    const group = requestedFolderId === 'ungrouped' ? '' : (linkedFolder?.name ?? params.get('group'));
+    return group === null ? '' : categoryFor(directory.data, group);
+  });
   const folder = $derived(folders.find((f) => f.name.trim() === groupName));
   const folderIndex = $derived(smartCatalog.data?.folders.findIndex((item) => item.id === folder?.id) ?? -1);
   let sortingFolder = $state(false);
@@ -99,10 +103,7 @@
   }
 
   const categoryName = $derived(
-    categoryId === null
-      ? $t('all_albums')
-      : (directory.data?.categories.find((category) => category.id === categoryId)?.name ??
-          $t('album_category_default')),
+    directory.data?.categories.find((category) => category.id === categoryId)?.name ?? $t('album_category_default'),
   );
   // 左栏数量跟随所有权和大组，文字搜索不隐藏导航，方便在搜索中继续切换分组。
   const categoryAlbums = $derived(
@@ -111,14 +112,13 @@
       if (filter === AlbumFilter.Owned && !('preset' in album) && !isAlbumOwner(album)) return false;
       if (filter === AlbumFilter.Shared && sharedAlbums.every(({ id }) => id !== album.id)) return false;
       const parent = categoryFor(directory.data, album.customGroupName);
-      return categoryId === null || parent === categoryId;
+      return parent === categoryId;
     }),
   );
   const match = $derived(albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default')));
   const matchedAlbums = $derived(categoryAlbums.filter((album) => match(album)));
   const navigationGroups = $derived(directoryGroups(matchedAlbums, folders, $locale));
-  /** 切换顶部大组时回到其全部分组；id为null时跨大组，空字符串为默认大组。 */
-  function selectCategory(id: string | null) {
+  function selectCategory(id: string) {
     categoryId = id;
     selectGroup(null);
   }
@@ -134,7 +134,7 @@
     const active = groupName === name;
     showGroupMenu(event, $t, name, (result) => {
       if (!active) return;
-      if (categoryId !== null) categoryId = result.category;
+      categoryId = result.category;
       selectGroup(result.group);
     });
   }
@@ -152,10 +152,10 @@
     )
       groupName = null;
   });
-  // 删除当前大组后回全部，避免继续使用已经不存在的父节点而显示空白。
+  // 删除当前大组后回默认，避免继续使用已经不存在的父节点而显示空白。
   $effect(() => {
     if (categoryId && directory.data && directory.data.categories.every((category) => category.id !== categoryId))
-      categoryId = null;
+      selectCategory('');
   });
 
   const searchQuery = $derived(tree.search);
@@ -354,7 +354,7 @@
           <p role="status" class="p-4 text-sm">{$t('loading')}</p>
         {:else if requestedFolderId && requestedFolderId !== 'ungrouped' && !linkedFolder}
           {#if smartCatalog.data}<p class="p-4">{$t('saved_searches_folder_missing')}</p>
-            <Button href={Route.albums()}>{$t('all_albums')}</Button>{/if}
+            <Button href={Route.albums()}>{$t('albums')}</Button>{/if}
         {:else if folder && visibleSmart.length === 0 && !hasRegular}<p class="p-4">
             {$t('saved_searches_empty_folder')}
           </p>

@@ -1,3 +1,7 @@
+2026-12-13 Web 相册移除「所有相册」大组
+- dev a4c6b9cc6，未同步上游。AlbumCategories、相册页和 SavedSearchesSidebar 移除虚拟汇总入口，默认进入默认大组，保留组内全部、真实大组及旧小组链接定位。无数据删除、API、数据库或原生端变更。
+- Web v3.4.2 通过格式、lint、Svelte、TS、Vite 构建、17 项单测及本地 14 项 Playwright。NAS 静态文件校验及服务健康通过，线上页面配合模拟接口 15 项通过，含 390px 和桌面。未验证真实登录和原生端。已清理隔离 Web 目录及重复压缩包约 244 MiB。导航异常可恢复 web-album-default-20261213/previous.tar.gz 并回退本次提交。
+
 2026-12-13 Mac mini 承接存量日期核验和指纹补扫
 - 来源 dev 03ac11e07 的隔离服务端快照，提交时 dev 已有 a4c6b9cc6 的相册筛选。沿用官方 v3.4.2，未同步。history-helper 及 history/stream 扩展快照标记，worker_timeline_audit 两路发送上限 512 KiB 文件头，签名变化、断线和日期不确定时完整复核。临时副本保留已有 XMP 日期，NAS 保持备份、内容验证、事务和原子发布。无 API、表结构或客户端变化。
 - Mac 竞态测试覆盖清单、断线、JPEG 和 PNG 日期核验、保留 XMP、警告和越界，Go vet、原生助手、Linux amd64 Worker 构建及 ExifTool 存储测试通过。mac-offload-1213-r1 镜像及运行摘要核对、健康通过。助手日志观察到日期读取、副本处理、历史核验以及回落，数据库已写和已有计数均推进。仅本次快照，助手上限 24 小时。内容索引 v2 以 resume_verified 非封存模式补缺，两个 Mac 计算进程运行，v1 保持暂停。全批结果和客户端未验证。清理 Mac 118 MiB 构建目录和 548 MiB 传输包。

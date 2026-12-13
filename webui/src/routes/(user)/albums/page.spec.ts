@@ -129,13 +129,7 @@ test('navigates groups inside categories with a visible management toolbar', asy
   await expect.element(page.getByRole('checkbox')).not.toBeChecked();
 });
 
-/** 切换大组只限定当前列表，“全部”始终跨大组；名称搜索含大组词且不需要Enter。 */
-test('filters albums by optional category and searches category names immediately', async ({
-  data,
-  render,
-  settle,
-  app,
-}) => {
+test('opens the default category and searches within the selected category', async ({ data, render, settle, app }) => {
   directory = {
     categories: [{ id: 'travel', name: 'Travel' }],
     groups: [{ groupName: 'Region', categoryId: 'travel' }],
@@ -150,15 +144,13 @@ test('filters albums by optional category and searches category names immediatel
   await page.getByRole('button', { name: 'album_category_default', exact: true }).click();
   await expect.element(app.albums.card('Game')).toBeVisible();
   await expect.element(app.albums.card('Mountains')).not.toBeInTheDocument();
-  await page.getByRole('button', { name: 'all_albums', exact: true }).click();
-  await expect.element(app.albums.card('Mountains')).toBeVisible();
-  await expect.element(app.albums.card('Game')).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'all_albums', exact: true })).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Travel', exact: true }).click();
   await page.getByPlaceholder('search_albums_and_groups').first().fill('Travel');
   await expect.element(app.albums.card('Game')).not.toBeInTheDocument();
   await expect.element(app.albums.card('Mountains')).toBeVisible();
 });
 
-/** 全选范围由当前大组与搜索结果共同限定，切回全部后其他分组不能被误选。 */
 test('selects only albums in the currently filtered category', async ({ data, render, settle }) => {
   directory = {
     categories: [{ id: 'travel', name: 'Travel' }],
@@ -172,10 +164,10 @@ test('selects only albums in the currently filtered category', async ({ data, re
   await page.getByRole('button', { name: 'select_albums', exact: true }).click();
   await page.getByRole('button', { name: 'select_all_filtered_albums', exact: true }).click();
   await expect.element(page.getByRole('checkbox')).toBeChecked();
-  await page.getByRole('button', { name: 'all_albums', exact: true }).click();
-  const checkboxes = page.getByRole('checkbox').elements();
-  expect(checkboxes).toHaveLength(2);
-  expect(checkboxes.filter((element) => element.getAttribute('aria-checked') === 'true')).toHaveLength(1);
+  await page.getByRole('button', { name: 'album_category_default', exact: true }).click();
+  await expect.element(page.getByRole('checkbox')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Travel', exact: true }).click();
+  await expect.element(page.getByRole('checkbox')).toBeChecked();
 });
 
 /** 纯封面不显示数量和日期；键盘仍能识别相簿，详情随时可恢复。 */

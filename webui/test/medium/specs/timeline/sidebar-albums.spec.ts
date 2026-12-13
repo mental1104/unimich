@@ -40,8 +40,15 @@ for (const width of [1440, 390]) {
       textLeft: row.querySelector('span.truncate')!.getBoundingClientRect().left,
     });
     expect(await link.evaluate(rowLayout)).toEqual(await favorites.evaluate(rowLayout));
-    const x = await toggle.evaluate((el) => el.getBoundingClientRect().left);
-    expect(x).toBe(await searches.evaluate((el) => el.getBoundingClientRect().left));
+    // 大组改为整行按钮，比较两个折叠箭头的位置。
+    const x = await toggle.locator('svg').evaluate((el) => el.getBoundingClientRect().left);
+    expect(x).toBe(
+      await searches
+        .locator('svg')
+        .last()
+        .evaluate((el) => el.getBoundingClientRect().left),
+    );
+    await expect(sidebar.getByRole('link', { name: 'all_albums', exact: true })).toHaveCount(0);
     expect(x).toBeGreaterThan(await link.evaluate((el) => el.getBoundingClientRect().left));
     await toggle.click();
     await expect(recent).toBeHidden();
