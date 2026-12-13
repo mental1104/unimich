@@ -1,0 +1,79 @@
+Unimich offline points of interest, 2026-12-13
+
+The two JSON files are separate databases. Each provides WGS 84 points for
+nearby suggestions. Radius in metres is a display heuristic. Points are
+approximate, coverage is incomplete and no site boundaries are implied.
+
+china-pois.json
+
+Wikidata structured data (CC0), P625 coordinates and Chinese sitelink titles
+from the Wikidata Query Service. Each source is the item ID on Wikidata,
+e.g. https://www.wikidata.org/wiki/Q4132. No article text is included.
+https://www.wikidata.org/wiki/Wikidata:Licensing
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Cities assigned by spatial lookup against china-cities.json, adapted from
+CTAmap v2.0 (2026) by Rui Cheng, Chiwei Xiao, Yanjun Wang and Yunfeng Hu.
+https://doi.org/10.5281/zenodo.22179207
+See china-cities.LICENSE.txt for boundary simplification and limitations.
+The resulting database is available under Creative Commons Attribution 4.0
+International. The original Wikidata facts remain available under CC0.
+https://creativecommons.org/licenses/by/4.0/
+
+Unimich filtered points by Chinese name, removed trailing disambiguators,
+converted names to simplified Chinese with OpenCC, retained distinct original
+spellings as aliases and assigned categories by name. Coordinates are rounded
+to six decimal places. The sample is capped and supplemented by a targeted
+lookup. The live service varies over time, including the order of its results.
+Review any changes before replacing an existing snapshot.
+
+To refresh, set repo to the absolute checkout path. Run in a fresh temporary
+directory with Node 26, pnpm and curl. Only the maintenance script needs OpenCC.
+
+cat > sample.rq <<'QUERY'
+SELECT ?item ?loc ?name WHERE {
+ ?item wdt:P17 wd:Q148; wdt:P625 ?loc.
+ ?article schema:about ?item; schema:isPartOf <https://zh.wikipedia.org/>; schema:name ?name.
+}
+LIMIT 50000
+QUERY
+cat > extra.rq <<'QUERY'
+SELECT ?item ?loc ?name WHERE {
+ VALUES ?label { "深圳湾公园"@zh "深圳灣公園"@zh "世界之窗"@zh "莽山国家森林公园"@zh "杭州西湖风景名胜区"@zh "黄鹤楼"@zh "天安门"@zh "北京环球度假区"@zh "北京环球影城"@zh "北京天坛"@zh "深圳欢乐谷"@zh }
+ ?item rdfs:label ?label; wdt:P17 wd:Q148; wdt:P625 ?loc.
+ ?article schema:about ?item; schema:isPartOf <https://zh.wikipedia.org/>; schema:name ?name.
+}
+QUERY
+for q in sample extra; do
+  curl -fLsSG --max-time 180 -A 'Unimich-Offline-POI/1.0 (https://github.com/mental1104/immix)' \
+    https://query.wikidata.org/sparql --data-urlencode "query@$q.rq" \
+    --data-urlencode 'format=xml' -o "$q.xml" || exit 1
+done
+echo '{"private":true}' > package.json
+pnpm --ignore-workspace add --ignore-scripts opencc-js@1.0.5
+cp "$repo/docker/geodata/build-china-pois.mjs" .
+node build-china-pois.mjs "$repo" sample.xml extra.xml
+
+SHA-256 of input XML used for this snapshot
+cb7d7b1a8bb23256d3b48ad5eb4940eba2c5aa786ad79c801e3825716c7c1a8a  sample.xml
+143e99482c2caf8a5057c7fe7e697f3db39c342bdcbe95fa2e11e5ce109986c9  extra.xml
+
+china-pois-osm.json
+
+© OpenStreetMap contributors. This separate, editable database derived
+from OpenStreetMap is available under the Open Database License (ODbL) 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The two coordinates are the first (lower station) and last (upper station)
+nodes of the aerialway tagged gondola on the following OpenStreetMap way.
+https://www.openstreetmap.org/way/1358179807
+Hunan extract provided by Geofabrik
+https://download.geofabrik.de/asia/china/hunan/hunan-latest.osm.pbf
+SHA-256 6d1d82b235c8d363de4e4dae9aa2f175b3fa50d0294d4e97ae09885ae0acb3a6
+
+Unimich assigned Chinese labels, aliases, city, station types and nearby
+distances by hand. Check the station order and names before refreshing.
+References for the identification of the cableway and its stations
+https://www.yueyang.gov.cn/yycl/59155/65220/content_2087704.html
+https://m.chenzhou.bendibao.com/tour/4140.shtm

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { GeoFillError, geoFillMutation, type GeoPhoto } from '#lib/queries/geo-fill.query.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { combine } from '#lib/utils/offline-places.ts';
   import { AssetMediaSize } from '@immich/sdk';
   import { createMutation } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
@@ -62,7 +64,11 @@
         <img src={getAssetMediaUrl({ id: photo.id, size: AssetMediaSize.Thumbnail })} loading="lazy" alt="" />
         <div>
           <strong>{photo.fileName}</strong>
-          {#if located(photo)}<p>{coordinates(photo)}</p>{/if}
+          {#if located(photo)}
+            {const place = $derived(offlinePlaces.describe(photo, true))}
+            {#if place.title}<p>{combine(place.title, place.subtitle)}</p>{/if}
+            <p>{coordinates(photo)}</p>
+          {/if}
           {#if result}<span class:failed={result !== 'geo_fill_written'}>{$t(result)}</span>{/if}
         </div>
       </div>

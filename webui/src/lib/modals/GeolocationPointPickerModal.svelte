@@ -4,17 +4,21 @@
   import { listNavigation } from '#lib/actions/list-navigation.ts';
   import CoordinatesInput from '#lib/components/shared-components/CoordinatesInput.svelte';
   import type Map from '#lib/components/shared-components/map/Map.svelte';
+  import NearbyPlace from '#lib/components/shared-components/search-bar/NearbyPlace.svelte';
   import { timeDebounceOnSearch, timeToLoadTheMap } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { geolocationManager } from '#lib/managers/geolocation.manager.svelte.ts';
   import { localizedLocationManager } from '#lib/managers/localized-location-manager.svelte.ts';
+  import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
   import type { LatLng } from '#lib/types.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { combine } from '#lib/utils/offline-places.ts';
   import { getForkSearchPlaces, type AssetResponseDto, type ForkPlaceResponseDto } from '@immich/sdk';
   import { ConfirmModal, LoadingSpinner } from '@immich/ui';
   import { mdiMapMarkerMultipleOutline } from '@mdi/js';
+  import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -26,9 +30,12 @@
   let { asset, point: initialPoint, onClose }: Props = $props();
 
   let places: ForkPlaceResponseDto[] = $state([]);
-  let suggestedPlaces: ForkPlaceResponseDto[] = $derived(places.slice(0, 5));
   let searchWord: string = $state('');
-  let latestSearchTimeout: number;
+  let latestSearchTimeout: number | undefined;
+  const local = $derived(offlinePlaces.search(searchWord, 4));
+  const suggestedPlaces = $derived(
+    [...local, ...places.slice(0, 5).map((place) => ({ ...place, label: getLocation(place) }))].slice(0, 6),
+  );
   let showLoadingSpinner = $state(false);
   let suggestionContainer: HTMLDivElement | undefined = $state();
   let hideSuggestion = $state(false);
@@ -50,6 +57,14 @@
   let point = $state<LatLng | undefined>(initialPoint ?? assetPoint);
   let zoom = $state(point ? 12.5 : 1);
   let center = $state(point ?? geolocationManager.lastPoint);
+  const current = $derived(point && offlinePlaces.describe({ latitude: point.lat, longitude: point.lng }, true));
+  onMount(() => {
+    void offlinePlaces.load();
+  });
+  onDestroy(() => {
+    clearTimeout(latestSearchTimeout);
+    latestSearchTimeout = undefined;
+  });
 
   $effect(() => {
     if (mapElement && initialPoint) {
@@ -66,32 +81,37 @@
     }
   };
 
-  const getLocation = (place: ForkPlaceResponseDto): string => {
+  function getLocation(place: ForkPlaceResponseDto): string {
     const context = { country: place.country, state: place.admin1name };
     const name =
       $lang.startsWith('zh') && place.localizedName
         ? place.localizedName
         : localizedLocationManager.display('city', place.name, context);
-    return [
+    const administrative = offlinePlaces.administrative(place);
+    if (administrative) return combine(name, ...administrative.split(' · '));
+    return combine(
       name,
       localizedLocationManager.display('state', place.admin1name, context),
       place.admin2name,
       localizedLocationManager.display('country', place.country),
-    ]
-      .filter(Boolean)
-      .join(', ');
-  };
+    );
+  }
+
+  function resetResults() {
+    clearTimeout(latestSearchTimeout);
+    latestSearchTimeout = undefined;
+    places = [];
+    showLoadingSpinner = false;
+  }
 
   const handleSearchPlaces = () => {
-    if (latestSearchTimeout) {
-      clearTimeout(latestSearchTimeout);
-    }
+    resetResults();
+    hideSuggestion = false;
     showLoadingSpinner = true;
 
     // eslint-disable-next-line unicorn/prefer-global-this
     const searchTimeout = window.setTimeout(() => {
-      if (searchWord === '') {
-        places = [];
+      if (!searchWord.trim() || local.some((place) => place.kind === 'personal')) {
         showLoadingSpinner = false;
         return;
       }
@@ -134,7 +154,7 @@
           }
 
           places = [];
-          handleError(error, $t('errors.cant_search_places'));
+          if (local.length === 0) handleError(error, $t('errors.cant_search_places'));
           showLoadingSpinner = false;
         });
     }, timeDebounceOnSearch);
@@ -142,6 +162,7 @@
   };
 
   const handleUseSuggested = (latitude: number, longitude: number) => {
+    resetResults();
     hideSuggestion = true;
     point = { lng: longitude, lat: latitude };
     mapElement?.addClipMapMarker(longitude, latitude);
@@ -170,7 +191,7 @@
                 placeholder={$t('search_places')}
                 bind:name={searchWord}
                 {showLoadingSpinner}
-                onReset={() => (suggestedPlaces = [])}
+                onReset={resetResults}
                 onSearch={handleSearchPlaces}
                 roundedBottom={suggestedPlaces.length === 0 || hideSuggestion}
               />
@@ -184,22 +205,26 @@
           bind:this={suggestionContainer}
         >
           {#if !hideSuggestion}
-            {#each suggestedPlaces as place (place.latitude + place.longitude)}
+            {#each suggestedPlaces as place, index (index)}
               <button
                 type="button"
+                data-testid="location-suggestion"
+                title={'label' in place ? place.label : place.title}
                 class="flex h-12 w-full place-items-center border-t border-gray-400 px-5 last:rounded-b-lg last:border-b hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray hover:dark:bg-[#232932] focus:dark:bg-[#232932]"
                 onclick={() => handleUseSuggested(place.latitude, place.longitude)}
               >
-                <p class="truncate text-sm text-gray-700 dark:text-gray-100">
-                  {getLocation(place)}
-                </p>
+                {#if 'label' in place}<p class="truncate text-sm text-gray-700 dark:text-gray-100">
+                    {place.label}
+                  </p>{:else}<NearbyPlace {place} showRadius={false} />{/if}
               </button>
             {/each}
           {/if}
         </div>
       </div>
 
-      <span>{$t('pick_a_location')}</span>
+      <span data-testid="picker-place" class="text-sm"
+        >{current?.title ? combine(current.title, current.subtitle) : $t('pick_a_location')}</span
+      >
       <div class="z-0 h-125 min-h-75 w-full">
         {#await import('#lib/components/shared-components/map/Map.svelte')}
           {#await delay(timeToLoadTheMap) then}

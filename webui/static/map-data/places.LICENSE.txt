@@ -1,0 +1,18 @@
+Unimich 离线地名数据 / Offline place data
+
+行政区划 / Simplified administrative boundaries
+Adapted from CTAmap v2.0 (2026), Rui Cheng, Chiwei Xiao, Yanjun Wang and
+Yunfeng Hu, CC BY 4.0. Geometry simplified and divided into provinces.
+https://doi.org/10.5281/zenodo.22179207
+https://creativecommons.org/licenses/by/4.0/
+Full attribution and modifications: /map-data/china-counties.LICENSE.txt
+
+附近地点 / Nearby places
+Wikidata structured data (CC0) https://www.wikidata.org/wiki/Wikidata:Licensing
+Separate station data © OpenStreetMap contributors (ODbL 1.0)
+https://www.openstreetmap.org/copyright
+Station data: /map-data/china-pois-osm.json
+Sources and modifications: /map-data/china-pois.LICENSE.txt
+
+兴趣点和区县参考点仅供查找附近照片，不代表场所边界或拍摄位置精度。
+Place points indicate proximity only. Coverage is incomplete.

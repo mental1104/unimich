@@ -1,0 +1,41 @@
+County boundaries for Unimich
+
+Adapted from CTAmap v2.0 (2026), “CTAmap: A continuous vector dataset of
+Chinese administrative divisions from 2000 to 2026”, by Rui Cheng, Chiwei
+Xiao, Yanjun Wang and Yunfeng Hu. Published on Zenodo.
+https://doi.org/10.5281/zenodo.22179207
+https://www.shengshixian.com/pages/d35ae5/
+
+The source data and this adaptation are licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+Source file T2026_county.gpkg, MD5 e2a74da75e0901e4fc06daada0dd5180
+SHA-256 4c7f4cfed6ff0bf96ed569ef3a653bc19506c4e95781349b201084349a19c980
+
+This WGS 84 snapshot contains 2,852 administrative units as of 1 January
+2026. Unimich omitted the province-only record 710000 and the feature with
+no administrative code. For places without a county subdivision, the
+source's broader name is retained. A municipality or special administrative
+region can be both province and city. Directly administered counties have
+an empty city field.
+
+Unimich converted the geometry to GeoJSON, retained names and six-digit
+codes, normalized parent names, cleaned shared boundaries, simplified the
+national topology, and rounded coordinates to four decimal places before
+splitting the data by province. Douglas–Peucker simplification uses a 40 m
+interval for areas below 400 km² and four counties around the Hunan–Guangdong
+border at Mangshan, and 110 m elsewhere. The index contains bounding boxes
+and interior label points. The points identify areas for map navigation.
+Actual administrative seats may be elsewhere. Coordinates near borders
+or coastlines may be classified differently from more detailed data.
+
+Rebuild in a fresh temporary directory with Node.js 26.13.1. Copy
+docker/geodata/build-china-counties.mjs from the repository into that
+directory and run the following commands. Only the resulting china-counties
+directory is distributed with this notice.
+
+  curl -fsSL https://zenodo.org/records/22179207/files/T2026_county.gpkg -o T2026_county.gpkg
+  npm init -y
+  npm install --ignore-scripts --no-audit --no-fund mapshaper@0.8.22 polylabel@2.1.0 wkx@0.5.0
+  node build-china-counties.mjs

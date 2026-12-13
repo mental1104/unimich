@@ -193,7 +193,9 @@ test('uses compact counts at world scale and restores photos when fitting a smal
   const asset = factory.asset({ ownerId: data.user.id });
   data.addAssets(asset);
   api.on({
-    getMapMarkers: () => ({ json: [{ id: asset.id, lat: 30, lon: 110, city: null, state: null, country: null }] }),
+    getMapMarkers: () => ({
+      json: [{ id: asset.id, lat: 30, lon: 110, city: 'Test City', state: null, country: 'Test Country' }],
+    }),
   });
   await page.goto(Route.map({ zoom: 2, lat: 30, lng: 110 }));
   const pin = page.locator('.maplibregl-marker');
@@ -202,6 +204,9 @@ test('uses compact counts at world scale and restores photos when fitting a smal
   await page.getByRole('button', { name: 'map_fit_photos' }).click();
   await expect(pin.locator('img')).toBeVisible();
   await expect(pin).toBeInViewport();
+  await pin.hover();
+  await expect(pin.locator('.place-label')).toContainText('Test City');
+  await expect(pin.locator('.place-label')).toBeVisible();
   await page.getByRole('button', { name: 'map_heat_mode' }).click();
   await expect(page.getByText('map_density_low', { exact: false })).toBeVisible();
   await expect(pin.locator('img')).toBeVisible();

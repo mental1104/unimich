@@ -1,0 +1,4 @@
+[
+{"name":"莽山五指峰景区","latitude":24.9893996,"longitude":112.9615888,"aliases":["莽山旅游区五指峰景区","五指峰索道上站","天台寺站"],"city":"郴州市","category":"索道上站","radius":900,"source":"way/1358179807"},
+{"name":"莽山五指峰景区东门索道站","latitude":25.0173862,"longitude":112.9765006,"aliases":["五指峰索道下站","五指峰站"],"city":"郴州市","category":"索道下站","radius":220,"source":"way/1358179807"}
+]

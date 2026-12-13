@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
@@ -34,9 +35,10 @@
     mdiViewGridOutline,
   } from '@mdi/js';
   import { createInfiniteQuery, createMutation, createQuery } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import PersonalPlaceButton from '../PersonalPlaceButton.svelte';
   import GeoFillMap from './GeoFillMap.svelte';
   import GeoWriteReview from './GeoWriteReview.svelte';
   import {
@@ -104,6 +106,9 @@
     () => getGeoReferencesQuery(clock?.range),
     () => queryClient,
   );
+  onMount(() => {
+    void offlinePlaces.load();
+  });
   const points = $derived(references(context.data ?? []));
   const pair = $derived(matchReferences(points, clock?.match ?? 0));
   const group = $derived(photoGroup(photos, index, splits));
@@ -315,6 +320,8 @@
       ><strong>{before ? $t('geo_fill_earlier') : $t('geo_fill_later')}</strong>
       {#if photo && clock}
         {const seconds = $derived((Date.parse(photo.takenAt) - clock.match) / 1000)}
+        {const place = $derived(offlinePlaces.describe(photo, true))}
+        {#if place.title}<small class="place" title={place.title}>{place.title}</small>{/if}
         <small>{photo.localDateTime.slice(5, 16).replace('T', ' ')}</small>
         <small
           >{Math.abs(seconds) < 60
@@ -519,9 +526,18 @@
                   </p>{/if}
               {/if}
             {/if}
-            {#if selection}<p class="coords" aria-live="polite">
-                <Icon icon={mdiMapMarkerOutline} size="17" />{coordinates(selection)}
-              </p>{/if}
+            {#if selection}
+              {const place = $derived(offlinePlaces.describe(selection, true))}
+              <div class="coords" data-testid="geo-fill-place" aria-live="polite">
+                <Icon icon={mdiMapMarkerOutline} size="17" />
+                <div class="min-w-0 flex-1 wrap-anywhere">
+                  {#if place.title}<strong>{place.title}</strong>{/if}
+                  {#if place.subtitle}<small>{place.subtitle}</small>{/if}
+                  <small class="tabular-nums">{coordinates(selection)}</small>
+                </div>
+                <PersonalPlaceButton latitude={selection.latitude} longitude={selection.longitude} />
+              </div>
+            {/if}
             {#if !missing}
               <div class="title">
                 <small>{current.embedded ? $t('geo_fill_written') : $t('geo_fill_filled')}</small>
@@ -1008,6 +1024,14 @@
   }
   .reference small {
     font-size: 12px;
+  }
+  .reference span {
+    min-width: 0;
+  }
+  .reference .place {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .reference.before strong,
   .warning {

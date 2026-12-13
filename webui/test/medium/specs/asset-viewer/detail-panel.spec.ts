@@ -71,6 +71,16 @@ test.describe('detail panel', () => {
     await app.viewer.waitForAsset(asset);
 
     await app.viewer.openDetailPanel();
+    const card = page.getByTestId('detail-location');
+    await expect(card.getByTestId('detail-location-caption')).toContainText('Thompson Springs');
+    await expect(card.getByTestId('detail-location-open')).toHaveAttribute(
+      'href',
+      Route.map({ lat: 38.97, lng: -109.71, zoom: 15 }),
+    );
+    await expect(card.locator('.maplibregl-marker img')).toHaveAttribute(
+      'src',
+      new RegExp(asset.id + '/thumbnail.*size=thumbnail'),
+    );
     await app.viewer.editLocationButton.click();
     await app.viewer.changeLocation.latitudeInput.fill('95');
     await expect(app.viewer.changeLocation.latitudeInput).toHaveValue('90');
@@ -82,7 +92,9 @@ test.describe('detail panel', () => {
   });
 
   test('opens on a shared link and stays closed when metadata is hidden', async ({ page, context, data, app }) => {
-    const asset = factory.asset();
+    const asset = factory.asset({
+      exifInfo: { latitude: 51.48, longitude: 0, city: 'Greenwich', country: 'United Kingdom' },
+    });
     const other = factory.asset();
     const visible = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset, other] });
     const hidden = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset, other], showMetadata: false });
@@ -94,6 +106,10 @@ test.describe('detail panel', () => {
     await expect(app.viewer.infoButton).toBeVisible();
     await page.keyboard.press('i');
     await expect(app.viewer.detailPanel).toBeVisible();
+    await expect(page.getByTestId('detail-location-caption')).toContainText('Greenwich');
+    await expect(page.getByTestId('detail-location-map')).toBeVisible();
+    await expect(page.getByTestId('detail-location-open')).toHaveCount(0);
+    await expect(app.viewer.editLocationButton).toHaveCount(0);
     await page.keyboard.press('i');
     await expect(app.viewer.detailPanel).toHaveCount(0);
 

@@ -17,6 +17,7 @@
   import { AssetAction, QueryParameter } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import SearchResultAlbumModal from '#lib/modals/SearchResultAlbumModal.svelte';
@@ -164,6 +165,7 @@
     scoped;
     untrack(() => {
       if (!embedded) searchManager.setQuery(terms);
+      if (!embedded && terms.filter && 'forkGeo' in terms.filter) void offlinePlaces.load();
       handlePromiseError(onSearchQueryUpdate());
     });
   });
@@ -592,8 +594,11 @@
       .flatMap(([field, conditions]) => {
         if (field === 'forkGroups')
           return $t('rule_groups') + ' · ' + (conditions as unknown as { any: unknown[] }).any.length;
-        if (field === 'forkGeo')
-          return $t('geo_circle') + ' · ' + circleLabel((conditions as unknown as { within: Circle }).within);
+        if (field === 'forkGeo') {
+          const circle = (conditions as unknown as { within: Circle }).within;
+          const { title } = offlinePlaces.describe({ latitude: circle[0], longitude: circle[1] }, true);
+          return title ? title + ' · ' + circle[2] + ' m' : $t('geo_circle') + ' · ' + circleLabel(circle);
+        }
         if (field === 'takenAt')
           return Object.entries(conditions).map(
             ([op, v]) => $t('date') + ' ' + operators[op] + ' ' + getHumanReadableDate(String(v)),

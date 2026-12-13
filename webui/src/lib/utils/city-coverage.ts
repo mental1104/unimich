@@ -80,29 +80,24 @@ function contains(part: Part, x: number, y: number) {
   return inside;
 }
 
-/** 每对经度、纬度对应一个城市要素下标。未覆盖返回 -1，共界点只归入文件中靠前的城市。 */
-export function assignCities(boundaries: CityBoundaries, coordinates: Float64Array): Int32Array {
-  if (coordinates.length % 2 !== 0) throw new RangeError('Expected longitude/latitude pairs');
-  const result = new Int32Array(coordinates.length / 2).fill(-1);
-  if (result.length === 0) return result;
-
+// 足迹地图与按省加载的区县共用同一个包含判定，按需复用索引。
+export function boundaryLookup(boundaries: CityBoundaries) {
   const grid = new Map<number, Part[]>();
   for (const [city, { geometry }] of boundaries.features.entries()) {
     const parts = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
     for (const rings of parts) indexPart(grid, city, rings);
   }
 
-  for (let i = 0; i < result.length; i++) {
-    const lon = coordinates[i * 2];
-    const lat = coordinates[i * 2 + 1];
-    const candidates = grid.get(cell(lon, lat));
-    if (!candidates) continue;
-    for (const part of candidates) {
-      if (contains(part, lon, lat)) {
-        result[i] = part.city;
-        break;
-      }
-    }
-  }
+  return (lon: number, lat: number) => grid.get(cell(lon, lat))?.find((part) => contains(part, lon, lat))?.city ?? -1;
+}
+
+/** 每对经度、纬度对应一个城市要素下标。未覆盖返回 -1，共界点只归入文件中靠前的城市。 */
+export function assignCities(boundaries: CityBoundaries, coordinates: Float64Array): Int32Array {
+  if (coordinates.length % 2 !== 0) throw new RangeError('Expected longitude/latitude pairs');
+  const result = new Int32Array(coordinates.length / 2).fill(-1);
+  if (result.length === 0) return result;
+
+  const lookup = boundaryLookup(boundaries);
+  for (let i = 0; i < result.length; i++) result[i] = lookup(coordinates[i * 2], coordinates[i * 2 + 1]);
   return result;
 }

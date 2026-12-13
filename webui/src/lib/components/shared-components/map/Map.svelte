@@ -10,24 +10,23 @@
 <script lang="ts">
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import { localizedLocationManager } from '#lib/managers/localized-location-manager.svelte.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import MapSettingsModal from '#lib/modals/MapSettingsModal.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { lang, mapSettings } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, handlePromiseError } from '#lib/utils.ts';
-  import type { LocationFormatter } from '#lib/utils/localized-location.ts';
   import { photoMapStyle } from '#lib/utils/map-style.ts';
   import { leavesPhotoFilter, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { getMapMarkers, type MapMarkerResponseDto } from '@immich/sdk';
   import { Alert, Container, Icon, Text, Theme, modalManager, themeManager } from '@immich/ui';
-  import { mdiCog, mdiMap, mdiMapMarker } from '@mdi/js';
-  import type { Feature, GeoJsonProperties, Geometry, Point } from 'geojson';
+  import { mdiCog, mdiMap } from '@mdi/js';
+  import type { Feature } from 'geojson';
   import { isEqual, omit } from 'lodash-es';
   import { DateTime, Duration } from 'luxon';
   import {
     GlobeControl,
-    LngLat,
     LngLatBounds,
     Marker,
     addProtocol,
@@ -50,6 +49,7 @@
     MapLibre,
     MarkerLayer,
     NavigationControl,
+    Marker as PhotoMarker,
     Popup,
     ScaleControl,
   } from 'svelte-maplibre';
@@ -130,13 +130,22 @@
   let selectionVersion = 0;
   let marker: Marker | null = null;
   let abortController: AbortController;
+  let markerOwner = $state<string>();
+  const ownerView = $derived(
+    !!markerOwner &&
+      authManager.authenticated &&
+      markerOwner === authManager.user.id &&
+      !authManager.isSharedLink &&
+      !$mapSettings.withPartners &&
+      !$mapSettings.withSharedAlbums,
+  );
 
   const mapTheme = $derived($mapSettings.allowDarkMode ? themeManager.value : Theme.Light);
   const styleUrl = $derived(mapTheme === Theme.Dark ? publicConfig.map.darkStyle : publicConfig.map.lightStyle);
 
   const explorer = $derived(!!onClusterSelect);
   const usePhotoStyle = $derived(
-    explorer &&
+    (explorer || useLocationPin) &&
       styleUrl === 'https://tiles.immich.cloud/v1/style/' + (mapTheme === Theme.Dark ? 'dark' : 'light') + '.json',
   );
   let mode = $state<'photos' | 'counts' | 'heat' | 'city'>('photos');
@@ -245,52 +254,30 @@
     }
   }
 
-  type FeaturePoint = Feature<
-    Point,
-    { order?: number; id: string; city: string | null; state: string | null; country: string | null }
-  >;
-
-  const asFeature = (marker: MapMarkerResponseDto, format: LocationFormatter, order: number): FeaturePoint => {
-    return {
-      type: 'Feature',
-      id: marker.id,
-      geometry: { type: 'Point', coordinates: [marker.lon, marker.lat] },
-      properties: {
-        id: marker.id,
-        ...(explorer && { order }),
-        city: marker.city ? format('city', marker.city, marker) : null,
-        state: marker.state ? format('state', marker.state, marker) : null,
-        country: marker.country ? format('country', marker.country) : null,
-      },
-    };
-  };
-
-  const geojson = $derived.by(() => {
-    const format = localizedLocationManager.formatter();
-    return {
-      type: 'FeatureCollection' as const,
-      features: mapMarkers?.map((marker, index) => asFeature(marker, format, index)) ?? [],
-    };
+  // 列表只传位置和原始下标，避免全库所有点都触发中文边界和地标查询。
+  const geojson = $derived({
+    type: 'FeatureCollection' as const,
+    features:
+      mapMarkers?.map(({ id, lon, lat }, order) => ({
+        type: 'Feature' as const,
+        id,
+        geometry: { type: 'Point' as const, coordinates: [lon, lat] },
+        properties: { id, order },
+      })) ?? [],
   });
+
+  function markerLabel(feature: Feature) {
+    const marker = mapMarkers?.[feature.properties?.order];
+    if (!marker || marker.id !== feature.properties?.id) return;
+    const { lat, lon, city, state, country } = marker;
+    return offlinePlaces.describe({ latitude: lat, longitude: lon, city, state, country }, ownerView);
+  }
 
   // 用较小的半径合并邻近坐标，对数量做对数压缩，避免高频地点铺满相同的颜色。
   const densityData = $derived.by(() => ({
     type: 'FeatureCollection' as const,
     features: geojson.features.map(({ geometry }) => ({ type: 'Feature' as const, geometry, properties: {} })),
   }));
-
-  const asMarker = (feature: Feature<Geometry, GeoJsonProperties>): MapMarkerResponseDto => {
-    const featurePoint = feature as FeaturePoint;
-    const coords = LngLat.convert(featurePoint.geometry.coordinates as [number, number]);
-    return {
-      lat: coords.lat,
-      lon: coords.lng,
-      id: featurePoint.properties.id,
-      city: featurePoint.properties.city,
-      state: featurePoint.properties.state,
-      country: featurePoint.properties.country,
-    };
-  };
 
   function getFileCreatedDates() {
     const { relativeDate, dateAfter, dateBefore } = $mapSettings;
@@ -318,7 +305,9 @@
     const { includeArchived, onlyFavorites, withPartners, withSharedAlbums } = $mapSettings;
     const { fileCreatedAfter, fileCreatedBefore } = getFileCreatedDates();
 
-    return await getMapMarkers(
+    const owner =
+      explorer && !withPartners && !withSharedAlbums && authManager.authenticated ? authManager.user.id : undefined;
+    const markers = await getMapMarkers(
       {
         ratings,
         isArchived: includeArchived || undefined,
@@ -332,9 +321,13 @@
         signal: abortController.signal,
       },
     );
+    // 共享筛选切回本人时，在新请求返回前不能给旧的伙伴标记套用私人地点。
+    markerOwner = owner;
+    return markers;
   }
 
   onPhotoChanges(async (changes) => {
+    if (useLocationPin) return;
     if (!leavesPhotoFilter(changes, ratings, $mapSettings.onlyFavorites || undefined)) return;
     selectionVersion++;
     mapMarkers = await loadMapMarkers();
@@ -374,6 +367,7 @@
   });
 
   onMount(async () => {
+    if (!useLocationPin) void offlinePlaces.load();
     if (!mapMarkers) {
       const fitOnLoad = explorer && autoFitBounds && !location.hash && !center && zoom === undefined;
       mapMarkers = await loadMapMarkers();
@@ -486,6 +480,7 @@
   });
 
   const onAssetsChanged = async () => {
+    if (useLocationPin) return;
     mapMarkers = await loadMapMarkers();
   };
 </script>
@@ -496,7 +491,7 @@
   <MapLibre
     {hash}
     style=""
-    class="h-full {explorer ? 'photo-map' : ''} {rounded ? 'rounded-2xl' : 'rounded-none'}"
+    class="h-full {explorer || useLocationPin ? 'photo-map' : ''} {rounded ? 'rounded-2xl' : 'rounded-none'}"
     {zoom}
     {center}
     bounds={initialBounds}
@@ -516,13 +511,16 @@
     bind:map
   >
     {#snippet children({ map }: { map: Map })}
+      <AttributionControl
+        compact={explorer || simplified}
+        customAttribution={`<a href="/map-data/places.LICENSE.txt" target="_blank" rel="noreferrer">${$t('geo_place_data')}</a>`}
+      />
       {#if showSimpleControls}
         <NavigationControl position={explorer ? 'top-right' : 'top-left'} showCompass={!simplified} />
 
         {#if !simplified}
           <GeolocateControl position={explorer ? 'top-right' : 'top-left'} />
           <ScaleControl />
-          <AttributionControl compact={explorer} />
           {#if explorer}
             <PhotoMapControls
               bind:mode
@@ -597,82 +595,80 @@
           />
         </GeoJSON>
       {/if}
-      <!-- 地图接口按拍摄时间倒序，聚合最小下标即可取得最新封面，不逐点请求成员。 -->
-      <GeoJSON
-        data={geojson}
-        id="geojson"
-        promoteId={explorer ? 'id' : undefined}
-        cluster={explorer
-          ? { radius: 65, maxZoom: 18, properties: { order: ['min', ['get', 'order']] } }
-          : { radius: 35, maxZoom: 18 }}
-      >
-        <MarkerLayer
-          applyToClusters
-          offset={explorer && showCovers ? [0, -53] : [0, 0]}
-          minzoom={markerMinZoom}
-          asButton
-          onclick={({ feature }) =>
-            handlePromiseError(
-              handleClusterClick(feature.properties?.cluster_id, feature.properties?.point_count, map),
-            )}
-        >
-          {#snippet children({ feature })}
-            {#if explorer}
-              <PhotoMapPin
-                count={feature.properties?.point_count}
-                cover={showCovers ? mapMarkers?.[feature.properties?.order]?.id : undefined}
-                selected={selectedCluster === feature.properties?.cluster_id}
-                {formatter}
-              />
-            {:else}
-              <div
-                class="flex size-10 items-center justify-center rounded-full bg-immich-primary font-mono font-bold text-white opacity-90 shadow-lg transition-all duration-200 hover:bg-immich-dark-primary hover:text-immich-dark-bg"
-              >
-                {feature.properties?.point_count?.toLocaleString()}
-              </div>
-            {/if}
-          {/snippet}
-        </MarkerLayer>
-        <MarkerLayer
-          applyToClusters={false}
-          offset={explorer && showCovers ? [0, -53] : [0, 0]}
-          minzoom={markerMinZoom}
-          asButton
-          onclick={(event) => {
-            if (!popup) {
-              handleAssetClick(event.feature.properties?.id, map);
-            }
-          }}
-        >
-          {#snippet children({ feature }: { feature: Feature })}
-            {#if explorer}
-              <PhotoMapPin
-                count={1}
-                location={feature.properties?.city ?? feature.properties?.state ?? feature.properties?.country}
-                cover={showCovers ? feature.properties?.id : undefined}
-                {formatter}
-              />
-            {:else if useLocationPin}
-              <Icon icon={mdiMapMarker} size="50px" class="translate-y-[calc(5px-50%)] text-primary" />
-            {:else}
-              <img
-                src={getAssetMediaUrl({ id: feature.properties?.id })}
-                class="size-15 rounded-full border-2 border-immich-primary bg-immich-primary object-cover shadow-lg transition-all duration-200 hover:scale-150 hover:border-immich-dark-primary"
-                alt={feature.properties?.city && feature.properties.country
-                  ? $t('map_marker_for_image', {
-                      values: { city: feature.properties.city, country: feature.properties.country },
-                    })
-                  : $t('map_marker_with_image')}
-              />
-            {/if}
+      {#if useLocationPin}
+        {#each mapMarkers ?? [] as item (item.id)}
+          <PhotoMarker lngLat={[item.lon, item.lat]} anchor="bottom" offset={[0, -6]} asButton>
+            <PhotoMapPin count={1} cover={item.id} {formatter} />
             {#if popup}
-              <Popup offset={[0, -30]} openOn="click" closeOnClickOutside>
-                {@render popup({ marker: asMarker(feature) })}
+              <Popup offset={[0, -56]} openOn="click" closeOnClickOutside>
+                {@render popup({ marker: item })}
               </Popup>
             {/if}
-          {/snippet}
-        </MarkerLayer>
-      </GeoJSON>
+          </PhotoMarker>
+        {/each}
+      {:else}
+        <!-- 地图接口按拍摄时间倒序，聚合最小下标即可取得最新封面，不逐点请求成员。 -->
+        <GeoJSON
+          data={geojson}
+          id="geojson"
+          promoteId={explorer ? 'id' : undefined}
+          cluster={explorer
+            ? { radius: 65, maxZoom: 18, properties: { order: ['min', ['get', 'order']] } }
+            : { radius: 35, maxZoom: 18 }}
+        >
+          <MarkerLayer
+            applyToClusters
+            offset={explorer && showCovers ? [0, -53] : [0, 0]}
+            minzoom={markerMinZoom}
+            asButton
+            onclick={({ feature }) =>
+              handlePromiseError(
+                handleClusterClick(feature.properties?.cluster_id, feature.properties?.point_count, map),
+              )}
+          >
+            {#snippet children({ feature })}
+              {#if explorer}
+                <PhotoMapPin
+                  count={feature.properties?.point_count}
+                  cover={showCovers ? mapMarkers?.[feature.properties?.order]?.id : undefined}
+                  selected={selectedCluster === feature.properties?.cluster_id}
+                  {formatter}
+                />
+              {:else}
+                <div
+                  class="flex size-10 items-center justify-center rounded-full bg-immich-primary font-mono font-bold text-white opacity-90 shadow-lg transition-all duration-200 hover:bg-immich-dark-primary hover:text-immich-dark-bg"
+                >
+                  {feature.properties?.point_count?.toLocaleString()}
+                </div>
+              {/if}
+            {/snippet}
+          </MarkerLayer>
+          <MarkerLayer
+            applyToClusters={false}
+            offset={explorer && showCovers ? [0, -53] : [0, 0]}
+            minzoom={markerMinZoom}
+            asButton
+            onclick={(event) => handleAssetClick(event.feature.properties?.id, map)}
+          >
+            {#snippet children({ feature }: { feature: Feature })}
+              {#if explorer}
+                <PhotoMapPin
+                  count={1}
+                  location={markerLabel(feature)}
+                  cover={showCovers ? feature.properties?.id : undefined}
+                  {formatter}
+                />
+              {:else}
+                <img
+                  src={getAssetMediaUrl({ id: feature.properties?.id })}
+                  class="size-15 rounded-full border-2 border-immich-primary bg-immich-primary object-cover shadow-lg transition-all duration-200 hover:scale-150 hover:border-immich-dark-primary"
+                  alt={markerLabel(feature)?.title || $t('map_marker_with_image')}
+                />
+              {/if}
+            {/snippet}
+          </MarkerLayer>
+        </GeoJSON>
+      {/if}
     {/snippet}
   </MapLibre>
 

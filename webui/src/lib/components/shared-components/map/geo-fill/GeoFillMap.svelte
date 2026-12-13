@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { getGeoHeatQuery, type GeoHeatBounds, type GeoPoint } from '#lib/queries/geo-fill.query.ts';
@@ -229,7 +230,10 @@
       }}
     >
       <NavigationControl position="top-right" showCompass={false} />
-      <AttributionControl compact />
+      <AttributionControl
+        compact
+        customAttribution={`<a href="/map-data/places.LICENSE.txt" target="_blank" rel="noreferrer">${$t('geo_place_data')}</a>`}
+      />
       {#if heatEnabled}
         <GeoJSON data={heatData} id="geo-fill-heat">
           <HeatmapLayer
@@ -370,7 +374,10 @@
       <div class="places">
         <strong>{$t('geo_fill_hotspots')}</strong>
         {#each places as place (place.id)}
-          {const name = $derived($t('geo_fill_use_hotspot', { values: { count: place.count } }))}
+          {const label = $derived(offlinePlaces.describe(place, true).title)}
+          {const name = $derived(
+            [label, $t('geo_fill_use_hotspot', { values: { count: place.count } })].filter(Boolean).join(' · '),
+          )}
           <button
             type="button"
             data-testid="geo-fill-hotspot"
@@ -383,6 +390,7 @@
             }}
           >
             <img src={getAssetMediaUrl({ id: place.id, size: AssetMediaSize.Thumbnail })} alt="" />
+            {#if label}<span class="max-w-36 truncate">{label}</span>{/if}
             {formatter.format(place.count)}
           </button>
         {/each}
@@ -509,6 +517,11 @@
     white-space: nowrap;
     overflow-x: auto;
     scrollbar-width: thin;
+  }
+  @container (width > 1050px) {
+    .places {
+      max-width: calc(100% - 245px);
+    }
   }
   .heat-status {
     top: 60px;

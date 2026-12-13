@@ -82,6 +82,8 @@ test('preserves saved location conditions when suggestions omit them', async ({ 
 });
 
 test('ignores late suggestions after changing the country', async ({ page, api }) => {
+  // 同一 worker 会复用上一个用例的窄屏，照片页只有桌面布局直接展示搜索框。
+  await page.setViewportSize({ width: 1440, height: 1000 });
   let release = () => {};
   let waiting = false;
   const delayed = new Promise<void>((resolve) => (release = resolve));

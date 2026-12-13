@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getAssetMediaUrl } from '#lib/utils.ts';
+  import type { PlaceLabel } from '#lib/utils/offline-places.ts';
   import { AssetMediaSize } from '@immich/sdk';
   import { t } from 'svelte-i18n';
 
@@ -8,18 +9,33 @@
     count: number;
     formatter: Intl.NumberFormat;
     selected?: boolean;
-    location?: string | undefined;
+    location?: PlaceLabel | undefined;
   }
 
   let { cover, count, formatter, selected = false, location }: Props = $props();
   let failed = $state<string>();
   const photo = $derived(cover && failed !== cover);
-  const label = $derived([location, $t('assets_count', { values: { count } })].filter(Boolean).join(' · '));
+  const label = $derived(
+    [location?.title, location?.subtitle, $t('assets_count', { values: { count } })].filter(Boolean).join(' · '),
+  );
   const tier = $derived(count >= 10_000 ? 4 : count >= 1000 ? 3 : count >= 100 ? 2 : count >= 10 ? 1 : 0);
 </script>
 
-<span class="pin" class:photo class:stack={photo && count > 1} class:selected style:--tier={tier} title={label}>
+<span
+  class="pin"
+  class:photo
+  class:stack={photo && count > 1}
+  class:selected
+  style:--tier={tier}
+  title={location?.title ? undefined : label}
+>
   <span class="sr-only">{label}</span>
+  {#if location?.title}
+    <span aria-hidden="true" class="place-label">
+      <span class="block text-[13px] font-semibold">{location.title}</span>
+      {#if location.subtitle}<span class="mt-0.5 block opacity-75">{location.subtitle}</span>{/if}
+    </span>
+  {/if}
   {#if photo && cover}
     <img
       src={getAssetMediaUrl({ id: cover, size: AssetMediaSize.Thumbnail })}
@@ -93,6 +109,28 @@
     height: 8px;
     clip-path: polygon(0 0, 100% 0, 50% 100%);
     background: white;
+  }
+  .place-label {
+    position: absolute;
+    top: calc(100% + 11px);
+    width: max-content;
+    max-width: min(205px, 60vw);
+    border-radius: 10px;
+    padding: 7px 10px;
+    background: var(--map-glass);
+    color: var(--map-ink);
+    box-shadow: var(--map-shadow);
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    text-align: center;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .pin:hover .place-label,
+  :global(.maplibregl-marker:focus-visible) .place-label {
+    visibility: visible;
   }
   .badge {
     z-index: 1;
