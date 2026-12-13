@@ -11,6 +11,9 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"log/slog"
+	randv2 "math/rand/v2"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -27,21 +30,24 @@ type unifiedCursor struct {
 // UnifiedSearch 只在本进程保留有界待办ID；会话、锁和智能结果都由Valkey的TTL管理。
 // 后台一次只扩展一批近邻候选，List去重追加，前台每页最多取101个ID。
 type UnifiedSearch struct {
-	smart  *SmartSearch
-	store  ports.UnifiedSearchStore
-	cache  ports.UnifiedSearchCache
-	encode func(context.Context, domain.SmartSearchRequest) (string, bool, error)
-	ctx    context.Context
-	cancel context.CancelFunc
-	queue  chan unifiedWork
-	wg     sync.WaitGroup
+	smart        *SmartSearch
+	store        ports.UnifiedSearchStore
+	cache        ports.UnifiedSearchCache
+	encode       func(context.Context, domain.SmartSearchRequest) (string, bool, error)
+	ctx          context.Context
+	cancel       context.CancelFunc
+	queue        chan unifiedWork
+	shuffleQueue chan unifiedWork
+	wg           sync.WaitGroup
 }
 
 func NewUnifiedSearch(parent context.Context, smart *SmartSearch, store ports.UnifiedSearchStore, cache ports.UnifiedSearchCache) *UnifiedSearch {
 	ctx, cancel := context.WithCancel(parent)
-	s := &UnifiedSearch{smart: smart, store: store, cache: cache, encode: smart.unifiedEmbedding, ctx: ctx, cancel: cancel, queue: make(chan unifiedWork, 16)}
-	s.wg.Add(1)
-	go s.work()
+	s := &UnifiedSearch{smart: smart, store: store, cache: cache, encode: smart.unifiedEmbedding, ctx: ctx, cancel: cancel, queue: make(chan unifiedWork, 16), shuffleQueue: make(chan unifiedWork, 16)}
+	// 全局洗牌需要读完整个候选集，单独限为一个工作者，避免阻塞常规搜索。
+	s.wg.Add(2)
+	go s.work(s.queue)
+	go s.work(s.shuffleQueue)
 	return s
 }
 func (s *UnifiedSearch) Close() { s.cancel(); s.wg.Wait() }
@@ -51,19 +57,23 @@ type unifiedWork struct {
 	candidates int64
 }
 
-func (s *UnifiedSearch) schedule(id string, candidates int64) {
+func (s *UnifiedSearch) schedule(j *domain.UnifiedSession) {
+	queue := s.queue
+	if shuffleSeed(j.Query) != nil {
+		queue = s.shuffleQueue
+	}
 	select {
-	case s.queue <- unifiedWork{id, candidates}:
+	case queue <- unifiedWork{j.ID, j.Candidates}:
 	default:
 	}
 }
-func (s *UnifiedSearch) work() {
+func (s *UnifiedSearch) work(queue <-chan unifiedWork) {
 	defer s.wg.Done()
 	for {
 		select {
 		case <-s.ctx.Done():
 			return
-		case id := <-s.queue:
+		case id := <-queue:
 			s.prepare(id.id, id.candidates)
 		}
 	}
@@ -104,7 +114,9 @@ func (s *UnifiedSearch) prepare(id string, expected int64) {
 	defer func() { close(heartbeatDone); <-heartbeatStopped }()
 	embedding, enabled, e := s.encode(ctx, j.Query)
 	status := "ready"
-	if !enabled && e == nil {
+	if seed := shuffleSeed(j.Query); seed != nil && e == nil {
+		e = s.prepareShuffle(ctx, j, lease, *seed, embedding, enabled)
+	} else if !enabled && e == nil {
 		status = "disabled"
 	} else if e == nil {
 		limit := j.Candidates * 2
@@ -164,6 +176,17 @@ func (s *SmartSearch) unifiedEmbedding(ctx context.Context, q domain.SmartSearch
 		return "", true, e
 	}
 	model, _ := configValue(config, "machineLearning", "clip", "modelName").(string)
+	if q.AssetID != nil {
+		// 仅随机以图搜图进入此分支，创建会话和每次翻页都由 scope 核验参考图权限。
+		value, err := s.vectors.SmartSearchEmbedding(ctx, *q.AssetID)
+		if err != nil {
+			return "", true, err
+		}
+		if value == nil || *value == "" {
+			return "", true, errors.New("missing reference embedding")
+		}
+		return *value, true, nil
+	}
 	embedding, e := s.embedding(ctx, domain.Actor{}, q, model)
 	return embedding, true, e
 }
@@ -171,7 +194,15 @@ func (s *UnifiedSearch) scope(ctx context.Context, actor domain.Actor, q domain.
 	if actor.SharedLink != nil {
 		return q, fault(domain.Invalid, "Unified search requires an account session")
 	}
-	if q.Query == nil || strings.TrimSpace(*q.Query) == "" || len(*q.Query) > 4096 || q.AssetID != nil {
+	if q.AssetID != nil && q.Query == nil && shuffleSeed(q) != nil {
+		allowed, err := s.smart.assets.allowed(ctx, actor, *q.AssetID)
+		if err != nil {
+			return q, err
+		}
+		if !allowed || strings.ToLower(*q.AssetID) != *q.AssetID {
+			return q, fault(domain.Invalid, "Not found or no asset.read access")
+		}
+	} else if q.Query == nil || strings.TrimSpace(*q.Query) == "" || len(*q.Query) > 4096 || q.AssetID != nil {
 		return q, fault(domain.Invalid, "A text query is required")
 	}
 	if q.IsStructured {
@@ -183,6 +214,18 @@ func (s *UnifiedSearch) scope(ctx context.Context, actor domain.Actor, q domain.
 	return q, s.smart.legacyScope(ctx, actor, q.Legacy)
 }
 func unifiedFingerprint(q domain.SmartSearchRequest, elevated bool) string {
+	// HTTP 层从 map 解析条件，重复请求字段遍历顺序可能不同。
+	q.Legacy.Terms = slices.Clone(q.Legacy.Terms)
+	sort.SliceStable(q.Legacy.Terms, func(i, k int) bool { return q.Legacy.Terms[i].Field < q.Legacy.Terms[k].Field })
+	canonical := func(b *domain.SearchBranch) {
+		b.Conditions = slices.Clone(b.Conditions)
+		sort.SliceStable(b.Conditions, func(i, k int) bool { return b.Conditions[i].Field < b.Conditions[k].Field })
+	}
+	canonical(&q.Structured.Filter)
+	q.Structured.Or = slices.Clone(q.Structured.Or)
+	for i := range q.Structured.Or {
+		canonical(&q.Structured.Or[i])
+	}
 	raw, _ := json.Marshal(struct {
 		Query    domain.SmartSearchRequest
 		Elevated bool
@@ -202,7 +245,10 @@ func (s *UnifiedSearch) session(ctx context.Context, actor domain.Actor, q domai
 		if e := s.cache.Create(ctx, *j); e != nil {
 			return nil, unifiedCursor{}, e
 		}
-		s.schedule(j.ID, j.Candidates)
+		s.schedule(j)
+		if shuffleSeed(q) != nil {
+			return j, unifiedCursor{Session: j.ID, Phase: "semantic"}, nil
+		}
 		return j, unifiedCursor{Session: j.ID, Phase: "text", Rank: 4}, nil
 	}
 	j, c, e := s.cursor(ctx, actor, token)
@@ -281,7 +327,7 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 		}
 	}
 	if j.Status == "pending" {
-		s.schedule(j.ID, j.Candidates)
+		s.schedule(j)
 	}
 	out := domain.UnifiedPage{Phase: c.Phase, SemanticStatus: j.Status, Page: domain.SearchPage{Items: []domain.AssetDetail{}}}
 	if c.Phase == "text" {
@@ -325,7 +371,7 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 		return out, e
 	}
 	if int64(len(ids)) < size && !j.Complete {
-		s.schedule(j.ID, j.Candidates)
+		s.schedule(j)
 		out.SemanticStatus = "pending"
 		out.NextCursor = unifiedToken(j, c)
 		return out, nil
@@ -335,13 +381,13 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 	if more {
 		ids = ids[:size]
 	}
-	out.Page.Items, e = s.store.UnifiedItems(ctx, actor.User.ID, smartElevated(actor), q, ids, true)
+	out.Page.Items, e = s.store.UnifiedItems(ctx, actor.User.ID, smartElevated(actor), q, ids, shuffleSeed(q) == nil)
 	if e != nil {
 		return out, e
 	}
 	if more || !j.Complete {
 		if !more {
-			s.schedule(j.ID, j.Candidates)
+			s.schedule(j)
 		}
 		c.Offset += int64(len(ids))
 		out.NextCursor = unifiedToken(j, c)
@@ -351,9 +397,68 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 
 // LatestText 复用统一搜索权限检查，只查询最新文字命中，不入队、不创建搜索游标。
 func (s *UnifiedSearch) LatestText(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest) (*string, error) {
+	if q.AssetID != nil {
+		return nil, fault(domain.Invalid, "A text query is required")
+	}
 	q, e := s.scope(ctx, actor, q)
 	if e != nil {
 		return nil, e
 	}
 	return s.store.UnifiedLatestText(ctx, actor.User.ID, smartElevated(actor), q)
+}
+
+func shuffleSeed(q domain.SmartSearchRequest) *uint32 {
+	if q.IsStructured {
+		return q.Structured.Browse.ShuffleSeed
+	}
+	return q.Legacy.Browse.ShuffleSeed
+}
+
+// 仅缓存有序 ID。文字和语义结果一起洗牌，全部写入后才发布，避免先到的渠道占满首屏。
+func (s *UnifiedSearch) prepareShuffle(ctx context.Context, j *domain.UnifiedSession, lease string, seed uint32, embedding string, enabled bool) error {
+	if j.Query.AssetID != nil && !enabled {
+		return errors.New("smart search disabled")
+	}
+	ids, err := s.store.UnifiedShuffleBase(ctx, j.Owner, j.Elevated, j.Query, embedding)
+	if err != nil {
+		return err
+	}
+	const capacity = 1100000
+	if enabled && j.Query.AssetID == nil {
+		// 与相关性浏览采用相同的 ANN 扩展策略，保留各轮出现过的候选。
+		seen := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			seen[id] = struct{}{}
+		}
+		for limit := int64(512); ; limit = min(limit*2, capacity+1) {
+			batch, err := s.store.UnifiedCandidates(ctx, j.Owner, j.Elevated, j.Query, embedding, limit)
+			if err != nil {
+				return err
+			}
+			for _, id := range batch.IDs {
+				if _, ok := seen[id]; !ok {
+					ids = append(ids, id)
+					seen[id] = struct{}{}
+				}
+			}
+			if len(ids) > capacity || (!batch.Complete && limit == capacity+1) {
+				return errors.New("search candidate capacity exceeded")
+			}
+			if batch.Complete {
+				break
+			}
+		}
+	}
+	if len(ids) > capacity {
+		return errors.New("search candidate capacity exceeded")
+	}
+	sort.Strings(ids)
+	rng := randv2.New(randv2.NewPCG(uint64(seed), 0))
+	rng.Shuffle(len(ids), func(i, k int) { ids[i], ids[k] = ids[k], ids[i] })
+	for i := 0; i < len(ids); i += 256 {
+		if err := s.cache.Append(ctx, j.ID, lease, ids[i:min(i+256, len(ids))]); err != nil {
+			return err
+		}
+	}
+	return s.cache.Advance(ctx, j.ID, lease, int64(len(ids)), true)
 }

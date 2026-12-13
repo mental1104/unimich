@@ -547,7 +547,7 @@ test('edits and re-adds the screenshot dimensions without losing other condition
   expect(saved).not.toHaveProperty('conditions.mediaCategory');
 });
 
-test('random smart album mixes all text and semantic pages before scrolling', async ({
+test('random smart album reads only the current server page until scrolling', async ({
   page,
   context,
   data,
@@ -561,41 +561,34 @@ test('random smart album mixes all text and semantic pages before scrolling', as
   );
   const photos = Array.from({ length: 137 }, () => factory.asset({ ownerId: data.user.id, width: 600, height: 400 }));
   data.addAssets(photos);
-  const batches: string[][] = [];
   const cursors: string[] = [];
+  const seeds = new Set<number>();
   await context.route('**/api/fork/search/unified', (r) => {
     if (r.request().method() === 'DELETE') return r.fulfill({ status: 204 });
-    const { unifiedCursor: cursor, forkAlbumBrowse: browse } = r.request().postDataJSON();
-    if (browse?.order === 'random') cursors.push(cursor ?? 'first');
+    const { unifiedCursor: cursor, forkAlbumBrowse: browse, size } = r.request().postDataJSON();
+    const random = browse?.order === 'random';
+    if (random) {
+      expect(size).toBe(60);
+      seeds.add(browse.shuffleSeed);
+      cursors.push(cursor ?? 'first');
+    }
+    const start = cursor === 'two' ? 60 : cursor === 'three' ? 120 : 0;
     return r.fulfill({
       json: {
         albums: { items: [] },
-        assets: { items: cursor ? photos.slice(99) : photos.slice(0, 100), nextCursor: cursor ? null : 'semantic' },
-        phase: cursor ? 'semantic' : 'text',
+        assets: {
+          items: random ? photos.slice(start, start + 60) : [],
+          nextCursor: random && start < 120 ? (start ? 'three' : 'two') : null,
+        },
+        phase: 'semantic',
         semanticStatus: 'ready',
       },
     });
   });
-  api.on({
-    searchAssets: ({ body }) => {
-      const ids = body.filter?.or?.map((branch) => branch.id!.eq!) ?? [];
-      batches.push(ids);
-      const result = data.searchAssets({});
-      return {
-        json: {
-          ...result,
-          assets: { ...result.assets, items: photos.filter((p) => ids.includes(p.id)).toReversed(), nextPage: null },
-        },
-      };
-    },
-  });
   await page.goto(Route.savedSearches({ ruleId: id }));
   await page.getByRole('region', { name: '相簿内筛选' }).getByRole('combobox').selectOption('random');
-  await expect.poll(() => batches.length).toBe(1);
-  expect(cursors).toEqual(['first', 'semantic']);
-  expect(batches[0].some((id) => photos.slice(100).some((p) => p.id === id))).toBeTruthy();
-  const first = photos.find((p) => p.id === batches[0][0])!;
-  await expect(app.timeline.thumbnail(first)).toBeInViewport();
+  await expect(app.timeline.thumbnail(photos[0])).toBeInViewport();
+  expect(cursors).toEqual(['first']);
   for (const count of [2, 3]) {
     await expect
       .poll(async () => {
@@ -603,22 +596,16 @@ test('random smart album mixes all text and semantic pages before scrolling', as
           const grid = el.closest('.immich-scrollbar')!;
           grid.scrollTop = grid.scrollHeight;
         });
-        return batches.length;
+        return cursors.length;
       })
       .toBe(count);
   }
-  expect(batches.map((batch) => batch.length)).toEqual([60, 60, 17]);
-  expect(batches.flat().sort()).toEqual(photos.map((p) => p.id).sort());
-  expect(cursors).toHaveLength(2);
+  expect(cursors).toEqual(['first', 'two', 'three']);
+  expect(seeds.size).toBe(1);
+  expect(api.searchAssets.calls).toHaveLength(0);
 });
 
-test('structured image smart album follows the ranking cursor and restores shuffled detail order', async ({
-  page,
-  context,
-  api,
-  data,
-  app,
-}) => {
+test('structured image smart album uses the unified server shuffle', async ({ page, context, api, data, app }) => {
   const id = crypto.randomUUID();
   const queryAssetId = crypto.randomUUID();
   data.userConfig.machineLearning.enabled = true;
@@ -630,38 +617,31 @@ test('structured image smart album follows the ranking cursor and restores shuff
   const photos = [factory.asset({ ownerId: data.user.id }), factory.asset({ ownerId: data.user.id })];
   data.addAssets(photos);
   const cursors: string[] = [];
-  await context.route('**/api/fork/search/smart', (r) => {
+  await context.route('**/api/fork/search/unified', (r) => {
+    if (r.request().method() === 'DELETE') return r.fulfill({ status: 204 });
     const body = r.request().postDataJSON();
-    expect(body).toMatchObject({ queryAssetId, filter: { iso: { gte: 1600 } } });
-    cursors.push(body.cursor ?? 'start');
+    expect(body).toMatchObject({
+      queryAssetId,
+      filter: { iso: { gte: 1600 } },
+      size: 60,
+      forkAlbumBrowse: { order: 'random' },
+    });
+    cursors.push(body.unifiedCursor ?? 'start');
     return r.fulfill({
-      json: { assets: { items: [photos[body.cursor ? 1 : 0]], nextCursor: body.cursor ? null : 'next' } },
+      json: {
+        albums: { items: [] },
+        phase: 'semantic',
+        semanticStatus: body.unifiedCursor ? 'ready' : 'pending',
+        assets: { items: body.unifiedCursor ? photos : [], nextCursor: body.unifiedCursor ? null : 'pending' },
+      },
     });
   });
-  let requested: string[] = [];
-  api.on({
-    searchSmart: () => ({ json: data.searchAssets({}) }),
-    searchAssets: ({ body }) => {
-      requested = body.filter?.or?.map((branch) => branch.id!.eq!) ?? [];
-      const result = data.searchAssets({});
-      return {
-        json: {
-          ...result,
-          assets: {
-            ...result.assets,
-            items: requested.toReversed().map((id) => photos.find((p) => p.id === id)),
-            nextPage: null,
-          },
-        },
-      };
-    },
-  });
+  api.on({ searchSmart: () => ({ json: data.searchAssets({}) }) });
   await page.goto(Route.savedSearches({ ruleId: id }));
   await page.getByRole('region', { name: '相簿内筛选' }).getByRole('combobox').selectOption('random');
-  await expect.poll(() => requested.length).toBe(2);
-  expect(cursors).toEqual(['start', 'next']);
+  await expect.poll(() => cursors).toEqual(['start', 'pending']);
   expect(api.searchSmart).toHaveBeenCalled();
-  expect(requested.toSorted()).toEqual(photos.map((p) => p.id).sort());
+  expect(api.searchAssets.calls).toHaveLength(0);
   await expect(app.timeline.thumbnail(photos[0])).toBeVisible();
   await expect(app.timeline.thumbnail(photos[1])).toBeVisible();
 });

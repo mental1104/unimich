@@ -55,7 +55,9 @@ TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼�
 
 ## 智能相簿浏览筛选
 
-`forkAlbumBrowse.order` 可取 `latest`、`oldest` 或 `random`。仅随机排序需同时提供无符号 32 位整数 `shuffleSeed`。元数据查询按拍摄时间或稳定种子分页。文字和语义检索沿用相关性游标，Web 对已加载结果按时间排序，随机时每批单独打乱。
+`forkAlbumBrowse.order` 可取 `latest`、`oldest` 或 `random`。仅随机排序需同时提供无符号 32 位整数 `shuffleSeed`。元数据查询按拍摄时间或稳定种子分页。文字和语义检索非随机时沿用相关性游标，Web 对已加载结果按时间排序。
+
+智能相簿随机浏览通过 `POST /api/fork/search/unified` 提交 `query` 或 `queryAssetId`（二选一）、原筛选、`forkAlbumBrowse.order=random` 与同一轮 `shuffleSeed`。服务端先返回 `phase=semantic`、`semanticStatus=pending` 和 `assets.nextCursor`，准备好后按固定顺序分页。Web 每页请求 60 项，续页沿用筛选与种子，使用 `unifiedCursor`。会话过期返回 409，需重新开始。普通规则使用原元数据接口。
 
 
 Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api/fork/search/unified` 的请求体顶层附加 `forkAlbumBrowse` 对象。可选字段包括 `media`（IMAGE 或 VIDEO）、`favorites`（true 仅查询当前用户拥有且已收藏的资产）、`ratings`（0 至 5 的不重复逗号分隔数字，0 表示未评级）。平铺及结构化搜索都在分页前与原条件取交集。省略时保留原语义。此 Fork 扩展不写入已保存规则，不改静态规范和 SDK。普通相簿继续使用原时间线参数，点赞接口保留。

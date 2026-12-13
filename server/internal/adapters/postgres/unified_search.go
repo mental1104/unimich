@@ -321,3 +321,40 @@ func (s *MediaStore) UnifiedLatestText(ctx context.Context, user string, elevate
 	}
 	return &id, nil
 }
+
+// UnifiedShuffleBase 只读取已授权文字命中或参考图近邻的 ID，详情留到翻页时再读取。
+func (s *MediaStore) UnifiedShuffleBase(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest, embedding string) ([]string, error) {
+	b, e := unifiedBase(user, elevated, q)
+	if e != nil {
+		return nil, e
+	}
+	from := ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
+	order := ""
+	if q.AssetID != nil {
+		from += ` JOIN smart_search ON smart_search."assetId"=asset.id`
+		order = " ORDER BY smart_search.embedding <=> " + b.bind(embedding) + "::vector,asset.id"
+	} else {
+		matches, e := s.unifiedMatches(ctx, &b, *q.Query)
+		if e != nil {
+			return nil, e
+		}
+		b.conditions = append(b.conditions, "("+unifiedTextUnion(matches)+")")
+	}
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer tx.Rollback(ctx)
+	if _, e = tx.Exec(ctx, "SET LOCAL vchordrq.probes=1; SET LOCAL statement_timeout='30s'"); e != nil {
+		return nil, e
+	}
+	rows, e := tx.Query(ctx, "SELECT asset.id::text"+from+" WHERE "+strings.Join(b.conditions, " AND ")+order+" LIMIT 1100001", b.args...)
+	if e != nil {
+		return nil, e
+	}
+	ids, e := pgx.CollectRows(rows, pgx.RowTo[string])
+	if e != nil {
+		return nil, e
+	}
+	return ids, tx.Commit(ctx)
+}

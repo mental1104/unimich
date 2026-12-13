@@ -25,7 +25,6 @@
     albumMemberIds,
     albumSearch,
     collectionLoader,
-    rankedAlbumShuffle,
     withTimelineVisibility,
     type AlbumSearchScope,
     type SearchTerms,
@@ -135,7 +134,6 @@
   let scrollYHistory = 0;
 
   const pending = $derived(collection && !collection.albumIds && !collection.latest);
-  let shuffledPage: Awaited<ReturnType<typeof rankedAlbumShuffle>> | undefined;
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
   let total = $state<number>();
   let countFailed = $state(false);
@@ -391,7 +389,6 @@
   async function onSearchQueryUpdate() {
     if (unifiedCursor) void cancelUnifiedSearch(unifiedCursor).catch(() => {});
     members = undefined;
-    shuffledPage = undefined;
     generation++;
     searchAbort.abort();
     searchAbort = new AbortController();
@@ -454,32 +451,25 @@
           return;
         }
       }
-      const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
-      if (!shuffledPage && !loadCollection && order === 'random' && (unified || searchDto.queryAssetId)) {
-        const loader = await rankedAlbumShuffle(
-          scoped.terms,
-          searchAbort.signal,
-          $lang,
-          config.machineLearning.clip.enabled,
-        );
-        if (requestGeneration !== generation) return;
-        shuffledPage = loader;
+      const request = withTimelineVisibility({ ...searchDto, language: $lang });
+      const unified = unifiedTextQuery(request) ?? (order === 'random' && request.queryAssetId ? request : undefined);
+      if (unified && order === 'random') {
+        delete unified.page;
+        unified.size = 60;
       }
-      const result = shuffledPage
-        ? await shuffledPage(nextPage, searchAbort.signal)
-        : loadCollection
-          ? await loadCollection.page(nextPage, searchAbort.signal)
-          : unified
-            ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
-            : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
-              ? await searchSmart(
-                  { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
-                  { signal: searchAbort.signal },
-                )
-              : await searchAssets(
-                  { metadataSearchDto: withTimelineVisibility(searchDto) },
-                  { signal: searchAbort.signal },
-                );
+      const result = loadCollection
+        ? await loadCollection.page(nextPage, searchAbort.signal)
+        : unified
+          ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
+          : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
+            ? await searchSmart(
+                { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
+                { signal: searchAbort.signal },
+              )
+            : await searchAssets(
+                { metadataSearchDto: withTimelineVisibility(searchDto) },
+                { signal: searchAbort.signal },
+              );
       if (requestGeneration !== generation) return;
       const { albums, assets } = result;
       if (collection && nextPage === 1 && 'total' in assets) {
@@ -522,18 +512,13 @@
           }, 750);
         }
       } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
-      if (
-        (members || shuffledPage) &&
-        nextPage &&
-        before === allSearchResultAssets.length &&
-        !pollTimer &&
-        semanticStatus !== 'failed'
-      ) {
+      if (members && nextPage && before === allSearchResultAssets.length && !pollTimer && semanticStatus !== 'failed') {
         pollTimer = setTimeout(() => handlePromiseError(loadNextPage()), 0);
       }
     } catch (error) {
       if (requestGeneration === generation && !searchAbort.signal.aborted) {
-        if (collection || order === 'random') collectionFailed = true;
+        if (collection || (order === 'random' && !(error instanceof UnifiedSearchError && error.status === 409)))
+          collectionFailed = true;
         if (error instanceof UnifiedSearchError && error.status === 409) {
           searchExpired = true;
           nextPage = 0;

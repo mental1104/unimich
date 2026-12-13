@@ -136,6 +136,17 @@ func TestUnifiedDatabase(t *testing.T) {
 	if strings.Join(found, ",") != strings.Join(expected, ",") {
 		t.Fatal("priority/dedup/pages", found, expected)
 	}
+	base, err := store.UnifiedShuffleBase(ctx, users[0], false, q, "")
+	if err != nil || len(base) != len(expected) {
+		t.Fatal("shuffle text", base, err)
+	}
+	image := q
+	image.Query = nil
+	image.AssetID = &ids[0]
+	ranked, err := store.UnifiedShuffleBase(ctx, users[0], false, image, embedding)
+	if err != nil || len(ranked) != 8 {
+		t.Fatal("shuffle by image", ranked, err)
+	}
 	items, e := store.UnifiedItems(ctx, users[0], false, q, found, false)
 	if e != nil || len(items) != len(expected) || items[0].EXIF == nil || items[0].EXIF.Description != "needle" {
 		t.Fatal("batch details", len(items), e)

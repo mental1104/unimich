@@ -1,12 +1,22 @@
 # 统一文字搜索
 
-Web不再提供文字模式选择。空白文字继续走原metadata筛选；有文字时，备注、文件名、完整路径/文件夹、OCR作OR召回，按该顺序去重排序，日期、曝光、人物等条件仍与文字/智能候选AND组合。参考图搜索继续使用原独立接口，官方HTTP/SDK契约不变。
+Web不再提供文字模式选择。空白文字继续走原metadata筛选；有文字时，备注、文件名、完整路径/文件夹、OCR作OR召回，按该顺序去重排序，日期、曝光、人物等条件仍与文字/智能候选AND组合。除智能相簿随机浏览外，参考图搜索继续使用原独立接口，官方HTTP/SDK契约不变。
 
 ## Fork接口
 
-`POST /api/fork/search/unified` 复用经过校验的SmartSearchDto筛选形状，要求非空query、size为1..100；可附加`unifiedCursor`或`retrySemantic`。需要账号的asset.read权限，不接受公开分享搜索。
+`POST /api/fork/search/unified` 复用经过校验的SmartSearchDto筛选形状，默认要求非空query、size为1..100；可附加`unifiedCursor`或`retrySemantic`。需要账号的asset.read权限，不接受公开分享搜索。
 
 响应保留`albums.items`、`assets.items`和`assets.nextCursor`，另含`phase`（text/semantic）及`semanticStatus`（pending/ready/disabled/failed）。总数字段只表示本页，不查询整库总数。
+
+## 智能相簿随机浏览
+
+带有 `forkAlbumBrowse.order=random` 和 `shuffleSeed` 时，接受非空 `query` 或仅传 `queryAssetId`。参考图权限在创建会话及翻页时检查。普通元数据规则继续使用数据库种子排序。
+
+- 排名查询使用独立的单工作者队列。文字命中与逐轮扩展的 ANN 候选一起去重，参考图按向量查询收集匹配 ID。沿用现有召回范围和缓存容量限制，超限报错。
+- 服务端按 ID 排序后用本轮种子洗牌，只缓存 ID。首次请求进入 semantic 阶段，返回 pending 和游标。完整顺序发布后才返回首批，等待时间随匹配规模变化。Web 按游标请求每页 60 项，每页按当前权限与条件重新取详情，不向浏览器下发全量 ID。
+- 会话沿用原有有效期、签名、取消与显式重试机制。筛选或种子更改后重新创建会话。
+
+## 普通相关性检索
 
 - 首次请求立即查询文字，并排队后台智能任务，不等待模型编码。
 - 文字按渠道rank和assetId游标取下一批，最多size+1判断余量，不使用OFFSET。

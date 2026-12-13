@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
 	"sync"
 	"testing"
 	"time"
@@ -547,5 +548,114 @@ func TestUnifiedLatestTextPreviewDoesNotQueue(t *testing.T) {
 	q.Query = nil
 	if _, e = s.LatestText(context.Background(), actor, q); e == nil {
 		t.Fatal("blank query accepted")
+	}
+}
+
+func (s *unifiedFakeStore) UnifiedShuffleBase(context.Context, string, bool, domain.SmartSearchRequest, string) ([]string, error) {
+	return []string{"text1", "text2", "text3"}, nil
+}
+func TestUnifiedShuffle(t *testing.T) {
+	s, _, store, actor, q, gate := unifiedFixture(t)
+	store.total = 554
+	seed := uint32(1234)
+	q.Legacy.Browse = domain.AlbumBrowse{Order: "random", ShuffleSeed: &seed}
+	q.Legacy.Size = 60
+	ctx := context.Background()
+	initial, e := s.Search(ctx, actor, q, "", false)
+	if e != nil || initial.SemanticStatus != "pending" || initial.NextCursor == nil || len(initial.Page.Items) != 0 {
+		t.Fatal(initial, e)
+	}
+	close(gate)
+	token := *initial.NextCursor
+	seen := map[string]bool{}
+	for i := 0; i < 1000; i++ {
+		p, err := s.Search(ctx, actor, q, token, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.SemanticStatus == "pending" {
+			time.Sleep(time.Millisecond)
+			continue
+		}
+		if len(p.Page.Items) > 60 || p.SemanticStatus != "ready" {
+			t.Fatal(p)
+		}
+		if len(seen) == 0 {
+			again, err := s.Search(ctx, actor, q, token, false)
+			if err != nil || len(p.Page.Items) != 60 || again.Page.Items[0].ID != p.Page.Items[0].ID || p.Page.Items[0].ID == "text1" {
+				t.Fatal("unstable shuffle", err)
+			}
+			other := uint32(23)
+			changed := q
+			changed.Legacy.Browse.ShuffleSeed = &other
+			if _, err = s.Search(ctx, actor, changed, token, false); err == nil {
+				t.Fatal("changed seed accepted")
+			}
+		}
+		for _, item := range p.Page.Items {
+			if seen[item.ID] {
+				t.Fatal("duplicate", item.ID)
+			}
+			seen[item.ID] = true
+		}
+		if p.NextCursor == nil {
+			break
+		}
+		token = *p.NextCursor
+	}
+	if len(seen) != 557 || !seen["text3"] || !seen["00000000-0000-4000-8000-000000000553"] {
+		t.Fatal("missing results", len(seen))
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if len(store.budgets) != 2 || len(store.textCalls) != 0 {
+		t.Fatal("repeated ranking", store.budgets)
+	}
+}
+
+func TestUnifiedShuffleFilterOrder(t *testing.T) {
+	q := domain.SmartSearchRequest{IsStructured: true}
+	q.Structured.Filter.Conditions = []domain.SearchCondition{{Field: "visibility"}, {Field: "iso"}}
+	first := unifiedFingerprint(q, false)
+	if q.Structured.Filter.Conditions[0].Field != "visibility" {
+		t.Fatal("mutated query")
+	}
+	q.Structured.Filter.Conditions = []domain.SearchCondition{{Field: "iso"}, {Field: "visibility"}}
+	if unifiedFingerprint(q, false) != first {
+		t.Fatal("field order changed cursor scope")
+	}
+}
+
+type shuffleReferenceAccess struct {
+	ports.AssetReadStore
+	allowed bool
+}
+
+func (a *shuffleReferenceAccess) CanReadMedia(context.Context, string, string, bool) (bool, error) {
+	return a.allowed, nil
+}
+
+func TestUnifiedShuffleReferenceRevocation(t *testing.T) {
+	s, _, _, actor, q, gate := unifiedFixture(t)
+	access := &shuffleReferenceAccess{}
+	s.smart.assets = NewAssetRead(access, nil, nil)
+	id := domain.NewFutoUUID()
+	seed := uint32(42)
+	q.Legacy.Browse = domain.AlbumBrowse{Order: "random", ShuffleSeed: &seed}
+	q.Query = nil
+	q.AssetID = &id
+	ctx := context.Background()
+	if _, err := s.Search(ctx, actor, q, "", false); err == nil {
+		t.Fatal("unauthorized reference accepted")
+	}
+	access.allowed = true
+	close(gate)
+	first, err := s.Search(ctx, actor, q, "", false)
+	if err != nil || first.NextCursor == nil {
+		t.Fatal(first, err)
+	}
+	access.allowed = false
+	if _, err = s.Search(ctx, actor, q, *first.NextCursor, false); err == nil {
+		t.Fatal("revoked reference accepted")
 	}
 }

@@ -1,3 +1,8 @@
+2026-12-13 智能相簿随机排序由服务端分页
+- 来源 dev a219ac407，API 纳入 c2cc5c097；官方 v3.4.2，未同步上游。Go UnifiedSearch、PostgreSQL 和 ports 复用账号搜索、筛选、签名游标与 Valkey 有效期。随机排名查询单独排队，服务端收齐文字与 ANN 召回或参考图近邻，按种子洗牌并发布 ID 顺序。分页复核权限，参考图撤权后不可续页。普通规则保留数据库排序。扩展现有 Fork unified 接口，见 openapi/README.md 与 server/docs/fork-unified-search.md。无迁移、官方 SDK 或原生端改动。
+- Web 3.4.2 SearchResults.svelte 与 collection.query.ts 移除前端排名全集收集、洗牌及分批回查。随机排名每页 60 项，等待期间轮询游标。首次出图仍需服务端完成候选处理，沿用 ANN 召回和 10 分钟会话限制。未验证真实账号大库延迟、百万条缓存和移动端。
+- Mac 内置盘复用依赖。Go 应用与 HTTP 14 项、linux/amd64 vet、隔离 PostgreSQL 17 + VectorChord 与 Valkey 4 项通过，含 557 项跨页去重、重放、变更种子与撤权。Web ESLint、tsc、Svelte、Vite 通过，Chromium 模拟接口本地与 NAS 线上页面各 35 项通过。NAS linux/amd64 unimich-api:srvshuffle-1213-r1 镜像摘要及 1335 个静态文件校验通过，服务健康，匿名访问 401。交付 20261213-server-shuffle 保留验证记录与摘要，清理隔离目录及传输包约 885 MiB。异常时恢复 web-server-shuffle-20261213/previous.tar.gz 和原位不可变资源，按需恢复 srvshuffle-1213/api-r1.previous，保留后续独立发布。
+
 2026-12-13 降低外部图库原画播放每次 Range 请求的查询开销
 - dev a219ac407，沿用官方 v3.4.2，未同步上游。asset_read.sql、libraries.sql、postgres/asset_read.go 及 sqlc 1.31.1 生成文件对本人访问按资产主键判断，保留锁定状态、PIN 和未命中时完整相簿、伙伴及 Live Photo 共享判定。已登记外部原片按路径索引匹配，派生文件仍校验对应外部库。未缓存授权。保留 Fork 原画、悬浮预览及原有 Range、HTTP、SDK 和客户端语义，无迁移。
 - NAS i7-1165G7，现网同一外部库 4K HEVC 原片，只读事务、单连接、预备语句每组先热身一次再交替 10 次，psql 计时含本地往返。两条查询合计中位 75.23 → 0.37 ms，范围 70.97–87.56 → 0.18–0.57 ms。执行计划确认原片命中跳过派生文件扫描。仅限本人样本，未测整条 HTTP、CPU/RSS、冷盘吞吐、共享访问性能或 Safari 真机播放。
