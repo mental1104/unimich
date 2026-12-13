@@ -27,10 +27,11 @@ import (
 )
 
 type helper struct {
-	binary, root string
-	args         []string
-	counts       [6]atomic.Int64
-	fallback     atomic.Int64
+	binary, root, exiv                 string
+	exivAudit, exivStage, exivFallback atomic.Int64
+	args                               []string
+	counts                             [6]atomic.Int64
+	fallback                           atomic.Int64
 }
 
 func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
@@ -41,6 +42,13 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 		}
 		child, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
+		if date, _, ok := h.exivDate(child, p, false); ok {
+			h.exivAudit.Add(1)
+			return append([]byte{1}, date...)
+		}
+		if h.exiv != "" {
+			h.exivFallback.Add(1)
+		}
 		cmd := exec.CommandContext(child, h.binary, "-config", "", "-j", "-n", "-G0:1", "-EXIF:DateTimeOriginal", "-Error", "-")
 		cmd.Dir = h.root
 		cmd.Stdin = bytes.NewReader(p)
@@ -153,12 +161,19 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 	} else if run(args...) == nil {
 		return nil
 	}
-	check := run("-s3", "-EXIF:DateTimeOriginal", "-EXIF:OffsetTimeOriginal", "--", path)
-	if strings.TrimSpace(string(check)) != date+"\n"+offset {
-		return nil
-	}
 	b, e := history.File(path)
 	if e != nil {
+		return nil
+	}
+	if d, z, ok := h.exivDate(child, b, true); ok && d == date && z == offset {
+		h.exivStage.Add(1)
+		return b
+	}
+	if h.exiv != "" {
+		h.exivFallback.Add(1)
+	}
+	check := run("-s3", "-EXIF:DateTimeOriginal", "-EXIF:OffsetTimeOriginal", "--", path)
+	if strings.TrimSpace(string(check)) != date+"\n"+offset {
 		return nil
 	}
 	return b
@@ -231,7 +246,7 @@ func manifest(path string) ([]byte, error) {
 	return out, nil
 }
 func (h *helper) report() {
-	log.Printf("pair=%d preview=%d date_read=%d date_stage=%d audit=%d local_fallback=%d", h.counts[1].Load(), h.counts[2].Load(), h.counts[3].Load(), h.counts[4].Load(), h.counts[5].Load(), h.fallback.Load())
+	log.Printf("pair=%d preview=%d date_read=%d date_stage=%d audit=%d local_fallback=%d exiv_audit=%d exiv_stage=%d exiftool_fallback=%d", h.counts[1].Load(), h.counts[2].Load(), h.counts[3].Load(), h.counts[4].Load(), h.counts[5].Load(), h.fallback.Load(), h.exivAudit.Load(), h.exivStage.Load(), h.exivFallback.Load())
 }
 func main() {
 	slots := flag.Int("slots", 4, "parallel streams")
@@ -255,6 +270,10 @@ func main() {
 		log.Fatal("invalid argument file")
 	}
 	h.args = args.Date
+	exiv := filepath.Join(root, "tools", "exiv2")
+	if info, err := os.Stat(exiv); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0111 != 0 {
+		h.exiv = exiv
+	}
 	m, e := manifest("pending")
 	if e != nil {
 		log.Fatal(e)

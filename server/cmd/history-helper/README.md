@@ -26,3 +26,9 @@ bash "$D/run.sh" run
 当 NAS 已确认只有 MicrosoftPhoto 命名空间警告时，助手在私有副本上再次独立检查。仅 PNG 的指定 IFD0 错误可在逐字节确认未改动后重试一次，并核对重试输出。任何不匹配均回退。旧助手不认识附加字段时也回退。原片和结果各自在 NAS 的签名校验范围内读取一次全量标签，标签比较和画面校验使用同一份读取结果。
 
 评估速度时用相同时长统计 fork_asset_task_status 中两类任务的 completedAt，单独查看失败状态和 startedAt 到 completedAt 的分布。每次重连后的助手计数重新开始。date_stage 统计成功返回的临时副本，local_fallback 包含各类操作，均不能代替数据库提交数。配对的简单 ASCII 文件名前缀使用现有三元组索引预筛并保留 ILIKE 复核，其他名称沿用原查询。
+
+## 可选的 Exiv2 日期核验
+
+在私有目录中将可信的 Exiv2 命令行程序及依赖安装到可运行的状态，入口为 `tools/exiv2`，用 `"$D/tools/exiv2" -V` 验证。已测试 Darwin arm64 0.28.9。协助进程每轮启动时检测入口，未安装则直接使用 ExifTool。移走该入口后，下一轮恢复原逻辑。用 `UNIMICH_TEST_EXIV2="$D/tools/exiv2" UNIMICH_TEST_TOOL="$D/tools/exiftool" go test -count=1 ./cmd/history-helper` 验证。
+
+仅 JPEG、PNG 的历史日期核验和写后临时副本复核使用 Exiv2，只接受唯一、合法的原始 EXIF 时间，副本另需时区与目标一致。缺值、重复、警告、异常或超时均回到 ExifTool。完整标签检查、写入和 NAS 最终验证不变。日志中的 exiv_audit 和 exiv_stage 分别统计两处命中次数，exiftool_fallback 包含不适用的输入，均不是资产完成数。

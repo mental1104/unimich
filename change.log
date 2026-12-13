@@ -1,3 +1,8 @@
+2026-12-13 Mac 历史日期核验接入 Exiv2
+- 基于 dev 970e2ad83，沿用官方 v3.4.2，未同步上游。官方 metadata.repository.ts 使用 ExifTool。Fork server/cmd/history-helper 在历史日期核验与临时副本日期、时区复核优先使用可选 Exiv2，仅接受无诊断的明确值，其他情况回退 ExifTool。保留完整标签读取、写入、备份和 NAS 发布校验。无 API、数据库、队列协议及客户端变更。
+- Mac mini M6 内置 SSD，Darwin arm64 Exiv2 0.28.9、ExifTool 13.59，同序 120 个 JPEG 热缓存内存前缀（至多 512 KiB）单路调用 AuditDate，前后输出全等，102 次命中、18 次回退。7.13→2.75 秒，16.82→43.65 张/秒，P50/P95 58.15/72.07→15.15/65.33 ms。子进程 CPU 时间占墙钟 94%→85%，累计子进程峰值 RSS 约 41 MiB，两轮块输入输出均 0。仅为读取对照，整链提速与其他格式性能未验证。
+- 隔离源码 go build、go vet、go test、go test -race（cmd/history-helper、internal/history）通过。Mac 现有协助进程按原快照换轮，实测两处命中与回退。未重置历史失败，未做客户端验收。异常时移走 tools/exiv2 或恢复上一版 helper 后换轮。
+
 2026-12-13 队列图补充三项统计范围提示
 - 基于 dev 60d4b6e96，沿用官方 v3.4.2，未同步上游。Fork PipelineCanvas 复用照片配对信息按钮，英简中文案解释人脸未归属、重复检测排除整个堆叠、内容指纹包含隐藏和回收站。仅 Web 展示，无调度、统计、API、数据库和原生端变更。
 - Mac 复用依赖，Web v3.4.2 格式、ESLint、TS、Svelte、Vite 通过。queues.spec.ts 增加悬停、Tab、Esc、点击断言，Chromium 本地和 NAS 静态页面各 9 项通过，本地模拟触屏点按通过。接口模拟，真实管理员会话和实体触屏未验证。NAS 1320 文件校验，重启 immich_server 后入口摘要和健康通过。清理隔离目录和传输包约 244 MiB。异常时恢复 web-scopeinfo-20261213/previous.tar.gz 并回退提交。
