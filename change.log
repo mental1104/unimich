@@ -1,3 +1,8 @@
+2026-12-13 Mac mini 承接存量日期核验和指纹补扫
+- 来源 dev 03ac11e07 的隔离服务端快照，提交时 dev 已有 a4c6b9cc6 的相册筛选。沿用官方 v3.4.2，未同步。history-helper 及 history/stream 扩展快照标记，worker_timeline_audit 两路发送上限 512 KiB 文件头，签名变化、断线和日期不确定时完整复核。临时副本保留已有 XMP 日期，NAS 保持备份、内容验证、事务和原子发布。无 API、表结构或客户端变化。
+- Mac 竞态测试覆盖清单、断线、JPEG 和 PNG 日期核验、保留 XMP、警告和越界，Go vet、原生助手、Linux amd64 Worker 构建及 ExifTool 存储测试通过。mac-offload-1213-r1 镜像及运行摘要核对、健康通过。助手日志观察到日期读取、副本处理、历史核验以及回落，数据库已写和已有计数均推进。仅本次快照，助手上限 24 小时。内容索引 v2 以 resume_verified 非封存模式补缺，两个 Mac 计算进程运行，v1 保持暂停。全批结果和客户端未验证。清理 Mac 118 MiB 构建目录和 548 MiB 传输包。
+- 回退时停止 local.unimich.history.20261213，按 mac-offload-1213/worker-r1.previous 恢复 watch-echo-1213-r1。已写原片须按备份与账本逐一恢复，不能仅回退镜像。
+
 2026-12-13 Web 单个相册详情与平铺视图星级筛选
 - 来源 dev 03ac11e07，官方 v3.4.2 未同步。相册两个照片入口与待整理共用 RatingFilter，默认 3–5 星和未评级，至少保留一项，支持全部及重置。保留原分组、权限、收藏、点赞和媒体筛选，选片与封面模式不套用。时间线月计数、明细和 Fork collection 平铺分页共用可选 albumRatings，0 表示未评级，省略保持原行为。无数据库迁移，未改移动端。
 - Mac 内置盘复用缓存。两份 OpenAPI 更新，oazapfts 7.5.0 再生成 SDK 并编译。Go 应用测试、vet、定向 HTTP 与隔离 PostgreSQL 17 三种查询对照通过（含无 EXIF）。Web 3.4.2 TypeScript、Svelte、定向 ESLint、Vite 及 Chromium 模拟接口本地和 NAS 各 8 项通过，另验 NAS 中文默认选中状态。线上只读 SQL 对照去重相册照片和视频 133527 项，默认保留 122665，排除 10862，差异 0。未验证真实登录交互、移动端和旧 Nest 校验器。

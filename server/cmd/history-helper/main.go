@@ -29,12 +29,31 @@ import (
 type helper struct {
 	binary, root string
 	args         []string
-	counts       [5]atomic.Int64
+	counts       [6]atomic.Int64
 	fallback     atomic.Int64
 }
 
 func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 	switch op {
+	case history.AuditDate:
+		if len(p) == 0 || len(p) > history.AuditPrefix {
+			return nil
+		}
+		child, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(child, h.binary, "-config", "", "-j", "-n", "-G0:1", "-EXIF:DateTimeOriginal", "-Error", "-")
+		cmd.Dir = h.root
+		cmd.Stdin = bytes.NewReader(p)
+		raw, err := cmd.Output()
+		var rows []map[string]any
+		if err != nil || json.Unmarshal(raw, &rows) != nil || len(rows) != 1 || rows[0]["ExifTool:Error"] != nil {
+			return nil
+		}
+		date, _ := rows[0]["EXIF:ExifIFD:DateTimeOriginal"].(string)
+		if len(date) > 64 {
+			return nil
+		}
+		return append([]byte{1}, date...)
 	case history.Pair:
 		return postgres.CompareHistory(p)
 	case history.Preview:
@@ -83,6 +102,10 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 		}
 		return out
 	}
+	preserve := len(hdr.Values) >= 4 && hdr.Values[len(hdr.Values)-1] == history.PreserveXMP
+	if preserve {
+		hdr.Values = hdr.Values[:len(hdr.Values)-1]
+	}
 	microsoft := len(hdr.Values) == 4 && hdr.Values[3] == history.MicrosoftWarning
 	if !microsoft && len(hdr.Values) != 3 {
 		return nil
@@ -92,7 +115,11 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 		return nil
 	}
 	// 命令和标签固定，输入只提供值，绝不接受外部命令行或目标路径。
-	args := []string{"-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal=" + date, "-EXIF:OffsetTimeOriginal=" + offset, "-XMP-exif:DateTimeOriginal=" + date + offset, "-XMP-dc:Identifier=" + ident, "-overwrite_original", "--", path}
+	args := []string{"-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal=" + date, "-EXIF:OffsetTimeOriginal=" + offset}
+	if !preserve {
+		args = append(args, "-XMP-exif:DateTimeOriginal="+date+offset)
+	}
+	args = append(args, "-XMP-dc:Identifier="+ident, "-overwrite_original", "--", path)
 	// 仅在 NAS 已确认单一 MicrosoftPhoto 警告且副本未变时允许受限重试。
 	if microsoft {
 		probe := run("-a", "-s", "-s", "-Warning", "-Error", "--", path)
@@ -188,7 +215,7 @@ func manifest(path string) ([]byte, error) {
 	}
 	out := []byte{1}
 	for _, line := range strings.Fields(string(b)) {
-		if len(line) != 66 || line[1] != '|' || (line[0] != '1' && line[0] != '2') {
+		if len(line) != 66 || line[1] != '|' || (line[0] != '1' && line[0] != '2' && line[0] != '6') {
 			return nil, errors.New("invalid manifest")
 		}
 		id, e := hex.DecodeString(line[2:])
@@ -204,7 +231,7 @@ func manifest(path string) ([]byte, error) {
 	return out, nil
 }
 func (h *helper) report() {
-	log.Printf("pair=%d preview=%d date_read=%d date_stage=%d local_fallback=%d", h.counts[1].Load(), h.counts[2].Load(), h.counts[3].Load(), h.counts[4].Load(), h.fallback.Load())
+	log.Printf("pair=%d preview=%d date_read=%d date_stage=%d audit=%d local_fallback=%d", h.counts[1].Load(), h.counts[2].Load(), h.counts[3].Load(), h.counts[4].Load(), h.counts[5].Load(), h.fallback.Load())
 }
 func main() {
 	slots := flag.Int("slots", 4, "parallel streams")

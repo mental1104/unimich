@@ -31,7 +31,7 @@ func TestManifestAndDisconnect(t *testing.T) {
 	for _, tc := range []struct {
 		id string
 		op Op
-	}{{"new", Pair}, {"old", ReadDate}} {
+	}{{"new", Pair}, {"old", ReadDate}, {"old", AuditDate}} {
 		Try(context.Background(), tc.id, tc.op, bad, 1)
 	}
 	go func() {

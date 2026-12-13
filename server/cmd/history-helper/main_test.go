@@ -63,6 +63,20 @@ func TestHistoryStage(t *testing.T) {
 		if len(out) == 0 || bytes.Equal(out, img.Bytes()) {
 			t.Fatal("write", suffix)
 		}
+		if got := h.process(context.Background(), history.AuditDate, out); string(got) != "\x012022:01:02 12:34:56" {
+			t.Fatal("audit", suffix)
+		}
+		if got := h.process(context.Background(), history.AuditDate, img.Bytes()); len(got) != 1 || got[0] != 1 {
+			t.Fatal("missing", suffix)
+		}
+		if got := h.process(context.Background(), history.AuditDate, make([]byte, history.AuditPrefix+1)); got != nil {
+			t.Fatal("oversize")
+		}
+		preserved, _ := history.Image(path, []string{"2022:01:02 12:34:56", "+08:00", "urn:immich:timeline-date:v1:fixture", history.PreserveXMP})
+		copyData := h.process(context.Background(), history.WriteDate, preserved)
+		if len(copyData) == 0 || bytes.Contains(copyData, []byte("exif:DateTimeOriginal")) {
+			t.Fatal("unexpected XMP date", suffix)
+		}
 		if src, _ := os.ReadFile(path); !bytes.Equal(src, img.Bytes()) {
 			t.Fatal("source changed")
 		}

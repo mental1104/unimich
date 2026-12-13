@@ -6,6 +6,7 @@ import (
 	"github.com/mental1104/immich/server/internal/adapters/storage"
 	"github.com/mental1104/immich/server/internal/application"
 	"log/slog"
+	"sync"
 	"time"
 )
 
@@ -45,9 +46,28 @@ func (w *workerTimelineRuntime) auditDatePage(ctx context.Context, store *postgr
 	if err != nil || len(page) == 0 {
 		return "", err
 	}
+	// 两路只读协助，给日期写入留出槽位。没有授权快照时仍沿用原有批量读取。
+	confirmed := make([]bool, len(page))
+	var wg sync.WaitGroup
+	for slot := 0; slot < 2; slot++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := slot; i < len(page) && ctx.Err() == nil; i += 2 {
+				r := page[i]
+				if !r.Restore {
+					confirmed[i] = application.ValidOriginalDate(files.RemoteOriginalDate(ctx, r.ID, r.Path))
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	paths := make([]string, 0, len(page))
-	for _, r := range page {
-		if !r.Restore {
+	for i, r := range page {
+		if !r.Restore && !confirmed[i] {
 			paths = append(paths, r.Path)
 		}
 	}
@@ -55,8 +75,8 @@ func (w *workerTimelineRuntime) auditDatePage(ctx context.Context, store *postgr
 	if err != nil {
 		return "", err
 	}
-	for _, r := range page {
-		present := !r.Restore && application.ValidOriginalDate(dates[r.Path])
+	for i, r := range page {
+		present := confirmed[i] || (!r.Restore && application.ValidOriginalDate(dates[r.Path]))
 		if !present {
 			job, e := w.queue.Job(ctx, r.ID)
 			if e != nil {

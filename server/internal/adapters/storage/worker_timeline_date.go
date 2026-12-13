@@ -543,7 +543,9 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	identifiers = append(identifiers, identifier)
 	// 保留原WriteTask的unit separator、HTML编码和struct模式；Identifier是标量时不能偷偷改成列表追加语义。
 	args := []string{"-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal=" + rawDate, "-EXIF:OffsetTimeOriginal=" + offset}
-	if _, present := tags["XMP:XMP-exif:DateTimeOriginal"]; !present || date["source"] == "manual" {
+	_, hasXMP := tags["XMP:XMP-exif:DateTimeOriginal"]
+	preserveXMP := hasXMP && date["source"] != "manual"
+	if !preserveXMP {
 		args = append(args, "-XMP-exif:DateTimeOriginal="+rawDate+offset)
 	}
 	encodedIdentifiers := make([]string, len(identifiers))
@@ -560,6 +562,9 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 		values := []string{rawDate, offset, strings.Join(encodedIdentifiers, "\x1f")}
 		if tags["ExifTool:Warning"] == timelineMicrosoftWarning {
 			values = append(values, history.MicrosoftWarning)
+		}
+		if preserveXMP {
+			values = append(values, history.PreserveXMP)
 		}
 		return history.Image(stage, values)
 	}, history.MaxFile)
@@ -786,4 +791,28 @@ func (s *WorkerTimelineFiles) OriginalDates(ctx context.Context, paths []string)
 		}
 	}
 	return dates, nil
+}
+
+// RemoteOriginalDate 只采信存在的日期。签名变化、传输中断和截断均交给完整读取。
+func (s *WorkerTimelineFiles) RemoteOriginalDate(ctx context.Context, id, path string) string {
+	if !filepath.IsAbs(path) || strings.ContainsAny(path, "\r\n\x00") {
+		return ""
+	}
+	var before string
+	out := history.Try(ctx, id, history.AuditDate, func() ([]byte, error) {
+		var err error
+		before, err = s.WorkerTimelineSignature(ctx, path)
+		if err != nil {
+			return nil, err
+		}
+		return history.Prefix(path)
+	}, 65)
+	if len(out) < 2 || out[0] != 1 {
+		return ""
+	}
+	after, err := s.WorkerTimelineSignature(ctx, path)
+	if err != nil || after != before {
+		return ""
+	}
+	return string(out[1:])
 }

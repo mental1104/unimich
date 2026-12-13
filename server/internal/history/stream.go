@@ -26,6 +26,7 @@ const (
 	Preview
 	ReadDate
 	WriteDate
+	AuditDate
 )
 
 type key struct{}
@@ -164,6 +165,9 @@ func Try(ctx context.Context, id string, op Op, makePayload func() ([]byte, erro
 	if op == ReadDate || op == WriteDate {
 		mask = 2
 	}
+	if op == AuditDate {
+		mask = 4
+	}
 	if c.manifest[sha256.Sum256([]byte(id))]&mask == 0 {
 		return nil
 	}
@@ -229,4 +233,22 @@ func Image(path string, values []string) ([]byte, error) {
 		return nil, err
 	}
 	return append(append(header, '\n'), b...), nil
+}
+
+const PreserveXMP = "preserve-original-xmp"
+
+// AuditPrefix 只发送有界的文件头，不发送原路径。缺失不能由截断的头部判定。
+const AuditPrefix = 512 << 10
+
+func Prefix(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+		return nil, errors.New("invalid audit input")
+	}
+	return io.ReadAll(io.LimitReader(f, AuditPrefix))
 }

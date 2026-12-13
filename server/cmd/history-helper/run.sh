@@ -16,10 +16,14 @@ WHERE a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE' AND a.visib
 AND NOT EXISTS(SELECT FROM fork_photo_edit_version v WHERE v.id=a.id AND v.kind='upload')
 AND (s."assetId" IS NULL OR s.status IN ('queued','running'))
 UNION ALL
-SELECT 2,encode(sha256(convert_to(a.id::text,'UTF8')),'hex')
+SELECT 6,encode(sha256(convert_to(a.id::text,'UTF8')),'hex')
 FROM fork_asset_task_status s JOIN asset a ON a.id=s."assetId"
-WHERE s."taskName"='timeline-date-freeze' AND s.status IN ('queued','running') AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE'
-AND lower(a."originalFileName") ~ '\.(jpe?g|png)$';
+WHERE s."taskName"='timeline-date-freeze' AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE'
+AND (s.status IN ('queued','running')
+  OR (s.status='skipped' AND s."errorMessage" IS NULL)
+  OR (s.status='completed' AND EXISTS (
+    SELECT 1 FROM asset_metadata m WHERE m."assetId"=a.id AND m.key='fork.timeline-date-freeze'
+    AND m.value->>'adopted'='true' AND m.value->'plan' IS NULL)));
 ROLLBACK;
 SQL
   mv current.new current
@@ -37,7 +41,7 @@ while ((SECONDS < deadline)); do
   comm -12 pending current >pending.new
   mv pending.new pending
   date -u
-  awk -F'|' '{n[$1]++}END{print "remaining_pair=" n[1]+0,"remaining_date=" n[2]+0}' pending
+  awk -F'|' '{n[$1]++}END{print "remaining_pair=" n[1]+0,"remaining_date=" n[6]+0}' pending
   if [[ ! -s pending ]]; then echo complete;exit 0;fi
   if [[ $1 == trial ]]; then exec ./helper -peer "$peer" -slots 2 -duration 35s;fi
   ./helper -peer "$peer" -slots 9 -duration 10m || sleep 60
