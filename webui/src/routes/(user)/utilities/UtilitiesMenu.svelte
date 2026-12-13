@@ -5,7 +5,7 @@
   import { Icon, Text, modalManager } from '@immich/ui';
   import {
     mdiCellphoneArrowDownVariant,
-    mdiContentDuplicate,
+    mdiCompare,
     mdiCrosshairsGps,
     mdiImageSearchOutline,
     mdiImageSizeSelectLarge,
@@ -16,7 +16,7 @@
 
   const links = [
     { href: Route.mediaAiReview(), icon: mdiImageSearchOutline, label: $t('media_ai_review') },
-    { href: Route.duplicatesUtility(), icon: mdiContentDuplicate, label: $t('review_duplicates') },
+    { href: Route.duplicatesUtility(), icon: mdiCompare, label: $t('review_duplicates') },
     { href: Route.largeFileUtility(), icon: mdiImageSizeSelectLarge, label: $t('review_large_files') },
     { href: Route.geolocationUtility(), icon: mdiCrosshairsGps, label: $t('manage_geolocation') },
     { href: Route.workflows(), icon: mdiStateMachine, label: $t('workflows') },

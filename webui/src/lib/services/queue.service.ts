@@ -19,7 +19,7 @@ import { modalManager, toastManager, type ActionItem, type IconLike } from '@imm
 import {
   mdiClose,
   mdiCog,
-  mdiContentDuplicate,
+  mdiCompare,
   mdiDatabaseOutline,
   mdiFaceRecognition,
   mdiFileCheckOutline,
@@ -207,7 +207,7 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       subtitle: $t('admin.smart_search_job_description'),
     },
     [QueueName.DuplicateDetection]: {
-      icon: mdiContentDuplicate,
+      icon: mdiCompare,
       title: $t('admin.machine_learning_duplicate_detection'),
       subtitle: $t('admin.duplicate_detection_job_description'),
     },

@@ -10,7 +10,7 @@ import {
   mdiArchiveArrowDownOutline,
   mdiBookshelf,
   mdiCog,
-  mdiContentDuplicate,
+  mdiCompare,
   mdiCrosshairsGps,
   mdiFolderOutline,
   mdiHeartOutline,
@@ -187,7 +187,7 @@ export const getPagesProvider = ($t: MessageFormatter) => {
   const utilityPages: ActionItem[] = [
     {
       title: $t('review_duplicates'),
-      icon: mdiContentDuplicate,
+      icon: mdiCompare,
       onAction: () => goto(Route.duplicatesUtility()),
     },
     {

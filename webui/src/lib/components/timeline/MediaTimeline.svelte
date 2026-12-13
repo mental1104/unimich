@@ -27,7 +27,7 @@
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { AssetTypeEnum, AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon } from '@immich/ui';
-  import { mdiDotsVertical, mdiHeart, mdiHeartOutline } from '@mdi/js';
+  import { mdiDotsVertical, mdiHeart, mdiHeartOutline, mdiImageMultipleOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -128,6 +128,7 @@
       onchange={changeSceneStacks}
       disabled={assetMultiSelectManager.selectionActive}
     />
+    <Icon icon={mdiImageMultipleOutline} size="18" />
     {$t('scene_stacks')}
   </label>
 {/snippet}

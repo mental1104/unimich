@@ -18,6 +18,7 @@
     mdiCheckCircle,
     mdiFileGifBox,
     mdiHeart,
+    mdiImageMultipleOutline,
     mdiMagnifyPlusOutline,
     mdiMotionPauseOutline,
     mdiMotionPlayOutline,
@@ -450,7 +451,7 @@
     {#if asset.sceneStack && onSceneToggle}
       <button
         type="button"
-        class="absolute bottom-2 end-2 z-3 rounded-lg bg-black/70 px-2 py-1 text-xs text-white"
+        class="absolute inset-e-2 bottom-2 z-3 flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-xs text-white"
         aria-label={$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'expand_scene_stack')}
         aria-expanded={asset.sceneStack.expanded}
         onclick={(event) => {
@@ -460,7 +461,8 @@
         }}
         onkeydown={(event) => event.stopPropagation()}
       >
-        {$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'scene_stacks')} · {asset.sceneStack.count}
+        <Icon icon={mdiImageMultipleOutline} size="16" />
+        {$t(asset.sceneStack.expanded ? 'collapse_scene_stack' : 'expand')} · {asset.sceneStack.count}
       </button>
     {/if}
 
