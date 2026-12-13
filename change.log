@@ -1,3 +1,8 @@
+2026-12-13 队列有向图人脸检测与识别同排
+- 基于 dev 3d1201c45，核对至 f71c7941b，沿用官方 v3.4.2，未同步上游。webui/src/lib/utils/pipeline-layout.ts 在智能搜索分叉时为上方相似场景预留一行，人脸检测水平连接人脸识别，OCR 独立结束。未改 API、数据库、队列依赖和原生端。
+- asset-pipeline.spec.ts 覆盖全图、单资产与紧凑布局，Vitest 18 项、ESLint、TypeScript 和 Vite 构建通过。Web 3.4.2 Chromium 本地和 NAS 各通过 9 项队列用例与 1 项中文坐标检查，使用模拟接口。真实登录会话与原生客户端未验证。
+- NAS 复用当前 Web 目录，1332 文件和入口摘要一致，重启 API 刷新缓存后健康。回退可撤销本次布局提交并重建，或检查后续部署后恢复 web-face-edge-20261213-r4/previous.tar.gz。本轮约 219 MiB 独立 Web 构建目录和 22 MiB 传输包已移入废纸篓，保留共享依赖、验证记录和截图。
+
 2026-12-13 原生备份按首次图库状态选择指纹免传
 - 来源 dev 7a4ffe9ab，集成到 4eb894ae0，保留官方 v3.4.2 基线，未同步上游。PhotoBackupController 在账号目录原子保存首次库状态并排除系统备份。首次允许上传时查询本用户 assets/statistics，默认统计未删除的时间线与归档。完成扫描且有成功记录，无失败、暂停、待核查、变版重扫或待执行任务后进入增量。取消项不算成功。旧版无标记时保守按首次重新判断。重装或新设备没有该标记。
 - 保留元数据连续性检查、历史摘要匹配、下载副本防回传、组合资源逐项回读及来源关联。PhotoSyncRetry 仅为首次非空库预读私有导出并在该导出的重试期复用摘要。LibraryMutationClient 合并同时到达的官方 SHA1 请求，跨账号仍逐文件走 SHA256 和新鲜 HMAC，不以指纹获权。空库及增量直接 multipart，在必要写入中计算回执 SHA1。PhotoBackupResourceExporter 有下载来源时在导出流中校验 SHA1。BackupTransfer 记录耗时、跳过数和命中字节。

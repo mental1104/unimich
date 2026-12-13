@@ -1,3 +1,4 @@
+import { QueueName } from '@immich/sdk';
 import { pipelineEdges, type NodeId, type PipelineNode } from './asset-pipeline.ts';
 
 export const nodeWidth = 222;
@@ -14,7 +15,10 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
     columns.push(column);
     for (const id of column) pending.delete(id);
   }
-  const rows = Math.max(...columns.map((column) => column.length));
+  // 智能搜索有两个终点时，在上方给场景分组留一行，让检测与识别沿同一水平线连接。
+  const splitSearch =
+    edges.some(({ to }) => to === 'scenes') && edges.some(({ to }) => to === QueueName.DuplicateDetection);
+  const rows = Math.max(...columns.map((column) => column.length), splitSearch ? 4 : 0);
   const pitchX = nodeWidth + (compact ? 36 : 56);
   const pitchY = nodeHeight + (compact ? 12 : 24);
   const positions = new Map<NodeId, { x: number; y: number }>();
@@ -23,9 +27,13 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
     const parents = ids.map((id) => edges.find((edge) => edge.to === id)?.from);
     const align =
       ids.length > 1 && parents.every((parent) => parent !== undefined) && new Set(parents).size === ids.length;
+    const start = Math.floor((rows - 1) / 2) - Math.floor((ids.length - 1) / 2);
+    const offset = splitSearch && ids.includes(QueueName.SmartSearch) ? 1 : 0;
     for (const [row, id] of ids.entries()) {
-      const start = Math.floor((rows - 1) / 2) - Math.floor((ids.length - 1) / 2);
-      positions.set(id, { x: column * pitchX, y: align ? positions.get(parents[row]!)!.y : (start + row) * pitchY });
+      positions.set(id, {
+        x: column * pitchX,
+        y: align ? positions.get(parents[row]!)!.y : (start + offset + row) * pitchY,
+      });
     }
   }
   const paths = edges.map((edge) => {

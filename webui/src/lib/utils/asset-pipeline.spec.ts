@@ -1,6 +1,7 @@
 import {
   getPipelineAncestors,
   getPipelineState,
+  isSource,
   nodeQueues,
   pipelineEdges,
   pipelineNodes,
@@ -58,6 +59,26 @@ describe('asset processing graph', () => {
 });
 
 describe('pipeline presentation', () => {
+  it('keeps face recognition horizontally aligned with detection when search branches split', () => {
+    const single = pipelineNodes.filter(
+      ({ queue }) => !isSource(queue) && queue !== 'scenes' && queue !== 'fingerprints',
+    );
+    for (const compact of [false, true]) {
+      for (const nodes of [pipelineNodes, single]) {
+        const { positions, paths } = layoutPipeline(nodes, compact);
+        const detection = positions.get(QueueName.FaceDetection)!;
+        const recognition = positions.get(QueueName.FacialRecognition)!;
+        expect(recognition.y).toBe(detection.y);
+        expect(recognition.y).not.toBe(positions.get(QueueName.Ocr)!.y);
+        expect(recognition.x).toBeGreaterThan(detection.x + nodeWidth);
+        expect(positions.get(QueueName.SmartSearch)!.y).toBe(positions.get(QueueName.DuplicateDetection)!.y);
+        expect(paths.filter(({ to }) => to === QueueName.FacialRecognition).map(({ from }) => from)).toEqual([
+          QueueName.FaceDetection,
+        ]);
+      }
+    }
+  });
+
   it('lays out every visible dependency from left to right without overlapping tasks', () => {
     for (const nodes of [pipelineNodes, pipelineNodes.filter((node) => node.queue !== 'fingerprints')]) {
       const { positions, paths } = layoutPipeline(nodes);
