@@ -272,8 +272,13 @@ func verifyInventoryCoverage(ctx context.Context, pool *pgxpool.Pool, catalog *p
 				if e != nil {
 					return errors.New("Inventory source changed")
 				}
-				var valid bool
-				if err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.fork_content_index WHERE "assetId"=$1 AND "fingerprintVersion"=1 AND status='ready' AND signature::jsonb->>'path'=$2 AND signature::jsonb->>'file'=$3)`, source.ID, source.Path, signature).Scan(&valid); err != nil {
+				// 显式封存和有序回填使用同一卷身份、路径、文件签名和摘要检查。
+				source.Filesystem, err = files.InventoryFilesystem(ctx, source)
+				if err != nil {
+					return err
+				}
+				valid, err := catalog.ContentIndexSignature(ctx, source, signature)
+				if err != nil {
 					return err
 				}
 				if !valid {

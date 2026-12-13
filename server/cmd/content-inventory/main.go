@@ -102,12 +102,16 @@ func run(ctx context.Context) (application.ContentInventorySummary, error) {
 	}
 	defer files.Close()
 	catalog := postgres.NewContentCatalog(pool)
-	if os.Args[1] == "--seal" {
-		err = verifyInventoryCoverage(ctx, pool, catalog, files, func(any) error { return ctx.Err() })
-		if err == nil {
-			err = catalog.SealInventory(ctx)
+	summary := empty
+	if os.Args[1] == "--scan" {
+		summary, err = application.NewContentInventory(catalog, files).Run(ctx)
+		if err != nil || summary.Pending != 0 || summary.Changed != 0 || summary.Failed != 0 {
+			return summary, err
 		}
-		return empty, err
 	}
-	return application.NewContentInventory(catalog, files).Run(ctx)
+	err = verifyInventoryCoverage(ctx, pool, catalog, files, func(any) error { return ctx.Err() })
+	if err == nil {
+		err = catalog.SealInventory(ctx)
+	}
+	return summary, err
 }

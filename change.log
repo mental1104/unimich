@@ -1,3 +1,8 @@
+2026-12-13 全库内容指纹核验通过后自动封存
+- 基于 dev a0f66d7e7，沿用上游 v3.4.2，本轮无上游同步。Fork 独立内容指纹队列统一所有新全库任务的 coverage 和 finish 参数，修正 --enqueue 0 漏封存。--scan 仅在无失败、变更及缺口后复核并封存。独立 --seal 复用有序核验的 ContentIndexSignature 及卷身份检查。样本和日期增量补核不封存，未修改历史任务、上传开关、API、数据库结构或客户端。同步 fork-global-content.md。
+- 应用层 ContentIndex/ContentInventory race、Linux amd64 vet、CLI 单测、隔离 Valkey 有序重试和并发及依赖测试通过。macOS 队列包受 Linux inotify 依赖限制，改在 Linux amd64 容器执行。NAS 仅更新内容指纹消费者 autoseal-1213-r1，镜像摘要一致。OCI 构建未继承原健康检查，已在运行时 Compose 显式恢复原参数，消费者健康。清理 Mac 248 MiB 临时构建资料，保留共享缓存及回退证据。
+- 线上显式封存被旧签名差异挡下，未重建索引或直接改 ready。抽查 20000 条，18433 条仅设备号变化且缺少旧卷身份证据，117 条由稳定卷身份复用。尚未验证生产全库封存成功或真实客户端。误封存或队列异常时暂停消费者，核对同期配置后用 autoseal-1213 的 content-index-r1.previous 回退对应服务至 datebranch-1213-r2。历史作业及目录状态须独立复核，切换镜像不撤销封存。
+
 2026-12-13 Web 普通与智能相簿共用页头和右上角筛选，隐藏点赞
 - 来源 dev a0f66d7e7，沿用官方 v3.4.2，未同步上游。普通详情复用 UserPageLayout 和智能相簿导航样式，保留标题编辑、共享、地图、选片和评论。AlbumBrowseToolbar 和 album-browse.svelte.ts 按用户及相簿独立记忆媒体类型、我收藏的、星级。旧点赞偏好不再参与浏览。ActivityStatus、ActivityViewer、AssetViewer 隐藏相簿和大图点赞及活动列表中的点赞，原记录、接口与评论保留。
 - 智能相簿 SearchResults 与已存条件取交集，不改规则。默认 3–5 星及未评级，已指定评级的规则初始不叠加默认星级。Go 搜索增加可选 forkAlbumBrowse，平铺、结构化和统一搜索在分页前限制媒体、本人收藏及评级，拒绝分享链接使用该私人筛选。见 openapi/README.md。保留原时间线、官方 SDK 和数据库，无迁移，原生端未变。

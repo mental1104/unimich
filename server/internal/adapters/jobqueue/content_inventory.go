@@ -66,7 +66,7 @@ func (s *ContentIndexQueue) Close() { _ = s.flows.Close(); _ = s.q.Close(); _ = 
 
 // Add 原子创建 scan 范围 → coverage → finish 的依赖树；失败子节点阻止父节点执行。
 // runID 由调用者随机生成并保留；相同 ID 只用于观察/重试原计划，不能改变范围重投。
-func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []ContentIndexBatch, sample bool, seal ...bool) (string, error) {
+func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []ContentIndexBatch, sample bool) (string, error) {
 	if len(runID) != 32 || len(batches) > 5000 {
 		return "", errors.New("Invalid inventory plan")
 	}
@@ -83,13 +83,10 @@ func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []Con
 	node := func(phase, id string, data ContentIndexBatch) bullmq.FlowJob {
 		return bullmq.FlowJob{Name: phase, QueueName: s.name, Data: data, Opts: &bullmq.JobOptions{JobID: id, Attempts: bullmq.Int64(3), RemoveOnComplete: keep, RemoveOnFail: keep, StackTraceLimit: bullmq.Int64(0)}}
 	}
-	root := node("finish", runID, ContentIndexBatch{Sample: sample})
-	verify := node("coverage", runID+"-coverage", ContentIndexBatch{Sample: sample})
-	// 管理面完整回填显式携带 Seal，旧 CLI 和样本计划保持不自动封存。
-	if len(seal) > 0 && seal[0] {
-		root.Data = ContentIndexBatch{Sample: sample, Seal: true}
-		verify.Data = ContentIndexBatch{Sample: sample, Seal: true}
-	}
+	// 所有全库入口使用同一封存策略。只有完整覆盖通过，父节点才能执行。
+	final := ContentIndexBatch{Sample: sample, Seal: !sample}
+	root := node("finish", runID, final)
+	verify := node("coverage", runID+"-coverage", final)
 	if s.ordered {
 		if sample {
 			return "", errors.New("Ordered inventory requires a complete plan")
@@ -98,7 +95,7 @@ func (s *ContentIndexQueue) Add(ctx context.Context, runID string, batches []Con
 		verify.Children = []bullmq.FlowJob{node("scan", runID+"-scan", ContentIndexBatch{})}
 	} else {
 		for i, b := range batches {
-			b.Sample = sample
+			b.Sample, b.Seal = sample, !sample
 			verify.Children = append(verify.Children, node("scan", fmt.Sprintf("%s-%d", runID, i), b))
 		}
 	}
@@ -142,10 +139,7 @@ func (s *ContentIndexQueue) Start(ctx context.Context, ranges []domain.ContentIn
 		return err
 	}
 	id := hex.EncodeToString(nonce[:])
-	for i := range ranges {
-		ranges[i].Seal = true
-	}
-	if _, err := s.Add(ctx, id, ranges, false, true); err != nil {
+	if _, err := s.Add(ctx, id, ranges, false); err != nil {
 		return err
 	}
 	return s.control.HSet(ctx, "immich_bull:"+s.name+":meta", "contentRunId", id).Err()

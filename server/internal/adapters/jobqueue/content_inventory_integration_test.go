@@ -42,7 +42,7 @@ func TestContentIndexOrderedOwnedRedis(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer q.Close()
-	if _, err = q.Add(ctx, run, nil, false, true); err != nil {
+	if _, err = q.Add(ctx, run, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	events := make(chan string, 16)
@@ -51,7 +51,10 @@ func TestContentIndexOrderedOwnedRedis(t *testing.T) {
 	defer stop()
 	done := make(chan error, 1)
 	// 网络失败仍是有界的原 scan 重试；coverage 不能提前越过扫描依赖。
-	process := func(ctx context.Context, phase string, _ ContentIndexBatch, _ func(any) error) (any, error) {
+	process := func(ctx context.Context, phase string, batch ContentIndexBatch, _ func(any) error) (any, error) {
+		if batch.Sample || batch.Seal != (phase == "coverage" || phase == "finish") {
+			return nil, errors.New("unexpected sealing policy")
+		}
 		events <- phase
 		if phase == "scan" && attempts.Add(1) < 3 {
 			return nil, errors.New("Synthetic transfer failure")
@@ -130,7 +133,10 @@ func checkContentIndexParallel(t *testing.T, addr string, concurrency int) {
 	workerCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	// 两个消费者共享全局上限；扫描节点等待统一屏障，不允许额外批次提前进入。
-	process := func(ctx context.Context, phase string, _ ContentIndexBatch, _ func(any) error) (any, error) {
+	process := func(ctx context.Context, phase string, batch ContentIndexBatch, _ func(any) error) (any, error) {
+		if batch.Seal || !batch.Sample {
+			return nil, errors.New("sample must not seal")
+		}
 		if phase == "scan" {
 			entered <- struct{}{}
 			select {
