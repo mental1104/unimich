@@ -9,8 +9,6 @@ import { getPipelineState, isSource, type PipelineNode, type PipelineState } fro
 export type Runtime = {
   state: PipelineState;
   remainingGroups?: number;
-  dateCoverage?: number;
-  dateSettled?: boolean;
   devices?: number;
   xmp?: boolean;
   phone?: Pick<IphoneBackupProgress, 'ready' | 'total'>;
@@ -88,33 +86,29 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {
     if (!timeline) return { state: 'loading', stale: timelineStale };
-    // 旧版服务只返回任务终态，无法证明原片已有拍摄日期。
-    const { total } = timeline;
+    const { total, failed, queued, running, existing, written, videoExisting = 0, videoConfirmed = 0 } = timeline;
     if (!Number.isFinite(total)) return { state: timeline.state, stale: timelineStale };
-    // 终态包含失败和跳过。视频只有原片核验通过才计入覆盖率，数据库日期不作为证据。
-    const processed = timeline.completed + timeline.skipped + timeline.failed;
-    const settled = total > 0 && processed === total && !timeline.running && !timeline.queued;
-    const covered =
-      timeline.existing === undefined || timeline.written === undefined
-        ? undefined
-        : timeline.existing + timeline.written + (timeline.videoExisting ?? 0);
-    let state: PipelineState = timeline.state;
-    if (state === 'idle' && total > 0) {
-      if (timelineStale) state = 'loading';
-      else if (timeline.failed) state = 'failed';
-      else if (covered === undefined) state = 'unavailable';
-      else if (settled) state = covered === total ? 'completed' : 'idle';
-      else state = 'incomplete';
-    }
+    if (existing === undefined || written === undefined) return { state: 'unavailable', stale: timelineStale };
+    // 账本把已有日期记作跳过，用户确认记作成功。按资产归类，避免重复计数。
+    const completed = existing + written + videoExisting + videoConfirmed;
+    const terminal = timeline.completed + timeline.skipped;
+    const coverage = {
+      completed,
+      total,
+      failed,
+      queued,
+      running,
+      skipped: Math.max(0, terminal - completed),
+      notStarted: Math.max(0, total - terminal - failed - queued - running),
+    };
     return {
-      state,
-      waiting: timeline.queued,
-      active: timeline.running,
-      dateCoverage: covered,
-      dateSettled: settled && !timelineStale && ['failed', 'idle', 'completed'].includes(state),
-      failed: timeline.failed,
+      state: coverageState(timeline.state, id, coverage, timelineStale),
+      waiting: queued,
+      active: running,
+      retained: true,
+      failed,
       stale: timelineStale,
-      coverage: { completed: processed, total, failed: timeline.failed },
+      coverage,
     };
   }
   if (id === 'scenes') {
@@ -172,13 +166,11 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   };
 }
 
-type Progress = NonNullable<QueueResponseDto['metadataProgress']>;
-
 // 活动、暂停、禁用优先。仅本轮图库快照能判定完成，留存作业与当前覆盖范围不同。
 function coverageState(
   state: PipelineState,
   id: PipelineNode['queue'],
-  progress?: Progress['pipeline'][string] & { skipped?: number },
+  progress?: Runtime['coverage'],
   cached = false,
 ): PipelineState {
   if (state === 'idle' && cached) return 'loading';

@@ -1,3 +1,7 @@
+2026-12-13 日期固化与常规队列共用单进度条
+- 来源 dev 685e7e7d4，沿用官方 v3.4.2，未同步上游。Web pipeline-runtime、PipelineNode、QueueGraph 及英简繁翻译复用任务状态和数量/百分比切换。图片和视频已有日期、补写及用户确认各计一次，失败和跳过单列。保留 Fork 非隐藏资产范围与详情分类，无 API、数据库、原片、队列状态及原生端变更。
+- Mac 内置盘复用依赖，TypeScript、Svelte、ESLint、Vite 和 17 单测通过。Web v3.4.2 Chromium 156 本地 9 项、NAS 10 项通过（模拟接口，含中文汇总回放）。线上入口及构建清单校验、入口缓存重启后健康检查通过。只读核对账本和失败图片，未重读已确认视频，未执行批量重试。真实管理员会话、原生端与文件修复未验证。回退恢复 web-date-single-20261213/previous.tar.gz 并刷新入口。清理约 244 MiB 本轮 Web 副本，保留摘要及验证证据。
+
 2026-12-13 相册平铺照片支持随机排序
 - dev 5ab72a023，沿用官方 v3.4.2，未同步上游。Web AlbumsControls 在平铺模式显示最新优先与随机，再选随机重新打乱。页面内保留种子，刷新默认最新优先。AlbumsList、SearchResults 与 collection.query.ts 在筛选、翻页时沿用当前种子。保留普通相册并集、星级筛选、卡片排序和待整理逻辑。
 - Fork POST /api/fork/search/collection 为相册范围增加可选 uint32 shuffleSeed，见 openapi/README.md。Go search_collection 用带种子的 PostgreSQL 哈希和资产 ID 在分页前稳定排序，不变更权限、响应、静态 SDK、表结构或原生端。浏览中成员变化仍可能影响偏移分页。

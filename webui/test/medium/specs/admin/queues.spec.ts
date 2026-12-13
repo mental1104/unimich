@@ -139,15 +139,14 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(facePanel).toContainText('pipeline.face_pending');
   await page.keyboard.press('Escape');
   const date = canvas.getByRole('button', { name: /pipeline.date / });
-  await expect(date).toContainText('98 / 100');
+  await expect(date).toContainText('90 / 100');
   await page.getByRole('button', { name: 'pipeline.percent', exact: true }).click();
-  await expect(date).toContainText('98%');
   await expect(date).toContainText('90%');
-  await expect(date.locator('progress')).toHaveCount(2);
+  await expect(date.locator('progress')).toHaveCount(1);
   expect(await date.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   await expect(canvas.getByText('55%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'pipeline.quantity', exact: true }).click();
-  await expect(date).toContainText('98 / 100');
+  await expect(date).toContainText('90 / 100');
   const mobile = canvas.getByRole('button', { name: /pipeline.mobile / });
   api.emit('MobileDevicesV1', [
     { model: 'iPhone16,1', system: 'iOS 27.2', version: '1.0', state: 'background', lastSeen: '2026-12-12T11:00:00Z' },
@@ -230,6 +229,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(panel).toContainText('pipeline.global_controls');
   await panel.getByRole('button', { name: 'pipeline.date', exact: true }).click();
   await expect(panel).toContainText('pipeline.date_video_title');
+  await expect(panel.locator('progress')).toHaveCount(0);
   await expect(panel).toContainText('pipeline.date_actions.retry');
   await panel.getByRole('button', { name: 'close', exact: true }).click();
   await expect(panel).toHaveCount(0);
