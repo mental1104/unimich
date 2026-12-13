@@ -59,6 +59,24 @@ describe('asset processing graph', () => {
 });
 
 describe('pipeline presentation', () => {
+  it('reserves the main row for ingestion through thumbnails and separates side branches', () => {
+    const single = pipelineNodes.filter(
+      ({ queue }) => !isSource(queue) && queue !== 'scenes' && queue !== 'fingerprints',
+    );
+    for (const compact of [false, true]) {
+      for (const nodes of [pipelineNodes, single]) {
+        const { positions, paths } = layoutPipeline(nodes, compact);
+        const mainY = positions.get(QueueName.Library)!.y;
+        for (const edge of paths) {
+          if (edge.kind === 'main') {
+            expect(positions.get(edge.from)!.y).toBe(mainY);
+            expect(positions.get(edge.to)!.y).toBe(mainY);
+          } else if (edge.kind === 'branch') expect(positions.get(edge.to)!.y).toBeLessThan(mainY);
+        }
+      }
+    }
+  });
+
   it('keeps face recognition horizontally aligned with detection when search branches split', () => {
     const single = pipelineNodes.filter(
       ({ queue }) => !isSource(queue) && queue !== 'scenes' && queue !== 'fingerprints',

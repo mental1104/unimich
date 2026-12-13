@@ -1,3 +1,8 @@
+2026-12-13 队列有向图旁路与主链路分行
+- 来源 dev 59e3e5cd7，沿用官方 v3.4.2，未同步上游。Web pipeline-layout.ts 按主链路边固定行，内容指纹和照片版本配对上移，人脸检测与识别保留水平连接。保留 Fork 拓扑，不改队列、API、数据库或原生端。
+- asset-pipeline.spec.ts 核对全图、单资产与紧凑布局。Mac mini Web 3.4.2 的 ESLint、TypeScript、Vite 构建、19 项单测通过。Chromium 本地和 NAS 各通过 9 项队列页面用例和独立中文截图检查，采用模拟接口，真实账号与原生客户端未验证。
+- NAS 核验 1332 文件及线上入口，API 重启刷新缓存后健康。若异常可撤销本次布局并重新构建，或核对后续版本后使用 web-dag-lanes-20261213-r4/previous.tar.gz。独立构建 223 MiB 及传输包 22 MiB 已移至废纸篓，保留依赖与验收资料。
+
 2026-12-13 修复 Web 相簿排除设置保存失败
 - 基于 dev 59e3e5cd7，沿用官方 v3.4.2，未同步上游。线上 PUT /api/fork/album-categories/timeline-exclusion 返回 400。Go httpapi/album_categories.go 为 key、enabled 显式标注 JSON 名，使严格解码保留相簿键和布尔值，恢复时 false 与缺失仍可区分。保留身份校验、按账号存储及探索页例外，无协议、数据库结构、SDK 或客户端改动。
 - 新增 album_categories_test.go，使用 Web 3.4.2 请求体，普通及智能相簿排除和恢复在修复前四项均校验失败，修复后通过。Mac 内置盘复用 Go 缓存，保留同期 pixelsize-1213-r4，go vet 与隔离 PostgreSQL 17、HTTP 共 20 项通过。交付 20261213-exclusion-save 中 save_pg_test.go 额外将处理函数接入临时表，重复开启、关闭共八次均返回 204 并核对存储。未操作真实账号，浏览器端到端未验证。

@@ -19,6 +19,8 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
   const splitSearch =
     edges.some(({ to }) => to === 'scenes') && edges.some(({ to }) => to === QueueName.DuplicateDetection);
   const rows = Math.max(...columns.map((column) => column.length), splitSearch ? 4 : 0);
+  // 主链路使用固定行，同列旁路依照节点顺序排在主链路上方。
+  const main = new Set(edges.filter(({ kind }) => kind === 'main').flatMap(({ from, to }) => [from, to]));
   const pitchX = nodeWidth + (compact ? 36 : 56);
   const pitchY = nodeHeight + (compact ? 12 : 24);
   const positions = new Map<NodeId, { x: number; y: number }>();
@@ -27,7 +29,11 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
     const parents = ids.map((id) => edges.find((edge) => edge.to === id)?.from);
     const align =
       ids.length > 1 && parents.every((parent) => parent !== undefined) && new Set(parents).size === ids.length;
-    const start = Math.floor((rows - 1) / 2) - Math.floor((ids.length - 1) / 2);
+    const mainIndex = ids.findIndex((id) => main.has(id));
+    const start =
+      mainIndex === -1
+        ? Math.floor((rows - 1) / 2) - Math.floor((ids.length - 1) / 2)
+        : Math.floor(rows / 2) - mainIndex;
     const offset = splitSearch && ids.includes(QueueName.SmartSearch) ? 1 : 0;
     for (const [row, id] of ids.entries()) {
       positions.set(id, {
