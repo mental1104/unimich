@@ -8,9 +8,9 @@ func mediaSearchPredicate(field, value string) (string, bool) {
 	case "isScreenshot":
 		return `coalesce(asset.type='IMAGE' AND asset.width=1179 AND asset.height=2556,false)`, true
 	case "forkIphoneScreenshot":
-		return appleScreenshotPredicate(true, "(1125,2436),(1179,2556),(1242,2208),(1170,2532),(1242,2688),(1284,2778),(1290,2796),(1206,2622),(1320,2868),(828,1792),(750,1334)"), true
+		return appleScreenshotPredicate("(1125,2436),(1179,2556),(1242,2208),(1170,2532),(1242,2688),(1284,2778),(1290,2796),(1206,2622),(1320,2868),(828,1792),(750,1334)", true), true
 	case "forkIpadScreenshot":
-		return appleScreenshotPredicate(false, "(768,1024),(1668,2224),(1668,2388),(1536,2048),(1620,2160),(1640,2360),(1488,2266),(2048,2732),(1668,2420),(2064,2752)"), true
+		return appleScreenshotPredicate("(768,1024),(1668,2224),(1668,2388),(1536,2048),(1620,2160),(1640,2360),(1488,2266),(2048,2732),(1668,2420),(2064,2752)", false), true
 	case "isDeltaScreenshot":
 		return `coalesce(asset.type='IMAGE' AND asset.width=1680 AND asset.height=1120,false)`, true
 	case "isSteamScreenshot":
@@ -49,23 +49,11 @@ func mediaSearchPredicate(field, value string) (string, bool) {
 	return "", false
 }
 
-// 固定尺寸来自上方枚举。历史无型号竖图允许按接近 19.5:9 的全屏比例归入手机，
-// 不把游戏机和普通视频常用的 16:9 仅凭文件名或比例归入。
-func appleScreenshotPredicate(phone bool, sizes string) string {
+// 两个智能相簿只看图片尺寸。历史窄长竖图也归入手机，平板只接受明确的屏幕尺寸。
+func appleScreenshotPredicate(sizes string, includeTallPortrait bool) string {
 	screen := "(least(asset.width,asset.height),greatest(asset.width,asset.height)) IN (" + sizes + ")"
-	portrait := "false"
-	// 旧 iPad 的 4:3 尺寸也常用于相片，转存的 JPEG/HEIC 需同时满足编号和无相机信息。
-	legacy := `(asset."originalFileName" ~* '^IMG_[0-9]+([_ ][(]?[0-9]+[)]?)*[.](jpe?g|heic)$'
- AND shot.iso IS NULL AND shot."exposureTime" IS NULL AND shot."focalLength" IS NULL)`
-	if phone {
-		portrait = "(asset.width BETWEEN 360 AND 1800 AND asset.height BETWEEN asset.width*2.14 AND asset.width*2.19)"
-		legacy = portrait
+	if includeTallPortrait {
+		screen += " OR (asset.width BETWEEN 360 AND 1800 AND asset.height BETWEEN asset.width*2.14 AND asset.width*2.19)"
 	}
-	return `coalesce(asset.type='IMAGE' AND (` + screen + ` OR ` + portrait + `)
- AND EXISTS (SELECT 1 FROM asset_exif shot WHERE shot."assetId"=asset.id AND (
- btrim(shot.description) ILIKE 'Screenshot' OR (
- nullif(btrim(shot.model),'') IS NULL AND nullif(btrim(shot."lensModel"),'') IS NULL AND shot."fNumber" IS NULL
- AND (asset."originalFileName" ~* '^IMG_[0-9]+([_ ][(]?[0-9]+[)]?)*[.]png$'
- OR (` + legacy + ` AND nullif(btrim(shot.make),'') IS NULL))
- ))),false)`
+	return "coalesce(asset.type='IMAGE' AND (" + screen + "),false)"
 }

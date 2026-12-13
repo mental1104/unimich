@@ -75,4 +75,4 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 已保存搜索的 `conditions.mediaCategory` 支持 `iphone-screenshot` 和 `ipad-screenshot`。Web 在结构化 `filter` 中分别发送 `forkIphoneScreenshot` 或 `forkIpadScreenshot`，值为 `{"eq":true}`。两者沿用现有搜索的权限与可见性，均为 Fork 扩展，不改变官方 SDK 和原有 `isScreenshot` 条件。
 
-按横竖屏尺寸及 Screenshot 描述或无相机参数的 IMG_ 编号 PNG 识别。iPhone 还接纳缺少厂商、型号、镜头和光圈的竖图，宽 360–1800 像素且高宽比 2.14–2.19。iPad 系列还接纳符合指定屏幕尺寸、无厂商、机型、镜头、光圈、ISO、曝光时间和焦距信息的 IMG_ 编号 JPEG 或 HEIC。分类是启发式判断，不能证明来源设备，不写入资产元数据。
+两类均只按图片像素尺寸识别，横竖屏均匹配，不要求目录、文件名、扩展名或 EXIF。iPhone 还接纳宽 360–1800 像素且高宽比 2.14–2.19 的历史竖图。iPad 仅匹配列出的屏幕尺寸，避免按比例收入全部 4:3 图片。相同尺寸的非截图也会命中，不写入资产元数据。
