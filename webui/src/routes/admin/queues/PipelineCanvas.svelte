@@ -17,6 +17,7 @@
     selected?: NodeId;
     onselect: (id: NodeId) => void;
   } = $props();
+  let percent = $state(false);
   let compact = $state(false);
   const graph = $derived(layoutPipeline(nodes, compact));
   const ancestors = $derived(selected && getPipelineAncestors(selected));
@@ -101,7 +102,20 @@
       >
       <span class="flex items-center gap-1"><Icon icon={mdiFlagCheckered} size="15" />{$t('pipeline.end')}</span>
     </div>
-    <div class="flex items-center gap-1">
+    <div class="ms-auto flex flex-wrap items-center justify-end gap-1">
+      {#if nodes.some((node) => node.runtime.coverage)}
+        <div
+          class="me-2 flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
+          role="group"
+          aria-label={$t('pipeline.progress_display')}
+        >
+          {#each [false, true] as mode (mode)}
+            <button type="button" class="mode" aria-pressed={percent === mode} onclick={() => (percent = mode)}
+              >{$t(mode ? 'pipeline.percent' : 'pipeline.quantity')}</button
+            >
+          {/each}
+        </div>
+      {/if}
       <button type="button" aria-label={$t('pipeline.zoom_out')} onclick={() => adjust(0.8)}>−</button>
       <span class="w-10 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
       <button type="button" aria-label={$t('pipeline.zoom_in')} onclick={() => adjust(1.25)}>+</button>
@@ -179,6 +193,7 @@
         {const pos = $derived(graph.positions.get(node.queue)!)}
         <div class="absolute" style={`left:${pos.x}px;top:${pos.y}px;width:${nodeWidth}px;height:${nodeHeight}px`}>
           <PipelineNode
+            {percent}
             hasScopeHint={node.queue === QueueName.NikonPairing}
             title={node.title}
             icon={node.icon}
@@ -225,5 +240,15 @@
   button:hover,
   button[aria-pressed='true'] {
     background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  button.mode {
+    width: auto;
+    height: 1.75rem;
+    padding-inline: 0.65rem;
+    font-size: 0.8125rem;
+  }
+  button.mode[aria-pressed='true'] {
+    background: var(--color-immich-primary);
+    color: white;
   }
 </style>

@@ -23,9 +23,12 @@ func TestTimelineLiveScope(t *testing.T) {
 	defer conn.Close(ctx)
 	_, err = conn.Exec(ctx, `
  CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea);
+ CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz);
  CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
  CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text);
  INSERT INTO asset(id,type,"deletedAt","isOffline") SELECT md5(i::text)::uuid,CASE WHEN i=4 THEN 'VIDEO' ELSE 'IMAGE' END,CASE WHEN i=2 THEN now() END,i=3 FROM generate_series(1,4) i;
+ INSERT INTO asset(id,type,"deletedAt","isOffline") VALUES (md5('5')::uuid,'VIDEO',now(),false),(md5('6')::uuid,'VIDEO',NULL,true),(md5('7')::uuid,'VIDEO',NULL,false);
+ INSERT INTO asset_exif SELECT id,now() FROM asset WHERE id<>md5('7')::uuid;
  INSERT INTO asset_metadata("assetId",key) SELECT id,'fork.timeline-date-freeze' FROM asset;
  INSERT INTO fork_asset_task_status("assetId","taskName",status) SELECT id,'timeline-date-freeze','failed' FROM asset;`)
 	if err != nil {
@@ -34,7 +37,7 @@ func TestTimelineLiveScope(t *testing.T) {
 	q := sqlcgen.New(conn)
 	for _, want := range []int32{1, 2} {
 		row, err := q.TimelineDateTotals(ctx)
-		if err != nil || row.Total != want || row.Failed != want || row.Frozen != want {
+		if err != nil || row.Videos != want+1 || row.VideoDates != want || row.Total != want || row.Failed != want || row.Frozen != want {
 			t.Fatal(row, err)
 		}
 		ids, err := q.FailedTimelineDates(ctx)

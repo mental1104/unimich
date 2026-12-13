@@ -1,3 +1,8 @@
+2026-12-13 日期节点统计在线视频，画布切换数量与百分比
+- 来源 dev ad5c7053d，Web 合入已发布的相册默认组 14793b059 并核对文件，官方 v3.4.2 未同步。timeline_dates.sql 和管理员统计保留图片 total，增加 videos、videoDates，日期节点按在线未删除图片和视频显示覆盖，视频原片待核验，数据库日期单列。无视频写入、表结构或官方 SDK 变更。PipelineCanvas、PipelineNode、QueueGraph 和 pipeline-runtime 增加进度显示切换，默认数量，排队与异常保留件数，零分母无百分比，未完成不舍入到 100%。
+- Mac 内置盘复用缓存。sqlc、隔离 PostgreSQL 17 范围与并发测试、Go vet、linux/amd64 API 构建通过。Web 3.4.2 TypeScript、定向 ESLint、Svelte、Vite、15 项单测、Chromium 模拟接口本地及 NAS 各 9 项通过。NAS date-media-1213-r1 API 运行摘要与健康通过，匿名 401，核验 1320 个 Web 文件及公网入口 e4219f39。真实账号和移动端未验证。清理 Web 隔离目录 151 MiB、传输包 22 MiB、API 临时产物和两端已有镜像的前轮重复传输包约 3.3 GiB。
+- 若统计异常，恢复 date-media-1213/api-r1.previous 的 album-stars-1213-r1 和 web-date-media-20261213/previous.tar.gz 并重启宿主，无原片回退需求。
+
 2026-12-13 Web 相册移除「所有相册」大组
 - dev a4c6b9cc6，未同步上游。AlbumCategories、相册页和 SavedSearchesSidebar 移除虚拟汇总入口，默认进入默认大组，保留组内全部、真实大组及旧小组链接定位。无数据删除、API、数据库或原生端变更。
 - Web v3.4.2 通过格式、lint、Svelte、TS、Vite 构建、17 项单测及本地 14 项 Playwright。NAS 静态文件校验及服务健康通过，线上页面配合模拟接口 15 项通过，含 390px 和桌面。未验证真实登录和原生端。已清理隔离 Web 目录及重复压缩包约 244 MiB。导航异常可恢复 web-album-default-20261213/previous.tar.gz 并回退本次提交。

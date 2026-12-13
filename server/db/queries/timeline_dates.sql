@@ -1,5 +1,8 @@
 -- name: TimelineDateTotals :one
 SELECT
+(SELECT count(*)::integer FROM asset v WHERE v.type='VIDEO' AND v."deletedAt" IS NULL AND NOT v."isOffline") AS videos,
+(SELECT count(*)::integer FROM asset v JOIN asset_exif e ON e."assetId"=v.id
+ WHERE v.type='VIDEO' AND v."deletedAt" IS NULL AND NOT v."isOffline" AND e."dateTimeOriginal" IS NOT NULL) AS video_dates,
 count(*)::integer AS total,
 count(m."assetId")::integer AS frozen,
 count(*)FILTER(WHERE t.status='completed')::integer AS completed,

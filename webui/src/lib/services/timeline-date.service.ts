@@ -4,6 +4,8 @@ import { getBaseUrl } from '@immich/sdk';
 export interface TimelineDateProgress {
   enabled: boolean;
   total: number;
+  videos?: number;
+  videoDates?: number;
   frozen: number;
   completed: number;
   skipped: number;

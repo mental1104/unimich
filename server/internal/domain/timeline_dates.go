@@ -12,6 +12,9 @@ const (
 
 // TimelineDateTotals 只统计当前在线且未删除的图片，保留历史账本。
 type TimelineDateTotals struct {
+	// total 和队列字段沿用图片范围。视频数据库日期不证明视频内嵌时间。
+	Videos      int64 `json:"videos"`
+	VideoDates  int64 `json:"videoDates"`
 	Written     int64 `json:"written"`
 	Existing    int64 `json:"existing"`
 	Protected   int64 `json:"protected"`

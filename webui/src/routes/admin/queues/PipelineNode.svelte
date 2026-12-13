@@ -1,12 +1,13 @@
 <script lang="ts">
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { stateKeys, type Runtime } from '#lib/utils/pipeline-runtime.ts';
+  import { coveragePercent, stateKeys, type Runtime } from '#lib/utils/pipeline-runtime.ts';
   import { Icon, type IconLike } from '@immich/ui';
   import { mdiFlagCheckered } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   let {
     title,
+    percent,
     hasScopeHint = false,
     icon,
     runtime,
@@ -17,6 +18,7 @@
     hint,
   }: {
     title: string;
+    percent: boolean;
     hasScopeHint?: boolean;
     icon: IconLike;
     runtime: Runtime;
@@ -79,7 +81,11 @@
     <span class="w-full text-xs tabular-nums">
       <span class="flex justify-between gap-1 font-semibold"
         ><span class="truncate">{label}</span><span
-          >{value.toLocaleString($locale)} / {total.toLocaleString($locale)}</span
+          class="shrink-0"
+          title={value.toLocaleString($locale) + ' / ' + total.toLocaleString($locale)}
+          >{#if percent}{coveragePercent(value, total, $locale)}{:else}{value.toLocaleString($locale)} / {total.toLocaleString(
+              $locale,
+            )}{/if}</span
         ></span
       >
       {#if total > 0}<progress

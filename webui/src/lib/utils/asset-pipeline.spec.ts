@@ -7,7 +7,7 @@ import {
 } from '#lib/utils/asset-pipeline.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
 import { layoutPipeline, nodeWidth } from './pipeline-layout.ts';
-import { pipelineRuntime } from './pipeline-runtime.ts';
+import { coveragePercent, pipelineRuntime } from './pipeline-runtime.ts';
 
 const metadata = pipelineNodes.find(({ queue }) => queue === QueueName.MetadataExtraction)!;
 const busyQueue = {
@@ -291,6 +291,7 @@ it('counts only verified original EXIF and confirmed writes', () => {
   });
   expect(pipelineRuntime(node, { ...snapshot, timelineStale: true }, false).state).toBe('loading');
   for (const [changes, state] of [
+    [{ videos: 2, videoDates: 2 }, 'incomplete'],
     [{ existing: 7 }, 'incomplete'],
     [{ existing: 7, protected: 1 }, 'incomplete'],
     [{ existing: 7, unsupported: 1 }, 'incomplete'],
@@ -301,4 +302,13 @@ it('counts only verified original EXIF and confirmed writes', () => {
   ] as const) {
     expect(pipelineRuntime(node, { ...snapshot, timeline: { ...timeline, ...changes } }, false).state).toBe(state);
   }
+});
+
+it('keeps partial progress distinct from both endpoints', () => {
+  expect(coveragePercent(1, 0, 'en')).toBe('—');
+  expect(coveragePercent(0, 10, 'en')).toBe('0%');
+  expect(coveragePercent(1, 178_243, 'en')).toBe('<0.01%');
+  expect(coveragePercent(178_242, 178_243, 'en')).toBe('>99.99%');
+  expect(coveragePercent(6, 8, 'en')).toBe('75%');
+  expect(coveragePercent(8, 8, 'en')).toBe('100%');
 });

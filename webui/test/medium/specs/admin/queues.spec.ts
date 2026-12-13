@@ -62,6 +62,10 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
                 queued: 2,
                 running: 0,
                 completed: 98,
+                written: 98,
+                existing: 0,
+                videos: 25,
+                videoDates: 25,
                 skipped: 0,
                 failed: 0,
                 frozen: 98,
@@ -76,6 +80,13 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(shortcut).toHaveAttribute('aria-current', 'page');
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
   await expect(canvas.locator('button[aria-pressed]')).toHaveCount(15);
+  const date = canvas.getByRole('button', { name: /pipeline.date / });
+  await expect(date).toContainText('98 / 125');
+  await page.getByRole('button', { name: 'pipeline.percent', exact: true }).click();
+  await expect(date).toContainText('78.4%');
+  await expect(canvas.getByText('55%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'pipeline.quantity', exact: true }).click();
+  await expect(date).toContainText('98 / 125');
   const mobile = canvas.getByRole('button', { name: /pipeline.mobile / });
   api.emit('MobileDevicesV1', [
     { model: 'iPhone16,1', system: 'iOS 27.2', version: '1.0', state: 'background', lastSeen: '2026-12-12T11:00:00Z' },

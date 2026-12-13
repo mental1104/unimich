@@ -83,16 +83,17 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   if (id === 'timeline') {
     if (!timeline) return { state: 'loading', stale: timelineStale };
     // 旧版服务只返回任务终态，无法证明原片已有拍摄日期。
+    const total = timeline.total + (timeline.videos ?? 0);
     const covered =
       timeline.existing === undefined || timeline.written === undefined
         ? undefined
         : timeline.existing + timeline.written;
     let state: PipelineState = timeline.state;
-    if (state === 'idle' && timeline.total > 0) {
+    if (state === 'idle' && total > 0) {
       if (timelineStale) state = 'loading';
       else if (timeline.failed) state = 'failed';
       else if (covered === undefined) state = 'unavailable';
-      else if (covered !== timeline.total || timeline.running || timeline.queued) state = 'incomplete';
+      else if (covered !== total || timeline.running || timeline.queued) state = 'incomplete';
       else state = 'completed';
     }
     return {
@@ -102,7 +103,7 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       completed: timeline.written,
       failed: timeline.failed,
       stale: timelineStale,
-      coverage: covered === undefined ? undefined : { completed: covered, total: timeline.total },
+      coverage: covered === undefined ? undefined : { completed: covered, total },
     };
   }
   if (id === 'fingerprints') return fingerprintRuntime(snapshot);
@@ -193,3 +194,13 @@ export const stateKeys = {
   disabled: 'pipeline.state.disabled',
   present: 'pipeline.state.present',
 } as const satisfies Record<PipelineState, Translations>;
+
+// 避免将仍有缺口的进度舍入为 100%，也不把很小的非零进度显示为零。
+export function coveragePercent(value: number, total: number, locale: string) {
+  if (total <= 0 || value < 0 || value > total) return '—';
+  const ratio = value / total;
+  const format = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
+  if (ratio > 0 && ratio < 0.0001) return '<' + format.format(0.0001);
+  if (ratio < 1 && ratio > 0.9999) return '>' + format.format(0.9999);
+  return format.format(ratio);
+}

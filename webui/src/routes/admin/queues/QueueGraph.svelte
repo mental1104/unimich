@@ -490,6 +490,9 @@
                   },
                 })}
               </p>
+              {#if progress.videos !== undefined && progress.videoDates !== undefined}
+                <p>{$t('pipeline.date_videos', { values: { videos: progress.videos, dated: progress.videoDates } })}</p>
+              {/if}
               {#if progress.written !== undefined && progress.existing !== undefined && progress.protected !== undefined && progress.unsupported !== undefined}
                 <p>
                   {$t('pipeline.date_audit', {
