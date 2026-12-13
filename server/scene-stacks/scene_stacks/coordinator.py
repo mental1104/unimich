@@ -68,6 +68,7 @@ def serve(
                 source.refresh(catalog)
             else:
                 raise ValueError("Initial inventory or read-only database source is required")
+        catalog.restore_reviews()
         broker = Broker((host, port), catalog, token_file.read_text().strip())
         stopping = Event()
 
@@ -123,15 +124,13 @@ def serve(
                                 refreshed = tuple(
                                     check_availability(entry) for entry in read_inventory(inventory)
                                 )
-                                refreshed_candidates = plan(refreshed, policy)
-                                catalog.replace_inventory(
+                                catalog.refresh_inventory(
                                     refreshed,
-                                    refreshed_candidates,
                                     {str(entry.id): input_key(entry) for entry in refreshed},
                                 )
                                 file_revision = inventory.stat().st_mtime_ns
                                 dirty = True
-                                del refreshed, refreshed_candidates
+                                del refreshed
                             catalog.record_error(True, None)
                             next_refresh = time.monotonic() + refresh_seconds
                         except Exception as error:

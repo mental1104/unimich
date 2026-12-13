@@ -65,7 +65,8 @@ def plan(entries: Iterable[InventoryEntry], policy: Policy) -> tuple[Candidate, 
             if len(dimensions) > 1 or not np.isfinite(vector).all() or norm == 0:
                 raise ValueError("Invalid or inconsistent CLIP embeddings")
             vector = vector / norm
-            compatible = bool(current) and (
+            # 仅限制新候选。连续相似的长连拍按时间切段，10 张最多复核 45 对。
+            compatible = 0 < len(current) < 10 and (
                 abs((current[0].taken - entry.taken).total_seconds()) <= effective.max_span_seconds
                 and all(float(np.dot(other, vector)) >= effective.clip_threshold for other in vectors)
             )

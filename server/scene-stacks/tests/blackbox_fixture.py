@@ -39,7 +39,7 @@ def inventory(root: Path, indexes: tuple[int, ...], game: bool = False) -> None:
     for index in indexes:
         color = "blue" if index == 3 else "green"
         Image.new("RGB", (40, 32), color).save(thumbs / f"{index}.jpg")
-        second = {1: 3, 2: 2, 3: 0, 4: 1}[index]
+        second = {1: 3, 2: 2, 3: 0, 4: 1, 5: 4}[index]
         rows.append(
             {
                 "id": str(UUID(int=index)),
@@ -164,7 +164,7 @@ def main() -> None:
             ]
             (args.root / f"{role}-command.json").write_text(json.dumps(command))
     else:
-        inventory(args.root, (1, 2, 3, 4) if args.mode == "increment" else (1, 3, 4), args.game)
+        inventory(args.root, (1, 2, 3, 4, 5) if args.mode == "increment" else (1, 3, 4, 5), args.game)
 
 
 if __name__ == "__main__":

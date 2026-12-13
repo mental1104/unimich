@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from pydantic import BaseModel, ConfigDict
 
+from .planner import plan
 from .images import ImageCache
 from .composition import GAME_ALGORITHM
 from .models import (
@@ -147,12 +149,112 @@ class Catalog:
         with self.lock:
             return self._entry(asset_id)
 
+    def restore_reviews(self) -> None:
+        """首次升级时从旧目录恢复已结束的场景，和候选切换一起提交，重启不重复扫描历史。"""
+        if self.phase() == "incremental" and not self._meta("closed_reviews"):
+            self.refresh_inventory(self.entries(), self.source_keys())
+
+    def refresh_inventory(self, entries: Sequence[InventoryEntry], keys: dict[str, str]) -> None:
+        """单写线程更新完整快照。保留复核结论，仅对尚未定组的输入做时间和向量筛选。"""
+        if self.phase() != "incremental":
+            self.replace_inventory(entries, plan(entries, self.policy), keys)
+            return
+
+        recover = not self._meta("closed_reviews")
+        ready = {str(item.id): item for item in entries if item.ready}
+        # 源更新时间或评分变化不应重新推理。原片替换、换账户或跨游戏则不能沿用旧图的结论。
+        changed: set[str] = set()
+        for asset_id, previous_key in self.source_keys().items():
+            item = ready.get(asset_id)
+            if item is None or previous_key == keys[asset_id]:
+                continue
+            old = self.entry(asset_id)
+            if (old.owner_id, old.kind, old.game, old.revision.rsplit("/", 1)[-1]) != (
+                item.owner_id,
+                item.kind,
+                item.game,
+                item.revision.rsplit("/", 1)[-1],
+            ):
+                changed.add(asset_id)
+
+        retained: set[str] = set()
+        settled: list[Candidate] = []
+        singles: dict[str, str] = {}
+        # 活跃分组优先；旧版刷新可能已撤下整个候选，按最近写入顺序补回不重叠的已关闭部分。
+        rows = self.db.execute(
+            """SELECT key,owner,members,state,policy,active,done,failed FROM candidate
+               WHERE active=1 OR ? ORDER BY active DESC,rowid DESC""",
+            (recover,),
+        )
+        for row in rows:
+            ids: list[str] = json.loads(row["members"])
+            if len(ids) == 1 and not row["key"].startswith("closed:"):
+                # 仅经 CLIP 筛选的单张没有视觉结论，可能与以后补入的邻近照片组成新候选。
+                if row["active"]:
+                    singles[ids[0]] = row["key"]
+                continue
+            if row["active"] and all(i in ready and i not in changed for i in ids):
+                if row["done"] or not recover:
+                    # 已完成、失败待重试和仍在执行的游标都原样保留，不重开租约。
+                    retained.add(row["key"])
+                    for i in ids:
+                        del ready[i]
+                    continue
+            policy = Policy.model_validate_json(row["policy"]) if row["policy"] else None
+            for group in _Partition.model_validate_json(row["state"]).closed:
+                members = tuple(
+                    ready[i]
+                    for i in group
+                    if i in ready
+                    and i not in changed
+                    and str(ready[i].owner_id) == row["owner"]
+                    and (ready[i].kind is MediaKind.STEAM) == (policy is not None)
+                )
+                if not members:
+                    continue
+                # 已确认的子集仍两两通过。删除或换源只移除受影响成员，保留同组其他成员。
+                key = (
+                    "closed:"
+                    + hashlib.sha256(
+                        json.dumps([row["owner"], row["policy"], [str(m.id) for m in members]]).encode()
+                    ).hexdigest()
+                )
+                settled.append(Candidate(key, row["owner"], members, policy))
+                for member in members:
+                    del ready[str(member.id)]
+
+        # 稀疏补传只打开相同账户和媒体域的时间邻域，不在历史单张之间重新生成组合。
+        windows: dict[tuple[str, MediaKind, str], list[datetime]] = {}
+        for i, item in ready.items():
+            if i not in singles or i in changed:
+                windows.setdefault((str(item.owner_id), item.kind, item.game), []).append(item.taken)
+        for times in windows.values():
+            times.sort()
+        span = timedelta(seconds=self.policy.max_span_seconds)
+        for i, key in singles.items():
+            if i not in ready or i in changed:
+                continue
+            item = ready[i]
+            times = windows.get((str(item.owner_id), item.kind, item.game), [])
+            index = bisect_left(times, item.taken - span)
+            if index == len(times) or times[index] > item.taken + span:
+                retained.add(key)
+                del ready[i]
+
+        candidates = plan(ready.values(), self.policy)
+        self.replace_inventory(entries, (*settled, *candidates), keys, retained=retained)
+
     def replace_inventory(
-        self, entries: Sequence[InventoryEntry], candidates: Sequence[Candidate], source_keys: dict[str, str]
+        self,
+        entries: Sequence[InventoryEntry],
+        candidates: Sequence[Candidate],
+        source_keys: dict[str, str],
+        *,
+        retained: set[str] | None = None,
     ) -> None:
         """原子替换entries范围并激活candidates；source_keys标记探针版本，旧模型证据保留复用。
 
-        同键提案沿用游标；改时间、原生叠放、图片或特征后生成新提案，不把旧组强行接续。
+        retained 为增量沿用的候选键；已复核分组与新任务使用独立键，避免复用未完成游标。
         """
         with self._transaction():
             self.db.execute("CREATE TEMP TABLE IF NOT EXISTS incoming(id TEXT PRIMARY KEY)")
@@ -183,6 +285,9 @@ class Catalog:
             )
             self.db.execute("CREATE TEMP TABLE IF NOT EXISTS incoming_candidate(key TEXT PRIMARY KEY)")
             self.db.execute("DELETE FROM incoming_candidate")
+            if retained is not None:
+                self._set_meta("closed_reviews", "1")
+                self.db.executemany("INSERT INTO incoming_candidate VALUES(?)", ((key,) for key in retained))
             self.db.executemany(
                 "INSERT INTO incoming_candidate VALUES(?)", ((candidate.key,) for candidate in candidates)
             )
@@ -192,7 +297,7 @@ class Catalog:
             for candidate in candidates:
                 ids = tuple(str(entry.id) for entry in candidate.members)
                 state = _Partition(current=(ids[0],))
-                if len(ids) == 1:
+                if len(ids) == 1 or candidate.key.startswith("closed:"):
                     state = state.model_copy(update={"closed": (ids,), "current": ()})
                 self.db.execute(
                     """INSERT INTO candidate(key,owner,members,state,done,priority,policy)
@@ -202,7 +307,7 @@ class Catalog:
                         candidate.owner_id,
                         json.dumps(ids),
                         state.model_dump_json(),
-                        int(len(ids) == 1),
+                        int(not state.current),
                         candidate.members[0].taken.isoformat(),
                         candidate.policy.model_dump_json() if candidate.policy is not None else None,
                     ),
@@ -546,7 +651,13 @@ class Catalog:
         with self.lock:
             counts = {
                 str(row[0]): int(row[1])
-                for row in self.db.execute("SELECT state,count(*) FROM pair GROUP BY state")
+                # 旧候选撤下后保留证据和租约记录；只有活跃游标指向的待办才计入积压。
+                for row in self.db.execute(
+                    """SELECT state,count(*) FROM pair
+                       WHERE state IN ('done','failed') OR key IN (
+                          SELECT wait_key FROM candidate WHERE active=1 AND done=0 AND wait_key IS NOT NULL
+                       ) GROUP BY state"""
+                )
             }
             groups = self.db.execute(
                 """SELECT count(*),sum(done),sum(failed) FROM candidate WHERE active=1"""

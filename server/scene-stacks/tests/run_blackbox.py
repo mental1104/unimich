@@ -91,13 +91,13 @@ def main() -> None:
             *(("--game",) if args.game else ()),
         )
 
-    def member_ids() -> set[str]:
-        """独立读取发布产物，返回唯一合成分组成员；无产物或组数不符时返回空集合。"""
+    def member_ids() -> set[frozenset[str]]:
+        """独立读取发布产物，返回所有合成分组的成员集合；无产物或组数不符时返回空集合。"""
         path = root / "published" / (str(UUID(int=1000)) + ".json")
         if not path.exists():
             return set()
         groups = json.loads(path.read_text())["groups"]
-        return {row["id"] for row in groups[0]["members"]} if len(groups) == 1 else set()
+        return {frozenset(row["id"] for row in group["members"]) for group in groups}
 
     def worker(name: str, role: str) -> None:
         """以name在独立容器启动role工人，模型为其本机合成替身，NAS数据仍通过HTTP/共享目录。"""
@@ -215,7 +215,8 @@ def main() -> None:
         worker(gpu, gpu_role)
         wait_until(lambda: request("/status")["phase"] == "incremental", "GPU full phase did not complete")
         wait_until(
-            lambda: member_ids() == {str(UUID(int=1)), str(UUID(int=2))}, "Initial group content differs"
+            lambda: member_ids() == {frozenset((str(UUID(int=1)), str(UUID(int=2))))},
+            "Initial group content differs",
         )
         initial = request("/status")
         assert initial["pairs"] == {"done": 2}, "Wrong initial task evidence"
@@ -228,7 +229,9 @@ def main() -> None:
         fixture("increment")
         if args.game:
             time.sleep(2)
-            assert str(UUID(int=4)) not in member_ids(), "Unvalidated game increment was published"
+            assert all(str(UUID(int=4)) not in g for g in member_ids()), (
+                "Unvalidated game increment was published"
+            )
             counts = request("/status")["pairs"]
             assert isinstance(counts, dict) and counts.get("done") == 2, (
                 "NAS game inference bypassed validation"
@@ -236,14 +239,14 @@ def main() -> None:
             assert not (root / "nas-started").exists(), "NAS game model started before validation"
             request("/enable-game-nas", post=True)
         wait_until(
-            lambda: member_ids() == {str(UUID(int=index)) for index in (1, 2, 4)},
+            lambda: member_ids() == {frozenset(str(UUID(int=i)) for i in pair) for pair in ((1, 2), (4, 5))},
             "NAS did not process backdated input",
         )
         assert (root / "nas-started").exists(), "NAS did not start its model on demand"
-        assert request("/status")["pairs"] == {"done": 4}, "Old pair results were not reused"
+        assert request("/status")["pairs"] == {"done": 3}, "Old pair results were not reused"
         fixture("remove")
         wait_until(
-            lambda: member_ids() == {str(UUID(int=1)), str(UUID(int=4))},
+            lambda: member_ids() == {frozenset((str(UUID(int=4)), str(UUID(int=5))))},
             "Removed asset remains in published group",
         )
         assert len((root / f"{gpu_role}-calls.jsonl").read_text().splitlines()) == calls_before, (

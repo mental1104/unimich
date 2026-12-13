@@ -7,7 +7,6 @@ from pathlib import Path
 
 from .catalog import Catalog
 from .models import InventoryEntry
-from .planner import plan
 
 
 # 探针包含现有CLIP内容哈希，覆盖仅重建特征而资产updatedAt未变化的情形。
@@ -122,6 +121,5 @@ class Source:
         if current.keys() != keys.keys():
             raise ValueError("Source snapshot does not cover all probed assets")
         entries = tuple(current.values())
-        candidates = plan(entries, catalog.policy)
-        catalog.replace_inventory(entries, candidates, keys)
+        catalog.refresh_inventory(entries, keys)
         return True

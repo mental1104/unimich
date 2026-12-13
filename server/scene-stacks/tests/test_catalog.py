@@ -110,9 +110,7 @@ class Lab:
 
     def import_entries(self, entries: tuple[InventoryEntry, ...]) -> None:
         """将entries作为本次完整快照提交，候选仍由真实规划器生成。"""
-        self.catalog.replace_inventory(
-            entries, plan(entries, self.policy), {str(entry.id): input_key(entry) for entry in entries}
-        )
+        self.catalog.refresh_inventory(entries, {str(entry.id): input_key(entry) for entry in entries})
 
     def reopen(self) -> None:
         """模拟NAS协调器重启，仅关闭并重开本测试目录。"""
@@ -131,6 +129,13 @@ def lab(tmp_path: Path) -> Lab:
 
 class TestScenePlanning:
     """验证时间、账户、EXIF以及完全链接不变量。"""
+
+    def test_long_burst_is_bounded(self, lab: Lab) -> None:
+        """连续连拍按时间切段，即使向量完全相同也不生成跨段全排列。"""
+        entries = tuple(lab.asset(i, seconds=i) for i in range(1, 24))
+        groups = plan(entries, lab.policy)
+        assert [len(group.members) for group in groups] == [10, 10, 3]
+        assert [e.id for group in groups for e in group.members] == [e.id for e in reversed(entries)]
 
     def test_no_semantic_chaining(self, lab: Lab) -> None:
         """A像B、B像C而A不像C时，三张不能靠中间照片串成一个CLIP候选。"""
@@ -315,7 +320,7 @@ class TestDurableSceneCatalog:
         assert lab.catalog.claim("gpu", "no-duplicate") is None
 
     def test_restart_ack_and_nas_handoff(self, lab: Lab) -> None:
-        """全量两张合组后重启确认，再新增第三张由NAS领到任务，原已确认图片对直接复用。"""
+        """重启后保留已合组的两张；新单张只和后来补传的未定组图片配对。"""
         a, b = lab.asset(1), lab.asset(2, seconds=1)
         lab.import_entries((a, b))
         lab.catalog.validate_nas()
@@ -340,6 +345,13 @@ class TestDurableSceneCatalog:
         lab.import_entries((a, b, c))
         lab.catalog.advance()
         assert lab.catalog.claim("gpu", "gpu-test") is None
+        assert lab.catalog.claim("nas", "nas-test") is None
+        lab.catalog.publish()
+        updated = json.loads((lab.root / "published" / (str(a.owner_id) + ".json")).read_text())
+        assert updated["groups"] == manifest["groups"]
+        d = lab.asset(4, seconds=-601)
+        lab.import_entries((a, b, c, d))
+        lab.catalog.advance()
         nas = lab.catalog.claim("nas", "nas-test")
         assert nas is not None and nas.key != lease.key
         assert lab.catalog.status()["pairs"] == {"done": 1, "leased": 1}
@@ -388,7 +400,7 @@ class TestDurableSceneCatalog:
         assert manifest["groups"] == []
 
     def test_content_change_invalidates_and_removal_unpublishes(self, lab: Lab) -> None:
-        """改变图片内容会产生新任务；源移出时间线后发布为空，不继续引用旧组。"""
+        """改变图片内容时旧组失效，新内容只能与未定组的照片比较；源移出时间线后发布为空，不继续引用旧组。"""
         a, b = lab.asset(1), lab.asset(2)
         lab.import_entries((a, b))
         lab.catalog.advance()
@@ -403,7 +415,13 @@ class TestDurableSceneCatalog:
         lab.catalog.validate_nas()
         lab.catalog.advance()
         next_lease = lab.catalog.claim("nas", "nas-test")
-        assert next_lease is not None and next_lease.key != first.key
+        assert next_lease is None
+        lab.catalog.publish()
+        assert not json.loads((lab.root / "published" / (str(a.owner_id) + ".json")).read_text())["groups"]
+        lab.import_entries((a, changed, lab.asset(3)))
+        lab.catalog.advance()
+        edited = lab.catalog.claim("nas", "nas-test")
+        assert edited is not None and edited.key != first.key
         lab.import_entries(())
         lab.catalog.publish()
         manifest = json.loads((lab.root / "published" / (str(a.owner_id) + ".json")).read_text())
@@ -463,3 +481,65 @@ class TestDurableSceneCatalog:
         assert lab.catalog.entry(str(b.id)).available
         lab.catalog.advance()
         assert lab.catalog.claim("nas", "nas-test") is not None
+
+    @pytest.mark.parametrize("merge", [True, False])
+    def test_old_revoked_reviews_survive_backfill(self, lab: Lab, merge: bool) -> None:
+        """模拟旧版重划候选后升级。历史合组和明确拆分的单张都不再进入补传任务。"""
+        a, b = lab.asset(1), lab.asset(2, seconds=1)
+        lab.import_entries((a, b))
+        lab.catalog.validate_nas()
+        lab.catalog.advance()
+        lease = lab.catalog.claim("gpu", "review")
+        assert lease is not None
+        lab.catalog.submit(Submission(key=lease.key, token=lease.token, result=result(merge)))
+        lab.catalog.advance()
+        lab.catalog.publish()
+        path = lab.root / "published" / (str(a.owner_id) + ".json")
+        before = json.loads(path.read_text())["groups"]
+        c = lab.asset(3, seconds=2)
+        entries = (a, b, c)
+        lab.catalog.replace_inventory(
+            entries, plan(entries, lab.policy), {str(e.id): input_key(e) for e in entries}
+        )
+        lab.catalog.advance()
+        lab.reopen()
+        lab.catalog.restore_reviews()
+        lab.catalog.advance()
+        assert lab.catalog.claim("nas", "after-recovery") is None
+        assert lab.catalog.status()["pairs"] == {"done": 1}
+        edited = a.model_copy(update={"revision": "2026-11-22T13:00:00+00:00/rating/content"})
+        lab.import_entries((edited, b, c, lab.asset(4, seconds=603)))
+        lab.catalog.advance()
+        assert lab.catalog.claim("nas", "outside-window") is None
+        lab.catalog.publish()
+        after = json.loads(path.read_text())["groups"]
+        assert [g["id"] for g in after] == [g["id"] for g in before]
+        assert len(after) == int(merge)
+        lab.reopen()
+        lab.catalog.restore_reviews()
+        lab.import_entries((edited, b, c, lab.asset(5, seconds=-598)))
+        lab.catalog.advance()
+        assert lab.catalog.claim("nas", "exact-boundary") is not None
+        row = lab.catalog.db.execute("SELECT members FROM candidate WHERE active=1 AND done=0").fetchone()
+        assert set(json.loads(row[0])) == {str(c.id), str(UUID(int=5))}
+
+    def test_closed_prefix_is_not_reopened(self, lab: Lab) -> None:
+        """未完成候选中已拒绝的首张不能再与补传照片配对，剩余租约重启后继续有效。"""
+        entries = tuple(lab.asset(i, seconds=-i) for i in range(1, 4))
+        lab.import_entries(())
+        lab.catalog.advance()
+        lab.catalog.validate_nas()
+        lab.import_entries(entries)
+        lab.catalog.advance()
+        lease = lab.catalog.claim("nas", "initial")
+        assert lease is not None
+        lab.catalog.submit(Submission(key=lease.key, token=lease.token, result=result(False)))
+        lab.catalog.advance()
+        pending = lab.catalog.claim("nas", "second")
+        assert pending is not None
+        lab.import_entries((*entries, lab.asset(4)))
+        lab.catalog.advance()
+        assert lab.catalog.claim("nas", "extra") is None
+        lab.catalog.submit(Submission(key=pending.key, token=pending.token, result=result(True)))
+        lab.catalog.advance()
+        assert lab.catalog.status()["pairs"] == {"done": 2}
