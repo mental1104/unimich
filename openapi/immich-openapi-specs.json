@@ -16797,6 +16797,16 @@
             }
           },
           {
+            "name": "albumRatings",
+            "required": false,
+            "in": "query",
+            "description": "Authenticated album views only. Comma-separated ratings 1 to 5, with 0 for unrated assets. Omit for all ratings.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
+            }
+          },
+          {
             "name": "assetType",
             "required": false,
             "in": "query",
@@ -17010,6 +17020,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/AlbumLikeFilter"
+            }
+          },
+          {
+            "name": "albumRatings",
+            "required": false,
+            "in": "query",
+            "description": "Authenticated album views only. Comma-separated ratings 1 to 5, with 0 for unrated assets. Omit for all ratings.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
             }
           },
           {

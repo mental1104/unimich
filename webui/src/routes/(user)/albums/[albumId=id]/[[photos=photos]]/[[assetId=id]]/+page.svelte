@@ -5,6 +5,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import AlbumMap from '#lib/components/album-page/AlbumMap.svelte';
   import AlbumSummary from '#lib/components/album-page/AlbumSummary.svelte';
+  import RatingFilter, { defaultRatings, selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
   import ActivityStatus from '#lib/components/asset-viewer/ActivityStatus.svelte';
   import ActivityViewer from '#lib/components/asset-viewer/ActivityViewer.svelte';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
@@ -87,9 +88,24 @@
   let showAlbumUsers = $derived(timelineManager?.showAssetOwners ?? false);
 
   const timelineMultiSelectManager = new AssetMultiSelectManager();
+  let ratings = $state.raw(defaultRatings);
+  const albumRatings = $derived(
+    selectedRatings(ratings)
+      ?.map((value) => value ?? 0)
+      .join(','),
+  );
+
+  function selectRatings(next: (number | null)[]) {
+    assetMultiSelectManager.clear();
+    timelineMultiSelectManager.clear();
+    ratings = next;
+  }
+
   let albumAssetFilter = $state<'all' | 'favorite' | 'mine' | 'any'>('all');
   let albumAssetType = $state<AssetTypeEnum | undefined>(undefined);
-  const isAlbumFiltered = $derived(albumAssetFilter !== 'all' || albumAssetType !== undefined);
+  const isAlbumFiltered = $derived(
+    albumAssetFilter !== 'all' || albumAssetType !== undefined || albumRatings !== undefined,
+  );
   let wasViewing = false;
 
   function selectAlbumAssetType(value: AssetTypeEnum | undefined) {
@@ -256,6 +272,7 @@
       albumId,
       order: album.order,
       withStacked: true,
+      albumRatings,
       assetType: albumAssetType,
       isFavorite: albumAssetFilter === 'favorite' ? true : undefined,
       userId: albumAssetFilter === 'favorite' ? authManager.user.id : undefined,
@@ -359,7 +376,14 @@
           {#if viewMode !== AlbumPageViewMode.SELECT_THUMBNAIL}
             <!-- ALBUM TITLE -->
             <section class="pt-8 md:pt-24">
-              <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0 flex-1 basis-64">
+                  <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />
+                </div>
+                <div class="ms-auto max-w-full overflow-x-auto">
+                  <RatingFilter {ratings} onchange={selectRatings} />
+                </div>
+              </div>
 
               {#if album.assetCount > 0}
                 <AlbumSummary {album} />

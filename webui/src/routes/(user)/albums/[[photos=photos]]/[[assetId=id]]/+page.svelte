@@ -3,6 +3,7 @@
   import AlbumCategories from '#lib/components/album-page/AlbumCategories.svelte';
   import AlbumViewToggle from '#lib/components/album-page/AlbumViewToggle.svelte';
   import Albums from '#lib/components/album-page/AlbumsList.svelte';
+  import RatingFilter, { defaultRatings, selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
@@ -55,6 +56,7 @@
   const ownedAlbums = $derived(queries.ownedAlbums.data ?? []);
   const sharedAlbums = $derived(queries.sharedAlbums.data ?? []);
   let flat = $state(false);
+  let ratings = $state.raw(defaultRatings);
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
@@ -204,7 +206,12 @@
   };
 </script>
 
-<UserPageLayout title={data.meta.title} {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
+<UserPageLayout title={data.meta.title} truncateTitle {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
+  {#snippet buttons()}
+    {#if flat && hasRegular && !selectionMode}
+      <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
+    {/if}
+  {/snippet}
   <section class="min-w-0 rounded-xl border border-gray-200 dark:border-immich-dark-gray">
     <AlbumCategories {categoryId} categories={directory.data?.categories} {selectCategory}>
       {#if directory.isError}
@@ -354,6 +361,7 @@
         {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
             flat={flat && hasRegular && !selectionMode}
+            ratings={selectedRatings(ratings)}
             customAlbumIds={[...allAlbums, ...smartAlbums].map((album) => album.id)}
             smartAlbums={visibleSmart}
             {folders}

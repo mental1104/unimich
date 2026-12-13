@@ -52,3 +52,5 @@ TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼�
 `POST /api/fork/search/collection` 使用当前登录用户的权限。此扩展未收录在上述静态规范中。省略 `mode` 时沿用原响应，首页包含总数。指定 `albumIds` 时只支持原模式。
 
 待整理可以用相同的 `rules` 和 `excludedIds` 分两次查询。传入 `mode: "page"` 和从 1 开始的 `page` 返回 `items` 和 `hasNext`，每页最多 100 条。传入 `mode: "count"` 和 `page: 1` 仅返回 `total`。两次查询之间若图库发生变化，统计反映计数时的匹配情况。
+
+登录后的相册详情使用两个时间线接口的可选查询参数 `albumRatings`，平铺视图在上述集合请求中与 `albumIds` 一起传同名字符串。用英文逗号分隔不同星级，`0` 代表未评级。例如 `5,4,3,0` 包含 3–5 星及未评级。省略时不限制星级。匿名分享链接不支持此筛选。

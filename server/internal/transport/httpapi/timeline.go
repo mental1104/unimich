@@ -37,12 +37,33 @@ func timelineNumber(text string) (float64, error) {
 	return n, nil
 }
 
+// 两个相册入口使用相同编码。0 表示未评级，省略整个参数表示全部。
+func parseAlbumRatings(value string) ([]int32, error) {
+	if len(value) > 11 {
+		return nil, invalidBody()
+	}
+	var seen [6]bool
+	var result []int32
+	for _, part := range strings.Split(value, ",") {
+		if len(part) != 1 || part[0] < '0' || part[0] > '5' {
+			return nil, invalidBody()
+		}
+		n := part[0] - '0'
+		if seen[n] {
+			return nil, invalidBody()
+		}
+		seen[n] = true
+		result = append(result, int32(n))
+	}
+	return result, nil
+}
+
 // timelineQuery 校验 r 的已知参数；detail 要求 timeBucket 为字符串，格式保留原 SQL 解析行为。
 func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, error) {
 	q := r.URL.Query()
 	result := domain.TimelineQuery{}
 	bucket := ""
-	for _, name := range []string{"userId", "albumId", "albumLike", "assetType", "personId", "tagId", "isFavorite", "isTrashed", "withStacked", "withPartners", "order", "orderBy", "visibility", "withCoordinates", "key", "slug", "bbox", "timeBucket"} {
+	for _, name := range []string{"userId", "albumId", "albumLike", "albumRatings", "assetType", "personId", "tagId", "isFavorite", "isTrashed", "withStacked", "withPartners", "order", "orderBy", "visibility", "withCoordinates", "key", "slug", "bbox", "timeBucket"} {
 		if name == "timeBucket" && !detail {
 			continue
 		}
@@ -72,6 +93,12 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 			case "tagId":
 				result.TagID = value
 			}
+		case "albumRatings":
+			ratings, err := parseAlbumRatings(value)
+			if err != nil {
+				return result, bucket, err
+			}
+			result.AlbumRatings = ratings
 		case "albumLike":
 			if value != "mine" && value != "any" {
 				return result, bucket, invalidBody()

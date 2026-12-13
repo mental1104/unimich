@@ -7,6 +7,13 @@ import (
 	"strings"
 )
 
+// 保留没有 EXIF 行的未评级资产，月计数、明细和平铺分页统一在数据库筛选。
+func (b *searchSQL) filterAlbumRatings(ratings []int32) {
+	if len(ratings) > 0 {
+		b.conditions = append(b.conditions, "COALESCE(asset_exif.rating,0)=ANY("+b.bind(ratings)+"::integer[])")
+	}
+}
+
 // timelineSQL 构造 actor/q 的参数化固定谓词；detail 保留原桶内容的 EXIF、删除终态与堆叠差异。
 func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*searchSQL, string, string) {
 	b := &searchSQL{}
@@ -32,6 +39,7 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 		b.conditions = append(b.conditions, `asset.visibility=`+b.bind(q.Visibility))
 	}
 	if q.AlbumID != "" {
+		b.filterAlbumRatings(q.AlbumRatings)
 		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM album_asset aa WHERE aa."assetId"=asset.id AND aa."albumId"=`+b.bind(q.AlbumID)+`::uuid)`)
 	}
 	if q.PersonID != "" {

@@ -85,3 +85,24 @@ func TestCollectionSplitRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumRatingFilters(t *testing.T) {
+	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	for _, value := range []string{"5,4,3,0", "0", "1,2", "", "1,1", "-1", "6", "1,", "10"} {
+		valid := value == "5,4,3,0" || value == "0" || value == "1,2"
+		for _, detail := range []bool{true, false} {
+			req := httptest.NewRequest("GET", "/?albumId="+id+"&timeBucket=2026-12-01&albumRatings="+value, nil)
+			q, _, err := timelineQuery(req, detail)
+			if (err == nil) != valid || (valid && len(q.AlbumRatings) != len(strings.Split(value, ","))) {
+				t.Fatal(value, q, err)
+			}
+		}
+		store := &collectionRecorder{}
+		s := &Server{search: application.NewSearch(store, nil)}
+		req := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(`{"albumIds":["`+id+`"],"page":2,"albumRatings":"`+value+`"}`))
+		err := s.searchCollection(httptest.NewRecorder(), req, domain.Actor{})
+		if (err == nil) != valid || (valid && len(store.query.AlbumRatings) != len(strings.Split(value, ","))) {
+			t.Fatal(value, store.query, err)
+		}
+	}
+}

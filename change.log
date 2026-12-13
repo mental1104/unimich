@@ -1,3 +1,8 @@
+2026-12-13 Web 单个相册详情与平铺视图星级筛选
+- 来源 dev 03ac11e07，官方 v3.4.2 未同步。相册两个照片入口与待整理共用 RatingFilter，默认 3–5 星和未评级，至少保留一项，支持全部及重置。保留原分组、权限、收藏、点赞和媒体筛选，选片与封面模式不套用。时间线月计数、明细和 Fork collection 平铺分页共用可选 albumRatings，0 表示未评级，省略保持原行为。无数据库迁移，未改移动端。
+- Mac 内置盘复用缓存。两份 OpenAPI 更新，oazapfts 7.5.0 再生成 SDK 并编译。Go 应用测试、vet、定向 HTTP 与隔离 PostgreSQL 17 三种查询对照通过（含无 EXIF）。Web 3.4.2 TypeScript、Svelte、定向 ESLint、Vite 及 Chromium 模拟接口本地和 NAS 各 8 项通过，另验 NAS 中文默认选中状态。线上只读 SQL 对照去重相册照片和视频 133527 项，默认保留 122665，排除 10862，差异 0。未验证真实登录交互、移动端和旧 Nest 校验器。
+- NAS linux/amd64 API album-stars-1213-r1 及 Web 已部署，运行二进制、1320 文件及 /albums 入口摘要 65431774 一致，健康及 ping 通过。清理 Mac 临时副本约 380 MiB、传输包 788 MiB、NAS 暂存及隔离库。异常时恢复 album-stars-1213/api-r1.previous 对应 watch-echo-1213-r1 和 web-album-stars-20261213/previous.tar.gz 并重启宿主。
+
 2026-12-13 目录监听复核日期固化写入，避免重复处理
 - dev 35d32c8e3，官方 v3.4.2 未同步。构建基于 1fee0fd91 加已部署的原片日期补写和本轮补丁，逐个比对集成文件一致。worker_timeline_date 发布与恢复保存写后签名，worker_library 对显式路径先等发布锁、再读新快照，只有在线活动资产的 embedded 计划、内容校验值、两次文件签名与实际 SHA-1 均匹配才跳过强制刷新。旧记录、外部变更和删除仍走原流程，保留手动扫描及重试。未改表结构或官方协议。
 - Fork 管理员 active-files 增加可选 source，按作业尝试和路径位置报告，Web ActiveFiles 与中英文翻译区分首次接入、内部写入复核、外部变更、监听和扫描。Mac 复用缓存，应用测试（隔离副本为旧 inventory 路径提供 doc 映射）、Linux 定向 vet、隔离 PostgreSQL 17 并发发布及 Valkey 9 重试快照通过。Web 3.4.2 类型、Svelte、定向 ESLint、Vite 和 Chromium 模拟接口本地及 NAS 各 9 项通过。未验证真实登录交互、移动端及生产外部编辑。

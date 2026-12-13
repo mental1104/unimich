@@ -19,8 +19,10 @@ test('flat view keeps selected group while opening and closing a photo', async (
   const photo = factory.asset({ ownerId: data.user.id });
   data.addAssets([photo]);
   const requests: string[][] = [];
+  const ratings: (string | undefined)[] = [];
   await context.route('**/api/fork/search/collection', (r) => {
     requests.push(r.request().postDataJSON().albumIds.sort());
+    ratings.push(r.request().postDataJSON().albumRatings);
     return r.fulfill({ json: { items: [photo], total: 1, hasNext: false } });
   });
   await page.goto(Route.albums());
@@ -28,6 +30,16 @@ test('flat view keeps selected group while opening and closing a photo', async (
   await page.getByRole('button', { name: 'album_flat_view' }).click();
   const thumb = page.locator(`[data-thumbnail-focus-container][data-asset="${photo.id}"]`);
   await expect(thumb).toBeVisible();
+  expect(requests.at(-1)).toEqual([a.id, b.id].sort());
+  const group = page.getByRole('group', { name: 'rating', exact: true });
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(4);
+  expect(ratings.at(-1)).toBe('5,4,3,0');
+  await group.getByText('all', { exact: true }).click();
+  await expect.poll(() => ratings.at(-1)).toBeUndefined();
+  await group.getByText('reset', { exact: true }).click();
+  await expect.poll(() => ratings.at(-1)).toBe('5,4,3,0');
+  await group.getByRole('button').nth(5).click();
+  await expect.poll(() => ratings.at(-1)).toBe('5,4,3');
   expect(requests.at(-1)).toEqual([a.id, b.id].sort());
   await thumb.click();
   await expect(page).toHaveURL(Route.albums() + '/photos/' + photo.id);

@@ -133,3 +133,54 @@ func TestCollectionPrefixGrouping(t *testing.T) {
 		t.Fatal("non-recursive filter lost")
 	}
 }
+
+func TestAlbumRatingsAcrossViews(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	const album = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	_, err = conn.Exec(ctx, `CREATE TEMP TABLE asset(id uuid, n int, "deletedAt" timestamptz,visibility text default 'timeline',type text default 'IMAGE');
+ CREATE TEMP TABLE asset_exif("assetId" uuid,rating smallint);
+ CREATE TEMP TABLE album(id uuid,"deletedAt" timestamptz);
+ CREATE TEMP TABLE album_user("albumId" uuid,"userId" uuid);
+ CREATE TEMP TABLE album_asset("albumId" uuid,"assetId" uuid);
+ INSERT INTO asset(id,n) SELECT md5(i::text)::uuid,i FROM generate_series(1,8)i;
+ INSERT INTO asset_exif SELECT id,case when n<=5 then n end FROM asset WHERE n<=6;
+ INSERT INTO album VALUES('`+album+`',null);
+ INSERT INTO album_user SELECT id,id FROM album;
+ INSERT INTO album_asset SELECT album.id,asset.id FROM album,asset WHERE n<=7;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		ratings []int32
+		want    string
+	}{
+		{nil, "1,2,3,4,5,6,7"}, {[]int32{5, 4, 3, 0}, "3,4,5,6,7"}, {[]int32{0}, "6,7"}, {[]int32{1, 2}, "1,2"}, {[]int32{5}, "5"},
+	} {
+		check := func(b *searchSQL, from string) {
+			t.Helper()
+			var got string
+			err := conn.QueryRow(ctx, "SELECT string_agg(asset.n::text,',' ORDER BY asset.n)"+from+" WHERE "+strings.Join(b.conditions, " AND "), b.args...).Scan(&got)
+			if err != nil || got != tc.want {
+				t.Fatalf("ratings %v got %q want %q: %v", tc.ratings, got, tc.want, err)
+			}
+		}
+		for _, detail := range []bool{true, false} {
+			b, from, _ := timelineSQL(domain.Actor{}, domain.TimelineQuery{AlbumID: album, AlbumRatings: tc.ratings}, detail)
+			check(b, from)
+		}
+		b, err := collectionConditions(album, domain.CollectionSearch{AlbumIDs: []string{album}, AlbumRatings: tc.ratings})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(&b, ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`)
+	}
+}

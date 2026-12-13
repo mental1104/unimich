@@ -84,7 +84,12 @@ export function collectionLoader(
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...scope, page, mode }),
+      body: JSON.stringify({
+        ...scope,
+        albumRatings: albumIds ? ratings?.map((value) => value ?? 0).join(',') : undefined,
+        page,
+        mode,
+      }),
       signal,
     });
     if (!response.ok) throw new Error(`Collection failed: ${response.status}`);

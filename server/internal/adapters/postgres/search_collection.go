@@ -95,6 +95,7 @@ func addCollectionRules(b *searchSQL, q domain.CollectionSearch) error {
 func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, error) {
 	b := collectionBase(user, q)
 	if q.AlbumIDs != nil {
+		b.filterAlbumRatings(q.AlbumRatings)
 		return b, nil
 	}
 	err := addCollectionRules(&b, q)

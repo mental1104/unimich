@@ -2,6 +2,14 @@ import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
+test.beforeEach(async ({ api, context }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/search-presets/catalog', (route) =>
+    route.fulfill({ json: { folders: [], presets: [] } }),
+  );
+  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
+});
+
 test('cancelling the asset picker keeps the new album', async ({ page, data, api, app }) => {
   data.addTimeline({ years: 1 });
   await page.goto(Route.albums());
@@ -19,6 +27,8 @@ test('cancelling the asset picker keeps the new album', async ({ page, data, api
 });
 
 test('removing an asset updates the summary and closes the gap in the timeline', async ({ page, data, api, app }) => {
+  // Keep both date groups in view so automatic scrolling does not change viewport coordinates.
+  await page.setViewportSize({ width: 1440, height: 1100 });
   const [first, second] = [
     factory.asset({ fileCreatedAt: '2026-06-20T12:00:00.000Z' }),
     factory.asset({ fileCreatedAt: '2026-06-10T12:00:00.000Z' }),
@@ -57,4 +67,33 @@ test('map stays open after viewing an asset from a marker and going back', async
 
   await expect(app.viewer.root).not.toBeVisible();
   await expect(app.album.mapDialog).toBeVisible();
+});
+
+test('album ratings filter both monthly totals and files and can be reset', async ({ page, data, app }) => {
+  const asset = factory.asset();
+  const album = factory.album({ albumName: 'Summer' });
+  data.addAssets([asset]).addAlbums(album).addToAlbum(album.id, [asset]);
+  const queries = new Map<string, URLSearchParams>();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/timeline/') && url.searchParams.get('albumId') === album.id) {
+      queries.set(url.pathname, url.searchParams);
+    }
+  });
+  await page.goto(Route.viewAlbum({ id: album.id }));
+  await expect(app.timeline.thumbnail(asset)).toBeVisible();
+  const group = page.getByRole('group', { name: 'rating', exact: true });
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(4);
+  const check = async (value: string | null) => {
+    for (const path of ['/api/timeline/buckets', '/api/timeline/bucket']) {
+      await expect.poll(() => queries.get(path)?.get('albumRatings')).toBe(value);
+    }
+  };
+  await check('5,4,3,0');
+  await group.getByRole('button').nth(3).click();
+  await check('5,4,3,0,2');
+  await group.getByText('all', { exact: true }).click();
+  await check(null);
+  await group.getByText('reset', { exact: true }).click();
+  await check('5,4,3,0');
 });

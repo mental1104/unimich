@@ -13,11 +13,12 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
-		Mode        string                       `json:"mode"`
-		Page        int64                        `json:"page"`
-		AlbumIDs    []string                     `json:"albumIds"`
-		ExcludedIDs []string                     `json:"excludedIds"`
-		Rules       []map[string]json.RawMessage `json:"rules"`
+		AlbumRatings *string                      `json:"albumRatings"`
+		Mode         string                       `json:"mode"`
+		Page         int64                        `json:"page"`
+		AlbumIDs     []string                     `json:"albumIds"`
+		ExcludedIDs  []string                     `json:"excludedIds"`
+		Rules        []map[string]json.RawMessage `json:"rules"`
 	}
 	if err := decode(r, &input); err != nil {
 		return err
@@ -36,6 +37,16 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		}
 	}
 	q := domain.CollectionSearch{Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	if input.AlbumRatings != nil {
+		if input.AlbumIDs == nil || actor.SharedLink != nil {
+			return invalidBody()
+		}
+		ratings, err := parseAlbumRatings(*input.AlbumRatings)
+		if err != nil {
+			return err
+		}
+		q.AlbumRatings = ratings
+	}
 	for _, raw := range input.Rules {
 		if len(raw) == 0 || raw["query"] != nil || raw["queryAssetId"] != nil {
 			return invalidBody()

@@ -7920,9 +7920,10 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, albumLike, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBucket({ albumId, albumLike, albumRatings, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     albumLike?: AlbumLikeFilter;
+    albumRatings?: string;
     assetType?: AssetTypeEnum;
     bbox?: string;
     isFavorite?: boolean;
@@ -7946,6 +7947,7 @@ export function getTimeBucket({ albumId, albumLike, assetType, bbox, isFavorite,
     }>(`/timeline/bucket${QS.query(QS.explode({
         albumId,
         albumLike,
+        albumRatings,
         assetType,
         bbox,
         isFavorite,
@@ -7969,9 +7971,10 @@ export function getTimeBucket({ albumId, albumLike, assetType, bbox, isFavorite,
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, albumLike, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBuckets({ albumId, albumLike, albumRatings, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     albumLike?: AlbumLikeFilter;
+    albumRatings?: string;
     assetType?: AssetTypeEnum;
     bbox?: string;
     isFavorite?: boolean;
@@ -7994,6 +7997,7 @@ export function getTimeBuckets({ albumId, albumLike, assetType, bbox, isFavorite
     }>(`/timeline/buckets${QS.query(QS.explode({
         albumId,
         albumLike,
+        albumRatings,
         assetType,
         bbox,
         isFavorite,

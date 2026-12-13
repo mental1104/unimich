@@ -54,6 +54,7 @@
     folders?: SearchPresetFolder[];
     groupNames?: string[];
     flat?: boolean;
+    ratings?: (number | null)[];
     compact?: boolean;
     coversOnly?: boolean;
   }
@@ -81,6 +82,7 @@
     folders = [],
     groupNames = [],
     flat = false,
+    ratings,
     compact = false,
     coversOnly = false,
   }: Props = $props();
@@ -278,8 +280,8 @@
 {#if filteredAlbums.length > 0 || (!flat && filteredSmart.length > 0)}
   {#if onMove && entries.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
   {#if flat}
-    {#key filteredAlbums.map((a) => a.id).join(',')}
-      <SearchResults embedded collection={{ albumIds: filteredAlbums.map((a) => a.id) }} searchTerms={{}} />
+    {#key JSON.stringify([filteredAlbums.map((a) => a.id), ratings])}
+      <SearchResults embedded collection={{ albumIds: filteredAlbums.map((a) => a.id), ratings }} searchTerms={{}} />
     {/key}
   {:else if userSettings.view === AlbumViewMode.Cover}
     <!-- Album Cards -->
