@@ -82,23 +82,27 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {
     if (!timeline) return { state: 'loading', stale: timelineStale };
-    // 覆盖率包含按策略跳过的图片，写入数量单列。登记记录也可能仍在排队。
-    const covered = timeline.completed + timeline.skipped;
+    // 旧版服务只返回任务终态，无法证明原片已有拍摄日期。
+    const covered =
+      timeline.existing === undefined || timeline.written === undefined
+        ? undefined
+        : timeline.existing + timeline.written;
     let state: PipelineState = timeline.state;
     if (state === 'idle' && timeline.total > 0) {
       if (timelineStale) state = 'loading';
       else if (timeline.failed) state = 'failed';
+      else if (covered === undefined) state = 'unavailable';
       else if (covered !== timeline.total || timeline.running || timeline.queued) state = 'incomplete';
-      else state = timeline.completed ? 'completed' : 'skipped';
+      else state = 'completed';
     }
     return {
       state,
       waiting: timeline.queued,
       active: timeline.running,
-      completed: timeline.completed,
+      completed: timeline.written,
       failed: timeline.failed,
       stale: timelineStale,
-      coverage: { completed: covered, total: timeline.total },
+      coverage: covered === undefined ? undefined : { completed: covered, total: timeline.total },
     };
   }
   if (id === 'fingerprints') return fingerprintRuntime(snapshot);

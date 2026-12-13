@@ -21,6 +21,11 @@ func (s *WorkerTimelineStore) StartWorkerTask(ctx context.Context, task domain.W
 
 // FinishWorkerTask 仍使用原共享账本SQL；失败返回给run的原处理错误分类。
 func (s *WorkerTimelineStore) FinishWorkerTask(ctx context.Context, task domain.WorkerTaskRef, outcome domain.WorkerJobOutcome) error {
+	switch outcome {
+	case domain.TimelineExifPresent, domain.TimelineExifProtected, domain.TimelineExifUnsupported:
+		_, err := s.pool.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),"errorMessage"=$2 WHERE "taskName"='timeline-date-freeze' AND "assetId"=$1 AND status='running'`, task.AssetID, string(outcome))
+		return workerStoreFailure(err)
+	}
 	return workerStoreFailure(s.IdentityStore.FinishWorkerTask(ctx, task, outcome))
 }
 

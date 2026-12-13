@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 )
 
@@ -21,12 +22,12 @@ func TestTimelineLiveScope(t *testing.T) {
 	}
 	defer conn.Close(ctx)
 	_, err = conn.Exec(ctx, `
- CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,"deletedAt" timestamptz,"isOffline" boolean);
- CREATE TEMP TABLE asset_metadata("assetId" uuid,key text);
- CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text);
- INSERT INTO asset SELECT md5(i::text)::uuid,CASE WHEN i=4 THEN 'VIDEO' ELSE 'IMAGE' END,CASE WHEN i=2 THEN now() END,i=3 FROM generate_series(1,4) i;
- INSERT INTO asset_metadata SELECT id,'fork.timeline-date-freeze' FROM asset;
- INSERT INTO fork_asset_task_status SELECT id,'timeline-date-freeze','failed' FROM asset;`)
+ CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea);
+ CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
+ CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text);
+ INSERT INTO asset(id,type,"deletedAt","isOffline") SELECT md5(i::text)::uuid,CASE WHEN i=4 THEN 'VIDEO' ELSE 'IMAGE' END,CASE WHEN i=2 THEN now() END,i=3 FROM generate_series(1,4) i;
+ INSERT INTO asset_metadata("assetId",key) SELECT id,'fork.timeline-date-freeze' FROM asset;
+ INSERT INTO fork_asset_task_status("assetId","taskName",status) SELECT id,'timeline-date-freeze','failed' FROM asset;`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,5 +44,63 @@ func TestTimelineLiveScope(t *testing.T) {
 		if _, err = conn.Exec(ctx, `UPDATE asset SET "deletedAt"=NULL WHERE "deletedAt" IS NOT NULL`); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err = conn.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped';
+ UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_EXIF_PRESENT' WHERE "assetId"=md5('1')::uuid;`); err != nil {
+		t.Fatal(err)
+	}
+	row, err := q.TimelineDateTotals(ctx)
+	if err != nil || row.Skipped != 2 || row.Existing != 1 || row.Written != 0 {
+		t.Fatal(row, err)
+	}
+}
+
+func TestTimelineAuditCAS(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := context.Background()
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	_, err = pool.Exec(ctx, `
+ CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,"deletedAt" timestamptz,"isOffline" boolean,"originalPath" text,"updatedAt" timestamptz,"backupChecksum" bytea);
+ CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
+ CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text,"updatedAt" timestamptz,generation int,"queuedAt" timestamptz,"startedAt" timestamptz,"completedAt" timestamptz);
+ INSERT INTO asset SELECT md5(i::text)::uuid,'IMAGE',NULL,false,'/test/'||i,now(),NULL FROM generate_series(1,2) i;
+ INSERT INTO fork_asset_task_status SELECT id,'timeline-date-freeze','skipped',NULL,now(),1 FROM asset;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewWorkerTimelineStore(pool)
+	page, err := s.TimelineAuditPage(ctx, "00000000-0000-0000-0000-000000000000")
+	if err != nil || len(page) != 2 {
+		t.Fatal(len(page), err)
+	}
+	for i, r := range page {
+		stale := r
+		stale.Path += ".changed"
+		if ok, e := s.RecordTimelineAudit(ctx, stale, true); ok || e != nil {
+			t.Fatal(ok, e)
+		}
+		if ok, e := s.RecordTimelineAudit(ctx, r, i == 0); !ok || e != nil {
+			t.Fatal(ok, e)
+		}
+		if ok, e := s.RecordTimelineAudit(ctx, r, false); ok || e != nil {
+			t.Fatal(ok, e)
+		}
+	}
+	var n int
+	err = pool.QueryRow(ctx, `SELECT count(*) FROM fork_asset_task_status WHERE (generation=2 AND status='queued') OR (generation=1 AND status='skipped' AND "errorMessage"='TIMELINE_EXIF_PRESENT')`).Scan(&n)
+	if err != nil || n != 2 {
+		t.Fatal(n, err)
 	}
 }

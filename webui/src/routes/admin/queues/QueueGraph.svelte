@@ -490,6 +490,27 @@
                   },
                 })}
               </p>
+              {#if progress.written !== undefined && progress.existing !== undefined && progress.protected !== undefined && progress.unsupported !== undefined}
+                <p>
+                  {$t('pipeline.date_audit', {
+                    values: {
+                      existing: progress.existing,
+                      written: progress.written,
+                      protected: progress.protected,
+                      unsupported: progress.unsupported,
+                      pending:
+                        progress.total -
+                        progress.existing -
+                        progress.written -
+                        progress.protected -
+                        progress.unsupported -
+                        progress.failed -
+                        progress.running -
+                        progress.queued,
+                    },
+                  })}
+                </p>
+              {/if}
               <div class="flex flex-wrap gap-2">
                 {#each dateCommands as command (command)}
                   <button

@@ -7,6 +7,10 @@ export interface TimelineDateProgress {
   frozen: number;
   completed: number;
   skipped: number;
+  existing?: number;
+  written?: number;
+  protected?: number;
+  unsupported?: number;
   failed: number;
   running: number;
   queued: number;

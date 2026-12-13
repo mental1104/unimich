@@ -1,3 +1,9 @@
+2026-12-13 原片 EXIF 拍摄日期核验与补写
+- 来源 dev 1fee0fd91，官方 v3.4.2 未同步。保留 Fork 日期队列、控制开关和原片备份校验。worker_timeline_audit 分批读历史跳过及未验证的接管项，校验路径和版本后登记或重入。worker_timeline_date 仅接受原片有效 DateTimeOriginal，保护身份、冲突和不支持格式单列，保留截图文件名规则。timeline_dates.sql 和管理员接口新增 written、existing、protected、unsupported，无数据库迁移，保留旧字段。Web QueueGraph 和 pipeline-runtime 按在线图片统计，旧接口不推定达标。
+- Mac mini 定向 Go 应用测试（含 Switch USB、XMP 冲突）、ExifTool 存储测试、隔离 PostgreSQL 17 范围与并发更新、缺 EXIF 查询、禁用队列测试、go vet 和 linux/amd64 构建通过。Web 3.4.2 的 TypeScript、Svelte、定向 ESLint、Vite、14 项单测、本地及 NAS Chromium 模拟接口各 9 项通过。未验证实体 Switch、移动客户端或全库收尾。
+- NAS API original-date-1213-r1、Worker original-date-1213-r2 摘要及健康通过，Web 1317 文件和公网入口摘要 08f629e3 核验通过。NAS 有 Btrfs 同步长等待，旧 Worker 正常退出，Mac 协助已重连，历史原片核验计数持续增加。清理 Mac 临时测试和构建目录 214 MiB、Web 包 22 MiB、未使用 Worker r1 包 528 MiB 及两端中间镜像，保留上线版本和恢复资料。
+- 出现误判或写入异常时暂停日期队列，恢复 original-date-1213 下 api-r1.previous、worker-r1.previous 对应 closure-1213-r1，恢复 web-original-date-20261213/previous.tar.gz 并重启宿主。已写文件须按单资产校验备份、计划和账本单独恢复。
+
 2026-12-13 Web 任务队列独立导航
 - 来源 dev 341052f2e，官方 v3.4.2 未同步。admin/queues 总览和详情共用 UserPageLayout 和原面包屑操作，UserSidebar 最后一项保持选中，AdminPageLayout 移除重复入口，AccountInfoPanel 不再标记设置为当前页。保留 Fork 流程图、管理员鉴权和原网址，无 API、数据库、任务调度或移动端变化。
 - Web 3.4.2 在 Mac 内置盘复用依赖，Vite、TypeScript、Svelte、定向 ESLint 通过。Chromium 模拟 API 本地及 NAS 各 9 项通过，覆盖首页进入、详情选中、管理侧栏和普通用户限制。未验证真实账号写操作与移动端。清理隔离副本 151 MiB、Mac 传输包 22 MiB 及 NAS 暂存和传输包约 66 MiB。

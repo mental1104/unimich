@@ -542,7 +542,10 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	identifier := "urn:immich:timeline-date:v1:" + timelineBase64(encoded)
 	identifiers = append(identifiers, identifier)
 	// 保留原WriteTask的unit separator、HTML编码和struct模式；Identifier是标量时不能偷偷改成列表追加语义。
-	args := []string{"-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal=" + rawDate, "-EXIF:OffsetTimeOriginal=" + offset, "-XMP-exif:DateTimeOriginal=" + rawDate + offset}
+	args := []string{"-sep", "\x1f", "-E", "-api", "struct=2", "-EXIF:DateTimeOriginal=" + rawDate, "-EXIF:OffsetTimeOriginal=" + offset}
+	if _, present := tags["XMP:XMP-exif:DateTimeOriginal"]; !present || date["source"] == "manual" {
+		args = append(args, "-XMP-exif:DateTimeOriginal="+rawDate+offset)
+	}
 	encodedIdentifiers := make([]string, len(identifiers))
 	for i, value := range identifiers {
 		encodedIdentifiers[i] = timelineWriteText(value)
@@ -744,4 +747,43 @@ func replaceHistoryStage(path string, b []byte) error {
 		return err
 	}
 	return f.Sync()
+}
+
+// OriginalDates 只读原片指定的 EXIF 字段。按返回路径关联，不能按顺序回填。
+// 单文件读取异常或扫描期间有变更时不返回日期，由原队列做完整复核。
+func (s *WorkerTimelineFiles) OriginalDates(ctx context.Context, paths []string) (map[string]string, error) {
+	args := []string{"-j", "-n", "-G0:1", "-EXIF:DateTimeOriginal", "-Error", "--"}
+	signatures := map[string]string{}
+	for _, path := range paths {
+		if !filepath.IsAbs(path) || strings.ContainsAny(path, "\r\n\x00") {
+			continue
+		}
+		if sig, err := s.WorkerTimelineSignature(ctx, path); err == nil {
+			signatures[path] = sig
+			args = append(args, path)
+		}
+	}
+	dates := map[string]string{}
+	if len(signatures) == 0 {
+		return dates, nil
+	}
+	raw, err := s.timelineTool(ctx, args...)
+	var rows []map[string]any
+	if e := json.Unmarshal(raw, &rows); e != nil {
+		return nil, e
+	}
+	if err != nil && len(rows) == 0 {
+		return nil, err
+	}
+	for _, row := range rows {
+		path, _ := row["SourceFile"].(string)
+		before, ok := signatures[path]
+		if !ok || row["ExifTool:Error"] != nil || row["Error"] != nil {
+			continue
+		}
+		if after, e := s.WorkerTimelineSignature(ctx, path); e == nil && before == after {
+			dates[path], _ = row["EXIF:ExifIFD:DateTimeOriginal"].(string)
+		}
+	}
+	return dates, nil
 }

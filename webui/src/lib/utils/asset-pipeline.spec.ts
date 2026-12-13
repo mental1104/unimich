@@ -266,12 +266,14 @@ describe('content fingerprints', () => {
   });
 });
 
-it('counts date skips as covered without treating registrations as successful writes', () => {
+it('counts only verified original EXIF and confirmed writes', () => {
   const timeline = {
     enabled: true,
     total: 10,
     completed: 2,
     skipped: 8,
+    written: 2,
+    existing: 8,
     queued: 0,
     running: 0,
     failed: 0,
@@ -289,9 +291,12 @@ it('counts date skips as covered without treating registrations as successful wr
   });
   expect(pipelineRuntime(node, { ...snapshot, timelineStale: true }, false).state).toBe('loading');
   for (const [changes, state] of [
-    [{ skipped: 7 }, 'incomplete'],
+    [{ existing: 7 }, 'incomplete'],
+    [{ existing: 7, protected: 1 }, 'incomplete'],
+    [{ existing: 7, unsupported: 1 }, 'incomplete'],
+    [{ written: undefined, existing: undefined }, 'unavailable'],
     [{ skipped: 7, failed: 1 }, 'failed'],
-    [{ completed: 0, skipped: 10 }, 'skipped'],
+    [{ completed: 0, written: 0, existing: 10, skipped: 10 }, 'completed'],
     [{ state: 'running', running: 1, skipped: 7 }, 'running'],
   ] as const) {
     expect(pipelineRuntime(node, { ...snapshot, timeline: { ...timeline, ...changes } }, false).state).toBe(state);

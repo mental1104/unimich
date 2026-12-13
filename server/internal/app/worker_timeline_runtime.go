@@ -21,6 +21,7 @@ import (
 // 正常停止先等待发现器，再关闭消费者并等待原子发布，Abort才取消在途工作。
 type workerTimelineRuntime struct {
 	Dates     *application.TimelineDates
+	audit     func(context.Context)
 	queue     *jobqueue.TimelineDates
 	consumer  *jobqueue.WorkerTimelineConsumer
 	files     *storage.MediaFiles
@@ -62,7 +63,9 @@ func newWorkerTimelineRuntime(ctx context.Context, cfg config.Config, pool *pgxp
 	if err != nil {
 		return nil, err
 	}
-	body := application.NewWorkerTimelineDate(postgres.NewWorkerTimelineStore(pool), files, w.queue, backupRoot)
+	store := postgres.NewWorkerTimelineStore(pool)
+	w.audit = func(ctx context.Context) { w.auditDates(ctx, store, files) }
+	body := application.NewWorkerTimelineDate(store, files, w.queue, backupRoot)
 	// 自定义队列维护自己的日期账本，不能再次包进标准任务执行器。
 	process := func(ctx context.Context, job ports.QueuedJob) error {
 		_, err := body.HandleWorkerJob(history.WithID(ctx, job.ID), job)
@@ -91,7 +94,17 @@ func (w *workerTimelineRuntime) Run(ctx context.Context) error {
 	discoveryCtx, stopDiscovery := context.WithCancel(ctx)
 	defer stopDiscovery()
 	discoveryDone := make(chan error, 1)
-	go func() { discoveryDone <- w.Dates.RunWorkerTimelineDiscovery(discoveryCtx) }()
+	go func() {
+		var audits sync.WaitGroup
+		if w.audit != nil {
+			audits.Add(1)
+			go func() { defer audits.Done(); w.audit(discoveryCtx) }()
+		}
+		err := w.Dates.RunWorkerTimelineDiscovery(discoveryCtx)
+		stopDiscovery()
+		audits.Wait()
+		discoveryDone <- err
+	}()
 	consumerCtx, stopConsumer := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopConsumer()
 	done := make(chan error, 1)

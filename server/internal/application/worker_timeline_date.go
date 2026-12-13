@@ -158,6 +158,10 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 	if readErr != nil {
 		return "", readErr
 	}
+	hasOriginal := ValidOriginalDate(workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"]))
+	if (record == nil || record["phase"] == "locked") && manual == nil && hasOriginal && !workerTimelineWarnings(tags) {
+		return domain.TimelineExifPresent, nil
+	}
 	if workerTimelineWarnings(tags) {
 		return "", errors.New("TIMELINE_METADATA_WARNING")
 	}
@@ -174,15 +178,34 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		if plan != nil {
 			expected = plan.AfterChecksum
 		}
-		if embedded != nil && workerTimelineSame(embedded, date) && expected == checksum {
+		if hasOriginal && embedded != nil && workerTimelineSame(embedded, date) && expected == checksum {
+			if plan == nil {
+				return domain.TimelineExifPresent, nil
+			}
 			return domain.WorkerJobSuccess, nil
 		}
-		return "", errors.New("TIMELINE_EMBEDDED_FILE_CHANGED")
-	}
-	if record == nil && manual == nil && embedded == nil {
-		if workerTimelineHasDate(tags) {
-			return domain.WorkerJobSkipped, nil
+		if plan != nil || embedded == nil || !workerTimelineSame(embedded, date) || expected != checksum {
+			return "", errors.New("TIMELINE_EMBEDDED_FILE_CHANGED")
 		}
+		record["phase"] = "locked"
+	}
+	// 其他时间证据仅用于保留已提取的时间线，不能代替 EXIF。无法安全写入时不新建 locked 记录。
+	if !hasOriginal && (record == nil || record["phase"] == "locked") {
+		if asset.BackupChecksum != nil || asset.BackupSourceID != nil || !asset.IsExternal || asset.ChecksumAlgorithm != "sha1-path" {
+			return domain.TimelineExifProtected, nil
+		}
+		if kind := workerTimelineText(tags["File:FileType"]); kind != "" && kind != "JPEG" && kind != "PNG" {
+			return domain.TimelineExifUnsupported, nil
+		}
+		if _, present := tags["EXIF:ExifIFD:DateTimeOriginal"]; present {
+			return "", errors.New("TIMELINE_INVALID_ORIGINAL_DATE")
+		}
+	}
+	if record != nil && record["phase"] == "locked" && manual == nil && !workerTimelineCompatibleOriginal(tags, date) {
+		return domain.TimelineExifProtected, nil
+	}
+	preserveDate := workerTimelineHasDate(tags)
+	if record == nil && manual == nil && embedded == nil && !preserveDate {
 		sidecar, err := s.store.WorkerTimelineSidecar(ctx, id)
 		if err != nil {
 			return "", err
@@ -193,7 +216,7 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 				return "", err
 			}
 			if sidecarTags != nil && workerTimelineHasDate(sidecarTags) {
-				return domain.WorkerJobSkipped, nil
+				preserveDate = true
 			}
 		}
 	}
@@ -207,9 +230,12 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 			at, ok := workerTimelineParse(*control.ActivatedAt, "UTC")
 			historical = !ok || asset.CreatedAt.Before(at)
 		}
-		date, err = workerTimelineChoose(*asset, historical, manual, embedded)
+		date, err = workerTimelineChoose(*asset, historical || preserveDate, manual, embedded)
 		if err != nil {
 			return "", err
+		}
+		if manual == nil && !workerTimelineCompatibleOriginal(tags, date) {
+			return domain.TimelineExifProtected, nil
 		}
 		checksum := any(nil)
 		if asset.ContentChecksum != nil {
@@ -224,7 +250,7 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 			return "", err
 		}
 	}
-	if asset.BackupChecksum == nil && asset.BackupSourceID == nil && embedded != nil && record["phase"] == "locked" && workerTimelineSame(embedded, date) {
+	if hasOriginal && asset.BackupChecksum == nil && asset.BackupSourceID == nil && embedded != nil && record["phase"] == "locked" && workerTimelineSame(embedded, date) {
 		checksum, err := s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
 		if err != nil {
 			return "", err
@@ -239,14 +265,14 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		if err = s.store.SaveWorkerTimelineRecord(ctx, id, raw); err != nil {
 			return "", err
 		}
-		return domain.WorkerJobSuccess, nil
+		return domain.TimelineExifPresent, nil
 	}
 	protected, err := s.store.WorkerTimelineProtected(ctx, *asset)
 	if err != nil {
 		return "", err
 	}
 	if !asset.IsExternal || asset.ChecksumAlgorithm != "sha1-path" || asset.BackupChecksum != nil || asset.BackupSourceID != nil || protected {
-		return "", errors.New("TIMELINE_PROTECTED_IDENTITY")
+		return domain.TimelineExifProtected, nil
 	}
 	if record["phase"] == "prepared" && plan != nil {
 		checksum, err := s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)

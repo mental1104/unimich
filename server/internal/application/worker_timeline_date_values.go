@@ -80,25 +80,24 @@ func workerTimelineEmbedded(tags map[string]any) (ports.WorkerTimelineDate, erro
 		validSource = validSource || date["source"] == source
 	}
 	_, boolean := date["estimated"].(bool)
-	instant, valid := workerTimelineParse(workerTimelineText(date["instant"]), "UTC")
+	_, valid := workerTimelineParse(workerTimelineText(date["instant"]), "UTC")
 	_, zoneErr := config.BackupTimeLocation(workerTimelineText(date["timeZone"]))
 	if !validSource || !boolean || date["originalCaptureTimeRecovered"] != false || !valid || zoneErr != nil || workerTimelineText(date["timeZone"]) == "" {
 		return nil, errors.New("INVALID_EMBEDDED_TIMELINE_DATE")
 	}
-	for key, value := range tags {
-		if !workerTimelineOriginal.MatchString(key) {
-			continue
-		}
-		text, ok := value.(string)
-		if !ok {
-			continue
-		}
-		parsed, ok := workerTimelineParse(text, workerTimelineText(date["timeZone"]))
-		if !ok || !parsed.Truncate(time.Second).Equal(instant.Truncate(time.Second)) {
-			return nil, errors.New("EMBEDDED_TIMELINE_DATE_CONFLICT")
-		}
+	if !workerTimelineCompatibleOriginal(tags, date) {
+		return nil, errors.New("EMBEDDED_TIMELINE_DATE_CONFLICT")
 	}
 	return date, nil
+}
+
+// ValidOriginalDate 仅认可原片 EXIF ExifIFD 中的完整拍摄时间。XMP 和旁车不能作为写入证据。
+func ValidOriginalDate(text string) bool {
+	if len(text) < 19 {
+		return false
+	}
+	stamp, err := time.Parse("2006:01:02 15:04:05", text)
+	return err == nil && stamp.Year() >= 1900
 }
 
 // workerTimelineHasDate 只采用原允许的真实元数据日期；排除系统日期、派生 Composite 字段及1900年前日期。
@@ -254,4 +253,22 @@ func workerTimelineString(value any) string {
 	default:
 		return "[object Object]"
 	}
+}
+
+// 已有 XMP 拍摄日期与拟补写时间不一致时保留原片，避免将日期冲突写回文件。
+func workerTimelineCompatibleOriginal(tags map[string]any, date ports.WorkerTimelineDate) bool {
+	instant, valid := workerTimelineParse(workerTimelineText(date["instant"]), "UTC")
+	if !valid {
+		return false
+	}
+	for key, value := range tags {
+		if !workerTimelineOriginal.MatchString(key) {
+			continue
+		}
+		parsed, ok := workerTimelineParse(workerTimelineText(value), workerTimelineText(date["timeZone"]))
+		if !ok || !parsed.Truncate(time.Second).Equal(instant.Truncate(time.Second)) {
+			return false
+		}
+	}
+	return true
 }

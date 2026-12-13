@@ -3,15 +3,26 @@ package domain
 // TimelineDateTask 保留原独立日期固化任务名，不并入官方元数据队列。
 const TimelineDateTask = "timeline-date-freeze"
 
+// 日期队列仍用 skipped 终态，区分已核验原片和无法安全补写的原因。
+const (
+	TimelineExifPresent     WorkerJobOutcome = "TIMELINE_EXIF_PRESENT"
+	TimelineExifProtected   WorkerJobOutcome = "TIMELINE_EXIF_PROTECTED"
+	TimelineExifUnsupported WorkerJobOutcome = "TIMELINE_EXIF_UNSUPPORTED"
+)
+
 // TimelineDateTotals 只统计当前在线且未删除的图片，保留历史账本。
 type TimelineDateTotals struct {
-	Total     int64 `json:"total"`
-	Frozen    int64 `json:"frozen"`
-	Completed int64 `json:"completed"`
-	Skipped   int64 `json:"skipped"`
-	Failed    int64 `json:"failed"`
-	Running   int64 `json:"running"`
-	Queued    int64 `json:"queued"`
+	Written     int64 `json:"written"`
+	Existing    int64 `json:"existing"`
+	Protected   int64 `json:"protected"`
+	Unsupported int64 `json:"unsupported"`
+	Total       int64 `json:"total"`
+	Frozen      int64 `json:"frozen"`
+	Completed   int64 `json:"completed"`
+	Skipped     int64 `json:"skipped"`
+	Failed      int64 `json:"failed"`
+	Running     int64 `json:"running"`
+	Queued      int64 `json:"queued"`
 }
 
 // TimelineDateProgress 是原控制面公开状态，停用时仍返回数据库计数但控制字段为 false/null。

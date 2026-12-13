@@ -141,6 +141,10 @@ func TestTimelineJPEGWithHEICName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	dates, err := files.OriginalDates(ctx, []string{path, plan.Stage})
+	if err != nil || dates[path] != "" || dates[plan.Stage] != "2026:01:02 08:00:00" {
+		t.Fatal("batch EXIF mismatch", err, dates)
+	}
 	if filepath.Ext(plan.Stage) != ".jpg" || filepath.Ext(plan.Backup) != ".HEIC" || plan.BeforeChecksum == plan.AfterChecksum {
 		t.Fatal("invalid stage or backup")
 	}

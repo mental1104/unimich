@@ -10,7 +10,7 @@ import (
 // TimelineDateTotals 在 ctx 下统一在线图片范围及数据库 integer 溢出语义。
 func (s *MediaStore) TimelineDateTotals(ctx context.Context) (domain.TimelineDateTotals, error) {
 	r, e := s.q.TimelineDateTotals(ctx)
-	return domain.TimelineDateTotals{Total: int64(r.Total), Frozen: int64(r.Frozen), Completed: int64(r.Completed), Skipped: int64(r.Skipped), Failed: int64(r.Failed), Running: int64(r.Running), Queued: int64(r.Queued)}, e
+	return domain.TimelineDateTotals{Written: int64(r.Written), Existing: int64(r.Existing), Protected: int64(r.Protected), Unsupported: int64(r.Unsupported), Total: int64(r.Total), Frozen: int64(r.Frozen), Completed: int64(r.Completed), Skipped: int64(r.Skipped), Failed: int64(r.Failed), Running: int64(r.Running), Queued: int64(r.Queued)}, e
 }
 
 // TimelineDateImage 在 ctx 下检查原在线图片条件，管理员不附加 owner/PIN 条件。
