@@ -27,6 +27,7 @@
   import { t } from 'svelte-i18n';
 
   interface Props {
+    ratings: string;
     bbox: SelectionBBox;
     selectedClusterIds: Set<string>;
     assetCount: number;
@@ -34,7 +35,7 @@
     onClose: () => void;
   }
 
-  let { bbox, selectedClusterIds, assetCount, city, onClose }: Props = $props();
+  let { ratings, bbox, selectedClusterIds, assetCount, city, onClose }: Props = $props();
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   let selectedAssets = $derived(assetMultiSelectManager.assets);
@@ -72,6 +73,7 @@
   );
 
   const timelineOptions = $derived({
+    ratings,
     bbox: timelineBoundingBox,
     visibility: $mapSettings.withPartners
       ? AssetVisibility.Timeline

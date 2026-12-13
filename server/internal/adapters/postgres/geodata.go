@@ -51,7 +51,7 @@ func (s *MediaStore) ReverseGeodataCountry(ctx context.Context, latitude, longit
 
 // MapGeodataMarkers 在 ctx 下将 viewer/query 绑定固定 SQL 参数，WHERE 已保证经纬度非空；不泄露无权访问的行。
 func (s *MediaStore) MapGeodataMarkers(ctx context.Context, viewer string, query domain.MapQuery) ([]domain.MapMarker, error) {
-	rows, e := s.q.MapGeodataMarkers(ctx, sqlcgen.MapGeodataMarkersParams{ViewerID: viewer, WithPartners: query.WithPartners, WithSharedAlbums: query.WithSharedAlbums, Archived: query.Archived, Favorite: query.Favorite, AfterDate: query.After, BeforeDate: query.Before})
+	rows, e := s.q.MapGeodataMarkers(ctx, sqlcgen.MapGeodataMarkersParams{Ratings: query.Ratings, ViewerID: viewer, WithPartners: query.WithPartners, WithSharedAlbums: query.WithSharedAlbums, Archived: query.Archived, Favorite: query.Favorite, AfterDate: query.After, BeforeDate: query.Before})
 	result := make([]domain.MapMarker, 0, len(rows))
 	for _, r := range rows {
 		result = append(result, domain.MapMarker{ID: r.ID, Lat: *r.Lat, Lon: *r.Lon, City: r.City, State: r.State, Country: r.Country})

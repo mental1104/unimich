@@ -10575,6 +10575,16 @@
             }
           },
           {
+            "name": "ratings",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated distinct ratings 1 to 5, with 0 for unrated assets. Omit for the existing endpoint default.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
+            }
+          },
+          {
             "name": "withPartners",
             "required": false,
             "in": "query",
@@ -12905,6 +12915,16 @@
               "maximum": 9007199254740991,
               "default": 1,
               "type": "integer"
+            }
+          },
+          {
+            "name": "ratings",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated distinct ratings 1 to 5, with 0 for unrated assets. Omit for the existing endpoint default.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
             }
           },
           {
@@ -15871,7 +15891,18 @@
       "post": {
         "description": "Retrieve a random selection of assets based on the provided criteria.",
         "operationId": "SearchController_searchRandom",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "ratings",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated distinct ratings 1 to 5, with 0 for unrated assets. Omit for the existing endpoint default.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -19669,6 +19700,16 @@
             }
           },
           {
+            "name": "ratings",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated distinct ratings 1 to 5, with 0 for unrated assets. Omit for the existing endpoint default.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
+            }
+          },
+          {
             "name": "slug",
             "required": false,
             "in": "query",
@@ -19892,6 +19933,16 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
+            }
+          },
+          {
+            "name": "ratings",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated distinct ratings 1 to 5, with 0 for unrated assets. Omit for the existing endpoint default.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-5](,[0-5]){0,5}$"
             }
           },
           {

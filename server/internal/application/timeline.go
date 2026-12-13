@@ -21,6 +21,9 @@ func NewTimeline(store ports.TimelineStore, albums *Albums, tags *Tags) *Timelin
 
 // prepare 在 ctx 下检查 actor/query 并构造原 userIds；任何失败发生在媒体查询之前。
 func (s *Timeline) prepare(ctx context.Context, actor domain.Actor, q domain.TimelineQuery) (domain.TimelineQuery, error) {
+	if len(q.Ratings) > 0 && actor.SharedLink != nil {
+		return q, fault(domain.Invalid, "Ratings require an authenticated user")
+	}
 	if len(q.AlbumRatings) > 0 && (q.AlbumID == "" || actor.SharedLink != nil) {
 		return q, fault(domain.Invalid, "Album ratings require an album and an authenticated user")
 	}

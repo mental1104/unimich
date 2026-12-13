@@ -1,5 +1,6 @@
 <script lang="ts">
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
+  import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
@@ -21,6 +22,7 @@
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getStackBulkActions } from '#lib/services/stack.service.ts';
   import { type OnLink, type OnUnlink } from '#lib/utils/actions.ts';
+  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { AssetTypeEnum, AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
@@ -58,7 +60,9 @@
     }
   };
   // 在查询层限制媒体类型，使计数、分页、全选与查看器导航使用相同范围。
+  let ratings = $state.raw(defaultRatings);
   const options = $derived({
+    ratings: encodeRatings(ratings),
     visibility: AssetVisibility.Timeline,
     withStacked: true,
     withPartners: true,
@@ -111,7 +115,7 @@
 </script>
 
 {#snippet sceneStackButton()}
-  <label class="flex cursor-pointer items-center gap-2 px-3 text-sm">
+  <label class="flex shrink-0 cursor-pointer items-center gap-2 px-3 text-sm">
     <input
       type="checkbox"
       checked={sceneStacks}
@@ -122,12 +126,13 @@
   </label>
 {/snippet}
 
-<UserPageLayout
-  {title}
-  hideNavbar={assetMultiSelectManager.selectionActive}
-  scrollbar={false}
-  buttons={assetType === AssetTypeEnum.Image ? sceneStackButton : undefined}
->
+<UserPageLayout {title} hideNavbar={assetMultiSelectManager.selectionActive} scrollbar={false}>
+  {#snippet buttons()}
+    <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
+      <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
+      {#if assetType === AssetTypeEnum.Image}{@render sceneStackButton()}{/if}
+    </div>
+  {/snippet}
   <Timeline
     enableRouting={true}
     enableAssetContextMenu={assetType === AssetTypeEnum.Image}

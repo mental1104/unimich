@@ -6001,11 +6001,12 @@ export function getForkSearchPlaces({ name }: {
 /**
  * Retrieve map markers
  */
-export function getMapMarkers({ fileCreatedAfter, fileCreatedBefore, isArchived, isFavorite, withPartners, withSharedAlbums }: {
+export function getMapMarkers({ fileCreatedAfter, fileCreatedBefore, isArchived, isFavorite, ratings, withPartners, withSharedAlbums }: {
     fileCreatedAfter?: string;
     fileCreatedBefore?: string;
     isArchived?: boolean;
     isFavorite?: boolean;
+    ratings?: string;
     withPartners?: boolean;
     withSharedAlbums?: boolean;
 }, opts?: Oazapfts.RequestOpts) {
@@ -6017,6 +6018,7 @@ export function getMapMarkers({ fileCreatedAfter, fileCreatedBefore, isArchived,
         fileCreatedBefore,
         isArchived,
         isFavorite,
+        ratings,
         withPartners,
         withSharedAlbums
     }))}`, {
@@ -6546,13 +6548,14 @@ export function deletePeople({ peopleDeleteDto }: {
 /**
  * Get all people
  */
-export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, withHidden }: {
+export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, ratings, sharedById, sharedWithId, size, withHidden }: {
     closestAssetId?: string;
     closestPersonId?: string;
     isFavorite?: boolean;
     isHidden?: boolean;
     name?: string;
     page?: number;
+    ratings?: string;
     sharedById?: string;
     sharedWithId?: string;
     size?: number;
@@ -6568,6 +6571,7 @@ export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHi
         isHidden,
         name,
         page,
+        ratings,
         sharedById,
         sharedWithId,
         size,
@@ -7114,13 +7118,16 @@ export function searchPlaces({ name }: {
 /**
  * Search random assets
  */
-export function searchRandom({ randomSearchDto }: {
+export function searchRandom({ ratings, randomSearchDto }: {
+    ratings?: string;
     randomSearchDto: RandomSearchDto;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: AssetResponseDto[];
-    }>("/search/random", oazapfts.json({
+    }>(`/search/random${QS.query(QS.explode({
+        ratings
+    }))}`, oazapfts.json({
         ...opts,
         method: "POST",
         body: randomSearchDto
@@ -7920,7 +7927,7 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, albumLike, albumRatings, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBucket({ albumId, albumLike, albumRatings, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, ratings, slug, tagId, timeBucket, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     albumLike?: AlbumLikeFilter;
     albumRatings?: string;
@@ -7932,6 +7939,7 @@ export function getTimeBucket({ albumId, albumLike, albumRatings, assetType, bbo
     order?: AssetOrder;
     orderBy?: AssetOrderBy;
     personId?: string;
+    ratings?: string;
     slug?: string;
     tagId?: string;
     timeBucket: string;
@@ -7956,6 +7964,7 @@ export function getTimeBucket({ albumId, albumLike, albumRatings, assetType, bbo
         order,
         orderBy,
         personId,
+        ratings,
         slug,
         tagId,
         timeBucket,
@@ -7971,7 +7980,7 @@ export function getTimeBucket({ albumId, albumLike, albumRatings, assetType, bbo
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, albumLike, albumRatings, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
+export function getTimeBuckets({ albumId, albumLike, albumRatings, assetType, bbox, isFavorite, isTrashed, key, order, orderBy, personId, ratings, slug, tagId, userId, visibility, withCoordinates, withPartners, withStacked }: {
     albumId?: string;
     albumLike?: AlbumLikeFilter;
     albumRatings?: string;
@@ -7983,6 +7992,7 @@ export function getTimeBuckets({ albumId, albumLike, albumRatings, assetType, bb
     order?: AssetOrder;
     orderBy?: AssetOrderBy;
     personId?: string;
+    ratings?: string;
     slug?: string;
     tagId?: string;
     userId?: string;
@@ -8006,6 +8016,7 @@ export function getTimeBuckets({ albumId, albumLike, albumRatings, assetType, bb
         order,
         orderBy,
         personId,
+        ratings,
         slug,
         tagId,
         userId,

@@ -9,12 +9,9 @@
   import { mdiAccountMultipleCheckOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
-  type Props = {
-    person: PersonResponseDto;
-    onMergePeople: () => void;
-  };
+  type Props = { ratings?: string | undefined; person: PersonResponseDto; onMergePeople: () => void };
 
-  let { person, onMergePeople }: Props = $props();
+  let { ratings, person, onMergePeople }: Props = $props();
 
   const { Edit, HidePerson, Favorite, Unfavorite, Access } = $derived(getPersonActions($t, person));
 
@@ -33,7 +30,7 @@
 </script>
 
 <div id="people-card" class="relative" role="group">
-  <a href={Route.viewPerson(person, { previousRoute: Route.people() })} draggable="false" class="group">
+  <a href={Route.viewPerson(person, { previousRoute: Route.people(), ratings })} draggable="false" class="group">
     <div class="@container relative size-full rounded-xl brightness-95 filter">
       <ImageThumbnail
         shadow

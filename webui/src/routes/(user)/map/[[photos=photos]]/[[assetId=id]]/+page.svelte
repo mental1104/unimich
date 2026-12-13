@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import type { SelectionBBox } from '#lib/components/shared-components/map/types.ts';
   import { timeToLoadTheMap } from '#lib/constants.ts';
@@ -10,6 +11,7 @@
   import { mapSettings } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
+  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { LoadingSpinner } from '@immich/ui';
   import { onDestroy } from 'svelte';
@@ -28,6 +30,7 @@
   let selectedClusterIds = $state.raw(new Set<string>());
   let city = $state<string>();
   let selectedClusterBBox = $state.raw<SelectionBBox>();
+  let ratings = $state.raw(defaultRatings);
   let isTimelinePanelVisible = $state(false);
 
   function closeTimelinePanel() {
@@ -62,7 +65,14 @@
 </script>
 
 {#if config.map.enabled}
-  <UserPageLayout>
+  <UserPageLayout
+    >{#snippet buttons()}<RatingFilter
+        {ratings}
+        onchange={(next) => {
+          closeTimelinePanel();
+          ratings = next;
+        }}
+      />{/snippet}
     <h1 class="sr-only">{data.meta.title}</h1>
     <div class="isolate -m-2 flex h-[calc(100%+1rem)] flex-col sm:flex-row">
       <div class={['min-h-0', isTimelinePanelVisible ? 'h-1/2 w-full sm:h-full sm:w-2/3' : 'size-full']}>
@@ -74,20 +84,22 @@
             </div>
           {/await}
         {:then { default: Map }}
-          <Map
-            hash
-            onSelect={onViewAssets}
-            {onClusterSelect}
-            onViewportClose={closeTimelinePanel}
-            viewportGridActive={isTimelinePanelVisible}
-            autoOpenPanel={$mapSettings.showAssetPanel}
-          />
+          {#key ratings}<Map
+              ratings={encodeRatings(ratings)}
+              hash
+              onSelect={onViewAssets}
+              {onClusterSelect}
+              onViewportClose={closeTimelinePanel}
+              viewportGridActive={isTimelinePanelVisible}
+              autoOpenPanel={$mapSettings.showAssetPanel}
+            />{/key}
         {/await}
       </div>
 
       {#if isTimelinePanelVisible && selectedClusterBBox}
         <div class="h-1/2 min-h-0 w-full bg-immich-bg px-3 pt-2 shadow-lg sm:h-full sm:w-1/3 dark:bg-immich-dark-bg">
           <MapTimelinePanel
+            ratings={encodeRatings(ratings)}
             bbox={selectedClusterBBox}
             {selectedClusterIds}
             {city}

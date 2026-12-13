@@ -328,6 +328,11 @@ func (s *Server) peopleDelete(w http.ResponseWriter, r *http.Request, actor doma
 // peopleList 校验 r 的原分页/筛选参数，向 w 输出 actor 的完整分页外壳。
 func (s *Server) peopleList(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	q := domain.PeopleQuery{Page: 1, Size: 500}
+	ratings, err := parseRatingsQuery(r)
+	if err != nil || (actor.SharedLink != nil && len(ratings) > 0) {
+		return invalidBody()
+	}
+	q.Ratings = ratings
 	var e error
 	q.Hidden, e = queryBool(r, "isHidden")
 	if e != nil {

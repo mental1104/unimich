@@ -1,5 +1,6 @@
 <script lang="ts">
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
+  import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
@@ -16,6 +17,7 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
+  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
   import { mdiDotsVertical } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -28,7 +30,8 @@
   let { data }: Props = $props();
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  const options = { isFavorite: true, withStacked: true };
+  let ratings = $state.raw(defaultRatings);
+  const options = $derived({ isFavorite: true, withStacked: true, ratings: encodeRatings(ratings) });
 
   const handleEscape = () => {
     if (!assetMultiSelectManager.selectionActive) {
@@ -46,6 +49,7 @@
 </script>
 
 <UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} title={data.meta.title} scrollbar={false}>
+  {#snippet buttons()}<RatingFilter {ratings} onchange={(next) => (ratings = next)} />{/snippet}
   <Timeline
     enableAssetContextMenu
     enableRouting={true}

@@ -4,6 +4,7 @@ import "time"
 
 // MapQuery 是经传输层校验的原标记筛选；归档 true 表示本人归档加时间轴，不是仅归档。
 type MapQuery struct {
+	Ratings                                  []int32
 	Archived, WithPartners, WithSharedAlbums bool
 	Favorite                                 *bool
 	After, Before                            *time.Time

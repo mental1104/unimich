@@ -1,3 +1,9 @@
+2026-12-13 Web 照片、随机照片、视频、收藏夹、地图和人物星级过滤
+- 来源 dev 03253c920，未同步上游。MediaTimeline 和上述路由复用 RatingFilter，多选 1–5 星、未评级和全部，重置为 3–5 星及未评级。地图切换时关闭旧选区并刷新标记。人物列表按可见匹配照片筛选，保留已有最低面孔数规则，详情继承筛选并显示结果数。
+- Go timeline、search_samples、geodata、people 增加可选 ratings 查询参数，月计数与明细、随机抽样前、地图、人物分页前统一过滤。0 表示未评级。省略保持旧行为，保留相册专用参数与权限边界。更新 sqlc、OpenAPI 和 Web SDK，无迁移或原生客户端变更。
+- Go application、vet、Linux HTTP 与 PostgreSQL 定向测试通过。隔离 PostgreSQL 17 验证缺失 EXIF、三个时区、地图与人物查询。Web v3.4.2 格式、ESLint、TS、Svelte、Vite、28 项单测、本地 Playwright 19 项和 390px 六项通过。NAS linux/amd64 unimich-api:browse-stars-1213-r1 运行二进制摘要匹配，健康、ping、1320 个静态文件和入口摘要通过，线上 Web 配模拟接口 19 项通过。真实登录图库及原生客户端未验证。
+- 清理隔离目录和重复归档约 1.23 GiB，保留交付摘要、验证及回退资料。若筛选或兼容异常，恢复 web-browse-stars-20261213/previous.tar.gz、browse-stars-1213/api-r1.previous 和 date-media-1213-r1 API，回退本次提交。
+
 2026-12-13 Mac mini 模拟器限流和本地服务端镜像回收
 - 来源 dev 03253c920，未同步官方基线。AGENTS.md、docker/mac-development/ios-build.rb 和测试增加跨会话三台上限、排队、受管脚本与退出关机。新增 reclaim-images.py、install-image-reclaimer.py，登录和每 600 秒只读核对 NAS 同标签配置摘要并清理未引用的本地成品镜像。仅调整 Fork 开发工具，无 API、数据库、客户端或生产服务变更。
 - 15 项测试 56 个断言通过。真实第四台等待、腾位后启动并自动关机，sim-run 复用已有设备通过。Mac 首次核验回收 38 个，LaunchAgent 另回收 1 个，按历史交付记录一次性清理 17 个已被替代的旧版本，保留未确认导入的 timeline-exif-20261212。内置盘可用约 108 GB。手工从 Xcode 启动仍需遵守并发约束，交换空间由系统动态调节。

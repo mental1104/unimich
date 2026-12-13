@@ -37,8 +37,19 @@ func timelineNumber(text string) (float64, error) {
 	return n, nil
 }
 
-// 两个相册入口使用相同编码。0 表示未评级，省略整个参数表示全部。
-func parseAlbumRatings(value string) ([]int32, error) {
+// 所有浏览入口使用相同编码，0 表示未评级。重复参数或重复星级一律拒绝。
+func parseRatingsQuery(r *http.Request) ([]int32, error) {
+	values, ok := r.URL.Query()["ratings"]
+	if !ok {
+		return nil, nil
+	}
+	if len(values) != 1 {
+		return nil, invalidBody()
+	}
+	return parseRatings(values[0])
+}
+
+func parseRatings(value string) ([]int32, error) {
 	if len(value) > 11 {
 		return nil, invalidBody()
 	}
@@ -63,6 +74,11 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 	q := r.URL.Query()
 	result := domain.TimelineQuery{}
 	bucket := ""
+	ratings, err := parseRatingsQuery(r)
+	if err != nil || (len(ratings) > 0 && q.Has("albumRatings")) {
+		return result, bucket, invalidBody()
+	}
+	result.Ratings = ratings
 	for _, name := range []string{"userId", "albumId", "albumLike", "albumRatings", "assetType", "personId", "tagId", "isFavorite", "isTrashed", "withStacked", "withPartners", "order", "orderBy", "visibility", "withCoordinates", "key", "slug", "bbox", "timeBucket"} {
 		if name == "timeBucket" && !detail {
 			continue
@@ -94,7 +110,7 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 				result.TagID = value
 			}
 		case "albumRatings":
-			ratings, err := parseAlbumRatings(value)
+			ratings, err := parseRatings(value)
 			if err != nil {
 				return result, bucket, err
 			}

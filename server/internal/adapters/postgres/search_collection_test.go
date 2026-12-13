@@ -176,6 +176,14 @@ func TestAlbumRatingsAcrossViews(t *testing.T) {
 		for _, detail := range []bool{true, false} {
 			b, from, _ := timelineSQL(domain.Actor{}, domain.TimelineQuery{AlbumID: album, AlbumRatings: tc.ratings}, detail)
 			check(b, from)
+			b, from, _ = timelineSQL(domain.Actor{}, domain.TimelineQuery{Ratings: tc.ratings}, detail)
+			b.conditions = append(b.conditions, "asset.n<=7")
+			check(b, from)
+		}
+		if tc.ratings != nil {
+			random := searchSQL{conditions: []string{"asset.n<=7"}}
+			random.filterRandomRatings(tc.ratings)
+			check(&random, " FROM asset LEFT JOIN asset_exif ON asset_exif.\"assetId\"=asset.id")
 		}
 		b, err := collectionConditions(album, domain.CollectionSearch{AlbumIDs: []string{album}, AlbumRatings: tc.ratings})
 		if err != nil {

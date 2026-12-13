@@ -44,4 +44,5 @@ AND (a.visibility='timeline' OR (sqlc.arg(archived)::boolean AND a."ownerId"=sql
 AND (sqlc.narg(favorite)::boolean IS NULL OR a."isFavorite"=sqlc.narg(favorite)::boolean)
 AND (sqlc.narg(after_date)::timestamptz IS NULL OR a."fileCreatedAt">=sqlc.narg(after_date)::timestamptz)
 AND (sqlc.narg(before_date)::timestamptz IS NULL OR a."fileCreatedAt"<=sqlc.narg(before_date)::timestamptz)
+AND (sqlc.narg(ratings)::integer[] IS NULL OR COALESCE(e.rating,0)=ANY(sqlc.narg(ratings)::integer[]))
 ORDER BY a."fileCreatedAt" DESC;

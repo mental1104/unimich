@@ -20,8 +20,16 @@ func (s *MediaStore) sampleSearchItems(ctx context.Context, viewer string, b sea
 	return s.searchItems(ctx, viewer, ids, options)
 }
 
-// discoverySearchCondition 固定沿用原推荐评级，未评级/缺少 EXIF 同样合格，不限定资产类型。
+// discoverySearchCondition 在旧客户端省略筛选时沿用推荐评级，未评级/缺少 EXIF 同样合格，不限定资产类型。
 const discoverySearchCondition = `NOT EXISTS(SELECT 1 FROM asset_exif discovery_exif WHERE discovery_exif."assetId"=asset.id AND discovery_exif.rating IS NOT NULL AND discovery_exif.rating NOT IN(3,4,5))`
+
+func (b *searchSQL) filterRandomRatings(ratings []int32) {
+	if len(ratings) == 0 {
+		b.conditions = append(b.conditions, discoverySearchCondition)
+		return
+	}
+	b.filterRatings(ratings)
+}
 
 // SearchLegacyRandom 在 ctx 下按旧筛选和本人/伙伴宇宙随机取 q.Size 项；使用 PostgreSQL random 而非固定种子或分页。
 func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elevated bool, q domain.MetadataSearch) ([]domain.AssetDetail, error) {
@@ -29,7 +37,7 @@ func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elev
 	if e != nil {
 		return nil, e
 	}
-	b.conditions = append(b.conditions, discoverySearchCondition)
+	b.filterRandomRatings(q.Ratings)
 	return s.sampleSearchItems(ctx, viewer, b, "random()", q.Size, searchResultOptions{EXIF: q.WithEXIF, People: q.WithPeople})
 }
 
@@ -39,7 +47,7 @@ func (s *MediaStore) SearchStructuredRandom(ctx context.Context, viewer string, 
 	if e != nil {
 		return nil, e
 	}
-	b.conditions = append(b.conditions, discoverySearchCondition)
+	b.filterRandomRatings(q.Ratings)
 	return s.sampleSearchItems(ctx, viewer, b, "random()", q.Size, searchResultOptions{EXIF: q.WithEXIF, People: q.WithPeople})
 }
 

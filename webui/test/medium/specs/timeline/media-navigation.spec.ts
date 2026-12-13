@@ -4,12 +4,14 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
 /** api 仅拦截隔离浏览器请求；地名不是本次导航验收的数据依赖。 */
-test.beforeEach(({ api }) => {
+test.beforeEach(async ({ api, context }) => {
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
 });
 
 /** 混合照片和视频输入，经过真实路由切换与刷新后仍保持各自的查询范围。 */
 test('photos and videos remain separate across navigation and reload', async ({ page, data, api, app }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const image = factory.asset({ type: AssetTypeEnum.Image });
   const video = factory.asset({ type: AssetTypeEnum.Video });
   data.addAssets([image, video]);

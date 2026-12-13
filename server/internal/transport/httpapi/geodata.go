@@ -65,6 +65,11 @@ func (s *Server) placeSearch(localized bool) endpoint {
 func (s *Server) mapMarkers(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	values := r.URL.Query()
 	query := domain.MapQuery{}
+	ratings, err := parseRatingsQuery(r)
+	if err != nil || (actor.SharedLink != nil && len(ratings) > 0) {
+		return invalidBody()
+	}
+	query.Ratings = ratings
 	issues := []domain.ValidationIssue{}
 	for _, key := range []string{"isArchived", "isFavorite", "fileCreatedAfter", "fileCreatedBefore", "withPartners", "withSharedAlbums"} {
 		entries, exists := values[key]

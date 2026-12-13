@@ -8,7 +8,7 @@ import (
 )
 
 // 保留没有 EXIF 行的未评级资产，月计数、明细和平铺分页统一在数据库筛选。
-func (b *searchSQL) filterAlbumRatings(ratings []int32) {
+func (b *searchSQL) filterRatings(ratings []int32) {
 	if len(ratings) > 0 {
 		b.conditions = append(b.conditions, "COALESCE(asset_exif.rating,0)=ANY("+b.bind(ratings)+"::integer[])")
 	}
@@ -38,8 +38,9 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	} else {
 		b.conditions = append(b.conditions, `asset.visibility=`+b.bind(q.Visibility))
 	}
+	b.filterRatings(q.Ratings)
 	if q.AlbumID != "" {
-		b.filterAlbumRatings(q.AlbumRatings)
+		b.filterRatings(q.AlbumRatings)
 		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM album_asset aa WHERE aa."assetId"=asset.id AND aa."albumId"=`+b.bind(q.AlbumID)+`::uuid)`)
 	}
 	if q.PersonID != "" {

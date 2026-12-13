@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export const defaultRatings = [5, 4, 3, null];
+  import { defaultRatings as initialRatings } from '#lib/utils/browse-ratings.ts';
+
+  export const defaultRatings = initialRatings;
   const options = [5, 4, 3, 2, 1, null];
   export function selectedRatings(ratings: (number | null)[]) {
     return ratings.length === options.length ? undefined : ratings;

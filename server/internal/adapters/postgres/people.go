@@ -76,7 +76,7 @@ func (s *MediaStore) People(ctx context.Context, viewerID string, query domain.P
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
-	page, e := q.ListPersonIDs(ctx, sqlcgen.ListPersonIDsParams{ViewerID: viewerID, Hidden: query.Hidden, Favorite: query.Favorite, Name: query.Name, SharedBy: query.SharedByID, SharedWith: query.SharedWithID, WithHidden: query.WithHidden, ClosestPerson: query.ClosestPersonID, ClosestFace: query.ClosestFaceID, Take: query.Size + 1, Skip: (int64(query.Page) - 1) * int64(query.Size)})
+	page, e := q.ListPersonIDs(ctx, sqlcgen.ListPersonIDsParams{Ratings: query.Ratings, ViewerID: viewerID, Hidden: query.Hidden, Favorite: query.Favorite, Name: query.Name, SharedBy: query.SharedByID, SharedWith: query.SharedWithID, WithHidden: query.WithHidden, ClosestPerson: query.ClosestPersonID, ClosestFace: query.ClosestFaceID, Take: query.Size + 1, Skip: (int64(query.Page) - 1) * int64(query.Size)})
 	if e != nil {
 		return result, e
 	}

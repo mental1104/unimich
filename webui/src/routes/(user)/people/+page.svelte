@@ -2,6 +2,7 @@
   import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
   import { shortcut } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
+  import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import { QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
@@ -14,6 +15,7 @@
   import { customPeopleOrders, locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { handlePromiseError } from '#lib/utils.ts';
+  import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { moveCard, orderCards } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
@@ -41,6 +43,14 @@
 
   let { data }: Props = $props();
 
+  const ratings = $derived(data.ratings);
+  async function changeRatings(next: (number | null)[]) {
+    const url = new URL(page.url.href);
+    url.searchParams.set('ratings', encodeRatings(next));
+    await goto(url, { reset: false, replace: true });
+    currentPage = 1;
+    nextPage = data.people.hasNextPage ? 2 : null;
+  }
   let searchName = $state('');
   let newName = $state('');
   let currentPage = $state(1);
@@ -75,6 +85,7 @@
   const loadInitialScroll = () =>
     new Promise<void>((resolve) => {
       // Load up to previously loaded page when returning.
+      const scope = data;
       let newNextPage = sessionStorage.getItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
       if (newNextPage && nextPage) {
         let startingPage = nextPage,
@@ -84,9 +95,15 @@
           handlePromiseError(
             Promise.all(
               Array.from({ length: pagesToLoad }, (_, i) => {
-                return getAllPeople({ withHidden: true, page: startingPage + i, ...data.filter });
+                return getAllPeople({
+                  withHidden: true,
+                  ratings: encodeRatings(ratings),
+                  page: startingPage + i,
+                  ...data.filter,
+                });
               }),
             ).then((pages) => {
+              if (scope !== data) return resolve();
               for (const page of pages) {
                 people = people.concat(page.people);
               }
@@ -110,11 +127,14 @@
     }
 
     try {
+      const scope = data;
       const { people: newPeople, hasNextPage } = await getAllPeople({
         withHidden: true,
+        ratings: encodeRatings(ratings),
         page: nextPage,
         ...data.filter,
       });
+      if (scope !== data) return;
       people = people.concat(newPeople);
       if (nextPage !== null) {
         currentPage = nextPage;
@@ -308,7 +328,8 @@
   })}
 >
   {#snippet buttons()}
-    <div class="flex items-center justify-center gap-2">
+    <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
+      <RatingFilter {ratings} onchange={changeRatings} />
       <div class="hidden sm:block">
         <div class="h-10 w-40 lg:w-80">
           <SearchBar
@@ -353,7 +374,11 @@
         <div
           class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
         >
-          <PeopleCard {person} onMergePeople={() => handleMergePeople(person)} />
+          <PeopleCard
+            ratings={page.url.searchParams.get('ratings') ?? undefined}
+            {person}
+            onMergePeople={() => handleMergePeople(person)}
+          />
 
           <input
             type="text"

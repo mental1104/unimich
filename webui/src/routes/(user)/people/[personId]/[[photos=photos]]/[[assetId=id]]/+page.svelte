@@ -4,6 +4,7 @@
   import { scrollMemoryClearer } from '#lib/actions/scroll-memory.svelte.ts';
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
+  import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import PersonIndicator from '#lib/components/faces-page/PersonIndicator.svelte';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
@@ -32,6 +33,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
+  import { decodeRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
@@ -68,7 +70,6 @@
 
   let { data }: Props = $props();
 
-  let numberOfAssets = $derived(data.statistics.assets);
   let person = $derived(data.person);
   const altNames = $derived([
     ...new Set(person.otherPeople.map(({ name }) => name).filter((name) => !!name && name !== person.name)),
@@ -76,7 +77,14 @@
   let thumbnailData = $derived(getPeopleThumbnailUrl(person));
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  const options = $derived({ visibility: AssetVisibility.Timeline, personId: data.person.id, withPartners: true });
+  const numberOfAssets = $derived(timelineManager?.assetCount ?? data.statistics.assets);
+  let ratings = $state.raw(decodeRatings(page.url.searchParams.get('ratings')));
+  const options = $derived({
+    ratings: encodeRatings(ratings),
+    visibility: AssetVisibility.Timeline,
+    personId: data.person.id,
+    withPartners: true,
+  });
 
   let viewMode: PersonPageViewMode = $state(PersonPageViewMode.VIEW_ASSETS);
   let isEditingName = $state(false);
@@ -546,6 +554,7 @@
     {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
       <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(previousRoute)}>
         {#snippet trailing()}
+          <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
           <ActionButton action={Access} />
           <ContextMenuButton
             items={[SelectFeaturePhoto, Edit, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}

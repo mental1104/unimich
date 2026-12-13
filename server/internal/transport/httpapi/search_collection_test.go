@@ -106,3 +106,17 @@ func TestAlbumRatingFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowseRatings(t *testing.T) {
+	for _, invalid := range []string{"ratings=", "ratings=0,0", "ratings=1&ratings=2", "ratings=6", "ratings=0&albumRatings=1"} {
+		if _, _, err := timelineQuery(httptest.NewRequest("GET", "/?"+invalid, nil), false); err == nil {
+			t.Fatal(invalid)
+		}
+	}
+	for _, detail := range []bool{true, false} {
+		q, _, err := timelineQuery(httptest.NewRequest("GET", "/?ratings=5,4,3,0&timeBucket=2026-01", nil), detail)
+		if err != nil || len(q.Ratings) != 4 || q.Ratings[3] != 0 {
+			t.Fatal(q, err)
+		}
+	}
+}

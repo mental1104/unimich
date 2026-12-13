@@ -63,6 +63,7 @@
   const publicConfig = $derived(query.data);
 
   interface Props {
+    ratings?: string;
     mapMarkers?: MapMarkerResponseDto[];
     showSettings?: boolean;
     zoom?: number | undefined;
@@ -85,6 +86,7 @@
   }
 
   let {
+    ratings,
     mapMarkers = $bindable(),
     showSettings = true,
     zoom = undefined,
@@ -315,6 +317,7 @@
 
     return await getMapMarkers(
       {
+        ratings,
         isArchived: includeArchived || undefined,
         isFavorite: onlyFavorites || undefined,
         fileCreatedAfter,

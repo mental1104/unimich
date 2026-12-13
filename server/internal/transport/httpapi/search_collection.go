@@ -41,7 +41,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		if input.AlbumIDs == nil || actor.SharedLink != nil {
 			return invalidBody()
 		}
-		ratings, err := parseAlbumRatings(*input.AlbumRatings)
+		ratings, err := parseRatings(*input.AlbumRatings)
 		if err != nil {
 			return err
 		}

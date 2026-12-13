@@ -88,8 +88,10 @@ export const Route = {
 
   // people
   people: () => '/people',
-  viewPerson: ({ id }: { id: string }, params?: { previousRoute?: string; action?: 'merge' }) =>
-    `/people/${id}` + asQueryString(params),
+  viewPerson: (
+    { id }: { id: string },
+    params?: { previousRoute?: string; action?: 'merge'; ratings?: string | undefined },
+  ) => `/people/${id}` + asQueryString(params),
 
   // photos
   /** 无参数；返回独立随机照片入口。 */

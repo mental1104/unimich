@@ -55,6 +55,7 @@ AND (a.visibility='timeline' OR ($4::boolean AND a."ownerId"=$1::uuid AND a.visi
 AND ($5::boolean IS NULL OR a."isFavorite"=$5::boolean)
 AND ($6::timestamptz IS NULL OR a."fileCreatedAt">=$6::timestamptz)
 AND ($7::timestamptz IS NULL OR a."fileCreatedAt"<=$7::timestamptz)
+AND ($8::integer[] IS NULL OR COALESCE(e.rating,0)=ANY($8::integer[]))
 ORDER BY a."fileCreatedAt" DESC
 `
 
@@ -66,6 +67,7 @@ type MapGeodataMarkersParams struct {
 	Favorite         *bool
 	AfterDate        *time.Time
 	BeforeDate       *time.Time
+	Ratings          []int32
 }
 
 type MapGeodataMarkersRow struct {
@@ -87,6 +89,7 @@ func (q *Queries) MapGeodataMarkers(ctx context.Context, arg MapGeodataMarkersPa
 		arg.Favorite,
 		arg.AfterDate,
 		arg.BeforeDate,
+		arg.Ratings,
 	)
 	if err != nil {
 		return nil, err

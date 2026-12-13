@@ -98,11 +98,17 @@ func (s *Server) searchRandom(w http.ResponseWriter, r *http.Request, actor doma
 		return e
 	}
 	var rows []domain.AssetDetail
+	ratings, err := parseRatingsQuery(r)
+	if err != nil || (actor.SharedLink != nil && len(ratings) > 0) {
+		return invalidBody()
+	}
+
 	if _, ok := raw["filter"]; ok {
 		q, e := parseStructuredSearch(raw)
 		if e != nil {
 			return e
 		}
+		q.Ratings = ratings
 		rows, e = s.search.StructuredRandom(r.Context(), actor, q)
 		if e != nil {
 			return e
@@ -112,6 +118,7 @@ func (s *Server) searchRandom(w http.ResponseWriter, r *http.Request, actor doma
 		if e != nil {
 			return e
 		}
+		q.Ratings = ratings
 		rows, e = s.search.LegacyRandom(r.Context(), actor, q)
 		if e != nil {
 			return e

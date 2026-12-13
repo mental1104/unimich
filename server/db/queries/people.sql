@@ -52,11 +52,13 @@ OR EXISTS(SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" AND a."
 -- name: ListPersonIDs :one
 WITH faces AS (
  SELECT f."personGroupId",count(*) AS face_count FROM asset_face f
+ LEFT JOIN asset_exif e ON e."assetId"=f."assetId" AND sqlc.narg(ratings)::integer[] IS NOT NULL
  WHERE f."deletedAt" IS NULL AND f."isVisible" AND f."assetVisibility"='timeline' AND f."assetDeletedAt" IS NULL
  AND f."personGroupId" IN (SELECT "personGroupId" FROM person WHERE "ownerId"=sqlc.arg(viewer_id)::uuid)
  AND (f."ownerId"=sqlc.arg(viewer_id)::uuid OR EXISTS(SELECT 1 FROM partner pa JOIN "user" a ON a.id=pa."sharedById" AND a."deletedAt" IS NULL JOIN "user" b ON b.id=pa."sharedWithId" AND b."deletedAt" IS NULL WHERE pa."sharedById"=f."ownerId" AND pa."sharedWithId"=sqlc.arg(viewer_id)::uuid)
  OR EXISTS(SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" AND a."deletedAt" IS NULL JOIN album_user au ON au."albumId"=a.id AND au."userId"=sqlc.arg(viewer_id)::uuid WHERE aa."assetId"=f."assetId"))
  GROUP BY f."personGroupId"
+ HAVING sqlc.narg(ratings)::integer[] IS NULL OR bool_or(COALESCE(e.rating,0)=ANY(sqlc.narg(ratings)::integer[]))
 ), people AS (
  SELECT p.*,f.face_count FROM person p JOIN faces f ON f."personGroupId"=p."personGroupId"
  WHERE p."ownerId"=sqlc.arg(viewer_id)::uuid AND (p.name!='' OR f.face_count>=coalesce((SELECT (m.value->'people'->>'minimumFaces')::integer FROM user_metadata m WHERE m."userId"=sqlc.arg(viewer_id)::uuid AND m.key='preferences'),3))
