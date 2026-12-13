@@ -116,10 +116,5 @@ class Source:
         ]
         if not incoming and known.keys() == keys.keys():
             return False
-        current = {str(entry.id): entry for entry in catalog.entries() if str(entry.id) in keys}
-        current.update((str(entry.id), entry) for entry in incoming)
-        if current.keys() != keys.keys():
-            raise ValueError("Source snapshot does not cover all probed assets")
-        entries = tuple(current.values())
-        catalog.refresh_inventory(entries, keys)
+        catalog.refresh_inventory(incoming, keys)
         return True

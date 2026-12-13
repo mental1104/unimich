@@ -543,3 +543,47 @@ class TestDurableSceneCatalog:
         lab.catalog.submit(Submission(key=pending.key, token=pending.token, result=result(True)))
         lab.catalog.advance()
         assert lab.catalog.status()["pairs"] == {"done": 2}
+
+    def test_sparse_snapshot_preserves_coverage_and_reviews(
+        self, lab: Lab, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """部分载荷配合全量探针，不反序列化未变化的已定组成员，移除和待输入统计仍准确。"""
+        a, b, c = lab.asset(1), lab.asset(2), lab.asset(3, seconds=5000)
+        pending = c.model_copy(update={"available": False})
+        lab.import_entries((a, b, pending))
+        lab.catalog.advance()
+        lease = lab.catalog.claim("gpu", "first")
+        assert lease
+        lab.catalog.submit(Submission(key=lease.key, token=lease.token, result=result(True)))
+        lab.catalog.advance()
+        lab.catalog.restore_reviews()
+        lab.catalog.validate_nas()
+        original = lab.catalog.entry
+        loaded: set[str] = set()
+
+        def track(asset_id: str) -> InventoryEntry:
+            """记录本次刷新读取的向量来源，返回原目录条目。"""
+            loaded.add(asset_id)
+            return original(asset_id)
+
+        monkeypatch.setattr(lab.catalog, "entry", track)
+        d = lab.asset(4, seconds=5001)
+        keys = {**lab.catalog.source_keys(), str(d.id): input_key(d)}
+        with pytest.raises(ValueError, match="does not cover"):
+            lab.catalog.refresh_inventory((), keys)
+        lab.catalog.refresh_inventory((d,), keys)
+        assert lab.catalog.status()["inventory"] == 4
+        assert lab.catalog.status()["pending_inputs"] == 1
+        assert not loaded
+        keys[str(c.id)] = input_key(c)
+        lab.catalog.refresh_inventory((c,), keys)
+        assert lab.catalog.status()["pending_inputs"] == 0
+        assert loaded.isdisjoint({str(a.id), str(b.id)})
+        lab.catalog.advance()
+        assert lab.catalog.claim("nas", "backfill") is not None
+        del keys[str(b.id)]
+        lab.catalog.refresh_inventory((), keys)
+        assert lab.catalog.status()["inventory"] == 3
+        assert lab.catalog.source_keys() == keys
+        lab.catalog.publish()
+        assert not json.loads((lab.root / "published" / (str(a.owner_id) + ".json")).read_text())["groups"]

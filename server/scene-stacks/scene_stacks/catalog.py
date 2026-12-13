@@ -152,21 +152,36 @@ class Catalog:
     def restore_reviews(self) -> None:
         """首次升级时从旧目录恢复已结束的场景，和候选切换一起提交，重启不重复扫描历史。"""
         if self.phase() == "incremental" and not self._meta("closed_reviews"):
-            self.refresh_inventory(self.entries(), self.source_keys())
+            self.refresh_inventory((), self.source_keys())
 
     def refresh_inventory(self, entries: Sequence[InventoryEntry], keys: dict[str, str]) -> None:
-        """单写线程更新完整快照。保留复核结论，仅对尚未定组的输入做时间和向量筛选。"""
+        """keys 是完整准入范围，entries 只需提供新增、变更和就绪状态变化的条目。
+
+        单写线程先核对探针覆盖，再按需载入候选成员，避免每轮同时持有全库浮点向量。
+        """
+        stored = self.source_keys()
+        incoming = {str(item.id): item for item in entries}
+        if not incoming.keys() <= keys.keys() or any(
+            asset_id not in incoming and stored.get(asset_id) != key for asset_id, key in keys.items()
+        ):
+            raise ValueError("Source snapshot does not cover all probed assets")
+
+        def load(asset_id: str) -> InventoryEntry:
+            """优先读取本次变化，未变化的资产按需从同一目录读取。"""
+            return incoming.get(asset_id) or self.entry(asset_id)
+
         if self.phase() != "incremental":
-            self.replace_inventory(entries, plan(entries, self.policy), keys)
+            complete = tuple(load(i) for i in keys)
+            self.replace_inventory(complete, plan(complete, self.policy), keys)
             return
 
         recover = not self._meta("closed_reviews")
-        ready = {str(item.id): item for item in entries if item.ready}
+        ready = keys.keys() - self.pending_ids() - incoming.keys()
+        ready.update(i for i, item in incoming.items() if item.ready)
         # 源更新时间或评分变化不应重新推理。原片替换、换账户或跨游戏则不能沿用旧图的结论。
         changed: set[str] = set()
-        for asset_id, previous_key in self.source_keys().items():
-            item = ready.get(asset_id)
-            if item is None or previous_key == keys[asset_id]:
+        for asset_id, item in incoming.items():
+            if asset_id not in stored or not item.ready or stored[asset_id] == keys[asset_id]:
                 continue
             old = self.entry(asset_id)
             if (old.owner_id, old.kind, old.game, old.revision.rsplit("/", 1)[-1]) != (
@@ -197,18 +212,15 @@ class Catalog:
                 if row["done"] or not recover:
                     # 已完成、失败待重试和仍在执行的游标都原样保留，不重开租约。
                     retained.add(row["key"])
-                    for i in ids:
-                        del ready[i]
+                    ready.difference_update(ids)
                     continue
             policy = Policy.model_validate_json(row["policy"]) if row["policy"] else None
             for group in _Partition.model_validate_json(row["state"]).closed:
                 members = tuple(
-                    ready[i]
-                    for i in group
-                    if i in ready
-                    and i not in changed
-                    and str(ready[i].owner_id) == row["owner"]
-                    and (ready[i].kind is MediaKind.STEAM) == (policy is not None)
+                    member
+                    for member in (load(i) for i in group if i in ready and i not in changed)
+                    if str(member.owner_id) == row["owner"]
+                    and (member.kind is MediaKind.STEAM) == (policy is not None)
                 )
                 if not members:
                     continue
@@ -221,27 +233,31 @@ class Catalog:
                 )
                 settled.append(Candidate(key, row["owner"], members, policy))
                 for member in members:
-                    del ready[str(member.id)]
+                    ready.remove(str(member.id))
 
         # 稀疏补传只打开相同账户和媒体域的时间邻域，不在历史单张之间重新生成组合。
         windows: dict[tuple[str, MediaKind, str], list[datetime]] = {}
-        for i, item in ready.items():
-            if i not in singles or i in changed:
-                windows.setdefault((str(item.owner_id), item.kind, item.game), []).append(item.taken)
+        unassigned = [load(i) for i in ready if i not in singles or i in changed]
+        for item in unassigned:
+            windows.setdefault((str(item.owner_id), item.kind, item.game), []).append(item.taken)
         for times in windows.values():
             times.sort()
         span = timedelta(seconds=self.policy.max_span_seconds)
         for i, key in singles.items():
             if i not in ready or i in changed:
                 continue
-            item = ready[i]
+            if not windows:
+                retained.add(key)
+                continue
+            item = load(i)
             times = windows.get((str(item.owner_id), item.kind, item.game), [])
             index = bisect_left(times, item.taken - span)
             if index == len(times) or times[index] > item.taken + span:
                 retained.add(key)
-                del ready[i]
+            else:
+                unassigned.append(item)
 
-        candidates = plan(ready.values(), self.policy)
+        candidates = plan(unassigned, self.policy)
         self.replace_inventory(entries, (*settled, *candidates), keys, retained=retained)
 
     def replace_inventory(
@@ -252,14 +268,14 @@ class Catalog:
         *,
         retained: set[str] | None = None,
     ) -> None:
-        """原子替换entries范围并激活candidates；source_keys标记探针版本，旧模型证据保留复用。
+        """按完整 source_keys 清理移出范围的条目，只写入 entries 变化集并激活 candidates。
 
         retained 为增量沿用的候选键；已复核分组与新任务使用独立键，避免复用未完成游标。
         """
         with self._transaction():
             self.db.execute("CREATE TEMP TABLE IF NOT EXISTS incoming(id TEXT PRIMARY KEY)")
             self.db.execute("DELETE FROM incoming")
-            self.db.executemany("INSERT INTO incoming VALUES(?)", ((str(entry.id),) for entry in entries))
+            self.db.executemany("INSERT INTO incoming VALUES(?)", ((key,) for key in source_keys))
             self.db.execute("DELETE FROM asset WHERE id NOT IN(SELECT id FROM incoming)")
             self.db.executemany(
                 """INSERT INTO asset VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
@@ -313,8 +329,9 @@ class Catalog:
                     ),
                 )
             self._set_meta("inventory_updated_at", datetime.now(timezone.utc).isoformat())
-            self._set_meta("pending_inputs", str(sum(not entry.ready for entry in entries)))
-            self._set_meta("inventory_count", str(len(entries)))
+            pending = self.db.execute("SELECT count(*) FROM asset WHERE inputs_ready=0").fetchone()[0]
+            self._set_meta("pending_inputs", str(pending))
+            self._set_meta("inventory_count", str(len(source_keys)))
             if self._meta("phase") == "full_needs_attention":
                 failed = int(
                     self.db.execute("SELECT count(*) FROM candidate WHERE active=1 AND failed=1").fetchone()[
