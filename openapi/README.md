@@ -49,9 +49,11 @@ TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼�
 
 ## Go 扩展接口的待整理分页
 
-`POST /api/fork/search/collection` 使用当前登录用户的权限。此扩展未收录在上述静态规范中。省略 `mode` 时沿用原响应，首页包含总数。指定 `albumIds` 时只支持原模式。
+`POST /api/fork/search/collection` 使用当前登录用户的权限。此扩展未收录在上述静态规范中。省略 `mode` 时沿用原响应，首页包含总数。指定 `albumIds` 时支持原模式和 `themeCovers`。
 
-探索页以 `page: 1` 和 `mode` 单独请求本人时间线最新入库的照片，按 `createdAt` 及 ID 降序，最多 200 张。 `latestCover` 只返回首张，`latestPhotos` 返回整批。两者的 `total` 都是截取后的总数，`hasNext` 为 false，不能与相册、待整理筛选或随机种子混用。
+探索页以 `page: 1` 和 `mode` 单独请求本人时间线最新入库的照片，按 `createdAt` 及 ID 降序，最多 200 张。 `latestCover` 只返回首张，`latestCovers` 最多返回前四张，`latestPhotos` 返回整批。三者的 `total` 都是截取后的总数，`hasNext` 为 false，不能与相册、待整理筛选或随机种子混用。
+
+探索页用 `mode: "themeCovers"`、`page: 1`、1 至 8 个 `albumIds` 和等长的目标宽高比数组 `coverRatios`（0.25 至 4）请求主题封面。按相册访问权限、照片可见性、评级、比例与分辨率选图，返回相册 ID 到资产 ID 的映射，无候选的相册省略。不会写回相册封面。
 
 相册平铺可随 `albumIds` 传入可选的 `shuffleSeed`（0 至 4294967295 的整数）。同一轮分页复用同一个种子，重新随机时更换种子并从第一页开始。省略时按拍摄时间从新到旧排列。待整理不接受此字段。
 

@@ -1,3 +1,10 @@
+2026-12-13 Web 探索页错落展示主题，照片页合并随机浏览与排序
+- 来源 dev 5051f9344，沿用官方 v3.4.2，未同步上游。探索页按屏宽组合大图、横图与竖图，保留八个主题快照和最新入库 200 张的范围。最新封面最多四张，每 6.5 秒淡入切换，悬停、聚焦或减少动态效果时暂停。主题封面按评级、宽高比和分辨率选取，不写回相册。
+- UserSidebar 移除随机入口，MediaTimeline 右上角按拍摄时间最新优先、最旧优先或随机展示，默认最新。browse-preferences 按用户在当前浏览器保存排序，复用媒体、收藏、星级条件。RandomGallery 支持换一批并兼容旧 /random 链接。
+- Go search_collection 和 Web collection.query 增加 Fork 只读 latestCovers、themeCovers，权限和范围见 openapi/README.md。保留原模式和官方 API，数据库、SDK 和原生客户端无改动。
+- Mac mini 通过 Go HTTP 6 项、隔离 PostgreSQL 17 测试 6 项、go vet、ESLint、TypeScript、Svelte 检查、Vite 构建及 Vitest 17 项。Chromium 本地和 NAS 静态资源配模拟 API 各通过 30 项浏览与 11 项菜单测试。隔离用例在 macOS 使用 Command 多选。NAS 对模拟分享键的文档请求返回 404，单独模拟该入口文档使用线上应用壳后通过。真实账号、有效分享链接、iOS/Android 未验证。
+- Mac 构建 linux/amd64 API mosaic-1213-r1，NAS 摘要校验并部署，后续 datealign-1213-r2 保留本轮接口。Web 保留并行管理页更新，NAS 文件清单、入口摘要、健康及未认证 401 已核对。异常优先撤销本轮改动重建，保留其他会话更新，Web 备份 web-mosaic-20261213/previous.tar.gz，API 参考 mosaic-1213/api-r1.previous。回收本轮隔离构建目录约 3.8 GiB 及已核验传输包，保留共享缓存和交付记录。
+
 2026-12-13 相似场景保留已复核成员，补传仅在拍摄时间邻域内分段
 - 来源 dev 5051f9344，沿用官方 v3.4.2，未同步上游。server/scene-stacks 的独立场景服务在启动和刷新时保留历史关闭分组与拒绝合组的单张，复用未结束游标，按账户、媒体类型、游戏和拍摄时间筛选未定组成员。新增候选最多 600 秒、10 张、45 对。保留已有大组与逐对证据，长连拍可能跨段。详见 server/docs/fork-scene-stacks.md。
 - Fork SQLite 使用现有 meta 和候选字段记录恢复状态，旧等待记录不再虚增活动待办。未改生产图库数据结构、API 契约和客户端。实际客户端未验证。历史恢复按已有资产 ID 和已关闭结果，未人工逐组验收。

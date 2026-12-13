@@ -33,6 +33,7 @@ func TestCollectionWebRequests(t *testing.T) {
 	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
 	for _, tc := range []struct{ name, body string }{
 		{"shuffle", `{"albumIds":["` + id + `"],"page":2,"shuffleSeed":4294967295}`},
+		{"latestCovers", `{"page":1,"mode":"latestCovers"}`},
 		{"latestCover", `{"page":1,"mode":"latestCover"}`},
 		{"latestPhotos", `{"page":1,"mode":"latestPhotos"}`},
 		{"flat", `{"albumIds":["` + id + `"],"page":2}`},
@@ -56,7 +57,7 @@ func TestCollectionWebRequests(t *testing.T) {
 				if q.ShuffleSeed == nil || *q.ShuffleSeed != 4294967295 || q.Page != 2 {
 					t.Fatal(q)
 				}
-			case "latestCover", "latestPhotos":
+			case "latestCovers", "latestCover", "latestPhotos":
 				if q.Mode != tc.name || !strings.Contains(w.Body.String(), `"total":0`) {
 					t.Fatal(q, w.Body.String())
 				}
@@ -128,6 +129,18 @@ func TestBrowseRatings(t *testing.T) {
 		q, _, err := timelineQuery(httptest.NewRequest("GET", "/?ratings=5,4,3,0&timeBucket=2026-01", nil), detail)
 		if err != nil || len(q.Ratings) != 4 || q.Ratings[3] != 0 {
 			t.Fatal(q, err)
+		}
+	}
+}
+
+func TestCollectionCoverRatios(t *testing.T) {
+	for _, ratio := range []string{"1.6", "0", "5", "1,2", ""} {
+		store := &collectionRecorder{}
+		s := &Server{search: application.NewSearch(store, nil)}
+		r := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(`{"mode":"themeCovers","page":1,"albumIds":["ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"],"coverRatios":[`+ratio+`]}`))
+		err := s.searchCollection(httptest.NewRecorder(), r, domain.Actor{})
+		if (err == nil) != (ratio == "1.6") || (err == nil && len(store.query.CoverRatios) != 1) {
+			t.Fatal(ratio, err)
 		}
 	}
 }

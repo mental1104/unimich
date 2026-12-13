@@ -26,7 +26,6 @@
     mdiMagnify,
     mdiMap,
     mdiMapOutline,
-    mdiShuffleVariant,
     mdiTagMultipleOutline,
     mdiTrayFull,
     mdiUploadOutline,
@@ -53,7 +52,6 @@
 
 <Sidebar ariaLabel={$t('primary')}>
   <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
-  <NavbarItem title={$t('random_photos')} href={Route.randomPhotos()} icon={mdiShuffleVariant} />
 
   <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
 

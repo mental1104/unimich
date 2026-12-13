@@ -94,3 +94,48 @@ test('scene expansion and version navigation remain independent', async ({ page,
   await versions.locator('[data-asset="' + raw.id + '"]').click();
   await expect(versions).toContainText('frame.NEF');
 });
+
+test('photos persist all three sort options and keep filters across random batches', async ({
+  page,
+  api,
+  data,
+  app,
+}) => {
+  const one = factory.asset();
+  const video = factory.asset({ type: AssetTypeEnum.Video, isFavorite: true });
+  data.addAssets([one, video]);
+  api.on({ searchRandom: () => ({ json: [one] }) });
+  await page.goto(Route.photos());
+  const sort = page.getByRole('combobox', { name: 'display_order' });
+  await expect(sort).toHaveValue('latest');
+  await expect(page.getByRole('link', { name: 'random_photos' })).toHaveCount(0);
+  await sort.selectOption('oldest');
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.order).toBe('asc');
+  await page.reload();
+  await expect(sort).toHaveValue('oldest');
+  await sort.selectOption('random');
+  await expect.poll(() => api.searchRandom.calls.length).toBe(1);
+  const thumb = page.locator('[data-thumbnail-focus-container]').first();
+  await thumb.click();
+  await app.viewer.waitForAsset(one);
+  await app.viewer.backButton.click();
+  await expect(page).toHaveURL(Route.photos());
+  await expect(sort).toHaveValue('random');
+  await page.getByRole('button', { name: 'shuffle_photos' }).click();
+  await expect.poll(() => api.searchRandom.calls.length).toBe(2);
+  await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'videos' }).click();
+  await page.getByRole('button', { name: 'only_favorites' }).click();
+  await expect.poll(() => api.searchRandom.calls.at(-1)?.body).toMatchObject({ type: 'VIDEO', isFavorite: true });
+  await page.reload();
+  await expect(sort).toHaveValue('random');
+  await expect.poll(() => api.searchRandom.calls.at(-1)?.body).toMatchObject({ type: 'VIDEO', isFavorite: true });
+  await sort.selectOption('latest');
+  await page.reload();
+  await expect(sort).toHaveValue('latest');
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.isFavorite).toBe(true);
+  expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ type: AssetTypeEnum.Image }) });
+  expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ type: AssetTypeEnum.Video }) });
+  expect(api.searchRandom).toHaveBeenCalledWith({
+    body: expect.objectContaining({ type: AssetTypeEnum.Video, isFavorite: true }),
+  });
+});

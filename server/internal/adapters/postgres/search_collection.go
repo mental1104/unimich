@@ -129,8 +129,37 @@ func collectionOrder(b *searchSQL, q domain.CollectionSearch) string {
 const latestPhotoIDs = `SELECT id::text FROM asset WHERE "ownerId"=$1 AND visibility='timeline'
  AND type='IMAGE' AND "deletedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 200`
 
+// 只读当前用户有权浏览的主题成员。优先避免低星及大幅裁切，再比较评级、分辨率和稳定的 ID。
+const themeCoverSQL = `SELECT DISTINCT ON (t.album) t.album::text,p.id::text
+FROM unnest($2::uuid[], $3::float8[]) t(album,ratio)
+JOIN album a ON a.id=t.album AND a."deletedAt" IS NULL
+JOIN album_user u ON u."albumId"=a.id AND u."userId"=$1
+JOIN album_asset m ON m."albumId"=a.id
+JOIN asset p ON p.id=m."assetId"
+LEFT JOIN asset_exif x ON x."assetId"=p.id
+WHERE p.type='IMAGE' AND p.visibility='timeline' AND p."deletedAt" IS NULL AND p.width>0 AND p.height>0
+ORDER BY t.album,coalesce(x.rating,3)<3,
+ abs(ln(p.width::float8/p.height/t.ratio))-0.08*coalesce(x.rating,2),
+ p.width::bigint*p.height DESC,p.id`
+
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
-	if q.Mode == "latestPhotos" || q.Mode == "latestCover" {
+	if q.Mode == "themeCovers" {
+		rows, err := s.pool.Query(ctx, themeCoverSQL, user, q.AlbumIDs, q.CoverRatios)
+		if err != nil {
+			return domain.SearchPage{}, 0, err
+		}
+		defer rows.Close()
+		covers := make(map[string]string)
+		for rows.Next() {
+			var album, id string
+			if err := rows.Scan(&album, &id); err != nil {
+				return domain.SearchPage{}, 0, err
+			}
+			covers[album] = id
+		}
+		return domain.SearchPage{ThemeCovers: covers}, 0, rows.Err()
+	}
+	if q.Mode == "latestPhotos" || q.Mode == "latestCover" || q.Mode == "latestCovers" {
 		rows, err := s.pool.Query(ctx, latestPhotoIDs, user)
 		if err != nil {
 			return domain.SearchPage{}, 0, err
@@ -142,6 +171,8 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 		total := int64(len(ids))
 		if q.Mode == "latestCover" {
 			ids = ids[:1]
+		} else if q.Mode == "latestCovers" {
+			ids = ids[:min(4, len(ids))]
 		}
 		items, err := s.unifiedDetails(ctx, ids, ids, domain.SmartSearchRequest{Legacy: domain.MetadataSearch{WithEXIF: q.Mode == "latestPhotos"}})
 		return domain.SearchPage{Items: items}, total, err

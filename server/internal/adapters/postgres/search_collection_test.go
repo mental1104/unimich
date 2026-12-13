@@ -251,3 +251,49 @@ func TestCollectionLatestPhotos(t *testing.T) {
 		t.Fatal(err, ids)
 	}
 }
+
+func TestCollectionThemeCovers(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	_, err = conn.Exec(ctx, `CREATE TEMP TABLE asset(id int,type text default 'IMAGE', visibility text default 'timeline',"deletedAt" timestamptz,width int,height int);
+ CREATE TEMP TABLE asset_exif("assetId" int,rating smallint);
+ CREATE TEMP TABLE album(id uuid,"deletedAt" timestamptz);
+ CREATE TEMP TABLE album_user("albumId" uuid,"userId" text);
+ CREATE TEMP TABLE album_asset("albumId" uuid,"assetId" int);
+ INSERT INTO album VALUES ('ed2ac309-bb72-46d5-b572-b7bd09a4ebcc',null);
+ INSERT INTO album_user SELECT id,'me' FROM album;
+ INSERT INTO asset(id,width,height) VALUES(1,1500,1000),(2,1000,1500),(3,2000,1000),(4,1500,1000);
+ INSERT INTO asset_exif VALUES(3,1),(4,5);
+ UPDATE asset SET visibility='locked' WHERE id=4;
+ INSERT INTO album_asset SELECT album.id,asset.id FROM album,asset;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		user  string
+		ratio float64
+		want  string
+	}{{"me", 1.8, "1"}, {"me", 0.7, "2"}, {"other", 1.5, ""}} {
+		rows, err := conn.Query(ctx, themeCoverSQL, tc.user, []string{"ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"}, []float64{tc.ratio})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var album, id string
+		for rows.Next() {
+			if err := rows.Scan(&album, &id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if rows.Err() != nil || id != tc.want {
+			t.Fatal(tc, rows.Err(), id)
+		}
+	}
+}

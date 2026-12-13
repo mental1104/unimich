@@ -42,14 +42,16 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   data.addAlbums([...snapshots, personal]);
   const requests: string[][] = [];
   await context.route('**/api/fork/search/collection', (r) => {
-    if (r.request().postDataJSON().mode === 'latestCover') return r.fallback();
+    if (r.request().postDataJSON().mode === 'latestCovers')
+      return r.fulfill({ json: { items: [photo], total: 1, hasNext: false } });
+    if (r.request().postDataJSON().mode === 'themeCovers') return r.fulfill({ json: {} });
     requests.push(r.request().postDataJSON().albumIds);
     return r.fulfill({ json: { items: [photo], total: 1, hasNext: false } });
   });
   await page.goto(Route.explore());
   const main = page.getByRole('main');
   const cards = main.locator('a[href*="?theme="]');
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(9);
   await expect(main.getByText('media_categories')).toHaveCount(0);
   await expect(main.getByText('resolution')).toHaveCount(0);
   expect(requests).toHaveLength(0);
@@ -57,7 +59,11 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   await expect(cards.last()).toBeVisible();
   expect(await main.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 960 });
-  await cards.first().click();
+  const hero = await cards.first().boundingBox();
+  const tile = await cards.nth(1).boundingBox();
+  expect(hero!.width).toBeGreaterThan(tile!.width * 1.9);
+  expect(hero!.height).toBeGreaterThan(tile!.height * 1.9);
+  await main.getByRole('link', { name: names[0] }).click();
   const thumb = page.locator(`[data-thumbnail-focus-container][data-asset="${photo.id}"]`);
   await expect(thumb).toBeVisible();
   expect(requests).toEqual([[snapshots[0].id]]);
@@ -66,7 +72,7 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   await page.keyboard.press('Escape');
   await expect(thumb).toBeVisible();
   await main.getByRole('link', { name: 'explore', exact: true }).click();
-  await expect(cards).toHaveCount(8);
+  await expect(cards).toHaveCount(9);
   await page.goto(Route.albums());
   await expect(main.getByRole('link', { name: names[0], exact: true })).toHaveAttribute(
     'href',
@@ -95,12 +101,12 @@ test('latest cover follows upload events and opens the latest batch in ingestion
     const { mode, page } = r.request().postDataJSON();
     expect(page).toBe(1);
     modes.push(mode);
-    return r.fulfill({ json: { items: mode === 'latestCover' ? [cover] : photos, total: 200, hasNext: false } });
+    return r.fulfill({ json: { items: mode === 'latestCovers' ? [cover] : photos, total: 200, hasNext: false } });
   });
   await page.goto(Route.explore());
   const link = page.getByRole('link', { name: 'explore_latest', exact: true });
   await expect(link.locator('img')).toHaveAttribute('src', new RegExp(cover.id));
-  expect(modes).toEqual(['latestCover']);
+  expect(modes).toEqual(['latestCovers']);
   cover = photos[0];
   api.emit('on_upload_success', cover);
   await expect(link.locator('img')).toHaveAttribute('src', new RegExp(cover.id));

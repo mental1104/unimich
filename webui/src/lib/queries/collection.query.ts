@@ -71,8 +71,24 @@ async function pendingScope(
   return { rules, excludedIds: [...ids] };
 }
 
+export async function themeCovers(
+  albumIds: string[],
+  coverRatios: number[],
+  signal: AbortSignal,
+): Promise<Record<string, string>> {
+  const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'themeCovers', page: 1, albumIds, coverRatios }),
+    signal,
+  });
+  if (!response.ok) throw new Error(`Theme covers failed: ${response.status}`);
+  return response.json();
+}
+
 export async function latestPhotos(
-  mode: 'latestCover' | 'latestPhotos',
+  mode: 'latestCovers' | 'latestPhotos',
   signal: AbortSignal,
 ): Promise<{ items: AssetResponseDto[]; total: number; hasNext: false }> {
   const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {

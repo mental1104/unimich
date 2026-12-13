@@ -12,7 +12,7 @@ type Scope =
   | 'people'
   | `album:${string}`
   | `person:${string}`;
-type Option = 'ratings' | 'media' | 'favorites' | 'sceneStacks' | 'albumFilter' | 'flat' | 'hideNames';
+type Option = 'sort' | 'ratings' | 'media' | 'favorites' | 'sceneStacks' | 'albumFilter' | 'flat' | 'hideNames';
 
 // 在首次请求之前读取，仅在用户操作时写入，避免链接参数或临时选择模式覆盖偏好。
 export function browsePreferences(scope: Scope) {

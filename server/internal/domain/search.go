@@ -34,9 +34,10 @@ type MetadataSearch struct {
 
 // SearchPage 保存本页真实资产，HasNext 来自数据库多取一项；Total 不能冒充全库总数。
 type SearchPage struct {
-	Offset  int64
-	Items   []AssetDetail
-	HasNext bool
+	ThemeCovers map[string]string
+	Offset      int64
+	Items       []AssetDetail
+	HasNext     bool
 }
 
 // SearchOperator 是结构化协议允许的操作名；SQL 层必须以固定分支转换，不能直接拼入请求值。
@@ -97,6 +98,7 @@ type StructuredSearch struct {
 
 // CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
 type CollectionSearch struct {
+	CoverRatios           []float64
 	ShuffleSeed           *uint32
 	AlbumRatings          []int32
 	Mode                  string // 空值保留首屏精确总数；page 只查列表，count 只统计待整理，latestPhotos 和 latestCover 读取本人最新照片和封面。

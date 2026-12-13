@@ -13,6 +13,7 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
+		CoverRatios  []float64                    `json:"coverRatios"`
 		ShuffleSeed  *uint32                      `json:"shuffleSeed"`
 		AlbumRatings *string                      `json:"albumRatings"`
 		Mode         string                       `json:"mode"`
@@ -27,8 +28,20 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	if input.ShuffleSeed != nil && input.AlbumIDs == nil {
 		return invalidBody()
 	}
-	latest := input.Mode == "latestPhotos" || input.Mode == "latestCover"
-	if latest {
+	if input.CoverRatios != nil && input.Mode != "themeCovers" {
+		return invalidBody()
+	}
+	latest := input.Mode == "latestPhotos" || input.Mode == "latestCover" || input.Mode == "latestCovers"
+	if input.Mode == "themeCovers" {
+		if input.Page != 1 || len(input.AlbumIDs) == 0 || len(input.AlbumIDs) > 8 || len(input.CoverRatios) != len(input.AlbumIDs) || input.ShuffleSeed != nil || input.AlbumRatings != nil {
+			return invalidBody()
+		}
+		for _, ratio := range input.CoverRatios {
+			if ratio < 0.25 || ratio > 4 {
+				return invalidBody()
+			}
+		}
+	} else if latest {
 		if input.Page != 1 || input.AlbumIDs != nil || input.Rules != nil || input.ExcludedIDs != nil {
 			return invalidBody()
 		}
@@ -45,7 +58,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 			}
 		}
 	}
-	q := domain.CollectionSearch{ShuffleSeed: input.ShuffleSeed, Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	q := domain.CollectionSearch{CoverRatios: input.CoverRatios, ShuffleSeed: input.ShuffleSeed, Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
 	if input.AlbumRatings != nil {
 		if input.AlbumIDs == nil || actor.SharedLink != nil {
 			return invalidBody()
@@ -87,6 +100,10 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	result, total, e := s.search.Collection(r.Context(), actor, q)
 	if e != nil {
 		return e
+	}
+	if input.Mode == "themeCovers" {
+		writeJSON(w, http.StatusOK, result.ThemeCovers)
+		return nil
 	}
 	if input.Mode == "count" {
 		writeJSON(w, http.StatusOK, map[string]int64{"total": total})

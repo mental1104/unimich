@@ -41,12 +41,21 @@ export const getX5PanoramaIdsQuery = (userId: string) =>
     },
   });
 
-/** 可选星级在抽样前生效，返回最多 60 张可见照片的随机查询，排除视频、归档、锁定和垃圾箱资产。 */
-export const getRandomPhotosQuery = (selection: (number | null)[]) => {
+/** 抽样前应用照片页的星级、媒体类型和收藏筛选。 */
+export const getRandomPhotosQuery = (
+  selection: (number | null)[],
+  filter?: { type?: AssetTypeEnum; favorites?: boolean },
+) => {
   const encoded = encodeRatings(selection);
   const ratings = encoded === encodeRatings(defaultRatings) ? undefined : encoded;
   return queryOptions({
-    queryKey: [...searchQueryKey, 'random-photos', ratings],
+    queryKey: [
+      ...searchQueryKey,
+      'random-photos',
+      ratings,
+      filter ? filter.type : AssetTypeEnum.Image,
+      Boolean(filter?.favorites),
+    ],
     // 查看器打开、关闭和重新聚焦时保留当前批次，避免用户浏览途中照片被替换。
     staleTime: Infinity,
     // 显式限定可见范围；请求失败由共享查询错误处理显示，取消信号传给 SDK。
@@ -55,7 +64,8 @@ export const getRandomPhotosQuery = (selection: (number | null)[]) => {
         {
           ratings,
           randomSearchDto: {
-            type: AssetTypeEnum.Image,
+            type: filter ? filter.type : AssetTypeEnum.Image,
+            isFavorite: filter?.favorites || undefined,
             visibility: AssetVisibility.Timeline,
             size: 60,
             withDeleted: false,
