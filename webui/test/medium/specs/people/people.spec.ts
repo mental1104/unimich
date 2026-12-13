@@ -3,6 +3,26 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
+test('hiding names keeps portraits and remembers the choice without renaming anyone', async ({ page, api, data }) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  data.addPeople([factory.person({ name: 'Ari' }), factory.person({ name: '' })]);
+  await page.goto(Route.people());
+  const toggle = page.getByRole('switch', { name: 'hide_people_names' });
+  const names = page.locator('[data-order-id] input');
+  await expect(names).toHaveCount(2);
+  await toggle.click();
+  await expect(names).toHaveCount(0);
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await expect(names).toHaveCount(0);
+  await expect(page.locator('[data-order-id] a')).toHaveCount(2);
+  await expect(page.getByTitle('Ari')).toHaveCount(0);
+  await toggle.click();
+  await expect(names).toHaveCount(2);
+  await expect(page.getByTitle('Ari')).toHaveCount(1);
+  expect(api.updatePerson).not.toHaveBeenCalled();
+});
+
 test('people cards keep their relative order after dragging and reloading', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
   const people = ['Ari', 'Bo', 'Cheng'].map((name) => factory.person({ name }));

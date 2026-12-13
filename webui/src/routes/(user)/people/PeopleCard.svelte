@@ -9,9 +9,14 @@
   import { mdiAccountMultipleCheckOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
-  type Props = { ratings?: string | undefined; person: PersonResponseDto; onMergePeople: () => void };
+  type Props = {
+    hideNames: boolean;
+    ratings?: string | undefined;
+    person: PersonResponseDto;
+    onMergePeople: () => void;
+  };
 
-  let { ratings, person, onMergePeople }: Props = $props();
+  let { hideNames, ratings, person, onMergePeople }: Props = $props();
 
   const { Edit, HidePerson, Favorite, Unfavorite, Access } = $derived(getPersonActions($t, person));
 
@@ -36,7 +41,7 @@
         shadow
         url={getPeopleThumbnailUrl(person)}
         altText={person.name}
-        title={person.name}
+        title={hideNames ? null : person.name}
         widthStyle="100%"
         circle
         preload={false}

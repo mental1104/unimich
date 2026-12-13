@@ -1,3 +1,7 @@
+2026-12-13 Web 人物页按账号记忆隐藏名字开关
+- 来源 dev 05d163998，沿用官方 v3.4.2，未同步上游。people/+page、PeopleCard、browse-preferences 和英简繁翻译增加右上角「隐藏名字」，默认显示，开启后收起名字输入框和头像悬停名字。保留无障碍替代文本、排序、搜索和人物管理，无 API、数据库或原生端改动。
+- Mac 复用依赖，Vite、ESLint、TypeScript、Svelte 检查通过。Web v3.4.2 Chromium people.spec.ts 本地与 NAS 静态页面各 5 项通过，覆盖刷新、恢复、无改名请求及头像操作参数。模拟 API，未验证真实照片设置封面及原生客户端。NAS 校验 1323 个文件，重启静态宿主后入口摘要和健康通过。清理约 248 MiB 本轮构建副本与传输包。回退恢复 web-people-names-20261213/previous.tar.gz 并重启宿主。
+
 2026-12-13 在 Web 区分 AI 视觉查重和相似叠放
 - 来源 dev 36ea4ac6e，沿用官方 v3.4.2，未同步上游。简繁中文更新节点及设置名称，queue.service、命令和实用工具采用对比图标，MediaTimeline 与 Thumbnail 使用层叠图标及展开或收起动作。保留原堆叠标记。无检测、API、数据库或原生端行为变化。
 - Mac 复用依赖，Vite、TypeScript、Svelte、ESLint 和 Vitest 23 项通过。Web v3.4.2 Chromium 本地与 NAS 静态页面各 19 项通过，含独立中文环境点击节点核对说明。模拟接口，未验收真实图库或原生端。NAS 入口及文件摘要一致，约 244 MiB 临时构建与传输包移入废纸篓。异常时恢复 web-visual-dedup-1213/previous.tar.gz 并重启静态宿主。

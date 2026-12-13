@@ -28,7 +28,7 @@
     type PersonResponseDto,
     type UserResponseDto,
   } from '@immich/sdk';
-  import { ActionButton, Button, Icon, IconButton, modalManager } from '@immich/ui';
+  import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
   import { mdiAccountOff, mdiEyeOutline, mdiTune } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -44,9 +44,16 @@
 
   let { data }: Props = $props();
 
+  const preferences = browsePreferences('people');
+  let hideNames = $state(preferences.read('hideNames') === 'true');
+  function changeNameVisibility(hidden: boolean) {
+    hideNames = hidden;
+    preferences.save('hideNames', String(hidden));
+  }
+
   const ratings = $derived(data.ratings);
   async function changeRatings(next: (number | null)[]) {
-    browsePreferences('people').saveRatings(next);
+    preferences.saveRatings(next);
     const url = new URL(page.url.href);
     url.searchParams.set('ratings', next.length > 0 ? encodeRatings(next) : 'all');
     await goto(url, { reset: false, replace: true });
@@ -331,6 +338,9 @@
 >
   {#snippet buttons()}
     <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
+      <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
+        <Switch bind:checked={() => hideNames, changeNameVisibility} />
+      </Field>
       <RatingFilter {ratings} onchange={changeRatings} />
       <div class="hidden sm:block">
         <div class="h-10 w-40 lg:w-80">
@@ -380,19 +390,22 @@
             ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
               (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
             {person}
+            {hideNames}
             onMergePeople={() => handleMergePeople(person)}
           />
 
-          <input
-            type="text"
-            class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
-            value={person.name}
-            placeholder={$t('add_a_name')}
-            use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
-            onfocusin={() => onNameChangeInputFocus(person)}
-            onfocusout={() => onNameChangeSubmit(newName, person)}
-            oninput={(event) => onNameChangeInputUpdate(event)}
-          />
+          {#if !hideNames}
+            <input
+              type="text"
+              class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
+              value={person.name}
+              placeholder={$t('add_a_name')}
+              use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
+              onfocusin={() => onNameChangeInputFocus(person)}
+              onfocusout={() => onNameChangeSubmit(newName, person)}
+              oninput={(event) => onNameChangeInputUpdate(event)}
+            />
+          {/if}
         </div>
       {/snippet}
     </PeopleInfiniteScroll>
