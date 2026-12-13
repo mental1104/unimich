@@ -5,7 +5,8 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAlbumsActions } from '#lib/services/album.service.ts';
   import { getSharedLinksActions } from '#lib/services/shared-link.service.ts';
@@ -17,6 +18,8 @@
     SortOrder,
     type AlbumViewSettings,
   } from '#lib/stores/preferences.store.ts';
+  import { sharedDirectory, smartEntries } from '#lib/utils/album-directory.ts';
+  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
 
@@ -27,7 +30,8 @@
   let { data }: Props = $props();
 
   const query = createPreloadedQuery(() => getAllAlbumsQuery({ isShared: true }));
-  const sharedAlbums = $derived(query.data);
+  const catalog = createQuery(getSearchCatalogQuery, () => queryClient);
+  const shared = $derived(sharedDirectory(query.data, smartEntries(catalog.data)));
 
   const settings: AlbumViewSettings = {
     view: AlbumViewMode.Cover,
@@ -81,12 +85,19 @@
 
       <div>
         <!-- Shared Album List -->
-        <Albums {sharedAlbums} userSettings={settings} showOwner>
-          <!-- Empty List -->
-          {#snippet empty()}
-            <EmptyPlaceholder text={$t('no_shared_albums_message')} src={empty2Url} class="mx-auto mt-10" />
-          {/snippet}
-        </Albums>
+        {#if !catalog.isPending}
+          <Albums
+            sharedAlbums={shared.regular}
+            smartAlbums={shared.smart}
+            folders={catalog.data?.folders ?? []}
+            userSettings={settings}
+            showOwner
+          >
+            <!-- Empty List -->
+            {#snippet empty()}
+              <EmptyPlaceholder text={$t('no_shared_albums_message')} src={empty2Url} class="mx-auto mt-10" />
+            {/snippet}
+          </Albums>{/if}
       </div>
     </div>
   </div>

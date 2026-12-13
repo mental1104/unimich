@@ -28,6 +28,7 @@
     directoryGroups,
     groupLabel,
     mixedEntries,
+    sharedDirectory,
     smartEntries,
   } from '#lib/utils/album-directory.ts';
   import { albumScope, withAlbumScope } from '#lib/utils/album-navigation.ts';
@@ -78,12 +79,15 @@
     const settings = $albumViewSettings;
     const match = albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default'));
     const mirrors = new Set(presets.map((p) => p.sharedAlbumId));
-    const albums = (regular.data ?? []).filter((a) =>
+    const { regular: albums, smart: rules } =
       settings.filter === AlbumFilter.Shared
-        ? a.shared
-        : !mirrors.has(a.id) && (settings.filter !== AlbumFilter.Owned || isAlbumOwner(a)),
-    );
-    const rules = settings.filter === AlbumFilter.Shared ? [] : smart;
+        ? sharedDirectory(regular.data ?? [], smart)
+        : {
+            regular: (regular.data ?? []).filter(
+              (a) => !mirrors.has(a.id) && (settings.filter !== AlbumFilter.Owned || isAlbumOwner(a)),
+            ),
+            smart,
+          };
     const custom = settings.sortBy === AlbumSortBy.Custom;
     const ordered = custom ? albums : sortAlbums(albums, { sortBy: settings.sortBy, orderBy: settings.sortOrder });
     const saved = custom

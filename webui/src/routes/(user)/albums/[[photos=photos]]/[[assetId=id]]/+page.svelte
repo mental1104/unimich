@@ -22,7 +22,14 @@
   import { ensureAlbumGroup, manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { handleUpdateAlbumsCustomGroup, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
-  import { albumMatcher, categoryFor, directoryGroups, groupLabel, smartEntries } from '#lib/utils/album-directory.ts';
+  import {
+    albumMatcher,
+    categoryFor,
+    directoryGroups,
+    groupLabel,
+    sharedDirectory,
+    smartEntries,
+  } from '#lib/utils/album-directory.ts';
   import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
@@ -63,23 +70,21 @@
   const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
   const mirrors = $derived(new Set(smartCatalog.data?.presets.map((p) => p.sharedAlbumId)));
   const ownedAlbums = $derived((queries.ownedAlbums.data ?? []).filter((a) => !mirrors.has(a.id)));
-  const sharedAlbums = $derived(
-    (queries.sharedAlbums.data ?? []).filter(
-      (a) => $albumViewSettings.filter === AlbumFilter.Shared || !mirrors.has(a.id),
-    ),
-  );
   const preferences = $derived(browsePreferences('albums'));
   const sorting = $derived(photoOrder(preferences));
   let flat = $derived(preferences.read('flat') === 'true');
   let ratings = $derived(preferences.ratings());
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
+  const smartAlbums = $derived(smartEntries(smartCatalog.data));
+  const shared = $derived(sharedDirectory(queries.sharedAlbums.data ?? [], smartAlbums));
+  const sharedAlbums = $derived(shared.regular);
+  const sharedIds = $derived(new Set([...sharedAlbums, ...shared.smart].map(({ id }) => id)));
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
   // 首次加载时并行请求两份目录，避免只渲染规则并抢先为每张智能卡片请求封面。
   const loadingDirectory = $derived(directory.isPending || queries.ownedAlbums.isPending || smartCatalog.isPending);
   const folders = $derived(smartCatalog.data?.folders ?? []);
-  const smartAlbums = $derived(smartEntries(smartCatalog.data));
   const groupNames = $derived(
     [
       ...new Set([
@@ -129,7 +134,7 @@
     [...allAlbums, ...smartAlbums].filter((album) => {
       const filter = findFilterOption($albumViewSettings.filter);
       if (filter === AlbumFilter.Owned && !('preset' in album) && !isAlbumOwner(album)) return false;
-      if (filter === AlbumFilter.Shared && sharedAlbums.every(({ id }) => id !== album.id)) return false;
+      if (filter === AlbumFilter.Shared && !sharedIds.has(album.id)) return false;
       const parent = categoryFor(directory.data, album.customGroupName);
       return parent === categoryId;
     }),

@@ -725,3 +725,66 @@ test('opens membership settings for a smart album and reuses the linked album', 
   await expect(page.getByRole('dialog').getByText(/仅共享本人时间线/)).toBeVisible();
   expect(calls).toBe(1);
 });
+
+test('sharing replaces linked albums with active smart rules and keeps incoming albums', async ({
+  page,
+  context,
+  data,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const id = crypto.randomUUID();
+  const mirror = factory.album({ albumName: '旧入口', shared: true });
+  const incoming = factory.album({ albumName: '好友分享', shared: true });
+  const privateAlbum = factory.album({ albumName: '已取消共享', shared: false });
+  data.addAlbums([mirror, incoming, privateAlbum]);
+  await context.route('**/api/partners*', (r) => r.fulfill({ json: [] }));
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({
+      json: {
+        folders: [],
+        presets: [
+          { id, name: '旅行精选', conditions: { isFavorite: true }, sharedAlbumId: mirror.id },
+          {
+            id: crypto.randomUUID(),
+            name: '私人精选',
+            conditions: { isFavorite: true },
+            sharedAlbumId: privateAlbum.id,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(Route.sharing());
+  const smart = page.getByTestId('smart-album-card');
+  await expect(smart).toHaveCount(1);
+  await expect(smart).toContainText('旅行精选');
+  await expect(page.getByTestId('album-card')).toHaveCount(1);
+  await expect(page.getByTestId('album-card')).toContainText('好友分享');
+  await smart.getByRole('link').first().click();
+  await expect(page).toHaveURL(new RegExp(id));
+
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'album-view-settings',
+      JSON.stringify({
+        view: 'Cover',
+        filter: 'Shared',
+        groupBy: 'None',
+        sortBy: 'Title',
+        sortOrder: 'asc',
+        collapsedGroups: {},
+      }),
+    );
+  });
+  await page.goto(Route.albums());
+  await expect(smart).toHaveCount(1);
+  await expect(smart).toContainText('旅行精选');
+  await expect(page.getByTestId('album-card')).toHaveCount(1);
+  await expect(page.getByTestId('album-card')).toContainText('好友分享');
+  const sidebar = page.getByTestId('album-directory');
+  if (!(await sidebar.isVisible())) await page.getByRole('button', { name: '展开或收起相册分组' }).click();
+  const link = sidebar.getByRole('link', { name: '旅行精选', exact: true });
+  if (!(await link.isVisible())) await sidebar.getByRole('button', { name: '展开或收起文件夹: 未分组' }).click();
+  await expect(link).toHaveAttribute('href', new RegExp(id));
+  await expect(sidebar.getByText(/旧入口|私人精选/)).toHaveCount(0);
+});

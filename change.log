@@ -1,3 +1,8 @@
+2026-12-13 Web 共享页统一显示智能相簿
+- 基于 dev 51591aa27，沿用官方 v3.4.2，无上游同步。Web 3.4.2 在 album-directory.ts 依本人规则绑定和实际共享状态替换普通卡片，共享页、相簿共享筛选与 SavedSearchesSidebar 使用同一判断。保留收到的普通共享与原成员访问，未改 API、数据库、SDK 或原生客户端。
+- Mac 复用内置盘 Web 依赖与缓存。Prettier、ESLint、TypeScript、Svelte 检查和 Vite 构建通过。saved-searches.spec.ts 覆盖规则直达、取消共享、普通共享及侧栏。fresh-data.spec.ts 改走照片侧栏并补地名模拟，解决原测试等待旧品牌链接超时和缺少接口桩的问题。
+- Chromium 本地搜索回归 26 项、最终两项共享专项通过。NAS 首轮侧栏测试继承 390px 视口超时，明确桌面尺寸后 NAS 页面模拟接口 27 项通过。1353 个文件校验、/sharing 响应摘要、服务健康和线上共享关系只读核对通过。真实编辑者设备及原生端未验证。20261213-shared-view 保留日志与摘要，已回收约 22 MiB 传输包。若出现入口异常，确认无后续部署后用 web-sharedview-20261213/previous.tar.gz 及保留的不可变资源恢复并重启服务。
+
 2026-12-13 Web 智能相簿按规则自动共享
 - 基于 dev aeb01ec1e，沿用官方 v3.4.2，无上游同步。NAS 最终构建包含同时上线的 GPS 补全 4c1ca98fc，提交范围独立。Go smart_share、search_presets 和 app/run.go 使用 user_metadata 绑定自有相簿并复用 album_user、album_asset 与现有授权，新增登录会话 POST /api/fork/search-presets/{id}/share 及目录可选 sharedAlbumId，见 openapi/README.md。无迁移、官方 SDK 或原生端修改。
 - Web 3.4.2 智能相簿详情支持打开成员与链接管理、查看共享内容，侧栏和普通目录去重。拥有者的未删除时间线按规则取差集，编辑者自己贡献的内容保留。改规则同事务更新，每分钟串行复核，每本最多 20 秒，故障保留上一次结果。排名、归档和相簿归属规则拒绝自动共享，既有成员与链接需先撤销才能删规则。

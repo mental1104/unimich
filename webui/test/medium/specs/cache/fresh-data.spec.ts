@@ -41,11 +41,12 @@ test('album shows changes made elsewhere', async ({ page, data, api, app, contex
 });
 
 test('sharing shows albums shared elsewhere', async ({ page, data, api, app }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   data.addAlbums(factory.album({ albumName: 'Shared before', shared: true }));
   await page.goto(Route.sharing());
   await expect(page.getByText('Shared before', { exact: true }).first()).toBeVisible();
 
-  await app.navbar.logoLink.click();
+  await app.sidebar.photosLink.click();
   await expect(page).toHaveURL(Route.photos());
   data.addAlbums(factory.album({ albumName: 'Shared elsewhere', shared: true }));
   const requests = api.getAllAlbums.calls.length;

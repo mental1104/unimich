@@ -17,6 +17,15 @@ export function smartEntries(catalog?: SearchPresetCatalog): SmartAlbum[] {
   }));
 }
 
+// 只替换本人目录中已绑定且仍在共享的相簿，收到的共享继续沿用原入口。
+export function sharedDirectory(albums: AlbumResponseDto[], smart: SmartAlbum[]) {
+  const shared = albums.filter((album) => album.shared);
+  const ids = new Set(shared.map(({ id }) => id));
+  const rules = smart.filter(({ preset }) => preset.sharedAlbumId && ids.has(preset.sharedAlbumId));
+  const mirrors = new Set(rules.map(({ preset }) => preset.sharedAlbumId));
+  return { regular: shared.filter(({ id }) => !mirrors.has(id)), smart: rules };
+}
+
 export function categoryFor(directory: AlbumCategoryState | undefined, name?: string | null) {
   return directory?.groups.find((g) => g.groupName === (name?.trim() || ''))?.categoryId ?? '';
 }
