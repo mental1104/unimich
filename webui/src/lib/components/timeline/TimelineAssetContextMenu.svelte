@@ -8,6 +8,7 @@
     getAssetBulkContextMenuActions,
     getAssetContextMenuActions,
   } from '#lib/services/asset-context-menu.service.ts';
+  import { deleteAssets, type OnDelete, type OnUndoDelete } from '#lib/utils/actions.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { menuManager } from '@immich/ui';
@@ -16,10 +17,25 @@
 
   /** 时间线与图库共用的右键入口；album只表示当前相簿，不推断其他相簿归属。 */
   interface Props {
+    onAssetDelete: OnDelete;
+    onUndoDelete?: OnUndoDelete | undefined;
     album?: AlbumResponseDto;
     onSetPortrait?: (assetId: string) => Promise<void>;
   }
-  let { album, onSetPortrait }: Props = $props();
+  let { album, onSetPortrait, onAssetDelete, onUndoDelete }: Props = $props();
+
+  // 只移入回收站，成功后仅移除本次命中的选择，保留右键目标之外的勾选。
+  const onTrash = (assets: TimelineAsset[]) =>
+    deleteAssets(
+      false,
+      (ids) => {
+        for (const id of ids) assetMultiSelectManager.removeAssetFromMultiselectGroup(id);
+        if (assetMultiSelectManager.assets.length === 0) assetMultiSelectManager.clear();
+        onAssetDelete(ids);
+      },
+      assets,
+      onUndoDelete,
+    );
   let anchor: HTMLDivElement | undefined = $state();
   let pending: AbortController | undefined;
 
@@ -69,8 +85,14 @@
       const bulk = assetMultiSelectManager.assets.length > 1 && assetMultiSelectManager.hasSelectedAsset(asset.id);
       // 批量只使用当前选择快照；单张继续读取完整资产以沿用现有权限和菜单。
       const items = bulk
-        ? getAssetBulkContextMenuActions($t, album)
-        : getAssetContextMenuActions($t, await assetCacheManager.getAsset({ id: asset.id }), album, onSetPortrait);
+        ? getAssetBulkContextMenuActions($t, onTrash, album)
+        : getAssetContextMenuActions(
+            $t,
+            await assetCacheManager.getAsset({ id: asset.id }),
+            onTrash,
+            album,
+            onSetPortrait,
+          );
       if (request.signal.aborted || !anchor.isConnected) return;
       request.abort();
       if (items.length === 0) return;

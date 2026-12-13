@@ -586,7 +586,13 @@
 </script>
 
 {#if enableAssetContextMenu && !isSelectionMode && authManager.authenticated && !authManager.isSharedLink}
-  <TimelineAssetContextMenu bind:this={assetContextMenu} {album} {onSetPortrait} />
+  <TimelineAssetContextMenu
+    bind:this={assetContextMenu}
+    {album}
+    {onSetPortrait}
+    onAssetDelete={(ids) => timelineManager.removeAssets(ids)}
+    onUndoDelete={(assets) => timelineManager.upsertAssets(assets)}
+  />
 {/if}
 
 <HotModuleReload

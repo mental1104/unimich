@@ -202,6 +202,10 @@
 
   const onAssetDelete = (assetIds: string[]) => {
     assetMultiSelectManager.clear();
+    removeSearchAssets(assetIds);
+  };
+
+  const removeSearchAssets = (assetIds: string[]) => {
     if (collection) {
       handlePromiseError(onSearchQueryUpdate());
       return;
@@ -770,6 +774,7 @@
         scrollTop={embedded ? embeddedScrollTop : undefined}
         withStacked={!collection}
         {stackAssetIds}
+        onContextTrash={removeSearchAssets}
         onViewerAction={handleViewerAction}
         assetInteraction={assetMultiSelectManager}
         onEndReached={loadNextPage}

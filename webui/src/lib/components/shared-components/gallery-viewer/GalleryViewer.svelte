@@ -45,6 +45,7 @@
     viewerAssets?: AssetResponseDto[];
     withStacked?: boolean;
     stackAssetIds?: ReadonlySet<string>;
+    onContextTrash?: (ids: string[]) => void;
     onViewerAction?: (action: Action) => void;
     assetInteraction: AssetMultiSelectManager;
     showArchiveIcon?: boolean;
@@ -69,6 +70,7 @@
     viewerAssets,
     withStacked = false,
     stackAssetIds,
+    onContextTrash,
     onViewerAction,
     assetInteraction,
     showArchiveIcon = false,
@@ -368,7 +370,11 @@
 <svelte:document onselectstart={onSelectStart} use:shortcuts={shortcutList} onscroll={() => updateSlidingWindow()} />
 
 {#if enableAssetContextMenu && authManager.authenticated && !authManager.isSharedLink}
-  <TimelineAssetContextMenu bind:this={assetContextMenu} />
+  <TimelineAssetContextMenu
+    bind:this={assetContextMenu}
+    onAssetDelete={onContextTrash ?? ((ids) => (assets = assets.filter((asset) => !ids.includes(asset.id))))}
+    onUndoDelete={onReload}
+  />
 {/if}
 
 {#if assets.length > 0}

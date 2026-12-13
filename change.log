@@ -1,3 +1,8 @@
+2026-12-13 Web 照片右键移到回收站
+- 来源 dev 9a6f77acf，沿用官方 v3.4.2，未同步上游。asset-context-menu.service.ts 和 TimelineAssetContextMenu 在回收站启用时为本人可操作的单张和已选整组提供移到回收站。沿用选择快照、force=false 和撤销，成功后只取消目标勾选。Timeline、GalleryViewer、SearchResults 更新对应视图。无永久删除入口，未改 API、数据库、SDK 或原生端。
+- Mac 内置盘复用依赖，Web 3.4.2 ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium context-trash.spec.ts 本地及 NAS 发布页各 6 项通过，含单张撤销、批量、混合归属、关闭回收站、回收站页和搜索。线上中文菜单截图通过。使用模拟接口，未操作真实图库，其他浏览器和原生端未验证。扩展菜单回归 23 通过，旧图库 6 项 Control 多选在 Mac 超时，上一版本亦有记录，临时使用 Command 对照 11 项图库测试均通过。
+- 部署基于 db5ec45f9 的隔离副本，纳入 705f9ffe4 与随机图库更新，核对 9a6f77acf 源码差异。NAS 校验 1335 文件，重启 API 刷新静态入口后健康，入口摘要一致。交付 20261213-context-trash，回收本次隔离目录约 223 MiB 和传输包 22 MiB。异常撤销本提交重建，或确认无后续上线后从 web-context-trash-20261213/previous.tar.gz 恢复入口及静态文件。
+
 2026-12-13 Web 随机浏览按当前筛选连续加载
 - 来源 dev 131877e11，Web 构建纳入并行改动至 705f9ffe4，沿用官方 v3.4.2，未同步上游。Go search_samples、timeline 和 openapi/README.md 增补可选 forkShuffle，按种子哈希与资产 ID 续页。保留鉴权、排除、堆叠、旧客户端独立抽样及响应格式，无数据库迁移或 SDK 改动。
 - Web 3.4.2 RandomGallery、search.query、timeline-manager 按每页 60 项续载，照片页追加去重，人物和普通相簿沿用本轮游标。地图先打乱全部选中 ID 再分段，取消千张候选截断。保留相册平铺和智能相簿既有排序策略。
