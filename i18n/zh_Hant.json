@@ -2723,6 +2723,7 @@
     "maintenance": "圖庫維護 · 內容指紋、長期暫停與遷移",
     "stale": "狀態更新失敗",
     "date": "日期固定",
+    "date_coverage": "已處理（含略過）",
     "date_hint": "缺少拍攝日期時固定首次入庫日期，保留既有時間軸，人工確認的日期優先。",
     "date_policy": "檔案內嵌日期及來源，保留原檔備份。唯讀目錄、受保護的備份身分和不支援格式會顯示失敗，日期仍已登記。",
     "date_stats": "線上圖片 {total} · 日期登記 {frozen} · 寫入 {completed} · 略過 {skipped} · 失敗 {failed} · 等待 {queued} · 執行 {running}",

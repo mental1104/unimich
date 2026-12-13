@@ -152,15 +152,17 @@
                 ? $t('content_inventory.hint')
                 : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
-            id === QueueName.NikonPairing
-              ? 'photo_pairs.coverage'
-              : id === 'fingerprints'
-                ? 'content_inventory.index'
-                : id === QueueName.FacialRecognition
-                  ? 'pipeline.faces'
-                  : id === QueueName.Library
-                    ? 'pipeline.files'
-                    : 'pipeline.assets',
+            id === 'timeline'
+              ? 'pipeline.date_coverage'
+              : id === QueueName.NikonPairing
+                ? 'photo_pairs.coverage'
+                : id === 'fingerprints'
+                  ? 'content_inventory.index'
+                  : id === QueueName.FacialRecognition
+                    ? 'pipeline.faces'
+                    : id === QueueName.Library
+                      ? 'pipeline.files'
+                      : 'pipeline.assets',
           ),
           runtime: pipelineRuntime(
             node,

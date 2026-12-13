@@ -99,3 +99,54 @@ func TestTimelineIFDWarning(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineMakerPreservation(t *testing.T) {
+	before := map[string]any{"rawMakerNotes": []byte{0, 1, 2}}
+	if !timelineMetadataPreserved(before, before, false) {
+		t.Fatal("identical maker data rejected")
+	}
+	for _, after := range []map[string]any{{}, {"rawMakerNotes": []byte{0, 2, 1}}} {
+		if timelineMetadataPreserved(before, after, false) {
+			t.Fatal("lost or modified maker data accepted")
+		}
+	}
+}
+
+func TestTimelineJPEGWithHEICName(t *testing.T) {
+	tool := os.Getenv("TIMELINE_TEST_EXIFTOOL")
+	if tool == "" {
+		t.Skip("requires ExifTool")
+	}
+	files, err := NewWorkerTimelineFiles(&MediaFiles{}, tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "photo.HEIC")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = jpeg.Encode(f, image.NewRGBA(image.Rect(0, 0, 16, 16)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	plan, err := files.PrepareWorkerTimelineFile(ctx, path, "sample", ports.WorkerTimelineDate{"instant": "2026-01-02T00:00:00Z", "timeZone": "Asia/Shanghai"}, filepath.Join(dir, "backup"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(plan.Stage) != ".jpg" || filepath.Ext(plan.Backup) != ".HEIC" || plan.BeforeChecksum == plan.AfterChecksum {
+		t.Fatal("invalid stage or backup")
+	}
+	for _, p := range []string{path, plan.Backup} {
+		if got, e := files.WorkerTimelineChecksum(ctx, p); e != nil || got != plan.BeforeChecksum {
+			t.Fatal("source or backup changed")
+		}
+	}
+}

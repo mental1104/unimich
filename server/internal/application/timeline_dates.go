@@ -37,7 +37,7 @@ func (s *TimelineDates) Close() {
 	s.work.Wait()
 }
 
-// Progress 在 ctx 下按原范围读取账本和控制；状态优先级为 disabled、paused、running、queued、failed、idle。
+// Progress 在 ctx 下按在线图片范围读取账本和控制；状态优先级为 disabled、paused、running、queued、failed、idle。
 func (s *TimelineDates) Progress(ctx context.Context) (domain.TimelineDateProgress, error) {
 	counts, e := s.store.TimelineDateTotals(ctx)
 	if e != nil {

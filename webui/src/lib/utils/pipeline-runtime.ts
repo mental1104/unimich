@@ -81,14 +81,24 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   if (isSource(id)) return { state: 'source' };
   if (asset) return { state: getPipelineState(node, undefined, asset, disabled) };
   if (id === 'timeline') {
+    if (!timeline) return { state: 'loading', stale: timelineStale };
+    // 覆盖率包含按策略跳过的图片，写入数量单列。登记记录也可能仍在排队。
+    const covered = timeline.completed + timeline.skipped;
+    let state: PipelineState = timeline.state;
+    if (state === 'idle' && timeline.total > 0) {
+      if (timelineStale) state = 'loading';
+      else if (timeline.failed) state = 'failed';
+      else if (covered !== timeline.total || timeline.running || timeline.queued) state = 'incomplete';
+      else state = timeline.completed ? 'completed' : 'skipped';
+    }
     return {
-      state: timeline?.state ?? 'loading',
-      waiting: timeline?.queued,
-      active: timeline?.running,
-      completed: timeline?.completed,
-      failed: timeline?.failed,
+      state,
+      waiting: timeline.queued,
+      active: timeline.running,
+      completed: timeline.completed,
+      failed: timeline.failed,
       stale: timelineStale,
-      // 在线图片总数与全量日期任务账本的范围不同，不能换算完成率。
+      coverage: { completed: covered, total: timeline.total },
     };
   }
   if (id === 'fingerprints') return fingerprintRuntime(snapshot);

@@ -30,7 +30,9 @@ case "${1:-}" in
  *) exit 2;;
 esac
 # 缩小剩余交集，不把后续增量或已完成的条目重新纳入。
-for ((round=0;round<144;round++)); do
+# 按实际经过时间限制批次，NAS 不可用时每分钟重试不会提前耗尽十分钟的工作轮次。
+deadline=$((SECONDS + 24*60*60))
+while ((SECONDS < deadline)); do
   snapshot || { echo "snapshot unavailable" >&2; sleep 60; continue; }
   comm -12 pending current >pending.new
   mv pending.new pending

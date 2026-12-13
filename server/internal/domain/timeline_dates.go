@@ -3,7 +3,7 @@ package domain
 // TimelineDateTask 保留原独立日期固化任务名，不并入官方元数据队列。
 const TimelineDateTask = "timeline-date-freeze"
 
-// TimelineDateTotals 来自真实原账本；total 只计在线未删除图片，其余计数沿用原各自查询范围。
+// TimelineDateTotals 只统计当前在线且未删除的图片，保留历史账本。
 type TimelineDateTotals struct {
 	Total     int64 `json:"total"`
 	Frozen    int64 `json:"frozen"`

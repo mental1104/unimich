@@ -2816,6 +2816,7 @@
     "maintenance": "图库维护 · 内容指纹、长期暂停与迁移",
     "stale": "状态更新失败",
     "date": "日期固化",
+    "date_coverage": "已处理（含跳过）",
     "date_hint": "缺少拍摄日期时固定首次入库日期，存量保留当前时间线，人工确认的日期优先。",
     "date_policy": "文件内嵌日期及来源，保留原片备份。只读目录、受保护的备份身份和未支持格式会显示失败，日期仍已登记。",
     "date_stats": "在线图片 {total} · 日期登记 {frozen} · 写入 {completed} · 跳过 {skipped} · 失败 {failed} · 等待 {queued} · 运行 {running}",

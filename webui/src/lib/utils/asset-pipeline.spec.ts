@@ -265,3 +265,35 @@ describe('content fingerprints', () => {
     ).toBe('queued');
   });
 });
+
+it('counts date skips as covered without treating registrations as successful writes', () => {
+  const timeline = {
+    enabled: true,
+    total: 10,
+    completed: 2,
+    skipped: 8,
+    queued: 0,
+    running: 0,
+    failed: 0,
+    frozen: 10,
+    activatedAt: null,
+    backfill: true,
+    state: 'idle' as const,
+  };
+  const snapshot = { queues: [], timelineStale: false, iphoneStale: false, timeline };
+  const node = { queue: 'timeline' as const };
+  expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
+    state: 'completed',
+    completed: 2,
+    coverage: { completed: 10, total: 10 },
+  });
+  expect(pipelineRuntime(node, { ...snapshot, timelineStale: true }, false).state).toBe('loading');
+  for (const [changes, state] of [
+    [{ skipped: 7 }, 'incomplete'],
+    [{ skipped: 7, failed: 1 }, 'failed'],
+    [{ completed: 0, skipped: 10 }, 'skipped'],
+    [{ state: 'running', running: 1, skipped: 7 }, 'running'],
+  ] as const) {
+    expect(pipelineRuntime(node, { ...snapshot, timeline: { ...timeline, ...changes } }, false).state).toBe(state);
+  }
+});

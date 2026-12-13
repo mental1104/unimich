@@ -8,7 +8,7 @@ import (
 
 // TimelineDateStore 在原表中读取进度/候选并登记阶段，不迁移结构或修改媒体文件。
 type TimelineDateStore interface {
-	// TimelineDateTotals 在 ctx 下读取原统计，数据库错误传播，不替换为假零。
+	// TimelineDateTotals 在 ctx 下读取在线图片统计，数据库错误传播，不替换为假零。
 	TimelineDateTotals(context.Context) (domain.TimelineDateTotals, error)
 	// TimelineDateImage 判断 id 是否为在线未删除图片，不按 owner 或 visibility 收窄原管理员操作范围。
 	TimelineDateImage(context.Context, string) (bool, error)

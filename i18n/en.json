@@ -2840,6 +2840,7 @@
     "maintenance": "Library maintenance · Content fingerprints, pauses and migrations",
     "stale": "Status unavailable",
     "date": "Freeze date",
+    "date_coverage": "Processed incl. skipped",
     "date_hint": "Keep capture dates. For missing dates use the initial import date, preserving existing timelines and manual corrections.",
     "date_policy": "Dates and their source are embedded with a backup. Read-only, protected and unsupported files may fail even when registered.",
     "date_stats": "Online images {total} · Registered {frozen} · Written {completed} · Skipped {skipped} · Failed {failed} · Waiting {queued} · Running {running}",

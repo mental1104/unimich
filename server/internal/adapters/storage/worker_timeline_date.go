@@ -137,13 +137,21 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 			errorsList = append(errorsList, line)
 		}
 	}
-	// ExifTool 会修正 MicrosoftPhoto URI 末尾的斜杠。JSON 可能合并同名警告，
-	// 仅对这一种候选用非 JSON 的 -a 重新确认，其他异常仍阻止原片写入。
-	if commandErr == nil && len(errorsList) == 0 && len(warnings) == 1 && warnings[0] == timelineMicrosoftWarning &&
-		(tags["File:FileType"] == "JPEG" || tags["File:FileType"] == "PNG") {
-		probe := exec.CommandContext(child, s.binary, "-a", "-s", "-s", "-Warning", "-Error", "--", absolute)
-		if out, err := probe.CombinedOutput(); err == nil && strings.TrimSpace(string(out)) == "Warning: "+timelineMicrosoftWarning {
-			warnings = nil
+	// JSON 会折叠重复警告，必须再读取所有同名标签。未知厂商块只允许原样保留。
+	if commandErr == nil && len(errorsList) == 0 && len(warnings) == 1 {
+		warning, _ := warnings[0].(string)
+		jpeg := tags["File:FileType"] == "JPEG"
+		if (warning == timelineMicrosoftWarning && (jpeg || tags["File:FileType"] == "PNG")) || (jpeg && warning == timelineMakerWarning) {
+			probe := exec.CommandContext(child, s.binary, "-a", "-s", "-s", "-Warning", "-Error", "--", absolute)
+			if out, e := probe.CombinedOutput(); e == nil && strings.TrimSpace(string(out)) == "Warning: "+warning {
+				if warning == timelineMicrosoftWarning {
+					warnings = nil
+				} else if raw, e := s.timelineTool(child, "-b", "-MakerNotes", "--", absolute); e == nil && len(raw) > 0 {
+					// 保留在内部标签中，timelineMetadataPreserved 会比较写前和写后的完整原始字节。
+					tags["rawMakerNotes"] = raw
+					warnings = nil
+				}
+			}
 		}
 	}
 	tags["errors"], tags["warnings"] = errorsList, warnings
@@ -151,6 +159,7 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 }
 
 const timelineMicrosoftWarning = history.MicrosoftWarning
+const timelineMakerWarning = "[minor] Unrecognized MakerNotes"
 
 var timelineSidecarWarning = regexp.MustCompile(`(?:^|:)(?:Error|Warning)$`)
 
@@ -468,7 +477,12 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	random[6] = (random[6] & 15) | 64
 	random[8] = (random[8] & 63) | 128
 	uuid := fmt.Sprintf("%x-%x-%x-%x-%x", random[:4], random[4:6], random[6:8], random[8:10], random[10:])
-	stage := filepath.Join(filepath.Dir(path), ".immich-timeline-"+uuid+filepath.Ext(path))
+	ext := filepath.Ext(path)
+	// 部分设备将 JPEG 存为 .HEIC。仅暂存副本使用真实格式，原路径和备份扩展名保持不变。
+	if tags["File:FileType"] == "JPEG" && strings.EqualFold(ext, ".heic") {
+		ext = ".jpg"
+	}
+	stage := filepath.Join(filepath.Dir(path), ".immich-timeline-"+uuid+ext)
 	backup := filepath.Join(root, id, before+filepath.Ext(path))
 	defer func() {
 		if err != nil {
