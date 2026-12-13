@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/mental1104/immich/server/internal/history"
+	"io"
 	"sync"
 	"sync/atomic"
 
@@ -25,6 +26,7 @@ type workerTimelineRuntime struct {
 	audit     func(context.Context)
 	queue     *jobqueue.TimelineDates
 	consumer  *jobqueue.WorkerTimelineConsumer
+	objects   io.Closer
 	files     *storage.MediaFiles
 	force     context.Context
 	abort     context.CancelFunc
@@ -57,6 +59,10 @@ func newWorkerTimelineRuntime(ctx context.Context, cfg config.Config, pool *pgxp
 		return w, nil
 	}
 	w.files, err = storage.NewMediaFiles(cfg.MediaLocation, media)
+	if err != nil {
+		return nil, err
+	}
+	w.objects, err = useWorkerContentReader(ctx, pool, w.files, cfg.MediaLocation)
 	if err != nil {
 		return nil, err
 	}
@@ -148,6 +154,9 @@ func (w *workerTimelineRuntime) Close() error {
 		}
 		if w.consumer != nil {
 			w.closeErr = errors.Join(w.closeErr, w.consumer.Close())
+		}
+		if w.objects != nil {
+			w.closeErr = errors.Join(w.closeErr, w.objects.Close())
 		}
 		if w.files != nil {
 			w.closeErr = errors.Join(w.closeErr, w.files.Close())

@@ -6,6 +6,12 @@ export interface TimelineDateProgress {
   total: number;
   videos?: number;
   videoDates?: number;
+  hiddenVideos?: number;
+  videoConfirmed?: number;
+  videoExisting?: number;
+  videoProcessed?: number;
+  videoMissing?: number;
+  videoFailed?: number;
   frozen: number;
   completed: number;
   skipped: number;

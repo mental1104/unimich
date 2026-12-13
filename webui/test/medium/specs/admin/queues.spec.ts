@@ -82,14 +82,18 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
                 state: 'idle',
                 queued: 2,
                 running: 0,
-                completed: 98,
-                written: 90,
+                completed: 78,
+                written: 70,
+                videoExisting: 20,
+                videoProcessed: 20,
+                videoMissing: 0,
+                videoFailed: 0,
                 existing: 0,
                 videos: 25,
                 videoDates: 25,
-                skipped: 0,
+                skipped: 20,
                 failed: 0,
-                frozen: 98,
+                frozen: 78,
               },
     });
   });
@@ -225,6 +229,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(panel.getByRole('button', { name: 'pause', exact: true })).toBeVisible();
   await expect(panel).toContainText('pipeline.global_controls');
   await panel.getByRole('button', { name: 'pipeline.date', exact: true }).click();
+  await expect(panel).toContainText('pipeline.date_video_title');
   await expect(panel).toContainText('pipeline.date_actions.retry');
   await panel.getByRole('button', { name: 'close', exact: true }).click();
   await expect(panel).toHaveCount(0);

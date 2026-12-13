@@ -14,7 +14,7 @@ const discoverTimelineDates = `-- name: DiscoverTimelineDates :many
 SELECT a.id,COALESCE(t.status,'')::text AS task_status
 FROM asset a JOIN asset_job_status j ON j."assetId"=a.id
 LEFT JOIN fork_asset_task_status t ON t."assetId"=a.id AND t."taskName"='timeline-date-freeze'
-WHERE a.type='IMAGE' AND a."deletedAt" IS NULL AND a."isOffline"=false
+WHERE a.type IN ('IMAGE','VIDEO') AND a."deletedAt" IS NULL AND a."isOffline"=false
 AND j."metadataExtractedAt" IS NOT NULL
 AND(t."assetId" IS NULL OR t.status IN('queued','running'))
 AND($1::boolean OR a."createdAt">=$2::timestamptz)
@@ -53,7 +53,7 @@ func (q *Queries) DiscoverTimelineDates(ctx context.Context, arg DiscoverTimelin
 }
 
 const failedTimelineDates = `-- name: FailedTimelineDates :many
-SELECT "assetId" FROM fork_asset_task_status t JOIN asset a ON a.id=t."assetId" WHERE a.type='IMAGE' AND a."deletedAt" IS NULL AND NOT a."isOffline" AND t."taskName"='timeline-date-freeze' AND t.status='failed' LIMIT 100
+SELECT "assetId" FROM fork_asset_task_status t JOIN asset a ON a.id=t."assetId" WHERE a.visibility!='hidden' AND a.type IN ('IMAGE','VIDEO') AND a."deletedAt" IS NULL AND NOT a."isOffline" AND t."taskName"='timeline-date-freeze' AND t.status='failed' LIMIT 100
 `
 
 func (q *Queries) FailedTimelineDates(ctx context.Context) ([]string, error) {
@@ -76,8 +76,26 @@ func (q *Queries) FailedTimelineDates(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const startTimelineTask = `-- name: StartTimelineTask :execrows
+INSERT INTO public.fork_asset_task_status("assetId","taskName",status,attempts,"startedAt")
+VALUES($1,'timeline-date-freeze','running',1,now())
+ON CONFLICT("assetId","taskName") DO UPDATE SET status='running',
+ attempts=fork_asset_task_status.attempts+1,"startedAt"=now(),
+ "completedAt"=NULL,"failedAt"=NULL,"errorMessage"=NULL,"updatedAt"=now()
+WHERE NOT (fork_asset_task_status.status='completed' AND COALESCE(fork_asset_task_status."errorMessage",'') IN ('TIMELINE_VIDEO_USER_CONFIRMED','TIMELINE_VIDEO_CONFIRMED_AFTER_ERROR'))
+`
+
+// 已由用户确认的存量视频即使还留有排队消息，也不再打开原片。显式重新排队会重置终态。
+func (q *Queries) StartTimelineTask(ctx context.Context, assetID string) (int64, error) {
+	result, err := q.db.Exec(ctx, startTimelineTask, assetID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const timelineDateImage = `-- name: TimelineDateImage :one
-SELECT EXISTS(SELECT 1 FROM asset WHERE id=$1 AND type='IMAGE' AND "deletedAt" IS NULL AND "isOffline"=false)
+SELECT EXISTS(SELECT 1 FROM asset WHERE id=$1 AND type IN ('IMAGE','VIDEO') AND "deletedAt" IS NULL AND "isOffline"=false)
 `
 
 func (q *Queries) TimelineDateImage(ctx context.Context, id string) (bool, error) {
@@ -89,16 +107,22 @@ func (q *Queries) TimelineDateImage(ctx context.Context, id string) (bool, error
 
 const timelineDateTotals = `-- name: TimelineDateTotals :one
 SELECT
-(SELECT count(*)::integer FROM asset v WHERE v.type='VIDEO' AND v."deletedAt" IS NULL AND NOT v."isOffline") AS videos,
+(SELECT count(*)::integer FROM asset v WHERE v.type='VIDEO' AND v.visibility!='hidden' AND v."deletedAt" IS NULL AND NOT v."isOffline") AS videos,
 (SELECT count(*)::integer FROM asset v JOIN asset_exif e ON e."assetId"=v.id
- WHERE v.type='VIDEO' AND v."deletedAt" IS NULL AND NOT v."isOffline" AND e."dateTimeOriginal" IS NOT NULL) AS video_dates,
+ WHERE v.type='VIDEO' AND v.visibility!='hidden' AND v."deletedAt" IS NULL AND NOT v."isOffline" AND e."dateTimeOriginal" IS NOT NULL) AS video_dates,
+(SELECT count(*)::integer FROM asset h WHERE h.type='VIDEO' AND h.visibility='hidden' AND h."deletedAt" IS NULL AND NOT h."isOffline") AS hidden_videos,
+count(*) FILTER (WHERE a.type='VIDEO' AND t.status='completed' AND t."errorMessage" IN ('TIMELINE_VIDEO_USER_CONFIRMED','TIMELINE_VIDEO_CONFIRMED_AFTER_ERROR'))::integer AS video_confirmed,
 count(*)::integer AS total,
+count(*) FILTER (WHERE a.type='VIDEO' AND t.status IN ('completed','skipped','failed'))::integer AS video_processed,
+count(*) FILTER (WHERE a.type='VIDEO' AND t.status='skipped' AND t."errorMessage"='TIMELINE_VIDEO_PRESENT')::integer AS video_existing,
+count(*) FILTER (WHERE a.type='VIDEO' AND t.status='skipped' AND t."errorMessage"='TIMELINE_VIDEO_MISSING')::integer AS video_missing,
+count(*) FILTER (WHERE a.type='VIDEO' AND t.status='failed')::integer AS video_failed,
 count(m."assetId")::integer AS frozen,
 count(*)FILTER(WHERE t.status='completed')::integer AS completed,
 count(*)FILTER(WHERE t.status='skipped')::integer AS skipped,
-count(*)FILTER(WHERE t.status='completed' AND m.value->>'phase'='embedded'
+count(*)FILTER(WHERE a.type='IMAGE' AND t.status='completed' AND m.value->>'phase'='embedded'
   AND m.value#>>'{plan,afterChecksum}'=encode(a."contentChecksum",'hex'))::integer AS written,
-count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_PRESENT')::integer AS existing,
+count(*)FILTER(WHERE a.type='IMAGE' AND t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_PRESENT')::integer AS existing,
 count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_PROTECTED')::integer AS protected,
 count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_UNSUPPORTED')::integer AS unsupported,
 count(*)FILTER(WHERE t.status='failed')::integer AS failed,
@@ -106,23 +130,29 @@ count(*)FILTER(WHERE t.status='running')::integer AS running,
 count(*)FILTER(WHERE t.status='queued')::integer AS queued
 FROM asset a LEFT JOIN fork_asset_task_status t ON a.id=t."assetId" AND t."taskName"='timeline-date-freeze'
 LEFT JOIN asset_metadata m ON m."assetId"=a.id AND m.key='fork.timeline-date-freeze'
-WHERE a.type='IMAGE' AND a."deletedAt" IS NULL AND NOT a."isOffline"
+WHERE a.visibility!='hidden' AND a.type IN ('IMAGE','VIDEO') AND a."deletedAt" IS NULL AND NOT a."isOffline"
 `
 
 type TimelineDateTotalsRow struct {
-	Videos      int32
-	VideoDates  int32
-	Total       int32
-	Frozen      int32
-	Completed   int32
-	Skipped     int32
-	Written     int32
-	Existing    int32
-	Protected   int32
-	Unsupported int32
-	Failed      int32
-	Running     int32
-	Queued      int32
+	Videos         int32
+	VideoDates     int32
+	HiddenVideos   int32
+	VideoConfirmed int32
+	Total          int32
+	VideoProcessed int32
+	VideoExisting  int32
+	VideoMissing   int32
+	VideoFailed    int32
+	Frozen         int32
+	Completed      int32
+	Skipped        int32
+	Written        int32
+	Existing       int32
+	Protected      int32
+	Unsupported    int32
+	Failed         int32
+	Running        int32
+	Queued         int32
 }
 
 func (q *Queries) TimelineDateTotals(ctx context.Context) (TimelineDateTotalsRow, error) {
@@ -131,7 +161,13 @@ func (q *Queries) TimelineDateTotals(ctx context.Context) (TimelineDateTotalsRow
 	err := row.Scan(
 		&i.Videos,
 		&i.VideoDates,
+		&i.HiddenVideos,
+		&i.VideoConfirmed,
 		&i.Total,
+		&i.VideoProcessed,
+		&i.VideoExisting,
+		&i.VideoMissing,
+		&i.VideoFailed,
 		&i.Frozen,
 		&i.Completed,
 		&i.Skipped,

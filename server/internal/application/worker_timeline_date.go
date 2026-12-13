@@ -44,8 +44,12 @@ func (s *WorkerTimelineDate) HandleWorkerJob(ctx context.Context, job ports.Queu
 		return "", err
 	}
 	ref := domain.WorkerTaskRef{AssetID: data.ID, Stage: domain.TimelineDateTask}
-	if err := s.store.StartWorkerTask(ctx, ref); err != nil {
+	started, err := s.store.StartTimelineTask(ctx, data.ID)
+	if err != nil {
 		return "", err
+	}
+	if !started {
+		return domain.WorkerJobSkipped, nil
 	}
 	outcome, err := s.FreezeWorkerTimelineDate(ctx, data.ID)
 	if err == nil {
@@ -92,8 +96,33 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 	if err != nil {
 		return "", err
 	}
-	if asset == nil || asset.Type != "IMAGE" || asset.DeletedAt != nil || asset.IsOffline {
+	if asset == nil || (asset.Type != "IMAGE" && asset.Type != "VIDEO") || asset.DeletedAt != nil || asset.IsOffline {
 		return domain.WorkerJobSkipped, nil
+	}
+	// 视频按原片容器核验，数据库、旁车及照片写回流程均不能代替视频证据。
+	if asset.Type == "VIDEO" {
+		path := asset.OriginalPath
+		cleanup := func() error { return nil }
+		if asset.BackupChecksum != nil {
+			if asset.BackupMetadata == nil {
+				return "", errors.New("TIMELINE_PROTECTED_IDENTITY")
+			}
+			path, cleanup, err = s.files.RestoreWorkerMetadataOriginal(ctx, path, asset.BackupMetadata)
+			if err != nil {
+				return "", err
+			}
+		}
+		present, readErr := s.files.VideoOriginalDate(ctx, id, path)
+		if err := cleanup(); err != nil {
+			return "", err
+		}
+		if readErr != nil {
+			return "", readErr
+		}
+		if present {
+			return domain.TimelineVideoPresent, nil
+		}
+		return domain.TimelineVideoMissing, nil
 	}
 	saved, err := s.store.WorkerTimelineSaved(ctx, id)
 	if err != nil {

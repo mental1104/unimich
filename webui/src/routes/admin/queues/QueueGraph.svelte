@@ -562,7 +562,11 @@
                     {:else}
                       <p>
                         {$t('pipeline.date_sources', {
-                          values: { existing: progress.existing, written: progress.written },
+                          values: {
+                            existing: progress.existing,
+                            written: progress.written,
+                            video: progress.videoExisting ?? 0,
+                          },
                         })}
                       </p>
                       {#if progress.protected !== undefined && progress.unsupported !== undefined && progress.total > row.value}
@@ -570,11 +574,19 @@
                           {$t('pipeline.date_audit', {
                             values: {
                               protected: progress.protected,
+                              confirmed: progress.videoConfirmed ?? 0,
+                              missing: progress.videoMissing ?? 0,
                               unsupported: progress.unsupported,
                               failed: progress.failed,
                               other: Math.max(
                                 0,
-                                processed - row.value - progress.protected - progress.unsupported - progress.failed,
+                                processed -
+                                  row.value -
+                                  progress.protected -
+                                  progress.unsupported -
+                                  progress.failed -
+                                  (progress.videoMissing ?? 0) -
+                                  (progress.videoConfirmed ?? 0),
                               ),
                               pending: progress.total - processed,
                             },
@@ -585,11 +597,34 @@
                   {:else}<p>{$t('pipeline.stale')}</p>{/if}
                 </section>
               {/each}
+              {#if progress.videos !== undefined && progress.videoProcessed !== undefined}
+                <section class="space-y-1 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+                  <h3 class="font-semibold">
+                    {$t('pipeline.date_video_title', {
+                      values: { processed: progress.videoProcessed, total: progress.videos },
+                    })}
+                  </h3>
+                  {#if progress.videos > 0}<progress
+                      class="block h-2 w-full accent-primary"
+                      aria-label={$t('videos')}
+                      value={progress.videoProcessed}
+                      max={progress.videos}
+                    ></progress>{/if}
+                  <p>
+                    {$t('pipeline.date_videos', {
+                      values: {
+                        existing: progress.videoExisting ?? 0,
+                        confirmed: progress.videoConfirmed ?? 0,
+                        missing: progress.videoMissing ?? 0,
+                        failed: progress.videoFailed ?? 0,
+                        pending: progress.videos - progress.videoProcessed,
+                      },
+                    })}
+                  </p>
+                </section>
+              {/if}
               <p class="text-sm text-gray-600 dark:text-gray-300">
-                {$t('pipeline.date_policy')}
-                {#if progress.videos !== undefined && progress.videoDates !== undefined}
-                  {$t('pipeline.date_videos', { values: { videos: progress.videos, dated: progress.videoDates } })}
-                {/if}
+                {$t('pipeline.date_policy', { values: { hidden: progress.hiddenVideos ?? 0 } })}
               </p>
               <div class="flex flex-wrap gap-2">
                 {#each dateCommands as command (command)}

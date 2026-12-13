@@ -30,12 +30,17 @@ type helper struct {
 	binary, root, exiv                 string
 	exivAudit, exivStage, exivFallback atomic.Int64
 	args                               []string
-	counts                             [6]atomic.Int64
+	counts                             [7]atomic.Int64
 	fallback                           atomic.Int64
 }
 
 func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 	switch op {
+	case history.VideoDate:
+		if history.MovieDate(p) {
+			return []byte{1}
+		}
+		return []byte{0}
 	case history.AuditDate:
 		if len(p) == 0 || len(p) > history.AuditPrefix {
 			return nil
@@ -230,7 +235,7 @@ func manifest(path string) ([]byte, error) {
 	}
 	out := []byte{1}
 	for _, line := range strings.Fields(string(b)) {
-		if len(line) != 66 || line[1] != '|' || (line[0] != '1' && line[0] != '2' && line[0] != '6') {
+		if len(line) != 66 || line[1] != '|' || (line[0] != '1' && line[0] != '2' && line[0] != '6' && line[0] != '8') {
 			return nil, errors.New("invalid manifest")
 		}
 		id, e := hex.DecodeString(line[2:])
@@ -246,7 +251,7 @@ func manifest(path string) ([]byte, error) {
 	return out, nil
 }
 func (h *helper) report() {
-	log.Printf("pair=%d preview=%d date_read=%d date_stage=%d audit=%d local_fallback=%d exiv_audit=%d exiv_stage=%d exiftool_fallback=%d", h.counts[1].Load(), h.counts[2].Load(), h.counts[3].Load(), h.counts[4].Load(), h.counts[5].Load(), h.fallback.Load(), h.exivAudit.Load(), h.exivStage.Load(), h.exivFallback.Load())
+	log.Printf("pair=%d preview=%d date_read=%d date_stage=%d audit=%d local_fallback=%d exiv_audit=%d exiv_stage=%d exiftool_fallback=%d video=%d", h.counts[1].Load(), h.counts[2].Load(), h.counts[3].Load(), h.counts[4].Load(), h.counts[5].Load(), h.fallback.Load(), h.exivAudit.Load(), h.exivStage.Load(), h.exivFallback.Load(), h.counts[6].Load())
 }
 func main() {
 	slots := flag.Int("slots", 4, "parallel streams")

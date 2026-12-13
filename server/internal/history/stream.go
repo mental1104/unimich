@@ -27,6 +27,7 @@ const (
 	ReadDate
 	WriteDate
 	AuditDate
+	VideoDate
 )
 
 type key struct{}
@@ -164,6 +165,9 @@ func Try(ctx context.Context, id string, op Op, makePayload func() ([]byte, erro
 	mask := byte(1)
 	if op == ReadDate || op == WriteDate {
 		mask = 2
+	}
+	if op == VideoDate {
+		mask = 8
 	}
 	if op == AuditDate {
 		mask = 4

@@ -22,12 +22,13 @@ func TestTimelineLiveScope(t *testing.T) {
 	}
 	defer conn.Close(ctx)
 	_, err = conn.Exec(ctx, `
- CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea);
+ CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea);
  CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz);
  CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
  CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text);
  INSERT INTO asset(id,type,"deletedAt","isOffline") SELECT md5(i::text)::uuid,CASE WHEN i=4 THEN 'VIDEO' ELSE 'IMAGE' END,CASE WHEN i=2 THEN now() END,i=3 FROM generate_series(1,4) i;
  INSERT INTO asset(id,type,"deletedAt","isOffline") VALUES (md5('5')::uuid,'VIDEO',now(),false),(md5('6')::uuid,'VIDEO',NULL,true),(md5('7')::uuid,'VIDEO',NULL,false);
+ INSERT INTO asset(id,type,visibility,"isOffline") VALUES(md5('8')::uuid,'VIDEO','hidden',false);
  INSERT INTO asset_exif SELECT id,now() FROM asset WHERE id<>md5('7')::uuid;
  INSERT INTO asset_metadata("assetId",key) SELECT id,'fork.timeline-date-freeze' FROM asset;
  INSERT INTO fork_asset_task_status("assetId","taskName",status) SELECT id,'timeline-date-freeze','failed' FROM asset;`)
@@ -37,11 +38,11 @@ func TestTimelineLiveScope(t *testing.T) {
 	q := sqlcgen.New(conn)
 	for _, want := range []int32{1, 2} {
 		row, err := q.TimelineDateTotals(ctx)
-		if err != nil || row.Videos != want+1 || row.VideoDates != want || row.Total != want || row.Failed != want || row.Frozen != want {
+		if err != nil || row.HiddenVideos != 1 || row.Videos != want+1 || row.VideoDates != want || row.Total != 2*want+1 || row.Failed != row.Total || row.Frozen != row.Total || row.VideoProcessed != want+1 || row.VideoFailed != want+1 {
 			t.Fatal(row, err)
 		}
 		ids, err := q.FailedTimelineDates(ctx)
-		if err != nil || len(ids) != int(want) {
+		if err != nil || len(ids) != int(2*want+1) {
 			t.Fatal(ids, err)
 		}
 		if _, err = conn.Exec(ctx, `UPDATE asset SET "deletedAt"=NULL WHERE "deletedAt" IS NOT NULL`); err != nil {
@@ -49,11 +50,14 @@ func TestTimelineLiveScope(t *testing.T) {
 		}
 	}
 	if _, err = conn.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped';
+ UPDATE fork_asset_task_status SET status='completed',"errorMessage"='TIMELINE_VIDEO_USER_CONFIRMED' WHERE "assetId"=md5('5')::uuid;
+ UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_VIDEO_PRESENT' WHERE "assetId"=md5('7')::uuid;
+ UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_VIDEO_MISSING' WHERE "assetId"=md5('4')::uuid;
  UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_EXIF_PRESENT' WHERE "assetId"=md5('1')::uuid;`); err != nil {
 		t.Fatal(err)
 	}
 	row, err := q.TimelineDateTotals(ctx)
-	if err != nil || row.Skipped != 2 || row.Existing != 1 || row.Written != 0 {
+	if err != nil || row.Skipped != 4 || row.VideoConfirmed != 1 || row.Completed != 1 || row.VideoExisting != 1 || row.VideoMissing != 1 || row.Existing != 1 || row.Written != 0 {
 		t.Fatal(row, err)
 	}
 }

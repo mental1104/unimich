@@ -10,27 +10,35 @@ const TimelineDateMaxConcurrency = 8
 
 // 日期队列仍用 skipped 终态，区分已核验原片和无法安全补写的原因。
 const (
+	TimelineVideoPresent    WorkerJobOutcome = "TIMELINE_VIDEO_PRESENT"
+	TimelineVideoMissing    WorkerJobOutcome = "TIMELINE_VIDEO_MISSING"
 	TimelineExifPresent     WorkerJobOutcome = "TIMELINE_EXIF_PRESENT"
 	TimelineExifProtected   WorkerJobOutcome = "TIMELINE_EXIF_PROTECTED"
 	TimelineExifUnsupported WorkerJobOutcome = "TIMELINE_EXIF_UNSUPPORTED"
 )
 
-// TimelineDateTotals 只统计当前在线且未删除的图片，保留历史账本。
+// TimelineDateTotals 主进度只统计在线、未删除且非隐藏的图片和视频，保留历史账本。
 type TimelineDateTotals struct {
-	// total 和队列字段沿用图片范围。视频数据库日期不证明视频内嵌时间。
-	Videos      int64 `json:"videos"`
-	VideoDates  int64 `json:"videoDates"`
-	Written     int64 `json:"written"`
-	Existing    int64 `json:"existing"`
-	Protected   int64 `json:"protected"`
-	Unsupported int64 `json:"unsupported"`
-	Total       int64 `json:"total"`
-	Frozen      int64 `json:"frozen"`
-	Completed   int64 `json:"completed"`
-	Skipped     int64 `json:"skipped"`
-	Failed      int64 `json:"failed"`
-	Running     int64 `json:"running"`
-	Queued      int64 `json:"queued"`
+	// 视频是总数的子集。数据库日期不证明视频内嵌时间。
+	VideoConfirmed int64 `json:"videoConfirmed"`
+	HiddenVideos   int64 `json:"hiddenVideos"`
+	VideoProcessed int64 `json:"videoProcessed"`
+	VideoExisting  int64 `json:"videoExisting"`
+	VideoMissing   int64 `json:"videoMissing"`
+	VideoFailed    int64 `json:"videoFailed"`
+	Videos         int64 `json:"videos"`
+	VideoDates     int64 `json:"videoDates"`
+	Written        int64 `json:"written"`
+	Existing       int64 `json:"existing"`
+	Protected      int64 `json:"protected"`
+	Unsupported    int64 `json:"unsupported"`
+	Total          int64 `json:"total"`
+	Frozen         int64 `json:"frozen"`
+	Completed      int64 `json:"completed"`
+	Skipped        int64 `json:"skipped"`
+	Failed         int64 `json:"failed"`
+	Running        int64 `json:"running"`
+	Queued         int64 `json:"queued"`
 }
 
 // TimelineDateProgress 是原控制面公开状态，停用时仍返回数据库计数但控制字段为 false/null。

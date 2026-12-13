@@ -91,13 +91,13 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
     // 旧版服务只返回任务终态，无法证明原片已有拍摄日期。
     const { total } = timeline;
     if (!Number.isFinite(total)) return { state: timeline.state, stale: timelineStale };
-    // 终态包含失败和跳过。视频不进入图片任务，也不作为原片 EXIF 的核验依据。
+    // 终态包含失败和跳过。视频只有原片核验通过才计入覆盖率，数据库日期不作为证据。
     const processed = timeline.completed + timeline.skipped + timeline.failed;
     const settled = total > 0 && processed === total && !timeline.running && !timeline.queued;
     const covered =
       timeline.existing === undefined || timeline.written === undefined
         ? undefined
-        : timeline.existing + timeline.written;
+        : timeline.existing + timeline.written + (timeline.videoExisting ?? 0);
     let state: PipelineState = timeline.state;
     if (state === 'idle' && total > 0) {
       if (timelineStale) state = 'loading';

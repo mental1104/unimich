@@ -37,7 +37,7 @@ func (s *TimelineDates) Close() {
 	s.work.Wait()
 }
 
-// Progress 在 ctx 下按在线图片范围读取账本和控制；状态优先级为 disabled、paused、running、queued、failed、idle。
+// Progress 在 ctx 下按在线图片和视频范围读取账本和控制；状态优先级为 disabled、paused、running、queued、failed、idle。
 func (s *TimelineDates) Progress(ctx context.Context) (domain.TimelineDateProgress, error) {
 	counts, e := s.store.TimelineDateTotals(ctx)
 	if e != nil {
@@ -165,7 +165,7 @@ func (s *TimelineDates) requestReconciliation() {
 // timelineFailureCode 只允许原大写错误码进入账本，不保存未知作业错误中的路径或 EXIF。
 var timelineFailureCode = regexp.MustCompile(`^[A-Z_]+$`)
 
-// reconcile 按原 100 个待执行预算发现元数据就绪图片；已存在原生失败任务只修复账本，不无限重投。
+// reconcile 按原 100 个待执行预算发现元数据就绪的图片和视频；已存在原生失败任务只修复账本，不无限重投。
 func (s *TimelineDates) reconcile(ctx context.Context) error {
 	control, e := s.queue.Control(ctx)
 	if e != nil {

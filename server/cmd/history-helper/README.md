@@ -32,3 +32,9 @@ bash "$D/run.sh" run
 在私有目录中将可信的 Exiv2 命令行程序及依赖安装到可运行的状态，入口为 `tools/exiv2`，用 `"$D/tools/exiv2" -V` 验证。已测试 Darwin arm64 0.28.9。协助进程每轮启动时检测入口，未安装则直接使用 ExifTool。移走该入口后，下一轮恢复原逻辑。用 `UNIMICH_TEST_EXIV2="$D/tools/exiv2" UNIMICH_TEST_TOOL="$D/tools/exiftool" go test -count=1 ./cmd/history-helper` 验证。
 
 仅 JPEG、PNG 的历史日期核验和写后临时副本复核使用 Exiv2，只接受唯一、合法的原始 EXIF 时间，副本另需时区与目标一致。缺值、重复、警告、异常或超时均回到 ExifTool。完整标签检查、写入和 NAS 最终验证不变。日志中的 exiv_audit 和 exiv_stage 分别统计两处命中次数，exiftool_fallback 包含不适用的输入，均不是资产完成数。
+
+## 视频核验
+
+视频使用单独的清单标记 8，仅接收指定资产电影头的前 4096 字节以内数据。助手检查 mvhd 创建时间，不能确认时由 worker 读取容器中的其他日期标签。没有助手时 worker 执行相同检查。视频不进入图片补写流程。
+
+日期固化主进度排除隐藏资产，视频单列用户确认、原片实测、未检出和失败。用户确认是任务终态，不增加原片实测数。已排队的旧消息不会重新打开已确认的视频。显式重新排队前应先确认是否要撤销该状态。

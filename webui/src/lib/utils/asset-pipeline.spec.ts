@@ -288,6 +288,19 @@ it('counts only verified original EXIF and confirmed writes', () => {
   };
   const snapshot = { queues: [], timelineStale: false, iphoneStale: false, timeline };
   const node = { queue: 'timeline' as const };
+  const videos = { ...timeline, total: 12, videos: 2, videoDates: 2, videoExisting: 0 };
+  expect(pipelineRuntime(node, { ...snapshot, timeline: videos }, false)).toMatchObject({
+    state: 'incomplete',
+    dateCoverage: 10,
+    coverage: { completed: 10, total: 12 },
+  });
+  expect(
+    pipelineRuntime(
+      node,
+      { ...snapshot, timeline: { ...videos, skipped: 10, videoExisting: 1, videoMissing: 1 } },
+      false,
+    ),
+  ).toMatchObject({ dateSettled: true, dateCoverage: 11, coverage: { completed: 12, total: 12 } });
   expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
     state: 'completed',
     dateCoverage: 10,
@@ -309,6 +322,13 @@ it('counts only verified original EXIF and confirmed writes', () => {
   expect(
     pipelineRuntime(node, { ...snapshot, timeline: { ...timeline, skipped: 6, existing: 6 } }, false),
   ).toMatchObject({ state: 'incomplete', dateSettled: false, coverage: { completed: 8, total: 10 } });
+  expect(
+    pipelineRuntime(
+      node,
+      { ...snapshot, timeline: { ...videos, completed: 4, hiddenVideos: 3, videoConfirmed: 2 } },
+      false,
+    ),
+  ).toMatchObject({ dateSettled: true, dateCoverage: 10, coverage: { completed: 12, total: 12 } });
   expect(pipelineRuntime(node, { ...snapshot, timelineStale: true }, false).state).toBe('loading');
   for (const [changes, state] of [
     [{ videos: 2, videoDates: 2 }, 'completed'],

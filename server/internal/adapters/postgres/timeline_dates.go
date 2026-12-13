@@ -7,18 +7,18 @@ import (
 	"time"
 )
 
-// TimelineDateTotals 在 ctx 下统一在线图片范围及数据库 integer 溢出语义。
+// TimelineDateTotals 在 ctx 下统一在线图片和视频范围及数据库 integer 溢出语义。
 func (s *MediaStore) TimelineDateTotals(ctx context.Context) (domain.TimelineDateTotals, error) {
 	r, e := s.q.TimelineDateTotals(ctx)
-	return domain.TimelineDateTotals{Videos: int64(r.Videos), VideoDates: int64(r.VideoDates), Written: int64(r.Written), Existing: int64(r.Existing), Protected: int64(r.Protected), Unsupported: int64(r.Unsupported), Total: int64(r.Total), Frozen: int64(r.Frozen), Completed: int64(r.Completed), Skipped: int64(r.Skipped), Failed: int64(r.Failed), Running: int64(r.Running), Queued: int64(r.Queued)}, e
+	return domain.TimelineDateTotals{HiddenVideos: int64(r.HiddenVideos), VideoConfirmed: int64(r.VideoConfirmed), VideoProcessed: int64(r.VideoProcessed), VideoExisting: int64(r.VideoExisting), VideoMissing: int64(r.VideoMissing), VideoFailed: int64(r.VideoFailed), Videos: int64(r.Videos), VideoDates: int64(r.VideoDates), Written: int64(r.Written), Existing: int64(r.Existing), Protected: int64(r.Protected), Unsupported: int64(r.Unsupported), Total: int64(r.Total), Frozen: int64(r.Frozen), Completed: int64(r.Completed), Skipped: int64(r.Skipped), Failed: int64(r.Failed), Running: int64(r.Running), Queued: int64(r.Queued)}, e
 }
 
-// TimelineDateImage 在 ctx 下检查原在线图片条件，管理员不附加 owner/PIN 条件。
+// TimelineDateImage 在 ctx 下检查原在线图片和视频条件，管理员不附加 owner/PIN 条件。
 func (s *MediaStore) TimelineDateImage(ctx context.Context, id string) (bool, error) {
 	return s.q.TimelineDateImage(ctx, id)
 }
 
-// FailedTimelineDates 返回 ctx 下最多 100 条在线图片失败记录。
+// FailedTimelineDates 返回 ctx 下最多 100 条在线图片和视频失败记录。
 func (s *MediaStore) FailedTimelineDates(ctx context.Context) ([]string, error) {
 	return s.q.FailedTimelineDates(ctx)
 }
