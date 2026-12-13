@@ -1,3 +1,8 @@
+2026-12-13 Web 相簿封面右键排除和恢复
+- 来源 dev e1c20314f，沿用官方 v3.4.2，未同步上游。AlbumsList、AlbumCardGroup、AlbumsTable、AlbumsTableRow 和 SavedSearchCard 复用个人目录与 album-group.service 菜单，支持普通和智能相簿及中英文提示。与详情页共用账号设置，未修改相簿成员、API、数据库或原生端。
+- Mac 内置盘复用 Web 构建缓存。Web 3.4.2 ESLint、tsc、Svelte、Vite、22 项单测通过。本地及 NAS 静态页面配模拟接口各通过 31 项 Chromium 测试，包括封面排除、刷新恢复、时间线及照片右键。未验证真实账号。中文菜单截图见交付 20261213-cover-exclusion。
+- NAS Web 发布核验 1332 文件、入口及健康状态，随后有并行发布。若菜单异常，撤销本补丁重建。发布前备份 web-cover-exclusion-20261213/previous.tar.gz。
+
 2026-12-13 探索页从每个主题最多 200 张照片中随机轮换封面
 - 来源 dev f71c7941b，交付时保留至 cb74af788 的并行更新，沿用官方 v3.4.2，未同步上游。Go search_collection 增加 Fork 专用 coverIds 模式，按权限只返回可见照片 ID，保留旧模式。更新 openapi/README.md，无数据库、官方 SDK 或原生客户端变更。
 - Web 3.4.2 探索页、collection.query、ExploreThemeCover 与 cover-cycle 按账号和主题在标签页内记录展示进度，完整洗牌后再开始下一轮，候选多于一张时避免首尾相同。「最新」优先新入库，约 6.5 秒切换，八个静态主题错峰后每 14 秒切换。可见卡片最多预取下一张，保留悬停、聚焦、后台、减少动态效果时暂停。主题成员不变。

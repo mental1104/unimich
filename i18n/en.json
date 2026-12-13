@@ -570,6 +570,7 @@
   "album_exclude": "Exclude from timeline",
   "album_exclude_hint": "Hide this album’s photos and videos from your timelines. They remain available in Albums. Click again to restore.",
   "album_excluded": "Excluded from timeline",
+  "album_restore_timeline": "Restore to timeline",
   "album_filter_favorites": "My favorites",
   "album_filter_my_likes": "Liked by me",
   "album_filter_any_likes": "Liked by anyone",

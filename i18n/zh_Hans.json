@@ -564,6 +564,7 @@
   "album_exclude": "从时间线排除",
   "album_exclude_hint": "仅对你的账号生效。相簿里的照片和视频仍可在相册中查看，再次点击可恢复。",
   "album_excluded": "已从时间线排除",
+  "album_restore_timeline": "恢复到时间线",
   "album_filter_favorites": "我收藏的",
   "album_filter_my_likes": "我点赞的",
   "album_filter_any_likes": "有人点赞的",

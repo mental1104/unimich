@@ -8,7 +8,7 @@
     type SearchPresetFolder,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { moveAlbumAction } from '#lib/services/album-group.service.ts';
+  import { moveAlbumAction, timelineExclusionAction } from '#lib/services/album-group.service.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
@@ -21,6 +21,7 @@
   import { page } from '$app/state';
 
   let {
+    exclusions,
     preset,
     folders,
     groupNames = [],
@@ -30,6 +31,7 @@
     selected = false,
     toggle,
   }: {
+    exclusions?: ReadonlySet<string>;
     preset: SearchPreset;
     folders: SearchPresetFolder[];
     groupNames?: string[];
@@ -46,6 +48,7 @@
       onAction: () => modalManager.show(SavedSearchEditor, { preset, folders, groupNames }),
     },
     moveAlbumAction($t, preset.id),
+    timelineExclusionAction($t, 'smart:' + preset.id, exclusions),
   ]);
   let element: HTMLElement;
   let visible = $state(false);

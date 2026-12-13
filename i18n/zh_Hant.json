@@ -563,6 +563,7 @@
   "album_exclude": "從時間軸排除",
   "album_exclude_hint": "僅對你的帳號生效。相簿中的照片和影片仍可在相冊中查看，再次點擊可復原。",
   "album_excluded": "已從時間軸排除",
+  "album_restore_timeline": "復原至時間軸",
   "album_filter_favorites": "我收藏的",
   "album_filter_my_likes": "我按讚的",
   "album_filter_result_count": "篩選結果：{count} 項",

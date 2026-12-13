@@ -12,7 +12,7 @@ import { availableGroupKey, categoryFor, groupLabel, smartEntries } from '#lib/u
 import { handleError } from '#lib/utils/handle-error.ts';
 import type { AlbumResponseDto } from '@immich/sdk';
 import { menuManager, modalManager, type ActionItem } from '@immich/ui';
-import { mdiFolderMoveOutline, mdiRenameOutline, mdiTrashCanOutline } from '@mdi/js';
+import { mdiEyeOffOutline, mdiEyeOutline, mdiFolderMoveOutline, mdiRenameOutline, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 
 export type GroupTarget =
@@ -47,6 +47,22 @@ export async function manageAlbumGroup($t: MessageFormatter, target: GroupTarget
   } catch (error) {
     handleError(error, $t('error_loading_albums'));
   }
+}
+
+export function timelineExclusionAction(
+  $t: MessageFormatter,
+  key: string,
+  exclusions?: ReadonlySet<string>,
+): ActionItem {
+  const excluded = exclusions?.has(key);
+  return {
+    title: excluded ? $t('album_restore_timeline') : $t('album_exclude'),
+    icon: excluded ? mdiEyeOutline : mdiEyeOffOutline,
+    $if: () => !!exclusions,
+    onAction: async () => {
+      await executeMutation(albumCategoryMutation, [{ method: 'PUT', key, enabled: !excluded }]);
+    },
+  };
 }
 
 export function moveAlbumAction($t: MessageFormatter, album: AlbumResponseDto | string): ActionItem {

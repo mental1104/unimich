@@ -3,6 +3,7 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { AlbumUserRole } from '@immich/sdk';
 
+const smartId = crypto.randomUUID();
 const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
 
 test.beforeEach(async ({ api, context, data }) => {
@@ -25,7 +26,7 @@ test.beforeEach(async ({ api, context, data }) => {
     return r.fulfill({ json: {} });
   });
   const rule = {
-    id: crypto.randomUUID(),
+    id: smartId,
     folderId: folder.id as string | null,
     name: 'Automatic',
     conditions: { city: 'Kyoto' },
@@ -451,3 +452,41 @@ test('a failed category assignment leaves the dragged album in its original grou
   ).toContainText('3');
   expect(api.updateAlbumInfo).not.toHaveBeenCalled();
 });
+
+for (const [name, key] of [
+  ['One', ids[0]],
+  ['Automatic', 'smart:' + smartId],
+]) {
+  test('exclude and restore from the album cover menu: ' + name, async ({ page, context, api }) => {
+    const excluded = new Set<string>();
+    await context.route('**/api/fork/album-categories', (r) =>
+      r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [...excluded] } }),
+    );
+    await context.route('**/api/fork/album-categories/timeline-exclusion', (r) => {
+      const body = r.request().postDataJSON();
+      if (body.enabled) excluded.add(body.key);
+      else excluded.delete(body.key);
+      return r.fulfill({ json: {} });
+    });
+    await page.goto(Route.albums());
+    const card = page.getByRole('main').getByRole('link', { name, exact: true });
+    const toggle = async (enabled: boolean) => {
+      await card.click({ button: 'right' });
+      const saved = page.waitForResponse((response) => response.url().endsWith('/timeline-exclusion'));
+      await page
+        .getByRole('menuitem', { name: enabled ? 'album_exclude' : 'album_restore_timeline', exact: true })
+        .click();
+      const response = await saved;
+      const request = response.request();
+      expect(request.method()).toBe('PUT');
+      expect(request.postDataJSON()).toMatchObject({ key, enabled });
+      await expect(card).toBeVisible();
+    };
+    await toggle(true);
+    await page.reload();
+    await toggle(false);
+    await card.click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'album_exclude', exact: true })).toBeVisible();
+    expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+  });
+}
