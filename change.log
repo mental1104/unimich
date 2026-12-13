@@ -1,3 +1,8 @@
+2026-12-13 修复 Web 相簿排除设置保存失败
+- 基于 dev 59e3e5cd7，沿用官方 v3.4.2，未同步上游。线上 PUT /api/fork/album-categories/timeline-exclusion 返回 400。Go httpapi/album_categories.go 为 key、enabled 显式标注 JSON 名，使严格解码保留相簿键和布尔值，恢复时 false 与缺失仍可区分。保留身份校验、按账号存储及探索页例外，无协议、数据库结构、SDK 或客户端改动。
+- 新增 album_categories_test.go，使用 Web 3.4.2 请求体，普通及智能相簿排除和恢复在修复前四项均校验失败，修复后通过。Mac 内置盘复用 Go 缓存，保留同期 pixelsize-1213-r4，go vet 与隔离 PostgreSQL 17、HTTP 共 20 项通过。交付 20261213-exclusion-save 中 save_pg_test.go 额外将处理函数接入临时表，重复开启、关闭共八次均返回 204 并核对存储。未操作真实账号，浏览器端到端未验证。
+- NAS linux/amd64 API exclusionsave-1213-r2 运行镜像摘要一致，健康、ping 通过，未登录 PUT 返回 401。若需回退，撤销本补丁重新构建，部署前配置备份 exclusionsave-1213/api-r2.previous。已核验回收两份本地镜像和各约 1.1 GiB 的传输包，181 MiB 隔离目录移入废纸篓，保留共享缓存及验证记录。
+
 2026-12-13 探索页不受普通和智能相簿时间线排除影响
 - 来源 dev 0cf8290a0，沿用官方 v3.4.2，未同步上游。Web 3.4.2 collection.query.ts 的探索封面和最新照片请求省略 forkExclusions，已有主题详情沿用原相簿范围。照片、视频、收藏和随机浏览保持过滤。更新中英文提示、openapi/README.md 与 themes.spec.ts。未改鉴权、可见性、API、数据库或原生端。
 - 旧版 NAS 页面配模拟账号复现最新封面携带普通相簿和智能规则。Mac 内置盘复用依赖，ESLint、tsc、Svelte、Vite、2 项单测和 35 项本地 Chromium 测试通过，整合同期智能相簿编辑器后重跑 8 项通过。浏览器使用模拟接口，真实账号交互未验证。

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// albumCategoryRoutes 注册五个真实个人目录入口；共享成员可维护自己的目录，不修改相簿实体。
+// albumCategoryRoutes 注册六个真实个人目录入口；共享成员可维护自己的目录，不修改相簿实体。
 func (s *Server) albumCategoryRoutes(r chi.Router) {
 	p := "/api/fork/album-categories"
 	s.route(r, "GET", p, "album.read", false, s.categoryState)
@@ -120,8 +120,8 @@ func (s *Server) categoryAssign(w http.ResponseWriter, r *http.Request, actor do
 
 func (s *Server) categoryExclusion(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	var input struct {
-		Key     string
-		Enabled *bool
+		Key     string `json:"key"`
+		Enabled *bool  `json:"enabled"`
 	}
 	if err := decode(r, &input); err != nil {
 		return err
