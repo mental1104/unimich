@@ -4,8 +4,15 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
+  const sources = {
+    first: 'pipeline.active_first',
+    external: 'pipeline.active_external',
+    internal: 'pipeline.active_internal',
+    watch: 'pipeline.active_watch',
+    scan: 'pipeline.active_scan',
+  } as const;
   type Snapshot = {
-    files: { name: string; batch?: boolean; sidecar?: boolean }[];
+    files: { name: string; source?: keyof typeof sources; batch?: boolean; sidecar?: boolean }[];
     unresolved: number;
     truncated: boolean;
   };
@@ -56,7 +63,10 @@
           <li class="flex items-start gap-2 py-1.5">
             <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-blue-500"></span>
             <bdi class="min-w-0 grow break-all">{file.name}</bdi>
-            {#if file.batch || file.sidecar}<span class="shrink-0 text-xs text-gray-600 dark:text-gray-300"
+            {#if file.source && Object.hasOwn(sources, file.source)}<span class="shrink-0 text-xs text-primary"
+                >{$t(sources[file.source])}</span
+              >
+            {:else if file.batch || file.sidecar}<span class="shrink-0 text-xs text-gray-600 dark:text-gray-300"
                 >{file.sidecar ? 'XMP' : $t('pipeline.active_batch')}</span
               >{/if}
           </li>
@@ -69,7 +79,7 @@
         {$t('pipeline.active_unresolved', { values: { count: result.unresolved } })}
       </p>{/if}
     {#if result.truncated}<p class="text-xs">{$t('pipeline.active_limit')}</p>{/if}
-    {#if result.files.some((file) => file.batch)}<p class="text-xs text-gray-600 dark:text-gray-300">
+    {#if result.files.some((file) => file.batch && !file.source)}<p class="text-xs text-gray-600 dark:text-gray-300">
         {$t('pipeline.active_batch_hint')}
       </p>{/if}
   {:else}

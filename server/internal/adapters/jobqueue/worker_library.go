@@ -201,3 +201,14 @@ func (s *WorkerLibraryProducer) Close() error {
 
 var _ ports.WorkerLibraryJobs = (*WorkerLibraryProducer)(nil)
 var _ ports.WorkerLibraryWorkflowJobs = (*WorkerLibraryProducer)(nil)
+
+// 附在本次执行的作业上，完成时自动移除，重试不复用旧标签。仅记录分类，不保存路径。
+func (s *WorkerLibraryProducer) ReportLibrarySources(ctx context.Context, id string, sources []string) error {
+	raw, err := json.Marshal(sources)
+	if err != nil {
+		return err
+	}
+	return s.client.Eval(ctx, `local n=redis.call("HGET",KEYS[1],"ats")
+ if n then redis.call("HSET",KEYS[1],"librarySources:"..n,ARGV[1]) end
+ return 1`, []string{"immich_bull:library:" + id}, raw).Err()
+}

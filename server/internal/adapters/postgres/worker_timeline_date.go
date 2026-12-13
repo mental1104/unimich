@@ -157,6 +157,19 @@ func (s *IdentityStore) SaveWorkerTimelineRecord(ctx context.Context, id string,
 func workerTimelineUpdate(ctx context.Context, db interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }, id string, plan ports.WorkerTimelinePlan, signature string, manual, record json.RawMessage, publishing bool) error {
+	// 保留 plan.signature 的发布前语义，单独记录替换后的文件身份。
+	var receipt map[string]json.RawMessage
+	if err := json.Unmarshal(record, &receipt); err != nil {
+		return err
+	}
+	if receipt == nil {
+		return errors.New("Invalid timeline receipt")
+	}
+	receipt["publishedSignature"], _ = json.Marshal(signature)
+	record, err := json.Marshal(receipt)
+	if err != nil {
+		return err
+	}
 	checksum, err := hex.DecodeString(plan.AfterChecksum)
 	if err != nil {
 		return err

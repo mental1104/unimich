@@ -175,7 +175,7 @@ func (s *WorkerLibrary) HandleWorkerJob(ctx context.Context, job ports.QueuedJob
 		return s.libraryDelete(ctx, data)
 	case "LibrarySyncFiles":
 		if data.DirectoryWatch != nil {
-			return s.libraryDirectorySync(ctx, data, *data.DirectoryWatch)
+			return s.libraryDirectorySync(ctx, job.ID, data, *data.DirectoryWatch)
 		}
 		return s.libraryImport(ctx, data)
 	case "LibrarySyncFilesQueueAll":

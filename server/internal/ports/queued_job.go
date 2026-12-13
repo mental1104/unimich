@@ -8,6 +8,7 @@ import (
 // QueuedJob 是队列消费边界的只读任务信封；Data 是原持久化 JSON，不包含库句柄。
 // Attempt 从 1 开始，MaxAttempts 保留生产者的有界重试次数；消费者不能改写 payload 或任务 ID。
 type QueuedJob struct {
+	LibrarySources       []string
 	ID, Name, Queue      string
 	Data                 json.RawMessage
 	Attempt, MaxAttempts int64

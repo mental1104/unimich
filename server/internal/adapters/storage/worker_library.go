@@ -70,7 +70,11 @@ func (s *WorkerLibraryFiles) StatWorkerLibrary(ctx context.Context, path string,
 	}
 	modified := info.ModTime()
 	milliseconds := float64(modified.Unix())*1000 + float64(modified.Nanosecond())/1e6
-	return ports.WorkerLibraryStat{Size: info.Size(), MtimeMS: milliseconds, DateMS: math.Trunc(milliseconds), IsDirectory: info.IsDir(), IsFile: info.Mode().IsRegular(), IsSymbolicLink: info.Mode()&os.ModeSymlink != 0}, nil
+	var signature string
+	if !follow && info.Mode().IsRegular() {
+		signature, _ = backupSignature(info)
+	}
+	return ports.WorkerLibraryStat{Signature: signature, Size: info.Size(), MtimeMS: milliseconds, DateMS: math.Trunc(milliseconds), IsDirectory: info.IsDir(), IsFile: info.Mode().IsRegular(), IsSymbolicLink: info.Mode()&os.ModeSymlink != 0}, nil
 }
 
 // RealWorkerLibraryPath 在ctx/原30秒上限下返回真实绝对路径，供目录增量拒绝任何路径祖先的符号链接。

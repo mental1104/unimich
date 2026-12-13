@@ -587,3 +587,38 @@ func retainedLibraryPaths(ctx context.Context, db sqlcgen.DBTX, library string, 
 	}
 	return result, rows.Err()
 }
+
+// WorkerLibraryWatchAssets 先等待日期发布事务释放资产锁，再用新快照读取发布凭据。
+// 只锁本批显式路径，提交后才做文件 I/O，旧记录或不完整状态仍按外部变更刷新。
+func (s *IdentityStore) WorkerLibraryWatchAssets(ctx context.Context, library string, paths []string) ([]ports.LibraryWatchAsset, error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `SELECT id::text FROM asset WHERE "libraryId"=$1 AND "isExternal" IS TRUE AND "backupChecksum" IS NULL AND "originalPath"=ANY($2::text[]) ORDER BY id FOR SHARE`, library, paths)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, tx.Commit(ctx)
+	}
+	rows, err = tx.Query(ctx, `SELECT a.id::text,a."originalPath",
+ COALESCE(m.value->>'publishedSignature',''),a."contentChecksum"
+ FROM asset a LEFT JOIN asset_metadata m ON m."assetId"=a.id AND m.key='fork.timeline-date-freeze'
+ AND a.status='active' AND NOT a."isOffline" AND a."deletedAt" IS NULL
+ AND m.value->>'phase'='embedded' AND m.value#>>'{plan,afterChecksum}'=encode(a."contentChecksum",'hex')
+ WHERE a.id=ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	assets, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ports.LibraryWatchAsset])
+	if err != nil {
+		return nil, err
+	}
+	return assets, tx.Commit(ctx)
+}

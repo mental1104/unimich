@@ -1,3 +1,9 @@
+2026-12-13 目录监听复核日期固化写入，避免重复处理
+- dev 35d32c8e3，官方 v3.4.2 未同步。构建基于 1fee0fd91 加已部署的原片日期补写和本轮补丁，逐个比对集成文件一致。worker_timeline_date 发布与恢复保存写后签名，worker_library 对显式路径先等发布锁、再读新快照，只有在线活动资产的 embedded 计划、内容校验值、两次文件签名与实际 SHA-1 均匹配才跳过强制刷新。旧记录、外部变更和删除仍走原流程，保留手动扫描及重试。未改表结构或官方协议。
+- Fork 管理员 active-files 增加可选 source，按作业尝试和路径位置报告，Web ActiveFiles 与中英文翻译区分首次接入、内部写入复核、外部变更、监听和扫描。Mac 复用缓存，应用测试（隔离副本为旧 inventory 路径提供 doc 映射）、Linux 定向 vet、隔离 PostgreSQL 17 并发发布及 Valkey 9 重试快照通过。Web 3.4.2 类型、Svelte、定向 ESLint、Vite 和 Chromium 模拟接口本地及 NAS 各 9 项通过。未验证真实登录交互、移动端及生产外部编辑。
+- NAS linux/amd64 API 与 worker watch-echo-1213-r1 导入、运行摘要及健康通过，匿名接口 401，Web 1317 文件和入口 a7aaaa91 校验通过。10:52:25–10:52:45 自然写入的 20 项均完成且内容校验一致，截至 10:53 未再提取元数据。旧 worker 曾等待 Btrfs 提交，存储延迟仍可能影响复核。清理 Mac 本轮临时目录约 475 MiB、传输包约 1302 MiB 及隔离测试容器。
+- 如漏刷新，恢复 watch-echo-1213 下 api-r1.previous 和 worker-r1.previous 对应的 original-date-1213-r1/r2，恢复 web-watch-echo-20261213/previous.tar.gz 并重启宿主。旧版忽略新增签名，按受影响资产复查，无需批量重扫。
+
 2026-12-13 原片 EXIF 拍摄日期核验与补写
 - 来源 dev 1fee0fd91，官方 v3.4.2 未同步。保留 Fork 日期队列、控制开关和原片备份校验。worker_timeline_audit 分批读历史跳过及未验证的接管项，校验路径和版本后登记或重入。worker_timeline_date 仅接受原片有效 DateTimeOriginal，保护身份、冲突和不支持格式单列，保留截图文件名规则。timeline_dates.sql 和管理员接口新增 written、existing、protected、unsupported，无数据库迁移，保留旧字段。Web QueueGraph 和 pipeline-runtime 按在线图片统计，旧接口不推定达标。
 - Mac mini 定向 Go 应用测试（含 Switch USB、XMP 冲突）、ExifTool 存储测试、隔离 PostgreSQL 17 范围与并发更新、缺 EXIF 查询、禁用队列测试、go vet 和 linux/amd64 构建通过。Web 3.4.2 的 TypeScript、Svelte、定向 ESLint、Vite、14 项单测、本地及 NAS Chromium 模拟接口各 9 项通过。未验证实体 Switch、移动客户端或全库收尾。

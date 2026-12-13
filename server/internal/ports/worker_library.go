@@ -23,8 +23,14 @@ type WorkerLibraryAsset struct {
 	ContentChecksum          []byte
 }
 
+type LibraryWatchAsset struct {
+	ID, Path, Signature string
+	Checksum            []byte
+}
+
 // WorkerLibraryStat 保存原Stats需要的字段；MtimeMS有亚毫秒精度，DateMS用于原Date.valueOf和导入时间。
 type WorkerLibraryStat struct {
+	Signature                           string
 	Size                                int64
 	MtimeMS, DateMS                     float64
 	IsDirectory, IsFile, IsSymbolicLink bool
@@ -52,6 +58,7 @@ type WorkerLibraryPatch struct {
 
 // WorkerLibraryStore 只访问原库/资产/元数据，保留发布与状态各自的事务和独立提交，不操作原片。
 type WorkerLibraryStore interface {
+	WorkerLibraryWatchAssets(context.Context, string, []string) ([]LibraryWatchAsset, error)
 	WorkerLibrary(context.Context, string) (*WorkerLibrary, error)
 	WorkerLibraries(context.Context, bool) ([]WorkerLibrary, error)
 	WorkerDeletedLibraries(context.Context) ([]WorkerLibrary, error)
@@ -118,6 +125,7 @@ type WorkerLibraryDispatch struct {
 
 // WorkerLibraryJobs 保留原queue/queueAll的边界；Metadata与Sidecar派发复用已经迁移的真实入口。
 type WorkerLibraryJobs interface {
+	ReportLibrarySources(context.Context, string, []string) error
 	QueueWorkerLibrary(context.Context, []WorkerLibraryDispatch) error
 	QueueWorkerLibraryAssetDeletes(context.Context, []string) error
 	QueueWorkerLibrarySidecars(context.Context, []string) error

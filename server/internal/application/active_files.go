@@ -14,6 +14,7 @@ import (
 var activeFileID = regexp.MustCompile(`(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 
 type ActiveFile struct {
+	Source  string `json:"source,omitempty"`
 	Name    string `json:"name"`
 	Batch   bool   `json:"batch,omitempty"`
 	Sidecar bool   `json:"sidecar,omitempty"`
@@ -96,12 +97,25 @@ func resolveActiveFiles(ctx context.Context, node string, jobs []ports.QueuedJob
 			out.Unresolved++
 			continue
 		}
-		for _, p := range paths {
+		for index, p := range paths {
 			if len(out.Files) >= limit {
 				out.Truncated = true
 				break
 			}
-			out.Files = append(out.Files, ActiveFile{Name: p, Batch: batch})
+			source := ""
+			if job.Name == "LibrarySyncFiles" {
+				source = "scan"
+				if watch {
+					source = "watch"
+					if index < len(job.LibrarySources) {
+						switch job.LibrarySources[index] {
+						case "internal", "external", "first":
+							source = job.LibrarySources[index]
+						}
+					}
+				}
+			}
+			out.Files = append(out.Files, ActiveFile{Name: p, Batch: batch, Source: source})
 		}
 		for _, id := range refs {
 			if len(out.Files) >= limit {

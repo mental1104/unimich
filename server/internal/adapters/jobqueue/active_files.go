@@ -2,6 +2,7 @@ package jobqueue
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/mental1104/immich/server/internal/ports"
 	"os"
@@ -14,6 +15,12 @@ for _,id in ipairs(redis.call("LRANGE",KEYS[1],0,100)) do
  local key=ARGV[1]..id
  table.insert(items,redis.call("HGET",key,"name") or "")
  table.insert(items,redis.call("HGET",key,ARGV[2]) or "")
+ local sources=""
+ if ARGV[1]=="immich_bull:library:" then
+ local n=redis.call("HGET",key,"ats")
+ if n then sources=redis.call("HGET",key,"librarySources:"..n) or "" end
+ end
+ table.insert(items,sources)
 end
 return items`
 
@@ -47,8 +54,11 @@ func (s *ManualJobs) ActiveFileJobs(ctx context.Context, node string) ([]ports.Q
 		if err != nil {
 			return nil, err
 		}
-		for i := 0; i < len(rows); i += 2 {
+		for i := 0; i < len(rows); i += 3 {
 			job := ports.QueuedJob{Queue: name, Name: rows[i], Data: []byte(rows[i+1])}
+			if rows[i+2] != "" {
+				_ = json.Unmarshal([]byte(rows[i+2]), &job.LibrarySources)
+			}
 			if name == iphonePreparationName {
 				job.Name = "PhoneFingerprint"
 			}

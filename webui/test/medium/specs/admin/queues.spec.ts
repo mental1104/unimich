@@ -100,6 +100,23 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   const border = await ingestNode.evaluate((element) => getComputedStyle(element).borderColor);
   await ingestNode.click();
   await expect(page.getByText('pipeline.active_empty')).toBeVisible();
+  const sources = ['first', 'external', 'internal', 'watch', 'scan'];
+  await page.route('**/api/fork/active-files?node=library', (route) =>
+    route.fulfill({
+      json: {
+        files: sources.map((source) => ({ name: source + '.png', batch: true, source })),
+        unresolved: 0,
+        truncated: false,
+      },
+    }),
+  );
+  const active = page.getByRole('region', { name: 'pipeline.active_files' });
+  await active.getByRole('button', { name: 'refresh' }).click();
+  for (const source of sources) {
+    await expect(active.getByRole('listitem').filter({ hasText: source + '.png' })).toContainText(
+      'pipeline.active_' + source,
+    );
+  }
   await expect(ingestNode).toHaveCSS('border-color', border);
   await expect(ingestNode.getByText('✅')).toBeVisible();
   await page.keyboard.press('Escape');

@@ -1,10 +1,12 @@
 package application
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,12 +95,17 @@ func (s *WorkerLibrary) libraryCheckDirectoryAssets(ctx context.Context, library
 }
 
 // libraryDirectoryPaths 先按原显式事件刷新已有资产，再筛新并逐个lstat/realpath确认，最后进入真实导入流程。
-func (s *WorkerLibrary) libraryDirectoryPaths(ctx context.Context, library ports.WorkerLibrary, paths []string, refresh bool) error {
-	if refresh {
-		ids, err := s.store.WorkerLibraryDirectoryAssets(ctx, library.ID, paths, nil)
+func (s *WorkerLibrary) libraryDirectoryPaths(ctx context.Context, library ports.WorkerLibrary, paths []string, report func(map[string]string)) error {
+	if report != nil {
+		assets, err := s.store.WorkerLibraryWatchAssets(ctx, library.ID, paths)
 		if err != nil {
 			return err
 		}
+		ids, sources := s.libraryWatchRefresh(ctx, assets, paths)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		report(sources)
 		if err = s.libraryCheckDirectoryAssets(ctx, library, ids, true); err != nil {
 			return err
 		}
@@ -125,7 +132,7 @@ func (s *WorkerLibrary) libraryDirectoryPaths(ctx context.Context, library ports
 }
 
 // libraryDirectorySync 完成原scope守卫、128条显式路径/子树检查和已有资产复查；根失效不会把全库离线。
-func (s *WorkerLibrary) libraryDirectorySync(ctx context.Context, data ports.WorkerLibraryJob, scope ports.WorkerLibraryDirectoryScope) (domain.WorkerJobOutcome, error) {
+func (s *WorkerLibrary) libraryDirectorySync(ctx context.Context, jobID string, data ports.WorkerLibraryJob, scope ports.WorkerLibraryDirectoryScope) (domain.WorkerJobOutcome, error) {
 	library, err := s.store.WorkerLibrary(ctx, data.LibraryID)
 	if err != nil {
 		return "", err
@@ -160,8 +167,24 @@ func (s *WorkerLibrary) libraryDirectorySync(ctx context.Context, data ports.Wor
 			paths = append(paths, path)
 		}
 	}
+	// 面板只显示前 100 项，按原始位置报告，避免同名路径混淆。
+	labels := make([]string, min(len(data.Paths), 100))
+	report := func(sources map[string]string) {
+		changed := false
+		for i := range labels {
+			if source := sources[data.Paths[i]]; source != "" {
+				labels[i] = source
+				changed = true
+			}
+		}
+		if changed && jobID != "" {
+			if err := s.jobs.ReportLibrarySources(ctx, jobID, labels); err != nil {
+				libraryWarn("Library source reporting failed", err)
+			}
+		}
+	}
 	for offset := 0; offset < len(paths); offset += 128 {
-		if err = s.libraryDirectoryPaths(ctx, *library, paths[offset:min(offset+128, len(paths))], true); err != nil {
+		if err = s.libraryDirectoryPaths(ctx, *library, paths[offset:min(offset+128, len(paths))], report); err != nil {
 			return "", err
 		}
 	}
@@ -185,7 +208,7 @@ func (s *WorkerLibrary) libraryDirectorySync(ctx context.Context, data ports.Wor
 				if walkErr != nil {
 					return "", walkErr
 				}
-				if err = s.libraryDirectoryPaths(ctx, *library, batch, false); err != nil {
+				if err = s.libraryDirectoryPaths(ctx, *library, batch, nil); err != nil {
 					return "", err
 				}
 			}
@@ -201,4 +224,41 @@ func (s *WorkerLibrary) libraryDirectorySync(ctx context.Context, data ports.Wor
 		}
 	}
 	return domain.WorkerJobSuccess, nil
+}
+
+// 仅跳过已提交且文件身份、实际内容均一致的日期写入事件。任何不确定情况沿用原刷新逻辑。
+func (s *WorkerLibrary) libraryWatchRefresh(ctx context.Context, assets []ports.LibraryWatchAsset, paths []string) ([]string, map[string]string) {
+	sources := make(map[string]string, len(paths))
+	for _, p := range paths {
+		sources[p] = "first"
+	}
+	var ids []string
+	for _, a := range assets {
+		if s.matchesTimelineWrite(ctx, a) {
+			sources[a.Path] = "internal"
+			continue
+		}
+		sources[a.Path] = "external"
+		ids = append(ids, a.ID)
+	}
+	if skipped := len(assets) - len(ids); skipped > 0 {
+		slog.Info("Library watch verified timeline writes", "skipped", skipped)
+	}
+	return ids, sources
+}
+
+func (s *WorkerLibrary) matchesTimelineWrite(ctx context.Context, a ports.LibraryWatchAsset) bool {
+	if a.Signature == "" || len(a.Checksum) != 20 {
+		return false
+	}
+	stat, err := s.libraryDirectoryStat(ctx, a.Path)
+	if err != nil || stat == nil || !stat.IsFile || stat.Size > 64*1024*1024 || stat.Signature != a.Signature {
+		return false
+	}
+	sum, err := s.files.HashWorkerLibrary(ctx, a.Path)
+	if err != nil || !bytes.Equal(sum, a.Checksum) {
+		return false
+	}
+	after, err := s.libraryDirectoryStat(ctx, a.Path)
+	return err == nil && after != nil && after.Signature == a.Signature
 }
