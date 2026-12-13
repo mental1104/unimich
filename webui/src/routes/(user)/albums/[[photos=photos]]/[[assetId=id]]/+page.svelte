@@ -14,14 +14,14 @@
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery, searchFolderMoveMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { showGroupMenu } from '#lib/services/album-group.service.ts';
+  import { manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
   import { albumMatcher, categoryFor, directoryGroups, smartEntries } from '#lib/utils/album-directory.ts';
   import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
-  import { Button, modalManager } from '@immich/ui';
-  import { mdiArrowDown, mdiArrowUp } from '@mdi/js';
+  import { Button, IconButton, modalManager } from '@immich/ui';
+  import { mdiArrowDown, mdiArrowUp, mdiPlus } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { onDestroy } from 'svelte';
@@ -67,7 +67,12 @@
   const folders = $derived(smartCatalog.data?.folders ?? []);
   const smartAlbums = $derived(smartEntries(smartCatalog.data));
   const groupNames = $derived(
-    [...new Set([...allAlbums, ...smartAlbums].map((album) => album.customGroupName?.trim() || ''))].sort(),
+    [
+      ...new Set([
+        ...[...allAlbums, ...smartAlbums].map((album) => album.customGroupName?.trim() || ''),
+        ...folders.map((f) => f.name.trim()),
+      ]),
+    ].sort(),
   );
   const requestedFolderId = $derived((page.shallow?.url ?? page.url).searchParams.get('folderId'));
   const linkedFolder = $derived(folders.find((f) => f.id === requestedFolderId));
@@ -117,7 +122,21 @@
   );
   const match = $derived(albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default')));
   const matchedAlbums = $derived(categoryAlbums.filter((album) => match(album)));
-  const navigationGroups = $derived(directoryGroups(matchedAlbums, folders, $locale));
+  const navigationGroups = $derived(
+    directoryGroups(
+      matchedAlbums,
+      folders.filter((item) => categoryFor(directory.data, item.name) === categoryId),
+      $locale,
+      !tree.search.trim() && $albumViewSettings.filter !== AlbumFilter.Shared,
+    ),
+  );
+  async function createGroup() {
+    const result = await manageAlbumGroup($t, { action: 'create', category: categoryId });
+    if (!result) return;
+    tree.search = '';
+    categoryId = result.category;
+    selectGroup(result.group);
+  }
   function selectCategory(id: string) {
     categoryId = id;
     selectGroup(null);
@@ -286,11 +305,20 @@
         aria-label={$t('album_group_navigation')}
         class="flex gap-1 overflow-x-auto border-b bg-gray-50 p-2 md:block md:overflow-visible md:border-e md:border-b-0 dark:bg-immich-dark-gray/20"
       >
-        <h2
-          class="hidden w-full px-3 py-2 text-sm font-semibold text-immich-fg/70 md:block dark:text-immich-dark-fg/70"
-        >
-          {$t('group_custom')}
-        </h2>
+        <div class="flex shrink-0 items-center justify-between md:ps-3">
+          <h2 class="hidden text-sm font-semibold text-immich-fg/70 md:block dark:text-immich-dark-fg/70">
+            {$t('group_custom')}
+          </h2>
+          {#if !loadingDirectory}<IconButton
+              icon={mdiPlus}
+              variant="ghost"
+              shape="round"
+              aria-label={$t('album_group_new')}
+              title={$t('album_group_new')}
+              disabled={!directory.data || !smartCatalog.data}
+              onclick={createGroup}
+            />{/if}
+        </div>
         {#if loadingDirectory}<p role="status" class="px-3 py-2 text-sm">{$t('loading')}</p>{:else}<button
             type="button"
             class="mb-1 flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-gray-100 md:w-full dark:hover:bg-immich-dark-gray {groupName ===

@@ -22,21 +22,36 @@
     onClose: (result?: { group: string | null; category: string }) => void;
   };
   const { target, members, folders, names, directory, onClose }: Props = $props();
-  const source = target.action === 'album' ? members[0].customGroupName?.trim() || '' : target.name;
-  const parent = categoryFor(directory, source);
+  const source =
+    target.action === 'create'
+      ? ''
+      : target.action === 'album'
+        ? members[0].customGroupName?.trim() || ''
+        : target.name;
+  const parent = target.action === 'create' ? target.category : categoryFor(directory, source);
   const folder = folders.find((item) => item.name.trim() === source);
   const regular = members.filter((item) => 'albumUsers' in item);
   const readOnly = target.action !== 'move' && regular.some((item) => !isAlbumEditor(item));
   const categories = $derived([{ id: '', name: $t('album_category_default') }, ...directory.categories]);
   const moving = target.action === 'album' || target.action === 'move';
-  const title = $derived($t(moving ? 'album_move_category' : target.action === 'rename' ? 'rename' : 'delete'));
+  const title = $derived(
+    $t(
+      target.action === 'create'
+        ? 'album_group_new'
+        : moving
+          ? 'album_move_category'
+          : target.action === 'rename'
+            ? 'rename'
+            : 'delete',
+    ),
+  );
   let category = $state(parent);
   let name = $state(source);
   let create = $state(false);
   let busy = $state(false);
   let failed = $state(false);
   const choices = $derived([...new Set([...names, ''])].filter((item) => categoryFor(directory, item) === category));
-  const needsName = $derived(target.action === 'rename' || create);
+  const needsName = $derived(target.action === 'create' || target.action === 'rename' || create);
   const duplicate = $derived(
     needsName && name.trim() !== source && [...names, ...folders.map((item) => item.name.trim())].includes(name.trim()),
   );
@@ -69,6 +84,10 @@
   async function apply() {
     if (target.action === 'move') return assign(source, category);
     const next = target.action === 'delete' ? '' : name.trim();
+    if (target.action === 'create') {
+      if (!(await resolveAlbumFolder(next))) return false;
+      return assign(next, category);
+    }
     const single = members[0];
     if (target.action === 'album' && 'preset' in single) {
       const folderId = await resolveAlbumFolder(next);
@@ -136,11 +155,11 @@
         void submit();
       }}
     >
-      <p class="font-medium wrap-anywhere">
-        {target.action === 'album'
-          ? members[0].albumName
-          : source + ' · ' + $t('albums_count', { values: { count: members.length } })}
-      </p>
+      {#if target.action !== 'create'}<p class="font-medium wrap-anywhere">
+          {target.action === 'album'
+            ? members[0].albumName
+            : source + ' · ' + $t('albums_count', { values: { count: members.length } })}
+        </p>{/if}
       {#if readOnly}
         <p role="alert">{$t('album_group_read_only')}</p>
       {:else if target.action === 'delete'}

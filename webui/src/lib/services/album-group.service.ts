@@ -11,10 +11,13 @@ import { menuManager, modalManager, type ActionItem } from '@immich/ui';
 import { mdiFolderMoveOutline, mdiRenameOutline, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 
-export type GroupTarget = { action: 'rename' | 'delete' | 'move'; name: string } | { action: 'album'; id: string };
+export type GroupTarget =
+  | { action: 'create'; category: string }
+  | { action: 'rename' | 'delete' | 'move'; name: string }
+  | { action: 'album'; id: string };
 
 // 始终读取完整目录，搜索和所有权筛选不能把整组操作缩小成当前屏幕上的几张卡片。
-async function manageAlbumGroup($t: MessageFormatter, target: GroupTarget) {
+export async function manageAlbumGroup($t: MessageFormatter, target: GroupTarget) {
   try {
     const [regular, catalog, directory] = await Promise.all([
       queryClient.fetchQuery({ ...getAllAlbumsQuery(), staleTime: 0 }),
@@ -22,11 +25,20 @@ async function manageAlbumGroup($t: MessageFormatter, target: GroupTarget) {
       queryClient.fetchQuery(getAlbumCategoriesQuery()),
     ]);
     const albums = [...regular, ...smartEntries(catalog)];
-    const members = albums.filter((item) =>
-      target.action === 'album' ? item.id === target.id : item.customGroupName?.trim() === target.name,
-    );
-    if (members.length === 0) throw new Error('Album group changed');
-    const names = [...new Set(albums.map((item) => item.customGroupName?.trim() || ''))];
+    const members =
+      target.action === 'create'
+        ? []
+        : albums.filter((item) =>
+            target.action === 'album' ? item.id === target.id : item.customGroupName?.trim() === target.name,
+          );
+    const folderNames = catalog.folders.map((item) => item.name.trim());
+    if (
+      target.action !== 'create' &&
+      members.length === 0 &&
+      (target.action === 'album' || !folderNames.includes(target.name))
+    )
+      throw new Error('Album group changed');
+    const names = [...new Set([...albums.map((item) => item.customGroupName?.trim() || ''), ...folderNames])];
     return await modalManager.show(AlbumGroupModal, { target, members, names, directory, folders: catalog.folders });
   } catch (error) {
     handleError(error, $t('error_loading_albums'));

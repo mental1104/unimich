@@ -1,3 +1,9 @@
+2026-12-13 相册页直接新建自定义分组
+- 来源 dev a9491a54d，沿用官方 v3.4.2，未同步上游。Fork Web 相册导航标题旁新增加号，窄屏在导航开头。album-group.service 和 AlbumGroupModal 复用个人文件夹及大组归属流程，拒绝空白和重名，保存后选中新组。空组可刷新、移动相册到组内及用右键管理。搜索和只看共享时沿用匹配过滤。
+- album_categories.sql 和 sqlc v1.31.1 生成查询在读写归属时识别本人空文件夹，不改表、接口结构和原生端。分组创建和归属分两次写，第二步失败会提示部分完成，可右键移动分组。
+- Mac 复用依赖和缓存。Darwin 直接测试因已有 Linux inotify 依赖无法编译，改在 Linux 下执行。独立 PostgreSQL 17 的 TestEmptyAlbumGroupVisibility 验证本人和其他用户隔离通过，Go vet 通过。Mac Apple Container 构建 linux/amd64 API，NAS 导入配置摘要一致，addgroup-1213-r1 健康，匿名目录请求 401。Web v3.4.2 Vite、ESLint、TS、Svelte、相册 Vitest 22 项通过，Chromium 本地与 NAS 静态页各 12 项通过，包括重名、刷新与移入。模拟接口，未写真实相册，原生端未验证。
+- 清理本轮隔离目录和传输包约 4.3 GiB，保留校验和及回退资料。异常时恢复 web-add-group-20261213/previous.tar.gz 和 addgroup-1213/api-r1.previous，重建 API 容器。旧查询不显示空组归属，已创建文件夹保留。
+
 2026-12-13 相册仅封面模式常驻显示名称
 - 来源 dev a5d9f2a6c，沿用官方 v3.4.2，未同步上游。Fork Web 的 AlbumCard.svelte 和 SavedSearchCard.svelte 移除仅封面标题层的透明度切换，普通与智能相册保留原有底部渐变白字、两行截断及菜单交互。详情与列表布局、API、数据库和原生客户端不变。
 - Mac 复用依赖，Vite、ESLint、TypeScript、Svelte 检查通过，相册 Vitest 22 项通过。smart-album-grid.spec.ts 新增悬停前和移开后的标题层透明度断言。Chromium 本地和 NAS Web 各 11 项通过，使用模拟接口，真实登录与原生端未验证。

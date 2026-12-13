@@ -18,6 +18,11 @@ test.beforeEach(async ({ api, context, data }) => {
   const empty = { id: crypto.randomUUID(), name: 'Empty' };
   const groups = new Map([['Away', category.id]]);
   const folder = { id: crypto.randomUUID(), name: 'Mixed' };
+  const folders = [folder];
+  await context.route('**/api/fork/search-presets/folders', (r) => {
+    folders.push({ id: crypto.randomUUID(), name: r.request().postDataJSON().name });
+    return r.fulfill({ json: {} });
+  });
   const rule = {
     id: crypto.randomUUID(),
     folderId: folder.id as string | null,
@@ -40,7 +45,7 @@ test.beforeEach(async ({ api, context, data }) => {
     return r.fulfill({ json: {} });
   });
   await context.route('**/api/fork/search-presets/catalog', (r) =>
-    r.fulfill({ json: { folders: folder.name ? [folder] : [], presets: [rule] } }),
+    r.fulfill({ json: { folders: folders.filter((item) => item.name), presets: [rule] } }),
   );
   await context.route('**/api/fork/search-presets/folders/' + folder.id, (r) => {
     if (r.request().method() === 'DELETE') {
@@ -197,4 +202,32 @@ test('starts in the default category and resolves old group links without an agg
     'true',
   );
   await expect(groups.getByRole('button', { name: /Mixed/ })).toBeVisible();
+});
+
+test('creates an empty custom group in the selected category and offers it as a move target', async ({ page, api }) => {
+  await page.goto(Route.albums());
+  const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+  const category = (name: string) => page.getByRole('main').getByRole('button', { name, exact: true });
+  await category('Trips').click();
+  await nav.getByRole('button', { name: 'album_group_new' }).click();
+  const dialog = page.getByRole('dialog');
+  const save = dialog.locator('button[type=submit]');
+  await expect(save).toBeDisabled();
+  await dialog.getByRole('textbox').fill(' Mixed ');
+  await expect(save).toBeDisabled();
+  await dialog.getByRole('textbox').fill(' Winter ');
+  await save.click();
+  const group = nav.getByRole('button', { name: /Winter/ });
+  await expect(group).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(group).toContainText('0');
+  await category('album_category_default').click();
+  await expect(group).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'One', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'album_move_category' }).click();
+  await dialog.locator('select').first().selectOption({ label: 'Trips' });
+  await dialog.locator('select').last().selectOption({ label: 'Winter' });
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName: 'Winter' } });
 });

@@ -1,12 +1,13 @@
 -- name: AlbumCategories :many
 SELECT id,name FROM public.fork_album_category WHERE "userId"=$1 ORDER BY name;
 
--- 只返回当前用户仍有可见相簿的映射，不把别人的目录共享给当前用户。
+-- 只返回当前用户有可见相簿或自建空分组的映射，不把别人的目录共享给当前用户。
 -- name: AlbumCategoryGroups :many
 SELECT m."groupName",m."categoryId" FROM public.fork_album_group_category m
 JOIN public.fork_album_category c ON c.id=m."categoryId" WHERE m."userId"=$1 AND c."userId"=$1
 AND (EXISTS(SELECT 1 FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
 WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))=m."groupName")
+OR EXISTS(SELECT 1 FROM public.fork_search_preset_folder f WHERE f."userId"=$1 AND trim(f.name)=m."groupName")
 OR EXISTS(SELECT 1 FROM public.fork_search_preset p LEFT JOIN public.fork_search_preset_folder f ON f.id=p."folderId" AND f."userId"=p."userId"
 WHERE p."userId"=$1 AND trim(coalesce(f.name,''))=m."groupName"));
 
@@ -23,6 +24,7 @@ DELETE FROM public.fork_album_category WHERE "userId"=$1 AND id=$2;
 -- name: VisibleAlbumGroup :one
 SELECT (EXISTS(SELECT 1 FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
 WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))=$2)
+OR EXISTS(SELECT 1 FROM public.fork_search_preset_folder f WHERE f."userId"=$1 AND trim(f.name)=$2)
 OR EXISTS(SELECT 1 FROM public.fork_search_preset p LEFT JOIN public.fork_search_preset_folder f ON f.id=p."folderId" AND f."userId"=p."userId"
 WHERE p."userId"=$1 AND trim(coalesce(f.name,''))=$2))::boolean;
 
