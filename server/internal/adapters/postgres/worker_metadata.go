@@ -63,12 +63,12 @@ func (s *IdentityStore) WorkerMetadataSavedDate(ctx context.Context, id string) 
 	if e != nil {
 		return nil, workerStoreFailure(e)
 	}
-	return &ports.WorkerMetadataSavedDate{DateTimeOriginal: row.DateTimeOriginal, TimeZone: row.TimeZone}, nil
+	return &ports.WorkerMetadataSavedDate{DateTimeOriginal: row.DateTimeOriginal, TimeZone: row.TimeZone, GeoFill: row.GeoFill}, nil
 }
 
 // SaveWorkerMetadataAsset 在ctx下独立提交原资产时间/时长/可选尺寸，不把EXIF失败伪装成整任务回滚。
 func (s *IdentityStore) SaveWorkerMetadataAsset(ctx context.Context, value ports.WorkerMetadataAssetUpdate) error {
-	return workerStoreFailure(s.queries.SaveWorkerMetadataAsset(ctx, sqlcgen.SaveWorkerMetadataAssetParams{ID: value.ID, Duration: value.Duration, LocalDate: value.Dates.LocalDateTime, OriginalDate: value.Dates.DateTimeOriginal, Modified: value.ModifiedAt, SetWidth: value.SetWidth, Width: value.Width, SetHeight: value.SetHeight, Height: value.Height}))
+	return workerStoreFailure(s.queries.SaveWorkerMetadataAsset(ctx, sqlcgen.SaveWorkerMetadataAssetParams{KeepCapture: value.KeepCapture, ID: value.ID, Duration: value.Duration, LocalDate: value.Dates.LocalDateTime, OriginalDate: value.Dates.DateTimeOriginal, Modified: value.ModifiedAt, SetWidth: value.SetWidth, Width: value.Width, SetHeight: value.SetHeight, Height: value.Height}))
 }
 
 // SaveWorkerMetadataExif 在ctx下执行原单条多表CTE；nil流参数表示不更新该表，不删除旧流。

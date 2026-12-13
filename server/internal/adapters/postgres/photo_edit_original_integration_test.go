@@ -42,7 +42,9 @@ func TestPhotoOriginalOwnedDatabase(t *testing.T) {
 	}
 	_, err = pool.Exec(ctx, `CREATE TABLE asset(id uuid PRIMARY KEY,"ownerId" uuid NOT NULL,type text DEFAULT 'IMAGE',"originalPath" text DEFAULT '',"originalFileName" text DEFAULT '',checksum bytea,"libraryId" uuid,"livePhotoVideoId" uuid,"deletedAt" timestamptz,"isOffline" boolean DEFAULT false,"isFavorite" boolean DEFAULT false,"isExternal" boolean DEFAULT false,"isEdited" boolean DEFAULT false,is_raw boolean GENERATED ALWAYS AS (lower(right("originalFileName",4))='.nef') STORED,"updateId" uuid DEFAULT gen_random_uuid(),"updatedAt" timestamptz DEFAULT now(),"createdAt" timestamptz DEFAULT now(),"fileCreatedAt" timestamptz DEFAULT now(),"fileModifiedAt" timestamptz DEFAULT now(),"localDateTime" timestamptz DEFAULT now(),duration integer,thumbhash bytea,"stackId" uuid,"duplicateId" uuid,status text DEFAULT 'active',visibility text DEFAULT 'timeline',width integer,height integer,"checksumAlgorithm" text DEFAULT 'SHA1',"contentChecksum" bytea,"clientChecksum" bytea,"backupMetadata" bytea,"backupOriginalPath" text,"backupChecksum" bytea,"backupSourceId" uuid,UNIQUE("ownerId",checksum));
  CREATE TABLE "user"(id uuid PRIMARY KEY,"quotaUsageInBytes" bigint DEFAULT 0,"quotaSizeInBytes" bigint);
- CREATE TABLE asset_exif("assetId" uuid PRIMARY KEY,"fileSizeInByte" bigint);
+ CREATE TABLE asset_exif("assetId" uuid PRIMARY KEY,"fileSizeInByte" bigint,latitude float8,longitude float8,"lockedProperties" varchar[],
+  "dateTimeOriginal" timestamptz,"timeZone" text,city text,state text,country text,iso integer,"fNumber" float8,"focalLength" float8,"exposureTime" text);
+ CREATE TABLE asset_metadata ("assetId" uuid,key text,value jsonb,PRIMARY KEY("assetId",key));
  CREATE TABLE asset_edit("assetId" uuid);
  CREATE TABLE asset_file("assetId" uuid,type text,path text,"isEdited" boolean);
  CREATE TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea,path text);`+string(ddl))
@@ -295,4 +297,7 @@ func TestPhotoOriginalOwnedDatabase(t *testing.T) {
 		t.Fatal("Snapshot bypassed current content version", selected, err)
 	}
 
+	t.Run("GeoFillVersion", func(t *testing.T) {
+		testGeoFillOriginal(t, ctx, s, old, larger)
+	})
 }

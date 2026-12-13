@@ -94,6 +94,23 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 Web 搜索和智能相簿编辑器使用同一套宽高条件。已保存条件 `pixelSizes` 与结构化查询 `filter.forkPixelSize.in` 均为 1 至 32 个字符串。每组为 `宽x高`，两边均为 1 至 999999 的整数，例如 `1179x2556`。后缀 `:rotate` 同时匹配交换宽高。特殊项 `tall-portrait` 保留上述历史竖图范围。组内宽高一起匹配，多组取并集，和其他条件取交集。可用于照片或视频，不占用文件名规则的 or 分支。旧截图分类继续可查，在编辑器中展开为可修改的尺寸。此扩展沿用现有鉴权，无需修改官方 SDK。
 
+### Web 地图补位置
+
+以下接口在 `/api/fork/geo-fill` 下，供 Web 直接调用。只访问当前账号本人时间线中在线、未删除的照片。共享链接不可用，管理员不跨账号。读取需要 `asset.read`，修改另需 `asset.update`，写入照片还需 `asset.upload`。响应禁止缓存。官方 SDK 和原管理位置接口保持兼容。
+
+| 方法与相对路径 | 输入 | 成功结果 |
+| --- | --- | --- |
+| GET 根路径 | `mode=missing` 或 `filled`，可选 `camera`、`year`、`albumId`、`cursor` | `items` 按拍摄时刻和 ID 降序，每页最多 200 张，非末页返回 `nextCursor` |
+| GET 根路径 | `mode=references`、带时区的 RFC 3339 `from` 和 `until`，可选 `cursor` | 左闭右开，最多 76 小时，每页最多 1000 张。只取有有效位置、未经本功能补位的照片 |
+| GET /options | 无 | 返回 `cameras` 与 `years` |
+| POST /confirm | `ids`（1 至 200 个不同的 UUID）、`latitude`、`longitude` | 200，返回 `batch`。整批事务只填空值，不写原片或 XMP |
+| POST /undo | `batch`、`ids` | 204。整批撤销或仅撤销同批的选中项。位置已改变或已写入文件则拒绝 |
+| POST /embed | `batch`、`id` | 204。核验本人当前确认记录，为该资产发布含 GPS 的可恢复版本。逐张执行，同批同资产重复提交不产生新版本 |
+
+每项包含 `id`、`takenAt`（UTC 瞬间）、`localDateTime`（原拍摄当地时间）、`camera` 与 `fileName`，可附带 `iso`、`fNumber`、`latitude`、`longitude`。已确认项另含 `batch` 与 `embedded`。待补照片必须有拍摄日期、至少一项曝光参数或焦距，且经纬度均为空。经纬度为双零不作为定位依据。Web 按照片自身时间偏移计算前一天至后一天，校时只影响本次匹配。前后均在 30 分钟内且相距不超过 100 米时建议采用较近一张。按相机名与同日相邻不超过 10 分钟、跨度不超过 30 分钟分组，用户可拆分。
+
+写入仅支持内容存储可校验、至多 64 MiB 的静态 JPEG、PNG、HEIC/HEIF。原图已有定位、实况、文件变化或无法验证时拒绝，保留图库确认记录。写前后核对图像内容与文件身份，验证坐标及半球后才切换本人的原片版本，旧版本保留。400 表示输入或文件不支持，409 表示状态冲突需刷新核对。撤销不能回退已发布的文件。新增 `asset_metadata` 保留键和 `lockedProperties` 标记 `fork.geo-fill`，普通上传和元数据接口不得写入或删除该键。旧 worker 不识别标记，已有补位记录时须保留支持此标记的 worker。
+
 ### Web 相簿与人物浏览快照
 
 `GET /api/fork/browse-preferences/{scope}?userId={当前账号 UUID}` 返回该账号在指定对象上保存的 JSON 对象，未保存时返回 `{}`。普通相簿使用 `album:<UUID>`，智能相簿使用 `album:smart:<UUID>`，人物使用 `person:<UUID>`。读取和修改分别需要 `userPreference.read` 和 `userPreference.update` 权限。服务端核对当前登录账号，快照不授予对象访问权。

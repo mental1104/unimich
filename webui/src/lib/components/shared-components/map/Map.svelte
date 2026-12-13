@@ -77,6 +77,7 @@
     onSelect?: (assetIds: string[]) => void;
     onClusterSelect?: (assetIds: string[], bbox: SelectionBBox, city?: string) => void;
     onViewportClose?: () => void;
+    onGeoFill?: () => void;
     viewportGridActive?: boolean;
     autoOpenPanel?: boolean;
     onClickPoint?: ({ lat, lng }: { lat: number; lng: number }) => void;
@@ -100,6 +101,7 @@
     onSelect = () => {},
     onClusterSelect,
     onViewportClose,
+    onGeoFill,
     viewportGridActive = false,
     autoOpenPanel = false,
     onClickPoint = () => {},
@@ -524,6 +526,7 @@
           {#if explorer}
             <PhotoMapControls
               bind:mode
+              {onGeoFill}
               {filtering}
               showLegend={showHeat}
               active={viewportGridActive}

@@ -1,3 +1,11 @@
+2026-12-13 Web 地图补位置和照片 GPS 版本写回
+- 来源 dev aeb01ec1e 与独立 codex/geo-fill 工作区，沿用官方 v3.4.2，未同步上游。Web 3.4.2 在 PhotoMapControls 和地图页接入 geo-fill，按拍摄时间浏览本人缺经纬度且有光圈、ISO、焦距或快门的照片，按相机、年份或相簿筛选。地图加载前一天、当天和后一天的全部分页参考照，前后各半小时内且相距不超过 100 米时才推荐最近一张，不自动写入。保留选点、地点搜索、临时相机校时、拆组和批量撤销，新增英、简中和繁中文案。
+- 新增 Go application、postgres、storage、httpapi 的 geo_fill 与 geo_fill_embed，接口见 openapi/README.md。确认、撤销在事务中校验本人、位置和批次，仅变更图库。复用 asset_metadata 和 lockedProperties 的 fork.geo-fill 标记，已补照片不作参考。普通 GPS 编辑解除补位锁，worker_metadata 和侧车流程保留独立位置及时间保护。sqlc 1.31.1 重新生成，无迁移、官方 SDK 或移动端代码变更。
+- 单独确认写回后，核验旧文件身份、原有 GPS、图像内容指纹、日期和新 GPS，复用原片版本存储保留原件并原子切换本人版本。限可验证的 64 MiB 以内 JPEG、PNG、HEIC/HEIF 静态照片。RAW、实况和无法验证的文件仅保留图库位置。写完后不可通过补位撤销恢复旧文件。
+- Mac 内置盘复用 Go、Web 依赖及 Chromium 缓存。Go application 和 httpapi 定向通过，全包首次因已有测试引用 docs/ 而仓库实际为 doc/ 失败，隔离目录临时链接实际清单后两包通过，链接已移除。Linux amd64 vet、隔离 PostgreSQL 17.12 事务、并发、重新提取、配额和版本恢复测试通过。API 同版 ExifTool 13.59 对合成 JPEG、PNG、HEIC 各三组坐标的写入和字节恢复通过。Web Prettier、ESLint、tsc、无 tsconfig 的 Svelte 检查、Vite、5 项单测通过。附加带 tsconfig 的 Svelte 检查仍报既有照片及视频 page.spec.ts 两处类型错误和 125 项警告。
+- NAS linux/amd64 API 与 worker geo-fill-1213-r1 导入配置摘要一致，健康和 ping 通过，五个匿名入口 401。Web 全部 1353 个文件核验通过，重启 API 后实际首页与构建一致。Chromium 本地与线上 Web 结合模拟 API 各 6 项地图交互通过，另用公开底图和合成照片核对中文宽窄屏。未对私人图库执行补位或原片写回，真实账号端到端及原生客户端未验证。交付记录 20261213-geo-fill。清理本次隔离测试库、临时图像、已验收 Mac 镜像、构建基底副本和约 1.16 GiB 传输包，保留可复用缓存及必要证据。
+- 异常时先停用 Web 入口和写回，旧首页归档在 web-geo-fill-20261213/previous.tar.gz，API 和 worker 上一版配置在 geo-fill-1213/*-r1.previous。保留后续独立变更、定位记录与全部内容版本。已有补位时保留可识别锁的 worker，恢复含 GPS 的文件需逐项核验原版本，不能只切旧镜像。
+
 2026-12-13 Web 搜索与智能相簿按连续拍摄时段和 GPS 范围筛选
 - 来源 dev e8cb499fc，沿用官方 v3.4.2，未同步上游。Web 3.4.2 的 SearchDateSection、SearchLocationSection、SavedSearchEditor、search-manager 与 search-presets 支持精确到秒、带偏移的起止时间，结束秒含毫秒 999，旧纯日期维持 UTC 整日。GPS 条件使用经纬度和半径（米），与时间取交集，定位缺失时不命中。无照片、原始相簿或 GPS 数据改写。
 - Go httpapi 的 search_filter、search_statistics_validation、search_preset_validation 和 PostgreSQL search_structured 扩展 Fork 保存规则及结构化查询。见 openapi/README.md。无迁移、官方 SDK 或原生端改动。Go HTTP 定向测试、linux/amd64 vet 通过；macOS 不能编译依赖 Linux 的存储适配器，改用隔离 Linux PostgreSQL 17 验证范围内外、缺失坐标和跨日期变更线。

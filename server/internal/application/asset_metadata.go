@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
+	"slices"
 )
 
 // AssetMetadata 保留原 owner/PIN 写入、资产读取和批量重复项检查，不将 JSON 元数据混入 EXIF。
@@ -33,6 +34,8 @@ func (s *AssetMetadata) Read(ctx context.Context, actor domain.Actor, id string,
 	if e != nil {
 		return nil, e
 	}
+	// 补位批次仅用于本人撤销和写回，不经普通详情或共享读取路径公开。
+	rows = slices.DeleteFunc(rows, func(item domain.AssetMetadata) bool { return item.Key == "fork.geo-fill" })
 	if key != nil && len(rows) == 0 {
 		return nil, fault(domain.Invalid, fmt.Sprintf("Metadata with key \"%s\" not found for asset with id \"%s\"", *key, id))
 	}
@@ -43,6 +46,9 @@ func (s *AssetMetadata) Read(ctx context.Context, actor domain.Actor, id string,
 func (s *AssetMetadata) Upsert(ctx context.Context, actor domain.Actor, items []domain.AssetMetadata, singleID *string) ([]domain.AssetMetadata, error) {
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
+		if item.Key == "fork.geo-fill" {
+			return nil, fault(domain.Invalid, "Reserved location metadata")
+		}
 		ids = append(ids, item.AssetID)
 	}
 	if singleID != nil {
@@ -75,6 +81,9 @@ func (s *AssetMetadata) Upsert(ctx context.Context, actor domain.Actor, items []
 func (s *AssetMetadata) Delete(ctx context.Context, actor domain.Actor, items []domain.AssetMetadata, singleID *string) error {
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
+		if item.Key == "fork.geo-fill" {
+			return fault(domain.Invalid, "Reserved location metadata")
+		}
 		ids = append(ids, item.AssetID)
 	}
 	if singleID != nil {

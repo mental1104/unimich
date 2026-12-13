@@ -181,7 +181,10 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 	if e != nil {
 		return "", e
 	}
-	if saved != nil && saved.DateTimeOriginal != nil {
+	if saved != nil && saved.GeoFill && saved.DateTimeOriginal != nil {
+		// 尤其无时区的相机照片，保留原有当地时间，不按补上的坐标重新解释。
+		dates = ports.WorkerMetadataDates{DateTimeOriginal: asset.FileCreatedAt, LocalDateTime: asset.LocalDateTime, TimeZone: saved.TimeZone}
+	} else if saved != nil && saved.DateTimeOriginal != nil {
 		zone := "UTC"
 		if saved.TimeZone != nil {
 			zone = *saved.TimeZone
@@ -195,6 +198,8 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 	if e != nil {
 		return "", e
 	}
+	// 原数据库可能保留微秒，补位时不使用毫秒快照重写拍摄列。
+	update.KeepCapture = saved != nil && saved.GeoFill
 	encoded, e := json.Marshal(exif)
 	if e != nil {
 		return "", e

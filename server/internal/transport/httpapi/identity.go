@@ -22,6 +22,7 @@ import (
 
 // Server 把 HTTP 请求转换为应用用例；不持有数据库或 Redis 的具体连接。
 type Server struct {
+	geoFill            *application.GeoFill
 	unifiedSearch      *application.UnifiedSearch
 	backupSync         *application.BackupSync
 	contentProofs      *application.ContentProofs
@@ -150,6 +151,8 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	// 扩展仅由启动装配提供，不能从 HTTP 动态注册；旧调用仍保持缺省停用。
 	for _, extension := range extensions {
 		switch value := extension.(type) {
+		case *application.GeoFill:
+			s.geoFill = value
 		case *application.UnifiedSearch:
 			s.unifiedSearch = value
 		case *application.ContentProofs:
@@ -171,6 +174,7 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	}
 	s.panoramaRoutes(r)
 	s.photoEditRoutes(r)
+	s.geoFillRoutes(r)
 	s.contentProofRoutes(r)
 	s.contentIndexRoutes(r)
 	s.route(r, "POST", "/api/search/smart", "asset.read", false, s.searchSmart)

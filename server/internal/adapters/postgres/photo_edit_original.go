@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
 	"path/filepath"
 )
 
@@ -79,6 +80,10 @@ func (s *MediaStore) PreservePhotoEditOriginal(ctx context.Context, source domai
 // ReplacePhotoEditOriginal 在资产/对象锁内执行 CAS，切换本人唯一逻辑路径，保留旧原片及外部源路径。
 // operation 是请求作用域内的持久幂等身份；重试不重复追加版本或计费，显式再应用旧编辑须使用新请求身份。
 func (s *MediaStore) ReplacePhotoEditOriginal(ctx context.Context, source domain.AssetDetail, operation string, expected int64, binding domain.ContentBinding, filename, logicalPath, sourceVersion string) error {
+	return s.replacePhotoEditOriginal(ctx, source, operation, expected, binding, filename, logicalPath, sourceVersion, nil)
+}
+
+func (s *MediaStore) replacePhotoEditOriginal(ctx context.Context, source domain.AssetDetail, operation string, expected int64, binding domain.ContentBinding, filename, logicalPath, sourceVersion string, geo *ports.GeoFillOriginal) error {
 	if !filepath.IsAbs(logicalPath) || logicalPath == source.OriginalPath {
 		return errors.New("Independent original path required")
 	}
@@ -99,6 +104,15 @@ func (s *MediaStore) ReplacePhotoEditOriginal(ctx context.Context, source domain
 		return err
 	}
 	if applied {
+		if geo != nil {
+			state, cause := readGeoFillOriginal(ctx, tx, source.OwnerID, source.ID, geo.Batch, operation)
+			if cause != nil {
+				return cause
+			}
+			if !state.Embedded {
+				return geoFillOriginalChanged()
+			}
+		}
 		return nil
 	}
 	row, err := q.AssetDetail(ctx, source.ID)
@@ -114,12 +128,17 @@ func (s *MediaStore) ReplacePhotoEditOriginal(ctx context.Context, source domain
 		if expected != 0 || row.UpdateId != sourceVersion {
 			return &domain.Fault{Kind: domain.Conflict, Message: "Original source changed"}
 		}
-		err = tx.QueryRow(ctx, `SELECT revision,"fileSize" FROM fork_asset_version WHERE "assetId"=$1::uuid ORDER BY revision DESC LIMIT 1`, source.ID).Scan(&previous.Revision, &previous.FileSize)
+		err = tx.QueryRow(ctx, `SELECT revision,"fileSize","fileSHA256" FROM fork_asset_version WHERE "assetId"=$1::uuid ORDER BY revision DESC LIMIT 1`, source.ID).Scan(&previous.Revision, &previous.FileSize, &previous.FileSHA256)
 	} else if err == nil && previous.Revision != expected {
 		return &domain.Fault{Kind: domain.Conflict, Message: "Original content revision changed"}
 	}
 	if err != nil {
 		return err
+	}
+	if geo != nil {
+		if err = markGeoFillEmbedded(ctx, tx, source, *geo, previous.FileSHA256); err != nil {
+			return err
+		}
 	}
 	// 源的手机备份引用仍需旧底稿；没有已有快照时拒绝切换，不能让触发器把它们指向编辑后的字节。
 	var unprotected bool
@@ -143,7 +162,7 @@ func (s *MediaStore) ReplacePhotoEditOriginal(ctx context.Context, source domain
 		}
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE asset SET checksum=$2,"checksumAlgorithm"='sha1',"contentChecksum"=CASE WHEN "libraryId" IS NOT NULL THEN $2 ELSE "contentChecksum" END,"originalFileName"=$3,"isEdited"=false,"backupChecksum"=NULL,"backupMetadata"=NULL,"backupSourceId"=NULL,"backupOriginalPath"=COALESCE("backupOriginalPath","originalPath"),"originalPath"=$4,"fileModifiedAt"=clock_timestamp(),"updatedAt"=clock_timestamp() WHERE id=$1::uuid`, source.ID, binding.Evidence.FileSHA1, filename, logicalPath)
+	_, err = tx.Exec(ctx, `UPDATE asset SET checksum=$2,"checksumAlgorithm"='sha1',"contentChecksum"=CASE WHEN "libraryId" IS NOT NULL THEN $2 ELSE "contentChecksum" END,"originalFileName"=$3,"isEdited"=CASE WHEN $5 THEN "isEdited" ELSE false END,"backupChecksum"=NULL,"backupMetadata"=NULL,"backupSourceId"=NULL,"backupOriginalPath"=COALESCE("backupOriginalPath","originalPath"),"originalPath"=$4,"fileModifiedAt"=clock_timestamp(),"updatedAt"=clock_timestamp() WHERE id=$1::uuid`, source.ID, binding.Evidence.FileSHA1, filename, logicalPath, geo != nil)
 	if err != nil {
 		var pg *pgconn.PgError
 		if errors.As(err, &pg) && pg.Code == "23505" {
@@ -151,8 +170,13 @@ func (s *MediaStore) ReplacePhotoEditOriginal(ctx context.Context, source domain
 		}
 		return err
 	}
-	if _, err = tx.Exec(ctx, `DELETE FROM asset_edit WHERE "assetId"=$1::uuid`, source.ID); err != nil {
-		return err
+	if geo == nil {
+		if err = clearReplacedGeoFill(ctx, tx, source.ID); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `DELETE FROM asset_edit WHERE "assetId"=$1::uuid`, source.ID); err != nil {
+			return err
+		}
 	}
 	if _, err = tx.Exec(ctx, `UPDATE asset_exif SET "fileSizeInByte"=$2 WHERE "assetId"=$1::uuid`, source.ID, binding.Evidence.Size); err != nil {
 		return err

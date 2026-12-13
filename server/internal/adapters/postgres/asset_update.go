@@ -61,10 +61,26 @@ func (s *MediaStore) PatchEXIF(ctx context.Context, userID string, ids []string,
 	if len(properties) == 0 {
 		return nil
 	}
-	if single {
-		return s.q.UpsertAssetEditEXIF(ctx, sqlcgen.UpsertAssetEditEXIFParams{ID: ids[0], UserID: userID, Description: patch.Description, OriginalDate: patch.Date, Zone: patch.Zone, Latitude: patch.Latitude, Longitude: patch.Longitude, Rating: patch.Rating, Properties: properties, SetDate: patch.Date != nil, SetRating: patch.RatingSet})
+	if patch.Latitude == nil && patch.Longitude == nil {
+		return patchEXIF(ctx, s.q, userID, ids, patch, properties, single)
 	}
-	return s.q.PatchAssetEditEXIF(ctx, sqlcgen.PatchAssetEditEXIFParams{Ids: ids, UserID: userID, Description: patch.Description, OriginalDate: patch.Date, Zone: patch.Zone, Latitude: patch.Latitude, Longitude: patch.Longitude, Rating: patch.Rating, Properties: properties, SetDate: patch.Date != nil, SetRating: patch.RatingSet})
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := patchEXIF(ctx, s.q.WithTx(tx), userID, ids, patch, properties, single); err != nil {
+			return err
+		}
+		if single {
+			ids = ids[:1]
+		}
+		_, err := tx.Exec(ctx, supersedeGeoFillSQL, userID, ids)
+		return err
+	})
+}
+
+func patchEXIF(ctx context.Context, q *sqlcgen.Queries, userID string, ids []string, patch domain.EXIFPatch, properties []string, single bool) error {
+	if single {
+		return q.UpsertAssetEditEXIF(ctx, sqlcgen.UpsertAssetEditEXIFParams{ID: ids[0], UserID: userID, Description: patch.Description, OriginalDate: patch.Date, Zone: patch.Zone, Latitude: patch.Latitude, Longitude: patch.Longitude, Rating: patch.Rating, Properties: properties, SetDate: patch.Date != nil, SetRating: patch.RatingSet})
+	}
+	return q.PatchAssetEditEXIF(ctx, sqlcgen.PatchAssetEditEXIFParams{Ids: ids, UserID: userID, Description: patch.Description, OriginalDate: patch.Date, Zone: patch.Zone, Latitude: patch.Latitude, Longitude: patch.Longitude, Rating: patch.Rating, Properties: properties, SetDate: patch.Date != nil, SetRating: patch.RatingSet})
 }
 
 // ShiftEXIF 在 ctx 下为 userID 的 ids 调整 delta 分钟，可选 zone 保留原 IANA/固定时区文本，不更改原片。

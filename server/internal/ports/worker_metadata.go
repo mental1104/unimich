@@ -172,14 +172,16 @@ type WorkerMetadataDates struct {
 	TimeZone                        *string
 }
 
-// WorkerMetadataSavedDate 仅在dateTimeOriginal属性锁存在时返回保存日期，时区可空且不得被新的文件日期覆盖。
+// WorkerMetadataSavedDate 保留显式日期编辑和补位前的拍摄时间。补位不能通过新增 GPS 推断时区。
 type WorkerMetadataSavedDate struct {
+	GeoFill          bool
 	DateTimeOriginal *time.Time
 	TimeZone         *string
 }
 
 // WorkerMetadataAssetUpdate 明确尺寸省略与清空；编辑资产已有尺寸不得被原片重新覆盖。
 type WorkerMetadataAssetUpdate struct {
+	KeepCapture         bool
 	ID                  string
 	Dates               WorkerMetadataDates
 	ModifiedAt          time.Time

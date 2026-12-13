@@ -42,6 +42,11 @@ func (s *PhotoEdit) source(ctx context.Context, actor domain.Actor, id string) (
 	if !filepath.IsAbs(s.root) {
 		return domain.AssetDetail{}, fault(domain.Unavailable, "Configure an absolute IMMICH_PHOTO_EDIT_DIR")
 	}
+	return s.ownedPhoto(ctx, actor, id)
+}
+
+// ownedPhoto 公用原片授权与本人图片校验，GPS 补位无需配置工作台目录。
+func (s *PhotoEdit) ownedPhoto(ctx context.Context, actor domain.Actor, id string) (domain.AssetDetail, error) {
 	allowed, e := s.read.allowed(ctx, actor, id)
 	if e != nil {
 		return domain.AssetDetail{}, e

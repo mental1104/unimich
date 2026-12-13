@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -103,6 +104,8 @@ func (s *WorkerSidecarWrite) HandleWorkerJob(ctx context.Context, job ports.Queu
 	if err != nil {
 		return "", err
 	}
+	// 补位是图库确认记录，独立于 XMP 的写入和解锁生命周期。
+	locks = slices.DeleteFunc(locks, func(property string) bool { return property == "fork.geo-fill" })
 	selected := map[string]bool{}
 	for _, property := range locks {
 		selected[property] = true

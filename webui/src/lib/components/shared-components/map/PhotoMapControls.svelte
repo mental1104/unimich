@@ -7,6 +7,7 @@
     mdiFitToScreenOutline,
     mdiImageMultipleOutline,
     mdiImageOutline,
+    mdiMapMarkerPlusOutline,
     mdiTuneVariant,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -15,6 +16,7 @@
   interface Props {
     mode: 'photos' | 'counts' | 'heat' | 'city';
     onSettings: () => void;
+    onGeoFill?: () => void;
     onArea: () => void;
     onFit: () => void;
     filtering: boolean;
@@ -22,7 +24,7 @@
     showLegend: boolean;
   }
 
-  let { mode = $bindable(), onSettings, onArea, onFit, filtering, active, showLegend }: Props = $props();
+  let { mode = $bindable(), onSettings, onGeoFill, onArea, onFit, filtering, active, showLegend }: Props = $props();
   const modes = [
     { id: 'photos', icon: mdiImageOutline, title: 'photos' },
     { id: 'counts', icon: mdiChartBubble, title: 'map_count_mode' },
@@ -45,6 +47,12 @@
         <span>{$t(option.title)}</span>
       </button>
     {/each}
+    {#if onGeoFill}
+      <button type="button" title={$t('geo_fill')} aria-label={$t('geo_fill')} onclick={onGeoFill}>
+        <Icon icon={mdiMapMarkerPlusOutline} size="19" />
+        <span>{$t('geo_fill')}</span>
+      </button>
+    {/if}
     <div class="separator"></div>
     <button
       type="button"
@@ -156,7 +164,7 @@
       padding: 0 4px;
     }
   }
-  @container (max-width: 600px) {
+  @container (max-width: 720px) {
     button span {
       display: none;
     }

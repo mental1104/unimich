@@ -69,6 +69,11 @@ func (s *Media) Discard(file domain.StagedMedia) error {
 // Upload 在 ctx 下提交 actor 的 input，返回结果和文件是否已持久引用；调用方只能回收未引用文件。
 // 队列失败保留资产及文件并标记阶段失败，错误仍返回客户端，不能伪造元数据完成。
 func (s *Media) Upload(ctx context.Context, actor domain.Actor, input domain.MediaCreate) (domain.MediaResult, bool, error) {
+	for _, item := range input.Metadata {
+		if item.Key == "fork.geo-fill" {
+			return domain.MediaResult{}, false, fault(domain.Invalid, "Reserved location metadata")
+		}
+	}
 	if err := s.CheckUploadAccess(ctx, actor, input.File.Name); err != nil {
 		return domain.MediaResult{}, false, err
 	}

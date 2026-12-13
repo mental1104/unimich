@@ -34,6 +34,7 @@
   const preferences = $derived(browsePreferences('map'));
   let ratings = $derived(preferences.ratings());
   let isTimelinePanelVisible = $state(false);
+  let fillingLocations = $state(false);
 
   let reopenPanel = $state(false);
 
@@ -70,50 +71,64 @@
 </script>
 
 {#if config.map.enabled}
-  <UserPageLayout
-    >{#snippet buttons()}<RatingFilter
-        {ratings}
-        onchange={(next) => {
-          const wasOpen = isTimelinePanelVisible || reopenPanel;
-          closeTimelinePanel();
-          reopenPanel = wasOpen;
-          ratings = preferences.saveRatings(next);
-        }}
-      />{/snippet}
+  {#snippet ratingButtons()}
+    <RatingFilter
+      {ratings}
+      onchange={(next) => {
+        const wasOpen = isTimelinePanelVisible || reopenPanel;
+        closeTimelinePanel();
+        reopenPanel = wasOpen;
+        ratings = preferences.saveRatings(next);
+      }}
+    />
+  {/snippet}
+  <UserPageLayout buttons={fillingLocations ? undefined : ratingButtons}>
     <h1 class="sr-only">{data.meta.title}</h1>
-    <div class="isolate -m-2 flex h-[calc(100%+1rem)] flex-col sm:flex-row">
-      <div class={['min-h-0', isTimelinePanelVisible ? 'h-1/2 w-full sm:h-full sm:w-2/3' : 'size-full']}>
-        {#await import('#lib/components/shared-components/map/Map.svelte')}
-          {#await delay(timeToLoadTheMap) then}
-            <!-- show the loading spinner only if loading the map takes too much time -->
-            <div class="flex size-full items-center justify-center">
-              <LoadingSpinner />
-            </div>
-          {/await}
-        {:then { default: Map }}
-          {#key ratings}<Map
-              ratings={encodeRatings(ratings)}
-              hash
-              onSelect={onViewAssets}
-              {onClusterSelect}
-              onViewportClose={closeTimelinePanel}
-              viewportGridActive={isTimelinePanelVisible}
-              autoOpenPanel={reopenPanel || $mapSettings.showAssetPanel}
-            />{/key}
+    <div class="relative isolate -m-2 flex h-[calc(100%+1rem)] flex-col sm:flex-row">
+      {#if fillingLocations}
+        {#await import('#lib/components/shared-components/map/geo-fill/GeoFill.svelte')}
+          <div class="grid size-full place-items-center"><LoadingSpinner /></div>
+        {:then { default: GeoFill }}
+          <GeoFill onClose={() => (fillingLocations = false)} />
         {/await}
-      </div>
-
-      {#if isTimelinePanelVisible && selectedClusterBBox}
-        <div class="h-1/2 min-h-0 w-full bg-immich-bg px-3 pt-2 shadow-lg sm:h-full sm:w-1/3 dark:bg-immich-dark-bg">
-          <MapTimelinePanel
-            ratings={encodeRatings(ratings)}
-            bbox={selectedClusterBBox}
-            {selectedClusterIds}
-            {city}
-            assetCount={selectedClusterIds.size}
-            onClose={closeTimelinePanel}
-          />
+      {:else}
+        <div class={['min-h-0', isTimelinePanelVisible ? 'h-1/2 w-full sm:h-full sm:w-2/3' : 'size-full']}>
+          {#await import('#lib/components/shared-components/map/Map.svelte')}
+            {#await delay(timeToLoadTheMap) then}
+              <!-- show the loading spinner only if loading the map takes too much time -->
+              <div class="flex size-full items-center justify-center">
+                <LoadingSpinner />
+              </div>
+            {/await}
+          {:then { default: Map }}
+            {#key ratings}<Map
+                ratings={encodeRatings(ratings)}
+                hash
+                onSelect={onViewAssets}
+                {onClusterSelect}
+                onViewportClose={closeTimelinePanel}
+                onGeoFill={() => {
+                  closeTimelinePanel();
+                  fillingLocations = true;
+                }}
+                viewportGridActive={isTimelinePanelVisible}
+                autoOpenPanel={reopenPanel || $mapSettings.showAssetPanel}
+              />{/key}
+          {/await}
         </div>
+
+        {#if isTimelinePanelVisible && selectedClusterBBox}
+          <div class="h-1/2 min-h-0 w-full bg-immich-bg px-3 pt-2 shadow-lg sm:h-full sm:w-1/3 dark:bg-immich-dark-bg">
+            <MapTimelinePanel
+              ratings={encodeRatings(ratings)}
+              bbox={selectedClusterBBox}
+              {selectedClusterIds}
+              {city}
+              assetCount={selectedClusterIds.size}
+              onClose={closeTimelinePanel}
+            />
+          </div>
+        {/if}
       {/if}
     </div>
   </UserPageLayout>
