@@ -1,3 +1,8 @@
+2026-12-13 日期固化按共享源验证手机备份并归入统一进度
+- 来源 dev e33dcbcf2，Web 合并验证至 039608f0b。沿用官方 v3.4.2，未同步上游。Fork Go worker_timeline_group、worker_timeline_date 在准备及发布时核对同路径、引用关系、日期、独立快照和逐份原件恢复摘要，写入和恢复前在原事务内复查。匹配的 JPEG IFD0 只读确认。保持手机备份身份、配方和快照不变。timeline_dates.sql、sqlc 和进度接口新增 linked，按源文件凭据区分关联、原片实测和人工确认。Web QueueGraph、pipeline-runtime 与英简繁翻译沿用单进度。无迁移，无原生端协议变更。
+- Mac 内置盘复用缓存。Go vet（linux/amd64 API、worker）、日期应用层 race、隔离 PostgreSQL 17 范围与共享组测试通过，覆盖冲突、快照缺失、配方损坏和凭据过期。Web 3.4.2 TypeScript、Svelte、ESLint、Vite、17 单测及 Chromium 156 本地与 NAS 各 9 项通过（模拟接口），真实管理员会话、原生客户端、崩溃注入未验证。NAS sharedate-1213-r2 两镜像摘要及健康检查通过，Web 1323 文件及线上入口校验通过。清理本轮 Mac 构建副本约 5.9 GiB 和 249 MiB、NAS Web 暂存及传输包约 132 MiB，保留交付证据和回退材料。
+- 按授权先试一组再分批核验。86 个源补写并逐个比对备份、文件摘要、大小和 EXIF。102 个源已有一致的 IFD0 日期，含首批失败后改走只读确认的 11 个。189 条引用均恢复验证且原始摘要不变。冲突组和视频未改动。若关联判断异常，暂停日期队列，回退 worker videodate-1213-r2、API flatshuffle-1213-r1 和 Web 对应版本。数据回退需依据 20261213-shared-dates/recovery 和逐文件备份核对当前版本，逐组恢复原片、指纹、元数据及任务记录，不能只切镜像。
+
 2026-12-13 Web 照片评级和喜欢保存后刷新筛选结果
 - 来源 dev e33dcbcf2，沿用官方 v3.4.2，未同步上游。asset.service、AssetRatingModal、DetailPanelStarRating 在单张或批量保存成功后通知 PhotosChanged 并失效详情缓存。photo-refresh.svelte.ts 按照片合并大图期间的修改，返回后处理。Timeline、相册、Map、SearchResults 按筛选更新，待整理重算排除规则与数量，随机页保留其余照片顺序并清理非活动批次缓存。保留共享相册互动喜欢和 Fork 星级筛选，无 API、数据库或原生端改动。
 - Mac 内置盘复用 Web 依赖，TypeScript、Svelte、ESLint、Vite 及时间线单测 44 项通过。首次部署因并发更新在替换前停止，隔离构建保留线上 shared-dates 的管理页和翻译。Web 3.4.2 / Chromium 156 本地与 NAS 各 42 项通过（模拟接口，含 6 项刷新回归），未用真实账号写入，地图和人物页编辑未逐页实测。NAS 1323 文件校验通过，重启入口容器后健康且页面摘要一致。清理本轮约 245 MiB 隔离构建与传输包。若筛选异常，恢复 web-photo-refresh-20261213/previous.tar.gz 并刷新入口缓存。

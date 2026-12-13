@@ -124,6 +124,9 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		}
 		return domain.TimelineVideoMissing, nil
 	}
+	if asset.SharedDate {
+		return domain.TimelineSharedDate, nil
+	}
 	saved, err := s.store.WorkerTimelineSaved(ctx, id)
 	if err != nil {
 		return "", err
@@ -324,12 +327,22 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		}
 		return domain.TimelineExifPresent, nil
 	}
-	protected, err := s.store.WorkerTimelineProtected(ctx, *asset)
+	shared, protected, err := s.store.WorkerTimelineGroup(ctx, *asset, date)
 	if err != nil {
 		return "", err
 	}
 	if !asset.IsExternal || asset.ChecksumAlgorithm != "sha1-path" || asset.BackupChecksum != nil || asset.BackupSourceID != nil || protected {
 		return domain.TimelineExifProtected, nil
+	}
+	// 一些 JPEG 把拍摄时间写在 IFD0。只读确认一致的组，不为移动标签而重写原片。
+	if len(shared) > 0 && record["phase"] == "locked" && manual == nil && tags["EXIF:IFD0:DateTimeOriginal"] != nil {
+		if !workerTimelineSharedExisting(tags, date) {
+			return domain.TimelineExifProtected, nil
+		}
+		err = s.store.ConfirmWorkerTimelineGroup(ctx, *asset, date, shared, func() (string, error) {
+			return s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
+		})
+		return domain.TimelineExifPresent, err
 	}
 	if record["phase"] == "prepared" && plan != nil {
 		checksum, err := s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
@@ -353,13 +366,20 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 			if err != nil {
 				return "", err
 			}
-			return domain.WorkerJobSuccess, s.store.RecoverWorkerTimelineDate(ctx, id, *plan, signature, saved.Manual, raw)
+			return domain.WorkerJobSuccess, s.store.PublishWorkerTimelineDate(ctx, *asset, date, *plan, saved.Manual, raw, nil, func() (string, error) {
+				current, err := s.files.WorkerTimelineSignature(ctx, asset.OriginalPath)
+				if err != nil || current != signature {
+					return "", errors.New("TIMELINE_FILE_CHANGED")
+				}
+				return current, nil
+			})
 		}
 	}
 	prepared, err := s.files.PrepareWorkerTimelineFile(ctx, asset.OriginalPath, id, date, s.backupRoot)
 	if err != nil {
 		return "", err
 	}
+	prepared.Shared = shared
 	record["phase"] = "prepared"
 	record["plan"] = prepared
 	raw, err := workerTimelineRecord(record)
@@ -399,4 +419,13 @@ func workerTimelineJSDate(value *time.Time) any {
 		return nil
 	}
 	return value.UTC().Format("2006-01-02T15:04:05.000Z")
+}
+
+// ValidateTimelineSnapshot 约束共享源的恢复快照身份，沿用手机备份目录规则。
+func ValidateTimelineSnapshot(path, root, id string, sum []byte) error {
+	return referenceAssertSnapshotIdentity(path, root, id, sum)
+}
+
+func workerTimelineSharedExisting(tags map[string]any, date ports.WorkerTimelineDate) bool {
+	return tags["File:FileType"] == "JPEG" && !workerTimelineWarnings(tags) && ValidOriginalDate(workerTimelineText(tags["EXIF:IFD0:DateTimeOriginal"])) && workerTimelineCompatibleOriginal(tags, date)
 }

@@ -7,11 +7,14 @@ import (
 )
 
 // WorkerTimelineStore 借用原IdentityStore和完整任务SQL，为独立服务保留Node pg的裸message错误边界。
-type WorkerTimelineStore struct{ *IdentityStore }
+type WorkerTimelineStore struct {
+	*IdentityStore
+	ReadSnapshot func(context.Context, string, string, []byte) ([]byte, error)
+}
 
 // NewWorkerTimelineStore 不建立新表或连接，返回仅当前队列角色使用的持久化适配。
 func NewWorkerTimelineStore(pool *pgxpool.Pool) *WorkerTimelineStore {
-	return &WorkerTimelineStore{NewIdentityStore(pool)}
+	return &WorkerTimelineStore{IdentityStore: NewIdentityStore(pool)}
 }
 
 // StartTimelineTask 原子判断是否仍需读取，避免在暂停前排队的任务覆盖人工确认。
@@ -23,7 +26,7 @@ func (s *WorkerTimelineStore) StartTimelineTask(ctx context.Context, id string) 
 // FinishWorkerTask 仍使用原共享账本SQL；失败返回给run的原处理错误分类。
 func (s *WorkerTimelineStore) FinishWorkerTask(ctx context.Context, task domain.WorkerTaskRef, outcome domain.WorkerJobOutcome) error {
 	switch outcome {
-	case domain.TimelineVideoPresent, domain.TimelineVideoMissing, domain.TimelineExifPresent, domain.TimelineExifProtected, domain.TimelineExifUnsupported:
+	case domain.TimelineSharedDate, domain.TimelineVideoPresent, domain.TimelineVideoMissing, domain.TimelineExifPresent, domain.TimelineExifProtected, domain.TimelineExifUnsupported:
 		_, err := s.pool.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),"errorMessage"=$2 WHERE "taskName"='timeline-date-freeze' AND "assetId"=$1 AND status='running'`, task.AssetID, string(outcome))
 		return workerStoreFailure(err)
 	}

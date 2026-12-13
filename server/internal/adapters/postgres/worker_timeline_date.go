@@ -23,6 +23,25 @@ func (s *IdentityStore) WorkerTimelineAsset(ctx context.Context, id string) (*po
 	if err != nil {
 		return nil, workerStoreFailure(err)
 	}
+	if a.BackupSourceID != nil && a.Type == "IMAGE" {
+		// 已关联的备份不能再用改写后的源文件执行旧恢复配方。
+		err = s.pool.QueryRow(ctx, `SELECT EXISTS (
+ SELECT FROM asset s JOIN asset_metadata sm ON sm."assetId"=s.id AND sm.key='fork.timeline-date-freeze'
+ JOIN asset_exif se ON se."assetId"=s.id JOIN asset_exif ae ON ae."assetId"=a.id
+ JOIN fork_iphone_source_snapshot p ON p."sourceId"=s.id AND p.checksum=a."contentChecksum"
+ WHERE s.id=a."backupSourceId" AND s."originalPath"=a."originalPath" AND s."ownerId"=a."ownerId"
+ AND s."libraryId"=a."libraryId" AND s."deletedAt" IS NULL AND NOT s."isOffline"
+ AND se."dateTimeOriginal"=ae."dateTimeOriginal" AND s."localDateTime"=a."localDateTime"
+ AND ((sm.value->>'phase'='embedded' AND sm.value#>>'{plan,afterChecksum}'=encode(s."contentChecksum",'hex')
+ AND sm.value#>>'{plan,beforeChecksum}'=encode(a."contentChecksum",'hex')
+ AND sm.value->'plan'->'shared'->>(a.id::text)=encode(a."backupChecksum",'hex')||':'||encode(sha256(a."backupMetadata"),'hex'))
+ OR (sm.value->>'phase'='locked' AND s."contentChecksum"=a."contentChecksum"
+ AND sm.value#>>'{verifiedShared,checksum}'=encode(a."contentChecksum",'hex')
+ AND sm.value->'verifiedShared'->'members'->>(a.id::text)=encode(a."backupChecksum",'hex')||':'||encode(sha256(a."backupMetadata"),'hex')))),COALESCE((SELECT path FROM fork_iphone_source_snapshot WHERE "sourceId"=a."backupSourceId" AND checksum=a."contentChecksum"),a."originalPath") FROM asset a WHERE a.id=$1`, id).Scan(&a.SharedDate, &a.OriginalPath)
+		if err != nil {
+			return nil, workerStoreFailure(err)
+		}
+	}
 	a.CreatedAt = a.CreatedAt.Truncate(time.Millisecond)
 	a.FileCreatedAt = a.FileCreatedAt.Truncate(time.Millisecond)
 	a.LocalDateTime = a.LocalDateTime.Truncate(time.Millisecond)
@@ -64,24 +83,6 @@ func (s *IdentityStore) WorkerTimelineSidecar(ctx context.Context, id string) (*
 		return nil, nil
 	}
 	return &path, workerStoreFailure(err)
-}
-
-// workerTimelineProtectionQuery 沿原先引用再upload-origin的两个独立查询，事务内外复用同一条件和顺序。
-func workerTimelineProtectionQuery(ctx context.Context, db interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, asset ports.WorkerTimelineAsset) (bool, error) {
-	var reference, upload bool
-	err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM asset WHERE "backupSourceId"=$1 OR("originalPath"=$2 AND id!=$1) LIMIT 1)`, asset.ID, asset.OriginalPath).Scan(&reference)
-	if err != nil {
-		return false, workerStoreFailure(err)
-	}
-	err = db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fork_iphone_upload_origin WHERE "assetId"=$1)`, asset.ID).Scan(&upload)
-	return reference || upload, workerStoreFailure(err)
-}
-
-// WorkerTimelineProtected 不把检查结果缓存到最终发布；真正替换前在851事务锁下重查引用。
-func (s *IdentityStore) WorkerTimelineProtected(ctx context.Context, asset ports.WorkerTimelineAsset) (bool, error) {
-	return workerTimelineProtectionQuery(ctx, s.pool, asset)
 }
 
 // workerTimelineLocal 从协议中的UTC瞬间和合法IANA/固定时区还原原Luxon的本地墙钟及偏移。
@@ -218,13 +219,8 @@ func workerTimelineUpdate(ctx context.Context, db interface {
 	return workerStoreFailure(err)
 }
 
-// RecoverWorkerTimelineDate 沿原崩溃恢复分别提交内容/大小/指纹/人工日期/embedded记录，不伪装为整组事务。
-func (s *IdentityStore) RecoverWorkerTimelineDate(ctx context.Context, id string, plan ports.WorkerTimelinePlan, signature string, manual, record json.RawMessage) error {
-	return workerTimelineUpdate(ctx, s.pool, id, plan, signature, manual, record, false)
-}
-
 // PublishWorkerTimelineDate 取得原851事务锁并锁定资产/日期，重查引用和原inode签名后才执行publish；提交失败留prepared供恢复。
-func (s *IdentityStore) PublishWorkerTimelineDate(ctx context.Context, asset ports.WorkerTimelineAsset, date ports.WorkerTimelineDate, plan ports.WorkerTimelinePlan, manual, record json.RawMessage, publish func() error, signature func() (string, error)) error {
+func (s *WorkerTimelineStore) PublishWorkerTimelineDate(ctx context.Context, asset ports.WorkerTimelineAsset, date ports.WorkerTimelineDate, plan ports.WorkerTimelinePlan, manual, record json.RawMessage, publish func() error, signature func() (string, error)) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return workerStoreFailure(err)
@@ -243,7 +239,7 @@ func (s *IdentityStore) PublishWorkerTimelineDate(ctx context.Context, asset por
 	if err = tx.QueryRow(ctx, `SELECT "dateTimeOriginal" FROM asset_exif WHERE "assetId"=$1 FOR UPDATE`, asset.ID).Scan(&original); err != nil {
 		return workerStoreFailure(err)
 	}
-	protected, err := workerTimelineProtectionQuery(ctx, tx, asset)
+	shared, protected, err := s.timelineGroup(ctx, tx, asset, date, true)
 	if err != nil {
 		return err
 	}
@@ -251,18 +247,34 @@ func (s *IdentityStore) PublishWorkerTimelineDate(ctx context.Context, asset por
 	if err != nil {
 		return err
 	}
-	if protected || path != asset.OriginalPath || deleted != nil || offline || original == nil || !original.Truncate(time.Millisecond).Equal(instant.Truncate(time.Millisecond)) {
+	if protected || !reflect.DeepEqual(shared, plan.Shared) || (len(shared) > 0 && plan.BeforeChecksum != hex.EncodeToString(asset.ContentChecksum)) || path != asset.OriginalPath || deleted != nil || offline || original == nil || !original.Truncate(time.Millisecond).Equal(instant.Truncate(time.Millisecond)) {
 		return errors.New("TIMELINE_ASSET_CHANGED")
+	}
+	if len(shared) > 0 {
+		raw, e := json.Marshal(plan)
+		if e != nil {
+			return e
+		}
+		var valid bool
+		err = tx.QueryRow(ctx, `SELECT value->>'phase'='prepared' AND value->'plan'=$2::jsonb AND NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=$1 AND checksum=decode($3,'hex')) FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' FOR UPDATE`, asset.ID, raw, plan.AfterChecksum).Scan(&valid)
+		if err != nil {
+			return workerStoreFailure(err)
+		}
+		if !valid || !original.Equal(instant) {
+			return errors.New("TIMELINE_ASSET_CHANGED")
+		}
 	}
 	before, err := signature()
 	if err != nil {
 		return err
 	}
-	if before != plan.Signature {
+	if publish != nil && before != plan.Signature {
 		return errors.New("TIMELINE_FILE_CHANGED")
 	}
-	if err = publish(); err != nil {
-		return err
+	if publish != nil {
+		if err = publish(); err != nil {
+			return err
+		}
 	}
 	after, err := signature()
 	if err != nil {
@@ -270,6 +282,19 @@ func (s *IdentityStore) PublishWorkerTimelineDate(ctx context.Context, asset por
 	}
 	if err = workerTimelineUpdate(ctx, tx, asset.ID, plan, after, manual, record, true); err != nil {
 		return err
+	}
+	return finishTimelineGroup(ctx, tx, shared)
+}
+
+func finishTimelineGroup(ctx context.Context, tx pgx.Tx, shared map[string]string) error {
+	for id := range shared {
+		tag, e := tx.Exec(ctx, `UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_SHARED_DATE',"completedAt"=now(),"updatedAt"=now() WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' AND status='skipped' AND "errorMessage"='TIMELINE_EXIF_PROTECTED'`, id)
+		if e != nil {
+			return workerStoreFailure(e)
+		}
+		if tag.RowsAffected() != 1 {
+			return errors.New("TIMELINE_ASSET_CHANGED")
+		}
 	}
 	return workerStoreFailure(tx.Commit(ctx))
 }

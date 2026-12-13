@@ -13,6 +13,7 @@ const (
 	TimelineVideoPresent    WorkerJobOutcome = "TIMELINE_VIDEO_PRESENT"
 	TimelineVideoMissing    WorkerJobOutcome = "TIMELINE_VIDEO_MISSING"
 	TimelineExifPresent     WorkerJobOutcome = "TIMELINE_EXIF_PRESENT"
+	TimelineSharedDate      WorkerJobOutcome = "TIMELINE_SHARED_DATE"
 	TimelineExifProtected   WorkerJobOutcome = "TIMELINE_EXIF_PROTECTED"
 	TimelineExifUnsupported WorkerJobOutcome = "TIMELINE_EXIF_UNSUPPORTED"
 )
@@ -30,6 +31,7 @@ type TimelineDateTotals struct {
 	VideoDates     int64 `json:"videoDates"`
 	Written        int64 `json:"written"`
 	Existing       int64 `json:"existing"`
+	Linked         int64 `json:"linked"`
 	Protected      int64 `json:"protected"`
 	Unsupported    int64 `json:"unsupported"`
 	Total          int64 `json:"total"`

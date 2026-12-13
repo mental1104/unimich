@@ -546,6 +546,7 @@
                   {$t('pipeline.date_images', {
                     values: {
                       existing: progress.existing ?? 0,
+                      linked: progress.linked ?? 0,
                       written: progress.written ?? 0,
                       protected: progress.protected ?? 0,
                       unsupported: progress.unsupported ?? 0,

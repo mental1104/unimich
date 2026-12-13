@@ -9,7 +9,7 @@ import (
 
 // WorkerTimelineAsset 是原 freeze 左连 EXIF 快照；身份字段只读，发布只修改 contentChecksum 与日期。
 type WorkerTimelineAsset struct {
-	Initial, MissingExif                                        bool
+	SharedDate, Initial, MissingExif                            bool
 	ID, Type, OriginalPath, OriginalFileName, ChecksumAlgorithm string
 	DeletedAt                                                   *time.Time
 	IsOffline, IsExternal                                       bool
@@ -26,13 +26,14 @@ type WorkerTimelineDate map[string]any
 
 // WorkerTimelinePlan 是原 v1 prepared 恢复协议，字段名保持可跨 TS/Go 读取。
 type WorkerTimelinePlan struct {
-	Stage          string `json:"stage"`
-	Backup         string `json:"backup"`
-	BeforeChecksum string `json:"beforeChecksum"`
-	AfterChecksum  string `json:"afterChecksum"`
-	Signature      string `json:"signature"`
-	Image          string `json:"image"`
-	AfterSize      int64  `json:"afterSize"`
+	Shared         map[string]string `json:"shared,omitempty"`
+	Stage          string            `json:"stage"`
+	Backup         string            `json:"backup"`
+	BeforeChecksum string            `json:"beforeChecksum"`
+	AfterChecksum  string            `json:"afterChecksum"`
+	Signature      string            `json:"signature"`
+	Image          string            `json:"image"`
+	AfterSize      int64             `json:"afterSize"`
 }
 
 // WorkerTimelineSaved 保留原两份 JSONB 文档，不吞损坏记录或未知字段。
@@ -46,10 +47,10 @@ type WorkerTimelineStore interface {
 	SaveTimelineNotice(context.Context, string, []string) error
 	WorkerTimelineSaved(context.Context, string) (WorkerTimelineSaved, error)
 	WorkerTimelineSidecar(context.Context, string) (*string, error)
-	WorkerTimelineProtected(context.Context, WorkerTimelineAsset) (bool, error)
+	WorkerTimelineGroup(context.Context, WorkerTimelineAsset, WorkerTimelineDate) (map[string]string, bool, error)
 	LockWorkerTimelineDate(context.Context, WorkerTimelineAsset, WorkerTimelineDate, json.RawMessage) error
 	SaveWorkerTimelineRecord(context.Context, string, json.RawMessage) error
-	RecoverWorkerTimelineDate(context.Context, string, WorkerTimelinePlan, string, json.RawMessage, json.RawMessage) error
+	ConfirmWorkerTimelineGroup(context.Context, WorkerTimelineAsset, WorkerTimelineDate, map[string]string, func() (string, error)) error
 	PublishWorkerTimelineDate(context.Context, WorkerTimelineAsset, WorkerTimelineDate, WorkerTimelinePlan, json.RawMessage, json.RawMessage, func() error, func() (string, error)) error
 }
 

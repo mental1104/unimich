@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"github.com/mental1104/immich/server/internal/history"
 	"io"
@@ -71,6 +72,14 @@ func newWorkerTimelineRuntime(ctx context.Context, cfg config.Config, pool *pgxp
 		return nil, err
 	}
 	store := postgres.NewWorkerTimelineStore(pool)
+	if root := cfg.IphoneBackup.SnapshotRoot; root != "" {
+		store.ReadSnapshot = func(ctx context.Context, id, path string, sum []byte) ([]byte, error) {
+			if err := application.ValidateTimelineSnapshot(path, root, id, sum); err != nil {
+				return nil, err
+			}
+			return (storage.WorkerIphoneReferenceServiceFiles{}).ReadWorkerIphoneReferenceSnapshot(ctx, root, path, hex.EncodeToString(sum))
+		}
+	}
 	w.audit = func(ctx context.Context) { w.auditDates(ctx, store, files) }
 	body := application.NewWorkerTimelineDate(store, files, w.queue, backupRoot)
 	w.body = body

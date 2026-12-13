@@ -22,7 +22,8 @@ func TestTimelineLiveScope(t *testing.T) {
 	}
 	defer conn.Close(ctx)
 	_, err = conn.Exec(ctx, `
- CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea);
+ CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea,"backupSourceId" uuid,"ownerId" uuid,"libraryId" uuid,"originalPath" text,"localDateTime" timestamptz,"backupChecksum" bytea,"backupMetadata" bytea);
+ CREATE TEMP TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea);
  CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz);
  CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
  CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text);
@@ -59,6 +60,25 @@ func TestTimelineLiveScope(t *testing.T) {
 	row, err := q.TimelineDateTotals(ctx)
 	if err != nil || row.Skipped != 4 || row.VideoConfirmed != 1 || row.Completed != 1 || row.VideoExisting != 1 || row.VideoMissing != 1 || row.Existing != 1 || row.Written != 0 {
 		t.Fatal(row, err)
+	}
+	// 共享证明一旦与当前恢复配方不符，就不能再显示完成。
+	if _, err = conn.Exec(ctx, `
+ UPDATE asset SET "ownerId"=md5('o')::uuid,"libraryId"=md5('l')::uuid,"originalPath"='sample',"localDateTime"=now(),"contentChecksum"='sample';
+ UPDATE asset_exif SET "dateTimeOriginal"=now();
+ UPDATE asset SET "backupSourceId"=md5('1')::uuid,"backupChecksum"='original',"backupMetadata"='recipe' WHERE id=md5('2')::uuid;
+ INSERT INTO fork_iphone_source_snapshot VALUES(md5('1')::uuid,'sample');
+ UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_SHARED_DATE' WHERE "assetId"=md5('2')::uuid;
+ UPDATE asset_metadata SET value=jsonb_build_object('phase','locked','verifiedShared',jsonb_build_object('checksum',encode('sample'::bytea,'hex'),'members',jsonb_build_object(md5('2')::uuid::text,encode('original'::bytea,'hex')||':'||encode(sha256('recipe'::bytea),'hex')))) WHERE "assetId"=md5('1')::uuid;`); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []int32{1, 0} {
+		row, err = q.TimelineDateTotals(ctx)
+		if err != nil || row.Linked != want {
+			t.Fatal(row, err)
+		}
+		if _, err = conn.Exec(ctx, `UPDATE asset SET "backupMetadata"='changed' WHERE id=md5('2')::uuid`); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

@@ -90,7 +90,7 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
     if (!Number.isFinite(total)) return { state: timeline.state, stale: timelineStale };
     if (existing === undefined || written === undefined) return { state: 'unavailable', stale: timelineStale };
     // 账本把已有日期记作跳过，用户确认记作成功。按资产归类，避免重复计数。
-    const completed = existing + written + videoExisting + videoConfirmed;
+    const completed = existing + written + (timeline.linked ?? 0) + videoExisting + videoConfirmed;
     const terminal = timeline.completed + timeline.skipped;
     const coverage = {
       completed,

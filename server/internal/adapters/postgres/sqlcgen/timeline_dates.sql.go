@@ -123,7 +123,20 @@ count(*)FILTER(WHERE t.status='skipped')::integer AS skipped,
 count(*)FILTER(WHERE a.type='IMAGE' AND t.status='completed' AND m.value->>'phase'='embedded'
   AND m.value#>>'{plan,afterChecksum}'=encode(a."contentChecksum",'hex'))::integer AS written,
 count(*)FILTER(WHERE a.type='IMAGE' AND t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_PRESENT')::integer AS existing,
-count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_PROTECTED')::integer AS protected,
+count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage" IN ('TIMELINE_EXIF_PROTECTED','TIMELINE_SHARED_DATE'))::integer AS protected,
+count(*) FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_SHARED_DATE' AND EXISTS (
+ SELECT FROM asset s JOIN asset_metadata sm ON sm."assetId"=s.id AND sm.key='fork.timeline-date-freeze'
+ JOIN asset_exif se ON se."assetId"=s.id JOIN asset_exif ae ON ae."assetId"=a.id
+ JOIN fork_iphone_source_snapshot p ON p."sourceId"=s.id AND p.checksum=a."contentChecksum"
+ WHERE s.id=a."backupSourceId" AND s."originalPath"=a."originalPath" AND s."ownerId"=a."ownerId"
+ AND s."libraryId"=a."libraryId" AND s."deletedAt" IS NULL AND NOT s."isOffline"
+ AND se."dateTimeOriginal"=ae."dateTimeOriginal" AND s."localDateTime"=a."localDateTime"
+ AND ((sm.value->>'phase'='embedded' AND sm.value#>>'{plan,afterChecksum}'=encode(s."contentChecksum",'hex')
+ AND sm.value#>>'{plan,beforeChecksum}'=encode(a."contentChecksum",'hex')
+ AND sm.value->'plan'->'shared'->>(a.id::text)=encode(a."backupChecksum",'hex')||':'||encode(sha256(a."backupMetadata"),'hex'))
+ OR (sm.value->>'phase'='locked' AND s."contentChecksum"=a."contentChecksum"
+ AND sm.value#>>'{verifiedShared,checksum}'=encode(a."contentChecksum",'hex')
+ AND sm.value->'verifiedShared'->'members'->>(a.id::text)=encode(a."backupChecksum",'hex')||':'||encode(sha256(a."backupMetadata"),'hex')))))::integer AS linked,
 count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_UNSUPPORTED')::integer AS unsupported,
 count(*)FILTER(WHERE t.status='failed')::integer AS failed,
 count(*)FILTER(WHERE t.status='running')::integer AS running,
@@ -149,6 +162,7 @@ type TimelineDateTotalsRow struct {
 	Written        int32
 	Existing       int32
 	Protected      int32
+	Linked         int32
 	Unsupported    int32
 	Failed         int32
 	Running        int32
@@ -174,6 +188,7 @@ func (q *Queries) TimelineDateTotals(ctx context.Context) (TimelineDateTotalsRow
 		&i.Written,
 		&i.Existing,
 		&i.Protected,
+		&i.Linked,
 		&i.Unsupported,
 		&i.Failed,
 		&i.Running,
