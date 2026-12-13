@@ -206,3 +206,30 @@ test('uses compact counts at world scale and restores photos when fitting a smal
   await expect(page.getByText('map_density_low', { exact: false })).toBeVisible();
   await expect(pin.locator('img')).toBeVisible();
 });
+
+test('rating changes keep an open map panel and replace empty results with photos', async ({
+  page,
+  data,
+  api,
+  app,
+}) => {
+  const asset = factory.asset({
+    ownerId: data.user.id,
+    exifInfo: { latitude: 22.54, longitude: 114.06, rating: 5 },
+  });
+  data.addAssets(asset);
+  const marker = { id: asset.id, lat: 22.54, lon: 114.06, city: null, state: null, country: null };
+  api.on({ getMapMarkers: ({ params }) => ({ json: params?.ratings?.includes('5') ? [marker] : [] }) });
+  await page.goto(Route.map({ zoom: 14, lat: 22.54, lng: 114.06 }));
+  await page.locator('.maplibregl-marker').first().waitFor();
+  await page.getByRole('button', { name: 'show_photos_in_area', exact: true }).click();
+  await expect(app.timeline.thumbnail(asset)).toBeVisible();
+  const star = page.getByRole('group', { name: 'rating' }).getByText('5★');
+  const empty = page.locator('aside').getByText('map_no_results', { exact: true });
+  await star.click();
+  await expect(empty).toBeVisible();
+  await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
+  await star.click();
+  await expect(app.timeline.thumbnail(asset)).toBeVisible();
+  await expect(empty).toHaveCount(0);
+});

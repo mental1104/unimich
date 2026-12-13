@@ -113,16 +113,26 @@
   </div>
 
   <div class="min-h-0 flex-1">
-    <Timeline
-      enableAssetContextMenu
-      bind:timelineManager
-      enableRouting={false}
-      options={timelineOptions}
-      onEscape={handleEscape}
-      assetInteraction={assetMultiSelectManager}
-      showArchiveIcon
-      withStacked
-    />
+    {#snippet empty()}
+      <p role="status" class="py-16 text-center text-sm text-immich-fg dark:text-immich-dark-fg">
+        {$t('map_no_results')}
+      </p>
+    {/snippet}
+    {#if assetCount === 0}
+      {@render empty()}
+    {:else}
+      <Timeline
+        {empty}
+        enableAssetContextMenu
+        bind:timelineManager
+        enableRouting={false}
+        options={timelineOptions}
+        onEscape={handleEscape}
+        assetInteraction={assetMultiSelectManager}
+        showArchiveIcon
+        withStacked
+      />
+    {/if}
   </div>
 </aside>
 

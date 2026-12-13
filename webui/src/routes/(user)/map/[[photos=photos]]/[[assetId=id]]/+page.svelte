@@ -35,7 +35,10 @@
   let ratings = $derived(preferences.ratings());
   let isTimelinePanelVisible = $state(false);
 
+  let reopenPanel = $state(false);
+
   function closeTimelinePanel() {
+    reopenPanel = false;
     isTimelinePanelVisible = false;
     selectedClusterBBox = undefined;
     selectedClusterIds = new Set();
@@ -71,7 +74,9 @@
     >{#snippet buttons()}<RatingFilter
         {ratings}
         onchange={(next) => {
+          const wasOpen = isTimelinePanelVisible || reopenPanel;
           closeTimelinePanel();
+          reopenPanel = wasOpen;
           ratings = preferences.saveRatings(next);
         }}
       />{/snippet}
@@ -93,7 +98,7 @@
               {onClusterSelect}
               onViewportClose={closeTimelinePanel}
               viewportGridActive={isTimelinePanelVisible}
-              autoOpenPanel={$mapSettings.showAssetPanel}
+              autoOpenPanel={reopenPanel || $mapSettings.showAssetPanel}
             />{/key}
         {/await}
       </div>

@@ -1553,6 +1553,7 @@
   "map_marker_with_image": "帶有影像的地圖標記",
   "map_no_location_permission_content": "需要位置權限才能顯示與您目前位置相關的項目。要現在就授予位置權限嗎？",
   "map_no_location_permission_title": "沒有位置權限",
+  "map_no_results": "暫無結果",
   "map_settings": "地圖設定",
   "map_settings_dark_mode": "深色模式",
   "map_settings_date_range_option_day": "過去 24 小時",

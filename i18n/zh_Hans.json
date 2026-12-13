@@ -1545,6 +1545,7 @@
   "map_marker_with_image": "带预览图的地图标记",
   "map_no_location_permission_content": "需要位置权限才能显示您当前位置的照片/视频。现在要允许吗？",
   "map_no_location_permission_title": "位置权限被拒绝",
+  "map_no_results": "暂无结果",
   "map_settings": "地图设置",
   "map_settings_dark_mode": "深色模式",
   "map_settings_date_range_option_day": "过去24小时",

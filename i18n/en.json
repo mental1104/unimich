@@ -1561,6 +1561,7 @@
   "map_marker_with_image": "Map marker with image",
   "map_no_location_permission_content": "Location permission is needed to display assets from your current location. Do you want to allow it now?",
   "map_no_location_permission_title": "Location Permission denied",
+  "map_no_results": "No results",
   "map_settings": "Map settings",
   "map_settings_dark_mode": "Dark mode",
   "map_settings_date_range_option_day": "Past 24 hours",
