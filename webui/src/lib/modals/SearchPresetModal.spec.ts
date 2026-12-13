@@ -131,3 +131,23 @@ test('failed saves retain the name, folder and search for retry', async ({ settl
   expect(onClose).toHaveBeenCalledOnce();
   expect(writes).toHaveLength(2);
 });
+
+test('allows save-only filters without an existing query and keeps ordinary search empty', async ({ settle }) => {
+  await render(SearchPresetModal, { onClose: vi.fn() });
+  await page.getByRole('textbox').fill('Favorite videos');
+  await expect.element(page.getByRole('combobox')).toBeEnabled();
+  const save = page.getByRole('button', { name: 'save', exact: true });
+  await expect.element(save).toBeDisabled();
+  const video = page.getByRole('button', { name: 'video', exact: true });
+  await video.click();
+  await expect.element(save).toBeEnabled();
+  await video.click();
+  await expect.element(save).toBeDisabled();
+  await video.click();
+  await page.getByRole('button', { name: 'favorites', exact: true }).click();
+  await page.getByRole('button', { name: '★★★★★', exact: true }).click();
+  await save.click();
+  await settle();
+  expect(writes).toMatchObject([{ conditions: { mediaType: 'video', isFavorite: true, rating: 5 } }]);
+  expect(searchManager.conditionAtoms).toEqual([]);
+});

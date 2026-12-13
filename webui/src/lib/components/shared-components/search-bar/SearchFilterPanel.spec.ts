@@ -53,7 +53,8 @@ test('keeps category names stable, filters the catalog and edits saved condition
   try {
     await render(SearchBarHost);
     await page.getByRole('combobox').click();
-    await button('image').click();
+    await expect.element(button('image')).not.toBeInTheDocument();
+    await page.getByText('media · photos', { exact: true }).click();
     expect(searchManager.effectiveFilter.mediaType).toBe(MediaType.All);
     expect(searchManager.effectiveFilter.display.isFavorite).toBe(true);
     await button('search_panel_more').click();

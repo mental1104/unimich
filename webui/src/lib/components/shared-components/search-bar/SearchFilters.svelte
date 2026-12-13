@@ -5,7 +5,7 @@
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Button, Icon, modalManager } from '@immich/ui';
-  import { mdiCheck, mdiChevronDown, mdiChevronRight, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
+  import { mdiChevronDown, mdiChevronRight, mdiClose, mdiMagnify, mdiTune } from '@mdi/js';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import SearchButton from './SearchButton.svelte';
@@ -16,6 +16,7 @@
     countSearchFilter,
     describeSearchAtom,
     getSearchFilterDefinitions,
+    isSmartAlbumFilter,
     matchesSearchFilter,
     searchRelationshipMode,
     type SearchChoice,
@@ -53,14 +54,13 @@
   let definitions = $derived(
     getSearchFilterDefinitions($t, {
       tags: authManager.authenticated && authManager.preferences.tags.enabled,
-      ratings: authManager.authenticated && authManager.preferences.ratings.enabled,
-    }),
+      ratings: false,
+    }).filter((item) => !isSmartAlbumFilter(item)),
   );
   let atoms = $derived(searchManager.conditionAtoms);
   let effective = $derived(searchManager.effectiveFilter);
   let active = $derived(definitions.find((item) => item.id === activeFilter));
   let visibleDefinitions = $derived(definitions.filter((item) => matchesSearchFilter(item, filterQuery)));
-  let quickChoices = $derived(definitions.filter((item) => item.id === 'media' || item.id === 'favorites'));
   let groups = $derived([
     { id: 'content', title: $t('search_panel_content') },
     { id: 'time-place', title: $t('search_panel_time_place') },
@@ -168,21 +168,6 @@
           {$t('search_panel_common')}
         </h2>
         <div class="flex flex-wrap items-center gap-2">
-          {#each quickChoices as item (item.id)}
-            {#if item.editor.kind === 'choices'}
-              <div class="flex gap-1 rounded-xl bg-light-100 p-1 dark:bg-dark-700" role="group" aria-label={item.title}>
-                {#each item.editor.choices as choice (choice.id)}
-                  <button
-                    type="button"
-                    aria-pressed={choice.selected(effective)}
-                    class="flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-white aria-pressed:text-primary aria-pressed:shadow-sm dark:hover:bg-dark-600 dark:aria-pressed:bg-dark-500 dark:aria-pressed:text-immich-dark-primary"
-                    onclick={() => toggleChoice(choice)}
-                    >{#if choice.selected(effective)}<Icon icon={mdiCheck} size="14" />{/if}{choice.label}</button
-                  >
-                {/each}
-              </div>
-            {/if}
-          {/each}
           {#each definitions.filter((item) => item.common) as item (item.id)}
             {@render categoryButton(item)}
           {/each}
@@ -334,7 +319,7 @@
         onclick={clear}>{$t('clear_all')}</Button
       >
       <div class="flex-1"></div>
-      {#if atoms.length}<Button size="small" variant="ghost" onclick={saveCurrentSearch}
+      {#if authManager.authenticated}<Button size="small" variant="ghost" onclick={saveCurrentSearch}
           >{$t('search_panel_save')}</Button
         >{/if}
       <Button size="small" onclick={onSearch}>{$t('search')}</Button>

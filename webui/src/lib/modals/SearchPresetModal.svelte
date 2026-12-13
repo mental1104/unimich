@@ -1,9 +1,18 @@
 <script lang="ts">
+  import SearchButton from '#lib/components/shared-components/search-bar/SearchButton.svelte';
+  import {
+    getSearchFilterDefinitions,
+    isSmartAlbumFilter,
+  } from '#lib/components/shared-components/search-bar/search-filter-definitions.ts';
   import { savedSearchSidebarManager } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery, searchPresetMutation } from '#lib/queries/search-preset.query.ts';
-  import { combineSearchConditions } from '#lib/utils/search-presets.ts';
+  import {
+    captureSearchConditions,
+    combineSearchConditions,
+    getSearchConditionAtoms,
+  } from '#lib/utils/search-presets.ts';
   import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -12,7 +21,9 @@
   const { onClose }: Props = $props();
   const catalog = createQuery(getSearchCatalogQuery, () => queryClient);
   // 固定打开时的有效条件；保存、取消和失败均不改动搜索栏。
-  const atoms = searchManager.conditionAtoms;
+  const draft = $state(searchManager.effectiveFilter);
+  const atoms = $derived(getSearchConditionAtoms(captureSearchConditions(draft), $t));
+  const options = $derived(getSearchFilterDefinitions($t, { tags: false, ratings: true }).filter(isSmartAlbumFilter));
   let name = $state('');
   let folderId = $state('');
   let busy = $state(false);
@@ -79,8 +90,25 @@
           <Button variant="outline" onclick={() => catalog.refetch()}>{$t('retry')}</Button>
         </div>
       {/if}
+      {#each options as option (option.id)}
+        {#if option.editor.kind === 'choices'}
+          <div role="group" aria-label={option.title} class="flex flex-wrap items-center gap-2">
+            <span class="min-w-16 text-sm font-medium">{option.title}</span>
+            {#each option.editor.choices as choice (choice.id)}
+              <SearchButton
+                type="button"
+                checked
+                disabled={busy}
+                active={choice.selected(draft)}
+                onclick={() => choice.toggle(draft)}>{choice.label}</SearchButton
+              >
+            {/each}
+          </div>
+        {/if}
+      {/each}
       <section aria-label={$t('saved_searches_match_all')} class="rounded-xl border p-4">
         <p class="mb-3 text-sm font-semibold">{$t('saved_searches_match_all')}</p>
+        {#if atoms.length === 0}<p class="text-sm">{$t('saved_searches_rule_required')}</p>{/if}
         {#each atoms as atom (atom.id)}<p class="py-1 text-sm wrap-anywhere">{atom.label}</p>{/each}
       </section>
       <div class="flex justify-end gap-2">

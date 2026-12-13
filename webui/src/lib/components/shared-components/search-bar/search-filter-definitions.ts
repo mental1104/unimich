@@ -50,6 +50,10 @@ export interface SearchFilterDefinition {
   editor: { kind: 'choices'; choices: SearchChoice[] } | { kind: 'custom'; component: Component } | { kind: 'exif' };
 }
 
+export function isSmartAlbumFilter(item: SearchFilterDefinition) {
+  return ['media', 'rating', 'favorites'].includes(item.id);
+}
+
 /** 条件的可发现信息与编辑器集中定义；新增常规选项无需改面板的分组、计数或渲染分支。 */
 export function getSearchFilterDefinitions(
   t: MessageFormatter,

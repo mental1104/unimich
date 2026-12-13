@@ -10,6 +10,9 @@ for (const width of [1440, 640]) {
       getUniqueOriginalPaths: () => ({ json: ['/library/Steam'] }),
     });
     const catalog: SearchPresetCatalog = { folders: [], presets: [] };
+    await context.route('**/api/fork/album-categories', (route) =>
+      route.fulfill({ json: { categories: [], groups: [] } }),
+    );
     await context.route('**/api/fork/search-presets/catalog', (route) => route.fulfill({ json: catalog }));
     await context.route('**/api/fork/search-presets', async (route) => {
       expect(route.request().method()).toBe('POST');

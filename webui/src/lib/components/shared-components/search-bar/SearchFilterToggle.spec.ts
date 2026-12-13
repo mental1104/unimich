@@ -1,5 +1,4 @@
 import SearchBarHost from '#lib/components/shared-components/search-bar/SearchBarTestHost.svelte';
-import { MediaType } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
 import { factory } from '#test/common/factories.ts';
@@ -12,25 +11,16 @@ import { page } from 'vitest/browser';
 const button = (name: string) => page.getByRole('button', { name, exact: true }).last();
 
 // 从实际入口确认取消后，条件摘要与请求都不残留该条件。
-test('toggles media, resolution and album criteria without all buttons', async ({ router }) => {
+test('keeps media in the save dialog and toggles resolution and album criteria', async ({ router }) => {
   await authManager.load();
   searchManager.reset();
   try {
     await render(SearchBarHost);
     await page.getByRole('combobox').click();
     await expect.element(button('all')).not.toBeInTheDocument();
-    await page.getByRole('button', { name: 'image', exact: true }).last().click();
-    await expect
-      .element(page.getByRole('button', { name: 'image', exact: true }).last())
-      .toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'video', exact: true }).last().click();
-    expect(searchManager.filter.mediaType).toBe(MediaType.Video);
-    await page.getByRole('button', { name: 'video', exact: true }).last().click();
-    expect(searchManager.filter.mediaType).toBe(MediaType.All);
-    await expect
-      .element(page.getByRole('button', { name: 'video', exact: true }).last())
-      .toHaveAttribute('aria-pressed', 'false');
     await button('search_panel_more').click();
+    for (const label of ['image', 'video', 'media', 'favorites', 'rating'])
+      await expect.element(button(label)).not.toBeInTheDocument();
     await button('resolution').click();
     await expect.element(button('all')).not.toBeInTheDocument();
     const resolution = page.getByRole('button', { name: /1080P.*1920/ });
@@ -120,15 +110,15 @@ test('toggles location options including unknown and toggles tags from the picke
     await render(SearchBarHost);
     await page.getByRole('combobox').click();
     await button('places').click();
-    for (const name of ['country', 'state', 'city']) {
-      const input = page.getByRole('combobox', { name, exact: true });
+    const input = page.getByRole('combobox', { name: 'search_location_name' });
+    for (const name of ['country', 'state', 'city'] as const) {
       for (const label of ['Sample', 'unknown']) {
-        await input.click();
-        await page.getByRole('option', { name: label, exact: true }).click();
-        await expect.element(input).toHaveValue(label);
-        await input.click();
-        await page.getByRole('option', { name: label, exact: true }).click();
-        await expect.element(input).toHaveValue('');
+        await input.fill(label);
+        const option = page.getByRole('option', { name: label + ' ' + name, exact: true });
+        await option.click();
+        expect(searchManager.filter.location[name]).toBe(label === 'unknown' ? '' : label);
+        await option.click();
+        expect(searchManager.filter.location[name]).toBeUndefined();
       }
     }
     expect(searchManager.filter.location).toEqual({ country: undefined, state: undefined, city: undefined });

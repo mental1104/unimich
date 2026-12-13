@@ -2,22 +2,18 @@ import { Route } from '#lib/route.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 for (const width of [1440, 640]) {
-  test(`clears selected search criteria by clicking them again at ${width}px`, async ({ page, api }, info) => {
+  test(`clears selected search criteria by clicking them again at ${width}px`, async ({ page, api, context }) => {
     await page.setViewportSize({ width, height: 1000 });
+    await context.route('**/api/fork/search-presets/catalog', (route) =>
+      route.fulfill({ json: { folders: [], presets: [] } }),
+    );
     api.on({ getForkLocalizedNames: () => ({ json: [] }) });
     await page.goto(Route.photos());
     await page.getByRole('combobox', { name: 'search_your_photos' }).click();
-    const media = page.getByRole('group', { name: 'media', exact: true });
-    await expect(media.getByRole('button', { name: 'all', exact: true })).toHaveCount(0);
-    const image = media.getByRole('button', { name: 'image', exact: true });
-    await image.click();
-    await expect(image).toHaveAttribute('aria-pressed', 'true');
-    await page.screenshot({ path: info.outputPath('media-selected.png') });
-    await image.click();
-    await expect(image).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('button', { name: 'search_panel_save', exact: true })).toHaveCount(0);
-    await page.screenshot({ path: info.outputPath('media-cleared.png') });
+    const panel = page.getByTestId('search-filter-panel');
     await page.getByRole('button', { name: 'search_panel_more', exact: true }).click();
+    for (const name of ['media', 'image', 'video', 'favorites', 'rating'])
+      await expect(panel.getByRole('button', { name, exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'resolution', exact: true }).click();
     const resolution = page.locator('#resolution-selection');
     await expect(resolution.getByRole('button', { name: 'all', exact: true })).toHaveCount(0);
@@ -35,6 +31,6 @@ for (const width of [1440, 640]) {
     await expect(album).toHaveAttribute('aria-pressed', 'true');
     await album.click();
     await expect(album).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('button', { name: 'search_panel_save', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'search_panel_save', exact: true })).toBeVisible();
   });
 }

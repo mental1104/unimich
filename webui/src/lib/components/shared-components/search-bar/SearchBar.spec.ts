@@ -6,7 +6,7 @@ import { expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-test('shows save only for effective criteria and removes the registry shortcut', async () => {
+test('allows creating a smart album with only save-time criteria', async () => {
   await authManager.load();
   searchManager.reset();
   try {
@@ -18,15 +18,15 @@ test('shows save only for effective criteria and removes the registry shortcut',
     const input = page.getByRole('combobox');
     await input.click();
     const save = page.getByRole('button', { name: 'search_panel_save', exact: true });
-    await expect.element(save).not.toBeInTheDocument();
+    await expect.element(save).toBeVisible();
     await input.fill('IMG_1234');
     await expect.element(save).toBeVisible();
     await input.fill('');
-    await expect.element(save).not.toBeInTheDocument();
+    await expect.element(save).toBeVisible();
     searchManager.filter.location.country = 'Japan';
     await expect.element(save).toBeVisible();
     await page.getByRole('button', { name: 'clear_all', exact: true }).click();
-    await expect.element(save).not.toBeInTheDocument();
+    await expect.element(save).toBeVisible();
   } finally {
     searchManager.reset();
   }
