@@ -431,6 +431,34 @@ test.describe('panorama video', () => {
     expect(logger.error).toHaveBeenCalledWith(/500/);
   });
 
+  /** 大视频详情直接请求未编辑原片，悬浮仍走预览接口。 */
+  test('uses original video by default in details and preview on hover', async ({ page, data, api, app }) => {
+    const asset = factory.asset({
+      ownerId: data.user.id,
+      type: AssetTypeEnum.Video,
+      originalFileName: 'regular.mp4',
+      originalMimeType: 'video/mp4',
+      exifInfo: { fileSizeInByte: 1024 ** 3 },
+    });
+    data.addAssets(asset);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    const player = page.locator('video[slot="media"]');
+    await expect(player).toHaveAttribute(
+      'src',
+      new RegExp('/assets/' + asset.id + String.raw`/original\?.*edited=false`),
+    );
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.videoWidth)).toBeGreaterThan(0);
+    expect(api.playAssetVideo.calls).toHaveLength(0);
+
+    await page.goto(Route.photos());
+    await page.getByRole('group', { name: 'media_type' }).getByRole('button', { name: 'videos', exact: true }).click();
+    const originals = api.downloadAsset.calls.length;
+    await app.timeline.thumbnail(asset).hover();
+    await expect.poll(() => api.playAssetVideo.calls.length).toBeGreaterThan(0);
+    expect(api.downloadAsset.calls).toHaveLength(originals);
+    expect(api.playAssetVideo).toHaveBeenCalledWith({ params: expect.objectContaining({ id: asset.id }) });
+  });
+
   /** 浏览器只识别到音轨时，应加载原片，避免时间推进但画面黑屏。 */
   test('falls back to the original when the preview has no decodable video track', async ({ page, data, api }) => {
     api.on({ playAssetVideo: () => ({ body: audioOnly, contentType: 'video/mp4' }) });
@@ -441,12 +469,16 @@ test.describe('panorama video', () => {
       exifInfo: { projectionType: 'EQUIRECTANGULAR' },
     });
     data.addAssets(asset);
+    await page.goto(Route.photos());
+    await page.evaluate(() => localStorage.setItem('always-load-original-video', 'false'));
     await page.goto(Route.viewAsset({ id: asset.id }));
     await expect(page.locator('.psv-canvas')).toBeVisible();
     await expect(page.locator('.psv-video-bigbutton')).toBeVisible();
     // 音频占位只有一秒，三秒时长证明已切换到含视频的原片。
+    expect(api.playAssetVideo).toHaveBeenCalled();
     await expect(page.locator('.psv-video-time')).toContainText('0:03');
     expect(api.downloadAsset).toHaveBeenCalledWith({ params: expect.objectContaining({ id: asset.id }) });
+    await page.evaluate(() => localStorage.removeItem('always-load-original-video'));
   });
 
   /** 已拼接 MP4 默认打开透视视口，暂停后拖动必须改变渲染画面。 */

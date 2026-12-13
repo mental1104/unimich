@@ -1,3 +1,8 @@
+2026-12-13 Web 视频详情默认原画
+- 来源 dev 131877e11，沿用官方 v3.4.2，未同步上游。preferences.store.ts 默认开启原视频，保留已保存的偏好、手动切换和 Fork 原片失败提示。悬浮继续使用预览或缩略图 HLS，未拼接 INSV 保留专用流程。API、SDK、数据库、原生客户端和后台转码策略不变。
+- Mac mini 复用依赖，隔离目录补齐 OpenAPI 链接并修正共享依赖指向的类型根目录后，Web 3.4.2 ESLint、tsc、Vite 构建通过。panorama-video.spec.ts 初测未切换视频筛选，修正后本地和线上静态页 Chromium 各通过 3 项，覆盖大文件原片、悬浮预览和全景播放及偏好关闭后的回退。使用模拟接口与合成媒体，真实图库、其他浏览器和原生端未验证。
+- NAS 1335 文件核验通过，重启 API 刷新入口后健康，线上入口摘要一致。交付 20261213-video-original，本轮隔离副本及构建约 152 MiB、传输包 22 MiB 已移入废纸篓。异常可撤销本次提交重建，或确认无后续发布后用 web-video-original-20261213/previous.tar.gz 回退。
+
 2026-12-13 Web 相簿排除和恢复操作反馈
 - 构建基于 dev 38912d7e2，包含并核对 0f4cc9703 侧栏改动，沿用官方 v3.4.2，未同步上游。album-category.query.ts 和 album-group.service.ts 统一右键菜单、详情页保存状态与提示，按相簿防重复提交，仅请求成功通知排除或恢复，失败提示重试。AlbumExclusionStatus、AlbumCard、AlbumCardGroup、AlbumsTableRow、SavedSearchCard 和 AlbumBrowseToolbar 展示保存进度及排除状态，更新中英文。保留账号设置和探索例外，无 API、数据库、原生端改动。
 - Mac 内置盘复用 Web 构建依赖。Web 3.4.2 ESLint、tsc、Svelte、Vite、22 项单测通过。group-menu.spec.ts 补充普通和智能相簿成功通知、图标、恢复及请求等待和 400 失败测试。浏览器验证使用模拟接口，真实账号交互未验证。
