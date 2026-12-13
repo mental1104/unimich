@@ -2250,7 +2250,7 @@
   "search_panel_time_place": "Time & place",
   "search_panel_unrestricted": "No filters · all media included",
   "search_directory": "Source directory",
-  "search_directory_boundary": "Matches directory boundaries, ignoring case. Uses the path recorded in the library, which may differ from the NAS path. New indexed files are included when the saved search is opened or refreshed.",
+  "search_directory_boundary": "Matches directory boundaries, ignoring case. Uses the path recorded in the library, which may differ from the NAS path. New indexed files are included when the saved search is opened or refreshed. Use /**/snipaste to match a folder named snipaste at any depth. Smart albums using this pattern include archived items.",
   "search_directory_direct": "This directory only",
   "search_directory_example": "/library/screenshots",
   "search_directory_hint": "Choose or enter a directory recorded in your library. Combines with file names and other filters.",

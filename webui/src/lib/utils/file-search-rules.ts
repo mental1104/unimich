@@ -10,6 +10,14 @@ export const escapeSearchLiteral = (value: string) => value.replaceAll(/[\\%_]/g
 const unescapeSearchLiteral = (value: string) => value.replaceAll(/\\([\\%_])/g, '$1');
 export const directoryPrefix = (path: string) => `${path.replace(/\/+$/, '')}/`;
 
+// 只把开头的 /**/ 解释为任意层级。其余目录字符按字面量处理，保留完整斜杠边界。
+function directoryPattern(path: string) {
+  const prefix = directoryPrefix(path);
+  return prefix.startsWith('/**/') && prefix.length > 4
+    ? '%' + escapeSearchLiteral(prefix.slice(3))
+    : escapeSearchLiteral(prefix);
+}
+
 export function fileSearchFilter(rules: FileSearchRules): ApiSearchFilter {
   const result: ApiSearchFilter = {};
   if (rules.fileName?.values.length) {
@@ -20,7 +28,7 @@ export function fileSearchFilter(rules: FileSearchRules): ApiSearchFilter {
     }));
   }
   if (rules.directory) {
-    const prefix = escapeSearchLiteral(directoryPrefix(rules.directory.path));
+    const prefix = directoryPattern(rules.directory.path);
     result.originalPath = { startsWith: prefix, ...(!rules.directory.recursive && { notLike: `${prefix}%/%` }) };
   }
   return result;
@@ -49,8 +57,10 @@ export function readFileSearchRules(filter?: ApiSearchFilter): FileSearchRules {
   }
   const path = filter?.originalPath;
   if (path && typeof path.startsWith === 'string') {
-    const prefix = unescapeSearchLiteral(path.startsWith);
-    const canonical = escapeSearchLiteral(prefix);
+    const prefix = path.startsWith.startsWith('%/')
+      ? '/**' + unescapeSearchLiteral(path.startsWith.slice(1))
+      : unescapeSearchLiteral(path.startsWith);
+    const canonical = directoryPattern(prefix);
     const keys = Object.keys(path);
     if (
       prefix.startsWith('/') &&

@@ -214,3 +214,32 @@ test('excluded album stays openable and the month request uses the same exclusio
   await expect.poll(() => api.searchRandom.calls.at(-1)?.body).toMatchObject({ forkExclusions: scope });
   expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ forkExclusions: scope }) });
 });
+
+test('a folder at any depth uses the same path boundary in smart albums and timeline exclusions', async ({
+  context,
+  page,
+}) => {
+  const preset = {
+    id: crypto.randomUUID(),
+    name: 'Snipaste',
+    conditions: { directory: { path: '/**/snipaste', recursive: true } },
+  };
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [preset] }));
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: ['smart:' + preset.id] } }),
+  );
+  await context.route('**/api/fork/timeline/buckets**', (r) => r.fulfill({ json: [] }));
+  const album = page.waitForRequest('**/api/search/metadata');
+  await page.goto(Route.savedSearches({ ruleId: preset.id }));
+  const request = await album;
+  const path = { startsWith: '%/snipaste/' };
+  expect(request.postDataJSON().filter.originalPath).toEqual(path);
+  expect(request.postDataJSON().filter.visibility).toEqual({ in: ['timeline', 'archive'] });
+  const timeline = page.waitForRequest('**/api/fork/timeline/buckets**');
+  await page.goto(Route.photos());
+  const buckets = await timeline;
+  expect(buckets.postDataJSON().rules[0].filter.originalPath).toEqual(path);
+});

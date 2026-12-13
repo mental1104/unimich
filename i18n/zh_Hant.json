@@ -2184,7 +2184,7 @@
   "search_panel_time_place": "時間與地點",
   "search_panel_unrestricted": "未設定篩選 · 範圍不限",
   "search_directory": "所屬目錄",
-  "search_directory_boundary": "按完整目錄邊界比對，不區分大小寫；圖庫記錄的路徑可能與 NAS 路徑不同。新檔案入庫後，開啟或重新整理智慧相簿即可納入。",
+  "search_directory_boundary": "按完整目錄邊界比對，不區分大小寫；圖庫記錄的路徑可能與 NAS 路徑不同。新檔案入庫後，開啟或重新整理智慧相簿即可納入。 例如，輸入 /**/snipaste 可比對任意層級名為 snipaste 的目錄。 使用此寫法的智慧相簿也會顯示已封存的內容。",
   "search_directory_direct": "僅此目錄",
   "search_directory_example": "/library/screenshots",
   "search_directory_hint": "選擇或輸入圖庫記錄的目錄，可與檔名及其他條件同時使用。",

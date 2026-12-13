@@ -36,3 +36,19 @@ it('does not reinterpret legacy LIKE wildcards or complex OR conditions', () => 
   ).toEqual({});
   expect(readFileSearchRules({ originalPath: { startsWith: '/library/Steam/', endsWith: '.jpg' } })).toEqual({});
 });
+
+it.each([true, false])('matches a complete directory at any depth (recursive %s)', (recursive) => {
+  const rules = { directory: { path: '/**/snipaste', recursive } };
+  const filter = fileSearchFilter(rules);
+  expect(filter.originalPath).toEqual({ startsWith: '%/snipaste/', ...(!recursive && { notLike: '%/snipaste/%/%' }) });
+  expect(readFileSearchRules(filter)).toEqual(rules);
+});
+it('escapes pattern characters in the directory name and keeps absolute roots literal', () => {
+  expect(fileSearchFilter({ directory: { path: '/**/A_%', recursive: true } }).originalPath).toEqual({
+    startsWith: String.raw`%/A\_\%/`,
+  });
+  expect(fileSearchFilter({ directory: { path: '/A/**/B', recursive: true } }).originalPath).toEqual({
+    startsWith: '/A/**/B/',
+  });
+  expect(readFileSearchRules({ originalPath: { startsWith: '%/' } })).toEqual({});
+});

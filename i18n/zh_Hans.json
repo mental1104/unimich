@@ -2229,7 +2229,7 @@
   "search_panel_time_place": "时间与地点",
   "search_panel_unrestricted": "未设置筛选 · 范围不限",
   "search_directory": "所属目录",
-  "search_directory_boundary": "按完整目录边界匹配，不区分大小写；图库记录的路径可能与 NAS 路径不同。新文件入库后，打开或刷新智能相册即可纳入。",
+  "search_directory_boundary": "按完整目录边界匹配，不区分大小写；图库记录的路径可能与 NAS 路径不同。新文件入库后，打开或刷新智能相册即可纳入。 例如，输入 /**/snipaste 可匹配任意层级名为 snipaste 的目录。 使用此写法的智能相册也会显示已归档的内容。",
   "search_directory_direct": "仅此目录",
   "search_directory_example": "/library/screenshots",
   "search_directory_hint": "选择或输入图库记录的目录，可与文件名及其他条件同时使用。",

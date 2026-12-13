@@ -504,7 +504,14 @@ export function getSearchPresetQuery(conditions: SearchPresetConditions): Search
   const manager = new SearchManager();
   manager.applyPreset(conditions);
   // 与普通搜索URL序列化保持一致，省略未定义字段，避免被字段存在性判断误识别为语义搜索。
-  return Object.fromEntries(Object.entries(manager.query).filter(([, value]) => value !== undefined)) as SearchQuery;
+  const query = Object.fromEntries(
+    Object.entries(manager.query).filter(([, value]) => value !== undefined),
+  ) as SearchQuery;
+  // 跨层级目录智能相簿与普通相簿一样保留已归档内容，不改变照片本身的可见性。
+  if (conditions.directory?.path.startsWith('/**/') && query.filter && !query.filter.visibility) {
+    query.filter.visibility = { in: [AssetVisibility.Timeline, AssetVisibility.Archive] };
+  }
+  return query;
 }
 
 /** 将搜索栏的普通条件转换成可与相簿规则求交的筛选分支。 */

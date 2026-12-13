@@ -245,7 +245,7 @@
     if (scope) return handlePromiseError(onSearchQueryUpdate());
     assetMultiSelectManager.clear();
     const expectedVisibility = terms.visibility ?? AssetVisibility.Timeline;
-    if (visibility !== expectedVisibility) {
+    if (visibility !== expectedVisibility && !terms.filter?.visibility?.in?.includes(visibility)) {
       onAssetDelete(assetIds);
       return;
     }
