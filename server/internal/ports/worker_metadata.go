@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/whitebalance"
 	"iter"
 	"time"
 )
@@ -133,11 +134,13 @@ type WorkerMetadataReadAsset struct {
 
 // WorkerMetadataReadResult 是原getExifTags合并后的标签和可选主流/包；缺少probe时Format保持nil。
 type WorkerMetadataReadResult struct {
-	Parsed  WorkerMetadataParsedTags
-	Audio   *WorkerMetadataAudioStream
-	Video   *WorkerMetadataVideoStream
-	Packets *WorkerMetadataPackets
-	Format  *WorkerMetadataVideoFormat
+	WhiteBalance     *whitebalance.Info `json:"-"`
+	WhiteBalanceRead bool               `json:"-"`
+	Parsed           WorkerMetadataParsedTags
+	Audio            *WorkerMetadataAudioStream
+	Video            *WorkerMetadataVideoStream
+	Packets          *WorkerMetadataPackets
+	Format           *WorkerMetadataVideoFormat
 }
 
 // WorkerMetadataReader 在ctx下完成并行原片/侧车/视频读取及原优先级合并，不负责持久化。
@@ -147,7 +150,8 @@ type WorkerMetadataReader interface {
 
 // WorkerMetadataAsset 是单资产提取所需的原数据库快照；BackupChecksum存在即走引用原片恢复，不改数据库原片路径。
 type WorkerMetadataAsset struct {
-	NoMediaStreams bool `json:"-"`
+	WhiteBalanceSource string `json:"-"`
+	NoMediaStreams     bool   `json:"-"`
 	// ContentVersion 仅为本任务恢复路径标识，文件时间仍用逻辑资产时间，不写入数据库。
 	ContentVersion                                                    bool
 	ID, OwnerID, ClusterGroupID, Type, OriginalPath, OriginalFileName string

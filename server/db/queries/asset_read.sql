@@ -5,6 +5,13 @@ SELECT EXISTS(SELECT 1 FROM public.asset WHERE id=$1 AND "ownerId"=$2 AND (visib
 -- name: AssetDetail :one
 SELECT * FROM public.asset WHERE id=$1;
 
+-- 单张详情才读取白平衡。保留批量检索、同步和内部读取原有投影。
+-- name: PhotoDetailWithBalance :one
+SELECT sqlc.embed(a),w.value AS white_balance
+FROM public.asset a
+LEFT JOIN public.asset_metadata w ON w."assetId"=a.id AND w.key='fork.white-balance' AND a.type='IMAGE'
+WHERE a.id=$1;
+
 -- name: AssetOwner :one
 SELECT id,email,name,"profileImagePath","avatarColor","profileChangedAt",COALESCE(to_json("profileChangedAt")#>>'{}','')::text AS profile_changed_text FROM public."user" WHERE id=$1;
 

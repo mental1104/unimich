@@ -126,6 +126,13 @@ public struct ImmichVideoPage: Hashable, Sendable {
     public let nextCursor: String?
 }
 
+/// Fork 照片详情中的白平衡。色温以 K 为单位，微调保留厂商轴和符号。
+public struct ImmichWhiteBalance: Hashable, Sendable {
+    public let mode: String?
+    public let temperature: Int?
+    public let fineTune: String?
+}
+
 public struct ImmichAssetDetail: Hashable, Sendable {
     public let id: String
     public let capturedAt: Date
@@ -142,6 +149,7 @@ public struct ImmichAssetDetail: Hashable, Sendable {
     public let focalLength: Double?
     public let aperture: Double?
     public let exposureTime: String?
+    public let whiteBalance: ImmichWhiteBalance?
     public let latitude: Double?
     public let longitude: Double?
     public let city: String?
@@ -164,6 +172,7 @@ public struct ImmichAssetDetail: Hashable, Sendable {
         focalLength: Double?,
         aperture: Double?,
         exposureTime: String?,
+        whiteBalance: ImmichWhiteBalance? = nil,
         latitude: Double?,
         longitude: Double?,
         city: String?,
@@ -185,6 +194,7 @@ public struct ImmichAssetDetail: Hashable, Sendable {
         self.focalLength = focalLength
         self.aperture = aperture
         self.exposureTime = exposureTime
+        self.whiteBalance = whiteBalance
         self.latitude = latitude
         self.longitude = longitude
         self.city = city

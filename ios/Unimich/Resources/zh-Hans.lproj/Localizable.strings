@@ -2031,3 +2031,23 @@
 
 "All uploads complete" = "所有照片已上传";
 "No failed uploads" = "没有上传失败的项目";
+
+"White Balance Mode" = "白平衡模式";
+"Auto (ambience priority)" = "自动（氛围优先）";
+"Tungsten" = "钨丝灯";
+"Daylight Fluorescent" = "日光色荧光灯";
+"Underwater" = "水下";
+"Black & White" = "黑白";
+"Preset" = "预设";
+"Color Temperature" = "色温";
+"WB Fine-tune" = "白平衡微调";
+"Auto" = "自动";
+"PC Set" = "PC 预设";
+"Natural Light Auto" = "自然光自动";
+"Sunny" = "晴天";
+"Daylight" = "日光";
+"Cloudy" = "阴天";
+"Shade" = "阴影";
+"Incandescent" = "白炽灯";
+"Fluorescent" = "荧光灯";
+"Flash" = "闪光灯";

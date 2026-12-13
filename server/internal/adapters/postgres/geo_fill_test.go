@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -36,7 +37,7 @@ func TestGeoFillStore(t *testing.T) {
 	}
 	exec(`CREATE TYPE assets_status_enum AS ENUM ('active','trashed','deleted');
  CREATE TYPE asset_visibility_enum AS ENUM ('archive','timeline','hidden','locked');
- CREATE TABLE asset(id uuid PRIMARY KEY, "ownerId" uuid, type varchar DEFAULT 'IMAGE', visibility asset_visibility_enum DEFAULT 'timeline',
+ CREATE TABLE asset(id uuid PRIMARY KEY, checksum bytea, "backupChecksum" bytea, "contentChecksum" bytea, "ownerId" uuid, type varchar DEFAULT 'IMAGE', visibility asset_visibility_enum DEFAULT 'timeline',
  status assets_status_enum DEFAULT 'active', "deletedAt" timestamptz, "isOffline" bool DEFAULT false, "originalFileName" text DEFAULT 'test.jpg',
  "localDateTime" timestamptz DEFAULT '2001-01-01T07:00:00.123456Z', "updatedAt" timestamptz DEFAULT '2000-01-01T00:00:00Z',
  "fileCreatedAt" timestamptz DEFAULT '2000-12-31T23:00:00.123456Z',"fileModifiedAt" timestamptz,width int,height int,duration int);
@@ -172,6 +173,41 @@ func TestGeoFillStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkDate(id(1), true)
+	// 补位锁和拍摄白平衡同存。旧文件的迟到结果不能覆盖当前照片，缺失时只清除此键。
+	t.Run("WhiteBalance", func(t *testing.T) {
+		exec(`UPDATE asset SET checksum=decode('ab','hex') WHERE id=$1`, id(1))
+		save := func(src, value string) {
+			t.Helper()
+			data := fmt.Appendf(nil, `%s,"wbSource":%q,"whiteBalance":%s}`, extracted[:len(extracted)-1], src, value)
+			if err := worker.SaveWorkerMetadataExif(ctx, data, nil, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		read := func() *domain.AssetEXIF {
+			t.Helper()
+			var data []byte
+			if err := pool.QueryRow(ctx, `SELECT (SELECT value FROM asset_metadata WHERE "assetId"=$1 AND key='fork.white-balance')`, id(1)).Scan(&data); err != nil {
+				t.Fatal(err)
+			}
+			var v domain.AssetEXIF
+			if len(data) > 0 {
+				if err := json.Unmarshal(data, &v.WhiteBalance); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return &v
+		}
+		save("ab", `{"mode":"Auto1","temperature":5360,"fineTune":"0 / 0"}`)
+		save("cd", "null")
+		wb := read().WhiteBalance
+		if wb == nil || wb.Mode != "Auto1" || wb.Temperature != 5360 || wb.FineTune != "0 / 0" {
+			t.Fatal(wb)
+		}
+		save("ab", "null")
+		if read().WhiteBalance != nil {
+			t.Fatal("old white balance retained")
+		}
+	})
 	check(`SELECT latitude=0 AND longitude=-123.123456789 AND city='New' AND state='State' AND country='Country'
  AND iso=400 AND "lockedProperties"='{fork.geo-fill}' AND "timeZone"='UTC+8'
  AND "dateTimeOriginal"='2000-12-31T23:00:00.123456Z' FROM asset_exif WHERE "assetId"=$1`, id(1))

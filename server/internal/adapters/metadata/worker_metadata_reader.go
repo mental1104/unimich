@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"github.com/mental1104/immich/server/internal/ports"
+	"github.com/mental1104/immich/server/internal/whitebalance"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -119,6 +120,11 @@ func (s *WorkerMetadataReader) ReadWorkerMetadata(ctx context.Context, asset por
 		return out, probeError
 	}
 	dateKeys := []string{"SubSecDateTimeOriginal", "SubSecCreateDate", "DateTimeOriginal", "CreationDate", "CreateDate", "MediaCreateDate", "DateTimeCreated", "GPSDateTime", "DateTimeUTC", "SonyDateTime2", "SourceImageCreateTime"}
+	// 只取本次原片读取值，防止旁车调色参数覆盖拍摄设置。失败降级时不清除旧值。
+	if asset.Type == "IMAGE" && len(media.Errors) == 0 && media.Tags["FileType"] != nil {
+		out.WhiteBalance = whitebalance.Parse(media.Tags)
+		out.WhiteBalanceRead = true
+	}
 	sidecarHasDate := false
 	for _, key := range dateKeys {
 		if _, exists := sidecar.Dates[key]; exists {

@@ -371,20 +371,10 @@ struct AssetViewerInfoView: View {
                     .padding(16)
                 }
 
-                if !exposureFacts(for: detail).isEmpty {
-                    Divider().overlay(Color.primary.opacity(0.16))
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 0) {
-                            exposureFactViews(for: detail)
-                        }
-                        VStack(spacing: 10) {
-                            exposureFactViews(for: detail)
-                        }
-                    }
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, 8)
+                factRow(exposureFacts(for: detail))
+                if !isVideo(detail), let balance = detail.whiteBalance {
+                    factRow(Self.whiteBalanceFacts(balance))
+                        .accessibilityIdentifier("asset-viewer-white-balance")
                 }
 
                 if let location = locationSummary(for: detail) {
@@ -553,31 +543,92 @@ struct AssetViewerInfoView: View {
             values.append(("ISO", "\(iso)"))
         }
         if let focalLength = detail.focalLength {
-            values.append(("Focal", String(format: "%.0f mm", focalLength)))
+            values.append((L10n.string("Focal"), String(format: "%.0f mm", focalLength)))
         }
         if let aperture = detail.aperture {
-            values.append(("Aperture", String(format: "ƒ/%.1f", aperture)))
+            values.append((L10n.string("Aperture"), String(format: "ƒ/%.1f", aperture)))
         }
         if let exposure = detail.exposureTime, !exposure.isEmpty {
-            values.append(("Shutter", "\(exposure) s"))
+            values.append((L10n.string("Shutter"), "\(exposure) s"))
         }
         return values
     }
 
-    private func exposureFactViews(for detail: AssetDetail) -> some View {
-        ForEach(Array(exposureFacts(for: detail).enumerated()), id: \.offset) { index, fact in
-            VStack(spacing: 3) {
-                Text(fact.0)
-                    .font(.caption2)
-                Text(fact.1)
-                    .foregroundStyle(.primary)
+    /// balance 只包含当前原片的实测值，language 用于测试不同语言。没有有效字段时整行隐藏。
+    static func whiteBalanceFacts(_ balance: AssetWhiteBalance, language: AppLanguage? = nil) -> [(String, String)] {
+        var values: [(String, String)] = []
+        if let mode = balance.mode?.trimmingCharacters(in: .whitespacesAndNewlines), !mode.isEmpty {
+            let lower = mode.lowercased()
+            let numbered = lower.wholeMatch(of: /(auto|custom|pc set)\s*(\d+)/)
+            let key: String? = switch numbered.map({ String($0.1) }) ?? lower {
+            case "auto": "Auto"
+            case "pc set": "PC Set"
+            case "auto (ambience priority)": "Auto (ambience priority)"
+            case "natural auto", "natural light auto": "Natural Light Auto"
+            case "manual", "manual temperature (kelvin)", "kelvin": "Manual"
+            case "sunny", "direct sunlight": "Sunny"
+            case "daylight": "Daylight"
+            case "cloudy": "Cloudy"
+            case "shade": "Shade"
+            case "incandescent": "Incandescent"
+            case "tungsten": "Tungsten"
+            case "fluorescent": "Fluorescent"
+            case "daylight fluorescent": "Daylight Fluorescent"
+            case "flash": "Flash"
+            case "underwater": "Underwater"
+            case "black & white": "Black & White"
+            case "preset": "Preset"
+            case "custom": "Custom"
+            default: nil
             }
-            .frame(maxWidth: .infinity)
-            if index < exposureFacts(for: detail).count - 1 {
-                Divider()
-                    .overlay(Color.primary.opacity(0.16))
-                    .frame(height: 28)
+            let suffix = numbered.map { " \($0.2)" } ?? ""
+            let title = key.map { L10n.string($0, language: language) + suffix } ?? mode
+            values.append((L10n.string("White Balance Mode", language: language), title))
+        }
+        if let kelvin = balance.temperature, kelvin > 0 {
+            values.append((L10n.string("Color Temperature", language: language), "\(kelvin) K"))
+        }
+        if let tune = balance.fineTune?.trimmingCharacters(in: .whitespacesAndNewlines), !tune.isEmpty {
+            values.append((L10n.string("WB Fine-tune", language: language), tune))
+        }
+        return values
+    }
+
+    /// facts 为有值的拍摄参数。窄屏或大字号放不下时，用独立行保留完整模式和微调文本。
+    @ViewBuilder private func factRow(_ facts: [(String, String)]) -> some View {
+        if !facts.isEmpty {
+            Divider().overlay(Color.primary.opacity(0.16))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(facts.indices, id: \.self) { index in
+                        VStack(spacing: 3) {
+                            Text(facts[index].0).font(.caption2)
+                            Text(facts[index].1).foregroundStyle(.primary)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
+                        if index < facts.count - 1 {
+                            Divider().overlay(Color.primary.opacity(0.16)).frame(height: 28)
+                        }
+                    }
+                }
+                VStack(spacing: 8) {
+                    ForEach(facts.indices, id: \.self) { index in
+                        LabeledContent {
+                            Text(facts[index].1).foregroundStyle(.primary).multilineTextAlignment(.trailing)
+                        } label: {
+                            Text(facts[index].0)
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
             }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 8)
+            .accessibilityElement(children: .contain)
         }
     }
 

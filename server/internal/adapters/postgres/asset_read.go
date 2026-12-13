@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
@@ -44,7 +45,8 @@ func assetEXIFModel(row sqlcgen.AssetEXIFRow) *domain.AssetEXIF {
 
 // AssetDetail 在 ctx 下为 id 加载真实关联，viewerID 决定人物命名版本，tasks 限定账本是否加载。
 func (s *MediaStore) AssetDetail(ctx context.Context, id, viewerID string, tasks bool) (domain.AssetDetail, error) {
-	row, e := s.q.AssetDetail(ctx, id)
+	detail, e := s.q.PhotoDetailWithBalance(ctx, id)
+	row := detail.Asset
 	if e != nil {
 		return domain.AssetDetail{}, databaseError(e)
 	}
@@ -60,6 +62,11 @@ func (s *MediaStore) AssetDetail(ctx context.Context, id, viewerID string, tasks
 	}
 	if e == nil {
 		result.EXIF = assetEXIFModel(exif)
+		if len(detail.WhiteBalance) > 0 {
+			if err := json.Unmarshal(detail.WhiteBalance, &result.EXIF.WhiteBalance); err != nil {
+				result.EXIF.WhiteBalance = nil
+			}
+		}
 	}
 	tags, e := s.q.StackTags(ctx, id)
 	if e != nil {

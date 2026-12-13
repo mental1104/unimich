@@ -14,7 +14,7 @@
   import { getAssetMediaUrl, truncateMiddle } from '#lib/utils.ts';
   import { getDimensions } from '#lib/utils/asset-utils.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import { getCameraName } from '#lib/utils/camera-utils.ts';
+  import { getCameraName, getWhiteBalanceSettings } from '#lib/utils/camera-utils.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, getAssetInfo, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, Text } from '@immich/ui';
@@ -35,6 +35,19 @@
   let { asset, currentAlbum = null }: Props = $props();
 
   let isOwner = $derived(authManager.authenticated && authManager.user.id === asset.ownerId);
+  // 评分、说明等更新事件只有基础 EXIF。仅为本人的同一原片保留已读取的白平衡。
+  const detailExif = $derived.by(() => {
+    const detail = assetViewerManager.asset;
+    if (
+      isOwner &&
+      !authManager.isSharedLink &&
+      detail?.id === asset.id &&
+      asset.checksum &&
+      detail.checksum === asset.checksum
+    ) {
+      return detail.exifInfo;
+    }
+  });
   let previousId: string | undefined = $state();
   let previousRoute = $derived(currentAlbum?.id ? Route.viewAlbum(currentAlbum) : Route.photos());
 
@@ -206,24 +219,40 @@
             </div>
           </div>
         {/if}
-        {#if exif.fNumber || exif.exposureTime || exif.iso || exif.focalLength}
+        {const hasExposure = $derived(exif.fNumber || exif.exposureTime || exif.iso || exif.focalLength)}
+        {const whiteBalance = $derived(getWhiteBalanceSettings(exif, $t, detailExif))}
+        {#if hasExposure || whiteBalance.length}
           {#snippet setting(label: string, value: string)}
             <div class="px-1 wrap-anywhere">
               <dt class="text-xs text-gray-600 dark:text-gray-400">{label}</dt>
               <dd class="mt-1 font-medium tabular-nums">{value}</dd>
             </div>
           {/snippet}
-          <dl
-            class="my-2 grid auto-cols-fr grid-flow-col divide-x divide-gray-200 rounded-xl bg-gray-100 py-3 text-center text-[13px] dark:divide-gray-700 dark:bg-gray-800"
+          <div
+            class="my-2 divide-y divide-gray-200 rounded-xl bg-gray-100 text-center text-[13px] dark:divide-gray-700 dark:bg-gray-800"
           >
-            {#if exif.fNumber}{@render setting($t('f_number'), 'ƒ/' + exif.fNumber.toLocaleString($locale))}{/if}
-            {#if exif.exposureTime}{@render setting($t('exposure_time'), exif.exposureTime + ' s')}{/if}
-            {#if exif.iso}{@render setting($t('iso'), String(exif.iso))}{/if}
-            {#if exif.focalLength}{@render setting(
-                $t('focal_length'),
-                exif.focalLength.toLocaleString($locale) + ' mm',
-              )}{/if}
-          </dl>
+            {#if hasExposure}
+              <dl class="grid auto-cols-fr grid-flow-col divide-x divide-gray-200 py-2.5 dark:divide-gray-700">
+                {#if exif.fNumber}{@render setting($t('f_number'), 'ƒ/' + exif.fNumber.toLocaleString($locale))}{/if}
+                {#if exif.exposureTime}{@render setting($t('exposure_time'), exif.exposureTime + ' s')}{/if}
+                {#if exif.iso}{@render setting($t('iso'), String(exif.iso))}{/if}
+                {#if exif.focalLength}{@render setting(
+                    $t('focal_length'),
+                    exif.focalLength.toLocaleString($locale) + ' mm',
+                  )}{/if}
+              </dl>
+            {/if}
+            {#if whiteBalance.length}
+              <dl
+                class="grid auto-cols-auto grid-flow-col divide-x divide-gray-200 py-2.5 dark:divide-gray-700"
+                aria-label={$t('white_balance')}
+              >
+                {#each whiteBalance as [label, value] (label)}
+                  {@render setting(label, value)}
+                {/each}
+              </dl>
+            {/if}
+          </div>
         {/if}
       {/if}
       <DetailPanelLocation {isOwner} {asset} />

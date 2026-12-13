@@ -1,6 +1,10 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/mental1104/immich/server/internal/whitebalance"
+)
 
 // AssetDetail 保存既有资产及已加载关系，不直接作为 HTTP DTO 序列化。
 type AssetDetail struct {
@@ -21,6 +25,7 @@ type AssetDetail struct {
 
 // AssetEXIF 是详情公开的 EXIF 子集，空字段保留 null，不含原恢复资料或隐藏的路径。
 type AssetEXIF struct {
+	WhiteBalance                                                                                      *whitebalance.Info
 	Make, Model, Orientation, LensModel, ExposureTime, TimeZone, City, State, Country, ProjectionType *string
 	Width, Height, ISO, Rating                                                                        *int32
 	Size                                                                                              *int64

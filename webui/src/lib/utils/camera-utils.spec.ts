@@ -1,4 +1,6 @@
-import { getCameraName } from '#lib/utils/camera-utils.ts';
+import { getCameraName, getWhiteBalanceSettings } from '#lib/utils/camera-utils.ts';
+import { t } from 'svelte-i18n';
+import { get } from 'svelte/store';
 
 describe('getCameraName', () => {
   it('should not repeat the make when the model already starts with it', () => {
@@ -40,5 +42,33 @@ describe('getCameraName', () => {
 
   it('should ignore surrounding whitespace', () => {
     expect(getCameraName(' Canon ', ' Canon EOS R6m2 ')).toBe('Canon EOS R6m2');
+  });
+});
+
+describe('getWhiteBalanceSettings', () => {
+  it('keeps neutral adjustments, omits empty values and accepts old responses', () => {
+    expect(getWhiteBalanceSettings({}, get(t))).toEqual([]);
+    expect(getWhiteBalanceSettings({ whiteBalance: { mode: ' ', temperature: 0, fineTune: ' ' } }, get(t))).toEqual([]);
+    expect(getWhiteBalanceSettings({ whiteBalance: { fineTune: '0 / 0' } }, get(t))).toEqual([
+      ['white_balance_fine_tune', '0 / 0'],
+    ]);
+    expect(getWhiteBalanceSettings({ whiteBalance: { temperature: 5700 } }, get(t))).toEqual([
+      ['white_balance_temperature', '5700 K'],
+    ]);
+  });
+
+  it.each([
+    ['Auto0', 'white_balance_auto 0'],
+    ['Auto1', 'white_balance_auto 1'],
+    ['Natural Auto', 'white_balance_natural_auto'],
+    ['Manual Temperature (Kelvin)', 'white_balance_manual'],
+    ['Sunny', 'white_balance_sunny'],
+    ['Daylight', 'white_balance_daylight'],
+    ['Custom 3', 'white_balance_custom 3'],
+    ['PC Set1', 'white_balance_pc 1'],
+    ['Natural Light Auto', 'white_balance_natural_auto'],
+    ['New preset', 'New preset'],
+  ])('shows the camera mode %s', (mode, expected) => {
+    expect(getWhiteBalanceSettings({ whiteBalance: { mode } }, get(t))).toEqual([['white_balance', expected]]);
   });
 });

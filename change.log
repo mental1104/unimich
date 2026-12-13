@@ -1,3 +1,13 @@
+2026-12-13｜照片详情显示白平衡并补充历史原片提取
+- 基于 dev 561ae2d1d，对照官方 v3.4.2 照片详情和 EXIF 扩展点，未同步上游。Go 的 internal/whitebalance 解析原片的拍摄模式、色温和厂商微调。保留零值、正负号和双轴顺序，不用预设或旁车调色值推算色温。Worker 在原有 ExifTool 读取中提取，校验源校验和，读取失败时保留旧值。
+- worker_metadata.sql 复用 asset_metadata 的保留键 fork.white-balance。无服务端表结构变更。asset_read.sql 只在单张详情提供可选 exifInfo.whiteBalance，沿用 EXIF 权限。保留 Fork 的共享限制、位置补位和通用元数据保护，生成同步查询时在分页前排除该键。官方 OpenAPI 和 Web SDK 不变，扩展见 openapi/README.md。
+- Web DetailPanel 和原生 AssetViewerInfoView 在曝光参数下按可用字段显示，缺失时隐藏。Swift 客户端对本地生成输入做可选扩展，为账号详情缓存按需增加可空列。旧照片在线打开即刷新，仍可读旧缓存和旧服务端。
+- Go 应用、HTTP 与解析测试、Linux 目标 vet、隔离的 Linux 元数据测试和 PostgreSQL 17 读写、重跑、清除及过期来源测试通过。Web 3.4.2 的 Prettier、ESLint、tsc、Svelte、Vite 和 19 项单测通过。本地和 NAS 静态资源分别通过 17 项浏览器测试及 3 项合成展示测试，另在已登录的 Web 页面核对历史照片显示。
+- Xcode 27.2，iPhone 17 与 iPad Pro 11 英寸 M5 模拟器 27.2 各 53 项和 10 项离线契约通过。SwiftFormat 比基线无新增问题。Unimich 0.7.1 (5) 已在 iPhone 15 Pro 原位安装并启动，真机历史照片展示未验证。实体 iPad 不可达（CoreDevice 4016），未更新。详见 ios/docs/fork-compatibility.md。
+- 从上述基线和本轮未提交改动构建，NAS 的 API、Worker 均为 wb-1213-r1（源码摘要 f86d43c432b0），健康检查与 ping 通过。Web 部署 web-white-balance-20261213 校验 1476 项，入口摘要 98f265f31899。清理本次原生构建约 4.9 GiB、Web 构建与传输约 312 MiB、服务端约 188 MiB 及临时镜像，保留签名包、验证及回退资料。
+- 历史补提覆盖启动时 142574 张在线未删除照片，按原片版本核对，分批只写缺少的白平衡记录。包含恢复引用及其他来源的 8026 张已复核。首轮抽取 19 张按线上 Worker 的完整参数重读，结果一致。补提独立于发布进程，可续跑，不改原片，不触发全库同步。最终计数按全库来源签名和各字段逐项对账。
+- 回退时先停补提，保留提取结果及写入回执。需要清除时按回执匹配资产、键及未变化的 updateId，避免误删后续结果。恢复 wb-1213 下的 API、Worker 上版配置、Web 的 previous.tar.gz 与上版签名包，核查旧版同步接口是否会返回保留键。
+
 2026-12-13｜Web 智能相簿随机封面写回与照片右键设置
 - 基于 dev 2f6a9b357 重建，包含已发布地图和搜索滚动更新。参考官方 v3.4.2 普通相册封面操作，未同步上游。保留 Fork 智能规则及权限，search-preset.query.ts 去掉浏览器封面存取，卡片初选及失效重选都复查目录后使用既有 PATCH，仍匹配时保留，空集不重复写。不同客户端同时写仍以最后成功提交为准。
 - SearchResults 经 GalleryViewer、TimelineAssetContextMenu 向 asset-context-menu.service 传入智能相簿单张设置操作，右键使用命中的照片，桌面单选工具栏显示按钮文字。未改共享副本、Go、数据库、SDK 或原生应用。

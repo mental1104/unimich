@@ -702,6 +702,9 @@ public actor ImmichClient {
                 focalLength: exif?.focalLength,
                 aperture: exif?.fNumber,
                 exposureTime: exif?.exposureTime,
+                whiteBalance: exif?.whiteBalance.map {
+                    ImmichWhiteBalance(mode: $0.mode, temperature: $0.temperature, fineTune: $0.fineTune)
+                },
                 latitude: exif?.latitude,
                 longitude: exif?.longitude,
                 city: exif?.city,

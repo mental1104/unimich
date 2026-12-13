@@ -238,6 +238,13 @@ nonisolated struct TimelineAssetSummary: Codable, Hashable, Identifiable, Sendab
     }
 }
 
+/// 照片原始白平衡，缓存只保存原值，语言切换时再本地化。
+nonisolated struct AssetWhiteBalance: Codable, Hashable, Sendable {
+    let mode: String?
+    let temperature: Int?
+    let fineTune: String?
+}
+
 nonisolated struct AssetDetail: Hashable, Identifiable, Sendable {
     let id: String
     /// Already Immich localDateTime; never apply the summary offset again.
@@ -260,6 +267,7 @@ nonisolated struct AssetDetail: Hashable, Identifiable, Sendable {
     let city: String?
     let state: String?
     let country: String?
+    var whiteBalance: AssetWhiteBalance?
     var cachedPlace: PlaceLocation?
 
     static func hasCameraMetadata(make: String?, model: String?) -> Bool {

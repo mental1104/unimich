@@ -6,6 +6,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mental1104/immich/server/internal/application"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/whitebalance"
 	"io"
 	"net/http"
 	"net/url"
@@ -15,28 +16,29 @@ import (
 
 // exifResponse 显式保留原 EXIF 响应的 null 和数据库 JSON 日期文本，不暴露内部列。
 type exifResponse struct {
-	Make           *string  `json:"make"`
-	Model          *string  `json:"model"`
-	Width          *int32   `json:"exifImageWidth"`
-	Height         *int32   `json:"exifImageHeight"`
-	Size           *int64   `json:"fileSizeInByte"`
-	Orientation    *string  `json:"orientation"`
-	OriginalAt     *string  `json:"dateTimeOriginal"`
-	ModifiedAt     *string  `json:"modifyDate"`
-	TimeZone       *string  `json:"timeZone"`
-	LensModel      *string  `json:"lensModel"`
-	FNumber        *float64 `json:"fNumber"`
-	FocalLength    *float64 `json:"focalLength"`
-	ISO            *int32   `json:"iso"`
-	ExposureTime   *string  `json:"exposureTime"`
-	Latitude       *float64 `json:"latitude"`
-	Longitude      *float64 `json:"longitude"`
-	City           *string  `json:"city"`
-	State          *string  `json:"state"`
-	Country        *string  `json:"country"`
-	Description    string   `json:"description"`
-	ProjectionType *string  `json:"projectionType"`
-	Rating         *int32   `json:"rating"`
+	WhiteBalance   *whitebalance.Info `json:"whiteBalance,omitempty"`
+	Make           *string            `json:"make"`
+	Model          *string            `json:"model"`
+	Width          *int32             `json:"exifImageWidth"`
+	Height         *int32             `json:"exifImageHeight"`
+	Size           *int64             `json:"fileSizeInByte"`
+	Orientation    *string            `json:"orientation"`
+	OriginalAt     *string            `json:"dateTimeOriginal"`
+	ModifiedAt     *string            `json:"modifyDate"`
+	TimeZone       *string            `json:"timeZone"`
+	LensModel      *string            `json:"lensModel"`
+	FNumber        *float64           `json:"fNumber"`
+	FocalLength    *float64           `json:"focalLength"`
+	ISO            *int32             `json:"iso"`
+	ExposureTime   *string            `json:"exposureTime"`
+	Latitude       *float64           `json:"latitude"`
+	Longitude      *float64           `json:"longitude"`
+	City           *string            `json:"city"`
+	State          *string            `json:"state"`
+	Country        *string            `json:"country"`
+	Description    string             `json:"description"`
+	ProjectionType *string            `json:"projectionType"`
+	Rating         *int32             `json:"rating"`
 }
 
 // assetPersonResponse 是详情中的浏览者命名人物；原详情不加载人物共享关系，因此这些列表按原映射为空。
@@ -128,7 +130,7 @@ func assetDTO(row domain.AssetDetail, actor domain.Actor) assetResponse {
 		result.Thumbhash = &value
 	}
 	if e := row.EXIF; e != nil {
-		result.EXIF = &exifResponse{Make: e.Make, Model: e.Model, Width: e.Width, Height: e.Height, Size: e.Size, Orientation: e.Orientation, OriginalAt: e.OriginalAt, ModifiedAt: e.ModifiedAt, TimeZone: e.TimeZone, LensModel: e.LensModel, FNumber: e.FNumber, FocalLength: e.FocalLength, ISO: e.ISO, ExposureTime: e.ExposureTime, Latitude: e.Latitude, Longitude: e.Longitude, City: e.City, State: e.State, Country: e.Country, Description: e.Description, ProjectionType: e.ProjectionType, Rating: e.Rating}
+		result.EXIF = &exifResponse{WhiteBalance: e.WhiteBalance, Make: e.Make, Model: e.Model, Width: e.Width, Height: e.Height, Size: e.Size, Orientation: e.Orientation, OriginalAt: e.OriginalAt, ModifiedAt: e.ModifiedAt, TimeZone: e.TimeZone, LensModel: e.LensModel, FNumber: e.FNumber, FocalLength: e.FocalLength, ISO: e.ISO, ExposureTime: e.ExposureTime, Latitude: e.Latitude, Longitude: e.Longitude, City: e.City, State: e.State, Country: e.Country, Description: e.Description, ProjectionType: e.ProjectionType, Rating: e.Rating}
 		if e.Size != nil && *e.Size == 0 {
 			result.EXIF.Size = nil
 		}

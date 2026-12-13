@@ -22296,6 +22296,20 @@
             "description": "Time zone",
             "nullable": true,
             "type": "string"
+          },
+          "whiteBalance": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string"
+              },
+              "temperature": {
+                "type": "integer"
+              },
+              "fineTune": {
+                "type": "string"
+              }
+            }
           }
         },
         "type": "object"

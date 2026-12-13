@@ -7,6 +7,12 @@ const parameterNames={userId:'user_id',nowId:'now_id',afterId:'after_id',originI
 for(const item of reference.queries.filter(v=>!existing.has(v.field))){
  const prefix='SyncRead'+upper(item.field)+upper(item.method),key=item.field+'.'+item.method,parameters=[];let text=item.sql;
  text=text.replace(/\$(\d+)\b/g,(_,number)=>{const value=item.parameters[Number(number)-1],sentinel=Object.keys(reference.sentinels).find(k=>reference.sentinels[k]===value);if(sentinel){const name=parameterNames[sentinel];assert(name);if(!parameters.includes(name))parameters.push(name);return"sqlc.arg('"+name+"')::uuid";}if(value===null)return'NULL';if(typeof value==='boolean')return value?'true':'false';if(typeof value==='number'){assert(Number.isFinite(value));return String(value);}assert.equal(typeof value,'string');return"'"+value.replaceAll("'","''")+"'";});
+ // 内部白平衡结果只在照片详情按 EXIF 权限返回。分页前过滤，避免历史补提触发全库移动端同步。
+ if(item.field==='assetMetadata'){
+  const table=item.method==='getDeletes'?'asset_metadata_audit':'asset_metadata';
+  assert(text.includes(' where '));
+  text=text.replace(' where ',` where "${table}"."key" <> 'fork.white-balance' and `);
+ }
  const cursor=item.method==='getCreatedAfter'?'createId':item.method==='getAlbumUsers'?null:item.method.startsWith('getDeletes')?'id':'updateId';assert(cursor===null||item.columns.some(v=>v.name===cursor));const paged=cursor!==null&&item.method!=='getCreatedAfter';
  // 同一资产可经多个相簿重复出现。隐藏关联ID只用于服务内下一页，客户端ACK仍沿用原单一updateId。
  const tieCursor=item.method==='getUpdates'&&['albumAsset','albumAssetExif'].includes(item.field)?'_syncAlbumId':null;

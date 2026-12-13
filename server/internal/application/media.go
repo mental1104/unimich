@@ -70,8 +70,8 @@ func (s *Media) Discard(file domain.StagedMedia) error {
 // 队列失败保留资产及文件并标记阶段失败，错误仍返回客户端，不能伪造元数据完成。
 func (s *Media) Upload(ctx context.Context, actor domain.Actor, input domain.MediaCreate) (domain.MediaResult, bool, error) {
 	for _, item := range input.Metadata {
-		if item.Key == "fork.geo-fill" {
-			return domain.MediaResult{}, false, fault(domain.Invalid, "Reserved location metadata")
+		if reservedAssetMetadata(item.Key) {
+			return domain.MediaResult{}, false, reservedMetadataError(item.Key)
 		}
 	}
 	if err := s.CheckUploadAccess(ctx, actor, input.File.Name); err != nil {

@@ -17,7 +17,7 @@ def prepare(document: JsonObject, extensions: JsonObject) -> JsonObject:
 
     Args:
         document: 完整官方OpenAPI对象；调用方必须提供components.schemas。
-            本函数准备metadata/配置/评分引用；评分引用提取不改变HTTP数据约束。
+            本函数准备元数据、配置、评分引用和照片详情的可选白平衡字段。
         extensions: 仓库固定的搜索扩展Schema输入，不修改；只补入明确使用的字段及依赖。
     Returns:
         同一可变文档，供Swift生成器读取；智能搜索nextPage保留。
@@ -53,6 +53,16 @@ def prepare(document: JsonObject, extensions: JsonObject) -> JsonObject:
         target.update(deepcopy(additions))
     for name in ("MediaOrientationFilter", "SearchOrientation", "MediaResolutionFilter", "MediaResolution"):
         schemas[name] = deepcopy(extension_schemas[name])
+    # 仅补入 Fork 详情的可选字段。旧服务器可以省略整个对象，设备也可只提供其中一项。
+    exif = cast(JsonObject, schemas["ExifResponseDto"]["properties"])
+    exif["whiteBalance"] = {
+        "type": "object",
+        "properties": {
+            "mode": {"type": "string"},
+            "temperature": {"type": "integer"},
+            "fineTune": {"type": "string"},
+        },
+    }
     # 从可空的内联评分提取等价引用，才能用生成器typeOverrides保留显式null。
     # 只调整生成类型归属；min/max/nullable及文档等原始约束完整保留。
     smart_properties = cast(JsonObject, schemas["SmartSearchDto"]["properties"])

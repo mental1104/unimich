@@ -2507,7 +2507,7 @@ func (q *Queries) SyncReadAssetFaceGetUpsertsV3All(ctx context.Context, arg Sync
 }
 
 const syncReadAssetMetadataGetDeletesAfter = `-- name: SyncReadAssetMetadataGetDeletesAfter :many
-select "asset_metadata_audit"."id", "assetId", "key" from "asset_metadata_audit" as "asset_metadata_audit" left join "asset" on "asset"."id" = "asset_metadata_audit"."assetId" where "asset_metadata_audit"."id" < $1::uuid and "asset_metadata_audit"."id" > $2::uuid and "asset"."ownerId" = $3::uuid order by "asset_metadata_audit"."id" asc LIMIT 256
+select "asset_metadata_audit"."id", "assetId", "key" from "asset_metadata_audit" as "asset_metadata_audit" left join "asset" on "asset"."id" = "asset_metadata_audit"."assetId" where "asset_metadata_audit"."key" <> 'fork.white-balance' and "asset_metadata_audit"."id" < $1::uuid and "asset_metadata_audit"."id" > $2::uuid and "asset"."ownerId" = $3::uuid order by "asset_metadata_audit"."id" asc LIMIT 256
 `
 
 type SyncReadAssetMetadataGetDeletesAfterParams struct {
@@ -2543,7 +2543,7 @@ func (q *Queries) SyncReadAssetMetadataGetDeletesAfter(ctx context.Context, arg 
 }
 
 const syncReadAssetMetadataGetDeletesAll = `-- name: SyncReadAssetMetadataGetDeletesAll :many
-select "asset_metadata_audit"."id", "assetId", "key" from "asset_metadata_audit" as "asset_metadata_audit" left join "asset" on "asset"."id" = "asset_metadata_audit"."assetId" where "asset_metadata_audit"."id" < $1::uuid and "asset"."ownerId" = $2::uuid order by "asset_metadata_audit"."id" asc LIMIT 256
+select "asset_metadata_audit"."id", "assetId", "key" from "asset_metadata_audit" as "asset_metadata_audit" left join "asset" on "asset"."id" = "asset_metadata_audit"."assetId" where "asset_metadata_audit"."key" <> 'fork.white-balance' and "asset_metadata_audit"."id" < $1::uuid and "asset"."ownerId" = $2::uuid order by "asset_metadata_audit"."id" asc LIMIT 256
 `
 
 type SyncReadAssetMetadataGetDeletesAllParams struct {
@@ -2578,7 +2578,7 @@ func (q *Queries) SyncReadAssetMetadataGetDeletesAll(ctx context.Context, arg Sy
 }
 
 const syncReadAssetMetadataGetUpsertsAfter = `-- name: SyncReadAssetMetadataGetUpsertsAfter :many
-select "assetId", "key", "value", "asset_metadata"."updateId" from "asset_metadata" as "asset_metadata" inner join "asset" on "asset"."id" = "asset_metadata"."assetId" where "asset_metadata"."updateId" < $1::uuid and "asset_metadata"."updateId" > $2::uuid and "asset"."ownerId" = $3::uuid order by "asset_metadata"."updateId" asc LIMIT 256
+select "assetId", "key", "value", "asset_metadata"."updateId" from "asset_metadata" as "asset_metadata" inner join "asset" on "asset"."id" = "asset_metadata"."assetId" where "asset_metadata"."key" <> 'fork.white-balance' and "asset_metadata"."updateId" < $1::uuid and "asset_metadata"."updateId" > $2::uuid and "asset"."ownerId" = $3::uuid order by "asset_metadata"."updateId" asc LIMIT 256
 `
 
 type SyncReadAssetMetadataGetUpsertsAfterParams struct {
@@ -2620,7 +2620,7 @@ func (q *Queries) SyncReadAssetMetadataGetUpsertsAfter(ctx context.Context, arg 
 }
 
 const syncReadAssetMetadataGetUpsertsAll = `-- name: SyncReadAssetMetadataGetUpsertsAll :many
-select "assetId", "key", "value", "asset_metadata"."updateId" from "asset_metadata" as "asset_metadata" inner join "asset" on "asset"."id" = "asset_metadata"."assetId" where "asset_metadata"."updateId" < $1::uuid and "asset"."ownerId" = $2::uuid order by "asset_metadata"."updateId" asc LIMIT 256
+select "assetId", "key", "value", "asset_metadata"."updateId" from "asset_metadata" as "asset_metadata" inner join "asset" on "asset"."id" = "asset_metadata"."assetId" where "asset_metadata"."key" <> 'fork.white-balance' and "asset_metadata"."updateId" < $1::uuid and "asset"."ownerId" = $2::uuid order by "asset_metadata"."updateId" asc LIMIT 256
 `
 
 type SyncReadAssetMetadataGetUpsertsAllParams struct {

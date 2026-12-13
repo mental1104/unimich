@@ -1673,7 +1673,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                    camera_make.value, camera_model.value, lens.value,
                    details.file_size_bytes, details.iso, details.focal_length,
                    details.aperture, exposure.value, details.latitude, details.longitude,
-                   city.value, state.value, country.value
+                   city.value, state.value, country.value, details.white_balance
             FROM cache.asset_details AS details
             LEFT JOIN cache.asset_detail_strings AS mime ON mime.id = details.mime_type_id
             LEFT JOIN cache.asset_detail_strings AS camera_make ON camera_make.id = details.camera_make_id
@@ -1697,7 +1697,8 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 aperture: row.optionalDouble(13), exposureTime: row.optionalText(14),
                 latitude: row.optionalDouble(15), longitude: row.optionalDouble(16),
                 city: row.optionalText(17), state: row.optionalText(18),
-                country: row.optionalText(19)
+                country: row.optionalText(19),
+                whiteBalance: row.optionalText(20).flatMap { try? Self.decode(AssetWhiteBalance.self, from: $0) }
             )
         }
     }
@@ -1822,6 +1823,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             let countryID = try intern(
                 detail.country, kind: "country", scope: scope, database: database
             )
+            let whiteBalance = try detail.whiteBalance.map { try Self.encode($0) }
             try database.execute(
                 """
                 INSERT INTO cache.asset_details(
@@ -1829,8 +1831,8 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                     width, height, description, camera_make_id, camera_model_id,
                     lens_model_id, file_size_bytes, iso, focal_length, aperture,
                     exposure_time_id, latitude, longitude, city_id, state_id, country_id,
-                    cached_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    cached_at, white_balance
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(scope, asset_id) DO UPDATE SET
                     captured_at = excluded.captured_at,
                     original_file_name = excluded.original_file_name,
@@ -1851,6 +1853,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                     city_id = excluded.city_id,
                     state_id = excluded.state_id,
                     country_id = excluded.country_id,
+                    white_balance = excluded.white_balance,
                     cached_at = excluded.cached_at
                 """,
                 [
@@ -1864,6 +1867,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                     .optionalInt64(exposureTimeID), .optionalDouble(detail.latitude),
                     .optionalDouble(detail.longitude), .optionalInt64(cityID),
                     .optionalInt64(stateID), .optionalInt64(countryID), .date(Date()),
+                    .optionalText(whiteBalance),
                 ]
             )
             try reconcilePlaceAsset(detail.id, coordinate: PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude), scope: scope, database: database)
@@ -2771,7 +2775,18 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
 
     private func prepareCacheSchema(_ database: SQLiteConnection) throws {
         let version = try Int(database.scalarInt64("PRAGMA cache.user_version") ?? 0)
-        guard version != Self.currentCacheSchemaVersion else { return }
+        if version == Self.currentCacheSchemaVersion {
+            // 保留版本 1 供旧客户端回退。仅旧缓存缺列时申请写锁，锁内复查并发打开的连接。
+            let check = "SELECT COUNT(*) FROM pragma_table_info('asset_details', 'cache') WHERE name = 'white_balance'"
+            if try database.scalarInt64(check) == 0 {
+                try database.transaction {
+                    if try database.scalarInt64(check) == 0 {
+                        try database.execute("ALTER TABLE cache.asset_details ADD COLUMN white_balance TEXT")
+                    }
+                }
+            }
+            return
+        }
         guard version == 0 else { throw LibraryIndexStoreError.unsupportedSchema(version) }
         try database.transaction {
             try database.execute("""
@@ -2838,6 +2853,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 state_id INTEGER,
                 country_id INTEGER,
                 cached_at REAL NOT NULL,
+                white_balance TEXT,
                 PRIMARY KEY(scope, asset_id),
                 FOREIGN KEY(scope) REFERENCES scopes(scope) ON DELETE CASCADE,
                 FOREIGN KEY(mime_type_id) REFERENCES asset_detail_strings(id),

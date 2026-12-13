@@ -1,5 +1,7 @@
 # Immich OpenAPI snapshot
 
+2026-12-13 white balance — The local preparation step adds only the optional `ExifResponseDto.whiteBalance` object described in [the Fork API contract](../../../openapi/README.md#照片详情中的白平衡). Its optional members are `mode` (string), `temperature` (integer Kelvin), and `fineTune` (string). The original pinned upstream source is unchanged. Preparing the previous snapshot (`0e9eb423c0ad7781803312d24aff0574b050f3a7028ef8cb2a6f5d6fad703db3`) produces SHA-256 `0b27eb0368743d9e06f6e135cb170fcfd3350d1bb37060937447b8a3b7e1ebf0`. Repeating preparation is byte-identical. The build plugin generates the Swift types. `AssetWhiteBalanceTests` exercises the existing authenticated asset GET and the account cache with and without this extension.
+
 2026-11-24 organization follow-up: enable the existing official `searchRandom` operation in the generator filter. Its pinned RandomSearchDto already contains structured filter/size/withExif, and its success response is an unpaged AssetResponseDto array. No raw/prepared schema or generated Swift is edited; prepared SHA remains0e9eb423c0ad7781803312d24aff0574b050f3a7028ef8cb2a6f5d6fad703db3. Native random browsing sends explicit IMAGE/timeline/non-trash scope and does not invent cursor pagination. New Swift wire tests await macOS CI.
 
 - Source: sibling checkout `../immich/open-api/immich-openapi-specs.json`

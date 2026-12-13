@@ -853,7 +853,10 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
                 longitude: detail.longitude,
                 city: detail.city,
                 state: detail.state,
-                country: detail.country
+                country: detail.country,
+                whiteBalance: detail.whiteBalance.map {
+                    AssetWhiteBalance(mode: $0.mode, temperature: $0.temperature, fineTune: $0.fineTune)
+                }
             )
         } catch {
             try requireCurrent(requestGeneration)

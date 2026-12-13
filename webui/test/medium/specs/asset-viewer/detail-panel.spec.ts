@@ -14,6 +14,54 @@ test.afterEach(async ({ page }) => {
 });
 
 test.describe('detail panel', () => {
+  test('white balance follows photo details and hides missing fields', async ({ page, data, app, api }) => {
+    const full = factory.asset({ fileCreatedAt: '2024-06-03T12:00:00.000Z' });
+    const partial = factory.asset({
+      fileCreatedAt: '2024-06-02T12:00:00.000Z',
+      exifInfo: { make: null, model: null, fNumber: null, exposureTime: null, iso: null, focalLength: null },
+    });
+    const older = factory.asset({ fileCreatedAt: '2024-06-01T12:00:00.000Z' });
+    data.addAssets([full, partial, older]);
+    api.on({
+      getAssetInfo: ({ params }) => {
+        const asset = data.getAsset(params.id)!;
+        const whiteBalance =
+          params.id === full.id
+            ? { mode: 'Auto1', temperature: 5580, fineTune: '+1 / -2' }
+            : params.id === partial.id
+              ? { mode: 'Manual', fineTune: '0 / 0' }
+              : undefined;
+        return { json: { ...asset, exifInfo: { ...asset.exifInfo, whiteBalance } } };
+      },
+    });
+    await page.goto(Route.viewAsset({ id: full.id }));
+    await app.viewer.waitForAsset(full);
+    await app.viewer.openDetailPanel();
+    const settings = app.viewer.detailPanel.getByLabel('white_balance', { exact: true });
+    await expect(settings.locator('dt')).toHaveText([
+      'white_balance',
+      'white_balance_temperature',
+      'white_balance_fine_tune',
+    ]);
+    await expect(settings.locator('dd')).toHaveText(['white_balance_auto 1', '5580 K', '+1 / -2']);
+    api.emit('on_asset_update', { ...full, exifInfo: { ...full.exifInfo, description: 'updated' } });
+    await expect(app.viewer.description).toHaveValue('updated');
+    await expect(settings.locator('dd')).toHaveText(['white_balance_auto 1', '5580 K', '+1 / -2']);
+    api.emit('on_asset_update', {
+      ...full,
+      checksum: 'changed-source',
+      exifInfo: { ...full.exifInfo, description: 'new source' },
+    });
+    await expect(app.viewer.description).toHaveValue('new source');
+    await expect(settings).toHaveCount(0);
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(partial);
+    await expect(settings.locator('dd')).toHaveText(['white_balance_manual', '0 / 0']);
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(older);
+    await expect(settings).toHaveCount(0);
+  });
+
   test('description edits persist after closing and reopening the panel', async ({ page, data, api, app }) => {
     const asset = factory.asset();
     data.addAssets(asset);

@@ -9,6 +9,18 @@ import (
 	"slices"
 )
 
+// 内部提取结果只通过有 EXIF 权限的资产响应展示，禁止从通用元数据接口覆盖。
+func reservedAssetMetadata(key string) bool {
+	return key == "fork.geo-fill" || key == "fork.white-balance"
+}
+
+func reservedMetadataError(key string) error {
+	if key == "fork.geo-fill" {
+		return fault(domain.Invalid, "Reserved location metadata")
+	}
+	return fault(domain.Invalid, "Reserved white balance metadata")
+}
+
 // AssetMetadata 保留原 owner/PIN 写入、资产读取和批量重复项检查，不将 JSON 元数据混入 EXIF。
 type AssetMetadata struct {
 	store  ports.AssetMetadataStore
@@ -35,7 +47,7 @@ func (s *AssetMetadata) Read(ctx context.Context, actor domain.Actor, id string,
 		return nil, e
 	}
 	// 补位批次仅用于本人撤销和写回，不经普通详情或共享读取路径公开。
-	rows = slices.DeleteFunc(rows, func(item domain.AssetMetadata) bool { return item.Key == "fork.geo-fill" })
+	rows = slices.DeleteFunc(rows, func(item domain.AssetMetadata) bool { return reservedAssetMetadata(item.Key) })
 	if key != nil && len(rows) == 0 {
 		return nil, fault(domain.Invalid, fmt.Sprintf("Metadata with key \"%s\" not found for asset with id \"%s\"", *key, id))
 	}
@@ -46,8 +58,8 @@ func (s *AssetMetadata) Read(ctx context.Context, actor domain.Actor, id string,
 func (s *AssetMetadata) Upsert(ctx context.Context, actor domain.Actor, items []domain.AssetMetadata, singleID *string) ([]domain.AssetMetadata, error) {
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
-		if item.Key == "fork.geo-fill" {
-			return nil, fault(domain.Invalid, "Reserved location metadata")
+		if reservedAssetMetadata(item.Key) {
+			return nil, reservedMetadataError(item.Key)
 		}
 		ids = append(ids, item.AssetID)
 	}
@@ -81,8 +93,8 @@ func (s *AssetMetadata) Upsert(ctx context.Context, actor domain.Actor, items []
 func (s *AssetMetadata) Delete(ctx context.Context, actor domain.Actor, items []domain.AssetMetadata, singleID *string) error {
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
-		if item.Key == "fork.geo-fill" {
-			return fault(domain.Invalid, "Reserved location metadata")
+		if reservedAssetMetadata(item.Key) {
+			return reservedMetadataError(item.Key)
 		}
 		ids = append(ids, item.AssetID)
 	}

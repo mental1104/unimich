@@ -200,6 +200,10 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 	}
 	// 原数据库可能保留微秒，补位时不使用毫秒快照重写拍摄列。
 	update.KeepCapture = saved != nil && saved.GeoFill
+	if result.WhiteBalanceRead && asset.Type == "IMAGE" && asset.WhiteBalanceSource != "" {
+		exif["whiteBalance"] = result.WhiteBalance
+		exif["wbSource"] = asset.WhiteBalanceSource
+	}
 	encoded, e := json.Marshal(exif)
 	if e != nil {
 		return "", e

@@ -412,3 +412,60 @@ func (q *Queries) MediaReadableOwner(ctx context.Context, arg MediaReadableOwner
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const photoDetailWithBalance = `-- name: PhotoDetailWithBalance :one
+SELECT a.id, a."ownerId", a.type, a."originalPath", a."fileCreatedAt", a."fileModifiedAt", a."isFavorite", a.duration, a.checksum, a."livePhotoVideoId", a."updatedAt", a."createdAt", a."originalFileName", a.thumbhash, a."isOffline", a."libraryId", a."isExternal", a."deletedAt", a."localDateTime", a."stackId", a."duplicateId", a.status, a."updateId", a.visibility, a.width, a.height, a."isEdited", a."checksumAlgorithm", a.is_raw, a."contentChecksum", a."clientChecksum", a."backupMetadata", a."backupOriginalPath", a."backupChecksum", a."backupSourceId",w.value AS white_balance
+FROM public.asset a
+LEFT JOIN public.asset_metadata w ON w."assetId"=a.id AND w.key='fork.white-balance' AND a.type='IMAGE'
+WHERE a.id=$1
+`
+
+type PhotoDetailWithBalanceRow struct {
+	Asset        Asset
+	WhiteBalance []byte
+}
+
+// 单张详情才读取白平衡。保留批量检索、同步和内部读取原有投影。
+func (q *Queries) PhotoDetailWithBalance(ctx context.Context, id string) (PhotoDetailWithBalanceRow, error) {
+	row := q.db.QueryRow(ctx, photoDetailWithBalance, id)
+	var i PhotoDetailWithBalanceRow
+	err := row.Scan(
+		&i.Asset.ID,
+		&i.Asset.OwnerId,
+		&i.Asset.Type,
+		&i.Asset.OriginalPath,
+		&i.Asset.FileCreatedAt,
+		&i.Asset.FileModifiedAt,
+		&i.Asset.IsFavorite,
+		&i.Asset.Duration,
+		&i.Asset.Checksum,
+		&i.Asset.LivePhotoVideoId,
+		&i.Asset.UpdatedAt,
+		&i.Asset.CreatedAt,
+		&i.Asset.OriginalFileName,
+		&i.Asset.Thumbhash,
+		&i.Asset.IsOffline,
+		&i.Asset.LibraryId,
+		&i.Asset.IsExternal,
+		&i.Asset.DeletedAt,
+		&i.Asset.LocalDateTime,
+		&i.Asset.StackId,
+		&i.Asset.DuplicateId,
+		&i.Asset.Status,
+		&i.Asset.UpdateId,
+		&i.Asset.Visibility,
+		&i.Asset.Width,
+		&i.Asset.Height,
+		&i.Asset.IsEdited,
+		&i.Asset.ChecksumAlgorithm,
+		&i.Asset.IsRaw,
+		&i.Asset.ContentChecksum,
+		&i.Asset.ClientChecksum,
+		&i.Asset.BackupMetadata,
+		&i.Asset.BackupOriginalPath,
+		&i.Asset.BackupChecksum,
+		&i.Asset.BackupSourceId,
+		&i.WhiteBalance,
+	)
+	return i, err
+}
