@@ -16,6 +16,7 @@ import {
 import { WebsocketSupport } from '#lib/managers/timeline-manager/internal/websocket-support.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import type { timelineExclusions } from '#lib/queries/collection.query.ts';
+import { randomPageSize } from '#lib/queries/search.query.ts';
 import { updateStackedAssetInTimeline } from '#lib/utils/actions.ts';
 import { CancellableTask } from '#lib/utils/cancellable-task.ts';
 import {
@@ -35,7 +36,7 @@ import {
   getTimeBuckets,
   type AssetResponseDto,
 } from '@immich/sdk';
-import { clamp, debounce, isEqual } from 'lodash-es';
+import { clamp, debounce, isEqual, shuffle } from 'lodash-es';
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import { isMismatched, updateObject } from './internal/utils.svelte';
 import { SceneStackSupport } from './scene-stacks.ts';
@@ -327,6 +328,54 @@ export class TimelineManager extends VirtualScrollManager {
     }
   }
 
+  #mapOrder?: string[];
+  #randomGroup(page: number, offset: number, after?: string) {
+    // 使用连续虚拟月复用时间线的懒加载、取消与大图导航，照片拍摄时间保持原值。
+    return new TimelineMonth(
+      this,
+      { year: 2000 + Math.floor(page / 12), month: 1 + (page % 12) },
+      1,
+      false,
+      undefined,
+      undefined,
+      { page, offset, after },
+    );
+  }
+  async #loadRandomGroup(group: TimelineMonth, signal: AbortSignal) {
+    const position = group.random!;
+    let offset = position.offset;
+    const map = this.#mapOrder;
+    while (!signal.aborted && this.months.at(-1) === group) {
+      const selectedIds = map?.slice(offset, offset + randomPageSize);
+      if (selectedIds?.length === 0) {
+        this.months.pop();
+        return;
+      }
+      const batch = await postTimeline('bucket', { ...this.#options, timeBucket: 'random' }, this.exclusions, signal, {
+        after: position.after,
+        selectedIds,
+      });
+      if (signal.aborted || this.months.at(-1) !== group) return;
+      offset += selectedIds?.length ?? 0;
+      const last = batch.id.at(-1);
+      if (!last) {
+        if (map && offset < map.length) continue;
+        this.months.pop();
+        return;
+      }
+      group.addAssets(batch, true);
+      if ('members' in batch && Array.isArray(batch.members)) {
+        for (const ids of batch.members) if (ids) for (const id of ids) this.albumStackAssetIds.add(id);
+      }
+      if (map ? offset < map.length : batch.id.length === randomPageSize && last !== position.after) {
+        const next = this.#randomGroup(position.page + 1, offset, map ? undefined : last);
+        this.months.push(next);
+        if (this.isInitialized) updateGeometry(this, next, { invalidateHeight: true });
+      }
+      return;
+    }
+  }
+
   async #initializeTimelineMonths(signal: AbortSignal) {
     const { sceneStacks: _, ...nativeOptions } = this.#options;
     this.exclusions = undefined;
@@ -340,25 +389,15 @@ export class TimelineManager extends VirtualScrollManager {
       const { timelineExclusions } = await import('#lib/queries/collection.query.ts');
       this.exclusions = await timelineExclusions(signal);
     }
+    this.#mapOrder = undefined;
     if (nativeOptions.shuffleSeed !== undefined) {
-      const batch = await postTimeline('bucket', { ...nativeOptions, timeBucket: 'random' }, this.exclusions, signal);
-      if (signal.aborted || batch.id.length === 0) return;
-      // 随机批次使用单个虚拟分组，保留每张照片的实际日期和原始操作。
-      const group = new TimelineMonth(
-        this,
-        { year: 2000, month: 1 },
-        batch.id.length,
-        true,
-        undefined,
-        undefined,
-        true,
-      );
-      group.addAssets(batch, true);
-      if ('members' in batch && Array.isArray(batch.members)) {
-        for (const ids of batch.members) if (ids) for (const id of ids) this.albumStackAssetIds.add(id);
-      }
-      this.months = [group];
-      this.updateViewportGeometry(false);
+      if (nativeOptions.assetFilter) this.#mapOrder = shuffle([...nativeOptions.assetFilter]);
+      const first = this.#randomGroup(0, 0);
+      // 首屏由初始化任务负责，离开视口时不能让未执行的月加载器清空首屏。
+      first.loader = undefined;
+      this.months = [first];
+      await this.#loadRandomGroup(first, signal);
+      first.isLoaded = true;
       return;
     }
     const timebuckets = this.exclusions
@@ -404,6 +443,7 @@ export class TimelineManager extends VirtualScrollManager {
   }
 
   async #init(options: TimelineManagerOptions) {
+    for (const month of this.months) if (month.random) month.cancel();
     this.sceneStacks.reset();
     this.isInitialized = false;
     this.months = [];
@@ -417,6 +457,7 @@ export class TimelineManager extends VirtualScrollManager {
 
   public override destroy() {
     this.#refreshExcluded.cancel();
+    for (const month of this.months) if (month.random) month.cancel();
     this.disconnect();
     this.isInitialized = false;
 
@@ -477,14 +518,15 @@ export class TimelineManager extends VirtualScrollManager {
       return;
     }
 
-    if (timelineMonth.loader?.executed) {
+    if (!timelineMonth.loader || timelineMonth.loader.executed) {
       return;
     }
 
     const executionStatus = await timelineMonth.loader?.execute(async (signal: AbortSignal) => {
-      await loadFromTimeBuckets(this, timelineMonth, this.#options, signal);
+      if (timelineMonth.random) await this.#loadRandomGroup(timelineMonth, signal);
+      else await loadFromTimeBuckets(this, timelineMonth, this.#options, signal);
     }, cancelable);
-    if (executionStatus === 'LOADED') {
+    if (executionStatus === 'LOADED' && this.months.includes(timelineMonth)) {
       updateGeometry(this, timelineMonth, { invalidateHeight: false });
       this.updateViewportProximities();
     }

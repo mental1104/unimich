@@ -49,7 +49,9 @@ TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼�
 
 ## 限定范围的随机时间线
 
-已登录 Web 可用 `POST /api/fork/timeline/bucket?timeBucket=random`，通过原查询参数指定相簿、人物或地图范围。保留相同的权限和筛选。请求体是 JSON 对象，人物与地图可附原时间线排除条件，地图必须携带 `selectedIds`（1 至 1000 个选中资产 UUID，较大范围由 Web 先随机抽样）。返回跨月随机一批，最多 60 项，沿用时间线平行数组。相簿启用堆叠时额外返回与各行对应的 `members`，仅限相簿内可见成员。共享链接不可用。
+已登录 Web 可用 `POST /api/fork/timeline/bucket?timeBucket=random`，通过原查询参数指定相簿、人物或地图范围。保留相同的权限和筛选。请求体是 JSON 对象，人物与地图可附原时间线排除条件，地图必须携带 `selectedIds`（单次请求 1 至 1000 个选中资产 UUID）。Web 将全部选中 ID 打乱，每次提交最多 60 个互不重叠的 ID，跳过筛选后的空页。返回跨月随机结果，每页最多 60 项，沿用时间线平行数组。相簿启用堆叠时额外返回与各行对应的 `members`，仅限相簿内可见成员。共享链接不可用。
+
+已登录 Web 在上述随机时间线和 `POST /api/search/random`（请求体不含 `filter`）中可附加 `forkShuffle: {seed: uint32, after?: UUID}`。首请求只传种子，续页沿用相同筛选与种子，传入上一页最后一个资产 ID。服务端按带种子的 ID 哈希值及 ID 排序，从该位置之后继续。地图分段使用各自的 ID 集合，只传种子。共享链接不支持该扩展。省略 `forkShuffle` 时保留原有独立抽样行为。
 
 ## 智能相簿浏览筛选
 

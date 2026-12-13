@@ -77,7 +77,13 @@ test('random removes a rejected rating without reshuffling the other photos', as
   expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: photos[1].id }, body: { rating: 1 } });
   expect(api.searchRandom.calls).toHaveLength(1);
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
 });
 

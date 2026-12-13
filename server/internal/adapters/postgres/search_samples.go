@@ -31,7 +31,20 @@ func (b *searchSQL) filterRandomRatings(ratings []int32) {
 	b.filterRatings(ratings)
 }
 
-// SearchLegacyRandom 在 ctx 下按旧筛选和本人/伙伴宇宙随机取 q.Size 项；使用 PostgreSQL random 而非固定种子或分页。
+// 固定种子和 UUID 形成全序。直接由上页末项重算边界，即使该项已删除也不用回查或移动偏移量。
+func (b *searchSQL) shuffleOrder(cursor *domain.ShuffleCursor) string {
+	if cursor == nil {
+		return "random()"
+	}
+	seed := b.bind(int64(cursor.Seed)) + "::bigint"
+	rank := "hashtextextended(asset.id::text," + seed + ")"
+	if cursor.After != "" {
+		id := b.bind(cursor.After) + "::uuid"
+		b.conditions = append(b.conditions, "("+rank+",asset.id)>(hashtextextended("+id+"::text,"+seed+"),"+id+")")
+	}
+	return rank + ",asset.id"
+}
+
 func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elevated bool, q domain.MetadataSearch) ([]domain.AssetDetail, error) {
 	b, e := legacySearchConditions(viewer, elevated, q, true)
 	if e != nil {
@@ -41,7 +54,8 @@ func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elev
 		return nil, err
 	}
 	b.filterRandomRatings(q.Ratings)
-	return s.sampleSearchItems(ctx, viewer, b, "random()", q.Size, searchResultOptions{EXIF: q.WithEXIF, People: q.WithPeople})
+	order := b.shuffleOrder(q.Shuffle)
+	return s.sampleSearchItems(ctx, viewer, b, order, q.Size, searchResultOptions{EXIF: q.WithEXIF, People: q.WithPeople})
 }
 
 // SearchStructuredRandom 在 ctx 下保留 q 的 OR 相册范围和结构化删除语义，再按推荐评级抽样。

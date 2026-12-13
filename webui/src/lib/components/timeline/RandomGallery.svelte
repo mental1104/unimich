@@ -6,10 +6,12 @@
   import { getRandomPhotosQuery } from '#lib/queries/search.query.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
-  import type { AssetTypeEnum } from '@immich/sdk';
+  import type { AssetResponseDto, AssetTypeEnum } from '@immich/sdk';
   import { ActionButton } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery } from '@tanstack/svelte-query';
+  import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { SvelteSet } from 'svelte/reactivity';
 
   let {
     ratings,
@@ -17,7 +19,7 @@
     onlyFavorites = false,
   }: { ratings: (number | null)[]; assetType: AssetTypeEnum | undefined; onlyFavorites?: boolean } = $props();
   const options = $derived(getRandomPhotosQuery(ratings, { type: assetType, favorites: onlyFavorites }));
-  const query = createQuery(
+  const query = createInfiniteQuery(
     () => options,
     () => queryClient,
   );
@@ -26,12 +28,37 @@
   let scrollContainer = $state<HTMLDivElement>();
   // 使用本地副本，让查看器的删除等操作不会直接改写查询缓存。
 
-  let assets = $state([...(query.data ?? [])]);
+  let assets = $state<AssetResponseDto[]>([]);
+  let shownSeed: number | undefined;
+  let loadedPages = 0;
+  const seen = new SvelteSet<string>();
   $effect(() => {
-    assets = [...(query.data ?? [])];
-    scrollTop = 0;
-    scrollContainer?.scrollTo({ top: 0 });
+    const pages = query.data?.pages ?? [];
+    const seed = pages[0]?.seed;
+    if (seed !== shownSeed) {
+      shownSeed = seed;
+      seen.clear();
+      loadedPages = 0;
+      assets = [];
+      scrollTop = 0;
+      scrollContainer?.scrollTo({ top: 0 });
+    }
+    // 仅追加新页，避免已在查看器中删除的项重新出现。
+    if (pages.length > loadedPages) {
+      const incoming = pages.slice(loadedPages).flatMap((page) => page.items);
+      loadedPages = pages.length;
+      untrack(() => {
+        for (const item of incoming)
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            assets.push(item);
+          }
+      });
+    }
   });
+  function loadMore() {
+    if (query.hasNextPage && !query.isFetching) void query.fetchNextPage();
+  }
   // 保留当前随机批次和顺序，只移除不再符合星级的照片。
   onPhotoChanges((changes) => {
     applyPhotoChanges(assets, changes);
@@ -43,7 +70,16 @@
       assetMultiSelectManager.removeAssetFromMultiselectGroup(id);
       return false;
     });
-    queryClient.setQueryData(options.queryKey, $state.snapshot(remaining));
+    assets = remaining;
+    const keep = new Set(remaining.map((item) => item.id));
+    queryClient.setQueryData(
+      options.queryKey,
+      (old) =>
+        old && {
+          ...old,
+          pages: old.pages.map((page) => ({ ...page, items: page.items.filter((item) => keep.has(item.id)) })),
+        },
+    );
   });
 
   /** event 来自当前内部滚动容器；同步偏移供网格计算可见缩略图，无返回值。 */
@@ -51,16 +87,17 @@
     scrollTop = event.currentTarget.scrollTop;
   };
 
-  /** 清除当前选择并重新抽取；请求失败保留旧照片，由全局查询处理显示错误。 */
+  /** 重新随机仅取新一轮的首屏。 */
   export const refresh = async () => {
     assetMultiSelectManager.clear();
     scrollTop = 0;
     scrollContainer?.scrollTo({ top: 0 });
-    await query.refetch();
+    await queryClient.resetQueries({ queryKey: options.queryKey, exact: true });
   };
 </script>
 
 <div
+  data-testid="random-scroll"
   class="h-full overflow-y-auto"
   bind:this={scrollContainer}
   bind:clientHeight={viewport.height}
@@ -74,8 +111,15 @@
       {viewport}
       {scrollTop}
       onReload={refresh}
+      onEndReached={loadMore}
     />
-    {#if !query.isPending && assets.length === 0}<p class="mt-10 text-center">{$t('no_assets_message')}</p>{/if}
+    {#if query.isError}
+      <button
+        type="button"
+        class="mx-auto block p-4"
+        onclick={() => (query.isFetchNextPageError ? loadMore() : refresh())}>{$t('retry')}</button
+      >
+    {:else if !query.isPending && assets.length === 0}<p class="mt-10 text-center">{$t('no_assets_message')}</p>{/if}
   </div>
 </div>
 

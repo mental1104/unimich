@@ -77,7 +77,21 @@ func writeSampleAssets(w http.ResponseWriter, rows []domain.AssetDetail, actor d
 	writeJSON(w, 200, out)
 }
 
-// searchRandom 校验原随机两种形状，按 actor 权限抽取真实资产；不返回分页封套或使用稳定伪随机种子。
+func parseShuffleCursor(raw json.RawMessage) (*domain.ShuffleCursor, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var input struct {
+		Seed  *uint32
+		After string
+	}
+	if json.Unmarshal(raw, &input) != nil || input.Seed == nil || (input.After != "" && !validID(input.After)) {
+		return nil, invalidBody()
+	}
+	return &domain.ShuffleCursor{Seed: *input.Seed, After: input.After}, nil
+}
+
+// 未指定 forkShuffle 的旧客户端继续独立抽样，Web 使用稳定游标翻页。
 func (s *Server) searchRandom(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	var body json.RawMessage
 	if e := decode(r, &body); e != nil {
@@ -103,6 +117,10 @@ func (s *Server) searchRandom(w http.ResponseWriter, r *http.Request, actor doma
 		return invalidBody()
 	}
 
+	cursor, err := parseShuffleCursor(input["forkShuffle"])
+	if err != nil || (cursor != nil && (actor.SharedLink != nil || raw["filter"] != nil)) {
+		return invalidBody()
+	}
 	if _, ok := raw["filter"]; ok {
 		q, e := parseStructuredSearch(raw)
 		if e != nil {
@@ -119,6 +137,7 @@ func (s *Server) searchRandom(w http.ResponseWriter, r *http.Request, actor doma
 			return e
 		}
 		q.Ratings = ratings
+		q.Shuffle = cursor
 		if exclusions, ok := input["forkExclusions"]; ok {
 			if actor.SharedLink != nil {
 				return invalidBody()

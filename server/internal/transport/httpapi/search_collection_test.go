@@ -229,3 +229,17 @@ func TestTimelineRandom(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineRandomCursor(t *testing.T) {
+	for _, bad := range []string{`{}`, `{"seed":-1}`, `{"seed":4294967296}`, `{"seed":1,"after":"bad"}`} {
+		if _, e := parseShuffleCursor([]byte(bad)); e == nil {
+			t.Fatal(bad)
+		}
+	}
+	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	r := httptest.NewRequest("POST", "/api/fork/timeline/bucket?timeBucket=random&personId="+id, strings.NewReader(`{"forkShuffle":{"seed":0,"after":"`+id+`"}}`))
+	q, _, e := timelineQuery(r, true)
+	if e != nil || q.Shuffle == nil || q.Shuffle.After != id || q.Shuffle.Seed != 0 {
+		t.Fatal(q, e)
+	}
+}

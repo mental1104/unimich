@@ -21,7 +21,13 @@ for (const route of [Route.randomPhotos(), Route.photos()]) {
       await page.goto(route);
       if (route === Route.randomPhotos()) {
         expect(api.searchRandom).toHaveBeenCalledWith({
-          body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+          body: {
+            type: 'IMAGE',
+            visibility: 'timeline',
+            size: 60,
+            withDeleted: false,
+            forkShuffle: { seed: expect.any(Number) },
+          },
         });
       }
       const thumbnail = app.timeline.thumbnail(asset);

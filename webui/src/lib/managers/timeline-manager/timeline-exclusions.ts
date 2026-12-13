@@ -1,6 +1,5 @@
 import type { timelineExclusions } from '#lib/queries/collection.query.ts';
 import { getBaseUrl, type TimeBucketAssetResponseDto, type TimeBucketsResponseDto } from '@immich/sdk';
-import { sampleSize } from 'lodash-es';
 import type { TimelineManagerOptions } from './types';
 
 // 月计数与分月加载复用同一次规则解析结果，避免动态搜索在翻页中途改变。
@@ -9,6 +8,7 @@ export async function postTimeline<T extends 'bucket' | 'buckets'>(
   options: TimelineManagerOptions & { timeBucket?: string },
   scope: Awaited<ReturnType<typeof timelineExclusions>>,
   signal?: AbortSignal,
+  random?: { after?: string; selectedIds?: string[] },
 ): Promise<T extends 'bucket' ? TimeBucketAssetResponseDto : TimeBucketsResponseDto[]> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(options)) {
@@ -20,7 +20,11 @@ export async function postTimeline<T extends 'bucket' | 'buckets'>(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(
       options.timeBucket === 'random'
-        ? { ...scope, selectedIds: options.assetFilter ? sampleSize([...options.assetFilter], 1000) : undefined }
+        ? {
+            ...scope,
+            selectedIds: random?.selectedIds,
+            forkShuffle: { seed: options.shuffleSeed, after: random?.after },
+          }
         : scope,
     ),
     signal,

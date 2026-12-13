@@ -187,7 +187,10 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 			return result, bucket, invalidBody()
 		}
 		if detail && bucket == "random" {
-			var selection struct{ SelectedIDs []string }
+			var selection struct {
+				SelectedIDs []string
+				ForkShuffle json.RawMessage
+			}
 			if json.Unmarshal(raw, &selection) != nil || queueJSONType(raw) != "object" || (result.Box == nil && result.PersonID == "" && result.AlbumID == "") {
 				return result, bucket, invalidBody()
 			}
@@ -202,6 +205,10 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 				}
 			} else if selection.SelectedIDs != nil {
 				return result, bucket, invalidBody()
+			}
+			result.Shuffle, err = parseShuffleCursor(selection.ForkShuffle)
+			if err != nil {
+				return result, bucket, err
 			}
 			result.Random = true
 			result.SelectedIDs = selection.SelectedIDs

@@ -19,7 +19,13 @@ test('random gallery opens the existing single asset menu', async ({ page, data,
   api.on({ searchRandom: () => ({ json: [first, second] }) });
   await page.goto(Route.randomPhotos());
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
   await app.timeline.thumbnail(first).click({ button: 'right', delay: 450 });
   const menu = page.getByRole('menu', { name: 'actions', exact: true });
@@ -47,7 +53,13 @@ for (const modifier of ['Control', 'Meta'] as const) {
     api.on({ searchRandom: () => ({ json: [first, second, third] }) });
     await page.goto(Route.randomPhotos());
     expect(api.searchRandom).toHaveBeenCalledWith({
-      body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+      body: {
+        type: 'IMAGE',
+        visibility: 'timeline',
+        size: 60,
+        withDeleted: false,
+        forkShuffle: { seed: expect.any(Number) },
+      },
     });
     await app.timeline.thumbnail(first).click({ modifiers: [modifier] });
     await app.timeline.thumbnail(second).click({ modifiers: [modifier] });
@@ -71,7 +83,13 @@ test('shift range selection targets the whole selected range', async ({ page, da
   api.on({ searchRandom: () => ({ json: assets }) });
   await page.goto(Route.randomPhotos());
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
   await app.timeline.thumbnail(assets[0]).click({ modifiers: ['Control'] });
   await app.timeline.thumbnail(assets[2]).click({ modifiers: ['Shift'] });
@@ -101,7 +119,13 @@ test('right clicking an unselected asset retains the selection and acts on that 
   api.on({ searchRandom: () => ({ json: assets }) });
   await page.goto(Route.randomPhotos());
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
   await app.timeline.thumbnail(assets[0]).click({ modifiers: ['Control'] });
   await app.timeline.thumbnail(assets[1]).click({ modifiers: ['Control'] });
@@ -139,7 +163,13 @@ test('mixed ownership selections do not expose owner-only bulk actions', async (
   api.on({ searchRandom: () => ({ json: [own, other] }) });
   await page.goto(Route.randomPhotos());
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
   for (const asset of [own, other]) await app.timeline.thumbnail(asset).click({ modifiers: ['Control'] });
   await app.timeline.thumbnail(own).click({ button: 'right' });
@@ -190,7 +220,13 @@ test('bulk archive targets selected random assets', async ({ page, data, api, ap
   api.on({ searchRandom: () => ({ json: assets }) });
   await page.goto(Route.randomPhotos());
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
   for (const asset of assets.slice(0, 2)) await app.timeline.thumbnail(asset).click({ modifiers: ['Control'] });
   await app.timeline.thumbnail(assets[0]).click({ button: 'right' });

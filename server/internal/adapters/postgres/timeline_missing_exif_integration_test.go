@@ -154,4 +154,29 @@ CREATE TABLE stack(id uuid PRIMARY KEY,"primaryAssetId" uuid);`)
 		}
 		seen[id] = true
 	}
+
+	cursor := &domain.ShuffleCursor{Seed: 42}
+	q := domain.TimelineQuery{AlbumID: owner, Random: true, Shuffle: cursor}
+	seen = map[string]bool{}
+	for page, size := range []int{60, 40, 0} {
+		raw, err := store.TimelineBucket(ctx, actor, q, "random")
+		if err != nil || json.Unmarshal(raw, &batch) != nil || len(batch.ID) != size {
+			t.Fatalf("page %d: %d %v", page, len(batch.ID), err)
+		}
+		for _, id := range batch.ID {
+			if seen[id] || id == photo || id == video {
+				t.Fatal("duplicate or unrelated asset")
+			}
+			seen[id] = true
+			cursor.After = id
+		}
+		if page == 0 {
+			if _, err := pool.Exec(ctx, "DELETE FROM album_asset WHERE \"assetId\"=$1", cursor.After); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(seen) != 100 {
+		t.Fatal("missing asset")
+	}
 }

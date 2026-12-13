@@ -210,7 +210,7 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 	}
 	ordering := dateOrder + ` ` + direction + `,asset."fileCreatedAt" ` + direction + `,asset."originalFileName" ` + direction
 	if q.Random {
-		ordering = "random() LIMIT 60"
+		ordering = b.shuffleOrder(q.Shuffle) + " LIMIT 60"
 	}
 	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + ordering + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
 	var raw string

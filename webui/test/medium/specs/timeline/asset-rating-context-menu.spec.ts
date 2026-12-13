@@ -51,7 +51,13 @@ for (const rating of [4, null]) {
     api.on({ searchRandom: () => ({ json: assets }) });
     await page.goto(Route.randomPhotos());
     expect(api.searchRandom).toHaveBeenCalledWith({
-      body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+      body: {
+        type: 'IMAGE',
+        visibility: 'timeline',
+        size: 60,
+        withDeleted: false,
+        forkShuffle: { seed: expect.any(Number) },
+      },
     });
     for (const asset of assets.slice(0, 2)) await app.timeline.thumbnail(asset).click({ modifiers: ['ControlOrMeta'] });
     await app.timeline.thumbnail(assets[0]).click({ button: 'right' });
@@ -117,7 +123,13 @@ test('other owners and mixed ownership cannot rate or favorite from the context 
   api.on({ searchRandom: () => ({ json: assets }) });
   await page.goto(Route.randomPhotos());
   expect(api.searchRandom).toHaveBeenCalledWith({
-    body: { type: 'IMAGE', visibility: 'timeline', size: 60, withDeleted: false },
+    body: {
+      type: 'IMAGE',
+      visibility: 'timeline',
+      size: 60,
+      withDeleted: false,
+      forkShuffle: { seed: expect.any(Number) },
+    },
   });
   await app.timeline.thumbnail(assets[1]).click({ button: 'right' });
   const menu = page.getByRole('menu', { name: 'actions', exact: true });

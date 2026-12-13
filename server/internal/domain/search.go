@@ -27,8 +27,15 @@ type AlbumBrowse struct {
 	Favorites   bool
 }
 
+// ShuffleCursor 仅指定已授权结果的顺序和上页终点，不携带访问范围。
+type ShuffleCursor struct {
+	Seed  uint32
+	After string
+}
+
 // MetadataSearch 保存旧版搜索条件及分页选项；不会把 HTTP JSON 或 SQL 语句传入领域层。
 type MetadataSearch struct {
+	Shuffle                                      *ShuffleCursor
 	Exclusions                                   *CollectionSearch
 	Browse                                       AlbumBrowse
 	Ratings                                      []int32
