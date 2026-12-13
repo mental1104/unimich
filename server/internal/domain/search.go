@@ -99,7 +99,7 @@ type StructuredSearch struct {
 type CollectionSearch struct {
 	ShuffleSeed           *uint32
 	AlbumRatings          []int32
-	Mode                  string // 空值保留首屏精确总数；page 只查列表，count 只统计待整理。
+	Mode                  string // 空值保留首屏精确总数；page 只查列表，count 只统计待整理，latestPhotos 和 latestCover 读取本人最新照片和封面。
 	Page                  int64
 	AlbumIDs, ExcludedIDs []string
 	Legacy                []MetadataSearch

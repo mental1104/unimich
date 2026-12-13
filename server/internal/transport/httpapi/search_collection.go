@@ -27,7 +27,12 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	if input.ShuffleSeed != nil && input.AlbumIDs == nil {
 		return invalidBody()
 	}
-	if input.Mode != "" && (input.AlbumIDs != nil || (input.Mode != "page" && input.Mode != "count") || (input.Mode == "count" && input.Page != 1)) {
+	latest := input.Mode == "latestPhotos" || input.Mode == "latestCover"
+	if latest {
+		if input.Page != 1 || input.AlbumIDs != nil || input.Rules != nil || input.ExcludedIDs != nil {
+			return invalidBody()
+		}
+	} else if input.Mode != "" && (input.AlbumIDs != nil || (input.Mode != "page" && input.Mode != "count") || (input.Mode == "count" && input.Page != 1)) {
 		return invalidBody()
 	}
 	if input.Page < 1 || input.Page > 10000000 || len(input.Rules) > 1000 || len(input.AlbumIDs) > 10000 || (input.AlbumIDs != nil && (len(input.AlbumIDs) == 0 || len(input.Rules)+len(input.ExcludedIDs) > 0)) {
@@ -92,7 +97,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		items = append(items, searchItemDTO(row, actor))
 	}
 	response := map[string]any{"items": items, "hasNext": result.HasNext}
-	if input.Mode == "" {
+	if input.Mode == "" || latest {
 		response["total"] = total
 	}
 	writeJSON(w, http.StatusOK, response)

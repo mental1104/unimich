@@ -3,6 +3,9 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 test.beforeEach(async ({ api, context }) => {
+  await context.route('**/api/fork/search/collection', (r) =>
+    r.fulfill({ json: { items: [], total: 0, hasNext: false } }),
+  );
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
   await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
@@ -39,6 +42,7 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   data.addAlbums([...snapshots, personal]);
   const requests: string[][] = [];
   await context.route('**/api/fork/search/collection', (r) => {
+    if (r.request().postDataJSON().mode === 'latestCover') return r.fallback();
     requests.push(r.request().postDataJSON().albumIds);
     return r.fulfill({ json: { items: [photo], total: 1, hasNext: false } });
   });
@@ -74,4 +78,39 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
 test('empty accounts do not see placeholder themes', async ({ page }) => {
   await page.goto(Route.explore());
   await expect(page.getByRole('main').getByText('nothing_here_yet')).toBeVisible();
+});
+
+test('latest cover follows upload events and opens the latest batch in ingestion order', async ({
+  page,
+  context,
+  data,
+  api,
+  app,
+}) => {
+  const photos = Array.from({ length: 200 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets(photos);
+  let cover = photos[1];
+  const modes: string[] = [];
+  await context.route('**/api/fork/search/collection', (r) => {
+    const { mode, page } = r.request().postDataJSON();
+    expect(page).toBe(1);
+    modes.push(mode);
+    return r.fulfill({ json: { items: mode === 'latestCover' ? [cover] : photos, total: 200, hasNext: false } });
+  });
+  await page.goto(Route.explore());
+  const link = page.getByRole('link', { name: 'explore_latest', exact: true });
+  await expect(link.locator('img')).toHaveAttribute('src', new RegExp(cover.id));
+  expect(modes).toEqual(['latestCover']);
+  cover = photos[0];
+  api.emit('on_upload_success', cover);
+  await expect(link.locator('img')).toHaveAttribute('src', new RegExp(cover.id));
+  await link.click();
+  const first = page.locator('[data-thumbnail-focus-container]').first();
+  await expect(first).toHaveAttribute('data-asset', cover.id);
+  expect(modes.at(-1)).toBe('latestPhotos');
+  await first.click();
+  await app.viewer.waitForAsset(cover);
+  await page.keyboard.press('Escape');
+  await expect(first).toHaveAttribute('data-asset', cover.id);
+  expect(modes.filter((mode) => mode === 'latestPhotos')).toHaveLength(1);
 });

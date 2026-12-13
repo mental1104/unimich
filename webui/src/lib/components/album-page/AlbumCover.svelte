@@ -6,7 +6,7 @@
   import { t } from 'svelte-i18n';
 
   interface Props {
-    album: AlbumResponseDto;
+    album: Pick<AlbumResponseDto, 'albumName' | 'albumThumbnailAssetId'>;
     preload?: boolean;
     class?: string;
   }

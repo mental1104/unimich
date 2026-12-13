@@ -71,12 +71,28 @@ async function pendingScope(
   return { rules, excludedIds: [...ids] };
 }
 
+export async function latestPhotos(
+  mode: 'latestCover' | 'latestPhotos',
+  signal: AbortSignal,
+): Promise<{ items: AssetResponseDto[]; total: number; hasNext: false }> {
+  const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode, page: 1 }),
+    signal,
+  });
+  if (!response.ok) throw new Error(`Latest photos failed: ${response.status}`);
+  return response.json();
+}
+
 export function collectionLoader(
   albumIds: string[] | undefined,
   language: string,
   clip: boolean,
   ratings?: (number | null)[],
   shuffleSeed?: number,
+  latest = false,
 ) {
   let scope: Scope | undefined;
   async function request(page: number, signal: AbortSignal, mode?: 'page' | 'count') {
@@ -100,6 +116,10 @@ export function collectionLoader(
 
   return {
     async page(page: number, signal: AbortSignal) {
+      if (latest) {
+        const result = await latestPhotos('latestPhotos', signal);
+        return { albums: { items: [] }, assets: { ...result, nextPage: null } };
+      }
       const response = await request(page, signal, albumIds ? undefined : 'page');
       const result: { items: AssetResponseDto[]; total?: number; hasNext: boolean } = await response.json();
       // 首屏已经包含全部结果时，不需要额外计数请求。

@@ -1,3 +1,9 @@
+2026-12-13 Web 探索新增“最新”主题
+- 服务端基于 dev 3f236cea4，Web 合并 a5584f58d 的内容指纹翻译，沿用官方 v3.4.2，未同步上游。探索首位显示最新照片，桌面三列。保留八个静态主题，未创建相册或自动分类任务。Web 通过 collection.query 与 SearchResults 读取当前批次，首页按上传、资产更新和移除通知合并刷新，回到前台和每 30 秒补查。查看大图时不插入新照片。更新简繁中及英文。
+- Go search_collection 扩展 Fork POST /api/fork/search/collection 的 latestCover 和 latestPhotos 模式，按本人时间线 IMAGE 的 createdAt 和 ID 倒序取 200 张，不限制评级。封面只读首项详情，排除删除、归档、锁定、视频和其他账号。保留共享链接禁用规则，见 openapi/README.md。未改静态 SDK、数据库结构或原生端。
+- Mac mini 复用依赖，Go vet、HTTP 5 项和隔离 PostgreSQL 17 测试 5 项通过。生产只读核对范围含 200 个不同资产。Web Vite、类型、Svelte、ESLint、36 项单测通过。Chromium 本地与 NAS 各 27 项模拟接口回归通过，含上传通知换封面、查看及退出大图。未向生产图库上传样本，真实设备端到端时延未验证。
+- NAS linux/amd64 API explorelatest-1213-r1 摘要一致，健康检查通过，未登录请求 401。Web 入口及静态文件校验通过。异常时恢复 web-explore-latest-20261213/previous.tar.gz 和 explorelatest-1213/api-r1.previous 后重建 API。清理本轮约 3.8 GiB 隔离构建目录与传输包，保留回退和验证记录。
+
 2026-12-13 内容指纹按同一资产版本联合核验
 - 来源 dev 3f236cea4，沿用官方 v3.4.2，未同步上游。i18n/en.json 与 zh_Hans.json 在单条进度与统计说明中标明 SHA-1 和内容指纹共同就绪。沿用 Fork 的 RecordInventory、版本约束和 ContentIndexCounts 逐资产统计，不累加手机匹配进度。无 API、数据库、调度或原生端变更。
 - Mac mini 复用依赖。content_photo_test 在隔离 PostgreSQL 17 验证缺少任一摘要或内容指纹不计数、完整计一次、失败与重试；Go vet、Web 类型检查、Svelte、ESLint、构建、23 项单测和 queues.spec 等 Chromium 本地及 NAS 各 9 项模拟接口测试通过。只读执行生产覆盖查询 178248/178248，未读原片、未触发回填。真实管理员会话和原生客户端未验证。

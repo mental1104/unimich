@@ -220,3 +220,34 @@ func TestCollectionShufflePages(t *testing.T) {
 		t.Fatal("inconsistent shuffle")
 	}
 }
+
+func TestCollectionLatestPhotos(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	_, err = conn.Exec(ctx, `CREATE TEMP TABLE asset(id int,"ownerId" text default 'me',visibility text default 'timeline',type text default 'IMAGE',"deletedAt" timestamptz,"createdAt" int,"fileCreatedAt" int);
+ INSERT INTO asset(id,"createdAt","fileCreatedAt") SELECT i,i/2,-i FROM generate_series(1,210)i;
+ UPDATE asset SET type='VIDEO' WHERE id=210;
+ UPDATE asset SET visibility='archive' WHERE id=209;
+ UPDATE asset SET visibility='locked' WHERE id=208;
+ UPDATE asset SET "deletedAt"=now() WHERE id=207;
+ UPDATE asset SET "ownerId"='other' WHERE id=206;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := conn.Query(ctx, latestPhotoIDs, "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(ids) != 200 || ids[0] != "205" || ids[1] != "204" || ids[199] != "6" {
+		t.Fatal(err, ids)
+	}
+}

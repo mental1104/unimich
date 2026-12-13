@@ -11,7 +11,7 @@ import (
 )
 
 func TestCollectionInvalidScopes(t *testing.T) {
-	for _, body := range []string{`{"page":1,"shuffleSeed":1}`, `{}`, `{"page":1,"albumIds":[]}`, `{"page":1,"excludedIds":["invalid"]}`, `{"page":1,"rules":[{"query":"test"}]}`, `{"page":1,"rules":[{"filter":{"invalid":{}}}]}`, `{"page":1,"albumIds":["ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"],"rules":[{}]}`} {
+	for _, body := range []string{`{"page":1,"shuffleSeed":1}`, `{"page":2,"mode":"latestPhotos"}`, `{"page":1,"mode":"latestCover","albumIds":[]}`, `{"page":1,"mode":"latestPhotos","rules":[]}`, `{}`, `{"page":1,"albumIds":[]}`, `{"page":1,"excludedIds":["invalid"]}`, `{"page":1,"rules":[{"query":"test"}]}`, `{"page":1,"rules":[{"filter":{"invalid":{}}}]}`, `{"page":1,"albumIds":["ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"],"rules":[{}]}`} {
 		r := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(body))
 		if err := new(Server).searchCollection(httptest.NewRecorder(), r, domain.Actor{}); err == nil {
 			t.Fatal(body)
@@ -33,6 +33,8 @@ func TestCollectionWebRequests(t *testing.T) {
 	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
 	for _, tc := range []struct{ name, body string }{
 		{"shuffle", `{"albumIds":["` + id + `"],"page":2,"shuffleSeed":4294967295}`},
+		{"latestCover", `{"page":1,"mode":"latestCover"}`},
+		{"latestPhotos", `{"page":1,"mode":"latestPhotos"}`},
 		{"flat", `{"albumIds":["` + id + `"],"page":2}`},
 		{"pending", `{"rules":[{"visibility":"timeline","withExif":true,"isFavorite":true},{"filter":{"visibility":{"eq":"timeline"},"type":{"eq":"VIDEO"}},"withExif":true}],"excludedIds":["` + id + `"],"page":1}`},
 		{"empty", `{"rules":[],"excludedIds":[],"page":1}`},
@@ -53,6 +55,10 @@ func TestCollectionWebRequests(t *testing.T) {
 			case "shuffle":
 				if q.ShuffleSeed == nil || *q.ShuffleSeed != 4294967295 || q.Page != 2 {
 					t.Fatal(q)
+				}
+			case "latestCover", "latestPhotos":
+				if q.Mode != tc.name || !strings.Contains(w.Body.String(), `"total":0`) {
+					t.Fatal(q, w.Body.String())
 				}
 			case "flat":
 				if q.Page != 2 || len(q.AlbumIDs) != 1 || q.AlbumIDs[0] != id {

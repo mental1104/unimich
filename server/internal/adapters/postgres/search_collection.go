@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"github.com/jackc/pgx/v5"
 	"github.com/mental1104/immich/server/internal/domain"
 	"strings"
 )
@@ -124,7 +125,27 @@ func collectionOrder(b *searchSQL, q domain.CollectionSearch) string {
 	return `asset."fileCreatedAt" DESC,asset.id DESC`
 }
 
+// 首页和详情共用同一范围，按入库时间而非拍摄时间排序。只在详情读取整批照片。
+const latestPhotoIDs = `SELECT id::text FROM asset WHERE "ownerId"=$1 AND visibility='timeline'
+ AND type='IMAGE' AND "deletedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 200`
+
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	if q.Mode == "latestPhotos" || q.Mode == "latestCover" {
+		rows, err := s.pool.Query(ctx, latestPhotoIDs, user)
+		if err != nil {
+			return domain.SearchPage{}, 0, err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || len(ids) == 0 {
+			return domain.SearchPage{}, 0, err
+		}
+		total := int64(len(ids))
+		if q.Mode == "latestCover" {
+			ids = ids[:1]
+		}
+		items, err := s.unifiedDetails(ctx, ids, ids, domain.SmartSearchRequest{Legacy: domain.MetadataSearch{WithEXIF: q.Mode == "latestPhotos"}})
+		return domain.SearchPage{Items: items}, total, err
+	}
 	if q.Mode == "count" {
 		sql, args, err := collectionCount(user, q)
 		if err != nil {

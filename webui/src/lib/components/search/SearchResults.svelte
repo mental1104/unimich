@@ -77,7 +77,7 @@
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
-    collection?: { albumIds?: string[]; shuffleSeed?: number; ratings?: (number | null)[] };
+    collection?: { latest?: boolean; albumIds?: string[]; shuffleSeed?: number; ratings?: (number | null)[] };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onAssetClick?: (asset: AssetResponseDto) => void;
@@ -120,12 +120,13 @@
 
   type SearchTerms = MetadataSearchDto & Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
 
+  const pending = $derived(collection && !collection.albumIds && !collection.latest);
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
   let total = $state<number>();
   let countFailed = $state(false);
 
   async function loadPendingCount() {
-    if (!loadCollection || !collection || collection.albumIds) return;
+    if (!loadCollection || !pending) return;
     const requestGeneration = generation;
     countFailed = false;
     try {
@@ -341,10 +342,7 @@
     // 待整理还取决于已保存搜索的排除规则，需重新计算范围与总数。
     for (const { rating, isFavorite } of changes.values()) {
       if (collection) {
-        if (
-          !collection.albumIds ||
-          (rating !== undefined && collection.ratings && !collection.ratings.includes(rating))
-        ) {
+        if (pending || (rating !== undefined && collection.ratings && !collection.ratings.includes(rating))) {
           return onSearchQueryUpdate();
         }
       } else if (
@@ -382,6 +380,7 @@
           config.machineLearning.clip.enabled,
           collection.ratings,
           collection.shuffleSeed,
+          collection.latest,
         )
       : undefined;
     await loadNextPage(true);
@@ -422,7 +421,7 @@
       const { albums, assets } = result;
       if (collection && nextPage === 1 && 'total' in assets) {
         total = assets.total;
-        if (total === undefined && !collection.albumIds) void loadPendingCount();
+        if (total === undefined && pending) void loadPendingCount();
       }
       searchResultAlbums.push(...albums.items);
       const seen = new SvelteSet(allSearchResultAssets.map(({ id }) => id));
@@ -684,11 +683,11 @@
 >
   <section id="search-content">
     {#if collection && total !== undefined}<p class="mb-3 text-sm tabular-nums">
-        {collection.albumIds
-          ? $t('collection_count', { values: { count: total } })
-          : $t('pending_albums_description', { values: { count: total } })}
+        {pending
+          ? $t('pending_albums_description', { values: { count: total } })
+          : $t('collection_count', { values: { count: total } })}
       </p>
-    {:else if collection && !collection.albumIds && searchResultAssets.length > 0}
+    {:else if pending && searchResultAssets.length > 0}
       <p class="mb-3 text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
         {#if countFailed}
           {$t('pending_count_error')}
@@ -724,7 +723,7 @@
         <div class="flex flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3.5em" />
           <p class="mt-5 text-3xl font-medium">
-            {collection && !collection.albumIds && !collection.ratings ? $t('pending_albums_empty') : $t('no_results')}
+            {pending && !collection?.ratings ? $t('pending_albums_empty') : $t('no_results')}
           </p>
           {#if !collection}<p class="text-base font-normal">{$t('no_results_description')}</p>{/if}
         </div>

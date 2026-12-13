@@ -1193,6 +1193,7 @@
   "expired": "已过期",
   "expires_date": "将于 {date} 过期",
   "explore": "探索",
+  "explore_latest": "最新",
   "explorer": "探索",
   "export": "导出",
   "export_as_json": "导出为 JSON",
