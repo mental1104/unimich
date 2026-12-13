@@ -114,6 +114,9 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 // TimelineBuckets 在 ctx 下返回 actor/query 的真实月计数；排序值只从固定 asc/desc 分支选择。
 func (s *MediaStore) TimelineBuckets(ctx context.Context, actor domain.Actor, q domain.TimelineQuery) ([]domain.TimelineBucketCount, error) {
 	b, from, bucket := timelineSQL(actor, q, false)
+	if err := b.excludeAlbums(actor.User.ID, q.Exclusions); err != nil {
+		return nil, err
+	}
 	order := "DESC"
 	if q.Order == "asc" {
 		order = "ASC"
@@ -137,6 +140,9 @@ func (s *MediaStore) TimelineBuckets(ctx context.Context, actor domain.Actor, q 
 // TimelineBucket 在 ctx 下返回 actor/query/bucket 的原 PostgreSQL 平行数组；不重编码日期、ratio 或空数组。
 func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q domain.TimelineQuery, bucket string) ([]byte, error) {
 	b, from, truncated := timelineSQL(actor, q, true)
+	if err := b.excludeAlbums(actor.User.ID, q.Exclusions); err != nil {
+		return nil, err
+	}
 	if strings.HasPrefix(bucket, "+") || strings.HasPrefix(bucket, "-") {
 		bucket = bucket[1:]
 	}

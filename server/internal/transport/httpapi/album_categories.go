@@ -5,6 +5,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mental1104/immich/server/internal/domain"
 	"net/http"
+	"strings"
 )
 
 // albumCategoryRoutes 注册五个真实个人目录入口；共享成员可维护自己的目录，不修改相簿实体。
@@ -12,6 +13,7 @@ func (s *Server) albumCategoryRoutes(r chi.Router) {
 	p := "/api/fork/album-categories"
 	s.route(r, "GET", p, "album.read", false, s.categoryState)
 	s.route(r, "POST", p, "album.create", false, s.categoryCreate)
+	s.route(r, "PUT", p+"/timeline-exclusion", "album.update", false, s.categoryExclusion)
 	s.route(r, "PUT", p+"/group", "album.update", false, s.categoryAssign)
 	s.route(r, "PATCH", p+"/{id}", "album.update", false, s.categoryRename)
 	s.route(r, "DELETE", p+"/{id}", "album.delete", false, s.categoryDelete)
@@ -113,5 +115,23 @@ func (s *Server) categoryAssign(w http.ResponseWriter, r *http.Request, actor do
 		return e
 	}
 	w.WriteHeader(204)
+	return nil
+}
+
+func (s *Server) categoryExclusion(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	var input struct {
+		Key     string
+		Enabled *bool
+	}
+	if err := decode(r, &input); err != nil {
+		return err
+	}
+	if actor.SharedLink != nil || input.Enabled == nil || !collectionID.MatchString(strings.TrimPrefix(input.Key, "smart:")) {
+		return invalidBody()
+	}
+	if err := s.categories.SetTimelineExclusion(r.Context(), actor, strings.ToLower(input.Key), *input.Enabled); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

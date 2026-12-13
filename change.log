@@ -1,3 +1,9 @@
+2026-12-13 Web 按账号从时间线排除普通和智能相簿
+- 来源 dev 7a4ffe9ab，构建保留同期探索封面和内容指纹更新，核对至 3e757fc09。沿用官方 v3.4.2，未同步上游。AlbumBrowseToolbar 增加可逆开关，album-category 通过个人 user_metadata 按键保存，不修改相簿、相片、共享权限或备份。普通相簿实时检查成员及访问权，智能相簿复用已存规则，任一命中即排除，临时筛选不参与。
+- TimelineManager、Go timeline 和 search_collection 在月计数、明细、随机抽样和最新入库截取前排除。动态文字和参考图规则按页读取 ID，命中量大时可能增加加载时间和请求大小。相簿内浏览与搜索保留，非时间线的全局搜索和直接链接不受限。Fork 接口说明见 openapi/README.md，不改官方 GET、SDK、数据库结构和原生客户端。
+- Mac mini 内置盘复用依赖。Go HTTP 和隔离 PostgreSQL 17 定向 17 项、go vet 通过。Web 3.4.2 的 ESLint、TypeScript、Svelte、Vite 构建和 82 项单测通过。Chromium 本地与 NAS 页面各 20 项测试通过，覆盖相簿开关、重叠范围、照片、视频、收藏与随机浏览。浏览器使用模拟接口，真实登录图库、大规模动态规则与原生端未验证。
+- NAS linux/amd64 API excludealbum-1213-r2 校验镜像摘要和健康，新接口未登录 401，Web 1332 个文件及入口摘要通过。若排除异常可关闭开关，必要时恢复 web-excludealbum-20261213/previous.tar.gz 与 excludealbum-1213/api-r2.previous 并核对后续变更。交付记录 20261213-exclude。清理本轮隔离测试库、Mac 两个已核验镜像，约 0.5 GiB 构建临时目录和 Web 包移入废纸篓，两个 API 传输包已回收，保留摘要和共享缓存。
+
 ## 2026-12-13 内容指纹跨挂载复用与二进制核验
 
 - 来源 dev 7a4ffe9ab，沿用官方 v3.4.2 基线，本轮未同步上游。保留 Fork 内容索引和自动封存。Go content-inventory、domain、application、ports、postgres、storage 和上传复用逻辑及 fork-global-content.md 同步更新。HTTP、数据库结构、SDK 和客户端无变更。

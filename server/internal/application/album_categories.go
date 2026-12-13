@@ -64,3 +64,11 @@ func (s *AlbumCategories) Assign(ctx context.Context, actor domain.Actor, groupN
 	}
 	return nil
 }
+
+func (s *AlbumCategories) SetTimelineExclusion(ctx context.Context, actor domain.Actor, key string, enabled bool) error {
+	ok, err := s.store.SetTimelineExclusion(ctx, actor.User.ID, key, enabled)
+	if err == nil && !ok {
+		return fault(domain.Missing, "Album not found")
+	}
+	return err
+}

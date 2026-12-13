@@ -18,6 +18,7 @@ export function albumBrowse(id: string, fixedRating?: number | null) {
         : undefined,
   });
   return {
+    id,
     get query() {
       return query;
     },

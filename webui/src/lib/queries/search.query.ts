@@ -59,11 +59,14 @@ export const getRandomPhotosQuery = (
     // 查看器打开、关闭和重新聚焦时保留当前批次，避免用户浏览途中照片被替换。
     staleTime: Infinity,
     // 显式限定可见范围；请求失败由共享查询错误处理显示，取消信号传给 SDK。
-    queryFn: ({ signal }) =>
-      searchRandom(
+    queryFn: async ({ signal }) => {
+      const { timelineExclusions } = await import('./collection.query.ts');
+      const forkExclusions = await timelineExclusions(signal);
+      return searchRandom(
         {
           ratings,
           randomSearchDto: {
+            ...(forkExclusions && { forkExclusions }),
             type: filter ? filter.type : AssetTypeEnum.Image,
             isFavorite: filter?.favorites || undefined,
             visibility: AssetVisibility.Timeline,
@@ -72,6 +75,7 @@ export const getRandomPhotosQuery = (
           },
         },
         { signal },
-      ),
+      );
+    },
   });
 };

@@ -121,3 +121,96 @@ test('keeps every saved filename prefix when adding metadata filters', async ({ 
   );
   expect(api.searchAssets).toHaveBeenCalled();
 });
+
+test('timeline exclusions combine ordinary and smart albums without filtering album pages', async ({
+  page,
+  context,
+  data,
+}) => {
+  const album = factory.album({ albumName: 'Winter' });
+  data.addAlbums(album);
+  const preset = { id: crypto.randomUUID(), name: 'Japan', conditions: { city: 'Kyoto' } };
+  const keys = new Set<string>();
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [...keys] } }),
+  );
+  await context.route('**/api/fork/album-categories/timeline-exclusion', (r) => {
+    const { key, enabled } = r.request().postDataJSON();
+    if (enabled) keys.add(key);
+    else keys.delete(key);
+    return r.fulfill({ status: 204 });
+  });
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [preset] }));
+  const scopes: unknown[] = [];
+  await context.route('**/api/fork/timeline/buckets**', (r) => {
+    scopes.push(r.request().postDataJSON());
+    return r.fulfill({ json: [] });
+  });
+  for (const path of [Route.viewAlbum(album), Route.savedSearches({ ruleId: preset.id })]) {
+    await page.goto(path);
+    await page.getByRole('button', { name: 'album_exclude', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'album_excluded', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+  expect([...keys]).toEqual([album.id, 'smart:' + preset.id]);
+  expect(scopes).toEqual([]);
+  for (const path of [Route.photos(), Route.videos(), Route.favorites()]) {
+    const count = scopes.length;
+    await page.goto(path);
+    await expect.poll(() => scopes.length).toBeGreaterThan(count);
+    expect(scopes.at(-1)).toMatchObject({ albumIds: [album.id], rules: [{ city: 'Kyoto' }] });
+  }
+  await page.goto(Route.viewAlbum(album));
+  await page.getByRole('button', { name: 'album_excluded', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'album_exclude', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect([...keys]).toEqual(['smart:' + preset.id]);
+});
+
+test('excluded album stays openable and the month request uses the same exclusions as its count', async ({
+  api,
+  app,
+  page,
+  context,
+  data,
+}) => {
+  const album = factory.album({ albumName: 'Winter' });
+  const hidden = factory.asset({ ownerId: data.user.id });
+  const visible = factory.asset({ ownerId: data.user.id });
+  const ordinary = factory.album({ albumName: 'Other' });
+  data
+    .addAssets([hidden, visible])
+    .addAlbums([album, ordinary])
+    .addToAlbum(album.id, [hidden])
+    .addToAlbum(ordinary.id, [visible]);
+  const scope = { albumIds: [album.id] };
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [album.id] } }),
+  );
+  await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
+  const requests: unknown[] = [];
+  await context.route('**/api/fork/timeline/**', (r) => {
+    const url = new URL(r.request().url());
+    const month = url.searchParams.get('timeBucket');
+    requests.push(r.request().postDataJSON());
+    const filter = { albumId: ordinary.id };
+    return r.fulfill({ json: month ? data.timeBucket(month, filter) : data.timeBuckets(filter) });
+  });
+  await page.goto(Route.photos());
+  await expect(app.timeline.thumbnail(visible)).toBeVisible();
+  await expect(app.timeline.thumbnail(hidden)).toHaveCount(0);
+  expect(requests).toEqual([scope, scope]);
+  await page.goto(Route.viewAlbum(album));
+  await expect(app.timeline.thumbnail(hidden)).toBeVisible();
+  api.on({ searchRandom: () => ({ json: [] }) });
+  await page.goto(Route.randomPhotos());
+  await expect.poll(() => api.searchRandom.calls.at(-1)?.body).toMatchObject({ forkExclusions: scope });
+  expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ forkExclusions: scope }) });
+});

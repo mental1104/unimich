@@ -27,6 +27,7 @@ type AlbumBrowse struct {
 
 // MetadataSearch 保存旧版搜索条件及分页选项；不会把 HTTP JSON 或 SQL 语句传入领域层。
 type MetadataSearch struct {
+	Exclusions                                   *CollectionSearch
 	Browse                                       AlbumBrowse
 	Ratings                                      []int32
 	Terms                                        []SearchTerm
@@ -107,6 +108,7 @@ type StructuredSearch struct {
 
 // CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
 type CollectionSearch struct {
+	Exclusions            *CollectionSearch
 	CoverRatios           []float64
 	ShuffleSeed           *uint32
 	AlbumRatings          []int32

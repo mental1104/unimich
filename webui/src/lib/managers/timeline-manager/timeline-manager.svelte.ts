@@ -15,6 +15,7 @@ import {
 } from '#lib/managers/timeline-manager/internal/search-support.svelte.ts';
 import { WebsocketSupport } from '#lib/managers/timeline-manager/internal/websocket-support.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
+import type { timelineExclusions } from '#lib/queries/collection.query.ts';
 import { updateStackedAssetInTimeline } from '#lib/utils/actions.ts';
 import { CancellableTask } from '#lib/utils/cancellable-task.ts';
 import {
@@ -34,11 +35,12 @@ import {
   getTimeBuckets,
   type AssetResponseDto,
 } from '@immich/sdk';
-import { clamp, isEqual } from 'lodash-es';
+import { clamp, debounce, isEqual } from 'lodash-es';
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import { isMismatched, updateObject } from './internal/utils.svelte';
 import { SceneStackSupport } from './scene-stacks.ts';
 import { TimelineDay } from './timeline-day.svelte';
+import { postTimeline } from './timeline-exclusions.ts';
 import { TimelineMonth } from './timeline-month.svelte';
 import type {
   AssetDescriptor,
@@ -102,7 +104,16 @@ export class TimelineManager extends VirtualScrollManager {
   );
 
   static #INIT_OPTIONS = {};
+  // 实时事件不带相簿成员和完整搜索条件，重新查询后再展示，避免直接插入已排除的照片。
+  #refreshExcluded = debounce(
+    () => {
+      if (this.exclusions && this.isInitialized) void this.updateOptions(this.#options, true);
+    },
+    350,
+    { maxWait: 2500 },
+  );
   #websocketSupport: WebsocketSupport | undefined;
+  exclusions: Awaited<ReturnType<typeof timelineExclusions>>;
   #options: TimelineManagerOptions = TimelineManager.#INIT_OPTIONS;
   #updatingViewportProximities = false;
   #scrollableElement: HTMLElement | undefined = $state();
@@ -149,7 +160,11 @@ export class TimelineManager extends VirtualScrollManager {
             this.upsertAssets(assets);
           }
         },
+        AlbumAddAssets: ({ albumIds, assetIds }) => {
+          if (this.exclusions?.albumIds.some((id) => albumIds.includes(id))) this.removeAssets(assetIds);
+        },
         AlbumRemoveAssets: ({ assetIds, albumIds }) => {
+          if (this.exclusions?.albumIds.some((id) => albumIds.includes(id))) this.#refreshExcluded();
           if (this.#options.albumId && albumIds.includes(this.#options.albumId)) {
             this.removeAssets(assetIds);
           }
@@ -310,12 +325,25 @@ export class TimelineManager extends VirtualScrollManager {
     }
   }
 
-  async #initializeTimelineMonths() {
+  async #initializeTimelineMonths(signal: AbortSignal) {
     const { sceneStacks: _, ...nativeOptions } = this.#options;
-    const timebuckets = await getTimeBuckets({
-      ...authManager.params,
-      ...nativeOptions,
-    });
+    this.exclusions = undefined;
+    if (
+      authManager.authenticated &&
+      !authManager.isSharedLink &&
+      !nativeOptions.albumId &&
+      !nativeOptions.isTrashed &&
+      (!nativeOptions.visibility || nativeOptions.visibility === AssetVisibility.Timeline)
+    ) {
+      const { timelineExclusions } = await import('#lib/queries/collection.query.ts');
+      this.exclusions = await timelineExclusions(signal);
+    }
+    const timebuckets = this.exclusions
+      ? await postTimeline('buckets', nativeOptions, this.exclusions, signal)
+      : await getTimeBuckets({
+          ...authManager.params,
+          ...nativeOptions,
+        });
 
     this.months = timebuckets.map((timeBucket) => {
       const date = new SvelteDate(timeBucket.timeBucket);
@@ -356,13 +384,14 @@ export class TimelineManager extends VirtualScrollManager {
     this.isInitialized = false;
     this.months = [];
     this.albumAssets.clear();
-    await this.initTask.execute(async () => {
+    await this.initTask.execute(async (signal) => {
       this.#options = options;
-      await this.#initializeTimelineMonths();
+      await this.#initializeTimelineMonths(signal);
     }, true);
   }
 
   public override destroy() {
+    this.#refreshExcluded.cancel();
     this.disconnect();
     this.isInitialized = false;
 
@@ -437,6 +466,10 @@ export class TimelineManager extends VirtualScrollManager {
   }
 
   upsertAssets(assets: TimelineAsset[]) {
+    if (this.exclusions) {
+      this.#refreshExcluded();
+      return;
+    }
     this.sceneStacks.invalidate(assets.map((asset) => asset.id));
     const notUpdated = this.#updateAssets(assets);
     const notExcluded = notUpdated.filter((asset) => !this.isExcluded(asset));
@@ -444,6 +477,10 @@ export class TimelineManager extends VirtualScrollManager {
   }
 
   upsertAssetsFromLiveEvent(assets: TimelineAsset[]) {
+    if (this.exclusions) {
+      this.#refreshExcluded();
+      return;
+    }
     this.sceneStacks.invalidate(assets.map((asset) => asset.id));
     const notUpdated = this.#updateAssets(assets);
     const insertable = notUpdated.filter((asset) => this.canInsertAssetFromLiveEvent(asset));

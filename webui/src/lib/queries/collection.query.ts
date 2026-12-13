@@ -1,7 +1,9 @@
 import type { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
 import { getSearchPresetQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
+import { readAlbumCategories } from '#lib/queries/album-category.query.ts';
 import { readSearchPresets, type SearchPreset } from '#lib/queries/search-preset.query.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
+import { lang } from '#lib/stores/preferences.store.ts';
 import {
   AssetVisibility,
   getBaseUrl,
@@ -11,6 +13,7 @@ import {
   type MetadataSearchDto,
   type SmartSearchDto,
 } from '@immich/sdk';
+import { get } from 'svelte/store';
 
 export type SearchTerms = MetadataSearchDto &
   Pick<SmartSearchDto, 'query' | 'queryAssetId'> & { forkAlbumBrowse?: ReturnType<typeof albumBrowse>['query'] };
@@ -33,24 +36,34 @@ async function pendingScope(
   clip: boolean,
   ratings?: (number | null)[],
 ): Promise<Scope> {
+  const { rules, excludedIds } = await resolveRules(await readSearchPresets(signal), signal, language, clip);
+  return { rules: [...rules, ...ratingRules(ratings)], excludedIds };
+}
+
+async function resolveRules(presets: SearchPreset[], signal: AbortSignal, language: string, clip: boolean) {
   const rules: SearchTerms[] = [];
   const ids = new Set<string>();
-  for (const preset of await readSearchPresets(signal)) {
+  for (const preset of presets) {
     const terms: SearchTerms = withTimelineVisibility({ withExif: true, ...getSearchPresetQuery(preset.conditions) });
     if (await addRankedIds(terms, ids, signal, language, clip)) {
       continue;
     }
 
     delete terms.queryAssetId;
+
     rules.push(terms);
   }
+  return { rules, excludedIds: [...ids] };
+}
+function ratingRules(ratings?: (number | null)[]) {
+  const rules: SearchTerms[] = [];
   // 待整理规则按命中排除。SQL 的 NOT IN 不命中 NULL，未评级需单独处理。
   if (ratings) {
     const stars = ratings.filter((rating) => rating !== null);
     rules.push({ filter: { rating: stars.length > 0 ? { notIn: stars } : { ne: null } } });
     if (!ratings.includes(null)) rules.push({ filter: { rating: { eq: null } } });
   }
-  return { rules, excludedIds: [...ids] };
+  return rules;
 }
 
 export async function themeCovers(
@@ -77,7 +90,7 @@ export async function latestPhotos(
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode, page: 1 }),
+    body: JSON.stringify({ mode, page: 1, forkExclusions: await timelineExclusions(signal) }),
     signal,
   });
   if (!response.ok) throw new Error(`Latest photos failed: ${response.status}`);
@@ -227,4 +240,15 @@ export async function albumMemberIds(terms: SearchTerms, signal: AbortSignal, la
     page = Number(assets.nextPage) || 0;
   }
   return ids;
+}
+
+export async function timelineExclusions(signal: AbortSignal) {
+  const { timelineExclusions: keys = [] } = await readAlbumCategories(signal);
+  if (keys.length === 0) return;
+  const albumIds = keys.filter((key) => !key.startsWith('smart:'));
+  const smart = new Set(keys.filter((key) => key.startsWith('smart:')));
+  if (smart.size === 0) return { albumIds };
+  const all = await readSearchPresets(signal);
+  const presets = all.filter((p) => smart.has('smart:' + p.id));
+  return { albumIds, ...(await resolveRules(presets, signal, get(lang), true)) };
 }

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/domain"
 	"os"
 	"strings"
@@ -322,4 +323,89 @@ func TestAlbumBrowseIntersection(t *testing.T) {
 	if err = conn.QueryRow(ctx, "SELECT string_agg(asset.id::text,',' ORDER BY asset.id) FROM asset LEFT JOIN asset_exif USING(id) WHERE "+strings.Join(b.conditions, " AND "), b.args...).Scan(&ids); err != nil || ids != "1,6" {
 		t.Fatalf("ids=%s err=%v", ids, err)
 	}
+}
+
+func TestTimelineExclusionMembership(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	_, err = pool.Exec(ctx, `
+ CREATE TEMP TABLE user_metadata("userId" uuid,key text,value jsonb,PRIMARY KEY("userId",key));
+ CREATE TEMP TABLE fork_search_preset(id uuid,"userId" uuid);
+ CREATE TEMP TABLE album(id uuid,"deletedAt" timestamp);
+ CREATE TEMP TABLE album_user("albumId" uuid,"userId" uuid);
+ CREATE TEMP TABLE album_asset("albumId" uuid,"assetId" uuid);
+ CREATE TEMP TABLE asset(id uuid,"deletedAt" timestamp,visibility text,"isFavorite" boolean);
+ CREATE TEMP TABLE asset_exif("assetId" uuid);
+ INSERT INTO album SELECT md5(i::text)::uuid,NULL FROM generate_series(1,2)i;
+ INSERT INTO album_user SELECT id,md5('owner')::uuid FROM album;
+ INSERT INTO fork_search_preset VALUES(md5('3')::uuid,md5('owner')::uuid);
+ INSERT INTO asset SELECT md5(i::text)::uuid,NULL,'timeline',i=3 FROM generate_series(1,5)i;
+ INSERT INTO album_asset SELECT id,md5('1')::uuid FROM album;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := func(key string) string {
+		var result string
+		if err := pool.QueryRow(ctx, "SELECT md5($1)::uuid::text", key).Scan(&result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	owner, other, a, b := id("owner"), id("other"), id("1"), id("2")
+	store := MediaStore{pool: pool}
+	for _, key := range []string{a, b, "smart:" + id("3")} {
+		for _, user := range []string{owner, other, owner} {
+			ok, err := store.SetTimelineExclusion(ctx, user, key, true)
+			if err != nil || ok != (user == owner) {
+				t.Fatalf("write %v %v", ok, err)
+			}
+		}
+	}
+	if _, err = store.SetTimelineExclusion(ctx, owner, a, false); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = pool.QueryRow(ctx, "SELECT count(*) FROM user_metadata").Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+	scope := &domain.CollectionSearch{AlbumIDs: []string{a, b}, Legacy: []domain.MetadataSearch{{Terms: []domain.SearchTerm{{Field: "isFavorite", Flag: true}}}}, ExcludedIDs: []string{id("4")}}
+	check := func(user, want string) {
+		t.Helper()
+		for _, detail := range []bool{true, false} {
+			sql, from, _ := timelineSQL(domain.Actor{}, domain.TimelineQuery{}, detail)
+			if e := sql.excludeAlbums(user, scope); e != nil {
+				t.Fatal(e)
+			}
+			var got string
+			err := pool.QueryRow(ctx, "SELECT string_agg(i::text,',' ORDER BY i)"+from+" JOIN generate_series(1,5)i ON asset.id=md5(i::text)::uuid WHERE "+strings.Join(sql.conditions, " AND "), sql.args...).Scan(&got)
+			if err != nil || got != want {
+				t.Fatal(got, want, err)
+			}
+		}
+	}
+	check(owner, "2,5")
+	check(other, "1,2,5")
+	scope.AlbumIDs = []string{b}
+	check(owner, "2,5")
+	if _, err = pool.Exec(ctx, `INSERT INTO album_asset VALUES(md5('2')::uuid,md5('2')::uuid)`); err != nil {
+		t.Fatal(err)
+	}
+	check(owner, "5")
+	if _, err = pool.Exec(ctx, `UPDATE album SET "deletedAt"=now()`); err != nil {
+		t.Fatal(err)
+	}
+	check(owner, "1,2,5")
 }

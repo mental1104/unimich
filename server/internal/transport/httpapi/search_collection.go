@@ -13,6 +13,7 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
+		Exclusions   json.RawMessage              `json:"forkExclusions"`
 		CoverRatios  []float64                    `json:"coverRatios"`
 		ShuffleSeed  *uint32                      `json:"shuffleSeed"`
 		AlbumRatings *string                      `json:"albumRatings"`
@@ -69,7 +70,46 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		}
 		q.AlbumRatings = ratings
 	}
-	for _, raw := range input.Rules {
+
+	if err := parseCollectionRules(&q, input.Rules); err != nil {
+		return err
+	}
+	if input.Exclusions != nil {
+		if !latest || actor.SharedLink != nil {
+			return invalidBody()
+		}
+		var err error
+		q.Exclusions, err = parseTimelineExclusions(input.Exclusions)
+		if err != nil {
+			return err
+		}
+	}
+	result, total, e := s.search.Collection(r.Context(), actor, q)
+	if e != nil {
+		return e
+	}
+	if input.Mode == "themeCovers" {
+		writeJSON(w, http.StatusOK, result.ThemeCovers)
+		return nil
+	}
+	if input.Mode == "count" {
+		writeJSON(w, http.StatusOK, map[string]int64{"total": total})
+		return nil
+	}
+	items := make([]any, 0, len(result.Items))
+	for _, row := range result.Items {
+		items = append(items, searchItemDTO(row, actor))
+	}
+	response := map[string]any{"items": items, "hasNext": result.HasNext}
+	if input.Mode == "" || latest {
+		response["total"] = total
+	}
+	writeJSON(w, http.StatusOK, response)
+	return nil
+}
+
+func parseCollectionRules(q *domain.CollectionSearch, rules []map[string]json.RawMessage) error {
+	for _, raw := range rules {
 		if len(raw) == 0 || raw["query"] != nil || raw["queryAssetId"] != nil {
 			return invalidBody()
 		}
@@ -97,26 +137,25 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 			q.Legacy = append(q.Legacy, rule)
 		}
 	}
-	result, total, e := s.search.Collection(r.Context(), actor, q)
-	if e != nil {
-		return e
-	}
-	if input.Mode == "themeCovers" {
-		writeJSON(w, http.StatusOK, result.ThemeCovers)
-		return nil
-	}
-	if input.Mode == "count" {
-		writeJSON(w, http.StatusOK, map[string]int64{"total": total})
-		return nil
-	}
-	items := make([]any, 0, len(result.Items))
-	for _, row := range result.Items {
-		items = append(items, searchItemDTO(row, actor))
-	}
-	response := map[string]any{"items": items, "hasNext": result.HasNext}
-	if input.Mode == "" || latest {
-		response["total"] = total
-	}
-	writeJSON(w, http.StatusOK, response)
+
 	return nil
+}
+
+func parseTimelineExclusions(raw json.RawMessage) (*domain.CollectionSearch, error) {
+	var input struct {
+		AlbumIDs, ExcludedIDs []string
+		Rules                 []map[string]json.RawMessage
+	}
+	if json.Unmarshal(raw, &input) != nil || len(input.AlbumIDs) > 10000 || len(input.Rules) > 1000 {
+		return nil, invalidBody()
+	}
+	for _, ids := range [][]string{input.AlbumIDs, input.ExcludedIDs} {
+		for _, id := range ids {
+			if !collectionID.MatchString(id) {
+				return nil, invalidBody()
+			}
+		}
+	}
+	q := &domain.CollectionSearch{AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	return q, parseCollectionRules(q, input.Rules)
 }

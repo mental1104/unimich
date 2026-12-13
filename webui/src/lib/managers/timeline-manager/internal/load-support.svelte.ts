@@ -1,6 +1,7 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { toISOYearMonthUTC } from '#lib/utils/timeline-util.ts';
 import { getTimeBucket } from '@immich/sdk';
+import { postTimeline } from '../timeline-exclusions.ts';
 import { TimelineManager } from '../timeline-manager.svelte';
 import type { TimelineMonth } from '../timeline-month.svelte';
 import type { TimelineManagerOptions } from '../types';
@@ -17,14 +18,16 @@ export async function loadFromTimeBuckets(
 
   const timeBucket = toISOYearMonthUTC(timelineMonth.yearMonth);
   const { sceneStacks, ...nativeOptions } = options;
-  const bucketResponse = await getTimeBucket(
-    {
-      ...authManager.params,
-      ...nativeOptions,
-      timeBucket,
-    },
-    { signal },
-  );
+  const bucketResponse = timelineManager.exclusions
+    ? await postTimeline('bucket', { ...nativeOptions, timeBucket }, timelineManager.exclusions, signal)
+    : await getTimeBucket(
+        {
+          ...authManager.params,
+          ...nativeOptions,
+          timeBucket,
+        },
+        { signal },
+      );
 
   if (!bucketResponse || signal.aborted) {
     return;

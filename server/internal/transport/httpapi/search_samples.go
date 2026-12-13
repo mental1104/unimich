@@ -119,6 +119,15 @@ func (s *Server) searchRandom(w http.ResponseWriter, r *http.Request, actor doma
 			return e
 		}
 		q.Ratings = ratings
+		if exclusions, ok := input["forkExclusions"]; ok {
+			if actor.SharedLink != nil {
+				return invalidBody()
+			}
+			q.Exclusions, e = parseTimelineExclusions(exclusions)
+			if e != nil {
+				return e
+			}
+		}
 		rows, e = s.search.LegacyRandom(r.Context(), actor, q)
 		if e != nil {
 			return e

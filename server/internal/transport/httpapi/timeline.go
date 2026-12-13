@@ -12,6 +12,8 @@ import (
 
 // timelineRoutes 注册两个原月分桶接口，分享范围由应用逐项检查而不是继承 owner 全库。
 func (s *Server) timelineRoutes(r chi.Router) {
+	s.route(r, "POST", "/api/fork/timeline/buckets", "asset.read", false, s.timelineBuckets)
+	s.route(r, "POST", "/api/fork/timeline/bucket", "asset.read", false, s.timelineBucket)
 	s.route(r, "GET", "/api/timeline/buckets", "asset.read", false, s.timelineBuckets)
 	s.route(r, "GET", "/api/timeline/bucket", "asset.read", false, s.timelineBucket)
 }
@@ -179,11 +181,21 @@ func timelineQuery(r *http.Request, detail bool) (domain.TimelineQuery, string, 
 			bucket = value
 		}
 	}
-	return result, bucket, nil
+	if r.Method == http.MethodPost {
+		var raw json.RawMessage
+		if result.AlbumID != "" || result.Trashed || decode(r, &raw) != nil {
+			return result, bucket, invalidBody()
+		}
+		result.Exclusions, err = parseTimelineExclusions(raw)
+	}
+	return result, bucket, err
 }
 
 // timelineBuckets 向 w 返回 actor/r 已授权月桶列表；查询错误由统一 HTTP 错误层处理。
 func (s *Server) timelineBuckets(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	if actor.SharedLink != nil && r.Method == http.MethodPost {
+		return invalidBody()
+	}
 	q, _, e := timelineQuery(r, false)
 	if e != nil {
 		return e
@@ -200,6 +212,9 @@ func (s *Server) timelineBuckets(w http.ResponseWriter, r *http.Request, actor d
 func (s *Server) timelineBucket(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	if e := requiredQuery(r, inputRequirement{Name: "timeBucket", Type: "string"}); e != nil {
 		return e
+	}
+	if actor.SharedLink != nil && r.Method == http.MethodPost {
+		return invalidBody()
 	}
 	q, bucket, e := timelineQuery(r, true)
 	if e != nil {

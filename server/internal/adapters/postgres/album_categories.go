@@ -40,7 +40,12 @@ func (s *MediaStore) AlbumCategoryState(ctx context.Context, userID string) (dom
 			state.Labels[r.StorageKey] = r.Label
 		}
 	}
-	return state, nil
+	rowsEx, err := s.pool.Query(ctx, `SELECT substr(key,length('fork-timeline:')+1) FROM user_metadata WHERE "userId"=$1 AND key LIKE 'fork-timeline:%' ORDER BY key`, userID)
+	if err != nil {
+		return state, err
+	}
+	state.TimelineExclusions, err = pgx.CollectRows(rowsEx, pgx.RowTo[string])
+	return state, err
 }
 
 // SaveAlbumCategory 在 ctx 下为 userID 新建或改名 id/name，仅转换原唯一冲突与不存在错误。
@@ -165,4 +170,18 @@ func (s *MediaStore) AssignAlbumCategory(ctx context.Context, userID, groupName 
 		return false, e
 	}
 	return true, nil
+}
+
+// 每个相簿独立写入，避免不同标签页同时设置时覆盖整份列表。
+func (s *MediaStore) SetTimelineExclusion(ctx context.Context, user, key string, enabled bool) (bool, error) {
+	if !enabled {
+		_, err := s.pool.Exec(ctx, `DELETE FROM user_metadata WHERE "userId"=$1 AND key='fork-timeline:'||$2::text`, user, key)
+		return true, err
+	}
+	res, err := s.pool.Exec(ctx, `INSERT INTO user_metadata("userId",key,value)
+ SELECT $1,'fork-timeline:'||$2::text,'true'::jsonb
+ WHERE EXISTS(SELECT 1 FROM album a JOIN album_user u ON u."albumId"=a.id WHERE u."userId"=$1 AND a."deletedAt" IS NULL AND a.id::text=$2)
+ OR EXISTS(SELECT 1 FROM fork_search_preset p WHERE p."userId"=$1 AND 'smart:'||p.id::text=$2)
+ ON CONFLICT ("userId",key) DO UPDATE SET value=excluded.value`, user, key)
+	return res.RowsAffected() > 0, err
 }

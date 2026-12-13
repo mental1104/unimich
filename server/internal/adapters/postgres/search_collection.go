@@ -160,7 +160,16 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 		return domain.SearchPage{ThemeCovers: covers}, 0, rows.Err()
 	}
 	if q.Mode == "latestPhotos" || q.Mode == "latestCover" || q.Mode == "latestCovers" {
-		rows, err := s.pool.Query(ctx, latestPhotoIDs, user)
+		sql, args := latestPhotoIDs, []any{user}
+		if q.Exclusions != nil {
+			b := searchSQL{args: args, conditions: []string{`asset."ownerId"=$1 AND asset.visibility='timeline' AND asset.type='IMAGE' AND asset."deletedAt" IS NULL`}}
+			if err := b.excludeAlbums(user, q.Exclusions); err != nil {
+				return domain.SearchPage{}, 0, err
+			}
+			sql = `SELECT asset.id::text FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY asset."createdAt" DESC,asset.id DESC LIMIT 200`
+			args = b.args
+		}
+		rows, err := s.pool.Query(ctx, sql, args...)
 		if err != nil {
 			return domain.SearchPage{}, 0, err
 		}
@@ -265,4 +274,18 @@ func collectionPrefixes(rule domain.StructuredSearch) (prefixScope, []string, bo
 		names = append(names, c.Value.Text)
 	}
 	return key, names, true
+}
+
+// 仅收窄现有可见范围。每次查询重新验证相簿访问权及成员，删除或取消共享后立即失效。
+func (b *searchSQL) excludeAlbums(viewer string, q *domain.CollectionSearch) error {
+	if q == nil {
+		return nil
+	}
+	if len(q.AlbumIDs) > 0 {
+		b.conditions = append(b.conditions, `NOT EXISTS(SELECT 1 FROM album_asset m JOIN album a ON a.id=m."albumId" AND a."deletedAt" IS NULL JOIN album_user u ON u."albumId"=a.id WHERE m."assetId"=asset.id AND u."userId"=`+b.bind(viewer)+`::uuid AND a.id=ANY(`+b.bind(q.AlbumIDs)+`::uuid[]))`)
+	}
+	if len(q.ExcludedIDs) > 0 {
+		b.conditions = append(b.conditions, "asset.id<>ALL("+b.bind(q.ExcludedIDs)+"::uuid[])")
+	}
+	return addCollectionRules(b, *q)
 }

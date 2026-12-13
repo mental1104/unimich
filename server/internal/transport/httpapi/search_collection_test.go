@@ -174,3 +174,24 @@ func TestAlbumBrowseRejectsSharedLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineExclusionInput(t *testing.T) {
+	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	for _, body := range []string{`{"albumIds":["bad"]}`, `{"excludedIds":["bad"]}`, `{"rules":[{"query":"text"}]}`, `{"rules":[{"albumIds":["` + id + `"]}]}`} {
+		if _, err := parseTimelineExclusions([]byte(body)); err == nil {
+			t.Fatal(body)
+		}
+	}
+	for _, path := range []string{"/api/fork/timeline/buckets", "/api/fork/timeline/bucket?timeBucket=2025-01-01"} {
+		r := httptest.NewRequest("POST", path, strings.NewReader(`{"albumIds":["`+id+`"],"rules":[{"city":"Kyoto","withExif":true,"visibility":"timeline"}]}`))
+		q, _, err := timelineQuery(r, strings.Contains(path, "?"))
+		if err != nil || q.Exclusions == nil || len(q.Exclusions.Legacy) != 1 || len(q.Exclusions.AlbumIDs) != 1 {
+			t.Fatalf("%+v %v", q, err)
+		}
+	}
+	for _, body := range []string{`{"key":"smart:invalid","enabled":true}`, `{"key":"` + id + `"}`} {
+		if err := new(Server).categoryExclusion(httptest.NewRecorder(), httptest.NewRequest("PUT", "/", strings.NewReader(body)), domain.Actor{}); err == nil {
+			t.Fatal(body)
+		}
+	}
+}

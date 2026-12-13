@@ -37,6 +37,9 @@ func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elev
 	if e != nil {
 		return nil, e
 	}
+	if err := b.excludeAlbums(viewer, q.Exclusions); err != nil {
+		return nil, err
+	}
 	b.filterRandomRatings(q.Ratings)
 	return s.sampleSearchItems(ctx, viewer, b, "random()", q.Size, searchResultOptions{EXIF: q.WithEXIF, People: q.WithPeople})
 }

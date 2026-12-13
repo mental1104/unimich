@@ -4,6 +4,7 @@ import { queryOptions } from '@tanstack/svelte-query';
 
 /** 个人目录只包含可选父节点与原分组名称的对应关系；缺少映射表示默认。 */
 export interface AlbumCategoryState {
+  timelineExclusions?: string[];
   labels?: Record<string, string>;
   categories: { id: string; name: string }[];
   groups: { groupName: string; categoryId: string }[];
@@ -28,6 +29,7 @@ export const getAlbumCategoriesQuery = () =>
 
 /** 大组管理的单次写命令，不修改官方API和手机SDK。 */
 export type AlbumCategoryCommand =
+  | { method: 'PUT'; key: string; enabled: boolean }
   | { method: 'POST'; name: string }
   | { method: 'PATCH'; id: string; name: string }
   | { method: 'DELETE'; id: string }
@@ -35,7 +37,14 @@ export type AlbumCategoryCommand =
 
 /** @param command 当前用户目录的一次操作。@returns 写入完成；失败拒绝且不更新缓存。 */
 export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise<void> {
-  const suffix = command.method === 'PUT' ? '/group' : 'id' in command ? `/${command.id}` : '';
+  const suffix =
+    command.method === 'PUT'
+      ? 'key' in command
+        ? '/timeline-exclusion'
+        : '/group'
+      : 'id' in command
+        ? `/${command.id}`
+        : '';
   const response = await fetch(`${getBaseUrl()}/fork/album-categories${suffix}`, {
     method: command.method,
     credentials: 'include',
@@ -48,6 +57,18 @@ export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise
 /** @returns 写后失效个人目录缓存，所有使用中的筛选立即按新归属刷新。 */
 export const albumCategoryMutation = () =>
   asMutation(writeAlbumCategory, {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: albumCategoriesQueryKey }),
+    onSuccess: async (_, [command]) => {
+      if ('key' in command) {
+        queryClient.removeQueries({ queryKey: ['search', 'random-photos'], type: 'inactive' });
+        queryClient.setQueryData<AlbumCategoryState>(albumCategoriesQueryKey, (state) => {
+          if (!state) return state;
+          const keys = new Set(state.timelineExclusions);
+          if (command.enabled) keys.add(command.key);
+          else keys.delete(command.key);
+          return { ...state, timelineExclusions: [...keys] };
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: albumCategoriesQueryKey });
+    },
     meta: { error: { toast: 'errors.unable_to_update_album_info' } },
   });
