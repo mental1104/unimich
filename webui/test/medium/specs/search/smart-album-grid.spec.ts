@@ -46,9 +46,19 @@ test('renders mixed albums and smart albums across repeated navigation', async (
   await page.getByRole('link', { name: 'albums', exact: true }).click();
   for (let i = 0; i < 2; i++) {
     await expect(page.getByTestId('smart-album-card')).toHaveCount(62, { timeout: 3500 });
-    const details = page.getByRole('button', { name: /^(album_show_details|album_covers_only)$/ });
-    await details.click();
-    await details.click();
+    await page.getByRole('button', { name: 'album_show_details', exact: true }).click();
+    await page.getByRole('button', { name: 'album_covers_only', exact: true }).click();
+    await page.mouse.move(0, 0);
+    for (const title of [
+      page.getByTestId('album-card').first().getByTestId('album-name'),
+      page.getByTestId('smart-album-card').first().getByRole('heading'),
+    ]) {
+      await expect(title.locator('..')).toHaveCSS('opacity', '1');
+      await title.locator('..').hover({ force: true });
+      await page.mouse.move(0, 0);
+      await expect(title.locator('..')).toHaveCSS('opacity', '1');
+    }
+
     await page.getByRole('button', { name: 'list', exact: true }).click();
     await page.getByRole('button', { name: 'covers', exact: true }).click();
     await page.getByRole('button', { name: /Group 11/ }).click();

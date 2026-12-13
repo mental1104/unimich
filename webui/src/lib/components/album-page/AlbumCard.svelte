@@ -55,10 +55,9 @@
 
   <AlbumCover {album} {preload} class="transition-all duration-300 hover:shadow-lg" />
 
-  <!-- 纯封面保留可访问名称，鼠标悬停和键盘聚焦均展示标题；触屏仍可由详情开关查看。 -->
   <div
     class={coversOnly
-      ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100'
+      ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white'
       : compact
         ? 'mt-2 px-1 pb-1'
         : 'mt-4'}

@@ -1,3 +1,8 @@
+2026-12-13 相册仅封面模式常驻显示名称
+- 来源 dev a5d9f2a6c，沿用官方 v3.4.2，未同步上游。Fork Web 的 AlbumCard.svelte 和 SavedSearchCard.svelte 移除仅封面标题层的透明度切换，普通与智能相册保留原有底部渐变白字、两行截断及菜单交互。详情与列表布局、API、数据库和原生客户端不变。
+- Mac 复用依赖，Vite、ESLint、TypeScript、Svelte 检查通过，相册 Vitest 22 项通过。smart-album-grid.spec.ts 新增悬停前和移开后的标题层透明度断言。Chromium 本地和 NAS Web 各 11 项通过，使用模拟接口，真实登录与原生端未验证。
+- NAS 静态文件校验通过，重启 immich_server 刷新入口后摘要及健康检查通过。清理本轮隔离目录和传输包约 244 MiB。若显示异常，恢复 web-cover-title-20261213/previous.tar.gz 并重启宿主。
+
 2026-12-13 人物照片右键设置头像
 - 来源 dev 558434614，沿用官方 v3.4.2，无上游同步。人物详情页通过 Timeline 和 TimelineAssetContextMenu 为普通浏览模式的在线单张照片增加「设为人物头像」，asset-context-menu.service 使用右键命中的照片，复用既有 featureFaceAssetId 更新和头像刷新通知。批量、视频、锁定及已删除项目不新增操作。打开或等待菜单时 Escape 不再同时退出时间线。保留原工具栏和挑选入口，无 API、数据库和原生端修改。
 - Mac 复用依赖，Web v3.4.2 格式、ESLint、TS、Svelte、Vite 通过。Chromium people.spec.ts 本地和 NAS 静态页各 4 项、简中各 1 项通过，验证当前人物与照片参数、视频、多选和 Escape。原评分测试的 Control 点击在 Mac 弹出菜单超时，在隔离副本使用 Meta 并与中文测试分开运行后 12 项通过。模拟接口，未更改真实人物，真实头像生成及原生端未验证。

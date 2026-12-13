@@ -122,7 +122,7 @@
       class={list
         ? 'min-w-0'
         : coversOnly
-          ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white opacity-100 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 md:opacity-0'
+          ? 'pointer-events-none absolute inset-x-1 bottom-1 rounded-b-xl bg-linear-to-t from-black/80 to-transparent p-3 text-white'
           : 'mt-2 px-1 pb-1'}
     >
       <h3 class="line-clamp-2 text-sm font-semibold wrap-break-word" title={preset.name}>{preset.name}</h3>
