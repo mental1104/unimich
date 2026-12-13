@@ -12,6 +12,7 @@
   import { groupPath } from '#lib/utils/album-directory.ts';
   import type { FileNameRule } from '#lib/utils/file-search-rules.ts';
   import {
+    builtInSearchPresets,
     combineSearchConditions,
     getSearchConditionAtoms,
     type SearchConditionAtom,
@@ -66,8 +67,17 @@
   const numeric = $derived(['iso', 'fNumber', 'exposureTime', 'focalLength'].includes(field));
   const boolean = $derived(field === 'isFavorite' || field === 'isArchive');
   const date = $derived(field === 'takenAfter' || field === 'takenBefore');
+  const draft = $derived(combineSearchConditions(atoms));
+  const categoryType = $derived(
+    builtInSearchPresets.find((item) => item.conditions.mediaCategory === draft.mediaCategory)?.conditions.mediaType,
+  );
+  const categories = $derived(
+    builtInSearchPresets.filter((item) => !draft.mediaType || item.conditions.mediaType === draft.mediaType),
+  );
+  const selectedCategory = $derived(categories.find((item) => item.conditions.mediaCategory === value));
   const fields = [
     ['mediaType', 'media'],
+    ['mediaCategory', 'media_categories'],
     ['fileName', 'search_file_name'],
     ['directory', 'search_directory'],
     ['query', 'search'],
@@ -267,7 +277,9 @@
             class="min-w-32 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={field}
             onchange={() => {
-              value = field === 'mediaType' ? 'image' : field === 'rating' ? '5' : '';
+              if (field === 'mediaCategory') value = draft.mediaCategory ?? '';
+              else if (field === 'mediaType') value = categoryType ?? MediaType.Image;
+              else value = field === 'rating' ? '5' : '';
               error = false;
             }}
           >
@@ -306,9 +318,21 @@
               bind:value
               aria-label={$t('saved_searches_condition_value')}
             >
-              <option value={MediaType.Image}>{$t('photos')}</option><option value={MediaType.Video}
-                >{$t('videos')}</option
+              <option value={MediaType.Image} disabled={categoryType === MediaType.Video}>{$t('photos')}</option><option
+                value={MediaType.Video}
+                disabled={categoryType === MediaType.Image}>{$t('videos')}</option
               >
+            </select>
+          {:else if field === 'mediaCategory'}
+            <select
+              class="max-w-full min-w-0 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
+              bind:value
+              aria-label={$t('saved_searches_condition_value')}
+            >
+              <option value="" disabled>{$t('select')}</option>
+              {#each categories as category (category.id)}
+                <option value={category.conditions.mediaCategory}>{$t(category.title)}</option>
+              {/each}
             </select>
           {:else if field === 'rating'}
             <select
@@ -332,11 +356,14 @@
           {#if field === 'directory'}<label class="flex items-center gap-2 text-sm"
               ><input type="checkbox" bind:checked={recursive} />{$t('search_directory_recursive')}</label
             >{/if}
-          <Button type="submit" variant="outline" disabled={busy}
+          <Button type="submit" variant="outline" disabled={busy || (field === 'mediaCategory' && !selectedCategory)}
             >{$t(editing ? 'done' : 'saved_searches_add_condition')}</Button
           >
           {#if editing}<Button type="button" variant="ghost" onclick={resetEditor}>{$t('cancel')}</Button>{/if}
         </div>
+        {#if field === 'mediaCategory' && selectedCategory}
+          <p class="text-xs text-gray-600 dark:text-gray-300">{$t(selectedCategory.description)}</p>
+        {/if}
         {#if field === 'fileName'}<p class="text-xs text-gray-500">
             {$t('search_file_hint')}
             {$t('search_file_literal')}

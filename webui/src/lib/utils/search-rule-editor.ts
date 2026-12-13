@@ -1,6 +1,7 @@
 import { MediaType, QueryType } from '#lib/constants.ts';
 import type { SearchExifCondition } from '#lib/types.ts';
 import type { FileNameRule } from '#lib/utils/file-search-rules.ts';
+import { mediaCategories } from '#lib/utils/media-categories.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
 import { DateTime } from 'luxon';
 
@@ -10,6 +11,7 @@ export type SearchRuleField =
   | 'directory'
   | 'query'
   | 'mediaType'
+  | 'mediaCategory'
   | 'country'
   | 'state'
   | 'city'
@@ -62,6 +64,11 @@ export function createSearchRule(
       return {
         directory: { path: value === '/' ? '/' : value.replace(/\/+$/, ''), recursive: fileOptions?.recursive ?? true },
       };
+    }
+    case 'mediaCategory': {
+      const category = mediaCategories.find(({ id }) => id === value);
+      if (!category) throw new Error('Invalid media category');
+      return { mediaCategory: category.id };
     }
     case 'mediaType': {
       if (value !== MediaType.Image && value !== MediaType.Video) throw new Error('Invalid media type');

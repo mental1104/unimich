@@ -1,3 +1,7 @@
+2026-12-13 智能相册编辑器支持选择和修改媒体分类
+- 基于 dev e1c20314f，保留线上相簿封面排除更新。沿用官方 v3.4.2，未同步上游。SavedSearchEditor.svelte 补齐媒体分类字段及铅笔入口，沿用内置分类、按当前媒体类型展示选项及说明，防止选择冲突的类型。search-rule-editor.ts 校验分类 ID。仅改 Web，不改变已保存规则、匹配逻辑、API、SDK、数据库或原生客户端。
+- Mac mini Web 3.4.2 通过 ESLint、tsc、Svelte 检查、21 项单测和 Vite 构建。saved-searches.spec.ts 新增回归覆盖分类回显、切换、移除后重加与保存保留其他条件。Chromium 本地和线上静态资源配合模拟接口各通过 17 项，线上入口摘要与健康检查通过，真实账号交互与原生客户端未验证。若回归可单独回退本次 Web 提交并重建。
+
 2026-12-13 Web 相簿封面右键排除和恢复
 - 来源 dev e1c20314f，沿用官方 v3.4.2，未同步上游。AlbumsList、AlbumCardGroup、AlbumsTable、AlbumsTableRow 和 SavedSearchCard 复用个人目录与 album-group.service 菜单，支持普通和智能相簿及中英文提示。与详情页共用账号设置，未修改相簿成员、API、数据库或原生端。
 - Mac 内置盘复用 Web 构建缓存。Web 3.4.2 ESLint、tsc、Svelte、Vite、22 项单测通过。本地及 NAS 静态页面配模拟接口各通过 31 项 Chromium 测试，包括封面排除、刷新恢复、时间线及照片右键。未验证真实账号。中文菜单截图见交付 20261213-cover-exclusion。
