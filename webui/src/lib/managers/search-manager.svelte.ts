@@ -1,7 +1,6 @@
 import { MediaType, QueryType } from '#lib/constants.ts';
 import { Route } from '#lib/route.ts';
 import type { SearchExifCondition, SearchFilter } from '#lib/types.ts';
-import { asLocalTimeISO, parseUtcDate } from '#lib/utils/date-time.ts';
 import { fileSearchFilter, readFileSearchRules } from '#lib/utils/file-search-rules.ts';
 import { mediaCategories } from '#lib/utils/media-categories.ts';
 import { getDefaultSearchMode } from '#lib/utils/search-mode.ts';
@@ -12,6 +11,7 @@ import {
   getSearchConditionAtoms,
   type SearchPresetConditions,
 } from '#lib/utils/search-presets.ts';
+import { queryBoundary, readDates, type Circle } from '#lib/utils/travel-filter.ts';
 import {
   AssetTypeEnum,
   AssetVisibility,
@@ -20,7 +20,6 @@ import {
   type MetadataSearchDto,
   type SmartSearchDto,
 } from '@immich/sdk';
-import type { DateTime } from 'luxon';
 import { t } from 'svelte-i18n';
 import { SvelteSet } from 'svelte/reactivity';
 import { get } from 'svelte/store';
@@ -87,6 +86,7 @@ class SearchManager {
       filter.mediaType !== MediaType.All ||
       filter.isPanorama ||
       filter.mediaCategory ||
+      filter.geo ||
       filter.pixelSizes?.length ||
       filter.resolution ||
       filter.orientation ||
@@ -186,7 +186,10 @@ class SearchManager {
     if (source.fileName) target.fileName = { ...source.fileName, values: [...source.fileName.values] };
     if (source.directory) target.directory = { ...source.directory };
     target.deviceModels = source.deviceModels?.length ? source.deviceModels : target.deviceModels;
+    target.geo = source.geo ?? target.geo;
     target.date = {
+      afterTime: source.date.takenAfter ? source.date.afterTime : target.date.afterTime,
+      beforeTime: source.date.takenBefore ? source.date.beforeTime : target.date.beforeTime,
       takenAfter: source.date.takenAfter || target.date.takenAfter,
       takenBefore: source.date.takenBefore || target.date.takenBefore,
     };
@@ -311,10 +314,8 @@ class SearchManager {
         model: this.#withNullAsEmptyString(searchQuery.model),
         lensModel: this.#withNullAsEmptyString(searchQuery.lensModel),
       },
-      date: {
-        takenAfter: searchQuery.takenAfter ? this.#toStartOfDayDate(searchQuery.takenAfter) : undefined,
-        takenBefore: searchQuery.takenBefore ? this.#toStartOfDayDate(searchQuery.takenBefore) : undefined,
-      },
+      date: readDates(searchQuery.takenAfter, searchQuery.takenBefore),
+      geo: (structured as { forkGeo?: { within: Circle } } | undefined)?.forkGeo?.within,
       display: {
         isArchive: searchQuery.visibility === AssetVisibility.Archive,
         isFavorite: searchQuery.isFavorite ?? false,
@@ -369,6 +370,7 @@ class SearchManager {
 
     const exifFilter: ApiSearchFilter = fileSearchFilter(filter);
     // Fork 设备分类只使用结构化分支，避免旧版平铺接口忽略未知字段。
+    if (filter.geo) Object.assign(exifFilter, { forkGeo: { within: filter.geo } });
     if (filter.pixelSizes?.length) Object.assign(exifFilter, { forkPixelSize: { in: [...filter.pixelSizes] } });
     const flag = mediaCategories.find(({ id }) => id === filter.mediaCategory)?.flag;
     if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot')
@@ -417,12 +419,8 @@ class SearchManager {
 
       if (filter.date.takenAfter || filter.date.takenBefore) {
         structuredFilter.takenAt = {
-          gte: filter.date.takenAfter
-            ? asLocalTimeISO(filter.date.takenAfter.startOf('day') as DateTime<true>)
-            : undefined,
-          lte: filter.date.takenBefore
-            ? asLocalTimeISO(filter.date.takenBefore.endOf('day') as DateTime<true>)
-            : undefined,
+          gte: queryBoundary(filter.date.takenAfter, filter.date.afterTime, false),
+          lte: queryBoundary(filter.date.takenBefore, filter.date.beforeTime, true),
         };
       }
       if (filter.personIds.size > 0) {
@@ -452,12 +450,8 @@ class SearchManager {
       model: this.#emptyStringToNull(filter.camera.model),
       lensModel: this.#emptyStringToNull(filter.camera.lensModel),
       deviceModels: filter.deviceModels?.length ? filter.deviceModels : undefined,
-      takenAfter: filter.date.takenAfter
-        ? asLocalTimeISO(filter.date.takenAfter.startOf('day') as DateTime<true>)
-        : undefined,
-      takenBefore: filter.date.takenBefore
-        ? asLocalTimeISO(filter.date.takenBefore.endOf('day') as DateTime<true>)
-        : undefined,
+      takenAfter: queryBoundary(filter.date.takenAfter, filter.date.afterTime, false),
+      takenBefore: queryBoundary(filter.date.takenBefore, filter.date.beforeTime, true),
       visibility: filter.display.isArchive ? AssetVisibility.Archive : undefined,
       isFavorite: filter.display.isFavorite || undefined,
       isNotInAlbum: filter.display.albumStatus === 'notIn' || undefined,
@@ -485,10 +479,6 @@ class SearchManager {
 
   #emptyStringToNull(value: string | undefined) {
     return value === '' ? null : value;
-  }
-
-  #toStartOfDayDate(dateString: string) {
-    return parseUtcDate(dateString)?.startOf('day') || undefined;
   }
 
   /** @returns 浏览器默认模式；旧描述偏好仅迁移一次，随后保留用户明确选择。 */

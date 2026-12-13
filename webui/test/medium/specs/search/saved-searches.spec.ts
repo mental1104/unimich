@@ -645,3 +645,39 @@ test('structured image smart album uses the unified server shuffle', async ({ pa
   await expect(app.timeline.thumbnail(photos[0])).toBeVisible();
   await expect(app.timeline.thumbnail(photos[1])).toBeVisible();
 });
+
+test('saves a continuous travel interval and GPS circle', async ({ page, context, api, data }) => {
+  const id = crypto.randomUUID();
+  const preset = { id, name: '景区', folderId: null, conditions: { takenAfter: '2026-10-07T06:30:00+08:00' } };
+  let saved;
+  await context.route('**/api/fork/search-presets/**', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { folders: [], presets: [preset] } });
+    saved = route.request().postDataJSON();
+    await route.fulfill({ json: { ...preset, ...saved } });
+  });
+  api.on({ searchAssets: () => ({ json: data.searchAssets({}) }) });
+  await page.goto(Route.savedSearches({ ruleId: id }));
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByRole('combobox', { name: '筛选条件' });
+  await dialog.getByRole('button', { name: /编辑: .*06:30:00/ }).click();
+  await expect(dialog.locator('input[type=time]')).toHaveValue('06:30:00');
+  await dialog.getByRole('button', { name: '完成', exact: true }).click();
+  await field.selectOption('takenBefore');
+  await dialog.locator('input[type=date]').fill('2026-10-07');
+  await dialog.locator('input[type=time]').fill('10:20:35');
+  await dialog.getByRole('button', { name: '添加条件' }).click();
+  await field.selectOption('geo');
+  const fields = dialog.getByRole('spinbutton');
+  for (const [i, v] of ['30.1', '118.2', '5000'].entries()) await fields.nth(i).fill(v);
+  await dialog.getByRole('button', { name: '添加条件' }).click();
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(saved).toMatchObject({
+    conditions: {
+      takenAfter: '2026-10-07T06:30:00+08:00',
+      takenBefore: '2026-10-07T10:20:35+00:00',
+      geo: [30.1, 118.2, 5000],
+    },
+  });
+});

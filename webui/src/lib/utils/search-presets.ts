@@ -4,9 +4,9 @@ import type { DirectoryRule, FileNameRule } from '#lib/utils/file-search-rules.t
 import { mediaCategories, selectableMediaCategories, type MediaCategory } from '#lib/utils/media-categories.ts';
 import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
 import type { MediaResolution } from '@immich/sdk';
-import { DateTime } from 'luxon';
 import type { MessageFormatter } from 'svelte-i18n';
 import { SvelteSet } from 'svelte/reactivity';
+import { captureBoundary, circleLabel, readDates, type Circle } from './travel-filter.ts';
 
 /** 可持久化的原子条件；空值表示“无标签/无评分”，缺省表示不覆盖此项。 */
 export interface SearchPresetConditions {
@@ -29,6 +29,7 @@ export interface SearchPresetConditions {
   mediaType?: MediaType.Image | MediaType.Video;
   isPanorama?: true;
   mediaCategory?: MediaCategory;
+  geo?: Circle;
   pixelSizes?: string[];
   resolution?: MediaResolution;
   orientation?: SearchFilter['orientation'];
@@ -57,14 +58,15 @@ export function captureSearchConditions(filter: SearchFilter): SearchPresetCondi
     ...filter.location,
     ...filter.camera,
     deviceModels: filter.deviceModels?.length ? [...filter.deviceModels] : undefined,
-    takenAfter: filter.date.takenAfter?.toISODate() ?? undefined,
-    takenBefore: filter.date.takenBefore?.toISODate() ?? undefined,
+    takenAfter: captureBoundary(filter.date.takenAfter, filter.date.afterTime),
+    takenBefore: captureBoundary(filter.date.takenBefore, filter.date.beforeTime),
     isArchive: filter.display.isArchive ? true : undefined,
     isFavorite: filter.display.isFavorite ? true : undefined,
     albumStatus: filter.display.albumStatus === 'all' ? undefined : filter.display.albumStatus,
     mediaType: filter.mediaType === MediaType.All ? undefined : filter.mediaType,
     isPanorama: filter.isPanorama ? true : undefined,
     mediaCategory: filter.mediaCategory,
+    geo: filter.geo ? [...filter.geo] : undefined,
     pixelSizes: filter.pixelSizes?.length ? [...filter.pixelSizes] : undefined,
     resolution: filter.resolution,
     orientation: filter.orientation,
@@ -101,6 +103,7 @@ export function getSearchConditionAtoms(
     mediaType: t('media'),
     isPanorama: t('panorama'),
     mediaCategory: t('media_categories'),
+    geo: t('geo_circle'),
     pixelSizes: t('pixel_size'),
     resolution: t('resolution'),
     orientation: t('orientation'),
@@ -124,6 +127,10 @@ export function getSearchConditionAtoms(
       }
       case 'query': {
         detail = conditions.query!.value;
+        break;
+      }
+      case 'geo': {
+        detail = circleLabel(conditions.geo!);
         break;
       }
       case 'pixelSizes': {
@@ -173,8 +180,16 @@ export function applySearchConditions(target: SearchFilter, conditions: SearchPr
   for (const key of ['make', 'model', 'lensModel'] as const)
     if (conditions[key] !== undefined) target.camera[key] = conditions[key];
   if (conditions.deviceModels) target.deviceModels = [...conditions.deviceModels];
-  if (conditions.takenAfter) target.date.takenAfter = DateTime.fromISO(conditions.takenAfter);
-  if (conditions.takenBefore) target.date.takenBefore = DateTime.fromISO(conditions.takenBefore);
+  if (conditions.geo) target.geo = [...conditions.geo];
+  const dates = readDates(conditions.takenAfter, conditions.takenBefore);
+  if (conditions.takenAfter) {
+    target.date.takenAfter = dates.takenAfter;
+    target.date.afterTime = dates.afterTime;
+  }
+  if (conditions.takenBefore) {
+    target.date.takenBefore = dates.takenBefore;
+    target.date.beforeTime = dates.beforeTime;
+  }
   if (conditions.isArchive !== undefined) target.display.isArchive = conditions.isArchive;
   if (conditions.isFavorite !== undefined) target.display.isFavorite = conditions.isFavorite;
   if (conditions.albumStatus !== undefined) target.display.albumStatus = conditions.albumStatus;

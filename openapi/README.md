@@ -108,3 +108,14 @@ Web 搜索和智能相簿编辑器使用同一套宽高条件。已保存条件 
 | `albumFilter` | `favorite`、`all` | 普通和智能相簿 |
 
 Web 在打开对应页面时读取快照，未设置的选项沿用页面默认值。数据库沿用 `user_metadata`，以账号和 `fork-browse:<scope>` 为键、以 JSONB 存储选项。该扩展由 Web 直接访问，不改变官方偏好 DTO 或生成的 SDK。
+
+### Travel filters (Fork Web)
+
+Saved search conditions on `/fork/search-presets` accept `takenAfter` and `takenBefore` as legacy
+`YYYY-MM-DD` or ISO timestamps with seconds and an explicit offset (for example,
+`2026-01-01T09:00:00+08:00`). Web expands the selected final second through millisecond 999.
+Date-only bounds retain their UTC day semantics. The optional preset `geo` tuple maps to
+`filter.forkGeo.within` in structured searches. Its three numbers are latitude (−90 to 90),
+longitude (−180 to 180) and radius in meters (positive, at most 20015115). The circle includes
+its boundary, excludes missing coordinates and intersects other fields such as `takenAt`.
+The extension uses the Fork client wrapper and leaves the generated upstream SDK unchanged.

@@ -95,6 +95,7 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 	if e != nil || len(object) == 0 {
 		return nil, invalidBody()
 	}
+	var start, end time.Time
 	for key, value := range object {
 		switch key {
 		case "fileName", "directory":
@@ -146,11 +147,26 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 				}
 			}
 		case "takenAfter", "takenBefore":
-			text, e := presetText(value, 10, 10, false)
+			text, e := presetText(value, 10, 25, false)
 			if e != nil {
 				return nil, e
 			}
-			if _, e = time.Parse("2006-01-02", text); e != nil {
+			// 旧规则按整天匹配。带时间的规则保存明确偏移，跨设备重开保持同一瞬间。
+			boundary, e := time.Parse("2006-01-02", text)
+			if len(text) == 25 || len(text) == 20 {
+				if text[16] != ':' || strings.Contains(text, ".") {
+					return nil, invalidBody()
+				}
+				boundary, e = parseSearchDate(text)
+			} else if key == "takenBefore" {
+				boundary = boundary.Add(24*time.Hour - time.Millisecond)
+			}
+			if key == "takenAfter" {
+				start = boundary
+			} else {
+				end = boundary
+			}
+			if e != nil {
 				return nil, invalidBody()
 			}
 		case "isArchive", "isFavorite", "isPanorama":
@@ -167,6 +183,10 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 			}
 		case "mediaCategory":
 			if _, e = presetEnum(value, "phone-video", "screenshot", "iphone-screenshot", "ipad-screenshot", "delta-screenshot", "steam-screenshot", "switch-screenshot", "3ds-screenshot"); e != nil {
+				return nil, e
+			}
+		case "geo":
+			if _, e := parseGeoCircle(value); e != nil {
 				return nil, e
 			}
 		case "pixelSizes":
@@ -219,6 +239,9 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 		default:
 			return nil, invalidBody()
 		}
+	}
+	if !start.IsZero() && !end.IsZero() && start.After(end) {
+		return nil, invalidBody()
 	}
 	return json.Marshal(object)
 }

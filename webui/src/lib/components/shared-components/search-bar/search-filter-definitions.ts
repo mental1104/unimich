@@ -136,7 +136,7 @@ export function getSearchFilterDefinitions(
       description: t('search_filter_location_description'),
       group: 'time-place',
       icon: mdiMapMarker,
-      fields: ['country', 'state', 'city'],
+      fields: ['country', 'state', 'city', 'geo'],
       common: true,
       editor: { kind: 'custom', component: SearchLocationSection },
     },

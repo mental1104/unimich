@@ -47,6 +47,8 @@ export type SearchCameraFilter = {
 };
 
 export type SearchDateFilter = {
+  afterTime?: string;
+  beforeTime?: string;
   takenBefore?: DateTime;
   takenAfter?: DateTime;
 };
@@ -79,6 +81,7 @@ export type SearchFilter = {
   /** 仅筛选全景，可与照片／视频等已有条件组合。 */
   isPanorama?: boolean;
   mediaCategory?: MediaCategory;
+  geo?: import('#lib/utils/travel-filter.ts').Circle;
   pixelSizes?: string[];
   resolution?: MetadataSearchDto['resolution'];
   /** 构图方向；缺省时不按方向过滤。 */

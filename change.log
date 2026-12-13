@@ -1,3 +1,9 @@
+2026-12-13 Web 搜索与智能相簿按连续拍摄时段和 GPS 范围筛选
+- 来源 dev e8cb499fc，沿用官方 v3.4.2，未同步上游。Web 3.4.2 的 SearchDateSection、SearchLocationSection、SavedSearchEditor、search-manager 与 search-presets 支持精确到秒、带偏移的起止时间，结束秒含毫秒 999，旧纯日期维持 UTC 整日。GPS 条件使用经纬度和半径（米），与时间取交集，定位缺失时不命中。无照片、原始相簿或 GPS 数据改写。
+- Go httpapi 的 search_filter、search_statistics_validation、search_preset_validation 和 PostgreSQL search_structured 扩展 Fork 保存规则及结构化查询。见 openapi/README.md。无迁移、官方 SDK 或原生端改动。Go HTTP 定向测试、linux/amd64 vet 通过；macOS 不能编译依赖 Linux 的存储适配器，改用隔离 Linux PostgreSQL 17 验证范围内外、缺失坐标和跨日期变更线。
+- 内置 SSD 复用依赖，Web ESLint、tsc、Svelte、Vite、Chromium 单测 32 项通过。本地和 NAS 上线页面各 24 项 Playwright 模拟接口测试通过，含修改并保存时间和定位。NAS linux/amd64 unimich-api:hmsgeo-1213-r1 摘要一致，1338 个 Web 文件校验通过，重启后首页一致，健康检查通过，匿名访问规则 401。未验证真实账号创建与移动端。交付 20261213-hms 留存校验记录，清理临时二进制与传输包约 586 MiB，回收本地镜像 1.23 GB。
+- 异常可恢复 web-hmsgeo-20261213/previous.tar.gz 和原位不可变资源及 hmsgeo-1213/api-r1.previous，保留后续独立部署。回退前保留新规则，旧客户端和服务端不能完整解释新条件。
+
 2026-12-13 智能相簿随机排序由服务端分页
 - 来源 dev a219ac407，API 纳入 c2cc5c097；官方 v3.4.2，未同步上游。Go UnifiedSearch、PostgreSQL 和 ports 复用账号搜索、筛选、签名游标与 Valkey 有效期。随机排名查询单独排队，服务端收齐文字与 ANN 召回或参考图近邻，按种子洗牌并发布 ID 顺序。分页复核权限，参考图撤权后不可续页。普通规则保留数据库排序。扩展现有 Fork unified 接口，见 openapi/README.md 与 server/docs/fork-unified-search.md。无迁移、官方 SDK 或原生端改动。
 - Web 3.4.2 SearchResults.svelte 与 collection.query.ts 移除前端排名全集收集、洗牌及分批回查。随机排名每页 60 项，等待期间轮询游标。首次出图仍需服务端完成候选处理，沿用 ANN 召回和 10 分钟会话限制。未验证真实账号大库延迟、百万条缓存和移动端。

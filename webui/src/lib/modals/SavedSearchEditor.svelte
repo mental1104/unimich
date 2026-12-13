@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CaptureTime from '#lib/components/shared-components/search-bar/CaptureTime.svelte';
+  import GeoCircleEditor from '#lib/components/shared-components/search-bar/GeoCircleEditor.svelte';
   import PixelSizeEditor from '#lib/components/shared-components/search-bar/PixelSizeEditor.svelte';
   import { MediaType, QueryType } from '#lib/constants.ts';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
@@ -21,11 +23,16 @@
     type SearchPresetConditions,
   } from '#lib/utils/search-presets.ts';
   import { createSearchRule, type SearchRuleField } from '#lib/utils/search-rule-editor.ts';
+  import { captureBoundary, readDates, reversedDates, type Circle } from '#lib/utils/travel-filter.ts';
   import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
   import { mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
+  import { DateTime } from 'luxon';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
+
+  let circle = $state<Circle>();
+  let clock = $state<string>();
 
   /** 模态编辑器持有独立草稿；取消、保存失败均不修改搜索栏。folderId空值表示未分组。 */
   type Props = {
@@ -56,7 +63,7 @@
   );
 
   let atoms = $state(getSearchConditionAtoms(editableSizes(preset?.conditions ?? conditions), $t));
-  let field = $state<SearchRuleField | 'pixelSizes'>('mediaType');
+  let field = $state<SearchRuleField | 'pixelSizes' | 'geo'>('mediaType');
   let sizes = $state<string[]>();
   let value = $state('image');
   let fileOperator = $state<FileNameRule['operator']>('startsWith');
@@ -80,6 +87,7 @@
   const selectedCategory = $derived(categories.find((item) => item.conditions.mediaCategory === value));
   const fields = [
     ['mediaType', 'media'],
+    ['geo', 'geo_circle'],
     ['pixelSizes', 'pixel_size'],
     ['mediaCategory', 'media_categories'],
     ['fileName', 'search_file_name'],
@@ -107,7 +115,7 @@
     return exif?.field ?? fields.find(([id]) => id === atom.id && id !== 'isFavorite' && id !== 'isArchive')?.[0];
   }
 
-  async function editCondition(atom: SearchConditionAtom, key: SearchRuleField | 'pixelSizes') {
+  async function editCondition(atom: SearchConditionAtom, key: SearchRuleField | 'pixelSizes' | 'geo') {
     editing = atom;
     field = key;
     error = false;
@@ -122,6 +130,13 @@
       c.directory?.path ??
       c.query?.value ??
       String(exif?.value ?? c[atom.id as keyof SearchPresetConditions] ?? 'none');
+    circle = c.geo;
+    clock = undefined;
+    if (key === 'takenAfter' || key === 'takenBefore') {
+      const d = readDates(c.takenAfter, c.takenBefore);
+      clock = d.afterTime ?? d.beforeTime;
+      value = value.slice(0, 10);
+    }
     await tick();
     const control =
       form.querySelector<HTMLElement>('input, textarea') ?? form.querySelector<HTMLSelectElement>('select:enabled');
@@ -130,6 +145,8 @@
 
   function resetEditor() {
     editing = undefined;
+    circle = undefined;
+    clock = undefined;
     sizes = undefined;
     field = 'mediaType';
     value = MediaType.Image;
@@ -143,19 +160,22 @@
         error = true;
         return;
       }
+      if (field === 'geo' && !circle) throw new Error('Invalid circle');
       const added = getSearchConditionAtoms(
-        field === 'pixelSizes'
-          ? { pixelSizes: [...new Set(sizes)] }
-          : createSearchRule(
-              field,
-              value,
-              operator,
-              (editing?.conditions.query?.type as QueryType) ?? QueryType.SMART,
-              {
-                operator: fileOperator,
-                recursive,
-              },
-            ),
+        field === 'geo'
+          ? { geo: circle }
+          : field === 'pixelSizes'
+            ? { pixelSizes: [...new Set(sizes)] }
+            : createSearchRule(
+                field,
+                date && clock ? (captureBoundary(DateTime.fromISO(value), clock) ?? '') : value,
+                operator,
+                (editing?.conditions.query?.type as QueryType) ?? QueryType.SMART,
+                {
+                  operator: fileOperator,
+                  recursive,
+                },
+              ),
         $t,
       );
       // 修改 EXIF 运算符时不能覆盖另一条已有边界。
@@ -164,7 +184,7 @@
         return;
       }
       atoms = [...atoms.filter((atom) => atom.id !== editing?.id && added.every(({ id }) => id !== atom.id)), ...added];
-      if (editing || field === 'pixelSizes') resetEditor();
+      if (editing || field === 'pixelSizes' || field === 'geo' || date) resetEditor();
       error = false;
     } catch {
       error = true;
@@ -184,12 +204,12 @@
   }
   /** @returns 仅持久化当前草稿；日期倒置时拒绝保存，失败保留表单，成功关闭弹框。 */
   async function save() {
-    if (editing || (field === 'pixelSizes' && sizes?.length)) {
+    if (editing || (field === 'geo' && circle) || (date && value) || (field === 'pixelSizes' && sizes?.length)) {
       add();
       if (editing || error) return;
     }
     const conditions = combineSearchConditions(atoms);
-    if (conditions.takenAfter && conditions.takenBefore && conditions.takenAfter > conditions.takenBefore) {
+    if (reversedDates(conditions.takenAfter, conditions.takenBefore)) {
       error = true;
       return;
     }
@@ -295,6 +315,8 @@
             class="min-w-32 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={field}
             onchange={() => {
+              circle = field === 'geo' ? draft.geo : undefined;
+              clock = undefined;
               sizes = field === 'pixelSizes' && draft.pixelSizes ? [...draft.pixelSizes] : undefined;
               if (field === 'mediaCategory') value = draft.mediaCategory ?? '';
               else if (field === 'mediaType') value = categoryType ?? MediaType.Image;
@@ -342,6 +364,7 @@
                 disabled={categoryType === MediaType.Image}>{$t('videos')}</option
               >
             </select>
+          {:else if field === 'geo'}<GeoCircleEditor bind:circle />
           {:else if field === 'pixelSizes'}
             <PixelSizeEditor bind:sizes />
           {:else if field === 'mediaCategory'}
@@ -374,6 +397,11 @@
               placeholder={field === 'exposureTime' ? '0.008 s (1/125)' : ''}
             />
           {/if}
+          {#if date}<CaptureTime
+              bind:clock
+              label={$t(field === 'takenAfter' ? 'start_date' : 'end_date')}
+              disabled={!value}
+            />{/if}
           {#if field === 'directory'}<label class="flex items-center gap-2 text-sm"
               ><input type="checkbox" bind:checked={recursive} />{$t('search_directory_recursive')}</label
             >{/if}
@@ -381,6 +409,7 @@
             type="submit"
             variant="outline"
             disabled={busy ||
+              (field === 'geo' && !circle) ||
               (field === 'pixelSizes' && !sizes?.length) ||
               (field === 'mediaCategory' && !selectedCategory)}
             >{$t(editing ? 'done' : 'saved_searches_add_condition')}</Button

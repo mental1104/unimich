@@ -1,18 +1,31 @@
 <script lang="ts">
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { captureBoundary, reversedDates } from '#lib/utils/travel-filter.ts';
   import { DatePicker, Text } from '@immich/ui';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
+  import CaptureTime from './CaptureTime.svelte';
   import SearchButton from './SearchButton.svelte';
   import { SearchDatePreset, getSearchDatePreset } from './search-bar-utils';
 
   let filters = $derived(searchManager.filter.date);
-  let invalid = $derived(filters.takenAfter && filters.takenBefore && filters.takenAfter > filters.takenBefore);
+  let invalid = $derived(
+    reversedDates(
+      captureBoundary(filters.takenAfter, filters.afterTime),
+      captureBoundary(filters.takenBefore, filters.beforeTime),
+    ),
+  );
 
-  let currentPreset = $derived(getSearchDatePreset(filters.takenAfter, filters.takenBefore));
+  let currentPreset = $derived(
+    filters.afterTime || filters.beforeTime
+      ? SearchDatePreset.Custom
+      : getSearchDatePreset(filters.takenAfter, filters.takenBefore),
+  );
 
   const setPreset = (preset: SearchDatePreset) => {
-    if (currentPreset === preset) {
+    const previous = currentPreset;
+    filters.afterTime = filters.beforeTime = undefined;
+    if (previous === preset) {
       currentPreset = filters.takenAfter = filters.takenBefore = undefined;
       return;
     }
@@ -72,10 +85,12 @@
       <div>
         <Text class="mb-2" fontWeight="medium">{$t('start_date')}</Text>
         <DatePicker bind:value={filters.takenAfter} />
+        <CaptureTime label={$t('start_date')} disabled={!filters.takenAfter} bind:clock={filters.afterTime} />
       </div>
       <div>
         <Text class="mb-2" fontWeight="medium">{$t('end_date')}</Text>
         <DatePicker bind:value={filters.takenBefore} />
+        <CaptureTime label={$t('end_date')} disabled={!filters.takenBefore} bind:clock={filters.beforeTime} />
       </div>
     </div>
   {/if}

@@ -158,6 +158,17 @@ func (b *searchSQL) structuredCondition(condition domain.SearchCondition) (strin
 	switch field {
 	case "personIds", "tagIds", "albumIds":
 		return b.structuredIDs(condition)
+	case "forkGeo":
+		if condition.Operator != "within" || len(value.Numbers) != 3 {
+			return "", errors.New("invalid GPS circle")
+		}
+		lat, lon, radius := b.bind(value.Numbers[0]), b.bind(value.Numbers[1]), b.bind(value.Numbers[2])
+		// 半正矢公式跨越日期变更线仍有效。先检查两个坐标，避免缺失定位时误命中。
+		return `asset_exif.latitude BETWEEN -90 AND 90 AND asset_exif.longitude BETWEEN -180 AND 180
+            AND 12742017.6 * asin(sqrt(least(1.0,
+            power(sin(radians(asset_exif.latitude - ` + lat + `::float8)/2),2)
+            + cos(radians(` + lat + `::float8))*cos(radians(asset_exif.latitude))
+            * power(sin(radians(asset_exif.longitude - ` + lon + `::float8)/2),2)))) <= ` + radius + `::float8`, nil
 	case "forkPixelSize":
 		var matches []string
 		for _, size := range value.Texts {

@@ -48,6 +48,7 @@
   import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
+  import { circleLabel, type Circle } from '#lib/utils/travel-filter.ts';
   import {
     AssetVisibility,
     createAlbum,
@@ -532,6 +533,8 @@
   };
 
   function getHumanReadableDate(dateString: string) {
+    if (dateString.includes('T') && !dateString.endsWith('T00:00:00.000Z') && !dateString.endsWith('T23:59:59.999Z'))
+      return dateString.replace('T', ' ').replace(/\.\d+/, '');
     const date = parseUtcDate(dateString).startOf('day');
     return date.toLocaleString(
       {
@@ -587,6 +590,12 @@
     const operators: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' };
     return Object.entries(filter)
       .flatMap(([field, conditions]) => {
+        if (field === 'forkGeo')
+          return $t('geo_circle') + ' · ' + circleLabel((conditions as unknown as { within: Circle }).within);
+        if (field === 'takenAt')
+          return Object.entries(conditions).map(
+            ([op, v]) => $t('date') + ' ' + operators[op] + ' ' + getHumanReadableDate(String(v)),
+          );
         if (field === 'forkPixelSize')
           return $t('pixel_size') + ' · ' + pixelSizeLabel((conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');

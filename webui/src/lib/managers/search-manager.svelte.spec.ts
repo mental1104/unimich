@@ -209,3 +209,27 @@ test('keeps dimensions paired alongside filename alternatives and a saved phone 
   expect(query.filter).toMatchObject({ forkPixelSize: { in: draft.pixelSizes }, type: { eq: 'IMAGE' } });
   expect(query.filter?.or).toHaveLength(2);
 });
+
+describe('travel search boundaries', () => {
+  it('keeps date-only rules unchanged', () => {
+    expect(getSearchPresetQuery({ takenAfter: '2026-10-01', takenBefore: '2026-10-02' })).toMatchObject({
+      takenAfter: '2026-10-01T00:00:00.000Z',
+      takenBefore: '2026-10-02T23:59:59.999Z',
+    });
+  });
+  it('retains the offset, includes the last second and combines GPS with time after reopening', () => {
+    const q = getSearchPresetQuery({
+      takenAfter: '2026-10-07T00:55:43+08:00',
+      takenBefore: '2026-10-07T19:51:52+08:00',
+      geo: [30, 118, 5000],
+    });
+    expect(q.filter).toMatchObject({
+      takenAt: { gte: '2026-10-07T00:55:43.000+08:00', lte: '2026-10-07T19:51:52.999+08:00' },
+      forkGeo: { within: [30, 118, 5000] },
+    });
+    searchManager.setQuery(q);
+    expect(searchManager.query.filter).toEqual(q.filter);
+    searchManager.reset();
+    expect(searchManager.query.filter).toBeUndefined();
+  });
+});

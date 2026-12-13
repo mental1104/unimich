@@ -8,6 +8,7 @@
   import { mdiCheck, mdiClose, mdiMagnify } from '@mdi/js';
   import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
+  import GeoCircleEditor from './GeoCircleEditor.svelte';
 
   let filters = $derived(searchManager.filter.location);
   let countries = $state<string[]>([]);
@@ -92,6 +93,8 @@
     filters[kind] = next;
   }
 </script>
+
+<GeoCircleEditor bind:circle={searchManager.filter.geo} />
 
 <div data-testid="search-location-section">
   <label for={id} class="mb-2 block text-sm font-medium">{$t('search_location_name')}</label>

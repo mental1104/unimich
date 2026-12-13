@@ -39,6 +39,9 @@ func structuredField(field string) (searchFilterSpec, bool) {
 	case "isFavorite", "isMotion", "isOffline", "isEncoded", "hasAlbums", "hasPeople", "hasTags", "isPanorama", "isPhoneVideo", "isScreenshot", "isNintendo3dsScreenshot", "isSwitchScreenshot", "isSteamScreenshot", "isDeltaScreenshot", "forkIphoneScreenshot", "forkIpadScreenshot":
 		spec.kind = domain.SearchBoolean
 		spec.operators = []string{"eq"}
+	case "forkGeo":
+		spec.kind = domain.SearchNumber
+		spec.operators = []string{"within"}
 	case "forkPixelSize":
 		spec.operators = []string{"in"}
 	case "resolution":
@@ -123,6 +126,9 @@ func parseSearchValue(raw json.RawMessage, spec searchFilterSpec, operator strin
 		}
 		result.Null = true
 		return result, nil
+	}
+	if operator == "within" {
+		return parseGeoCircle(raw)
 	}
 	list := oneOf(operator, "in", "notIn", "any", "all", "none")
 	if list {
@@ -298,4 +304,13 @@ func parseStructuredSearch(root map[string]json.RawMessage) (domain.StructuredSe
 // legacySearchField 判断 field 是否为根级旧版字段；新形状只能与非弃用返回选项和带 filter 的 page 组合。
 func legacySearchField(field string) bool {
 	return oneOf(field, "libraryId", "type", "resolution", "isEncoded", "isFavorite", "isMotion", "isPanorama", "isPhoneVideo", "isScreenshot", "isDeltaScreenshot", "isSteamScreenshot", "isSwitchScreenshot", "isNintendo3dsScreenshot", "isOffline", "visibility", "createdBefore", "createdAfter", "updatedBefore", "updatedAfter", "trashedBefore", "trashedAfter", "takenBefore", "takenAfter", "city", "state", "country", "make", "model", "deviceModels", "lensModel", "isNotInAlbum", "isInAlbum", "orientation", "personIds", "tagIds", "albumIds", "rating", "ocr", "withDeleted", "id", "description", "checksum", "originalFileName", "originalPath", "previewPath", "thumbnailPath", "encodedVideoPath", "order")
+}
+
+// 按纬度、经度、半径（米）解析同一个圆，搜索和相簿保存共用边界。
+func parseGeoCircle(raw json.RawMessage) (domain.SearchValue, error) {
+	var p []*float64
+	if json.Unmarshal(raw, &p) != nil || len(p) != 3 || p[0] == nil || p[1] == nil || p[2] == nil || math.Abs(*p[0]) > 90 || math.Abs(*p[1]) > 180 || *p[2] <= 0 || *p[2] > 20015115 {
+		return domain.SearchValue{}, invalidBody()
+	}
+	return domain.SearchValue{Kind: domain.SearchNumbers, Numbers: []float64{*p[0], *p[1], *p[2]}}, nil
 }
