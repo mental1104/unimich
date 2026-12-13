@@ -104,7 +104,7 @@
           transition:slide={{ duration: 300 }}
         >
           {#each albumGroup.albums as album (album.id)}
-            <AlbumTableRow {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />
+            <AlbumTableRow {groupDrag} {album} {selectionMode} {selectedAlbumIds} {onAlbumSelect} />
           {/each}
         </tbody>
       {/if}

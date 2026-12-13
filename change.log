@@ -1,3 +1,8 @@
+2026-12-13 Web 相册拖到分区与侧栏分组
+- 来源 dev c4ef9e945，沿用官方 v3.4.2，未同步上游。Fork 相册页、AlbumCategories、SavedSearchesSidebar、AlbumsList 与 AlbumsTable 支持普通及智能相册从封面和列表拖到顶部或侧栏分区、页内或侧栏分组。直接拖到其他分区沿用新建相册的未分组规则，按需创建，保留原组其他成员、只读权限与排序。无 API、数据库及原生端变化。
+- Mac 复用依赖，Vite、TypeScript、Svelte、ESLint、相册 Vitest 22 项通过。Web v3.4.2 Chromium 本地和 NAS 静态页各 21 项通过，group-menu.spec.ts 覆盖跨区、刷新、复用、返回默认与归属冲突。模拟接口，真实图库、触屏及原生端未验证。
+- NAS 入口摘要及健康检查通过，清理本轮隔离构建与传输包约 245 MiB。多步写入中断可能留下空组。异常时恢复 web-drop-zone-20261213/previous.tar.gz 并重启静态宿主，已保存的归属保留。
+
 2026-12-13 分区内分组重名规则与添加照片时的分区选择
 - 服务端基于 dev 05d163998，Web 对齐 99489a474，沿用官方 v3.4.2，未同步上游。Fork 个人目录 PUT group 增加可选 displayName，GET 增加可选 labels。album_categories.sql、sqlc 生成查询及 Go 目录服务在原关联名冲突时通过个人文件夹 ID 与 user_metadata 保存显示名，不改表、不改写旧相簿。分区归属和显示名在同一事务内校验。删除分区回默认或移动整组时遇到重名拒绝合并，删除文件夹时清理对应显示名。
 - Web AlbumPickerModal、AlbumListItem 与行转换器支持添加照片时先选分区或全部分区，以带名称的色标区分同名相册。切换清空搜索和多选，最近相册按范围重算。指定分区后可以新建，未选分组时按需使用该分区的未分组。相册目录、侧栏、编辑、批量和智能相簿选择区分原关联键及展示名。简繁中文与英文补齐全部分区选项。未更改相册页原新建入口。

@@ -304,6 +304,7 @@
     {:else}
       {#each groupedAlbums as albumGroup (albumGroup.id)}
         <AlbumCardGroup
+          {groupDrag}
           albums={albumGroup.albums}
           group={albumGroup}
           {showOwner}

@@ -343,7 +343,7 @@
       {/if}
       {#each categories as category (category.id)}
         {const expanded = $derived(searching || !tree.collapsedCategories.has(category.id))}
-        <div class="mt-1 flex min-w-0 items-center">
+        <div data-album-category={category.id} class="mt-1 flex min-w-0 items-center">
           <button
             type="button"
             class="shrink-0 rounded-sm p-1 hover:bg-subtle"
@@ -376,7 +376,7 @@
               ),
             )}
             <div class="group ps-2">
-              <div class="flex items-center">
+              <div data-album-group={folder.name} class="flex items-center">
                 <button
                   type="button"
                   class="shrink-0 rounded-full p-1 hover:bg-subtle"

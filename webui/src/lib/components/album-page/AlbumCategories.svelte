@@ -21,6 +21,7 @@
     size="small"
     variant={categoryId === '' ? 'filled' : 'ghost'}
     aria-pressed={categoryId === ''}
+    data-album-category=""
     onclick={() => selectCategory('')}>{$t('album_category_default')}</Button
   >
   {#each categories as category (category.id)}
@@ -28,6 +29,7 @@
       size="small"
       variant={categoryId === category.id ? 'filled' : 'ghost'}
       aria-pressed={categoryId === category.id}
+      data-album-category={category.id}
       onclick={() => selectCategory(category.id)}>{category.name}</Button
     >
   {/each}

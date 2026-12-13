@@ -19,7 +19,7 @@
     searchFolderMoveMutation,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
+  import { ensureAlbumGroup, manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { handleUpdateAlbumsCustomGroup, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
   import { albumMatcher, categoryFor, directoryGroups, groupLabel, smartEntries } from '#lib/utils/album-directory.ts';
@@ -158,7 +158,13 @@
   // 拖动仅接受本页卡片，排序仍由卡片容器处理。分组名为空表示移到未分组。
   const albumDragType = 'application/x-unimich-group-album';
   let draggedId: string | undefined;
-  let dropGroup = $state<string | null>(null);
+  let highlighted: HTMLElement | undefined;
+  function highlight(target?: HTMLElement) {
+    if (highlighted === target) return;
+    highlighted?.removeAttribute('data-album-hover');
+    highlighted = target;
+    highlighted?.setAttribute('data-album-hover', '');
+  }
   let movingAlbum = false;
 
   function startAlbumDrag(event: DragEvent) {
@@ -171,27 +177,53 @@
 
   function endAlbumDrag() {
     draggedId = undefined;
-    dropGroup = null;
+    highlight();
   }
 
-  function acceptAlbum(event: DragEvent, name: string) {
+  // 侧栏位于页面容器外，统一校验本页拖动及目标，保留侧栏原有的文件夹排序。
+  function acceptAlbum(event: DragEvent) {
     if (!draggedId || movingAlbum || selectionMode || !event.dataTransfer?.types.includes(albumDragType)) return;
+    const target =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>('[data-album-group], [data-album-category]')
+        : null;
+    if (!target || !directory.data || directory.isError) return;
+    const { albumGroup: group, albumCategory: category } = target.dataset;
     const album = categoryAlbums.find((item) => item.id === draggedId);
-    if (!album || (!('preset' in album) && !isAlbumEditor(album)) || (album.customGroupName?.trim() || '') === name)
+    if (!album || (!('preset' in album) && !isAlbumEditor(album))) return;
+    if (group !== undefined) {
+      if (!groupNames.includes(group) || (album.customGroupName?.trim() || '') === group) return;
+    } else if (
+      category === undefined ||
+      category === categoryId ||
+      !smartCatalog.isSuccess ||
+      !queries.sharedAlbums.isSuccess ||
+      !queries.ownedAlbums.isSuccess ||
+      (category && directory.data.categories.every((item) => item.id !== category))
+    )
       return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'move';
-    dropGroup = name;
-    return album;
+    return { target, album, group, category };
   }
 
-  async function dropAlbum(event: DragEvent, name: string) {
-    const album = acceptAlbum(event, name);
+  async function dropAlbum(event: DragEvent) {
+    const accepted = acceptAlbum(event);
     endAlbumDrag();
-    if (!album || event.dataTransfer?.getData(albumDragType) !== album.id) return;
+    if (!accepted || event.dataTransfer?.getData(albumDragType) !== accepted.album.id || !directory.data) return;
+    const { album, group, category } = accepted;
     movingAlbum = true;
     try {
+      let name = group;
+      if (category !== undefined) {
+        // 与添加照片时的新建相册一致，按分区解析未分组，保留源组及其他成员。
+        name =
+          categoryFor(directory.data, '') === category
+            ? ''
+            : await ensureAlbumGroup(directory.data, groupNames, category, $t('ungrouped'));
+      }
+      if (name === undefined) return;
       if ('preset' in album) {
         const folderId = await resolveAlbumFolder(name);
         if (folderId !== undefined)
@@ -279,6 +311,14 @@
     }
   };
 </script>
+
+<svelte:window
+  ondragover={(event) => highlight(acceptAlbum(event)?.target)}
+  ondragleave={(event) => {
+    if (!event.relatedTarget) highlight();
+  }}
+  ondrop={dropAlbum}
+/>
 
 <UserPageLayout title={data.meta.title} truncateTitle {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   {#snippet buttons()}
@@ -402,17 +442,7 @@
                 ? 'bg-immich-primary/10'
                 : ''}"
               aria-pressed={groupName === group.name}
-              class:ring-2={dropGroup === group.name}
-              class:ring-primary={dropGroup === group.name}
-              ondragover={(event) => acceptAlbum(event, group.name)}
-              ondragleave={(event) => {
-                if (
-                  !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) &&
-                  dropGroup === group.name
-                )
-                  dropGroup = null;
-              }}
-              ondrop={(event) => dropAlbum(event, group.name)}
+              data-album-group={group.name}
               onclick={() => selectGroup(group.name)}
               oncontextmenu={(event) => groupMenu(event, group.name)}
             >
@@ -506,3 +536,10 @@
     </div>
   </div>
 </UserPageLayout>
+
+<style>
+  :global([data-album-hover]) {
+    outline: 2px solid var(--color-immich-primary);
+    outline-offset: -2px;
+  }
+</style>

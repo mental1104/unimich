@@ -380,3 +380,74 @@ test('add a photo only after choosing a partition, including recent albums, sear
   expect(api.addAssetsToAlbum).toHaveBeenCalledWith({ params: { id: created.id }, body: { ids: [photo.id] } });
   expect(api.addAssetsToAlbum.calls).toHaveLength(2);
 });
+
+test('drops into a category, reuses its group and returns to default without moving siblings', async ({
+  page,
+  api,
+}) => {
+  await page.goto(Route.albums());
+  const main = page.getByRole('main');
+  const card = (name: string) => main.getByRole('link', { name, exact: true });
+  const zone = (name: string) => main.getByRole('button', { name, exact: true });
+  await card('One').dragTo(zone('album_category_default'));
+  await card('One').dragTo(zone('Empty'));
+  await expect(card('One')).toHaveCount(0);
+  await card('Automatic').dragTo(zone('Empty'));
+  await expect(card('Automatic')).toHaveCount(0);
+  await expect(card('Two')).toBeVisible();
+  await page.reload();
+  await zone('Empty').click();
+  await expect(
+    main.getByRole('navigation', { name: 'album_group_navigation' }).getByRole('button', { name: /ungrouped/ }),
+  ).toContainText('2');
+  await card('One').dragTo(zone('album_category_default'));
+  await expect(card('One')).toHaveCount(0);
+  await expect(card('Automatic')).toBeVisible();
+  expect(api.updateAlbumInfo.calls).toHaveLength(2);
+  for (const customGroupName of ['ungrouped', null])
+    expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName } });
+});
+
+test('drops from list onto sidebar groups and categories across partitions', async ({ page, api }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(Route.albums());
+  const tree = page.getByTestId('album-directory');
+  if (!(await tree.isVisible())) await page.getByRole('button', { name: 'album_groups_toggle' }).click();
+  await page.getByRole('button', { name: 'list', exact: true }).click();
+  const row = (name: string) => page.getByRole('row').filter({ hasText: name });
+  await row('One').dragTo(tree.getByRole('link', { name: 'Away', exact: true }));
+  await expect(row('One')).toHaveCount(0);
+  await row('Automatic').dragTo(tree.getByRole('link', { name: 'Trips', exact: true }));
+  await expect(row('Automatic')).toHaveCount(0);
+  await expect(row('Two')).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Trips', exact: true }).click();
+  await expect(row('One')).toBeVisible();
+  await expect(row('Automatic')).toBeVisible();
+  expect(api.updateAlbumInfo.calls).toHaveLength(1);
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName: 'Away' } });
+  await page.getByRole('button', { name: 'covers', exact: true }).click();
+});
+
+test('a failed category assignment leaves the dragged album in its original group', async ({
+  page,
+  context,
+  api,
+  logger,
+}) => {
+  await context.route('**/api/fork/album-categories/group', (r) =>
+    r.fulfill({ status: 409, json: { message: 'Conflict' } }),
+  );
+  await page.goto(Route.albums());
+  const main = page.getByRole('main');
+  const card = main.getByRole('link', { name: 'One', exact: true });
+  const failed = page.waitForResponse((r) => r.url().endsWith('/album-categories/group') && r.status() === 409);
+  await card.dragTo(main.getByRole('button', { name: 'Empty', exact: true }));
+  await failed;
+  expect(logger.error).toHaveBeenCalledWith(/status of 409/);
+  expect(logger.error).toHaveBeenCalledWith(/Album category update failed: 409/);
+  await expect(card).toBeVisible();
+  await expect(
+    main.getByRole('navigation', { name: 'album_group_navigation' }).getByRole('button', { name: /Mixed/ }),
+  ).toContainText('3');
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+});
