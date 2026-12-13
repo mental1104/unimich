@@ -6,6 +6,16 @@ export interface GeoPoint {
   latitude: number;
   longitude: number;
 }
+export interface GeoHeatPoint extends GeoPoint {
+  id: string;
+  count: number;
+}
+export interface GeoHeatBounds {
+  west: number;
+  east: number;
+  south: number;
+  north: number;
+}
 export interface GeoPhoto extends Partial<GeoPoint> {
   id: string;
   takenAt: string;
@@ -95,6 +105,21 @@ export const getGeoReferencesQuery = (range: GeoWindow | undefined) =>
         if (cursor) seen.add(cursor);
       } while (cursor);
       return items;
+    },
+  });
+
+// 省略范围只取常拍地点。视口请求始终有四条边，避免将世界视图误作常拍地点。
+export const getGeoHeatQuery = (enabled: boolean, bounds?: GeoHeatBounds | null) =>
+  queryOptions({
+    queryKey: [...key, 'heat', bounds === undefined ? 'frequent' : bounds],
+    enabled,
+    staleTime: 60_000,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams();
+      if (bounds) for (const [edge, value] of Object.entries(bounds)) params.set(edge, String(value));
+      const result = await request<{ items: GeoHeatPoint[] }>(bounds ? '/heat?' + params : '/heat', { signal });
+      return result.items;
     },
   });
 

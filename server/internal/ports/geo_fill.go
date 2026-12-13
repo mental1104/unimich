@@ -39,10 +39,24 @@ type GeoFillOptions struct {
 	Years   []int    `json:"years"`
 }
 
+// GeoHeatBounds 允许 West > East 表示越过日期变更线。
+type GeoHeatBounds struct {
+	West, South, East, North float64
+}
+
+// GeoHeatPoint 以格内一张真实照片作为定位参考，不把统计均值当作拍摄点。
+type GeoHeatPoint struct {
+	ID        string  `json:"id"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Count     int64   `json:"count"`
+}
+
 // GeoFillStore 只允许操作本人时间线。确认和撤销以整组为单位，不写原片或旁车。
 type GeoFillStore interface {
 	GeoFillList(ctx context.Context, owner string, query GeoFillQuery) (GeoFillPage, error)
 	GeoFillOptions(ctx context.Context, owner string) (GeoFillOptions, error)
+	GeoFillHeat(ctx context.Context, owner string, bounds *GeoHeatBounds) ([]GeoHeatPoint, error)
 	ConfirmGeoFill(ctx context.Context, owner, batch string, ids []string, latitude, longitude float64, location domain.GeodataLocation) error
 	UndoGeoFill(ctx context.Context, owner, batch string, ids []string) error
 }

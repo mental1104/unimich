@@ -20,14 +20,18 @@
   import { Icon, modalManager } from '@immich/ui';
   import {
     mdiArrowLeft,
+    mdiCheckCircle,
     mdiCheckCircleOutline,
+    mdiCheckboxBlankCircleOutline,
     mdiChevronLeft,
     mdiChevronRight,
     mdiContentCut,
+    mdiImageOutline,
     mdiMapMarkerOutline,
     mdiRefresh,
     mdiTuneVariant,
     mdiUndo,
+    mdiViewGridOutline,
   } from '@mdi/js';
   import { createInfiniteQuery, createMutation, createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
@@ -38,10 +42,14 @@
   import {
     captureClock,
     coordinates,
+    dayGroups,
     located,
     matchReferences,
+    maxBatchSize,
     photoGroup,
     references,
+    selectionRange,
+    updateSelection,
     validPoint,
   } from './geo-fill.ts';
 
@@ -53,7 +61,10 @@
   let mode = $state<GeoMode>('missing');
   let index = $state(0);
   let manual = $state<GeoPoint | null>();
-  let bulk = $state(false);
+  let grid = $state(false);
+  let marked = $state.raw<ReadonlySet<string>>(new Set());
+  let anchor: string | undefined;
+  let overLimit = $state(false);
   let last = $state<GeoBatch>();
   let review = $state.raw<GeoPhoto[]>();
   let writing = $state(false);
@@ -79,13 +90,12 @@
   const photos = $derived(list.data?.pages.flatMap((page) => page.items) ?? []);
   const current = $derived(photos[index]);
   let shownId: string | undefined;
-  // 翻页、撤销或刷新后即使列表下标不变，手选位置也只能属于原来的那张。
+  // 单张拍摄点随照片切换。选中一批后，手选位置属于这一批，浏览其他照片不重置。
   $effect.pre(() => {
     const id = current?.id;
     if (shownId !== id) {
       shownId = id;
-      manual = undefined;
-      bulk = false;
+      if (marked.size === 0) manual = undefined;
     }
   });
   const shift = $derived(current?.camera ? (offsets.get(current.camera) ?? 0) : 0);
@@ -96,18 +106,38 @@
   );
   const points = $derived(references(context.data ?? []));
   const pair = $derived(matchReferences(points, clock?.match ?? 0));
+  const group = $derived(photoGroup(photos, index, splits));
+  const days = $derived(grid ? dayGroups(photos) : undefined);
+  const groupIds = $derived(new Set(group.map((p) => p.id)));
+  const groupSelected = $derived(group.length > 0 && group.every((p) => marked.has(p.id)));
+  const selectedIds = $derived(photos.filter((p) => marked.has(p.id)).map((p) => p.id));
+  const stale = $derived(selectedIds.length !== marked.size);
+  // 时间推荐只适用于当前照片和同组连拍。跨组或只勾了其他照片时，须明确选点。
+  const useSuggestion = $derived(
+    marked.size === 0 || (marked.has(current?.id) && selectedIds.every((id) => groupIds.has(id))),
+  );
   const selection = $derived(
     missing && current
       ? manual === null
         ? undefined
-        : (manual ?? pair.suggestion)
+        : (manual ?? (useSuggestion ? pair.suggestion : undefined))
       : current && located(current)
         ? current
         : undefined,
   );
-  const group = $derived(photoGroup(photos, index, splits));
-  const groupIds = $derived(new Set(group.map((p) => p.id)));
   const writable = $derived(photos.filter((p) => p.batch && !p.embedded && located(p)));
+  const canConfirm = $derived(
+    missing &&
+      !!current &&
+      !busy &&
+      !failure &&
+      !list.isFetching &&
+      !stale &&
+      !overLimit &&
+      (!grid || marked.size > 0) &&
+      !!selection &&
+      validPoint(selection),
+  );
   const distance = $derived(
     pair.distance === undefined
       ? ''
@@ -117,15 +147,33 @@
   );
   const relative = $derived(new Intl.RelativeTimeFormat($lang, { style: 'short' }));
 
-  function resetSelection() {
+  function clearMarked() {
+    marked = new Set();
+    anchor = undefined;
+    overLimit = false;
     manual = undefined;
-    bulk = false;
+  }
+  function mark(ids: string[], add: boolean, target?: string) {
+    if (busy || !missing) return;
+    const next = updateSelection(marked, ids, add);
+    overLimit = !next;
+    if (!next) return;
+    if (next.size === 0) return clearMarked();
+    marked = next;
+    anchor = target;
+  }
+  function toggle(id: string, range: boolean) {
+    mark(selectionRange(photos, id, range ? anchor : undefined), !marked.has(id), id);
+  }
+  function resetSelection() {
+    clearMarked();
     failure = undefined;
   }
   function reset(next: GeoMode) {
     if (busy || review) return;
     mode = next;
     index = 0;
+    grid = false;
     checked.clear();
     splits.clear();
     last = undefined;
@@ -138,7 +186,6 @@
   function select(i: number) {
     if (i < 0 || i >= photos.length || busy) return;
     index = i;
-    resetSelection();
   }
   async function next() {
     if (index + 1 === photos.length && list.hasNextPage) {
@@ -151,12 +198,11 @@
   function split(id: string) {
     if (splits.has(id)) splits.delete(id);
     else splits.add(id);
-    bulk = false;
   }
   function calibrate(minutes: number) {
     if (!current.camera || !Number.isSafeInteger(minutes) || Math.abs(minutes) > 1440) return;
     offsets.set(current.camera, minutes);
-    resetSelection();
+    manual = undefined;
   }
   function pick(point: GeoPoint) {
     if (!busy && current && missing)
@@ -184,15 +230,15 @@
     failure = error instanceof GeoFillError && error.status === 409 ? 'geo_fill_conflict' : 'geo_fill_save_failed';
   }
   async function confirm() {
-    if (busy || !current || !selection || !validPoint(selection) || !missing || failure || list.isFetching) return;
-    const ids = bulk ? [...groupIds] : [current.id];
+    if (!canConfirm || !selection) return;
+    const ids = marked.size > 0 ? selectedIds : [current.id];
     const { latitude, longitude } = selection;
-    const target = bulk ? photos.indexOf(group[0]) : index;
+    const removed = new Set(ids);
+    const target = photos.slice(0, index).filter((p) => !removed.has(p.id)).length;
     try {
       const result = await mutation.mutateAsync([{ action: 'confirm', data: { ids, latitude, longitude } }]);
       if (!result?.batch) throw new Error('Missing confirmation receipt');
       last = { batch: result.batch, ids };
-      const removed = new Set(ids);
       updateRows((p) => (removed.has(p.id) ? [] : [p]));
       resetSelection();
       index = target;
@@ -235,15 +281,18 @@
 
   $effect(() => {
     const element = strip,
-      id = current?.id;
+      id = current?.id,
+      expanded = grid;
     if (element && id)
       void tick().then(() => {
-        const target = element.querySelector('[aria-pressed=true]');
+        const target = element.querySelector('[data-current=true]');
         if (!target) return;
         const viewport = element.getBoundingClientRect(),
           item = target.getBoundingClientRect();
         if (item.left < viewport.left) element.scrollLeft += item.left - viewport.left;
         if (item.right > viewport.right) element.scrollLeft += item.right - viewport.right;
+        if (expanded && (item.top < viewport.top || item.bottom > viewport.bottom))
+          element.scrollTop += item.top - viewport.top;
       });
   });
 </script>
@@ -376,6 +425,8 @@
       before={pair.before}
       after={pair.after}
       point={selection}
+      holdPoint={!!manual && marked.size > 0}
+      refsReady={!context.isPending}
       editable={missing && !!current}
       onPick={pick}
       onSearch={search}
@@ -403,7 +454,7 @@
           </div>
         {/if}
         {#if current}
-          <div class="body">
+          <div class="body" class:expanded={grid}>
             <div class="subject">
               <div class="title">
                 <div>
@@ -437,10 +488,13 @@
               {#if shift && clock}<small
                   >{$t('geo_fill_match_time', { values: { time: clock.local.replace('T', ' ') } })}</small
                 >{/if}
-              <div class="preview">
-                <img alt={current.fileName} src={getAssetMediaUrl({ id: current.id, size: AssetMediaSize.Preview })} />
-                <span>{current.fileName}</span>
-              </div>
+              {#if !grid}<div class="preview">
+                  <img
+                    alt={current.fileName}
+                    src={getAssetMediaUrl({ id: current.id, size: AssetMediaSize.Preview })}
+                  />
+                  <span>{current.fileName}</span>
+                </div>{/if}
             </div>
             {#if missing}
               {#if context.isFetching}<p role="status">{$t('loading')}…</p>
@@ -451,15 +505,18 @@
                   >
                 </div>
               {:else}
-                <div class="refs">{@render reference(pair.before, true)}{@render reference(pair.after, false)}</div>
-                <p class:warning={!pair.suggestion && !manual}>
-                  {#if pair.suggestion}{$t('geo_fill_suggest', { values: { distance } })}
-                  {:else if pair.distance !== undefined && pair.distance > 100}{$t('geo_fill_far', {
-                      values: { distance },
-                    })}
-                  {:else if points.length}{$t('geo_fill_manual')}
-                  {:else}{$t('geo_fill_manual_point')}{/if}
-                </p>
+                {#if points.length}
+                  <div class="refs">{@render reference(pair.before, true)}{@render reference(pair.after, false)}</div>
+                {/if}
+                {#if !manual}<p class:warning={!pair.suggestion || !useSuggestion}>
+                    {#if !useSuggestion}{$t('geo_fill_choose_batch')}
+                    {:else if pair.suggestion}{$t('geo_fill_suggest', { values: { distance } })}
+                    {:else if pair.distance !== undefined && pair.distance > 100}{$t('geo_fill_far', {
+                        values: { distance },
+                      })}
+                    {:else if points.length}{$t('geo_fill_manual')}
+                    {:else}{$t('geo_fill_manual_point')}{/if}
+                  </p>{/if}
               {/if}
             {/if}
             {#if selection}<p class="coords" aria-live="polite">
@@ -479,15 +536,104 @@
                 {/if}
               </div>
             {/if}
-            <div class="film" bind:this={strip}>
+            {#if missing}
+              <div class="title batch-tools">
+                <button
+                  class="layout"
+                  type="button"
+                  data-testid="geo-fill-grid"
+                  aria-pressed={grid}
+                  disabled={busy}
+                  onclick={() => (grid = !grid)}
+                >
+                  <Icon icon={grid ? mdiImageOutline : mdiViewGridOutline} size="17" />
+                  {grid ? $t('geo_fill_preview') : $t('geo_fill_multi')}
+                </button>
+                {#if grid}
+                  <small data-testid="geo-fill-count" aria-live="polite"
+                    >{$t('geo_fill_marked', { values: { count: marked.size } })}</small
+                  >
+                  {#if photos.length <= maxBatchSize}
+                    <button
+                      type="button"
+                      data-testid="geo-fill-all"
+                      disabled={busy || list.isFetching}
+                      onclick={() =>
+                        mark(
+                          photos.map((p) => p.id),
+                          marked.size !== photos.length,
+                        )}
+                    >
+                      {marked.size === photos.length ? $t('deselect_all') : $t('geo_fill_select_loaded')}
+                    </button>
+                  {/if}
+                {:else}
+                  {#if group.length > 1}
+                    <label>
+                      <input
+                        type="checkbox"
+                        data-testid="geo-fill-group"
+                        checked={groupSelected}
+                        disabled={busy}
+                        onchange={(e) => {
+                          mark([...groupIds], !groupSelected);
+                          e.currentTarget.checked = groupSelected;
+                        }}
+                      />
+                      {$t('geo_fill_group', { values: { count: group.length } })}
+                    </label>
+                  {/if}
+                  {#if splits.has(current.id) || group[0]?.id !== current.id}
+                    <button
+                      type="button"
+                      data-testid="geo-fill-split"
+                      disabled={busy}
+                      onclick={() => split(current.id)}
+                    >
+                      <Icon icon={mdiContentCut} size="16" />{splits.has(current.id)
+                        ? $t('geo_fill_join')
+                        : $t('geo_fill_split')}
+                    </button>
+                  {/if}
+                {/if}
+              </div>
+            {/if}
+            {#if overLimit || stale}
+              <div role="alert" class="notice warning">
+                {stale ? $t('geo_fill_conflict') : $t('geo_fill_limit', { values: { count: maxBatchSize } })}
+              </div>
+            {:else if grid}
+              <small class="range-hint">{$t('geo_fill_range', { values: { count: maxBatchSize } })}</small>
+            {/if}
+            <div class="film" class:grid-mode={grid} bind:this={strip}>
               {#each photos as photo, i (photo.id)}
-                <div class="shot" class:also={bulk && groupIds.has(photo.id)} class:split={splits.has(photo.id)}>
+                {const day = $derived(days?.get(i))}
+                {#if day}
+                  <div class="day">
+                    <strong>{photo.localDateTime.slice(0, 10)}</strong>
+                    {#if day.length > 1 && day.length <= maxBatchSize && day.length < photos.length}
+                      {const all = $derived(day.every((id) => marked.has(id)))}
+                      <button
+                        type="button"
+                        data-testid="geo-fill-day"
+                        disabled={busy}
+                        aria-pressed={all}
+                        onclick={() => mark(day, !all)}
+                      >
+                        {$t(all ? 'geo_fill_unmark_day' : 'geo_fill_mark_day', { values: { count: day.length } })}
+                      </button>
+                    {/if}
+                  </div>
+                {/if}
+                <div class="shot" class:also={marked.has(photo.id)} class:split={!grid && splits.has(photo.id)}>
                   <button
                     type="button"
+                    class="thumbnail"
                     data-photo={photo.id}
-                    aria-pressed={index === i}
+                    data-current={index === i}
+                    aria-pressed={grid ? marked.has(photo.id) : index === i}
                     disabled={busy}
-                    onclick={() => select(i)}
+                    onclick={(e) => (grid || (missing && e.shiftKey) ? toggle(photo.id, e.shiftKey) : select(i))}
                     title={photo.fileName}
                   >
                     <img
@@ -496,8 +642,33 @@
                       alt={photo.fileName}
                     />
                     <span>{photo.localDateTime.slice(11, 16)}</span>
+                    {#if grid}
+                      <span class="tick"
+                        ><Icon
+                          icon={marked.has(photo.id) ? mdiCheckCircle : mdiCheckboxBlankCircleOutline}
+                          size="19"
+                        /></span
+                      >
+                    {/if}
                   </button>
-                  {#if !missing}
+                  {#if missing && !grid}
+                    <button
+                      type="button"
+                      class="mark"
+                      data-mark={photo.id}
+                      aria-pressed={marked.has(photo.id)}
+                      aria-label={$t('geo_fill_mark_photo', { values: { name: photo.fileName } })}
+                      disabled={busy}
+                      onclick={(e) => toggle(photo.id, e.shiftKey)}
+                    >
+                      <span class="tick"
+                        ><Icon
+                          icon={marked.has(photo.id) ? mdiCheckCircle : mdiCheckboxBlankCircleOutline}
+                          size="19"
+                        /></span
+                      >
+                    </button>
+                  {:else if !missing}
                     {#if photo.embedded}<span class="check"><Icon icon={mdiCheckCircleOutline} size="18" /></span>
                     {:else if photo.batch && located(photo)}
                       <label class="check"
@@ -520,42 +691,29 @@
                   onclick={() => list.fetchNextPage()}>{$t('geo_fill_more')}</button
                 >{/if}
             </div>
-            {#if missing}
-              <div class="title">
-                {#if group.length > 1}
-                  <label
-                    ><input type="checkbox" data-testid="geo-fill-group" bind:checked={bulk} disabled={busy} />{$t(
-                      'geo_fill_group',
-                      { values: { count: group.length } },
-                    )}</label
-                  >
-                {/if}
-                {#if splits.has(current.id) || group[0]?.id !== current.id}
-                  <button type="button" data-testid="geo-fill-split" disabled={busy} onclick={() => split(current.id)}
-                    ><Icon icon={mdiContentCut} size="16" />{splits.has(current.id)
-                      ? $t('geo_fill_join')
-                      : $t('geo_fill_split')}</button
-                  >
-                {/if}
-              </div>
-            {/if}
           </div>
           <footer>
             {#if missing}
-              <button
-                type="button"
-                data-testid="geo-fill-skip"
-                disabled={busy || list.isFetching || (photos.length === 1 && !list.hasNextPage)}
-                onclick={next}>{$t('skip')}</button
-              >
+              {#if marked.size}
+                <button type="button" data-testid="geo-fill-clear" disabled={busy} onclick={clearMarked}
+                  >{$t('clear')}</button
+                >
+              {:else}
+                <button
+                  type="button"
+                  data-testid="geo-fill-skip"
+                  disabled={busy || list.isFetching || (photos.length === 1 && !list.hasNextPage)}
+                  onclick={next}>{$t('skip')}</button
+                >
+              {/if}
               <button
                 type="button"
                 class="primary"
                 data-testid="geo-fill-confirm"
-                disabled={busy || list.isFetching || !selection || !!failure}
+                disabled={!canConfirm}
                 onclick={confirm}
               >
-                {bulk ? $t('geo_fill_batch', { values: { count: group.length } }) : $t('geo_fill_save')}
+                {marked.size > 0 ? $t('geo_fill_batch', { values: { count: marked.size } }) : $t('geo_fill_save')}
               </button>
             {:else}
               <button
@@ -870,12 +1028,74 @@
     scrollbar-width: thin;
     padding-bottom: 3px;
   }
+  .batch-tools {
+    border-top: 1px solid var(--gf-line);
+    padding-top: 6px;
+    gap: 4px;
+  }
+  .batch-tools button {
+    padding-inline: 7px;
+  }
+  .batch-tools .layout {
+    color: var(--gf-accent);
+    background: var(--gf-soft);
+  }
+  .body.expanded .subject {
+    display: flex;
+    min-height: auto;
+    flex: none;
+  }
+  .body.expanded .subject .title {
+    flex-direction: row;
+    align-items: center;
+  }
+  .body .film.grid-mode {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    align-content: start;
+    align-items: start;
+    gap: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex: 1;
+    min-height: 125px;
+  }
+  .grid-mode .more,
+  .day {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px;
+  }
+  .day strong,
+  .day button {
+    font-size: 13px;
+  }
+  .day button {
+    color: var(--gf-accent);
+    min-height: 28px;
+    padding: 3px 6px;
+  }
+  .grid-mode .shot {
+    width: 100%;
+    min-width: 0;
+  }
+  .grid-mode .shot img {
+    aspect-ratio: 1.22;
+    height: auto;
+  }
+  @media (pointer: coarse) {
+    .range-hint {
+      display: none;
+    }
+  }
   .shot {
     flex: none;
     width: 78px;
     position: relative;
   }
-  .shot button {
+  .shot .thumbnail {
     display: flex;
     width: 100%;
     padding: 4px;
@@ -891,14 +1111,42 @@
     object-fit: cover;
     background: var(--gf-subtle);
   }
-  .shot.also button {
-    background: var(--gf-soft);
-    box-shadow: inset 0 0 0 1px var(--gf-accent);
-  }
-  .shot button[aria-pressed='true'] {
+  .shot.also .thumbnail {
     background: var(--gf-soft);
     box-shadow: inset 0 0 0 2px var(--gf-accent);
     color: var(--gf-accent);
+  }
+  .film:not(.grid-mode) .thumbnail[data-current='true'] {
+    background: var(--gf-subtle);
+    color: var(--gf-accent);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .shot .mark {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-height: 32px;
+    width: 32px;
+    padding: 0;
+    background: transparent;
+  }
+  .tick {
+    display: flex;
+    background: #ffffffef;
+    color: #5c7185;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px #172b4552;
+  }
+  .also .tick,
+  .mark:hover .tick {
+    color: #1165de;
+  }
+  .thumbnail .tick {
+    position: absolute;
+    top: 7px;
+    right: 7px;
   }
   .shot.split {
     margin-inline-start: 8px;
@@ -968,6 +1216,9 @@
     color: white;
   }
   @container (max-width:815px) {
+    .range-hint {
+      display: none;
+    }
     .workspace {
       grid-template-columns: 100%;
       grid-template-rows: minmax(160px, 36%) minmax(0, 1fr);

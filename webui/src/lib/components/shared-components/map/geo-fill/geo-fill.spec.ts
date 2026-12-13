@@ -1,6 +1,14 @@
 import type { GeoPhoto } from '#lib/queries/geo-fill.query.ts';
 import { expect, test } from 'vitest';
-import { captureClock, matchReferences, photoGroup, references } from './geo-fill.ts';
+import {
+  captureClock,
+  dayGroups,
+  matchReferences,
+  photoGroup,
+  references,
+  selectionRange,
+  updateSelection,
+} from './geo-fill.ts';
 
 const moment = Date.parse('2026-01-01T00:00:00+08:00');
 function sample(offset: number, extras: Partial<GeoPhoto> = {}): GeoPhoto {
@@ -24,6 +32,37 @@ test('uses camera calendar days across New Year and only adjusts the matching cl
   expect(adjusted.range).toEqual({ from: '2025-12-29T16:00:00.000Z', until: '2026-01-01T16:00:00.000Z' });
   expect(input).toEqual(sample(2));
   expect(captureClock(input, 0).range.from).toBe('2025-12-30T16:00:00.000Z');
+});
+
+test('date headers select just their own section, even after crossing time zones', () => {
+  const photos = [sample(10), sample(1), sample(-1), sample(-2, { localDateTime: sample(10).localDateTime })];
+  expect([...dayGroups(photos)]).toEqual([
+    [0, ['10', '1']],
+    [2, ['-1']],
+    [3, ['-2']],
+  ]);
+});
+
+test('supports nonadjacent and backwards range selection without adding the photo in focus', () => {
+  const photos = [sample(10), sample(2), sample(-1, { camera: 'Other' }), sample(-50)];
+  const first = updateSelection(new Set(['2']), selectionRange(photos, '-50'), true)!;
+  expect([...first]).toEqual(['2', '-50']);
+  const range = selectionRange(photos, '2', '-50');
+  expect(range).toEqual(['2', '-1', '-50']);
+  expect([...updateSelection(first, range, true)!]).toEqual(['2', '-50', '-1']);
+  expect([...updateSelection(first, range, false)!]).toEqual([]);
+  expect(selectionRange(photos, '2', 'gone')).toEqual(['2']);
+  expect(selectionRange(photos, 'gone', '2')).toEqual([]);
+});
+
+test('applies overlapping selections up to 200 and rejects overflow without changing the batch', () => {
+  const ids = Array.from({ length: 200 }, (_, i) => String(i));
+  const full = updateSelection(new Set(['1']), ids, true)!;
+  expect(full.size).toBe(200);
+  expect(updateSelection(full, ['2', '201'], true)).toBeUndefined();
+  expect(updateSelection(full, ['2'], false)?.size).toBe(199);
+  expect(full.has('201')).toBe(false);
+  expect(full.has('2')).toBe(true);
 });
 
 test('chooses an actual photo across the antimeridian and excludes filled and invalid locations', () => {

@@ -42,7 +42,7 @@ export function references(photos: GeoPhoto[]) {
     .sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt));
 }
 
-function metres(a: GeoPoint, b: GeoPoint) {
+export function metres(a: GeoPoint, b: GeoPoint) {
   const toRad = Math.PI / 180;
   const half = (angle: number) => Math.sin((angle * toRad) / 2) ** 2;
   const h =
@@ -63,6 +63,44 @@ export function matchReferences(sorted: LocatedPhoto[], instant: number) {
   const suggestion =
     distance <= 100 && Math.max(earlier, later) <= 30 * minute ? (earlier <= later ? before : after) : undefined;
   return { before, after, distance, suggestion };
+}
+
+export const maxBatchSize = 200;
+
+// 跨时区往返会出现重复日期，每个标题只勾选其下已加载的一段照片。
+export function dayGroups(photos: GeoPhoto[]) {
+  const headers = new Map<number, string[]>();
+  let ids: string[] = [];
+  let previous: string | undefined;
+  for (const [index, photo] of photos.entries()) {
+    const day = photo.localDateTime.slice(0, 10);
+    if (day !== previous) {
+      previous = day;
+      ids = [];
+      headers.set(index, ids);
+    }
+    ids.push(photo.id);
+  }
+  return headers;
+}
+
+// 选区使用稳定的照片 ID。跨页追加和范围勾选都不能让未勾选的预览照片混入批次。
+export function selectionRange(photos: GeoPhoto[], target: string, anchor?: string) {
+  const start = anchor ? photos.findIndex((p) => p.id === anchor) : -1;
+  const end = photos.findIndex((p) => p.id === target);
+  if (end === -1) return [];
+  if (start < 0) return [target];
+  return photos.slice(Math.min(start, end), Math.max(start, end) + 1).map((p) => p.id);
+}
+
+export function updateSelection(selected: ReadonlySet<string>, ids: string[], add: boolean) {
+  const next = new Set(selected);
+  for (const id of ids) {
+    if (add) next.add(id);
+    else next.delete(id);
+  }
+  // 服务端按单批事务确认。超限时保留原选择，不能悄悄截断或分成部分成功的多批。
+  return next.size > maxBatchSize ? undefined : next;
 }
 
 // 分组仅用于用户显式勾选的批量确认。无机型时不把未知来源相互关联。
@@ -86,14 +124,14 @@ export function photoGroup(photos: GeoPhoto[], index: number, splits: ReadonlySe
   while (
     start > 0 &&
     adjacent(start - 1) &&
-    end - start < 199 &&
+    end - start < maxBatchSize - 1 &&
     Math.abs(Date.parse(photos[start - 1].takenAt) - Date.parse(target.takenAt)) <= 30 * minute
   )
     start--;
   while (
     end + 1 < photos.length &&
     adjacent(end) &&
-    end - start < 199 &&
+    end - start < maxBatchSize - 1 &&
     Math.abs(Date.parse(photos[end + 1].takenAt) - Date.parse(photos[start].takenAt)) <= 30 * minute
   )
     end++;

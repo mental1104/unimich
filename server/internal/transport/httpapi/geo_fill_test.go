@@ -19,6 +19,7 @@ type geoFillRecorder struct {
 	permissions  []string
 	owner, batch string
 	query        ports.GeoFillQuery
+	heatBounds   *ports.GeoHeatBounds
 	changed      int
 }
 
@@ -41,6 +42,10 @@ func (p *geoFillRecorder) GeoFillList(_ context.Context, owner string, q ports.G
 func (p *geoFillRecorder) GeoFillOptions(_ context.Context, owner string) (ports.GeoFillOptions, error) {
 	p.owner = owner
 	return ports.GeoFillOptions{Years: []int{2026}, Cameras: []string{"camera"}}, nil
+}
+func (p *geoFillRecorder) GeoFillHeat(_ context.Context, owner string, b *ports.GeoHeatBounds) ([]ports.GeoHeatPoint, error) {
+	p.owner, p.heatBounds = owner, b
+	return []ports.GeoHeatPoint{{ID: "sample", Latitude: -1, Longitude: 179, Count: 3}}, nil
 }
 func (p *geoFillRecorder) ConfirmGeoFill(_ context.Context, owner, batch string, ids []string, lat, lon float64, location domain.GeodataLocation) error {
 	if location.City == nil || *location.City != "Example" || lat != 0 || lon != -88 || len(ids) != 1 {
@@ -91,6 +96,28 @@ func TestGeoFillRoutes(t *testing.T) {
 	if p.owner != "viewer" {
 		t.Fatal("owner mismatch")
 	}
+	p.owner = ""
+	var heat struct {
+		Items []ports.GeoHeatPoint `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(call("/heat?west=170.5&south=-2&east=-175&north=3", "", 200)), &heat); err != nil ||
+		p.owner != "viewer" || p.heatBounds == nil || *p.heatBounds != (ports.GeoHeatBounds{West: 170.5, South: -2, East: -175, North: 3}) ||
+		len(heat.Items) != 1 || heat.Items[0] != (ports.GeoHeatPoint{ID: "sample", Latitude: -1, Longitude: 179, Count: 3}) {
+		t.Fatal(err, p.owner, p.heatBounds, heat)
+	}
+	call("/heat", "", 200)
+	if p.heatBounds != nil {
+		t.Fatal("frequent places should not use viewport bounds")
+	}
+	call("/heat?west=-180&south=-90&east=180&north=90", "", 200)
+	for _, q := range []string{
+		"west=10", "west=bad&south=0&east=30&north=1", "west=-181&south=0&east=0&north=1",
+		"west=0&south=-91&east=180&north=1", "west=0&south=1&east=2&north=1", "west=1&south=0&east=1&north=2",
+		"west=180&south=0&east=-180&north=1", "west=NaN&south=0&east=2&north=1", "west=0&south=0&east=2&north=Inf",
+		"west=0&west=1&south=0&east=2&north=1", "owner=other", "west=0&south=0&east=2&north=1&owner=other",
+	} {
+		call("/heat?"+q, "", 400)
+	}
 	call("?camera=X&year=2026&albumId="+id, "", 200)
 	if p.query.Camera != "X" || p.query.Mode != "missing" || p.query.Year != 2026 || p.query.AlbumID != id {
 		t.Fatal(p.query)
@@ -104,6 +131,7 @@ func TestGeoFillRoutes(t *testing.T) {
 	}
 	call("/confirm", selection, 403)
 	p.permissions = []string{"asset.update"}
+	call("/heat", "", 403)
 	call("/undo", "{}", 403)
 	p.permissions = []string{"asset.read", "asset.update"}
 	call("/embed", "{}", 403)
@@ -124,6 +152,7 @@ func TestGeoFillRoutes(t *testing.T) {
 		t.Fatal("undo failed")
 	}
 	p.permissions = nil
+	call("/heat", "", 401)
 	call("", "", 401)
 	call("/confirm", selection, 401)
 }

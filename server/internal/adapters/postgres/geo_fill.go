@@ -17,14 +17,17 @@ const (
 	geoFillOwner = `a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline'
  AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"`
 	geoFillCamera = `concat_ws(' ',nullif(trim(e.make),''),nullif(trim(e.model),''))`
-	geoFillFrom   = ` FROM asset a JOIN asset_exif e ON e."assetId"=a.id
+	geoFillBase   = ` FROM asset a JOIN asset_exif e ON e."assetId"=a.id
  LEFT JOIN asset_metadata m ON m."assetId"=a.id AND m.key='fork.geo-fill'
- WHERE ` + geoFillOwner + ` AND isfinite(e."dateTimeOriginal") AND isfinite(a."localDateTime")`
+ WHERE ` + geoFillOwner
+	geoFillFrom    = geoFillBase + ` AND isfinite(e."dateTimeOriginal") AND isfinite(a."localDateTime")`
 	geoFillMissing = `e.latitude IS NULL AND e.longitude IS NULL
  AND NOT coalesce(e."lockedProperties" && ARRAY['latitude','longitude','fork.geo-fill']::varchar[],false)
  AND (e.iso>0 OR e."fNumber">0 OR e."focalLength">0 OR nullif(trim(e."exposureTime"),'') IS NOT NULL)`
 	geoFillPoint = `e.latitude BETWEEN -90 AND 90 AND e.longitude BETWEEN -180 AND 180
  AND (e.latitude<>0 OR e.longitude<>0)`
+	geoFillReference = geoFillPoint + ` AND m."assetId" IS NULL
+ AND NOT coalesce('fork.geo-fill'=ANY(e."lockedProperties"),false)`
 	geoFillMatched = geoFillPoint + `
  AND 'fork.geo-fill'=ANY(e."lockedProperties")
  AND NOT (e."lockedProperties" && ARRAY['latitude','longitude']::varchar[])
@@ -61,8 +64,7 @@ func (s *MediaStore) GeoFillList(ctx context.Context, owner string, query ports.
 		}
 		limit = 1000
 		// 补过位置的照片不再作为参考，避免错误地点在多组照片中相互强化。
-		b.conditions = append(b.conditions, geoFillPoint, `m."assetId" IS NULL`,
-			`NOT coalesce('fork.geo-fill'=ANY(e."lockedProperties"),false)`,
+		b.conditions = append(b.conditions, geoFillReference,
 			`e."dateTimeOriginal">=`+b.bind(query.From), `e."dateTimeOriginal"<`+b.bind(query.Until))
 	default:
 		return page, &domain.Fault{Kind: domain.Invalid, Message: "Invalid location list"}

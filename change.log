@@ -1,3 +1,10 @@
+2026-12-13 Web 地图补位置增加周边热力图、常拍地点和跨组多选
+- 从 dev 51591aa27 开始，API 基于 cccee0544，最终同步到 720a197b4 并重建 Web，保留智能相簿共享和照片侧栏改动。沿用官方 v3.4.2，未同步上游。Web 3.4.2 的 GeoFillMap 和 geo-fill.query 新增默认开启的全部日期热力图，按视野更新，可关闭。保留前后三天参考照，显示最多三个相距至少约 75 米的常拍地点，选点使用实际照片坐标。缺少时间参考时可浏览首个常拍地点，不自动采用。
+- 新增只读 GET /api/fork/geo-fill/heat，见 openapi/README.md 和 Go 的 geo_fill、geo_fill_heat。仅限有 asset.read 权限的本人在线时间线照片，排除已补位置。常拍地点按 0.0004 度格子计数取前八，视野模式按范围最多返回 80×80 格含总数和代表照片。兼容跨日界线，无迁移，未改官方 SDK、worker、原生客户端或 EXIF 写回流程。
+- GeoFill、geo-fill 和英、简中、繁中文案支持单图勾选、多选网格、按已加载日期段选择、Shift 连选和跨页选择。最多 200 张，按照片 ID 显式提交，跨组必须主动选点，保留现有批量确认和撤销。手选位置随批次保留。修复无参考照时自动居中可能重复执行的问题。
+- Mac mini 内置盘复用依赖和缓存。Go application、httpapi 的 GeoFill 定向测试、linux/amd64 vet、隔离 PostgreSQL 17.12 的 TestGeoFillStore 通过，含 6401 张合成照片的 6400 格计数、权限、日界线、空视野及已补排除。Web Prettier、ESLint、tsc、svelte-check、Vite 和 10 项 Chromium 单测通过。Playwright 在本地和 NAS 的线上 Web 各通过 7 项模拟 API 测试，涵盖跨页多选、准确提交、撤销、写回核对和原地图。使用合成照片和公开底图验看桌面与窄屏。未修改私人照片，真实账号端到端、超大图库耗时及原生客户端未验证。
+- NAS linux/amd64 运行 unimich-api:geo-heat-1213-r1，镜像配置摘要一致。热力图两种请求匿名均 401。Web 核验 1353 个文件，API 重启后 /map 与构建首页 SHA-256 一致，健康和 ping 通过。20261213-geo-heat 保留记录和截图，已清理隔离数据库、Mac 成品镜像及传输包。回退时先核对后续独立发布，恢复 web-geo-heat-20261213/previous.tar.gz 和对应不可变资源，再按需恢复 geo-heat-1213/api-r1.previous。已确认的批次仍按原有补位置流程管理。
+
 2026-12-13｜Web 照片详情侧栏精简
 - 来源 dev cccee0544，沿用官方 v3.4.2 详情组件，本次未同步上游。移除 Web 查看器共用的 DetailPanelTasks、手动执行与轮询，保留后台任务、管理入口和 Fork 原有权限。API、数据库、SDK 和原生客户端无改动。
 - DetailPanel 及日期、描述、人物、星级、位置子组件缩减留白，合并相机和镜头信息，保留检索与编辑。按光圈、曝光时间、ISO、焦距横向展示已有值，地址分主次两行，缩短地图。detail-panel 和 face-editor 测试补齐地名与场景叠放模拟，并覆盖缺失参数和移除任务入口。

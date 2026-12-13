@@ -2,11 +2,7 @@ import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
-test('geo-fill compares nearby photos, confirms a group, undoes and reviews before embedding', async ({
-  page,
-  api,
-  data,
-}) => {
+test.beforeEach(async ({ page, api }) => {
   test.setTimeout(60_000);
   await page.addInitScript(() => {
     if (location.protocol.startsWith('http')) {
@@ -15,6 +11,12 @@ test('geo-fill compares nearby photos, confirms a group, undoes and reviews befo
     }
   });
   api.on({ getForkLocalizedNames: () => ({ json: [] }), getMapMarkers: () => ({ json: [] }) });
+});
+
+test('geo-fill compares nearby photos, confirms a group, undoes and reviews before embedding', async ({
+  page,
+  data,
+}) => {
   const assets = Array.from({ length: 7 }, () => factory.asset({ ownerId: data.user.id, width: 800, height: 600 }));
   data.addAssets(assets);
   const photo = (index: number, time: string) => ({
@@ -40,6 +42,7 @@ test('geo-fill compares nearby photos, confirms a group, undoes and reviews befo
     const request = route.request();
     const url = new URL(request.url());
     const action = url.pathname.split('/').at(-1);
+    if (action === 'heat') return route.fulfill({ json: { items: [] } });
     if (action === 'options') return route.fulfill({ json: { years: [2026], cameras: ['SONY ILCE-7M4'] } });
     if (action === 'geo-fill') {
       const mode = url.searchParams.get('mode');
@@ -96,6 +99,11 @@ test('geo-fill compares nearby photos, confirms a group, undoes and reviews befo
   await expect(item('after')).toContainText('16:10');
   expect(windows[0]).toBe('2026-12-10T16:00:00.000Z|2026-12-13T16:00:00.000Z');
   await expect(item('confirm')).toBeEnabled();
+  // 不能把当前预览的推荐坐标直接套到另一组照片。
+  await page.locator('[data-mark="' + targets[2].id + '"]').click();
+  await expect(item('confirm')).toBeDisabled();
+  await item('clear').click();
+  await expect(item('confirm')).toBeEnabled();
   await item('filters').click();
   await item('offset').fill('9');
   await item('offset').blur();
@@ -147,4 +155,107 @@ test('geo-fill compares nearby photos, confirms a group, undoes and reviews befo
   await page.getByRole('button', { name: 'back', exact: true }).click();
   await expect(page.getByRole('button', { name: 'geo_fill', exact: true })).toBeVisible();
   expect(commands).toEqual(['confirm', 'undo', 'confirm', 'embed']);
+});
+
+test('uses a frequent place for only the selected photos across groups, dates and pages', async ({ page, data }) => {
+  const assets = Array.from({ length: 6 }, () => factory.asset({ ownerId: data.user.id, width: 800, height: 600 }));
+  data.addAssets(assets);
+  const photos = assets.slice(0, 4).map(({ id }, i) => ({
+    id,
+    fileName: 'photo-' + i + '.jpg',
+    camera: 'Camera ' + i,
+    iso: 320,
+    takenAt: '2026-12-0' + (9 - Math.floor(i / 2)) + 'T14:0' + (5 - i) + ':00Z',
+    localDateTime: '2026-12-0' + (9 - Math.floor(i / 2)) + 'T14:0' + (5 - i) + ':00',
+  }));
+  const home = { id: assets[4].id, count: 52, latitude: 31.23875, longitude: 121.49142 };
+  const second = { id: assets[5].id, count: 24, latitude: 31.251, longitude: 121.462 };
+  const batch = '2d49491b-35d8-4590-8092-071bc4da3eca';
+  const actions: unknown[] = [];
+  const bounds: string[] = [];
+  let saved: string[] = [];
+  await page.route('**/api/fork/geo-fill**', async (route) => {
+    const request = route.request(),
+      url = new URL(request.url()),
+      params = url.searchParams;
+    const action = url.pathname.split('/').at(-1);
+    if (action === 'heat') {
+      if (url.search) {
+        expect([...params.keys()].sort()).toEqual(['east', 'north', 'south', 'west']);
+        bounds.push(url.search);
+      }
+      return route.fulfill({ json: { items: [home, second] } });
+    }
+    if (action === 'options') return route.fulfill({ json: { cameras: [], years: [] } });
+    if (action === 'geo-fill') {
+      if (params.get('mode') === 'references') return route.fulfill({ json: { items: [] } });
+      const more = params.has('cursor');
+      return route.fulfill({
+        json: {
+          items: (more ? photos.slice(3) : photos.slice(0, 3)).filter((p) => !saved.includes(p.id)),
+          nextCursor: more ? undefined : 'page-2',
+        },
+      });
+    }
+    const body = request.postDataJSON();
+    actions.push({ action, body });
+    if (action === 'confirm') {
+      saved = body.ids;
+      return route.fulfill({ json: { batch } });
+    }
+    saved = [];
+    return route.fulfill({ status: 204 });
+  });
+  const item = (key: string) => page.getByTestId('geo-fill-' + key);
+  const shot = (i: number) => page.locator('[data-photo="' + photos[i].id + '"]');
+  const mark = (i: number) => page.locator('[data-mark="' + photos[i].id + '"]');
+  await page.goto(Route.map({ zoom: 14, lat: 31.24, lng: 121.49 }));
+  await page.getByRole('button', { name: 'geo_fill', exact: true }).click();
+  await expect(item('heat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(item('hotspot')).toHaveCount(2);
+  await expect.poll(() => bounds.length).toBeGreaterThan(0);
+  await expect(item('confirm')).toBeDisabled();
+  await item('heat').click();
+  await expect(item('hotspot')).toHaveCount(0);
+  await item('heat').click();
+  await item('hotspot').first().click();
+  await expect(item('hotspot').first()).toHaveAttribute('aria-pressed', 'true');
+  await mark(1).click();
+  await expect(mark(0)).toHaveAttribute('aria-pressed', 'false');
+  await shot(2).click();
+  await expect(mark(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(item('hotspot').first()).toHaveAttribute('aria-pressed', 'true');
+  await item('grid').click();
+  await item('day').click();
+  await expect(shot(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(shot(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(shot(2)).toHaveAttribute('aria-pressed', 'false');
+  await item('day').click();
+  await expect(shot(1)).toHaveAttribute('aria-pressed', 'false');
+  await item('all').click();
+  for (const i of [0, 1, 2]) await expect(shot(i)).toHaveAttribute('aria-pressed', 'true');
+  await item('clear').click();
+  await expect(item('confirm')).toBeDisabled();
+  await shot(0).click();
+  await shot(2).click({ modifiers: ['Shift'] });
+  await expect(shot(1)).toHaveAttribute('aria-pressed', 'true');
+  await shot(0).click();
+  await shot(2).click();
+  await page.getByRole('button', { name: 'geo_fill_more', exact: true }).click();
+  await shot(3).click();
+  await expect(shot(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(shot(2)).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await item('hotspot').first().click();
+  await expect(item('hotspot').first()).toBeInViewport();
+  await item('confirm').click();
+  const ids = [photos[1].id, photos[3].id];
+  await expect(item('undo')).toBeVisible();
+  expect(actions).toEqual([{ action: 'confirm', body: { ids, latitude: home.latitude, longitude: home.longitude } }]);
+  await expect(shot(2)).toBeVisible();
+  await expect(shot(1)).toHaveCount(0);
+  await expect(item('confirm')).toBeDisabled();
+  await item('undo').click();
+  await expect(shot(1)).toHaveAttribute('aria-pressed', 'false');
+  expect(actions[1]).toEqual({ action: 'undo', body: { batch, ids } });
 });

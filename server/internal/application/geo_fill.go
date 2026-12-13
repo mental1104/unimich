@@ -46,6 +46,17 @@ func (s *GeoFill) Options(ctx context.Context, actor domain.Actor) (ports.GeoFil
 	return s.store.GeoFillOptions(ctx, actor.User.ID)
 }
 
+// Heat 不提供范围时只返回常拍地点。南北、东西边界必须围出非空区域。
+func (s *GeoFill) Heat(ctx context.Context, actor domain.Actor, b *ports.GeoHeatBounds) ([]ports.GeoHeatPoint, error) {
+	if b != nil {
+		if !(math.Abs(b.West) <= 180 && math.Abs(b.East) <= 180 && b.South >= -90 && b.North <= 90 &&
+			b.South < b.North && b.West != b.East && !(b.West == 180 && b.East == -180)) {
+			return nil, fault(domain.Invalid, "Invalid heat map bounds")
+		}
+	}
+	return s.store.GeoFillHeat(ctx, actor.User.ID, b)
+}
+
 func geoFillBatch(ids []string) error {
 	if len(ids) == 0 || len(ids) > 200 {
 		return fault(domain.Invalid, "Select 1 to 200 photos")

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -17,6 +18,7 @@ func (s *Server) geoFillRoutes(r chi.Router) {
 	}
 	s.route(r, "GET", root, "asset.read", false, s.geoFillList)
 	s.route(r, "GET", root+"/options", "asset.read", false, s.geoFillOptions)
+	s.route(r, "GET", root+"/heat", "asset.read", false, s.geoFillHeat)
 	s.route(r, "POST", root+"/confirm", "asset.update", false, s.geoFillConfirm)
 	s.route(r, "POST", root+"/undo", "asset.update", false, s.geoFillUndo)
 	s.route(r, "POST", root+"/embed", "asset.update", false, s.geoFillEmbed)
@@ -72,6 +74,35 @@ func (s *Server) geoFillOptions(w http.ResponseWriter, r *http.Request, actor do
 		return err
 	}
 	writeJSON(w, 200, options)
+	return nil
+}
+
+func (s *Server) geoFillHeat(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	if err := s.geoFillAccess(w, actor); err != nil {
+		return err
+	}
+	var bounds *ports.GeoHeatBounds
+	if r.URL.RawQuery != "" {
+		params, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || len(params) != 4 {
+			return invalidBody()
+		}
+		bounds = &ports.GeoHeatBounds{}
+		for name, target := range map[string]*float64{"west": &bounds.West, "south": &bounds.South, "east": &bounds.East, "north": &bounds.North} {
+			if len(params[name]) != 1 {
+				return invalidBody()
+			}
+			*target, err = strconv.ParseFloat(params.Get(name), 64)
+			if err != nil {
+				return invalidBody()
+			}
+		}
+	}
+	points, err := s.geoFill.Heat(r.Context(), actor, bounds)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, map[string][]ports.GeoHeatPoint{"items": points})
 	return nil
 }
 

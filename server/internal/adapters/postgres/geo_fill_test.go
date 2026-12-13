@@ -238,4 +238,61 @@ func TestGeoFillStore(t *testing.T) {
 	}
 	check(`SELECT count(*)=2 AND count(DISTINCT value->>'batch')=1 FROM asset_metadata
  WHERE "assetId"=ANY($1::uuid[]) AND key='fork.geo-fill'`, []string{id(102), id(103)})
+
+	t.Run("heat", func(t *testing.T) {
+		heat := func(b *ports.GeoHeatBounds) []ports.GeoHeatPoint {
+			t.Helper()
+			points, err := s.GeoFillHeat(ctx, owner, b)
+			if err != nil || points == nil {
+				t.Fatal(points, err)
+			}
+			return points
+		}
+		view := &ports.GeoHeatBounds{West: 121, South: 31, East: 122, North: 32}
+		if got := heat(view); len(got) != 0 {
+			t.Fatal(got)
+		}
+		seed(20, 35)
+		// 同一地点跨年份拍摄，包含没有 EXIF 日期的照片，参考坐标须来自真实照片。
+		exec(`UPDATE asset_exif SET latitude=31.25,longitude=121.2501 WHERE "assetId" BETWEEN $1 AND $2 OR "assetId" BETWEEN $3 AND $4`, id(4), id(10), id(19), id(24))
+		exec(`UPDATE asset_exif SET longitude=121.2502,"dateTimeOriginal"=NULL WHERE "assetId"=$1`, id(21))
+		exec(`UPDATE asset_exif SET longitude=121.25035,"dateTimeOriginal"='2025-12-01T00:00Z' WHERE "assetId"=$1`, id(22))
+		exec(`UPDATE asset_exif SET "lockedProperties"='{fork.geo-fill}' WHERE "assetId"=$1`, id(23))
+		exec(`INSERT INTO asset_metadata VALUES ($1,'fork.geo-fill','{}')`, id(24))
+		want := ports.GeoHeatPoint{ID: id(21), Latitude: 31.25, Longitude: 121.2502, Count: 3}
+		if got := heat(view); len(got) != 1 || got[0] != want {
+			t.Fatal(got)
+		}
+		// 最大边界归入末格，热点数量仍受限。缩小视野后重新细分。
+		exec(`UPDATE asset_exif SET latitude=32,longitude=122 WHERE "assetId"=$1`, id(25))
+		if got := heat(view); len(got) != 2 || got[0] != want || got[1].ID != id(25) {
+			t.Fatal(got)
+		}
+		if got := heat(&ports.GeoHeatBounds{West: 121.25, South: 31.25, East: 121.251, North: 31.251}); len(got) != 3 {
+			t.Fatal(got)
+		}
+		exec(`UPDATE asset_exif SET latitude=15,longitude=179 WHERE "assetId"=$1`, id(26))
+		exec(`UPDATE asset_exif SET latitude=15,longitude=-179 WHERE "assetId"=$1`, id(27))
+		exec(`UPDATE asset_exif SET latitude=15,longitude=substr("assetId"::text,35,2)::int WHERE "assetId" BETWEEN $1 AND $2`, id(28), id(35))
+		if got := heat(&ports.GeoHeatBounds{West: 179, South: 14, East: -179, North: 16}); len(got) != 2 || got[0].ID != id(26) || got[1].ID != id(27) {
+			t.Fatal(got)
+		}
+		if got := heat(nil); len(got) != 8 || got[1] != want {
+			t.Fatal(got)
+		}
+		// 覆盖全部 6400 格，另加东北角边界照片，验证没有丢掉或重复计算任何照片。
+		seed(10000, 16400)
+		exec(`UPDATE asset_exif SET latitude=-80+(n/80)+0.5, longitude=10+(n%80)+0.5
+ FROM (SELECT id, right(id::text,12)::int-10000 AS n FROM asset WHERE id BETWEEN $1 AND $2) a
+ WHERE "assetId"=a.id`, id(10000), id(16399))
+		exec(`UPDATE asset_exif SET latitude=0,longitude=90 WHERE "assetId"=$1`, id(16400))
+		full := heat(&ports.GeoHeatBounds{West: 10, South: -80, East: 90, North: 0})
+		var total int64
+		for _, point := range full {
+			total += point.Count
+		}
+		if len(full) != 6400 || full[0].Count != 2 || total != 6401 {
+			t.Fatal(len(full), total)
+		}
+	})
 }
