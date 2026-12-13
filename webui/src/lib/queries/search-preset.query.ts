@@ -21,6 +21,7 @@ export interface SearchPreset {
   name: string;
   conditions: SearchPresetConditions;
   folderId?: string | null;
+  sharedAlbumId?: string;
   coverAssetId?: string | null;
 }
 export const searchPresetsQueryKey = ['fork-search-presets'];

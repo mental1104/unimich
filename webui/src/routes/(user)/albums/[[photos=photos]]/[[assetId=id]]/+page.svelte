@@ -60,8 +60,14 @@
     ),
   };
 
-  const ownedAlbums = $derived(queries.ownedAlbums.data ?? []);
-  const sharedAlbums = $derived(queries.sharedAlbums.data ?? []);
+  const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
+  const mirrors = $derived(new Set(smartCatalog.data?.presets.map((p) => p.sharedAlbumId)));
+  const ownedAlbums = $derived((queries.ownedAlbums.data ?? []).filter((a) => !mirrors.has(a.id)));
+  const sharedAlbums = $derived(
+    (queries.sharedAlbums.data ?? []).filter(
+      (a) => $albumViewSettings.filter === AlbumFilter.Shared || !mirrors.has(a.id),
+    ),
+  );
   const preferences = $derived(browsePreferences('albums'));
   const sorting = $derived(photoOrder(preferences));
   let flat = $derived(preferences.read('flat') === 'true');
@@ -70,7 +76,6 @@
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
   ]);
-  const smartCatalog = createQuery(getSearchCatalogQuery, () => queryClient);
   // 首次加载时并行请求两份目录，避免只渲染规则并抢先为每张智能卡片请求封面。
   const loadingDirectory = $derived(directory.isPending || queries.ownedAlbums.isPending || smartCatalog.isPending);
   const folders = $derived(smartCatalog.data?.folders ?? []);

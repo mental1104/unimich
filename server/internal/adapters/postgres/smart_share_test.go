@@ -1,0 +1,91 @@
+package postgres
+
+import (
+	"errors"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/config"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
+	"github.com/mental1104/immich/server/internal/transport/httpapi"
+	"os"
+	"testing"
+)
+
+func TestSmartShareDatabase(t *testing.T) {
+	dsn := os.Getenv("UNIMICH_UNIFIED_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("dedicated PostgreSQL required")
+	}
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var isolated bool
+	if err = pool.QueryRow(ctx, `SELECT current_database()='unimich_search_test_small' AND to_regclass('public.asset') IS NULL`).Scan(&isolated); err != nil || !isolated {
+		t.Fatal("empty isolated database required")
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, e := pool.Exec(ctx, sql, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	exec(`CREATE TABLE "user"(id uuid primary key,"deletedAt" timestamptz);
+ CREATE TABLE album(id uuid primary key default gen_random_uuid(),"albumName" text,"customGroupName" text,"albumThumbnailAssetId" uuid,"deletedAt" timestamptz,"updatedAt" timestamptz);
+ CREATE TABLE album_user("albumId" uuid,"userId" uuid,role text,primary key("albumId","userId"));
+ CREATE TABLE user_metadata("userId" uuid,key text,value jsonb,primary key("userId",key));
+ CREATE TABLE fork_search_preset_folder(id uuid,"userId" uuid,name text);
+ CREATE TABLE fork_search_preset(id uuid primary key,"userId" uuid,name text,conditions jsonb,"folderId" uuid,"sortOrder" int default 0);
+ CREATE TABLE asset(id uuid primary key,"ownerId" uuid,"fileCreatedAt" timestamptz,visibility text,"deletedAt" timestamptz);
+ CREATE TABLE asset_exif("assetId" uuid,latitude float8,longitude float8);
+ CREATE TABLE album_asset("albumId" uuid,"assetId" uuid,primary key("albumId","assetId"));
+ CREATE TABLE shared_link("albumId" uuid);`)
+	const owner = "11000000-0000-4000-8000-000000000001"
+	const editor = "22000000-0000-4000-8000-000000000001"
+	const rule = "33000000-0000-4000-8000-000000000001"
+	exec(`INSERT INTO "user"(id) VALUES($1),($2)`, owner, editor)
+	exec(`INSERT INTO fork_search_preset(id,"userId",name,conditions) VALUES($1,$2,'Travel','{"geo":[30,118,500],"takenAfter":"2026-01-01","takenBefore":"2026-01-01"}')`, rule, owner)
+	exec(`INSERT INTO asset SELECT md5(i::text)::uuid,CASE WHEN i=3 THEN $2::uuid ELSE $1::uuid END,CASE WHEN i=5 THEN '2026-01-02' ELSE '2026-01-01' END::timestamptz,CASE WHEN i=4 THEN 'locked' ELSE 'timeline' END,NULL FROM generate_series(1,5)i`, owner, editor)
+	exec(`INSERT INTO asset_exif SELECT md5(i::text)::uuid,30,118 FROM generate_series(1,5)i WHERE i!=2`)
+	store := NewWorkerMediaStore(pool, config.IphoneBackup{})
+	store.smartFilter = func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) }
+	if _, err = store.SharePreset(ctx, editor, rule); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatal(err)
+	}
+	album, err := store.SharePreset(ctx, owner, rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO album_user VALUES($1,$2,'editor')`, album, editor)
+	check := func(n int) {
+		t.Helper()
+		var count int
+		if e := pool.QueryRow(ctx, `SELECT count(*) FROM album_asset aa JOIN album_user au USING("albumId") WHERE aa."albumId"=$1 AND au."userId"=$2`, album, editor).Scan(&count); e != nil || count != n {
+			t.Fatalf("expected %d got %d: %v", n, count, e)
+		}
+	}
+	check(1)
+	exec(`INSERT INTO asset_exif VALUES(md5('2')::uuid,30,118); INSERT INTO album_asset SELECT id,md5('3')::uuid FROM album`)
+	if err = store.refreshShares(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check(3)
+	exec(`UPDATE asset_exif SET latitude=40 WHERE "assetId"=md5('1')::uuid`)
+	if aid, e := store.SharePreset(ctx, owner, rule); e != nil || aid != album {
+		t.Fatal(aid, e)
+	}
+	check(2)
+	if _, e := store.UpdateSearchPreset(ctx, owner, rule, domain.SearchPresetInput{Name: "Bad", Conditions: []byte(`{"mediaType":"image"}`)}); e == nil {
+		t.Fatal("restricted update allowed")
+	}
+	if _, e := store.DeleteSearchPreset(ctx, owner, rule); e == nil {
+		t.Fatal("active share deleted")
+	}
+	exec(`DELETE FROM album_user WHERE role='editor'`)
+	if err = store.refreshShares(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
+}

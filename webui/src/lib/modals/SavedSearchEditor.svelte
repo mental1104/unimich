@@ -244,6 +244,7 @@
   }}
 >
   <ModalBody>
+    {#if preset?.sharedAlbumId}<p class="px-5 py-2 text-sm">{$t('smart_share_hint')}</p>{/if}
     <!-- 原生select和input同时指定前景/背景，展开的option沿用相同配色。 -->
     <fieldset disabled={busy} class="flex flex-col gap-5 p-5">
       <div class="grid gap-4 sm:grid-cols-2">

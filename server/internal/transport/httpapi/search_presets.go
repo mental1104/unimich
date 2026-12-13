@@ -16,6 +16,7 @@ type presetResponse struct {
 
 // presetCatalogResponse 为目录增加显式可空 folderId 与 coverAssetId，旧接口不受影响。
 type presetCatalogResponse struct {
+	SharedAlbumID string `json:"sharedAlbumId,omitempty"`
 	presetResponse
 	FolderID     *string `json:"folderId"`
 	CoverAssetID *string `json:"coverAssetId"`
@@ -37,6 +38,7 @@ func (s *Server) searchPresetRoutes(r chi.Router) {
 	s.route(r, "PATCH", base+"/folders/{id}/position", "userPreference.update", false, s.presetFolderMove)
 	s.route(r, "PATCH", base+"/folders/{id}", "userPreference.update", false, s.presetFolderUpdate)
 	s.route(r, "DELETE", base+"/folders/{id}", "userPreference.update", false, s.presetFolderDelete)
+	s.route(r, "POST", base+"/{id}/share", "album.share", false, s.presetShare)
 	s.route(r, "PATCH", base+"/{id}/cover", "userPreference.update", false, s.presetCover)
 	s.route(r, "PATCH", base+"/{id}/position", "userPreference.update", false, s.presetMove)
 	s.route(r, "PATCH", base+"/{id}", "userPreference.update", false, s.presetUpdate)
@@ -69,7 +71,7 @@ func (s *Server) presetCatalog(w http.ResponseWriter, r *http.Request, actor dom
 	}
 	presets := make([]presetCatalogResponse, 0, len(rows))
 	for _, row := range rows {
-		presets = append(presets, presetCatalogResponse{presetResponse: presetDTO(row), FolderID: row.FolderID, CoverAssetID: row.CoverAssetID})
+		presets = append(presets, presetCatalogResponse{SharedAlbumID: row.SharedAlbumID, presetResponse: presetDTO(row), FolderID: row.FolderID, CoverAssetID: row.CoverAssetID})
 	}
 	writeJSON(w, 200, struct {
 		Presets []presetCatalogResponse     `json:"presets"`

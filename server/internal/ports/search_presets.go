@@ -36,3 +36,8 @@ type SearchPresetStore interface {
 	// MoveSearchPreset 为 userID/id 在事务内移动 position，仅重排目标组；失败不写入。
 	MoveSearchPreset(ctx context.Context, userID, id string, position domain.SearchPresetPosition) (bool, error)
 }
+
+// SmartShareStore 仅允许为本人的智能相簿创建或刷新共享目录。
+type SmartShareStore interface {
+	SharePreset(context.Context, string, string) (string, error)
+}

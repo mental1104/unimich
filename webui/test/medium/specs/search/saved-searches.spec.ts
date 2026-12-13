@@ -681,3 +681,47 @@ test('saves a continuous travel interval and GPS circle', async ({ page, context
     },
   });
 });
+
+test('opens membership settings for a smart album and reuses the linked album', async ({
+  page,
+  context,
+  api,
+  data,
+}) => {
+  const id = crypto.randomUUID();
+  const album = factory.album({ albumName: '景区' });
+  data.addAlbums(album);
+  let calls = 0;
+  await context.route('**/api/fork/search-presets/**', async (route) => {
+    if (
+      route.request().method() === 'POST' &&
+      route
+        .request()
+        .url()
+        .endsWith('/' + id + '/share')
+    ) {
+      calls++;
+      return route.fulfill({ json: { albumId: album.id } });
+    }
+    return route.fulfill({
+      json: {
+        folders: [],
+        presets: [
+          { id, name: '景区', conditions: { geo: [30, 118, 500] }, sharedAlbumId: calls ? album.id : undefined },
+        ],
+      },
+    });
+  });
+  api.on({ searchAssets: () => ({ json: data.searchAssets({}) }) });
+  await page.goto(Route.savedSearches({ ruleId: id }));
+  await page
+    .getByRole('button', { name: '分享', exact: true })
+    .or(page.getByRole('button', { name: '共享', exact: true }))
+    .first()
+    .click();
+  await expect(page.getByRole('dialog').getByText(/仅共享本人时间线/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '管理共享', exact: true }).click();
+  await expect(page.getByRole('dialog').getByText(/仅共享本人时间线/)).toBeVisible();
+  expect(calls).toBe(1);
+});

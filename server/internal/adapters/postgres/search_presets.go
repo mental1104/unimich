@@ -48,6 +48,9 @@ func (s *MediaStore) SearchPresets(ctx context.Context, userID string, byPositio
 			result[i].CoverAssetID = &id
 		}
 	}
+	if byPosition {
+		return result, s.shareCatalog(ctx, userID, result)
+	}
 	return result, nil
 }
 
@@ -77,8 +80,19 @@ func (s *MediaStore) CreateSearchPreset(ctx context.Context, userID string, inpu
 
 // UpdateSearchPreset 在 ctx 下更新 userID/id；input 未提供 folderId 时保持旧归属。
 func (s *MediaStore) UpdateSearchPreset(ctx context.Context, userID, id string, input domain.SearchPresetInput) (domain.SearchPreset, error) {
-	r, e := s.q.UpdateSearchPreset(ctx, sqlcgen.UpdateSearchPresetParams{UserID: userID, ID: id, Name: input.Name, Conditions: input.Conditions, SetFolder: input.SetFolder, FolderID: input.FolderID})
-	return searchPresetModel(r), searchPresetError(e)
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return domain.SearchPreset{}, e
+	}
+	defer tx.Rollback(ctx)
+	r, e := s.q.WithTx(tx).UpdateSearchPreset(ctx, sqlcgen.UpdateSearchPresetParams{UserID: userID, ID: id, Name: input.Name, Conditions: input.Conditions, SetFolder: input.SetFolder, FolderID: input.FolderID})
+	if e != nil {
+		return domain.SearchPreset{}, searchPresetError(e)
+	}
+	if _, e = s.applyShare(ctx, tx, userID, id, r.Name, r.Conditions, false, input.SessionEdit); e != nil {
+		return domain.SearchPreset{}, e
+	}
+	return searchPresetModel(r), tx.Commit(ctx)
 }
 
 // DeleteSearchPreset 在 ctx 下删除 userID/id，返回实际影响一行与否。
@@ -98,6 +112,17 @@ func (s *MediaStore) DeleteSearchPreset(ctx context.Context, userID, id string) 
 		return false, e
 	}
 	if n == 1 {
+		var active bool
+		e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM user_metadata m JOIN album a ON a.id=(m.value->>'albumId')::uuid WHERE m."userId"=$1 AND m.key=$2 AND a."deletedAt" IS NULL AND (EXISTS(SELECT FROM album_user au WHERE au."albumId"=a.id AND au.role!='owner') OR EXISTS(SELECT FROM shared_link l WHERE l."albumId"=a.id)))`, userID, sharePrefix+id).Scan(&active)
+		if e != nil {
+			return false, e
+		}
+		if active {
+			return false, &domain.Fault{Kind: domain.Conflict, Message: "Remove album shares before deleting the rule"}
+		}
+		if _, e = tx.Exec(ctx, `DELETE FROM user_metadata WHERE "userId"=$1 AND key=$2`, userID, sharePrefix+id); e != nil {
+			return false, e
+		}
 		if e = q.ClearSearchPresetCover(ctx, sqlcgen.ClearSearchPresetCoverParams{UserId: userID, Column2: id}); e != nil {
 			return false, e
 		}

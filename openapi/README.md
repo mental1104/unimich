@@ -136,3 +136,9 @@ Date-only bounds retain their UTC day semantics. The optional preset `geo` tuple
 longitude (−180 to 180) and radius in meters (positive, at most 20015115). The circle includes
 its boundary, excludes missing coordinates and intersects other fields such as `takenAt`.
 The extension uses the Fork client wrapper and leaves the generated upstream SDK unchanged.
+
+### 智能相簿共享
+
+登录用户以 `POST /api/fork/search-presets/{id}/share` 创建或刷新自己规则的共享相簿。仅普通登录会话可用，要求 `album.share`，不接受客户指定的目标相簿、用户或结果 ID。返回 `{"albumId":"<uuid>"}`，首次调用只建立私有相簿。目录 `GET /api/fork/search-presets/catalog` 的规则项可含 `sharedAlbumId`。成员、角色、撤权和链接沿用相簿 API，不修改官方 SDK。
+
+共享按拥有者本人未删除的时间线内容计算，包括以后新增的匹配项。每分钟串行复核，单本限时 20 秒，失败保留上次完整成员关系并在下一轮重新计算。登录会话修改规则时同一事务更新结果。其他成员自己贡献的媒体保留，拥有者的照片以规则为准。排名搜索、归档及相簿归属条件拒绝自动共享。缺失定位不满足地理条件。成员或链接仍在时删除规则返回 409，取消全部共享后删除规则会保留独立的私有相簿。删除承载相簿后后台不自动重建。

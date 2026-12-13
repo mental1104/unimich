@@ -23,11 +23,12 @@
 
   type Props = {
     album: AlbumResponseDto;
+    smart?: boolean;
     readOnly?: boolean;
     onClose: () => void;
   };
 
-  let { album: initialAlbum, readOnly = false, onClose }: Props = $props();
+  let { album: initialAlbum, smart = false, readOnly = false, onClose }: Props = $props();
 
   const query = createQuery(
     () => getAlbumQuery(initialAlbum.id),
@@ -59,6 +60,7 @@
 <Modal title={readOnly ? $t('album') : $t('options')} {onClose} size="small">
   <ModalBody>
     <Stack gap={6}>
+      {#if smart}<Text size="small">{$t('smart_share_hint')}</Text>{/if}
       <div>
         <Text size="medium" fontWeight="semi-bold">{$t('settings')}</Text>
         <div class="mt-2 grid gap-y-3 ps-2">

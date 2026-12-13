@@ -77,8 +77,11 @@
   const groups = $derived.by(() => {
     const settings = $albumViewSettings;
     const match = albumMatcher(tree.search, directory.data, $t('ungrouped'), $t('album_category_default'));
+    const mirrors = new Set(presets.map((p) => p.sharedAlbumId));
     const albums = (regular.data ?? []).filter((a) =>
-      settings.filter === AlbumFilter.Shared ? a.shared : settings.filter !== AlbumFilter.Owned || isAlbumOwner(a),
+      settings.filter === AlbumFilter.Shared
+        ? a.shared
+        : !mirrors.has(a.id) && (settings.filter !== AlbumFilter.Owned || isAlbumOwner(a)),
     );
     const rules = settings.filter === AlbumFilter.Shared ? [] : smart;
     const custom = settings.sortBy === AlbumSortBy.Custom;

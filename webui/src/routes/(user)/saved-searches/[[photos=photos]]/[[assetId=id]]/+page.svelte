@@ -4,12 +4,15 @@
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
+  import AlbumOptionsModal from '#lib/modals/AlbumOptionsModal.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
+  import { albumsQueryKey, getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery, searchPresetCoverMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
+  import { getBaseUrl } from '@immich/sdk';
   import { Button, modalManager } from '@immich/ui';
   import { mdiArrowLeft, mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -35,6 +38,42 @@
       selectingCover = false;
     } finally {
       savingCover = false;
+    }
+  }
+  let sharing = $state(false);
+  let shareError = $state(false);
+  const unsupported = $derived(
+    preset?.conditions.query ||
+      preset?.conditions.queryAssetId ||
+      preset?.conditions.albumStatus ||
+      preset?.conditions.isArchive,
+  );
+  async function share() {
+    const rule = preset;
+    if (!rule || sharing) return;
+    sharing = true;
+    shareError = false;
+    try {
+      let id = rule.sharedAlbumId;
+      if (!id) {
+        const response = await fetch(getBaseUrl() + '/fork/search-presets/' + rule.id + '/share', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!response.ok) throw new Error('Share failed');
+        const result = await response.json();
+        id = result.albumId;
+        await catalog.refetch();
+      }
+      await queryClient.invalidateQueries({ queryKey: albumsQueryKey });
+      const list = await queryClient.fetchQuery(getAllAlbumsQuery());
+      const album = list.find((item) => item.id === id);
+      if (!album) throw new Error('Album missing');
+      if (requestedId === rule.id) await modalManager.show(AlbumOptionsModal, { album, smart: true });
+    } catch {
+      shareError = true;
+    } finally {
+      sharing = false;
     }
   }
   const browse = $derived(preset ? albumBrowse('smart:' + preset.id, preset.conditions) : undefined);
@@ -82,8 +121,21 @@
               onclick={() => setCover(null)}>{$t('saved_searches_auto_cover')}</Button
             >{/if}
         {/if}
+        <Button
+          size="small"
+          variant="ghost"
+          disabled={sharing || Boolean(unsupported)}
+          title={$t(unsupported ? 'smart_share_unsupported' : 'smart_share_hint')}
+          onclick={share}>{$t(preset.sharedAlbumId ? 'smart_share_manage' : 'share')}</Button
+        >
+        {#if preset.sharedAlbumId}<Button
+            size="small"
+            variant="ghost"
+            href={Route.viewAlbum({ id: preset.sharedAlbumId })}>{$t('smart_share_view')}</Button
+          >{/if}
         <Button size="small" variant="ghost" leadingIcon={mdiPencilOutline} onclick={edit}>{$t('edit')}</Button>{/if}
     </div>{/snippet}
+  {#if shareError}<p class="p-3 text-red-500" role="alert">{$t('smart_share_error')}</p>{/if}
   {#if catalog.isPending}<p role="status" class="p-8 text-sm">{$t('loading')}</p>
   {:else if catalog.isError}<div class="p-8"><Button onclick={() => catalog.refetch()}>{$t('retry')}</Button></div>
   {:else if preset && searchTerms && browse}

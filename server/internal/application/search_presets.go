@@ -62,6 +62,7 @@ func (s *SearchPresets) Save(ctx context.Context, actor domain.Actor, id string,
 		return domain.SearchPreset{}, e
 	}
 	var value domain.SearchPreset
+	input.SessionEdit = actor.Session != nil && actor.Key == nil && actor.SharedLink == nil
 	var e error
 	if id == "" {
 		value, e = s.store.CreateSearchPreset(ctx, actor.User.ID, input)
@@ -129,4 +130,14 @@ func (s *SearchPresets) MoveFolder(ctx context.Context, actor domain.Actor, id s
 		return fault(domain.Missing, "Search folder position not found")
 	}
 	return nil
+}
+
+// Share 只接受本人登录会话。创建共享目录不会主动邀请任何人。
+func (s *SearchPresets) Share(ctx context.Context, actor domain.Actor, id string) (string, error) {
+	store, ok := s.store.(ports.SmartShareStore)
+	if !ok || actor.Session == nil || actor.SharedLink != nil || actor.Key != nil {
+		return "", fault(domain.Forbidden, "Login session required")
+	}
+	album, err := store.SharePreset(ctx, actor.User.ID, id)
+	return album, presetError(err, false)
 }

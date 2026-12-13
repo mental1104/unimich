@@ -1,3 +1,9 @@
+2026-12-13 Web 智能相簿按规则自动共享
+- 基于 dev aeb01ec1e，沿用官方 v3.4.2，无上游同步。NAS 最终构建包含同时上线的 GPS 补全 4c1ca98fc，提交范围独立。Go smart_share、search_presets 和 app/run.go 使用 user_metadata 绑定自有相簿并复用 album_user、album_asset 与现有授权，新增登录会话 POST /api/fork/search-presets/{id}/share 及目录可选 sharedAlbumId，见 openapi/README.md。无迁移、官方 SDK 或原生端修改。
+- Web 3.4.2 智能相簿详情支持打开成员与链接管理、查看共享内容，侧栏和普通目录去重。拥有者的未删除时间线按规则取差集，编辑者自己贡献的内容保留。改规则同事务更新，每分钟串行复核，每本最多 20 秒，故障保留上一次结果。排名、归档和相簿归属规则拒绝自动共享，既有成员与链接需先撤销才能删规则。
+- Mac 内置盘复用 Go 和 Web 缓存。HTTP、应用定向测试、linux/amd64 vet 和隔离 PostgreSQL 17 测试通过，覆盖跨账号拒绝、定位补齐、退出范围、编辑者贡献与撤权。ESLint、TypeScript、Svelte 和 Vite 通过，Chromium 本地与 NAS 页面各 25 项模拟接口测试通过。合并构建 r2 漏定时启动行，已校对并替换为 smartshare-1213-r3。NAS 镜像摘要、1353 个 Web 文件、健康检查及匿名 401 通过。真实编辑者设备未验证。
+- 交付 20261213-smart-share 留存校验和日志，回收临时构建目录及传输包，保留复用依赖。回退可恢复 web-smartshare-20261213/previous.tar.gz 与原位不可变资源及 smartshare-1213/api-r2.previous，保护后续独立部署。回退会停止动态同步但保留最后一次共享结果；恢复原关系需另用受保护备份并复核后续成员变动。
+
 2026-12-13 Web 地图补位置和照片 GPS 版本写回
 - 来源 dev aeb01ec1e 与独立 codex/geo-fill 工作区，沿用官方 v3.4.2，未同步上游。Web 3.4.2 在 PhotoMapControls 和地图页接入 geo-fill，按拍摄时间浏览本人缺经纬度且有光圈、ISO、焦距或快门的照片，按相机、年份或相簿筛选。地图加载前一天、当天和后一天的全部分页参考照，前后各半小时内且相距不超过 100 米时才推荐最近一张，不自动写入。保留选点、地点搜索、临时相机校时、拆组和批量撤销，新增英、简中和繁中文案。
 - 新增 Go application、postgres、storage、httpapi 的 geo_fill 与 geo_fill_embed，接口见 openapi/README.md。确认、撤销在事务中校验本人、位置和批次，仅变更图库。复用 asset_metadata 和 lockedProperties 的 fork.geo-fill 标记，已补照片不作参考。普通 GPS 编辑解除补位锁，worker_metadata 和侧车流程保留独立位置及时间保护。sqlc 1.31.1 重新生成，无迁移、官方 SDK 或移动端代码变更。
