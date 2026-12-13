@@ -82,7 +82,14 @@
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   const personId = $derived(data.person.id);
   const preferences = $derived(browsePreferences(`person:${personId}`));
-  let ratings = $derived(preferences.ratings(page.url.searchParams.get('ratings')));
+  // 人物列表携带的是默认筛选，优先恢复此人的快照。直接链接仍可临时指定星级。
+  let ratings = $derived(
+    preferences.ratings(
+      page.url.searchParams.has(QueryParameter.PREVIOUS_ROUTE)
+        ? (preferences.read('ratings') ?? page.url.searchParams.get('ratings'))
+        : page.url.searchParams.get('ratings'),
+    ),
+  );
   function selectRatings(next: (number | null)[]) {
     ratings = preferences.saveRatings(next);
     if (page.url.searchParams.has('ratings')) {

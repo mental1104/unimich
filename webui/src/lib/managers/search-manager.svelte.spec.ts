@@ -5,7 +5,7 @@ import { editableSizes } from '#lib/utils/pixel-sizes.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 import { goto } from '$app/navigation';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock('#lib/managers/auth-manager.svelte.ts', () => ({ authManager: { authenticated: true, user: { id: 'test' } } }));
 
 describe('SearchManager', () => {

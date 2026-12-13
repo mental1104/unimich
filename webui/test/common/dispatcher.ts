@@ -97,6 +97,10 @@ export class Dispatcher {
   }
 
   async dispatch(method: string, url: URL, body: unknown): Promise<Response> {
+    if (url.pathname.startsWith('/api/fork/browse-preferences/')) {
+      if (method === 'GET') return { status: 200, json: {} };
+      if (method === 'PATCH') return { status: 204 };
+    }
     // Web 时间线默认读取个人目录。非默认范围与写入由相簿场景单独模拟。
     if (method === 'GET' && url.pathname === '/api/fork/album-categories') {
       return { status: 200, json: { categories: [], groups: [], timelineExclusions: [] } };

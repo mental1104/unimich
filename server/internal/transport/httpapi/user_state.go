@@ -14,6 +14,8 @@ import (
 
 // userRoutes 为 r 注册已实现的会话、用户状态和偏好入口，所有业务请求仍经应用层权限检查。
 func (s *Server) userRoutes(r chi.Router) {
+	s.route(r, "GET", "/api/fork/browse-preferences/{scope}", "userPreference.read", false, s.browseSnapshot)
+	s.route(r, "PATCH", "/api/fork/browse-preferences/{scope}", "userPreference.update", false, s.browseSnapshot)
 	// 个人偏好和引导沿用上游独立scope；user.read/update不能代替这些API Key权限。
 	s.route(r, "GET", "/api/users/me/preferences", "userPreference.read", false, s.preferences)
 	s.route(r, "PUT", "/api/users/me/preferences", "userPreference.update", false, s.updatePreferences)

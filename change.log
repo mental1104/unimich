@@ -1,3 +1,9 @@
+2026-12-13 按相簿和人物保存浏览配置快照
+- 来源 dev 195a569b7，Web 合入 3b58da7d5 的地图改动后构建。沿用官方 v3.4.2，未同步上游。Go Identity、PostgreSQL、userRoutes 和 browse_snapshot 新增 /api/fork/browse-preferences/{scope} GET、PATCH。校验当前账号、偏好权限、UUID、类型和字段。沿用 user_metadata 的 JSONB，账号与普通相簿、智能相簿、人物 ID 分行，按字段原子合并，初次导入不覆盖既有快照。无迁移，不改变官方偏好、SDK 或原生端。扩展见 openapi/README.md，旧 verify.mjs 依赖已移除的 Nest 编译产物，未运行。
+- Web 3.4.2 browse-preferences、browse-snapshot 及相簿、人物和范围搜索页面加载快照，同对象顺序写入。保存排序和星级，相簿另存媒体类型与仅收藏。随机模式重开时重新洗牌。保留浏览器回退，读取空快照才导入已有个人选项，不保存临时搜索和随机种子。
+- Mac 内置盘复用依赖。Go 个人权限和快照 HTTP 定向测试、隔离 PostgreSQL 17 JSONB 测试通过，另用模拟会话经真实路由和 PostgreSQL 回读 3 类 9 个对象。初测 macOS 不能编译 Linux 存储依赖，改为 Linux ARM64 容器执行数据库测试。无关 Worker 清单测试缺少 docs/engineering/go-worker/inventory.json，未通过。Web ESLint、tsc、Svelte 检查、Vite、20 项单测通过。修正动态导入初始化问题、测试路由残留及等待随机缩略图的时序后，本地 Chromium 32 项通过，末次增强断言后相关 5 项复测通过，线上页面 32 项通过。使用模拟接口，真实账号跨设备、其他浏览器及原生端未验证。
+- API linux/amd64 unimich-api:browsejsonb-1213-r1 构建、传输及 NAS 镜像摘要核对通过，未登录读写均为 401。Web 1335 文件核验通过，刷新入口后服务健康。交付 20261213-browse-jsonb，API 包已由核验任务回收，清理隔离测试容器，服务端 181 MiB、Web 223 MiB 和传输包 22 MiB 移入废纸篓。异常撤销本提交重建，或确认无后续发布后先恢复 web-browse-jsonb-20261213/previous.tar.gz 再恢复 browsejsonb-1213/api-r1.previous，保留 JSONB 快照。
+
 2026-12-13 Web 地图筛选空结果提示
 - 来源 dev 195a569b7，沿用官方 v3.4.2，未同步上游。地图 +page.svelte 在星级变化后恢复已打开的区域面板，保留关闭偏好。MapTimelinePanel.svelte 对零标记直接显示「暂无结果」，对已完成加载的空时间线复用 Timeline 的 empty 插槽，保留排序、关闭和后续筛选。新增英、简中、繁中地图文案及 map-selection.spec.ts 回归用例。未改 API、SDK、数据库和原生端。
 - Mac 内置盘隔离副本复用依赖。Web 3.4.2 旧页面新增测试未找到提示，修改后本地 Chromium 地图及评级 16 项和简体中文切换验证通过。ESLint、补齐隔离目录生成类型 rootDirs 的 tsc、Vite 通过。额外带 tsconfig 的 svelte-check 报照片与视频 page.spec.ts 两处类型错误和 125 项警告，未涉及地图。

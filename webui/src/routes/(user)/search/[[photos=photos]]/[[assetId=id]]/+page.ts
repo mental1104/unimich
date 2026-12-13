@@ -4,6 +4,7 @@ import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
 import { Route } from '#lib/route.ts';
 import { authenticate } from '#lib/utils/auth.ts';
+import { loadBrowsePreferences } from '#lib/utils/browse-preferences.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { normalizeLegacyDescriptionSearch } from '#lib/utils/search-mode.ts';
 import { error, redirect } from '@sveltejs/kit';
@@ -26,6 +27,7 @@ export const load = (async ({ url }) => {
     const match = /^(album|rule):([\w-]+)$/.exec(key);
     if (!match) error(400, $t('search_scope_unavailable'));
     const [, kind, id] = match;
+    await loadBrowsePreferences(kind === 'album' ? `album:${id}` : `album:smart:${id}`);
     if (kind === 'album') {
       const album = await queryClient.query({ ...getAlbumInfoQuery(id), staleTime: 60_000 });
       scope = { key, name: album.albumName || $t('album'), albumId: id };

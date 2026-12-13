@@ -1,0 +1,64 @@
+package application
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	"github.com/mental1104/immich/server/internal/domain"
+)
+
+var browseScope = regexp.MustCompile(`^(album:(smart:)?|person:)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+func validBrowseOption(scope, key, value string) bool {
+	switch key {
+	case "sort":
+		return value == "random" || value == "oldest" || value == "latest"
+	case "ratings":
+		if value == "all" {
+			return true
+		}
+		if len(value) > 11 {
+			return false
+		}
+		var seen [6]bool
+		for _, s := range strings.Split(value, ",") {
+			if len(s) != 1 || s[0] < '0' || s[0] > '5' || seen[s[0]-'0'] {
+				return false
+			}
+			seen[s[0]-'0'] = true
+		}
+		return true
+	case "media":
+		return strings.HasPrefix(scope, "album:") && (value == "all" || value == "IMAGE" || value == "VIDEO")
+	case "albumFilter":
+		return strings.HasPrefix(scope, "album:") && (value == "all" || value == "favorite")
+	}
+	return false
+}
+
+// 快照是个人偏好，不读取相簿或人物数据，也不授予相应资源的访问权限。
+func (s *Identity) BrowseSnapshot(ctx context.Context, actor domain.Actor, scope string) (map[string]string, error) {
+	if err := s.Authorize(actor, "userPreference.read", false); err != nil {
+		return nil, err
+	}
+	if !browseScope.MatchString(scope) {
+		return nil, fault(domain.Invalid, "Invalid scope")
+	}
+	return s.store.BrowseSnapshot(ctx, actor.User.ID, scope)
+}
+
+func (s *Identity) SaveBrowseSnapshot(ctx context.Context, actor domain.Actor, scope string, patch map[string]string, initial bool) error {
+	if err := s.Authorize(actor, "userPreference.update", false); err != nil {
+		return err
+	}
+	if !browseScope.MatchString(scope) || len(patch) == 0 {
+		return fault(domain.Invalid, "Invalid snapshot")
+	}
+	for k, v := range patch {
+		if !validBrowseOption(scope, k, v) {
+			return fault(domain.Invalid, "Invalid browse option")
+		}
+	}
+	return s.store.MergeBrowseSnapshot(ctx, actor.User.ID, scope, patch, initial)
+}

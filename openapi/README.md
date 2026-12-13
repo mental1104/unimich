@@ -91,3 +91,18 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 ### 自定义像素尺寸
 
 Web 搜索和智能相簿编辑器使用同一套宽高条件。已保存条件 `pixelSizes` 与结构化查询 `filter.forkPixelSize.in` 均为 1 至 32 个字符串。每组为 `宽x高`，两边均为 1 至 999999 的整数，例如 `1179x2556`。后缀 `:rotate` 同时匹配交换宽高。特殊项 `tall-portrait` 保留上述历史竖图范围。组内宽高一起匹配，多组取并集，和其他条件取交集。可用于照片或视频，不占用文件名规则的 or 分支。旧截图分类继续可查，在编辑器中展开为可修改的尺寸。此扩展沿用现有鉴权，无需修改官方 SDK。
+
+### Web 相簿与人物浏览快照
+
+`GET /api/fork/browse-preferences/{scope}?userId={当前账号 UUID}` 返回该账号在指定对象上保存的 JSON 对象，未保存时返回 `{}`。普通相簿使用 `album:<UUID>`，智能相簿使用 `album:smart:<UUID>`，人物使用 `person:<UUID>`。读取和修改分别需要 `userPreference.read` 和 `userPreference.update` 权限。服务端核对当前登录账号，快照不授予对象访问权。
+
+向同一地址发送 `PATCH`，例如 `{"sort":"random","ratings":"5,4,0"}`。成功返回 204。字段按对象合并，不影响其他字段或其他对象。仅在导入旧浏览器偏好时追加 `&initial=true`，已有快照保持不变。
+
+| 字段 | 取值 | 适用范围 |
+| --- | --- | --- |
+| `sort` | `latest`、`oldest`、`random` | 相簿和人物，随机种子不持久化 |
+| `ratings` | `all` 或英文逗号分隔的不重复 0–5，0 代表未评级 | 相簿和人物 |
+| `media` | `IMAGE`、`VIDEO`、`all` | 普通和智能相簿 |
+| `albumFilter` | `favorite`、`all` | 普通和智能相簿 |
+
+Web 在打开对应页面时读取快照，未设置的选项沿用页面默认值。数据库沿用 `user_metadata`，以账号和 `fork-browse:<scope>` 为键、以 JSONB 存储选项。该扩展由 Web 直接访问，不改变官方偏好 DTO 或生成的 SDK。

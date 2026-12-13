@@ -18,6 +18,8 @@ type UserDirectoryPolicy interface {
 // IdentityStore 定义身份用例的最小持久化能力；所有 ctx 取消都必须向数据库传播。
 // 方法返回独立领域值及错误；除非特别说明，写入成功返回 nil 错误。
 type IdentityStore interface {
+	BrowseSnapshot(context.Context, string, string) (map[string]string, error)
+	MergeBrowseSnapshot(context.Context, string, string, map[string]string, bool) error
 	UserStateStore
 	// UnlinkAllOAuthAccounts 在 ctx 下清空全部用户的 OAuth ID，包括已软删用户；不撤销已有会话。
 	UnlinkAllOAuthAccounts(ctx context.Context) error
