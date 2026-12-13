@@ -590,6 +590,8 @@
     const operators: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' };
     return Object.entries(filter)
       .flatMap(([field, conditions]) => {
+        if (field === 'forkGroups')
+          return $t('rule_groups') + ' · ' + (conditions as unknown as { any: unknown[] }).any.length;
         if (field === 'forkGeo')
           return $t('geo_circle') + ' · ' + circleLabel((conditions as unknown as { within: Circle }).within);
         if (field === 'takenAt')

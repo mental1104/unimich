@@ -74,6 +74,7 @@ const (
 	SearchNumbers
 	SearchHash
 	SearchHashes
+	SearchGroups
 )
 
 // SearchValue 保存已校验的标量或列表；Null 仅用于明确允许 eq/ne null 的字段。
@@ -88,6 +89,7 @@ type SearchValue struct {
 	Numbers []float64
 	Hash    []byte
 	Hashes  [][]byte
+	Groups  []SearchBranch `json:",omitempty"`
 }
 
 // SearchCondition 表示一个字段的一个操作，同字段多个操作按 AND 组合。
@@ -97,7 +99,7 @@ type SearchCondition struct {
 	Value    SearchValue
 }
 
-// SearchBranch 不包含递归 OR，保持既有筛选树只允许顶层的一组 OR 分支。
+// SearchBranch 的普通 or 只允许出现在顶层，智能相簿的有限分组由 SearchGroups 单独校验。
 type SearchBranch struct{ Conditions []SearchCondition }
 
 // StructuredSearch 保存新形状及其经过用例解析的偏移；Cursor/Page 保留未提供与显式值的区别。

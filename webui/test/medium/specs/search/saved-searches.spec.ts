@@ -788,3 +788,73 @@ test('sharing replaces linked albums with active smart rules and keeps incoming 
   await expect(link).toHaveAttribute('href', new RegExp(id));
   await expect(sidebar.getByText(/旧入口|私人精选/)).toHaveCount(0);
 });
+
+test('pairs capture intervals with GPS circles and directories across OR groups', async ({
+  page,
+  context,
+  api,
+  data,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 960 });
+  const id = crypto.randomUUID();
+  const first = {
+    takenAfter: '2026-01-01',
+    takenBefore: '2026-01-01',
+    geo: [30, 118, 500],
+    directory: { path: '/a', recursive: false },
+  };
+  const preset = { id, name: '两次旅行', folderId: null, conditions: first };
+  let saved;
+  await context.route('**/api/fork/search-presets/**', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { folders: [], presets: [preset] } });
+    saved = route.request().postDataJSON();
+    Object.assign(preset, saved);
+    await route.fulfill({ json: preset });
+  });
+  api.on({ searchAssets: () => ({ json: data.searchAssets({}) }) });
+  await page.goto(Route.savedSearches({ ruleId: id }));
+  const edit = page.getByRole('button', { name: '编辑', exact: true });
+  await edit.click();
+  const d = page.getByRole('dialog');
+  await d.getByRole('button', { name: '添加「或」条件组' }).click();
+  await d.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(d.getByRole('alert')).toBeVisible();
+  const select = d.locator('#search-rule-field');
+  const add = d.getByRole('button', { name: '添加条件' });
+  for (const field of ['takenAfter', 'takenBefore']) {
+    await select.selectOption(field);
+    await d.locator('input[type=date]').fill('2026-02-01');
+    await d.locator('input[type=time]').fill(field === 'takenAfter' ? '10:30:23' : '11:45:09');
+    await add.click();
+  }
+  await select.selectOption('geo');
+  for (const [i, v] of ['31', '119', '800'].entries()) await d.getByRole('spinbutton').nth(i).fill(v);
+  await add.click();
+  await select.selectOption('directory');
+  await d.locator('form input[type=text]').fill('/b');
+  await add.click();
+  await d.getByRole('button', { name: '公共条件', exact: true }).click();
+  await select.selectOption('isFavorite');
+  await add.click();
+  await d.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(d).toHaveCount(0);
+  expect(saved).toMatchObject({
+    conditions: {
+      isFavorite: true,
+      anyOf: [
+        first,
+        {
+          takenAfter: '2026-02-01T10:30:23+00:00',
+          takenBefore: '2026-02-01T11:45:09+00:00',
+          geo: [31, 119, 800],
+          directory: { path: '/b', recursive: true },
+        },
+      ],
+    },
+  });
+  await edit.click();
+  await d.getByRole('button', { name: '条件组 2', exact: true }).click();
+  await expect(d.getByRole('button', { name: /编辑: .*11:45:09/ })).toBeVisible();
+  await d.getByRole('button', { name: '删除当前组' }).click();
+  await expect(d.getByRole('button', { name: '条件组 2', exact: true })).toHaveCount(0);
+});

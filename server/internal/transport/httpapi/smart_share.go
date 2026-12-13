@@ -10,6 +10,10 @@ import (
 
 // SmartShareFilter 只编译已保存且重新校验过的规则。未知条件不能静默省略后扩大共享范围。
 func SmartShareFilter(raw json.RawMessage) (domain.StructuredSearch, error) {
+	return compilePresetFilter(raw, true)
+}
+
+func compilePresetFilter(raw json.RawMessage, shared bool) (domain.StructuredSearch, error) {
 	var empty domain.StructuredSearch
 	normalized, err := presetConditions(raw)
 	if err != nil {
@@ -30,6 +34,8 @@ func SmartShareFilter(raw json.RawMessage) (domain.StructuredSearch, error) {
 	var or []any
 	for field, v := range fields {
 		switch field {
+		case "anyOf":
+			put("forkGroups", "any", v)
 		case "geo":
 			put("forkGeo", "within", v)
 		case "takenAfter", "takenBefore":
@@ -107,7 +113,9 @@ func SmartShareFilter(raw json.RawMessage) (domain.StructuredSearch, error) {
 	if len(filter) == 0 && len(or) == 0 {
 		return empty, invalidBody()
 	}
-	put("visibility", "eq", "timeline")
+	if shared {
+		put("visibility", "eq", "timeline")
+	}
 	obj := map[string]any{}
 	for k, v := range filter {
 		obj[k] = v

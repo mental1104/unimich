@@ -22,3 +22,24 @@ func TestSmartShareFilter(t *testing.T) {
 		t.Fatal(q, e)
 	}
 }
+
+func TestPresetGroups(t *testing.T) {
+	const groups = `[{"geo":[30,118,500],"takenBefore":"2026-01-01"},{"directory":{"path":"/test","recursive":false},"fileName":{"operator":"startsWith","values":["a","b"]}}]`
+	q, e := SmartShareFilter([]byte(`{"anyOf":` + groups + `,"isFavorite":true}`))
+	if e != nil || len(q.Filter.Conditions) != 3 {
+		t.Fatal(q, e)
+	}
+	b, e := parseSearchBranch([]byte(`{"forkGroups":{"any":`+groups+`}}`), true)
+	if e != nil || len(b.Conditions) != 1 {
+		t.Fatal(e)
+	}
+	g := b.Conditions[0].Value.Groups
+	if len(g) != 2 || len(g[0].Conditions) != 2 || len(g[1].Conditions) != 3 || len(g[1].Conditions[0].Value.Groups) != 2 {
+		t.Fatal(g)
+	}
+	for _, bad := range []string{`[]`, `[{}]`, `[{"query":{"type":"smart","value":"test"}}]`, `[{"anyOf":[{"city":"a"}]}]`, `[{"isArchive":true}]`, `[{"geo":[1,2,0]}]`, `[{"takenAfter":"2026-01-02","takenBefore":"2026-01-01"}]`, `[{"directory":{"path":"/a/../b","recursive":true}}]`} {
+		if _, e := SmartShareFilter([]byte(`{"isFavorite":true,"anyOf":` + bad + `}`)); e == nil {
+			t.Fatal(bad)
+		}
+	}
+}

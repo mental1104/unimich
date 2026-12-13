@@ -62,7 +62,11 @@
       (groupName ? (folders.find((f) => f.name.trim() === groupName)?.id ?? 'group:' + groupName) : ''),
   );
 
-  let atoms = $state(getSearchConditionAtoms(editableSizes(preset?.conditions ?? conditions), $t));
+  const { anyOf = [], ...common } = preset?.conditions ?? conditions;
+  let sections = $state([common, ...anyOf].map((rule) => getSearchConditionAtoms(editableSizes(rule), $t)));
+  let active = $state(anyOf.length > 0 ? 1 : 0);
+  const atoms = $derived(sections[active]);
+  const commonOnly = new Set(['query', 'queryAssetId', 'albumStatus', 'isArchive']);
   let field = $state<SearchRuleField | 'pixelSizes' | 'geo'>('mediaType');
   let sizes = $state<string[]>();
   let value = $state('image');
@@ -77,6 +81,40 @@
   const numeric = $derived(['iso', 'fNumber', 'exposureTime', 'focalLength'].includes(field));
   const boolean = $derived(field === 'isFavorite' || field === 'isArchive');
   const date = $derived(field === 'takenAfter' || field === 'takenBefore');
+  const pending = $derived(
+    !!editing ||
+      (field === 'geo' && !!circle) ||
+      ((date || field === 'directory') && !!value) ||
+      (field === 'pixelSizes' && !!sizes?.length),
+  );
+
+  function selectGroup(index: number) {
+    active = index;
+    recursive = true;
+    resetEditor();
+  }
+
+  function addGroup() {
+    if (pending) {
+      add();
+      if (error) return;
+    }
+    if (sections.length === 1) {
+      const first = atoms.filter((a) => !commonOnly.has(a.id));
+      if (first.length > 0) sections = [atoms.filter((a) => commonOnly.has(a.id)), first];
+    }
+    sections.push([]);
+    selectGroup(sections.length - 1);
+  }
+
+  function removeGroup() {
+    sections.splice(active, 1);
+    selectGroup(Math.min(active, sections.length - 1));
+  }
+
+  const replacing = $derived(
+    !editing && (field === 'geo' || field === 'directory' || date) && atoms.some((atom) => atom.id === field),
+  );
   const draft = $derived(combineSearchConditions(atoms));
   const categoryType = $derived(
     builtInSearchPresets.find((item) => item.conditions.mediaCategory === draft.mediaCategory)?.conditions.mediaType,
@@ -183,8 +221,11 @@
         error = true;
         return;
       }
-      atoms = [...atoms.filter((atom) => atom.id !== editing?.id && added.every(({ id }) => id !== atom.id)), ...added];
-      if (editing || field === 'pixelSizes' || field === 'geo' || date) resetEditor();
+      sections[active] = [
+        ...atoms.filter((atom) => atom.id !== editing?.id && added.every(({ id }) => id !== atom.id)),
+        ...added,
+      ];
+      if (editing || field === 'directory' || field === 'pixelSizes' || field === 'geo' || date) resetEditor();
       error = false;
     } catch {
       error = true;
@@ -204,12 +245,18 @@
   }
   /** @returns 仅持久化当前草稿；日期倒置时拒绝保存，失败保留表单，成功关闭弹框。 */
   async function save() {
-    if (editing || (field === 'geo' && circle) || (date && value) || (field === 'pixelSizes' && sizes?.length)) {
+    if (pending) {
       add();
       if (editing || error) return;
     }
-    const conditions = combineSearchConditions(atoms);
-    if (reversedDates(conditions.takenAfter, conditions.takenBefore)) {
+    const rules = sections.map((section) => combineSearchConditions(section));
+    const invalid = rules.findIndex(
+      (r, i) => (i > 0 && Object.keys(r).length === 0) || reversedDates(r.takenAfter, r.takenBefore),
+    );
+    const [conditions, ...alternatives] = rules;
+    if (alternatives.length > 0) conditions.anyOf = alternatives;
+    if (invalid !== -1) {
+      selectGroup(invalid);
       error = true;
       return;
     }
@@ -274,8 +321,48 @@
         </label>
       </div>
       <section class="rounded-xl border p-4" aria-label={$t('saved_searches_match_all')}>
-        <p class="mb-3 text-sm font-semibold">{$t('saved_searches_match_all')}</p>
-        {#if atoms.length === 0}<p class="py-4 text-sm text-gray-500">{$t('saved_searches_rule_required')}</p>{/if}
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm font-semibold">{$t(sections.length > 1 ? 'rule_groups' : 'saved_searches_match_all')}</p>
+          <Button
+            size="small"
+            variant="outline"
+            disabled={sections.length >= 65 || !!editing || (active > 0 && atoms.length === 0 && !pending)}
+            onclick={addGroup}>{$t('rule_group_add')}</Button
+          >
+        </div>
+        <p class="my-2 text-sm text-gray-600 dark:text-gray-300">
+          {$t(sections.length > 1 ? 'rule_group_hint' : 'rule_group_start')}
+        </p>
+        {#if sections.length > 1}
+          <div class="mb-3 grid max-h-44 grid-cols-1 gap-1 overflow-y-auto">
+            {#each sections as part, i (i)}
+              <button
+                type="button"
+                class="flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2 text-start text-sm hover:bg-primary/5 aria-pressed:border-primary aria-pressed:bg-primary/10"
+                disabled={pending}
+                aria-pressed={active === i}
+                onclick={() => selectGroup(i)}
+                aria-label={i ? $t('rule_group') + ' ' + i : $t('rule_common')}
+              >
+                <span class="shrink-0 font-medium">{i ? $t('rule_group') + ' ' + i : $t('rule_common')}</span>
+                <span
+                  class="truncate text-sm text-gray-600 dark:text-gray-300"
+                  title={part.map((a) => a.label).join(' · ')}
+                  >{part.map((a) => a.label).join(' · ') || (i ? $t('saved_searches_rule_required') : $t('none'))}</span
+                >
+              </button>
+            {/each}
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold">{active ? $t('rule_group') + ' ' + active : $t('rule_common')}</span>
+            {#if active}<Button size="small" variant="ghost" color="danger" disabled={!!editing} onclick={removeGroup}
+                >{$t('rule_group_remove')}</Button
+              >{/if}
+          </div>
+        {/if}
+        {#if atoms.length === 0 && (active > 0 || sections.length === 1)}<p class="py-4 text-sm text-gray-500">
+            {$t('saved_searches_rule_required')}
+          </p>{/if}
         {#each atoms as atom (atom.id)}
           {const key = $derived(editableField(atom))}
           <div class="flex items-center justify-between gap-2 border-b py-2 last:border-b-0">
@@ -295,7 +382,7 @@
               variant="ghost"
               disabled={editing?.id === atom.id}
               aria-label={`${$t('saved_searches_remove_condition')}: ${atom.label}`}
-              onclick={() => (atoms = atoms.filter(({ id }) => id !== atom.id))}>×</Button
+              onclick={() => (sections[active] = atoms.filter(({ id }) => id !== atom.id))}>×</Button
             >
           </div>
         {/each}
@@ -316,7 +403,7 @@
             class="min-w-32 rounded-lg border bg-gray-100 p-2.5 text-gray-900 dark:bg-gray-800 dark:text-gray-100"
             bind:value={field}
             onchange={() => {
-              circle = field === 'geo' ? draft.geo : undefined;
+              circle = undefined;
               clock = undefined;
               sizes = field === 'pixelSizes' && draft.pixelSizes ? [...draft.pixelSizes] : undefined;
               if (field === 'mediaCategory') value = draft.mediaCategory ?? '';
@@ -325,7 +412,9 @@
               error = false;
             }}
           >
-            {#each fields as [id, label] (id)}<option value={id}>{$t(label)}</option>{/each}
+            {#each fields.filter(([id]) => !active || !commonOnly.has(id)) as [id, label] (id)}<option value={id}
+                >{$t(label)}</option
+              >{/each}
           </select>
           {#if numeric}
             <select
@@ -424,6 +513,7 @@
             {$t('search_file_hint')}
             {$t('search_file_literal')}
           </p>{/if}
+        {#if replacing}<p class="text-xs font-medium text-primary">{$t('rule_group_replace')}</p>{/if}
         {#if field === 'directory'}<p class="text-xs text-gray-500">{$t('search_directory_boundary')}</p>{/if}
       </form>
       {#if error}<p role="alert" class="text-sm text-red-500">{$t('saved_searches_invalid')}</p>{/if}
@@ -441,7 +531,9 @@
           >
           <div class="grow"></div>{/if}
         <Button variant="ghost" disabled={busy} onclick={() => onClose()}>{$t('cancel')}</Button>
-        <Button disabled={busy || !name.trim() || atoms.length === 0} onclick={save}>{$t('save')}</Button>
+        <Button disabled={busy || !name.trim() || (sections.every((s) => s.length === 0) && !pending)} onclick={save}
+          >{$t('save')}</Button
+        >
       </div>
     </fieldset>
   </ModalBody>

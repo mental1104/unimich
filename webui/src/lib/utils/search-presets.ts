@@ -10,6 +10,7 @@ import { captureBoundary, circleLabel, readDates, type Circle } from './travel-f
 
 /** 可持久化的原子条件；空值表示“无标签/无评分”，缺省表示不覆盖此项。 */
 export interface SearchPresetConditions {
+  anyOf?: SearchPresetConditions[];
   query?: { value: string; type: SearchFilter['queryType'] };
   queryAssetId?: string;
   personIds?: string[];
@@ -66,6 +67,7 @@ export function captureSearchConditions(filter: SearchFilter): SearchPresetCondi
     mediaType: filter.mediaType === MediaType.All ? undefined : filter.mediaType,
     isPanorama: filter.isPanorama ? true : undefined,
     mediaCategory: filter.mediaCategory,
+    anyOf: filter.anyOf,
     geo: filter.geo ? [...filter.geo] : undefined,
     pixelSizes: filter.pixelSizes?.length ? [...filter.pixelSizes] : undefined,
     resolution: filter.resolution,
@@ -103,6 +105,7 @@ export function getSearchConditionAtoms(
     mediaType: t('media'),
     isPanorama: t('panorama'),
     mediaCategory: t('media_categories'),
+    anyOf: t('rule_groups'),
     geo: t('geo_circle'),
     pixelSizes: t('pixel_size'),
     resolution: t('resolution'),
@@ -127,6 +130,19 @@ export function getSearchConditionAtoms(
       }
       case 'query': {
         detail = conditions.query!.value;
+        break;
+      }
+      case 'anyOf': {
+        detail = conditions
+          .anyOf!.map(
+            (group) =>
+              '(' +
+              getSearchConditionAtoms(group, t)
+                .map((a) => a.label)
+                .join(' ∧ ') +
+              ')',
+          )
+          .join(' ∨ ');
         break;
       }
       case 'geo': {
@@ -180,6 +196,7 @@ export function applySearchConditions(target: SearchFilter, conditions: SearchPr
   for (const key of ['make', 'model', 'lensModel'] as const)
     if (conditions[key] !== undefined) target.camera[key] = conditions[key];
   if (conditions.deviceModels) target.deviceModels = [...conditions.deviceModels];
+  if (conditions.anyOf) target.anyOf = conditions.anyOf;
   if (conditions.geo) target.geo = [...conditions.geo];
   const dates = readDates(conditions.takenAfter, conditions.takenBefore);
   if (conditions.takenAfter) {

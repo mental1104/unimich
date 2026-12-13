@@ -1,3 +1,10 @@
+2026-12-13 智能相簿按条件组匹配不同时间段、GPS 范围和目录
+- 基于 dev 30740e8cd，沿用官方 v3.4.2，本轮未同步上游。Go search_preset_groups、search_filter、smart_share 与 postgres/search_structured 复用已校验的筛选条件，支持公共条件与 1 至 64 个非空组取交集，组间取并集。拒绝嵌套、逆序时间和无效定位。权限、可见性与排名保留在根部。Fork 可选 anyOf 和 filter.forkGroups.any 见 openapi/README.md，无迁移、官方 SDK 或原生客户端修改。
+- Web 3.4.2 SavedSearchEditor 和中英文文案支持新增、切换、修改和移除组，search-presets、SearchManager 与 collection 查询保留分组。旧平铺规则继续可用，旧客户端不能编辑分组规则。无批量相簿转换。
+- Mac 内置盘复用 Go、Web 依赖与编译缓存。HTTP 包通过。应用包原测试引用 docs 路径，隔离目录映射实际 doc 和测试资料后全包通过。Darwin 不具备存储层 Linux 系统调用，改用 linux/amd64 vet 与隔离 PostgreSQL 17 的 TestSmartShareDatabase 验证时间地点配对、重复命中、跨账号权限、目录边界及文件名。未运行 Linux 全量数据库套件。
+- Prettier、ESLint、TypeScript、Svelte、Vite、21 项 Vitest 通过。浏览器验证分组请求与编辑器截图后提高了浅色模式摘要对比度。Chromium 本地及 NAS 页面各 27 项模拟接口回归通过。NAS API rulegroups-1213-r1 镜像和二进制摘要、Web 1353 个文件、页面摘要、服务健康、匿名目录拒绝及既有共享关系只读复核通过。未对生产图库写入测试规则，真实成员设备未验证。
+- 20261213-rulegroups 保留摘要和验证记录。回收临时构建与测试约 132 MiB、传输包及已核验本地镜像。需回退时先保护新规则和共享权限，确认无后续部署后恢复 web-rulegroups-20261213/previous.tar.gz 和保留的静态资源，API 用 rulegroups-1213/api-r1.previous 恢复。旧版无法执行新组，回退前需妥善处理已启用的分组共享。
+
 2026-12-13 Web 地图补位置增加周边热力图、常拍地点和跨组多选
 - 从 dev 51591aa27 开始，API 基于 cccee0544，最终同步到 720a197b4 并重建 Web，保留智能相簿共享和照片侧栏改动。沿用官方 v3.4.2，未同步上游。Web 3.4.2 的 GeoFillMap 和 geo-fill.query 新增默认开启的全部日期热力图，按视野更新，可关闭。保留前后三天参考照，显示最多三个相距至少约 75 米的常拍地点，选点使用实际照片坐标。缺少时间参考时可浏览首个常拍地点，不自动采用。
 - 新增只读 GET /api/fork/geo-fill/heat，见 openapi/README.md 和 Go 的 geo_fill、geo_fill_heat。仅限有 asset.read 权限的本人在线时间线照片，排除已补位置。常拍地点按 0.0004 度格子计数取前八，视野模式按范围最多返回 80×80 格含总数和代表照片。兼容跨日界线，无迁移，未改官方 SDK、worker、原生客户端或 EXIF 写回流程。

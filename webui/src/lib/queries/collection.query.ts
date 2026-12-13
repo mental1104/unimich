@@ -220,7 +220,7 @@ export function albumSearch(
   const visibility = savedFilter.visibility ?? { eq: AssetVisibility.Timeline };
   const newText = extra.query || extra.queryAssetId;
   // 两组独立的文件名候选或两次文字排名都无法无损合成一个请求，按原规则全部命中的 ID 求交。
-  if ((savedNames && extraNames) || (newText && (base.query || base.queryAssetId))) {
+  if ('forkGroups' in extraFilter || (savedNames && extraNames) || (newText && (base.query || base.queryAssetId))) {
     return { terms: { ...extra, filter: { visibility, ...filter } }, membership: saved };
   }
   const names = savedNames ?? extraNames;

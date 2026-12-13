@@ -82,6 +82,18 @@ func parseSearchBranch(raw json.RawMessage, allowOr bool) (domain.SearchBranch, 
 		if field == "or" && allowOr {
 			continue
 		}
+		if field == "forkGroups" && allowOr {
+			operators, e := presetObject(value)
+			if e != nil || len(operators) != 1 {
+				return result, invalidBody()
+			}
+			groups, e := compilePresetGroups(operators["any"])
+			if e != nil {
+				return result, e
+			}
+			result.Conditions = append(result.Conditions, groups)
+			continue
+		}
 		spec, ok := structuredField(field)
 		if !ok {
 			return result, invalidBody()

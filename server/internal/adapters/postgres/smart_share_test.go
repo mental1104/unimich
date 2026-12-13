@@ -77,6 +77,29 @@ func TestSmartShareDatabase(t *testing.T) {
 		t.Fatal(aid, e)
 	}
 	check(2)
+	// 1 和 5 分别命中不同组；2 时间和地点交叉，不应匹配。编辑者贡献 3 保留。
+	exec(`UPDATE fork_search_preset SET conditions='{"anyOf":[{"takenAfter":"2026-01-01","takenBefore":"2026-01-01","geo":[40,118,100]},{"takenAfter":"2026-01-02","takenBefore":"2026-01-02","geo":[30,118,100]},{"geo":[40,118,100]}]}'`)
+	if err = store.refreshShares(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check(3)
+	var correct bool
+	if e := pool.QueryRow(ctx, `SELECT bool_and("assetId" IN (md5('1')::uuid,md5('3')::uuid,md5('5')::uuid)) FROM album_asset`).Scan(&correct); e != nil || !correct {
+		t.Fatal(correct, e)
+	}
+	// 目录边界、子目录和文件名条件仅在所属组内有效。
+	exec(`CREATE FUNCTION f_unaccent(text) RETURNS text LANGUAGE SQL IMMUTABLE AS 'SELECT $1';
+ ALTER TABLE asset ADD COLUMN "originalPath" text, ADD COLUMN "originalFileName" text;
+ UPDATE asset SET "originalPath"=CASE id WHEN md5('1')::uuid THEN '/a/sub/test' WHEN md5('2')::uuid THEN '/a/test' ELSE '/b/sub/test' END,
+ "originalFileName"=CASE id WHEN md5('5')::uuid THEN 'b_1' ELSE 'a_1' END;
+ UPDATE fork_search_preset SET conditions='{"anyOf":[{"directory":{"path":"/a","recursive":false},"fileName":{"operator":"startsWith","values":["a_","c_"]}},{"directory":{"path":"/b","recursive":true},"fileName":{"operator":"startsWith","values":["b_"]}}]}'`)
+	if err = store.refreshShares(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check(3)
+	if e := pool.QueryRow(ctx, `SELECT bool_and("assetId" IN (md5('2')::uuid,md5('3')::uuid,md5('5')::uuid)) FROM album_asset`).Scan(&correct); e != nil || !correct {
+		t.Fatal(correct, e)
+	}
 	if _, e := store.UpdateSearchPreset(ctx, owner, rule, domain.SearchPresetInput{Name: "Bad", Conditions: []byte(`{"mediaType":"image"}`)}); e == nil {
 		t.Fatal("restricted update allowed")
 	}

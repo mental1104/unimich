@@ -98,6 +98,10 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 	var start, end time.Time
 	for key, value := range object {
 		switch key {
+		case "anyOf":
+			if _, err := compilePresetGroups(value); err != nil {
+				return nil, err
+			}
 		case "fileName", "directory":
 			if e := presetFileRule(key, value); e != nil {
 				return nil, e

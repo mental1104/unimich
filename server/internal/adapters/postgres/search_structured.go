@@ -156,6 +156,22 @@ func (b *searchSQL) structuredCondition(condition domain.SearchCondition) (strin
 	value := condition.Value
 	// 这些字段具有特殊 NULL、关联或分类语义，不能当作普通同名列处理。
 	switch field {
+	case "forkGroups":
+		if condition.Operator != "any" || value.Kind != domain.SearchGroups || len(value.Groups) == 0 {
+			return "", errors.New("invalid search groups")
+		}
+		parts := make([]string, 0, len(value.Groups))
+		for _, group := range value.Groups {
+			if len(group.Conditions) == 0 {
+				return "", errors.New("empty search group")
+			}
+			expression, err := b.structuredBranch(group)
+			if err != nil {
+				return "", err
+			}
+			parts = append(parts, expression)
+		}
+		return "(" + strings.Join(parts, " OR ") + ")", nil
 	case "personIds", "tagIds", "albumIds":
 		return b.structuredIDs(condition)
 	case "forkGeo":

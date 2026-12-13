@@ -86,6 +86,7 @@ class SearchManager {
       filter.mediaType !== MediaType.All ||
       filter.isPanorama ||
       filter.mediaCategory ||
+      filter.anyOf?.length ||
       filter.geo ||
       filter.pixelSizes?.length ||
       filter.resolution ||
@@ -186,6 +187,7 @@ class SearchManager {
     if (source.fileName) target.fileName = { ...source.fileName, values: [...source.fileName.values] };
     if (source.directory) target.directory = { ...source.directory };
     target.deviceModels = source.deviceModels?.length ? source.deviceModels : target.deviceModels;
+    target.anyOf = source.anyOf ?? target.anyOf;
     target.geo = source.geo ?? target.geo;
     target.date = {
       afterTime: source.date.takenAfter ? source.date.afterTime : target.date.afterTime,
@@ -315,6 +317,7 @@ class SearchManager {
         lensModel: this.#withNullAsEmptyString(searchQuery.lensModel),
       },
       date: readDates(searchQuery.takenAfter, searchQuery.takenBefore),
+      anyOf: (structured as { forkGroups?: { any: SearchPresetConditions[] } } | undefined)?.forkGroups?.any,
       geo: (structured as { forkGeo?: { within: Circle } } | undefined)?.forkGeo?.within,
       display: {
         isArchive: searchQuery.visibility === AssetVisibility.Archive,
@@ -370,6 +373,7 @@ class SearchManager {
 
     const exifFilter: ApiSearchFilter = fileSearchFilter(filter);
     // Fork 设备分类只使用结构化分支，避免旧版平铺接口忽略未知字段。
+    if (filter.anyOf?.length) Object.assign(exifFilter, { forkGroups: { any: filter.anyOf } });
     if (filter.geo) Object.assign(exifFilter, { forkGeo: { within: filter.geo } });
     if (filter.pixelSizes?.length) Object.assign(exifFilter, { forkPixelSize: { in: [...filter.pixelSizes] } });
     const flag = mediaCategories.find(({ id }) => id === filter.mediaCategory)?.flag;

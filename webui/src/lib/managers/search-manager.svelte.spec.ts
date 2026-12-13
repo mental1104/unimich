@@ -233,3 +233,28 @@ describe('travel search boundaries', () => {
     expect(searchManager.query.filter).toBeUndefined();
   });
 });
+
+it('retains paired rule groups when refining a saved album and restoring the query', () => {
+  const anyOf = [
+    {
+      takenAfter: '2026-01-01',
+      takenBefore: '2026-01-01',
+      geo: [30, 118, 500] as [number, number, number],
+      directory: { path: '/a', recursive: false },
+    },
+    {
+      takenAfter: '2026-03-01',
+      takenBefore: '2026-03-02',
+      geo: [31, 119, 100] as [number, number, number],
+      directory: { path: '/b', recursive: true },
+    },
+  ];
+  const query = getSearchPresetQuery({ isFavorite: true, anyOf });
+  expect(query.filter).toMatchObject({ isFavorite: { eq: true }, forkGroups: { any: anyOf } });
+  searchManager.setQuery(query);
+  searchManager.filter.query = 'trip';
+  expect(searchManager.structuredQuery.filter).toMatchObject({ forkGroups: { any: anyOf } });
+  searchManager.removeConditionAtom('anyOf');
+  expect(searchManager.structuredQuery.filter).not.toHaveProperty('forkGroups');
+  searchManager.reset();
+});
