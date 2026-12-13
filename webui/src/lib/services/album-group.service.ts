@@ -2,6 +2,7 @@ import AlbumGroupModal from '#lib/modals/AlbumGroupModal.svelte';
 import {
   albumCategoryMutation,
   getAlbumCategoriesQuery,
+  saveTimelineExclusion,
   type AlbumCategoryState,
 } from '#lib/queries/album-category.query.ts';
 import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
@@ -59,9 +60,7 @@ export function timelineExclusionAction(
     title: excluded ? $t('album_restore_timeline') : $t('album_exclude'),
     icon: excluded ? mdiEyeOutline : mdiEyeOffOutline,
     $if: () => !!exclusions,
-    onAction: async () => {
-      await executeMutation(albumCategoryMutation, [{ method: 'PUT', key, enabled: !excluded }]);
-    },
+    onAction: () => saveTimelineExclusion(key, !excluded),
   };
 }
 

@@ -1,3 +1,8 @@
+2026-12-13 Web 相簿排除和恢复操作反馈
+- 构建基于 dev 38912d7e2，包含并核对 0f4cc9703 侧栏改动，沿用官方 v3.4.2，未同步上游。album-category.query.ts 和 album-group.service.ts 统一右键菜单、详情页保存状态与提示，按相簿防重复提交，仅请求成功通知排除或恢复，失败提示重试。AlbumExclusionStatus、AlbumCard、AlbumCardGroup、AlbumsTableRow、SavedSearchCard 和 AlbumBrowseToolbar 展示保存进度及排除状态，更新中英文。保留账号设置和探索例外，无 API、数据库、原生端改动。
+- Mac 内置盘复用 Web 构建依赖。Web 3.4.2 ESLint、tsc、Svelte、Vite、22 项单测通过。group-menu.spec.ts 补充普通和智能相簿成功通知、图标、恢复及请求等待和 400 失败测试。浏览器验证使用模拟接口，真实账号交互未验证。
+- 本地与 NAS 页面各通过 25 项 Chromium 测试。线上中文提示与状态标记另行核验，截图见交付 20261213-exclusion-feedback。NAS Web 1335 文件、实际入口及服务健康核验通过，隔离构建和传输包约 309 MiB 移入废纸篓。若提示异常可撤回本补丁重建，发布前备份 web-exclusion-feedback-20261213/previous.tar.gz。
+
 2026-12-13 精简 Web 侧栏并调整待整理和回收站顺序
 - 来源 dev 759b553b3，沿用官方 v3.4.2，未同步上游。UserSidebar.svelte 移除文件夹和近期添加入口，保留页面与直达链接。保留 Fork 待整理并置于导航末尾的回收站上方，回收站仍受服务配置控制。AccountInfoPanel.svelte 移除原入口，FeatureSettings.svelte 移除对应侧栏开关。API、数据库、SDK 和原生客户端不变。
 - Mac mini Web 3.4.2 复用依赖，ESLint、TypeScript、Vite 构建及 Chromium 5 项通过。sidebar-albums.spec.ts 在旧偏好开启时检查 1440 和 390 像素宽度。NAS 核验 1335 文件，重启 API 刷新入口缓存后健康，线上静态页配模拟接口通过 3 项及中文截图检查，真实账号和原生端未验证。临时截图脚本首次在空白页访问存储报错，限定 HTTP 页面后通过。

@@ -148,6 +148,7 @@
               oncontextmenu={(event) => oncontextmenu(event, items)}
             >
               <AlbumCard
+                excluded={exclusions?.has(album.id)}
                 {album}
                 {showOwner}
                 {showDateRange}

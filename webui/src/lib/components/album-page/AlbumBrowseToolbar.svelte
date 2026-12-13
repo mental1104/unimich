@@ -1,7 +1,11 @@
 <script lang="ts">
   import PhotoOrder from '#lib/components/timeline/PhotoOrder.svelte';
-  import { albumCategoryMutation, getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import {
+    getAlbumCategoriesQuery,
+    saveTimelineExclusion,
+    savingExclusions,
+  } from '#lib/queries/album-category.query.ts';
+  import { queryClient } from '#lib/queries/client.ts';
   import { AssetTypeEnum } from '@immich/sdk';
   import { Icon, IconButton } from '@immich/ui';
   import { mdiEyeOffOutline, mdiHeart, mdiHeartOutline, mdiRefresh } from '@mdi/js';
@@ -23,16 +27,7 @@
   } = $props();
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   const excluded = $derived(directory.data?.timelineExclusions?.includes(browse.id) ?? false);
-  let saving = $state(false);
-  async function toggleExclusion() {
-    if (saving) return;
-    saving = true;
-    try {
-      await executeMutation(albumCategoryMutation, [{ method: 'PUT', key: browse.id, enabled: !excluded }]);
-    } finally {
-      saving = false;
-    }
-  }
+  const saving = $derived(savingExclusions.has(browse.id));
   const active = $derived(browse.query.media || browse.query.favorites || browse.query.ratings);
   const button =
     'rounded-full px-3 text-sm font-medium hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg';
@@ -55,9 +50,14 @@
         aria-pressed={excluded}
         title={$t('album_exclude_hint')}
         disabled={saving || !directory.data}
-        onclick={toggleExclusion}
+        aria-busy={saving}
+        onclick={() => saveTimelineExclusion(browse.id, !excluded)}
       >
-        <Icon icon={mdiEyeOffOutline} size="18" />{excluded ? $t('album_excluded') : $t('album_exclude')}
+        <Icon icon={mdiEyeOffOutline} size="18" />{saving
+          ? $t('album_exclusion_saving')
+          : excluded
+            ? $t('album_excluded')
+            : $t('album_exclude')}
       </button>
     {/if}
     <div

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlbumExclusionStatus from '#lib/components/album-page/AlbumExclusionStatus.svelte';
   import { dateFormats } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -91,7 +92,7 @@
         onCheckedChange={() => onAlbumSelect?.(album.id)}
       />
     {/if}
-    {album.albumName}
+    <AlbumExclusionStatus albumKey={album.id} excluded={exclusions?.has(album.id) ?? false} />{album.albumName}
     {#if album.shared}
       <Icon
         icon={mdiShareVariantOutline}
