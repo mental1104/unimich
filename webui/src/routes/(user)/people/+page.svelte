@@ -46,7 +46,7 @@
   const ratings = $derived(data.ratings);
   async function changeRatings(next: (number | null)[]) {
     const url = new URL(page.url.href);
-    url.searchParams.set('ratings', encodeRatings(next));
+    url.searchParams.set('ratings', next.length > 0 ? encodeRatings(next) : 'all');
     await goto(url, { reset: false, replace: true });
     currentPage = 1;
     nextPage = data.people.hasNextPage ? 2 : null;

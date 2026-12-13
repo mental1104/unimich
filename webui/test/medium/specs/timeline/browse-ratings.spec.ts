@@ -59,3 +59,45 @@ test('map marker requests follow ratings', async ({ page, api }) => {
   await page.getByRole('group', { name: 'rating' }).getByText('all', { exact: true }).click();
   await expect.poll(latest).toBe('5,4,3,2,1,0');
 });
+
+test('clicking an active star again clears it even when it is the last selection', async ({ page, api }) => {
+  await page.goto(Route.photos());
+  const group = page.getByRole('group', { name: 'rating' });
+  const buttons = group.getByRole('button');
+  const latest = () => api.getTimeBuckets.calls.at(-1)?.params?.ratings;
+  await buttons.nth(4).click();
+  await expect.poll(latest).toBe('5,4,3,1,0');
+  await expect(buttons.nth(4)).toHaveAttribute('aria-pressed', 'true');
+  await buttons.nth(4).click();
+  await expect.poll(latest).toBe('5,4,3,0');
+  for (const i of [1, 2, 5]) await buttons.nth(i).click();
+  await expect.poll(latest).toBe('5');
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(1);
+  await expect(buttons.first()).toBeEnabled();
+  await buttons.first().click();
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect.poll(latest).toBe('5,4,3,2,1,0');
+  await buttons.nth(3).click();
+  await expect.poll(latest).toBe('2');
+});
+
+test('clearing the last people filter stays clear on reload and on the person page', async ({ page, api, data }) => {
+  const person = factory.person({ name: 'Ari' });
+  data.addPeople(person);
+  api.on({
+    getClusterGroupUsers: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 2 } }),
+  });
+  await page.goto(Route.people() + '?ratings=1');
+  const group = page.getByRole('group', { name: 'rating' });
+  await group.getByRole('button').nth(4).click();
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(0);
+  await page.reload();
+  await expect(group).toBeVisible();
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect.poll(() => api.getAllPeople.calls.at(-1)?.params?.ratings).toBe('5,4,3,2,1,0');
+  await page.locator('[data-order-id] a').first().click();
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.ratings).toBe('5,4,3,2,1,0');
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(0);
+});

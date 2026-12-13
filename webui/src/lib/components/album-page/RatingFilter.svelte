@@ -1,10 +1,9 @@
 <script module lang="ts">
-  import { defaultRatings as initialRatings } from '#lib/utils/browse-ratings.ts';
+  import { defaultRatings as initialRatings, ratingOptions as options } from '#lib/utils/browse-ratings.ts';
 
   export const defaultRatings = initialRatings;
-  const options = [5, 4, 3, 2, 1, null];
   export function selectedRatings(ratings: (number | null)[]) {
-    return ratings.length === options.length ? undefined : ratings;
+    return ratings.length === 0 || ratings.length === options.length ? undefined : ratings;
   }
 </script>
 
@@ -24,12 +23,10 @@
   class="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-100 p-1 text-xs sm:gap-1 sm:text-sm dark:bg-gray-800"
 >
   {#each options as rating (rating)}
-    {const active = ratings.includes(rating)}
     <button
       type="button"
       class="h-8 min-w-7 rounded-full px-1 font-medium hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white sm:px-3 dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg"
-      aria-pressed={active}
-      disabled={active && ratings.length === 1}
+      aria-pressed={ratings.includes(rating)}
       onclick={() => toggle(rating)}
     >
       {#if rating === null}

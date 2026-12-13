@@ -1,3 +1,7 @@
+2026-12-13 Web 星级筛选可取消最后一项
+- dev d49afba33，未同步上游。RatingFilter 直接根据当前选择更新按钮高亮，取消最后一颗星或未评级时清空高亮并显示全部。browse-ratings 和人物页区分显式全选与清空，保留随机抽样和默认筛选。无 API、数据库或原生端变更。
+- Web v3.4.2 复现旧版禁用最后一项。修复后 TS、Svelte、lint、构建和 28 项单测通过。Chromium 本地 21 项、390px 12 项和 NAS 实际页面配模拟接口 21 项通过，NAS 入口摘要及健康通过，真实登录未验证。复用隔离构建目录，移除重复压缩包约 22 MiB。异常时恢复 web-stars-toggle-20261213/previous.tar.gz 并回退此提交。
+
 2026-12-13 日期固化节点并发可调至 8
 - 来源 dev 0e1b23e82，未同步上游。保留 Fork 独立任务，Go domain、server_info、worker_configuration_runtime 与 worker_timeline_date 统一默认及全局上限 8，保留显式较低设置，QueueConcurrency 复用管理配置接口限制整数 1–8。无库表、端点或客户端协议变化。
 - Mac 应用层 NodeConcurrency、TimelineDate 测试通过。jobqueue 在 Darwin 因既有 Linux stat 字段无法编译，linux/amd64 交叉编译及 vet 通过。Web 路由生成后 tsc、svelte-check、定向 ESLint、Vite、Chromium 队列 9 例通过。API/worker date8-1213-r1 和 Web 已部署，健康检查、入口摘要及 8 个活跃任务核实。历史图片出现元数据警告，未跳过保护，未验证移动端或同批性能对比。异常时在节点下调至 4，恢复原配置后可回退上一版 Web 与镜像。

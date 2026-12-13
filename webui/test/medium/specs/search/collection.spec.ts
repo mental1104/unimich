@@ -154,9 +154,10 @@ test('pending rating switches include unrated, all and reset', async ({ page, co
   await expect(group.locator('[aria-pressed=true]')).toHaveCount(4);
   for (const i of [0, 1, 2]) await buttons.nth(i).click();
   await expect.poll(() => rules.at(-1)).toEqual([{ filter: { rating: { ne: null } } }]);
-  await expect(buttons.nth(5)).toBeDisabled();
-  await buttons.nth(4).click();
   await buttons.nth(5).click();
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect.poll(() => rules.at(-1)).toEqual([]);
+  await buttons.nth(4).click();
   await expect
     .poll(() => rules.at(-1))
     .toEqual([{ filter: { rating: { notIn: [1] } } }, { filter: { rating: { eq: null } } }]);
