@@ -12,9 +12,10 @@
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { Control } from 'svelte-maplibre';
+  import type { MapMode } from './types.ts';
 
   interface Props {
-    mode: 'photos' | 'counts' | 'heat' | 'city';
+    mode: MapMode;
     onSettings: () => void;
     onGeoFill?: () => void;
     onArea: () => void;

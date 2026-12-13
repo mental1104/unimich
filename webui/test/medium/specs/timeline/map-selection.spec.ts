@@ -145,11 +145,12 @@ test('explicit viewport selection continues following the map', async ({ page, d
   await expect.poll(() => api.getTimeBuckets.calls.length).toBeGreaterThan(before);
 });
 
-test('switches between the latest photo, count and density without fetching more markers', async ({
+test('opens in city mode and switches to photos, count and density without fetching more markers', async ({
   page,
   data,
   api,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
   const assets = Array.from({ length: 3 }, () => factory.asset({ ownerId: data.user.id }));
   data.addAssets(assets);
   api.on({
@@ -166,6 +167,9 @@ test('switches between the latest photo, count and density without fetching more
   });
   await page.goto(Route.map());
   const map = page.locator('.photo-map');
+  await expect(map.getByRole('button', { name: 'city', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('city-summary').locator('[data-city="310000"] b')).toHaveText('2');
+  await map.getByRole('button', { name: 'photos', exact: true }).click();
   const pins = map.locator('.maplibregl-marker');
   const cluster = pins.filter({ hasText: '2' });
   await expect(pins).toHaveCount(2);
@@ -182,6 +186,12 @@ test('switches between the latest photo, count and density without fetching more
   await map.getByRole('button', { name: 'photos', exact: true }).click();
   await expect(cluster.locator('img')).toBeVisible();
   expect(api.getMapMarkers.calls).toHaveLength(1);
+  await counts.click();
+  await page.getByRole('group', { name: 'rating' }).getByText('5★').click();
+  await expect.poll(() => api.getMapMarkers.calls.length).toBe(2);
+  await expect(counts).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('group', { name: 'rating' }).getByText('5★').click();
+  await expect.poll(() => api.getMapMarkers.calls.length).toBe(3);
 });
 
 test('uses compact counts at world scale and restores photos when fitting a small region', async ({
@@ -198,6 +208,10 @@ test('uses compact counts at world scale and restores photos when fitting a smal
     }),
   });
   await page.goto(Route.map({ zoom: 2, lat: 30, lng: 110 }));
+  await expect(page.locator('.photo-map').getByRole('button', { name: 'photos', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   const pin = page.locator('.maplibregl-marker');
   await expect(pin.getByText('1', { exact: true })).toBeVisible();
   await expect(pin.locator('img')).toHaveCount(0);

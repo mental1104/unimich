@@ -58,12 +58,13 @@
   import PhotoMapControls from './PhotoMapControls.svelte';
   import PhotoMapPin from './PhotoMapPin.svelte';
   import { readClusterSelection } from './cluster-selection.ts';
-  import type { SelectionBBox } from './types.ts';
+  import type { MapMode, SelectionBBox } from './types.ts';
 
   const query = createPreloadedQuery(getPublicConfigQuery);
   const publicConfig = $derived(query.data);
 
   interface Props {
+    mode?: MapMode;
     ratings?: string;
     mapMarkers?: MapMarkerResponseDto[];
     showSettings?: boolean;
@@ -88,6 +89,7 @@
   }
 
   let {
+    mode = $bindable<MapMode>('photos'),
     ratings,
     mapMarkers = $bindable(),
     showSettings = true,
@@ -148,7 +150,6 @@
     (explorer || useLocationPin) &&
       styleUrl === 'https://tiles.immich.cloud/v1/style/' + (mapTheme === Theme.Dark ? 'dark' : 'light') + '.json',
   );
-  let mode = $state<'photos' | 'counts' | 'heat' | 'city'>('photos');
   let mapZoom = $state(0);
   let selectedCluster = $state<number>();
   let selectedCity = $state<string>();

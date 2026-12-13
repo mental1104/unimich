@@ -1,3 +1,8 @@
+2026-12-13｜Web 主地图默认显示城市
+- 基于 dev 4c3384ee5 构建，合入前快进至 efc26458e 并核对补丁一致。参考官方 v3.4.2（b6b4b80df）地图和定位链接，未同步上游。地图页管理 MapMode，Map 和 PhotoMapControls 绑定当前模式。普通入口默认城市，带定位哈希的入口和嵌入地图仍显示照片。切换评分或退出补位置保留所选模式，不变更 API、数据库、原片及原生端。
+- Mac mini 内置盘复用依赖，Web 3.4.2 构建、Prettier、ESLint、tsc、Svelte 诊断与 23 项单测通过。Chromium 156 使用合成点位，本地与线上分别通过 9 项地图及补位置测试、1600 和 390 像素两项中文首屏验证。本地另验侧栏进入、退出补位置和重新进入。真实图库及 Safari 未验证。
+- NAS web-map-city-20261213 校验 1,476 项，重启 immich_server 刷新缓存后健康，/map 入口摘要 345dd3ea0816。清理本轮 33 MiB 传输包，临时工作区的 168 MiB 构建目录随收尾移除。若首屏或定位跳转异常，恢复该部署 previous.tar.gz 与保留的静态资源并刷新入口。
+
 2026-12-13｜Mac 镜像回收后释放 BuildKit 持有的已删除导出文件
 - 基于 dev 20410964f，官方 v3.4.2（b6b4b80df）无此 Mac 工具，未同步上游。保留 Fork 的 NAS 摘要校验、传输包和 iOS 保护条件。仅改开发机脚本、测试、说明与 AGENTS.md，无生产部署、API、数据库或客户端变更。
 - docker/mac-development 的 builder_guard.py、reclaim-images.py 及安装器在每批回收后复查内部 out.tar。server/tools/build-{api,worker}-image.mjs 在 Mac 持跨工作区共享锁。后台仅在检测到已删除文件仍被目标 VM 持有且空闲时独占锁，原位停启已有容器，复核运行状态、根盘、残留数量和空间净变化。忙时每 10 分钟复查，旧入口无锁仅能尽力检测。

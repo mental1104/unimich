@@ -1,7 +1,7 @@
 <script lang="ts">
   import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import type { SelectionBBox } from '#lib/components/shared-components/map/types.ts';
+  import type { MapMode, SelectionBBox } from '#lib/components/shared-components/map/types.ts';
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -17,6 +17,7 @@
   import { LoadingSpinner } from '@immich/ui';
   import { onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import type { PageData } from './$types';
   import MapTimelinePanel from './MapTimelinePanel.svelte';
 
@@ -28,6 +29,8 @@
   }
 
   let { data }: Props = $props();
+  // 仅在进入页面时读取定位链接。地图移动也会更新 hash，筛选或补位置后保留当前模式。
+  let mode = $state<MapMode>(page.url.hash ? 'photos' : 'city');
   let selectedClusterIds = $state.raw(new Set<string>());
   let city = $state<string>();
   let selectedClusterBBox = $state.raw<SelectionBBox>();
@@ -102,6 +105,7 @@
             {/await}
           {:then { default: Map }}
             {#key ratings}<Map
+                bind:mode
                 ratings={encodeRatings(ratings)}
                 hash
                 onSelect={onViewAssets}
