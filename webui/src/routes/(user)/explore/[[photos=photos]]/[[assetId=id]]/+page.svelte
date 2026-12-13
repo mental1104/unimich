@@ -15,6 +15,7 @@
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import type { PageData } from './$types';
+  import ExploreThemeCover from './ExploreThemeCover.svelte';
 
   let { data }: { data: PageData } = $props();
   const query = createQuery(getExploreThemesQuery, () => queryClient);
@@ -145,14 +146,14 @@
   {:else}
     <div class="explore-frame">
       <div class="mosaic">
-        {#each themes as item (item.id)}
+        {#each themes as item, position (item.id)}
           <a
             href={Route.explore() + '?theme=' + (item.id === 'latest' ? 'latest' : encodeURIComponent(item.albumName))}
             aria-label={item.albumName}
             class="group relative isolate overflow-hidden rounded-2xl bg-neutral-800 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary {item.shape}"
-            onmouseenter={() => (paused = true)}
+            onmouseenter={() => (paused = item.id === 'latest')}
             onmouseleave={() => (paused = false)}
-            onfocus={() => (paused = true)}
+            onfocus={() => (paused = item.id === 'latest')}
             onblur={() => (paused = false)}
           >
             <div
@@ -172,11 +173,12 @@
                   </div>
                 {/each}
               {:else}
-                {const id = $derived(covers.data?.[item.id] ?? item.albumThumbnailAssetId)}
-                {#key id}<AlbumCover
-                    album={{ albumName: item.albumName, albumThumbnailAssetId: id }}
-                    class="rounded-none"
-                  />{/key}
+                <ExploreThemeCover
+                  albumId={item.id}
+                  name={item.albumName}
+                  first={covers.data?.[item.id] ?? item.albumThumbnailAssetId}
+                  {position}
+                />
               {/if}
             </div>
             <div class="caption absolute inset-0 flex flex-col justify-end p-4 md:p-6">

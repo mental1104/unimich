@@ -17,13 +17,14 @@
     mdiAccountOutline,
     mdiCards,
     mdiCardsOutline,
+    mdiCompass,
+    mdiCompassOutline,
     mdiFolderOutline,
     mdiImageAlbum,
     mdiImageMultiple,
     mdiImageMultipleOutline,
     mdiInboxArrowDownOutline,
     mdiLink,
-    mdiMagnify,
     mdiMap,
     mdiMapOutline,
     mdiTagMultipleOutline,
@@ -53,7 +54,7 @@
 <Sidebar ariaLabel={$t('primary')}>
   <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
 
-  <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
+  <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiCompassOutline} activeIcon={mdiCompass} />
 
   <SidebarGroupHeader
     title={$t('albums')}

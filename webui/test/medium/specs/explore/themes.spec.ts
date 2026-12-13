@@ -120,3 +120,70 @@ test('latest cover follows upload events and opens the latest batch in ingestion
   await expect(first).toHaveAttribute('data-asset', cover.id);
   expect(modes.filter((mode) => mode === 'latestPhotos')).toHaveLength(1);
 });
+
+test('theme covers rotate independently inside their snapshot and pause on hover or reduced motion', async ({
+  page,
+  context,
+  api,
+  data,
+}) => {
+  const photos = Array.from({ length: 3 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets(photos);
+  const albums = ['城市夜色', '人像照片'].map((albumName) =>
+    factory.album({
+      albumName,
+      customGroupName: '内容主题',
+      description: '2026-11-22 按画面主题自动归类。本次快照不会自动更新。',
+      albumThumbnailAssetId: photos[0].id,
+      assetCount: 200,
+    }),
+  );
+  data.addAlbums(albums);
+  await context.route('**/api/fork/search/collection', (r) =>
+    r.fulfill({
+      json: r.request().postDataJSON().mode === 'themeCovers' ? {} : { items: [], total: 0, hasNext: false },
+    }),
+  );
+  api.on({
+    searchRandom: ({ body }) => ({
+      json: [photos[0], photos[body.filter?.albumIds?.any?.[0] === albums[0].id ? 1 : 2]],
+    }),
+  });
+  await page.clock.install();
+  await page.goto(Route.explore());
+  const cards = page.getByRole('main').locator('a[href*="?theme="]');
+  const visible = (index: number) => cards.nth(index).locator('img:not([aria-hidden=true])');
+  await expect(visible(0)).toHaveAttribute('src', new RegExp(photos[0].id));
+  expect(api.searchRandom.calls).toHaveLength(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect
+    .poll(() =>
+      cards
+        .locator('img')
+        .evaluateAll((imgs) => imgs.filter((img) => (img as HTMLImageElement).naturalWidth > 0).length),
+    )
+    .toBe(4);
+  await cards.first().hover();
+  await page.clock.fastForward(7000);
+  await expect(visible(0)).toHaveAttribute('src', new RegExp(photos[0].id));
+  await expect(visible(1)).toHaveAttribute('src', new RegExp(photos[2].id));
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(14_500);
+  await expect(visible(0)).toHaveAttribute('src', new RegExp(photos[1].id));
+  expect(api.searchRandom.calls).toHaveLength(2);
+  for (const album of albums) {
+    expect(api.searchRandom).toHaveBeenCalledWith({
+      body: {
+        size: 12,
+        filter: {
+          albumIds: { any: [album.id] },
+          type: { eq: 'IMAGE' },
+          visibility: { eq: 'timeline' },
+          trashedAt: { eq: null },
+        },
+      },
+    });
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(visible(0)).toHaveAttribute('src', new RegExp(photos[0].id));
+});
