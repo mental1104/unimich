@@ -13,7 +13,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getBaseUrl } from '@immich/sdk';
-  import { Button, modalManager } from '@immich/ui';
+  import { Button, modalManager, toastManager } from '@immich/ui';
   import { mdiArrowLeft, mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -28,14 +28,23 @@
   $effect(() => {
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     requestedId;
-    selectingCover = false;
+    selectingCover = page.url.searchParams.get('selectCover') === '1';
   });
+  function finishCoverSelection() {
+    selectingCover = false;
+    if (page.url.searchParams.has('selectCover')) {
+      const url = new URL(page.url.href);
+      url.searchParams.delete('selectCover');
+      handlePromiseError(goto(url, { replaceState: true }));
+    }
+  }
   async function setCover(assetId: string | null) {
     if (!preset || savingCover) return;
     savingCover = true;
     try {
       await executeMutation(searchPresetCoverMutation, [{ id: preset.id, assetId }]);
-      selectingCover = false;
+      toastManager.primary($t('album_cover_updated'));
+      finishCoverSelection();
     } finally {
       savingCover = false;
     }
@@ -105,11 +114,8 @@
           onclick={() => goto(withAlbumScope(Route.albums(), page.url))}>{$t('albums')}</Button
         >{/if}
       {#if preset}
-        {#if selectingCover}<Button
-            size="small"
-            variant="ghost"
-            disabled={savingCover}
-            onclick={() => (selectingCover = false)}>{$t('cancel')}</Button
+        {#if selectingCover}<Button size="small" variant="ghost" disabled={savingCover} onclick={finishCoverSelection}
+            >{$t('cancel')}</Button
           >
         {:else}<Button size="small" variant="ghost" onclick={() => (selectingCover = true)}
             >{$t('saved_searches_select_cover')}</Button
@@ -147,6 +153,7 @@
       <SearchResults
         embedded
         {searchTerms}
+        onSetCover={setCover}
         onAssetClick={selectingCover
           ? (asset) => {
               handlePromiseError(setCover(asset.id));

@@ -19,6 +19,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
   let {
@@ -48,14 +49,20 @@
       icon: mdiPencilOutline,
       onAction: () => modalManager.show(SavedSearchEditor, { preset, folders, groupNames }),
     },
+    {
+      title: $t('saved_searches_select_cover'),
+      icon: mdiImageOutline,
+      onAction: () =>
+        goto(
+          withAlbumScope(Route.savedSearches({ ruleId: preset.id }) + '&selectCover=1', page.shallow?.url ?? page.url),
+        ),
+    },
     moveAlbumAction($t, preset.id),
     timelineExclusionAction($t, 'smart:' + preset.id, exclusions),
   ]);
   let element: HTMLElement;
   let visible = $state(false);
-  let brokenCover = $state<string>();
   const atoms = $derived(getSearchConditionAtoms(preset.conditions, $t));
-  const custom = $derived(preset.coverAssetId && brokenCover !== preset.coverAssetId ? preset.coverAssetId : undefined);
   onMount(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -69,11 +76,11 @@
     observer.observe(element);
     return () => observer.disconnect();
   });
-  const latest = createQuery(
-    () => ({ ...getSearchPresetCoverQuery(preset), enabled: visible && !custom }),
+  const cover = createQuery(
+    () => ({ ...getSearchPresetCoverQuery(preset), enabled: visible }),
     () => queryClient,
   );
-  const coverId = $derived(custom ?? latest.data);
+  const coverId = $derived(cover.data);
 </script>
 
 <article
@@ -109,12 +116,9 @@
             widthStyle="100%"
             heightStyle="100%"
             preload={false}
-            onComplete={(errored) => {
-              if (errored && custom) brokenCover = custom;
-            }}
           />{/key}
       {:else}<div class="flex h-full items-center justify-center opacity-40">
-          <Icon icon={mdiImageOutline} size="32" />{#if latest.isSuccess && !list}<span class="text-xs"
+          <Icon icon={mdiImageOutline} size="32" />{#if cover.isSuccess && !list}<span class="text-xs"
               >{$t('no_results')}</span
             >{/if}
         </div>{/if}
@@ -159,9 +163,9 @@
         />
       </div>{/if}
   </div>
-  {#if latest.isError && !custom}<button
+  {#if cover.isError}<button
       type="button"
       class="absolute inset-s-2 bottom-2 rounded-lg bg-white p-1 text-xs text-primary dark:bg-immich-dark-gray"
-      onclick={() => latest.refetch()}><Icon icon={mdiRefresh} size="14" />{$t('retry')}</button
+      onclick={() => cover.refetch()}><Icon icon={mdiRefresh} size="14" />{$t('retry')}</button
     >{/if}
 </article>

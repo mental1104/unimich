@@ -1,18 +1,9 @@
-import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
+import { getSearchPresetQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
 import { albumCategoriesQueryKey } from '#lib/queries/album-category.query.ts';
 import { asMutation, executeMutation, queryClient } from '#lib/queries/client.ts';
-import { unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
+import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
-import {
-  AssetOrder,
-  AssetVisibility,
-  SearchOrderField,
-  getBaseUrl,
-  searchAssets,
-  searchSmart,
-  type MetadataSearchDto,
-  type SmartSearchDto,
-} from '@immich/sdk';
+import { AssetVisibility, getBaseUrl, searchAssets, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 /** 当前账号登记项；内置登记项不存储在用户表中。 */
@@ -167,41 +158,77 @@ export const searchPresetCoverMutation = () =>
     },
   );
 
-/** 卡片自动封面读取；文字匹配直接取最新照片，不创建后台语义搜索。 */
+// 只按已保存的条件判断成员，不带入浏览时的临时星级、收藏、媒体和排序。
+async function coverCandidate(preset: SearchPreset, signal: AbortSignal, id?: string) {
+  const raw = getSearchPresetQuery(preset.conditions);
+  // 语义搜索不接受顶层 id，必须和其他条件一起放进 filter。
+  const terms = ('query' in raw || 'queryAssetId' in raw ? structuredTerms(raw) : raw) as MetadataSearchDto &
+    Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
+  const options = {
+    ...terms,
+    size: 1,
+    forkAlbumBrowse: id ? {} : { order: 'random', shuffleSeed: crypto.getRandomValues(new Uint32Array(1))[0] },
+    ...(terms.filter
+      ? {
+          filter: {
+            ...terms.filter,
+            visibility: terms.filter.visibility ?? { eq: AssetVisibility.Timeline },
+            ...(id && { id: { eq: id } }),
+          },
+        }
+      : { id, visibility: terms.visibility ?? AssetVisibility.Timeline }),
+  };
+  const unified = unifiedTextQuery(options) ?? (terms.queryAssetId ? options : undefined);
+  if (!unified) {
+    const result = await searchAssets({ metadataSearchDto: options }, { signal });
+    return result.assets.items[0]?.id ?? null;
+  }
+  let cursor: string | undefined;
+  try {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      signal.throwIfAborted();
+      const result = await fetchUnifiedSearch({ ...unified, size: 1 }, cursor, signal);
+      cursor = result.assets.nextCursor ?? undefined;
+      if (result.assets.items.length > 0) return result.assets.items[0].id;
+      if (result.semanticStatus === 'failed') throw new Error('Cover search failed');
+      if (!cursor) return null;
+      if (result.phase === 'semantic' && result.semanticStatus === 'pending')
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error('Cover search still pending');
+  } finally {
+    if (cursor) void cancelUnifiedSearch(cursor).catch(() => {});
+  }
+}
+
 export const getSearchPresetCoverQuery = (preset: SearchPreset) =>
   queryOptions({
-    queryKey: ['saved-search-latest', preset.id, preset.conditions],
-    staleTime: 30_000,
+    queryKey: ['saved-search-cover', preset.id, preset.conditions, preset.coverAssetId],
+    staleTime: 0,
     queryFn: async ({ signal }) => {
-      const terms = getSearchPresetQuery(preset.conditions) as MetadataSearchDto &
-        Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
-      const options = {
-        ...terms,
-        page: 1,
-        size: 1,
-        ...(terms.filter
-          ? {
-              orderBy: { field: SearchOrderField.FileCreatedAt, direction: AssetOrder.Desc },
-              filter: { ...terms.filter, visibility: terms.filter.visibility ?? { eq: AssetVisibility.Timeline } },
-            }
-          : { order: AssetOrder.Desc, visibility: terms.visibility ?? AssetVisibility.Timeline }),
-      };
-      const unified = unifiedTextQuery(options);
-      if (unified) {
-        const response = await fetch(`${getBaseUrl()}/fork/search-presets/cover-preview`, {
-          method: 'POST',
-          credentials: 'include',
-          signal,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(unified),
-        });
-        if (!response.ok) throw new Error(`Search cover preview failed: ${response.status}`);
-        return ((await response.json()) as { assetId: string | null }).assetId;
+      const key = 'smart-album-cover:' + preset.id;
+      const pinned = preset.coverAssetId;
+      const current = pinned ?? localStorage.getItem(key);
+      if (current) {
+        const match = await coverCandidate(preset, signal, current);
+        if (match === current) return current;
+        if (match) throw new Error('Unexpected cover candidate');
       }
-      const result = terms.queryAssetId
-        ? await searchSmart({ smartSearchDto: options }, { signal })
-        : await searchAssets({ metadataSearchDto: options }, { signal });
-      return result.assets.items[0]?.id ?? null;
+      const next = await coverCandidate(preset, signal);
+      signal.throwIfAborted();
+      if (pinned) {
+        // 再读目录，避免旧页面的结果覆盖另一窗口刚选的封面或新规则。
+        const catalog = await queryClient.fetchQuery(getSearchCatalogQuery());
+        const fresh = catalog.presets.find((p) => p.id === preset.id);
+        signal.throwIfAborted();
+        if (fresh?.coverAssetId !== pinned || JSON.stringify(fresh.conditions) !== JSON.stringify(preset.conditions))
+          return null;
+        await executeMutation(searchPresetCoverMutation, [{ id: preset.id, assetId: next }]);
+      }
+      // 自动封面只在当前浏览器记住，不能将浏览目录等同于手动设置。
+      if (!pinned && next) localStorage.setItem(key, next);
+      else localStorage.removeItem(key);
+      return next;
     },
   });
 

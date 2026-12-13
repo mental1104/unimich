@@ -76,6 +76,7 @@
     mdiClose,
     mdiDotsVertical,
     mdiImageOffOutline,
+    mdiImageOutline,
     mdiPlusBoxOutline,
     mdiSelectAll,
   } from '@mdi/js';
@@ -97,9 +98,10 @@
     };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
+    onSetCover?: (id: string) => Promise<void>;
     onAssetClick?: (asset: AssetResponseDto) => void;
   };
-  let { scope, collection, embedded = false, searchTerms, onAssetClick }: Props = $props();
+  let { scope, collection, embedded = false, searchTerms, onAssetClick, onSetCover }: Props = $props();
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -857,6 +859,22 @@
             onclick={handleSelectAll}
           />
           <ActionButton action={Actions.AddToAlbum} />
+          {#if onSetCover && assetMultiSelectManager.assets.length === 1}
+            <IconButton
+              shape="round"
+              color="secondary"
+              variant="ghost"
+              aria-label={$t('set_as_album_cover')}
+              title={$t('set_as_album_cover')}
+              icon={mdiImageOutline}
+              onclick={() => {
+                if (onSetCover)
+                  handlePromiseError(
+                    onSetCover(assetMultiSelectManager.assets[0].id).then(() => assetMultiSelectManager.clear()),
+                  );
+              }}
+            />
+          {/if}
           {#if assetMultiSelectManager.isAllUserOwned}
             <FavoriteAction
               removeFavorite={assetMultiSelectManager.isAllFavorite}

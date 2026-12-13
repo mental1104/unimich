@@ -3115,7 +3115,7 @@
   "search_restart": "Search again",
   "saved_searches_toggle": "Expand or collapse smart albums",
   "saved_searches_select_cover": "Choose cover",
-  "saved_searches_auto_cover": "Use latest photo",
+  "saved_searches_auto_cover": "Use automatic cover",
   "saved_searches_cover_hint": "Click a matching photo to use it as the cover.",
   "saved_searches_overview_hint": "Your saved rules, grouped by folder. Open a rule to browse its latest matches.",
   "saved_searches_custom_cover": "Custom cover",

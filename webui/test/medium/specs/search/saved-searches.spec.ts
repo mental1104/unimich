@@ -858,3 +858,117 @@ test('pairs capture intervals with GPS circles and directories across OR groups'
   await d.getByRole('button', { name: '删除当前组' }).click();
   await expect(d.getByRole('button', { name: '条件组 2', exact: true })).toHaveCount(0);
 });
+
+test('pins a smart cover from the card and replaces it only when it leaves the saved rule', async ({
+  page,
+  context,
+  api,
+  data,
+  app,
+}) => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const first = factory.asset({ ownerId: data.user.id });
+  const second = factory.asset({ ownerId: data.user.id });
+  data.addAssets([first, second]);
+  let members = [first, second];
+  const writes: (string | null)[] = [];
+  const preset = { id, name: '封面检查', conditions: { city: 'Kyoto' }, coverAssetId: first.id as string | null };
+  await context.route('**/api/fork/search-presets/catalog', (route) =>
+    route.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await context.route('**/api/fork/search-presets/*/cover', (route) => {
+    expect(route.request().method()).toBe('PATCH');
+    preset.coverAssetId = route.request().postDataJSON().assetId;
+    writes.push(preset.coverAssetId);
+    return route.fulfill({ status: 204 });
+  });
+  let checks = 0;
+  let draws = 0;
+  api.on({
+    searchAssets: ({ body }) => {
+      const result = data.searchAssets({});
+      if (body.size === 1) {
+        expect(body.city).toBe('Kyoto');
+        if (body.id) checks++;
+        else {
+          expect(body).toMatchObject({ forkAlbumBrowse: { order: 'random', shuffleSeed: expect.any(Number) } });
+          draws++;
+        }
+      }
+      const items = members.filter((a) => !body.id || a.id === body.id).slice(0, body.size);
+      return { json: { ...result, assets: { ...result.assets, items, total: items.length, count: items.length } } };
+    },
+  });
+  await page.addInitScript(() => {
+    if (location.protocol.startsWith('http')) localStorage.removeItem('album-view-settings');
+  });
+  await page.goto(Route.albums());
+  const card = page.getByTestId('smart-album-card');
+  await expect.poll(() => checks).toBeGreaterThan(0);
+  expect(writes).toEqual([]);
+  await card.getByRole('link').click({ button: 'right' });
+  await page.getByText('选择封面', { exact: true }).click();
+  await expect(page.getByText(/点击一张匹配的照片/)).toBeVisible();
+  await app.timeline.thumbnail(second).click();
+  await expect.poll(() => writes).toEqual([second.id]);
+  await expect(page.getByText(/点击一张匹配的照片/)).toHaveCount(0);
+  const before = checks;
+  await page.goto(Route.albums());
+  await expect.poll(() => checks).toBeGreaterThan(before);
+  expect(draws).toBe(0);
+  members = [first];
+  await page.reload();
+  await expect.poll(() => writes).toEqual([second.id, first.id]);
+  expect(draws).toBe(1);
+  members = [];
+  await page.reload();
+  await expect.poll(() => writes).toEqual([second.id, first.id, null]);
+  await expect(card.getByRole('link')).toBeVisible();
+});
+
+test('keeps a newer cover from another window and never replaces one on a failed check', async ({
+  page,
+  context,
+  logger,
+  data,
+}) => {
+  const id = '44444444-4444-4444-8444-444444444444';
+  const [first, second, third] = Array.from({ length: 3 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets([first, second, third]);
+  const preset = {
+    id,
+    name: '并发检查',
+    conditions: { exifConditions: [{ field: 'iso', operator: 'gte', value: 1600 }] },
+    coverAssetId: first.id,
+  };
+  let writes = 0;
+  let failed = true;
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await context.route('**/api/fork/search-presets/*/cover', (r) => {
+    writes++;
+    return r.fulfill({ status: 204 });
+  });
+  await context.route('**/api/search/metadata*', (r) => {
+    const body = r.request().postDataJSON();
+    if (failed) return r.fulfill({ status: 503 });
+    const checked = body.filter.id?.eq;
+    if (!checked) preset.coverAssetId = third.id;
+    const items = checked === first.id ? [] : [checked ? third : second];
+    const result = data.searchAssets({});
+    return r.fulfill({ json: { ...result, assets: { ...result.assets, items } } });
+  });
+  await page.addInitScript(() => {
+    if (location.protocol.startsWith('http')) localStorage.removeItem('album-view-settings');
+  });
+  await page.goto(Route.albums());
+  const card = page.getByTestId('smart-album-card');
+  await expect(card.getByRole('button', { name: '重试' })).toBeVisible();
+  expect(logger.error).toHaveBeenCalledWith(/503/);
+  expect(writes).toBe(0);
+  failed = false;
+  await card.getByRole('button', { name: '重试' }).click();
+  await expect(card.locator('img')).toHaveAttribute('src', new RegExp(third.id));
+  expect(writes).toBe(0);
+});
