@@ -1,3 +1,8 @@
+2026-12-13｜Web 图库实况悬浮直读配对视频原片
+- 来源 dev e3538add4，核对官方 v3.4.2 Thumbnail.svelte，本次未同步上游。图库实况悬浮用 livePhotoVideoId 和已有鉴权原片 URL（edited=false），跳过 Fork 的 HLS 预览及通用播放接口。普通视频、分享链接沿用预览，保留静态缩略图和现有悬浮偏好，API、数据库、SDK、后台编码与原生端无改动。
+- Mac mini 内置盘复用依赖。Web 3.4.2 的 panorama-video.spec.ts 在旧线上页面用合成视频复现转码开关两种状态均未直读原片。改后 Prettier、ESLint、tsc、svelte-check 和 Vite 通过，Chromium 156 本地模拟 API 3 项通过，覆盖两种开关下的原片地址、解码和移出，以及普通视频预览。
+- NAS web-live-hover-20261213 校验 1353 文件，重启 immich_server 后健康，线上入口 a460adfc7aba 与构建一致，线上页面配模拟 API 3 项通过。Safari、真实配对 MOV、分享链接未实测。原片增加流量，浏览器缺少解码支持时可能无法播放。异常时恢复 previous.tar.gz 与保留的 immutable 资源并重启，回退本提交。清理本轮 224 MiB 构建目录和 22 MiB 传输包，保留验收记录。
+
 2026-12-13 智能相簿按条件组匹配不同时间段、GPS 范围和目录
 - 基于 dev 30740e8cd，沿用官方 v3.4.2，本轮未同步上游。Go search_preset_groups、search_filter、smart_share 与 postgres/search_structured 复用已校验的筛选条件，支持公共条件与 1 至 64 个非空组取交集，组间取并集。拒绝嵌套、逆序时间和无效定位。权限、可见性与排名保留在根部。Fork 可选 anyOf 和 filter.forkGroups.any 见 openapi/README.md，无迁移、官方 SDK 或原生客户端修改。
 - Web 3.4.2 SavedSearchEditor 和中英文文案支持新增、切换、修改和移除组，search-presets、SearchManager 与 collection 查询保留分组。旧平铺规则继续可用，旧客户端不能编辑分组规则。无批量相簿转换。

@@ -322,11 +322,19 @@
           />
         </div>
       {:else if asset.isImage && asset.livePhotoVideoId}
+        <!-- 图库实况直接播放配对原片，分享链接沿用预览以遵守下载限制。 -->
         <div class="pointer-events-none absolute size-full group-focus-visible:rounded-lg">
           <VideoThumbnail
             class="group-focus-visible:rounded-lg"
-            url={getAssetPlaybackUrl({ id: asset.livePhotoVideoId, cacheKey: asset.thumbhash })}
-            hlsUrl={featureFlagsManager.value.realtimeTranscoding
+            url={authManager.isSharedLink
+              ? getAssetPlaybackUrl({ id: asset.livePhotoVideoId, cacheKey: asset.thumbhash })
+              : getAssetMediaUrl({
+                  id: asset.livePhotoVideoId,
+                  size: AssetMediaSize.Original,
+                  cacheKey: asset.thumbhash,
+                  edited: false,
+                })}
+            hlsUrl={authManager.isSharedLink && featureFlagsManager.value.realtimeTranscoding
               ? getAssetHlsUrl(asset.livePhotoVideoId, true)
               : undefined}
             hlsAssetId={asset.livePhotoVideoId}

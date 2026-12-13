@@ -431,6 +431,35 @@ test.describe('panorama video', () => {
     expect(logger.error).toHaveBeenCalledWith(/500/);
   });
 
+  for (const realtimeTranscoding of [true, false]) {
+    test(`plays the paired original only on Live Photo hover with realtimeTranscoding=${realtimeTranscoding}`, async ({
+      page,
+      data,
+      api,
+      app,
+    }) => {
+      data.serverFeatures.realtimeTranscoding = realtimeTranscoding;
+      const motion = factory.asset({ type: AssetTypeEnum.Video });
+      const photo = factory.asset({ livePhotoVideoId: motion.id });
+      data.addAssets(photo);
+      await page.goto(Route.photos());
+      const tile = app.timeline.thumbnail(photo);
+      await expect(tile).toBeVisible();
+      expect(api.downloadAsset.calls).toHaveLength(0);
+      await tile.hover();
+      const player = tile.locator('video');
+      await expect(player).toHaveAttribute(
+        'src',
+        new RegExp('/assets/' + motion.id + String.raw`/original\?.*edited=false`),
+      );
+      await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.videoWidth)).toBeGreaterThan(0);
+      expect(api.downloadAsset).toHaveBeenCalledWith({ params: expect.objectContaining({ id: motion.id }) });
+      expect(api.playAssetVideo).not.toHaveBeenCalled();
+      await page.mouse.move(0, 0);
+      await expect(player).toHaveCount(0);
+    });
+  }
+
   /** 大视频详情直接请求未编辑原片，悬浮仍走预览接口。 */
   test('uses original video by default in details and preview on hover', async ({ page, data, api, app }) => {
     const asset = factory.asset({
