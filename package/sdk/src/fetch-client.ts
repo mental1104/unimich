@@ -2345,6 +2345,7 @@ export type QueueResponseDto = {
         notStarted: number;
         pipeline: {
             [key: string]: {
+                assigned?: number;
                 blocked?: number;
                 completed: number;
                 failed?: number;

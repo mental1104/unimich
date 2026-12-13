@@ -37,6 +37,15 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
                 skipped: 0,
                 pipeline: {
                   library: { completed: 1000, total: 1000 },
+                  facialRecognition: {
+                    completed: 80,
+                    assigned: 65,
+                    total: 100,
+                    notStarted: 15,
+                    queued: 3,
+                    failed: 2,
+                    unit: 'faces',
+                  },
                   thumbnailGeneration: { completed: 640, total: 1000, blocked: 360 },
                 },
               }
@@ -99,6 +108,12 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
     await page.keyboard.press('Escape');
     await expect(description).toBeHidden();
   }
+  await canvas.getByRole('button', { name: /pipeline.faces / }).click();
+  const facePanel = page.getByRole('complementary');
+  await expect(facePanel).toContainText('pipeline.faces_count');
+  await expect(facePanel).toContainText('pipeline.face_results');
+  await expect(facePanel).toContainText('pipeline.face_pending');
+  await page.keyboard.press('Escape');
   const date = canvas.getByRole('button', { name: /pipeline.date / });
   await expect(date).toContainText('98 / 125');
   await page.getByRole('button', { name: 'pipeline.percent', exact: true }).click();

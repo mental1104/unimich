@@ -47,6 +47,7 @@ type WorkerRecognitionSearch struct {
 // WorkerFacialRecognitionStore 保留900锁、流、独立提交、向量事务与原状态字符串比较所需字段。
 type WorkerFacialRecognitionStore interface {
 	WithWorkerFacialRecognitionLock(context.Context, func() error) error
+	RecordWorkerRecognition(context.Context, string, string) error
 	WorkerRecognitionFace(context.Context, string) (*WorkerRecognitionFace, error)
 	WorkerRecognitionFaces(context.Context, bool, string) iter.Seq2[string, error]
 	WorkerRecognitionLastRun(context.Context) (*string, error)

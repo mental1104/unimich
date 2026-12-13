@@ -34,7 +34,7 @@
       ? 'text-red-600 dark:text-red-300'
       : runtime.state === 'running'
         ? 'text-blue-700 dark:text-blue-300'
-        : ['queued', 'paused', 'blocked', 'backfill', 'incomplete', 'ungrouped'].includes(runtime.state)
+        : ['queued', 'paused', 'blocked', 'backfill', 'incomplete', 'unverified'].includes(runtime.state)
           ? 'text-amber-700 dark:text-amber-300'
           : completed || runtime.devices || runtime.state === 'present'
             ? 'text-emerald-700 dark:text-emerald-300'
@@ -147,7 +147,7 @@
         {runtime.state === 'blocked' ? '' : $t('pipeline.blocked')}
         {coverage.blocked.toLocaleString($locale)}
       </span>
-    {:else if runtime.state === 'ungrouped' && coverage?.notStarted}
+    {:else if runtime.state === 'unverified' && coverage?.notStarted}
       <span class="ms-auto">{coverage.notStarted.toLocaleString($locale)}</span>
     {/if}
   </span>

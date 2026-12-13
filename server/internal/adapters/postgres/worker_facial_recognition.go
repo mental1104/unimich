@@ -164,7 +164,15 @@ func (s *WorkerFacialRecognitionStore) SetWorkerRecognitionLastRun(ctx context.C
 
 // UnassignWorkerRecognitionFaces 按原可选cluster清除ML归属，不删除脸/向量。
 func (s *WorkerFacialRecognitionStore) UnassignWorkerRecognitionFaces(ctx context.Context, cluster string) error {
-	return workerStoreFailure(s.queries.UnassignWorkerRecognitionFaces(ctx, cluster))
+	return workerStoreFailure(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := sqlcgen.New(tx).UnassignWorkerRecognitionFaces(ctx, cluster); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM fork_asset_task_status t USING asset a
+ WHERE t."assetId"=a.id AND t."taskName" LIKE 'facial-recognition:%'
+ AND ($1::text='' OR a."ownerId" IN (SELECT id FROM "user" WHERE "clusterGroupId"=NULLIF($1::text,'')::uuid))`, cluster)
+		return err
+	}))
 }
 
 // VacuumWorkerFacialRecognition 并行维护原asset_face/person；VACUUM只警告，REINDEX失败传播并等在途操作退出。
@@ -250,4 +258,20 @@ func (s *WorkerFacialRecognitionStore) CreateWorkerRecognitionPerson(ctx context
 // AssignWorkerRecognitionFace 在缩略图派发成功之后单独UPDATE当前脸，不扩展到邻近脸。
 func (s *WorkerFacialRecognitionStore) AssignWorkerRecognitionFace(ctx context.Context, face, group string) error {
 	return workerStoreFailure(s.queries.AssignWorkerRecognitionFace(ctx, sqlcgen.AssignWorkerRecognitionFaceParams{FaceID: face, PersonGroupID: group}))
+}
+
+// 900 锁内以资产和人脸双键覆盖最近一次执行结果，删除的脸和非 ML 来源不建账。
+// 使用数据库时间，避免把错误原文、人脸向量或人物标识写入账本。
+const recordRecognitionSQL = `INSERT INTO fork_asset_task_status
+ ("assetId","taskName",status,attempts,"queuedAt","completedAt","failedAt")
+ SELECT "assetId",'facial-recognition:' || id::text,$2::text,1,
+ CASE WHEN $2='queued' THEN now() END,CASE WHEN $2='completed' THEN now() END,CASE WHEN $2='failed' THEN now() END
+ FROM asset_face WHERE id=$1 AND "deletedAt" IS NULL AND "sourceType"='machine-learning'
+ ON CONFLICT ("assetId","taskName") DO UPDATE SET status=excluded.status,
+ attempts=fork_asset_task_status.attempts+1,"updatedAt"=now(),
+ "queuedAt"=excluded."queuedAt","completedAt"=excluded."completedAt","failedAt"=excluded."failedAt"`
+
+func (s *WorkerFacialRecognitionStore) RecordWorkerRecognition(ctx context.Context, id, status string) error {
+	_, err := s.pool.Exec(ctx, recordRecognitionSQL, id, status)
+	return workerStoreFailure(err)
 }

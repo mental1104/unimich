@@ -49,7 +49,7 @@ WITH pending AS (SELECT unnest($1::uuid[]) AS "libraryId", unnest($2::text[]) AS
         UNION ALL SELECT f.id, 'nikonPairing', f."stackId" IS NOT NULL, f.has_exif, 'raw-pairing', 'assets' FROM facts f WHERE f.type='IMAGE' AND f.visibility IN ('timeline','archive') AND NOT f."isOffline"
           AND NOT EXISTS(SELECT 1 FROM fork_photo_edit_version v WHERE v.id=f.id AND v.kind='upload')
         UNION ALL
-        SELECT face.id, 'facialRecognition', face."personGroupId" IS NOT NULL, true, NULL, 'faces'
+        SELECT f.id, 'facialRecognition', face."personGroupId" IS NOT NULL, true, 'facial-recognition:' || face.id::text, 'faces'
         FROM asset_face face JOIN facts f ON f.id = face."assetId"
         WHERE face."deletedAt" IS NULL AND face."isVisible" IS TRUE
           AND face."sourceType" = 'machine-learning'
@@ -57,6 +57,8 @@ WITH pending AS (SELECT unnest($1::uuid[]) AS "libraryId", unnest($2::text[]) AS
         SELECT t.name, t.unit, CASE
           WHEN t.name='library' AND s.status='skipped' AND s."errorMessage"='no-media-streams' THEN 'failed'
           WHEN t.name='nikonPairing' AND s.status IN ('failed','queued','running') THEN s.status
+          WHEN t.name='facialRecognition' AND t.done THEN 'assigned'
+          WHEN t.name='facialRecognition' AND s.status='completed' THEN 'completed'
           WHEN t.done OR (t.name = 'nikonPairing' AND s.status IN ('completed', 'skipped')) THEN 'completed'
           WHEN t.name IN ('thumbnailGeneration','smartSearch','faceDetection','ocr','duplicateDetection')
             AND t.id IN (SELECT st."assetId" FROM fork_asset_task_status st
@@ -87,7 +89,8 @@ WITH pending AS (SELECT unnest($1::uuid[]) AS "libraryId", unnest($2::text[]) AS
         )
       )
       SELECT name, unit, count(*) AS total,
-        count(*) FILTER (WHERE state = 'completed') AS completed,
+        count(*) FILTER (WHERE state IN ('completed','assigned')) AS completed,
+        count(*) FILTER (WHERE state = 'assigned') AS assigned,
         count(*) FILTER (WHERE state = 'skipped') AS skipped,
         count(*) FILTER (WHERE state = 'blocked') AS blocked,
         count(*) FILTER (WHERE state = 'failed') AS failed,
@@ -107,6 +110,7 @@ type QueuePipelineProgressRow struct {
 	Unit       string
 	Total      int64
 	Completed  int64
+	Assigned   int64
 	Skipped    int64
 	Blocked    int64
 	Failed     int64
@@ -130,6 +134,7 @@ func (q *Queries) QueuePipelineProgress(ctx context.Context, arg QueuePipelinePr
 			&i.Unit,
 			&i.Total,
 			&i.Completed,
+			&i.Assigned,
 			&i.Skipped,
 			&i.Blocked,
 			&i.Failed,

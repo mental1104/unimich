@@ -1,3 +1,9 @@
+2026-12-13 人脸识别逐脸持久记账与执行覆盖
+- 来源 dev 970e2ad83，沿用官方 v3.4.2 的匹配阈值、900 锁、延后一次和人物归属流程，无上游同步。Go worker_facial_recognition 在锁内复用 PostgreSQL fork_asset_task_status，以资产和 facial-recognition:脸 ID 唯一键更新最近状态、时间及尝试数。正常无匹配计完成，首次延后保留 queued，错误记失败，取消不伪造成功，写入错误交回原队列。强制重置按范围清账，检测换脸同步移除旧记录；普通资产详情过滤内部逐脸键。无迁移，不扩展自动补跑。
+- queue_progress 按可见 ML 人脸计算已归属或有最终完成证据的覆盖，队列响应增加可选 assigned，同步两份 OpenAPI 和 oazapfts SDK。Web PipelineNode 和 QueueGraph 分开显示已处理、归属、未归属、待核实、延后和失败，保留原来队列任务统计。历史未归属无记录不认定已跑，未触发生产批量重跑。
+- Mac sqlc 1.31.1、amd64 API/worker vet 和构建、识别 6 场景、隔离 PG17 TestQueueProgressScope、UUID 失败重试后重启容器读回 completed/2 均通过。应用包首次因既有 docs 路径缺失失败，隔离副本将 docs 指向仓库 doc 后全包通过。Web v3.4.2 SDK 构建、TS、Svelte、格式、ESLint、Vite、16 单测、本地及 NAS 页面各 9 项、中文数字 1 项通过，浏览器接口模拟。未验证真实管理员会话及原生端。
+- Apple Container linux/amd64 API、worker faceledger-1213-r1 导出、NAS SHA 和配置摘要一致。短暂停止日期取新任务，活动任务排空后更新 worker，已恢复该队列。Web 1320 文件、服务入口及容器健康通过。NAS 只读检查账本为持久表，fsync 和同步提交开启，72770 张中 58571 已归属，14199 待核实。尚无新生产人脸写入可验。清理隔离 PG 和本轮约 5.5 GiB 临时构建、基础镜像包和 Web 包。回退用 faceledger-1213/{api,worker}-r1.previous 恢复对应服务及 web-faceledger-20261213/previous.tar.gz 恢复 Web，保留账本。
+
 2026-12-13 Mac 历史日期核验接入 Exiv2
 - 基于 dev 970e2ad83，沿用官方 v3.4.2，未同步上游。官方 metadata.repository.ts 使用 ExifTool。Fork server/cmd/history-helper 在历史日期核验与临时副本日期、时区复核优先使用可选 Exiv2，仅接受无诊断的明确值，其他情况回退 ExifTool。保留完整标签读取、写入、备份和 NAS 发布校验。无 API、数据库、队列协议及客户端变更。
 - Mac mini M6 内置 SSD，Darwin arm64 Exiv2 0.28.9、ExifTool 13.59，同序 120 个 JPEG 热缓存内存前缀（至多 512 KiB）单路调用 AuditDate，前后输出全等，102 次命中、18 次回退。7.13→2.75 秒，16.82→43.65 张/秒，P50/P95 58.15/72.07→15.15/65.33 ms。子进程 CPU 时间占墙钟 94%→85%，累计子进程峰值 RSS 约 41 MiB，两轮块输入输出均 0。仅为读取对照，整链提速与其他格式性能未验证。

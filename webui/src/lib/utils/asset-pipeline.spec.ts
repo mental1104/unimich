@@ -98,7 +98,7 @@ describe('pipeline presentation', () => {
     expect(read({ completed: 3, notStarted: 1 }, { ...queue, isPaused: true }).state).toBe('paused');
   });
 
-  it('distinguishes blocked assets from faces without a group', () => {
+  it('separates unverified faces from processed faces without a match', () => {
     const stage = { total: 10, completed: 8, blocked: 2 };
     const pipeline = { ocr: stage, facialRecognition: { ...stage, blocked: 0, notStarted: 2 } };
     const statistics = { ...busyQueue.statistics, active: 0, waiting: 0 };
@@ -120,7 +120,11 @@ describe('pipeline presentation', () => {
     ];
     const snapshot = { queues, timelineStale: false, iphoneStale: false };
     expect(pipelineRuntime({ queue: QueueName.Ocr }, snapshot, false).state).toBe('blocked');
-    expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('ungrouped');
+    expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('unverified');
+    Object.assign(pipeline.facialRecognition, { assigned: 8, completed: 10, notStarted: 0 });
+    expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('completed');
+    Object.assign(pipeline.facialRecognition, { completed: 9, failed: 1 });
+    expect(pipelineRuntime({ queue: QueueName.FacialRecognition }, snapshot, false).state).toBe('failed');
     Object.assign(stage, { blocked: 0, skipped: 2 });
     expect(pipelineRuntime({ queue: QueueName.Ocr }, snapshot, false).state).toBe('skipped');
   });

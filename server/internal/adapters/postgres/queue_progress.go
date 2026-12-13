@@ -32,7 +32,11 @@ func (s *MediaStore) MetadataQueueProgress(ctx context.Context, pending []domain
 			result.Failed, result.Skipped, result.NotStarted = row.Failed, row.Skipped, row.NotStarted
 			continue
 		}
-		pipeline[row.Name] = domain.PipelineStage{Skipped: row.Skipped, Total: row.Total, Completed: row.Completed, Blocked: row.Blocked, Failed: row.Failed, Queued: row.Queued, Running: row.Running, NotStarted: row.NotStarted, Unit: row.Unit}
+		stage := domain.PipelineStage{Skipped: row.Skipped, Total: row.Total, Completed: row.Completed, Blocked: row.Blocked, Failed: row.Failed, Queued: row.Queued, Running: row.Running, NotStarted: row.NotStarted, Unit: row.Unit}
+		if row.Name == "facialRecognition" {
+			stage.Assigned = &row.Assigned
+		}
+		pipeline[row.Name] = stage
 	}
 	return result, nil
 }

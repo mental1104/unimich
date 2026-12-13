@@ -548,7 +548,18 @@
                   { values: { completed: stage.completed, total: stage.total } },
                 )}
               </p>
-              {#if stage.notStarted !== undefined && stage.blocked !== undefined && stage.failed !== undefined}
+              {#if selected === QueueName.FacialRecognition && stage.assigned !== undefined}
+                <p>
+                  {$t('pipeline.face_results', {
+                    values: { assigned: stage.assigned, unmatched: stage.completed - stage.assigned },
+                  })}
+                </p>
+                <p>
+                  {$t('pipeline.face_pending', {
+                    values: { unknown: stage.notStarted ?? 0, deferred: stage.queued ?? 0, failed: stage.failed ?? 0 },
+                  })}
+                </p>
+              {:else if stage.notStarted !== undefined && stage.blocked !== undefined && stage.failed !== undefined}
                 <p>
                   {$t('pipeline.remaining_count', {
                     values: { pending: stage.notStarted, blocked: stage.blocked, failed: stage.failed },

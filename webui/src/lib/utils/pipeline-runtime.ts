@@ -170,7 +170,7 @@ function coverageState(
     progress.notStarted ||
     progress.skipped
   ) {
-    return id === QueueName.FacialRecognition ? 'ungrouped' : 'incomplete';
+    return id === QueueName.FacialRecognition && progress.notStarted ? 'unverified' : 'incomplete';
   }
   return 'completed';
 }
@@ -180,7 +180,7 @@ export const stateKeys = {
   blocked: 'pipeline.blocked',
   backfill: 'pipeline.backfill',
   incomplete: 'pipeline.incomplete',
-  ungrouped: 'pipeline.ungrouped',
+  unverified: 'pipeline.unverified',
   loading: 'loading',
   unavailable: 'pipeline.stale',
   completed: 'completed',

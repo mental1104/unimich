@@ -25,7 +25,7 @@ JOIN public.stack s ON s.id=current."stackId" JOIN public.asset a ON a."stackId"
 AND a.id!=s."primaryAssetId" AND a."deletedAt" IS NULL AND a.visibility='timeline' WHERE current.id=$1 GROUP BY s.id,s."primaryAssetId";
 
 -- name: AssetTasks :many
-SELECT * FROM public.fork_asset_task_status WHERE "assetId"=$1 ORDER BY "taskName";
+SELECT * FROM public.fork_asset_task_status WHERE "assetId"=$1 AND "taskName" NOT LIKE 'facial-recognition:%' ORDER BY "taskName";
 
 -- name: AssetOriginal :one
 SELECT a."originalFileName",a.type,

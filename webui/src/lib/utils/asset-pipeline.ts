@@ -68,7 +68,7 @@ export type PipelineState =
   | 'blocked'
   | 'backfill'
   | 'incomplete'
-  | 'ungrouped'
+  | 'unverified'
   | 'loading'
   | 'unavailable'
   | 'completed'

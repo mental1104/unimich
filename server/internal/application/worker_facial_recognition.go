@@ -68,6 +68,19 @@ func (s *WorkerFacialRecognition) HandleWorkerJob(ctx context.Context, job ports
 			outcome, err = s.queueAll(ctx, workerPayloadTruthy(data.Force), workerPayloadTruthy(data.Nightly), data.ClusterGroupID)
 		} else {
 			outcome, err = s.recognize(ctx, data.ID, workerPayloadTruthy(data.Deferred), policy)
+			// 仅最终匹配结论算完成；首次延后仍需下一轮。取消不覆盖已有证据。
+			if ctx.Err() == nil {
+				status := "completed"
+				if err != nil || outcome == domain.WorkerJobFailed {
+					status = "failed"
+				} else if outcome == recognitionDeferred {
+					status = "queued"
+					outcome = domain.WorkerJobSkipped
+				}
+				if writeErr := s.store.RecordWorkerRecognition(ctx, data.ID, status); writeErr != nil {
+					return errors.Join(err, writeErr)
+				}
+			}
 		}
 		return err
 	})
@@ -146,6 +159,8 @@ func (s *WorkerFacialRecognition) queueAll(ctx context.Context, force, nightly b
 	return domain.WorkerJobSuccess, nil
 }
 
+const recognitionDeferred domain.WorkerJobOutcome = "recognition-deferred"
+
 // recognize 保留核心/非核心及只defer一次的规则；group、person、缩略图、归属是原有独立提交边界。
 func (s *WorkerFacialRecognition) recognize(ctx context.Context, id string, deferred bool, policy ports.WorkerFacialRecognitionPolicy) (domain.WorkerJobOutcome, error) {
 	face, err := s.store.WorkerRecognitionFace(ctx, id)
@@ -177,7 +192,7 @@ func (s *WorkerFacialRecognition) recognize(ctx context.Context, id string, defe
 		if err = s.jobs.DeferWorkerRecognitionFace(ctx, id); err != nil {
 			return "", err
 		}
-		return domain.WorkerJobSkipped, nil
+		return recognitionDeferred, nil
 	}
 	group := ""
 	for _, match := range matches {

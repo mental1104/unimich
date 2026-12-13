@@ -305,7 +305,7 @@ func (q *Queries) AssetTags(ctx context.Context, assetid string) ([]Tag, error) 
 }
 
 const assetTasks = `-- name: AssetTasks :many
-SELECT "assetId", "taskName", status, attempts, generation, "queuedAt", "startedAt", "completedAt", "failedAt", "errorMessage", "createdAt", "updatedAt" FROM public.fork_asset_task_status WHERE "assetId"=$1 ORDER BY "taskName"
+SELECT "assetId", "taskName", status, attempts, generation, "queuedAt", "startedAt", "completedAt", "failedAt", "errorMessage", "createdAt", "updatedAt" FROM public.fork_asset_task_status WHERE "assetId"=$1 AND "taskName" NOT LIKE 'facial-recognition:%' ORDER BY "taskName"
 `
 
 func (q *Queries) AssetTasks(ctx context.Context, assetid string) ([]ForkAssetTaskStatus, error) {

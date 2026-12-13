@@ -11,6 +11,7 @@ import (
 )
 
 const deleteWorkerMachineLearningFaces = `-- name: DeleteWorkerMachineLearningFaces :exec
+WITH cleared AS (DELETE FROM fork_asset_task_status WHERE "taskName" LIKE 'facial-recognition:%')
 DELETE FROM asset_face WHERE "sourceType"='machine-learning'
 `
 
@@ -49,7 +50,8 @@ func (q *Queries) QueueWorkerFaceDetectionTasks(ctx context.Context, arg QueueWo
 }
 
 const refreshWorkerDetectedFaces = `-- name: RefreshWorkerDetectedFaces :exec
-WITH added AS(INSERT INTO asset_face(id,"assetId","imageWidth","imageHeight","boundingBoxX1","boundingBoxY1","boundingBoxX2","boundingBoxY2") SELECT id,"assetId","imageWidth","imageHeight","boundingBoxX1","boundingBoxY1","boundingBoxX2","boundingBoxY2" FROM jsonb_to_recordset($1::jsonb) AS f(id uuid,"assetId" uuid,"imageWidth" integer,"imageHeight" integer,"boundingBoxX1" integer,"boundingBoxY1" integer,"boundingBoxX2" integer,"boundingBoxY2" integer) RETURNING id), removed AS(DELETE FROM asset_face WHERE id=ANY($2::uuid[]) AND (jsonb_array_length($1::jsonb)=0 OR EXISTS(SELECT FROM added))), added_embeddings AS(INSERT INTO face_search("faceId",embedding) SELECT "faceId",embedding::vector FROM jsonb_to_recordset($3::jsonb) AS f("faceId" uuid,embedding text)) SELECT 1
+WITH added AS(INSERT INTO asset_face(id,"assetId","imageWidth","imageHeight","boundingBoxX1","boundingBoxY1","boundingBoxX2","boundingBoxY2") SELECT id,"assetId","imageWidth","imageHeight","boundingBoxX1","boundingBoxY1","boundingBoxX2","boundingBoxY2" FROM jsonb_to_recordset($1::jsonb) AS f(id uuid,"assetId" uuid,"imageWidth" integer,"imageHeight" integer,"boundingBoxX1" integer,"boundingBoxY1" integer,"boundingBoxX2" integer,"boundingBoxY2" integer) RETURNING id), removed AS(DELETE FROM asset_face WHERE id=ANY($2::uuid[]) AND (jsonb_array_length($1::jsonb)=0 OR EXISTS(SELECT FROM added)) RETURNING id,"assetId"),
+ cleared AS (DELETE FROM fork_asset_task_status t USING removed r WHERE t."assetId"=r."assetId" AND t."taskName"='facial-recognition:' || r.id::text), added_embeddings AS(INSERT INTO face_search("faceId",embedding) SELECT "faceId",embedding::vector FROM jsonb_to_recordset($3::jsonb) AS f("faceId" uuid,embedding text)) SELECT 1
 `
 
 type RefreshWorkerDetectedFacesParams struct {
