@@ -73,6 +73,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(shortcut).toHaveAttribute('href', Route.queues());
   await shortcut.click();
   await expect(page).toHaveURL(Route.queues());
+  await expect(shortcut).toHaveAttribute('aria-current', 'page');
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
   await expect(canvas.locator('button[aria-pressed]')).toHaveCount(15);
   const mobile = canvas.getByRole('button', { name: /pipeline.mobile / });
@@ -612,4 +613,27 @@ test('updates only the selected node concurrency and checks the persisted value'
   await page.getByRole('button', { name: /machine_learning_facial_recognition/ }).click();
   await expect(input).toBeDisabled();
   await expect(save).toHaveCount(0);
+});
+
+test('keeps queue details in primary navigation and removes queues from administration', async ({ page, api }) => {
+  // 同一 worker 复用页面，清除总览用例对单队列请求的通配拦截。
+  await page.unroute('**/api/queues/*');
+  await page.unroute('**/api/queues');
+  const queue = {
+    name: QueueName.MetadataExtraction,
+    isPaused: false,
+    statistics: { active: 0, completed: 0, waiting: 0, paused: 0, failed: 0, delayed: 0 },
+  };
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getQueue: () => ({ json: queue }),
+    getQueues: () => ({ json: [queue] }),
+    getQueueJobs: () => ({ json: [] }),
+  });
+  await page.goto(Route.viewQueue(queue));
+  const sidebar = page.getByRole('navigation', { name: 'primary' });
+  await expect(sidebar.getByRole('link', { name: 'admin.queues' })).toHaveAttribute('aria-current', 'page');
+  await page.goto(Route.users());
+  await expect(page.getByRole('link', { name: 'settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'admin.queues' })).toHaveCount(0);
 });

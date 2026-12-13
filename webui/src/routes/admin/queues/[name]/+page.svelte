@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
+  import BreadcrumbActionPage from '#lib/components/BreadcrumbActionPage.svelte';
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { asQueueItem, getQueueActions } from '#lib/services/queue.service.ts';
@@ -35,7 +35,7 @@
   onMount(() => queueManager.listen());
 </script>
 
-<AdminPageLayout
+<BreadcrumbActionPage
   breadcrumbs={[{ title: $t('admin.queues'), href: Route.queues() }, { title: item.title }]}
   actions={[Pause, Resume, Empty, MenuItemType.Divider, RemoveFailedJobs]}
 >
@@ -74,4 +74,4 @@
       </div>
     </Container>
   </div>
-</AdminPageLayout>
+</BreadcrumbActionPage>

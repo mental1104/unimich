@@ -8,6 +8,8 @@ export type AssetGridRouteSearchParams = {
   at: string | null | undefined;
 };
 
+export const isQueueRoute = (route?: string | null) =>
+  route === Route.queues() || !!route?.startsWith(`${Route.queues()}/`);
 export const isPhotosRoute = (route?: string | null) => !!route?.startsWith('/(user)/photos/[[assetId=id]]');
 const isSharedLinkSlugRoute = (route?: string | null) => !!route?.startsWith('/(user)/s/[slug]');
 export const isSharedLinkRoute = (route?: string | null) =>

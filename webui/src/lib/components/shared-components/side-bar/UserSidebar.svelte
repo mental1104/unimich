@@ -10,6 +10,7 @@
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
   import { recentAlbumVisits, recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
+  import { isQueueRoute } from '#lib/utils/navigation.ts';
   import { NavbarItem } from '@immich/ui';
   import {
     mdiAccount,
@@ -114,7 +115,12 @@
   {/if}
 
   {#if authManager.user.isAdmin}
-    <NavbarItem title={$t('admin.queues')} href={Route.queues()} icon={mdiTrayFull} />
+    <NavbarItem
+      title={$t('admin.queues')}
+      href={Route.queues()}
+      icon={mdiTrayFull}
+      active={isQueueRoute(page.route.id)}
+    />
   {/if}
 
   <BottomInfo />

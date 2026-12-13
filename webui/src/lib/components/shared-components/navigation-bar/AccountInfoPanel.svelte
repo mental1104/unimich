@@ -6,6 +6,7 @@
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getAboutInfoQuery } from '#lib/queries/server-info.query.ts';
   import { Route } from '#lib/route.ts';
+  import { isQueueRoute } from '#lib/utils/navigation.ts';
   import { Button, Icon, IconButton, modalManager } from '@immich/ui';
   import {
     mdiAccountMultipleOutline,
@@ -97,7 +98,7 @@
           variant="ghost"
           size="small"
           color="secondary"
-          aria-current={page.url.pathname.includes('/admin') ? 'page' : undefined}
+          aria-current={page.url.pathname.includes('/admin') && !isQueueRoute(page.route.id) ? 'page' : undefined}
           class="border hover:bg-immich-primary/10 dark:border-immich-dark-gray dark:bg-gray-500 dark:text-white dark:hover:bg-immich-dark-primary/50"
         >
           <div class="flex place-content-center place-items-center gap-2 px-2 text-center">
