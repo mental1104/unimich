@@ -53,6 +53,7 @@
     album?: AlbumResponseDto;
     albumUsers?: UserResponseDto[];
     person?: PersonResponseDto;
+    onSetPortrait?: (assetId: string) => Promise<void>;
     onSelect?: (asset: TimelineAsset) => void;
     onEscape?: () => void;
     children?: Snippet;
@@ -86,6 +87,7 @@
     album,
     albumUsers = [],
     person,
+    onSetPortrait,
     onSelect = () => {},
     onEscape = () => {},
     children,
@@ -568,7 +570,7 @@
 </script>
 
 {#if enableAssetContextMenu && !isSelectionMode && authManager.authenticated && !authManager.isSharedLink}
-  <TimelineAssetContextMenu bind:this={assetContextMenu} {album} />
+  <TimelineAssetContextMenu bind:this={assetContextMenu} {album} {onSetPortrait} />
 {/if}
 
 <HotModuleReload
@@ -591,7 +593,9 @@
   scrollToAsset={(asset) => scrollToAsset(asset) ?? false}
   {timelineManager}
   {assetInteraction}
-  {onEscape}
+  onEscape={() => {
+    if (!assetContextMenu?.isActive()) onEscape();
+  }}
 />
 
 {#if timelineManager.months.length > 0}

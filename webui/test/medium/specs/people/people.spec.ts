@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetTypeEnum } from '@immich/sdk';
 
 test('people cards keep their relative order after dragging and reloading', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
@@ -62,4 +63,40 @@ test('dragging across pages preserves hidden people and restores the loaded orde
   await page.reload();
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toHaveAttribute('data-order-id', b.id);
+});
+
+test('right-click sets the current person’s portrait from the clicked photo only', async ({ page, api, data, app }) => {
+  const person = factory.person({ name: 'Ari' });
+  const photo = factory.asset({ ownerId: data.user.id });
+  const other = factory.asset({ ownerId: data.user.id });
+  const video = factory.asset({ ownerId: data.user.id, type: AssetTypeEnum.Video });
+  data.addPeople(person).addAssets([photo, other, video]);
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 3 } }),
+    updatePerson: () => ({ json: person }),
+  });
+  await page.goto(Route.viewPerson(person));
+  const menu = page.getByRole('menu', { name: 'actions', exact: true });
+  const portrait = menu.getByRole('menuitem', { name: 'set_as_featured_photo', exact: true });
+  await app.timeline.thumbnail(photo).click({ button: 'right' });
+  await portrait.click();
+  await expect(page.getByText('feature_photo_updated', { exact: true })).toBeVisible();
+  expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: person.id }, body: { featureFaceAssetId: photo.id } });
+  await app.timeline.thumbnail(video).click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(portrait).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(Route.viewPerson(person));
+  await app.timeline.select(photo);
+  await app.timeline.select(other);
+  await app.timeline.thumbnail(other).click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(portrait).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(Route.viewPerson(person));
+  expect(api.updatePerson.calls).toHaveLength(1);
 });

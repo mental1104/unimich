@@ -165,14 +165,14 @@
   };
 
   let savingPortrait = $state(false);
-  const handleSelectFeaturePhoto = async (asset: TimelineAsset) => {
+  const handleSelectFeaturePhoto = async (assetId: string) => {
     if (savingPortrait) {
       return;
     }
     savingPortrait = true;
     const id = person.id;
     try {
-      const updated = await updatePerson({ id: person.id, personUpdateDto: { featureFaceAssetId: asset.id } });
+      const updated = await updatePerson({ id: person.id, personUpdateDto: { featureFaceAssetId: assetId } });
       if (person.id !== id) return;
       person = updated;
       toastManager.primary($t('feature_photo_updated'));
@@ -374,6 +374,7 @@
   {#key person.id}
     <Timeline
       enableAssetContextMenu
+      onSetPortrait={viewMode === PersonPageViewMode.VIEW_ASSETS ? handleSelectFeaturePhoto : undefined}
       enableRouting={true}
       {person}
       bind:timelineManager
@@ -382,7 +383,7 @@
       isSelectionMode={viewMode === PersonPageViewMode.SELECT_PERSON}
       singleSelect={viewMode === PersonPageViewMode.SELECT_PERSON}
       onSelect={(asset) => {
-        if (viewMode === PersonPageViewMode.SELECT_PERSON) return handleSelectFeaturePhoto(asset);
+        if (viewMode === PersonPageViewMode.SELECT_PERSON) return handleSelectFeaturePhoto(asset.id);
       }}
       onEscape={handleEscape}
     >
@@ -521,7 +522,7 @@
           aria-label={$t('set_as_featured_photo')}
           title={$t('set_as_featured_photo')}
           disabled={savingPortrait}
-          onclick={() => handleSelectFeaturePhoto(assetMultiSelectManager.assets[0])}
+          onclick={() => handleSelectFeaturePhoto(assetMultiSelectManager.assets[0].id)}
         />
       {/if}
       <ActionButton action={Actions.AddToAlbum} />

@@ -17,10 +17,16 @@
   /** 时间线与图库共用的右键入口；album只表示当前相簿，不推断其他相簿归属。 */
   interface Props {
     album?: AlbumResponseDto;
+    onSetPortrait?: (assetId: string) => Promise<void>;
   }
-  let { album }: Props = $props();
+  let { album, onSetPortrait }: Props = $props();
   let anchor: HTMLDivElement | undefined = $state();
   let pending: AbortController | undefined;
+
+  // 从加载照片到菜单关闭，Escape 只应取消本次菜单操作。
+  export function isActive() {
+    return pending !== undefined;
+  }
 
   // 离开页面或进入专用选择器后，尚未完成的读取不能再弹出旧照片菜单。
   onDestroy(() => pending?.abort());
@@ -64,7 +70,7 @@
       // 批量只使用当前选择快照；单张继续读取完整资产以沿用现有权限和菜单。
       const items = bulk
         ? getAssetBulkContextMenuActions($t, album)
-        : getAssetContextMenuActions($t, await assetCacheManager.getAsset({ id: asset.id }), album);
+        : getAssetContextMenuActions($t, await assetCacheManager.getAsset({ id: asset.id }), album, onSetPortrait);
       if (request.signal.aborted || !anchor.isConnected) return;
       request.abort();
       if (items.length === 0) return;

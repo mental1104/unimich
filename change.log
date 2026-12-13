@@ -1,3 +1,8 @@
+2026-12-13 人物照片右键设置头像
+- 来源 dev 558434614，沿用官方 v3.4.2，无上游同步。人物详情页通过 Timeline 和 TimelineAssetContextMenu 为普通浏览模式的在线单张照片增加「设为人物头像」，asset-context-menu.service 使用右键命中的照片，复用既有 featureFaceAssetId 更新和头像刷新通知。批量、视频、锁定及已删除项目不新增操作。打开或等待菜单时 Escape 不再同时退出时间线。保留原工具栏和挑选入口，无 API、数据库和原生端修改。
+- Mac 复用依赖，Web v3.4.2 格式、ESLint、TS、Svelte、Vite 通过。Chromium people.spec.ts 本地和 NAS 静态页各 4 项、简中各 1 项通过，验证当前人物与照片参数、视频、多选和 Escape。原评分测试的 Control 点击在 Mac 弹出菜单超时，在隔离副本使用 Meta 并与中文测试分开运行后 12 项通过。模拟接口，未更改真实人物，真实头像生成及原生端未验证。
+- NAS 校验 1320 个文件，重启静态宿主后入口摘要及健康通过。清理约 244 MiB 隔离目录与传输包。回退恢复 web-personmenu-20261213/previous.tar.gz 并重启宿主。
+
 2026-12-13 NAS 增量日期核验和只读警告归档
 - 基于 dev 0900e3036，官方 v3.4.2 基线，未同步上游。官方元数据读取沿用 ExifTool。Fork server/internal/history 与 cmd/history-helper 共享 Exiv2 解析，tools/prepare-go-worker.mjs 在 worker-system-runtime 中安装校验摘要的 Linux amd64 Exiv2 0.28.9，可由 UNIMICH_EXIV2_ARCHIVE 提供离线归档。NAS 首次接入普通 JPEG/PNG 优先检查原片日期，不确定时回退完整检查。
 - application、storage、postgres 和 ports 保留日期锁和发布恢复协议。原片和数据库均已有日期时跳过重复写入，完整核验发现无关警告时按白名单将原文保存为 fork.timeline-date-warning，复用 TIMELINE_EXIF_PRESENT 覆盖统计。未放宽写回保护。无 API、表结构、客户端协议及并发上限变更。

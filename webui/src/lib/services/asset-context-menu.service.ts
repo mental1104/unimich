@@ -5,9 +5,9 @@ import { getAlbumAssetActions, isAlbumEditor } from '#lib/services/album.service
 import { getAssetActions, getAssetBulkActions, toggleFavoriteAssets } from '#lib/services/asset.service.ts';
 import { downloadArchive } from '#lib/utils/asset-utils.ts';
 import { navigate } from '#lib/utils/navigation.ts';
-import { AssetVisibility, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
+import { AssetTypeEnum, AssetVisibility, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
-import { mdiDownload, mdiHeart, mdiHeartOutline, mdiImageOutline, mdiStarOutline } from '@mdi/js';
+import { mdiAccountBoxOutline, mdiDownload, mdiHeart, mdiHeartOutline, mdiImageOutline, mdiStarOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 
 /**
@@ -15,12 +15,14 @@ import type { MessageFormatter } from 'svelte-i18n';
 @param $t 当前语言的格式化器。
 @param asset 通过权限检查读取的完整单张资产，不能用叠放成员或已选集合替换。
 @param album 当前相簿；首页省略，只有相簿编辑者可设置其封面。
+@param onSetPortrait 仅人物详情页提供，使用右键命中的照片设置当前人物头像。
 @returns 当前账号可执行的单张操作；未登录、分享链接、锁定或已删除资产返回空数组。
 */
 export function getAssetContextMenuActions(
   $t: MessageFormatter,
   asset: AssetResponseDto,
   album?: AlbumResponseDto,
+  onSetPortrait?: (assetId: string) => Promise<void>,
 ): ActionItem[] {
   if (
     !authManager.authenticated ||
@@ -38,6 +40,13 @@ export function getAssetContextMenuActions(
       onAction: () => navigate({ targetRoute: 'current', assetId: asset.id }),
     },
   ];
+  if (onSetPortrait && asset.type === AssetTypeEnum.Image && !asset.isOffline) {
+    items.push({
+      title: $t('set_as_featured_photo'),
+      icon: mdiAccountBoxOutline,
+      onAction: () => onSetPortrait(asset.id),
+    });
+  }
   if (album && isAlbumEditor(album)) {
     items.push(getAlbumAssetActions($t, album, asset).SetCover);
   }
