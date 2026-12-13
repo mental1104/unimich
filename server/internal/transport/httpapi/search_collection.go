@@ -128,6 +128,7 @@ func parseCollectionRules(q *domain.CollectionSearch, rules []map[string]json.Ra
 			if e != nil {
 				return e
 			}
+			normalizeAlbumDirectory(&rule.Filter)
 			for _, branch := range append(rule.Or, rule.Filter) {
 				for _, c := range branch.Conditions {
 					if c.Field == "albumIds" {

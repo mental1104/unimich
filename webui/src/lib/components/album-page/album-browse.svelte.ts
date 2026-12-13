@@ -13,6 +13,7 @@ export function albumBrowse(id: string, conditions?: SearchPresetConditions, fal
   // 截图常被评为低星。首次查看时保留全部星级，之后尊重该相簿的个人选择。
   const allRatings =
     conditions?.rating !== undefined ||
+    conditions?.directory?.path.startsWith('/**/') ||
     Boolean(conditions?.pixelSizes?.length) ||
     conditions?.mediaCategory === 'iphone-screenshot' ||
     conditions?.mediaCategory === 'ipad-screenshot';

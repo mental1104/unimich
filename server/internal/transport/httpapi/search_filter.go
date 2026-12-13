@@ -213,6 +213,9 @@ func parseStructuredSearch(root map[string]json.RawMessage) (domain.StructuredSe
 			if e != nil {
 				return result, e
 			}
+			if _, album := root["forkAlbumBrowse"]; album {
+				normalizeAlbumDirectory(&branch)
+			}
 			result.Filter = branch
 			var object map[string]json.RawMessage
 			_ = json.Unmarshal(raw, &object)

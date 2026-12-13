@@ -218,6 +218,7 @@ test('excluded album stays openable and the month request uses the same exclusio
 test('a folder at any depth uses the same path boundary in smart albums and timeline exclusions', async ({
   context,
   page,
+  data,
 }) => {
   const preset = {
     id: crypto.randomUUID(),
@@ -232,11 +233,15 @@ test('a folder at any depth uses the same path boundary in smart albums and time
     r.fulfill({ json: { categories: [], groups: [], timelineExclusions: ['smart:' + preset.id] } }),
   );
   await context.route('**/api/fork/timeline/buckets**', (r) => r.fulfill({ json: [] }));
+  const photo = factory.asset({ ownerId: data.user.id, exifInfo: { rating: 2 } });
+  data.addAssets(photo);
   const album = page.waitForRequest('**/api/search/metadata');
   await page.goto(Route.savedSearches({ ruleId: preset.id }));
   const request = await album;
   const path = { startsWith: '%/snipaste/' };
   expect(request.postDataJSON().filter.originalPath).toEqual(path);
+  expect(request.postDataJSON()).not.toHaveProperty('forkAlbumBrowse.ratings');
+  await expect(page.locator('[data-thumbnail-focus-container]').first()).toHaveAttribute('data-asset', photo.id);
   expect(request.postDataJSON().filter.visibility).toEqual({ in: ['timeline', 'archive'] });
   const timeline = page.waitForRequest('**/api/fork/timeline/buckets**');
   await page.goto(Route.photos());

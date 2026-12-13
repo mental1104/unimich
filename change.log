@@ -1,3 +1,8 @@
+2026-12-13 跨层级目录智能相簿空结果修复
+- dev 9a6f77acf 开始，Web 最终构建包含 ca9922fbf，沿用官方 v3.4.2，未同步上游。Go httpapi/search_file_rules.go、search_filter.go、search_collection.go 在 Fork 相簿浏览及集合规则中兼容旧页面传入的 /**/目录/，保留直接子项限制及可见范围。普通搜索语义不变。Web album-browse.svelte.ts 对跨层级目录首次显示全部评级，保留用户已保存的筛选和时间线排除。无接口结构、数据库、SDK 或原生端变更。
+- Mac 内置盘复用缓存。search_directory_compat_test.go 先失败后通过，Linux 隔离 PostgreSQL 17 及 HTTP 定向测试共 21 项通过，go vet 通过。Web 3.4.2 类型、Svelte、ESLint 和构建通过。album-refine.spec.ts 增补两星缩略图断言，Chromium 本地及线上静态页面各 16 项通过（模拟接口）。Go 处理请求后生成的筛选 SQL 对线上图库只读计数，旧字面前缀 0，兼容后仅时间线 5639，包含归档 5711，旧默认评级仅 4。未取得用户原标签页请求体，个人登录态端到端未验证。
+- NAS linux/amd64 API snifolder-1213-r1 摘要核对及健康检查通过，Web 1335 文件校验和入口一致。已回收 Mac 同摘要镜像及传输包。若目录边界或筛选回归，回退本次提交并重建，或在无后续发布时恢复 shufflescroll-1213-r1 和 web-sni-empty-20261213/previous.tar.gz。
+
 2026-12-13 Web 照片右键移到回收站
 - 来源 dev 9a6f77acf，沿用官方 v3.4.2，未同步上游。asset-context-menu.service.ts 和 TimelineAssetContextMenu 在回收站启用时为本人可操作的单张和已选整组提供移到回收站。沿用选择快照、force=false 和撤销，成功后只取消目标勾选。Timeline、GalleryViewer、SearchResults 更新对应视图。无永久删除入口，未改 API、数据库、SDK 或原生端。
 - Mac 内置盘复用依赖，Web 3.4.2 ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium context-trash.spec.ts 本地及 NAS 发布页各 6 项通过，含单张撤销、批量、混合归属、关闭回收站、回收站页和搜索。线上中文菜单截图通过。使用模拟接口，未操作真实图库，其他浏览器和原生端未验证。扩展菜单回归 23 通过，旧图库 6 项 Control 多选在 Mac 超时，上一版本亦有记录，临时使用 Command 对照 11 项图库测试均通过。
