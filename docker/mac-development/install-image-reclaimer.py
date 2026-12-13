@@ -11,7 +11,8 @@ label = 'xyz.unimich.reclaim-images'
 domain = 'gui/' + str(os.getuid())
 target = home / '.local/lib/unimich/reclaim-images.py'
 target.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(Path(__file__).with_name(target.name), target)
+for name in ('builder_guard.py', target.name):
+    shutil.copyfile(Path(__file__).with_name(name), target.with_name(name))
 plist = home / 'Library/LaunchAgents' / (label + '.plist')
 plist.parent.mkdir(parents=True, exist_ok=True)
 log = str(home / 'Library/Logs' / (label + '.log'))

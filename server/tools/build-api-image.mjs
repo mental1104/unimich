@@ -36,7 +36,10 @@ function build(tag, context) {
   }
   assert(/^(?:[a-f0-9]{40}|unknown)$/.test(revision), 'Invalid source revision');
   const builder = process.platform === 'darwin' ? 'container' : 'docker';
-  execFileSync(builder, ['build', '--platform', 'linux/amd64', '--build-arg', 'UNIMICH_SOURCE_REVISION=' + revision, '-f', path.join(server, 'Dockerfile.api'), '-t', tag, context], {stdio: 'inherit'});
+  const [program, ...prefix] = builder === 'container'
+    ? ['/usr/bin/python3', path.join(repository, 'docker/mac-development/builder_guard.py')]
+    : [builder, 'build'];
+  execFileSync(program, [...prefix, '--platform', 'linux/amd64', '--build-arg', 'UNIMICH_SOURCE_REVISION=' + revision, '-f', path.join(server, 'Dockerfile.api'), '-t', tag, context], {stdio: 'inherit'});
   const inspected = JSON.parse(execFileSync(builder, ['image', 'inspect', tag]));
   // Docker 保持原有收据；Apple Container 使用自己的 OCI 描述，不猜测镜像 ID。
   if (builder === 'docker') {

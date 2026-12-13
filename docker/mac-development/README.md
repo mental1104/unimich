@@ -32,3 +32,11 @@
 从用户正常登录会话运行 Apple Container。实际镜像构建前核对其数据位置，遵循内置 SSD 与产物清理规则；系统服务的 XPC 连接错误应先检查执行会话，不重复启动构建服务。
 
 使用 `docker/mac-development/export-nas-image.sh unimich-api:TAG "$(pwd)/.cache/server/artifacts/NAME.tar"`，worker 标签同理。脚本使用原生 `regctl` 转换为 NAS 当前 Docker 可载入的格式，并生成 `.sha256` 清单，拒绝覆盖归档。构建、导出、传输与部署按各自授权执行。
+
+## 删除镜像后检查空间
+
+Mac 上的 API、worker 镜像入口自动持有共享锁。其他镜像构建用 `python3 docker/mac-development/builder_guard.py --platform linux/amd64 -t TAG CONTEXT`，参数与 `container build` 一致。
+
+用 `python3 docker/mac-development/install-image-reclaimer.py` 更新当前用户的登录任务。每 10 分钟和登录时自动核验。手动运行 `python3 docker/mac-development/reclaim-images.py` 可预览，添加 `--apply` 执行。仍按 NAS 同标签配置摘要和本地引用检查回收镜像。即使没有新镜像，也会重查上轮遗留的内部导出文件。
+
+Apple Container 的虚拟机可能持续打开已删除的 `out.tar`。有残留且构建空闲时，脚本独占构建锁，原位停止并启动已有的 `buildkit` 容器。查看 `~/Library/Logs/xyz.unimich.reclaim-images.log`，确认 `remaining 0` 以及 `free_delta_bytes`。后者是同期全盘净变化，可能受其他任务影响。出现 `deferred` 时等待下轮，持续失败时核查构建进程、临时目录、根盘身份和 `container builder status`。禁止删除构建器或用 `container builder start` 代替原位启动。

@@ -11,6 +11,8 @@ import subprocess
 import tarfile
 import time
 
+from builder_guard import release_exports
+
 STORE = Path.home() / 'Developer/unimich/.cache/server/apple-container/content/blobs/sha256'
 PRODUCT = re.compile(r'docker.io/library/(unimich-(?:api|worker|content-index):[\w][\w.-]*)')
 
@@ -137,11 +139,7 @@ def reclaim_sessions(apply):
             continue
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--apply', action='store_true')
-    args = parser.parse_args()
-    reclaim_sessions(args.apply)
+def reclaim_transfers(apply):
     local = list(candidates())
     paths = list(archives())
     if not local and not paths:
@@ -149,16 +147,28 @@ def main():
     rows = run('ssh', '-oBatchMode=yes', '-oConnectTimeout=8', 'nas',
                """/usr/local/bin/docker image list --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}'""")
     remote = dict(row.split() for row in rows.splitlines())
-    reclaim_archives(paths, remote, args.apply)
+    reclaim_archives(paths, remote, apply)
     for tag, image in local:
         if tag not in remote or remote[tag] != config_id(image):
             continue
         print('verified', tag, remote[tag], flush=True)
-        if args.apply:
+        if apply:
             current, = json.loads(run('container', 'image', 'inspect', tag))
             if current['id'] == image['id']:
                 run('container', 'image', 'delete', tag)
                 print('removed', tag, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apply', action='store_true')
+    args = parser.parse_args()
+    reclaim_sessions(args.apply)
+    try:
+        reclaim_transfers(args.apply)
+    finally:
+        # 上一轮可能因构建占用而推迟。即使没有新镜像或 NAS 不可达也要复查。
+        release_exports(args.apply)
 
 
 if __name__ == '__main__':
