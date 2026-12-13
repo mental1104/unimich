@@ -1232,6 +1232,7 @@
   "group_albums_by": "分類群組的方式...",
   "group_country": "按照國家分類",
   "album_move_category": "移至分區",
+  "album_all_categories": "全部分區",
   "album_target_category": "目標分區",
   "album_group_new": "新增分組…",
   "album_group_exists": "分組名稱已存在，請換一個名稱。",

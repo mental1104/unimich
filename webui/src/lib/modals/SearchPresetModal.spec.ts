@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
+    if (path === '/api/fork/album-categories') return Response.json({ categories: [], groups: [] });
     if (!path.startsWith('/api/fork/search-presets')) return original(input, init);
     if (request.method === 'GET') {
       return readFails

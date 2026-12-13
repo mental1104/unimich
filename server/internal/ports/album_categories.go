@@ -18,5 +18,5 @@ type AlbumCategoryStore interface {
 	// DeleteAlbumCategory 删除 userID/id，通过原 FK 移除个人映射而保留相簿。
 	DeleteAlbumCategory(ctx context.Context, userID, id string) (bool, error)
 	// AssignAlbumCategory 在事务内检查 userID 对 groupName 可见，并锁自有 categoryID；nil 恢复默认。
-	AssignAlbumCategory(ctx context.Context, userID, groupName string, categoryID *string) (bool, error)
+	AssignAlbumCategory(ctx context.Context, userID, groupName string, categoryID *string, displayName *string) (bool, error)
 }

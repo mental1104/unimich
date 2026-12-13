@@ -101,7 +101,15 @@ func (s *Server) categoryAssign(w http.ResponseWriter, r *http.Request, actor do
 	if e != nil {
 		return e
 	}
-	if e = s.categories.Assign(r.Context(), actor, group, category); e != nil {
+	var label *string
+	if raw, ok := object["displayName"]; ok {
+		text, err := presetText(raw, 1, 100, true)
+		if err != nil || group == "" {
+			return invalidBody()
+		}
+		label = &text
+	}
+	if e = s.categories.Assign(r.Context(), actor, group, category, label); e != nil {
 		return e
 	}
 	w.WriteHeader(204)

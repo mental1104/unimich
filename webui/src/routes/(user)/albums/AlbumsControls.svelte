@@ -33,6 +33,7 @@
     selectedAlbumIds: string[];
     selectedAlbums: AlbumResponseDto[];
     selectedPresets?: SearchPreset[];
+    categoryId?: string;
     groupNames?: string[];
     selectionMode: boolean;
     searchQuery: string;
@@ -49,6 +50,7 @@
     selectedAlbumIds,
     selectedAlbums,
     selectedPresets = [],
+    categoryId,
     groupNames = [],
     selectionMode,
     searchQuery = $bindable(),
@@ -103,6 +105,7 @@
     void modalManager.show(BulkAlbumCustomGroupModal, {
       albumIds: selectedAlbums.map((a) => a.id),
       selectedPresets,
+      categoryId,
       groupNames,
       onDone: onClearSelection,
     });

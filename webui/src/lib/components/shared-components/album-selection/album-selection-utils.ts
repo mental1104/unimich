@@ -41,10 +41,13 @@ export class AlbumModalRowConverter {
     albums: AlbumResponseDto[],
     selectedRowIndex: number,
     multiSelectedAlbumIds: string[],
+    allowCreate = true,
   ): AlbumModalRow[] {
     // only show recent albums if no search was entered
     const recentAlbumsToShow = search.length === 0 ? recentAlbums : [];
-    const rows: AlbumModalRow[] = [{ type: AlbumModalRowType.NEW_ALBUM, selected: selectedRowIndex === 0 }];
+    const rows: AlbumModalRow[] = allowCreate
+      ? [{ type: AlbumModalRowType.NEW_ALBUM, selected: selectedRowIndex === 0 }]
+      : [];
 
     const normalizedSearch = normalizeSearchString(search);
     const filteredAlbums = sortAlbums(
@@ -62,7 +65,7 @@ export class AlbumModalRowConverter {
     if (filteredAlbums.length > 0) {
       if (recentAlbumsToShow.length > 0) {
         rows.push({ type: AlbumModalRowType.SECTION, text: $t('recent').toUpperCase() });
-        const selectedOffsetDueToNewAlbumRow = 1;
+        const selectedOffsetDueToNewAlbumRow = Number(allowCreate);
         for (const [i, album] of recentAlbums.entries()) {
           rows.push({
             type: AlbumModalRowType.ALBUM_ITEM,
@@ -78,7 +81,7 @@ export class AlbumModalRowConverter {
         text: (search.length === 0 ? $t('all_albums') : $t('albums')).toUpperCase(),
       });
 
-      const selectedOffsetDueToNewAndRecents = 1 + recentAlbumsToShow.length;
+      const selectedOffsetDueToNewAndRecents = Number(allowCreate) + recentAlbumsToShow.length;
       for (const [i, album] of filteredAlbums.entries()) {
         rows.push({
           type: AlbumModalRowType.ALBUM_ITEM,

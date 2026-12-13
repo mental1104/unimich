@@ -16,6 +16,7 @@ test.beforeEach(async ({ api, context, data }) => {
   );
   const category = { id: crypto.randomUUID(), name: 'Trips' };
   const empty = { id: crypto.randomUUID(), name: 'Empty' };
+  const labels: Record<string, string> = {};
   const groups = new Map([['Away', category.id]]);
   const folder = { id: crypto.randomUUID(), name: 'Mixed' };
   const folders = [folder];
@@ -34,12 +35,14 @@ test.beforeEach(async ({ api, context, data }) => {
     r.fulfill({
       json: {
         categories: [category, empty],
+        labels,
         groups: [...groups].map(([groupName, categoryId]) => ({ groupName, categoryId })),
       },
     }),
   );
   await context.route('**/api/fork/album-categories/group', (r) => {
-    const { groupName, categoryId } = r.request().postDataJSON();
+    const { groupName, categoryId, displayName } = r.request().postDataJSON();
+    if (displayName) labels[groupName] = displayName;
     if (categoryId) groups.set(groupName, categoryId);
     else groups.delete(groupName);
     return r.fulfill({ json: {} });
@@ -213,7 +216,7 @@ test('creates an empty custom group in the selected category and offers it as a 
   const dialog = page.getByRole('dialog');
   const save = dialog.locator('button[type=submit]');
   await expect(save).toBeDisabled();
-  await dialog.getByRole('textbox').fill(' Mixed ');
+  await dialog.getByRole('textbox').fill(' Away ');
   await expect(save).toBeDisabled();
   await dialog.getByRole('textbox').fill(' Winter ');
   await save.click();
@@ -299,4 +302,81 @@ test('custom sorting allows drops into empty groups and protects read-only album
   await expect(target).toContainText('2');
   expect(api.updateAlbumInfo.calls).toHaveLength(1);
   expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[1] }, body: { customGroupName: 'Weekend' } });
+});
+
+test('same group label in two partitions keeps regular and smart membership separate', async ({ page, api }) => {
+  await page.goto(Route.albums());
+  const main = page.getByRole('main');
+  const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+  const trips = main.getByRole('button', { name: 'Trips', exact: true });
+  await trips.click();
+  await nav.getByRole('button', { name: 'album_group_new' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('Mixed');
+  await dialog.locator('button[type=submit]').click();
+  const group = nav.getByRole('button', { name: /Mixed\s*0/ });
+  await expect(group).toHaveAttribute('aria-pressed', 'true');
+  await nav.getByRole('button', { name: /album_all_groups/ }).click();
+  await main.getByRole('link', { name: 'Three', exact: true }).dragTo(group);
+  await expect(nav.getByRole('button', { name: /Mixed\s*1/ })).toBeVisible();
+  await page.reload();
+  await nav.getByRole('button', { name: /Mixed\s*1/ }).click();
+  await expect(main.getByRole('link', { name: 'Three', exact: true })).toBeVisible();
+  await expect(main.getByTestId('smart-album-card')).toHaveCount(0);
+  await main.getByRole('button', { name: 'album_category_default', exact: true }).click();
+  await nav.getByRole('button', { name: /Mixed\s*3/ }).click();
+  await expect(main.getByTestId('smart-album-card')).toHaveCount(1);
+  await expect(main.getByRole('link', { name: 'Three', exact: true })).toHaveCount(0);
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[2] }, body: { customGroupName: 'Mixed (2)' } });
+  expect(api.updateAlbumInfo.calls).toHaveLength(1);
+});
+
+test('add a photo only after choosing a partition, including recent albums, search and inline creation', async ({
+  page,
+  api,
+  data,
+  app,
+  context,
+}) => {
+  const photo = factory.asset({ ownerId: data.user.id });
+  data.addAssets(photo);
+  await context.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  await page.goto(Route.photos());
+  const open = async () => {
+    await app.timeline.thumbnail(photo).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'add_to_album', exact: true }).click();
+  };
+  await open();
+  const dialog = page.getByRole('dialog');
+  const zone = dialog.getByRole('combobox', { name: /album_target_category/ });
+  await expect(zone).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(dialog.getByText('One', { exact: true })).toHaveCount(0);
+  await zone.selectOption({ label: 'album_all_categories' });
+  await expect(dialog.getByTestId('album-partition').filter({ hasText: 'Trips' }).first()).toBeVisible();
+  await expect(
+    dialog.getByTestId('album-partition').filter({ hasText: 'album_category_default' }).first(),
+  ).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /new_album/ })).toHaveCount(0);
+  await zone.selectOption({ label: 'album_category_default' });
+  await expect(dialog.getByText('One', { exact: true }).first()).toBeVisible();
+  await dialog.getByRole('textbox').fill('One');
+  await zone.selectOption({ label: 'Trips' });
+  await expect(dialog.getByRole('textbox')).toHaveValue('');
+  await expect(dialog.getByText('One', { exact: true })).toHaveCount(0);
+  await dialog.getByText('Three', { exact: true }).first().click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.addAssetsToAlbum).toHaveBeenCalledWith({ params: { id: ids[2] }, body: { ids: [photo.id] } });
+  await open();
+  await zone.selectOption({ label: 'Trips' });
+  await dialog.getByRole('combobox', { name: /group_custom/ }).selectOption({ label: 'Away' });
+  await dialog.getByRole('textbox').fill('New on trip');
+  await dialog.getByRole('button', { name: /new_album/ }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(api.updateAlbumInfo.calls).toHaveLength(1);
+  const created = data.albumList().find((a) => a.albumName === 'New on trip')!;
+  expect(api.createAlbum).toHaveBeenCalledWith({ body: { albumName: 'New on trip' } });
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: created.id }, body: { customGroupName: 'Away' } });
+  expect(api.addAssetsToAlbum).toHaveBeenCalledWith({ params: { id: created.id }, body: { ids: [photo.id] } });
+  expect(api.addAssetsToAlbum.calls).toHaveLength(2);
 });

@@ -2900,6 +2900,7 @@
   "bulk_album_deleted": "Deleted {count} albums.",
   "bulk_album_delete_partial": "Deleted {successCount} of {totalCount} albums.",
   "album_move_category": "Move to category",
+  "album_all_categories": "All categories",
   "album_target_category": "Destination category",
   "album_group_new": "New group…",
   "album_group_exists": "This group name is already in use.",

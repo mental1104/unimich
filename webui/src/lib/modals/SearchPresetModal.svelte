@@ -6,8 +6,10 @@
   } from '#lib/components/shared-components/search-bar/search-filter-definitions.ts';
   import { savedSearchSidebarManager } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery, searchPresetMutation } from '#lib/queries/search-preset.query.ts';
+  import { groupPath } from '#lib/utils/album-directory.ts';
   import {
     captureSearchConditions,
     combineSearchConditions,
@@ -24,6 +26,7 @@
   const draft = $state(searchManager.effectiveFilter);
   const atoms = $derived(getSearchConditionAtoms(captureSearchConditions(draft), $t));
   const options = $derived(getSearchFilterDefinitions($t, { tags: false, ratings: true }).filter(isSmartAlbumFilter));
+  const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   let name = $state('');
   let folderId = $state('');
   let busy = $state(false);
@@ -80,7 +83,8 @@
           disabled={busy || !catalog.isSuccess}
         >
           <option value="">{$t('saved_searches_ungrouped')}</option>
-          {#each catalog.data?.folders ?? [] as folder (folder.id)}<option value={folder.id}>{folder.name}</option
+          {#each catalog.data?.folders ?? [] as folder (folder.id)}<option value={folder.id}
+              >{groupPath(directory.data, folder.name, $t('album_category_default'))}</option
             >{/each}
         </select>
       </label>

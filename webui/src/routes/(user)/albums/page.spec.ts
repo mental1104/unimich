@@ -308,6 +308,7 @@ test('moves an existing rule into a regular group and shares its category and se
   await page.getByTestId('smart-album-card').getByRole('link').click();
   await toolbar.getByRole('button', { name: /set_custom_group_count/ }).click();
   const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'album_target_category' }).selectOptions('games');
   await dialog.getByPlaceholder('custom_group_placeholder').fill('Steam');
   await userEvent.keyboard('{Enter}');
   await expect.element(dialog).not.toBeInTheDocument();

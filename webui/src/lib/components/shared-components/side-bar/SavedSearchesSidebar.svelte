@@ -13,7 +13,7 @@
     type SearchPreset,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { moveAlbumAction, showGroupMenu } from '#lib/services/album-group.service.ts';
+  import { manageAlbumGroup, moveAlbumAction, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
     AlbumFilter,
@@ -26,6 +26,7 @@
     albumMatcher,
     categoryFor,
     directoryGroups,
+    groupLabel,
     mixedEntries,
     smartEntries,
   } from '#lib/utils/album-directory.ts';
@@ -366,7 +367,7 @@
         </div>
         {#if expanded}
           {#each category.groups as folder (folder.id)}
-            {const label = $derived(folder.name || $t('ungrouped'))}
+            {const label = $derived(groupLabel(directory.data, folder.name) || $t('ungrouped'))}
             {const opened = $derived(searching || tree.folders.has(folder.id))}
             {const scope = $derived(
               new URL(
@@ -404,7 +405,7 @@
                   class:ring-primary={dropTarget?.id === folder.id}
                   aria-current={selectedFolderId === folder.id ? 'page' : undefined}
                   draggable={!moving && !folder.regularOnly}
-                  title={folder.regularOnly ? label : folder.name + ' · ' + $t('saved_searches_drag_folder')}
+                  title={folder.regularOnly ? label : label + ' · ' + $t('saved_searches_drag_folder')}
                   oncontextmenu={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -420,7 +421,13 @@
                         );
                         void goto(destination, { replace: true, shallow: true });
                       });
-                    } else if (!folder.regularOnly) void modalManager.show(SavedSearchFolderEditor, { folder });
+                    } else if (!folder.regularOnly) {
+                      if (label === folder.name) {
+                        void modalManager.show(SavedSearchFolderEditor, { folder });
+                      } else {
+                        showGroupMenu(event, $t, folder.name, () => {});
+                      }
+                    }
                   }}
                   ondragstart={(event) => !folder.regularOnly && startFolderDrag(event, folder.id)}
                   ondragend={endDrag}
@@ -434,8 +441,11 @@
                 {#if !folder.regularOnly}<button
                     type="button"
                     class="shrink-0 rounded-sm p-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
-                    aria-label={`${$t('saved_searches_rename_folder')}: ${folder.name}`}
-                    onclick={() => modalManager.show(SavedSearchFolderEditor, { folder })}
+                    aria-label={`${$t('saved_searches_rename_folder')}: ${label}`}
+                    onclick={() =>
+                      label === folder.name
+                        ? modalManager.show(SavedSearchFolderEditor, { folder })
+                        : manageAlbumGroup($t, { action: 'rename', name: folder.name })}
                     ><Icon icon={mdiPencilOutline} size="14" /></button
                   >{/if}
               </div>

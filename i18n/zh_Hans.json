@@ -2876,6 +2876,7 @@
   "bulk_album_deleted": "已删除 {count} 个相簿。",
   "bulk_album_delete_partial": "已删除 {totalCount} 个相簿中的 {successCount} 个。",
   "album_move_category": "移至分区",
+  "album_all_categories": "全部分区",
   "album_target_category": "目标分区",
   "album_group_new": "新建分组…",
   "album_group_exists": "分组名称已存在，请换一个名称。",

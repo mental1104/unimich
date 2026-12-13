@@ -132,6 +132,9 @@ func (s *MediaStore) DeleteSearchPresetFolder(ctx context.Context, userID, id st
 		return false, e
 	}
 	if n == 1 {
+		if e = q.DeleteUserMetadata(ctx, sqlcgen.DeleteUserMetadataParams{UserId: userID, Key: "fork-album-group-label:" + id}); e != nil {
+			return false, e
+		}
 		rows, e := q.SearchPresetFolders(ctx, userID)
 		if e != nil {
 			return false, e

@@ -21,6 +21,28 @@ export function categoryFor(directory: AlbumCategoryState | undefined, name?: st
   return directory?.groups.find((g) => g.groupName === (name?.trim() || ''))?.categoryId ?? '';
 }
 
+// 旧的普通相簿与智能文件夹共用原名作关联键，重名时仅展示个人目录中的名称。
+export function groupLabel(directory: AlbumCategoryState | undefined, key: string) {
+  const labels = directory?.labels;
+  return labels && Object.hasOwn(labels, key) ? labels[key] : key;
+}
+
+export function groupPath(directory: AlbumCategoryState | undefined, key: string, defaultName: string) {
+  const parent = categoryFor(directory, key);
+  const label = groupLabel(directory, key);
+  const category = directory?.categories.find((item) => item.id === parent);
+  return category || label !== key ? (category?.name ?? defaultName) + ' / ' + label : label;
+}
+
+export function availableGroupKey(keys: string[], label: string) {
+  if (!keys.includes(label)) return label;
+  for (let i = 2; ; i++) {
+    const suffix = ' (' + i + ')';
+    const candidate = label.slice(0, 100 - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+    if (!keys.includes(candidate)) return candidate;
+  }
+}
+
 export function albumMatcher(
   query: string,
   directory: AlbumCategoryState | undefined,
@@ -35,7 +57,7 @@ export function albumMatcher(
     return [
       album.albumName,
       'description' in album ? album.description : '',
-      name || ungrouped,
+      groupLabel(directory, name) || ungrouped,
       parent?.name ?? defaultName,
     ].some((value = '') => normalizeSearchString(value).includes(term));
   };

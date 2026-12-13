@@ -1,6 +1,7 @@
 <script lang="ts">
   import { albumCategoryMutation, getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { categoryFor, groupLabel } from '#lib/utils/album-directory.ts';
   import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -33,7 +34,14 @@
     }
   }
 
-  /** @param groupName 原分组名。@param categoryId 空字符串回默认。@returns 归属写入完成后解除禁用。 */
+  function conflicts(key: string, category: string) {
+    return groupNames.some(
+      (other) =>
+        other !== key &&
+        categoryFor(directory.data, other) === category &&
+        groupLabel(directory.data, other) === groupLabel(directory.data, key),
+    );
+  }
   async function assign(groupName: string, categoryId: string) {
     busy = true;
     try {
@@ -104,10 +112,16 @@
               >{$t('delete')}</Button
             >
             {#if deleting === category.id}
-              <p class="w-full text-sm">{$t('album_category_delete_hint')}</p>
-              <Button size="small" color="danger" disabled={busy} onclick={() => remove(category.id)}
-                >{$t('confirm')}</Button
-              >
+              {const conflict = $derived(
+                groupNames.find((key) => categoryFor(directory.data, key) === category.id && conflicts(key, '')),
+              )}
+              {#if conflict}<p role="alert" class="w-full text-sm text-danger">
+                  {$t('album_category_default')} · {groupLabel(directory.data, conflict)} · {$t('album_group_exists')}
+                </p>{:else}
+                <p class="w-full text-sm">{$t('album_category_delete_hint')}</p>
+                <Button size="small" color="danger" disabled={busy} onclick={() => remove(category.id)}
+                  >{$t('confirm')}</Button
+                >{/if}
               <Button size="small" variant="ghost" disabled={busy} onclick={() => (deleting = null)}
                 >{$t('cancel')}</Button
               >
@@ -117,17 +131,20 @@
         <div class="flex flex-col gap-2 border-t pt-4">
           {#each groupNames as groupName (groupName)}
             <label class="flex items-center justify-between gap-4 text-sm">
-              <span class="truncate">{groupName || $t('ungrouped')}</span>
+              <span class="truncate">{groupLabel(directory.data, groupName) || $t('ungrouped')}</span>
               <select
                 class="max-w-1/2 rounded-lg border bg-transparent p-2"
-                aria-label={$t('album_category_for_group', { values: { group: groupName || $t('ungrouped') } })}
+                aria-label={$t('album_category_for_group', {
+                  values: { group: groupLabel(directory.data, groupName) || $t('ungrouped') },
+                })}
                 value={directory.data?.groups.find((group) => group.groupName === groupName)?.categoryId ?? ''}
                 disabled={busy || !directory.data}
                 onchange={(event) => assign(groupName, event.currentTarget.value)}
               >
-                <option value="">{$t('album_category_default')}</option>
-                {#each directory.data?.categories ?? [] as category (category.id)}<option value={category.id}
-                    >{category.name}</option
+                <option disabled={conflicts(groupName, '')} value="">{$t('album_category_default')}</option>
+                {#each directory.data?.categories ?? [] as category (category.id)}<option
+                    disabled={conflicts(groupName, category.id)}
+                    value={category.id}>{category.name}</option
                   >{/each}
               </select>
             </label>

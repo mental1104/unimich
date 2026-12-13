@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MediaType, QueryType } from '#lib/constants.ts';
-  import { executeMutation } from '#lib/queries/client.ts';
+  import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
+  import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import {
     resolveAlbumFolder,
     searchPresetMutation,
@@ -8,6 +9,7 @@
     type SearchPresetFolder,
   } from '#lib/queries/search-preset.query.ts';
   import type { SearchExifCondition } from '#lib/types.ts';
+  import { groupPath } from '#lib/utils/album-directory.ts';
   import type { FileNameRule } from '#lib/utils/file-search-rules.ts';
   import {
     combineSearchConditions,
@@ -18,6 +20,7 @@
   import { createSearchRule, type SearchRuleField } from '#lib/utils/search-rule-editor.ts';
   import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
   import { mdiPencilOutline } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -40,6 +43,7 @@
     folderId = null,
     onClose,
   }: Props = $props();
+  const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   let name = $state(preset?.name ?? '');
   const otherGroups = $derived(groupNames.filter((name) => name && folders.every((f) => f.name.trim() !== name)));
   let folder = $state(
@@ -211,8 +215,12 @@
             disabled={busy}
           >
             <option value="">{$t('saved_searches_ungrouped')}</option>
-            {#each folders as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
-            {#each otherGroups as group (group)}<option value={'group:' + group}>{group}</option>{/each}
+            {#each folders as item (item.id)}<option value={item.id}
+                >{groupPath(directory.data, item.name, $t('album_category_default'))}</option
+              >{/each}
+            {#each otherGroups as group (group)}<option value={'group:' + group}
+                >{groupPath(directory.data, group, $t('album_category_default'))}</option
+              >{/each}
           </select>
         </label>
       </div>

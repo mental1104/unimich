@@ -38,6 +38,9 @@ func (s *AlbumCategories) Save(ctx context.Context, actor domain.Actor, id, name
 // Delete 在 ctx 下删除 actor 的 id，原 FK 将分组归属恢复默认，不删除媒体。
 func (s *AlbumCategories) Delete(ctx context.Context, actor domain.Actor, id string) error {
 	ok, e := s.store.DeleteAlbumCategory(ctx, actor.User.ID, id)
+	if errors.Is(e, ports.ErrAlbumCategoryConflict) {
+		return fault(domain.Conflict, "Album group name already exists in target category")
+	}
 	if e != nil {
 		return e
 	}
@@ -48,8 +51,11 @@ func (s *AlbumCategories) Delete(ctx context.Context, actor domain.Actor, id str
 }
 
 // Assign 在 ctx 下为 actor 的可见 groupName 设 categoryID；无权或不存在一律返回原 404。
-func (s *AlbumCategories) Assign(ctx context.Context, actor domain.Actor, groupName string, categoryID *string) error {
-	ok, e := s.store.AssignAlbumCategory(ctx, actor.User.ID, groupName, categoryID)
+func (s *AlbumCategories) Assign(ctx context.Context, actor domain.Actor, groupName string, categoryID *string, displayName *string) error {
+	ok, e := s.store.AssignAlbumCategory(ctx, actor.User.ID, groupName, categoryID, displayName)
+	if errors.Is(e, ports.ErrAlbumCategoryConflict) {
+		return fault(domain.Conflict, "Album group name already exists in target category")
+	}
 	if e != nil {
 		return e
 	}

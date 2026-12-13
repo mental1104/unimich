@@ -9,7 +9,7 @@
   } from '#lib/queries/search-preset.query.ts';
   import type { GroupTarget } from '#lib/services/album-group.service.ts';
   import { handleUpdateAlbumsCustomGroup, isAlbumEditor } from '#lib/services/album.service.ts';
-  import { categoryFor, type DirectoryAlbum } from '#lib/utils/album-directory.ts';
+  import { availableGroupKey, categoryFor, groupLabel, type DirectoryAlbum } from '#lib/utils/album-directory.ts';
   import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
@@ -46,22 +46,34 @@
     ),
   );
   let category = $state(parent);
-  let name = $state(source);
+  const sourceLabel = groupLabel(directory, source);
+  let name = $state(target.action === 'rename' ? sourceLabel : source);
   let create = $state(false);
   let busy = $state(false);
   let failed = $state(false);
   const choices = $derived([...new Set([...names, ''])].filter((item) => categoryFor(directory, item) === category));
   const needsName = $derived(target.action === 'create' || target.action === 'rename' || create);
   const duplicate = $derived(
-    needsName && name.trim() !== source && [...names, ...folders.map((item) => item.name.trim())].includes(name.trim()),
+    (needsName || target.action === 'move') &&
+      names.some(
+        (key) =>
+          (target.action === 'album' || key !== source) &&
+          categoryFor(directory, key) === category &&
+          groupLabel(directory, key) === (target.action === 'move' ? sourceLabel : name.trim()),
+      ),
   );
+  const next = $derived(target.action === 'delete' ? '' : needsName ? availableGroupKey(names, name.trim()) : name);
   const invalid = $derived(
     readOnly ||
       busy ||
       failed ||
       duplicate ||
       (needsName && !name.trim()) ||
-      (target.action === 'move' ? parent === category : target.action !== 'delete' && name.trim() === source),
+      (target.action === 'move'
+        ? parent === category
+        : target.action === 'rename'
+          ? name.trim() === sourceLabel
+          : target.action === 'album' && !create && name === source),
   );
 
   function selectCategory(id: string) {
@@ -73,17 +85,35 @@
 
   async function assign(groupName: string, id: string) {
     let saved = false;
-    await executeMutation(albumCategoryMutation, [{ method: 'PUT', groupName, categoryId: id || null }], {
-      onSuccess: () => {
-        saved = true;
+    await executeMutation(
+      albumCategoryMutation,
+      [
+        {
+          method: 'PUT',
+          groupName,
+          categoryId: id || null,
+          ...(needsName && groupName !== name.trim() && { displayName: name.trim() }),
+        },
+      ],
+      {
+        onSuccess: () => {
+          saved = true;
+        },
       },
-    });
+    );
     return saved;
   }
 
   async function apply() {
     if (target.action === 'move') return assign(source, category);
-    const next = target.action === 'delete' ? '' : name.trim();
+    if (
+      needsName &&
+      next !== name.trim() &&
+      (!folder || target.action === 'album') &&
+      target.action !== 'create' &&
+      !(await resolveAlbumFolder(next))
+    )
+      return false;
     if (target.action === 'create') {
       if (!(await resolveAlbumFolder(next))) return false;
       return assign(next, category);
@@ -131,7 +161,7 @@
         failed = true;
         return;
       }
-      onClose({ group: target.action === 'delete' ? null : name.trim(), category });
+      onClose({ group: target.action === 'delete' ? null : next, category });
     } catch {
       failed = true;
     } finally {
@@ -158,7 +188,7 @@
       {#if target.action !== 'create'}<p class="font-medium wrap-anywhere">
           {target.action === 'album'
             ? members[0].albumName
-            : source + ' · ' + $t('albums_count', { values: { count: members.length } })}
+            : sourceLabel + ' · ' + $t('albums_count', { values: { count: members.length } })}
         </p>{/if}
       {#if readOnly}
         <p role="alert">{$t('album_group_read_only')}</p>
@@ -193,16 +223,18 @@
                 name = choices[index] ?? '';
               }}
             >
-              {#each choices as choice, index (choice)}<option value={index}>{choice || $t('ungrouped')}</option>{/each}
+              {#each choices as choice, index (choice)}<option value={index}
+                  >{groupLabel(directory, choice) || $t('ungrouped')}</option
+                >{/each}
               <option value={-1}>{$t('album_group_new')}</option>
             </select>
           </label>
         {/if}
         {#if needsName}
           <Field label={$t('custom_group')}><Input bind:value={name} required maxlength={100} disabled={busy} /></Field>
-          {#if duplicate}<p role="alert" class="text-sm text-danger">{$t('album_group_exists')}</p>{/if}
         {/if}
       {/if}
+      {#if duplicate}<p role="alert" class="text-sm text-danger">{$t('album_group_exists')}</p>{/if}
       {#if failed}<p role="alert">{$t('album_group_incomplete')}</p>{/if}
       <div class="flex justify-end gap-2">
         <Button variant="ghost" disabled={busy} onclick={() => onClose()}>{$t('cancel')}</Button>

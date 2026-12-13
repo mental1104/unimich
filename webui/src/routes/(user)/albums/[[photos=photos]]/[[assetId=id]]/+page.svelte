@@ -22,7 +22,7 @@
   import { manageAlbumGroup, showGroupMenu } from '#lib/services/album-group.service.ts';
   import { handleUpdateAlbumsCustomGroup, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import { AlbumFilter, AlbumGroupBy, albumViewSettings, locale } from '#lib/stores/preferences.store.ts';
-  import { albumMatcher, categoryFor, directoryGroups, smartEntries } from '#lib/utils/album-directory.ts';
+  import { albumMatcher, categoryFor, directoryGroups, groupLabel, smartEntries } from '#lib/utils/album-directory.ts';
   import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
@@ -312,6 +312,7 @@
       class="flex flex-wrap items-center gap-2 border-b p-3"
     >
       <AlbumsControls
+        {categoryId}
         onCustomSort={() => (flat = false)}
         {selectableAlbumIds}
         {selectedAlbumIds}
@@ -416,7 +417,7 @@
               oncontextmenu={(event) => groupMenu(event, group.name)}
             >
               <span class="grow whitespace-nowrap md:break-all md:whitespace-normal"
-                >{group.name || $t('ungrouped')}</span
+                >{groupLabel(directory.data, group.name) || $t('ungrouped')}</span
               ><span class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{group.count}</span>
             </button>
           {/each}
@@ -424,10 +425,12 @@
       </nav>
       <div class="min-w-0 p-3 md:p-4">
         <p class="mb-2 text-sm text-immich-fg/70 dark:text-immich-dark-fg/70">
-          {categoryName}{groupName === null ? '' : ` / ${groupName || $t('ungrouped')}`}
+          {categoryName}{groupName === null ? '' : ` / ${groupLabel(directory.data, groupName) || $t('ungrouped')}`}
         </p>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-semibold">{groupName === null ? categoryName : groupName || $t('ungrouped')}</h2>
+          <h2 class="text-lg font-semibold">
+            {groupName === null ? categoryName : groupLabel(directory.data, groupName) || $t('ungrouped')}
+          </h2>
           {#if !loadingDirectory && !selectionMode && hasRegular}
             <div class="flex rounded-full bg-gray-100 p-1 text-sm dark:bg-immich-dark-gray">
               {#each [false, true] as mode (mode)}

@@ -37,3 +37,18 @@ DELETE FROM public.fork_album_group_category WHERE "userId"=$1 AND "groupName"=$
 -- name: AssignAlbumCategoryGroup :exec
 INSERT INTO public.fork_album_group_category("userId","groupName","categoryId") VALUES($1,$2,$3)
 ON CONFLICT("userId","groupName") DO UPDATE SET "categoryId"=EXCLUDED."categoryId";
+
+-- 分组的原名继续作为跨相册与智能文件夹的关联键。同名时按个人文件夹 ID 读取显示名。
+-- name: AlbumGroupDirectory :many
+WITH names AS (
+ SELECT trim(a."customGroupName") AS k FROM public.album a JOIN public.album_user au ON au."albumId"=a.id
+ WHERE au."userId"=$1 AND a."deletedAt" IS NULL AND trim(coalesce(a."customGroupName",''))<>''
+ UNION SELECT trim(name) FROM public.fork_search_preset_folder WHERE "userId"=$1
+)
+SELECT n.k::text AS storage_key, coalesce(f.id::text,'')::text AS folder_id,
+ coalesce(m."categoryId"::text,'')::text AS category_id,
+ coalesce(l.value->>'label',n.k)::text AS label
+FROM names n
+LEFT JOIN public.fork_search_preset_folder f ON f."userId"=$1 AND f.name=n.k
+LEFT JOIN public.user_metadata l ON l."userId"=$1 AND l.key='fork-album-group-label:'||f.id::text AND l.value->>'name'=n.k
+LEFT JOIN public.fork_album_group_category m ON m."userId"=$1 AND m."groupName"=n.k;

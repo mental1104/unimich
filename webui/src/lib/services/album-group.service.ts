@@ -1,10 +1,14 @@
 import AlbumGroupModal from '#lib/modals/AlbumGroupModal.svelte';
-import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
+import {
+  albumCategoryMutation,
+  getAlbumCategoriesQuery,
+  type AlbumCategoryState,
+} from '#lib/queries/album-category.query.ts';
 import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
-import { queryClient } from '#lib/queries/client.ts';
-import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
+import { executeMutation, queryClient } from '#lib/queries/client.ts';
+import { getSearchCatalogQuery, resolveAlbumFolder } from '#lib/queries/search-preset.query.ts';
 import { isAlbumEditor } from '#lib/services/album.service.ts';
-import { smartEntries } from '#lib/utils/album-directory.ts';
+import { availableGroupKey, categoryFor, groupLabel, smartEntries } from '#lib/utils/album-directory.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import type { AlbumResponseDto } from '@immich/sdk';
 import { menuManager, modalManager, type ActionItem } from '@immich/ui';
@@ -77,4 +81,23 @@ export function showGroupMenu(
       { title: $t('delete'), icon: mdiTrashCanOutline, onAction: () => run('delete') },
     ],
   });
+}
+
+// 只在目标分区内复用同名组，避免修改另一分区的归属。
+export async function ensureAlbumGroup(directory: AlbumCategoryState, keys: string[], category: string, label: string) {
+  const found = keys.find((k) => categoryFor(directory, k) === category && groupLabel(directory, k) === label);
+  if (found !== undefined) return found;
+  const key = availableGroupKey(keys, label);
+  if (!(await resolveAlbumFolder(key))) return;
+  let saved = false;
+  await executeMutation(
+    albumCategoryMutation,
+    [{ method: 'PUT', groupName: key, categoryId: category || null, ...(key !== label && { displayName: label }) }],
+    {
+      onSuccess: () => {
+        saved = true;
+      },
+    },
+  );
+  return saved ? key : undefined;
 }

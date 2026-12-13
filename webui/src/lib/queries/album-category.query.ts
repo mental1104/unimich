@@ -4,6 +4,7 @@ import { queryOptions } from '@tanstack/svelte-query';
 
 /** 个人目录只包含可选父节点与原分组名称的对应关系；缺少映射表示默认。 */
 export interface AlbumCategoryState {
+  labels?: Record<string, string>;
   categories: { id: string; name: string }[];
   groups: { groupName: string; categoryId: string }[];
 }
@@ -30,7 +31,7 @@ export type AlbumCategoryCommand =
   | { method: 'POST'; name: string }
   | { method: 'PATCH'; id: string; name: string }
   | { method: 'DELETE'; id: string }
-  | { method: 'PUT'; groupName: string; categoryId: string | null };
+  | { method: 'PUT'; groupName: string; categoryId: string | null; displayName?: string };
 
 /** @param command 当前用户目录的一次操作。@returns 写入完成；失败拒绝且不更新缓存。 */
 export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise<void> {

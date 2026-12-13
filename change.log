@@ -1,3 +1,9 @@
+2026-12-13 分区内分组重名规则与添加照片时的分区选择
+- 服务端基于 dev 05d163998，Web 对齐 99489a474，沿用官方 v3.4.2，未同步上游。Fork 个人目录 PUT group 增加可选 displayName，GET 增加可选 labels。album_categories.sql、sqlc 生成查询及 Go 目录服务在原关联名冲突时通过个人文件夹 ID 与 user_metadata 保存显示名，不改表、不改写旧相簿。分区归属和显示名在同一事务内校验。删除分区回默认或移动整组时遇到重名拒绝合并，删除文件夹时清理对应显示名。
+- Web AlbumPickerModal、AlbumListItem 与行转换器支持添加照片时先选分区或全部分区，以带名称的色标区分同名相册。切换清空搜索和多选，最近相册按范围重算。指定分区后可以新建，未选分组时按需使用该分区的未分组。相册目录、侧栏、编辑、批量和智能相簿选择区分原关联键及展示名。简繁中文与英文补齐全部分区选项。未更改相册页原新建入口。
+- Mac 复用依赖，sqlc v1.31.1，Linux Go vet、隔离 PostgreSQL 17 分组测试 2 项及 HTTP 评分过滤测试通过。Apple Container 构建 linux/amd64 API，NAS 摘要一致，zonescope-1213-r1 健康，未登录访问目录 401。Web Vite、TypeScript、Svelte、ESLint 与 36 项单测通过。Chromium 本地与 NAS 静态页各 19 项通过，含中文模拟同名相册、拖动、分区切换与相册内联创建。模拟接口，未写入私人图库，真实账号与原生端未验证。
+- 原始关联名在旧客户端可能显示数字后缀。创建文件夹、设置归属和相册写入为分步请求，中断时可能需要重新指定归属。回退恢复 web-zone-scope-20261213/previous.tar.gz 与 zonescope-1213/api-r1.previous 后重建 API，保留个人显示名。清理本轮约 3.4 GiB 隔离工作目录与 Web 传输包，保留依赖、校验记录和测试截图。
+
 2026-12-13 Web 人物页按账号记忆隐藏名字开关
 - 来源 dev 05d163998，沿用官方 v3.4.2，未同步上游。people/+page、PeopleCard、browse-preferences 和英简繁翻译增加右上角「隐藏名字」，默认显示，开启后收起名字输入框和头像悬停名字。保留无障碍替代文本、排序、搜索和人物管理，无 API、数据库或原生端改动。
 - Mac 复用依赖，Vite、ESLint、TypeScript、Svelte 检查通过。Web v3.4.2 Chromium people.spec.ts 本地与 NAS 静态页面各 5 项通过，覆盖刷新、恢复、无改名请求及头像操作参数。模拟 API，未验证真实照片设置封面及原生客户端。NAS 校验 1323 个文件，重启静态宿主后入口摘要和健康通过。清理约 248 MiB 本轮构建副本与传输包。回退恢复 web-people-names-20261213/previous.tar.gz 并重启宿主。

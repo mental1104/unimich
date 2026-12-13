@@ -5,11 +5,12 @@
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { type AlbumResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
-  import { mdiCheckCircle } from '@mdi/js';
+  import { mdiCheckCircle, mdiLayersOutline } from '@mdi/js';
   import type { Action } from 'svelte/action';
   import AlbumListItemDetails from './AlbumListItemDetails.svelte';
 
   interface Props {
+    partition?: { name: string; index: number };
     album: AlbumResponseDto;
     searchQuery?: string;
     selected: boolean;
@@ -20,6 +21,7 @@
 
   let {
     album,
+    partition,
     searchQuery = '',
     selected = false,
     multiSelected = false,
@@ -145,11 +147,27 @@
         />
       {/if}
     </span>
-    <span class="flex h-full flex-col items-start justify-center overflow-hidden">
+    <span class="flex min-w-0 grow flex-col items-start justify-center overflow-hidden" class:pe-10={!!partition}>
       <span class="w-full shrink truncate">{albumNameArray[0]}<b>{albumNameArray[1]}</b>{albumNameArray[2]}</span>
       <span class="flex gap-1 text-sm">
         <AlbumListItemDetails {album} />
       </span>
+      {#if partition}
+        <span
+          data-testid="album-partition"
+          title={partition.name}
+          class={[
+            'mt-0.5 inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium',
+            [
+              'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-100',
+              'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200',
+              'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200',
+              'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
+              'bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200',
+            ][partition.index % 5],
+          ]}><Icon icon={mdiLayersOutline} size="14" /><span class="truncate">{partition.name}</span></span
+        >
+      {/if}
     </span>
   </button>
 
