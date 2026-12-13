@@ -71,7 +71,7 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
                 queued: 2,
                 running: 0,
                 completed: 98,
-                written: 98,
+                written: 90,
                 existing: 0,
                 videos: 25,
                 videoDates: 25,
@@ -115,12 +115,15 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(facePanel).toContainText('pipeline.face_pending');
   await page.keyboard.press('Escape');
   const date = canvas.getByRole('button', { name: /pipeline.date / });
-  await expect(date).toContainText('98 / 125');
+  await expect(date).toContainText('98 / 100');
   await page.getByRole('button', { name: 'pipeline.percent', exact: true }).click();
-  await expect(date).toContainText('78.4%');
+  await expect(date).toContainText('98%');
+  await expect(date).toContainText('90%');
+  await expect(date.locator('progress')).toHaveCount(2);
+  expect(await date.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   await expect(canvas.getByText('55%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'pipeline.quantity', exact: true }).click();
-  await expect(date).toContainText('98 / 125');
+  await expect(date).toContainText('98 / 100');
   const mobile = canvas.getByRole('button', { name: /pipeline.mobile / });
   api.emit('MobileDevicesV1', [
     { model: 'iPhone16,1', system: 'iOS 27.2', version: '1.0', state: 'background', lastSeen: '2026-12-12T11:00:00Z' },

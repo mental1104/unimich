@@ -7,6 +7,8 @@ import { getPipelineState, isSource, type PipelineNode, type PipelineState } fro
 
 export type Runtime = {
   state: PipelineState;
+  dateCoverage?: number;
+  dateSettled?: boolean;
   devices?: number;
   xmp?: boolean;
   phone?: Pick<IphoneBackupProgress, 'ready' | 'total'>;
@@ -83,7 +85,11 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
   if (id === 'timeline') {
     if (!timeline) return { state: 'loading', stale: timelineStale };
     // 旧版服务只返回任务终态，无法证明原片已有拍摄日期。
-    const total = timeline.total + (timeline.videos ?? 0);
+    const { total } = timeline;
+    if (!Number.isFinite(total)) return { state: timeline.state, stale: timelineStale };
+    // 终态包含失败和跳过。视频不进入图片任务，也不作为原片 EXIF 的核验依据。
+    const processed = timeline.completed + timeline.skipped + timeline.failed;
+    const settled = total > 0 && processed === total && !timeline.running && !timeline.queued;
     const covered =
       timeline.existing === undefined || timeline.written === undefined
         ? undefined
@@ -93,17 +99,18 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       if (timelineStale) state = 'loading';
       else if (timeline.failed) state = 'failed';
       else if (covered === undefined) state = 'unavailable';
-      else if (covered !== total || timeline.running || timeline.queued) state = 'incomplete';
-      else state = 'completed';
+      else if (settled) state = covered === total ? 'completed' : 'idle';
+      else state = 'incomplete';
     }
     return {
       state,
       waiting: timeline.queued,
       active: timeline.running,
-      completed: timeline.written,
+      dateCoverage: covered,
+      dateSettled: settled && !timelineStale && ['failed', 'idle', 'completed'].includes(state),
       failed: timeline.failed,
       stale: timelineStale,
-      coverage: covered === undefined ? undefined : { completed: covered, total },
+      coverage: { completed: processed, total, failed: timeline.failed },
     };
   }
   if (id === 'fingerprints') return fingerprintRuntime(snapshot);

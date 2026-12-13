@@ -290,15 +290,31 @@ it('counts only verified original EXIF and confirmed writes', () => {
   const node = { queue: 'timeline' as const };
   expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
     state: 'completed',
-    completed: 2,
+    dateCoverage: 10,
+    dateSettled: true,
     coverage: { completed: 10, total: 10 },
   });
+  expect(
+    pipelineRuntime(
+      node,
+      { ...snapshot, timeline: { ...timeline, videos: 25, skipped: 7, existing: 4, failed: 1, state: 'failed' } },
+      false,
+    ),
+  ).toMatchObject({
+    state: 'failed',
+    dateSettled: true,
+    dateCoverage: 6,
+    coverage: { completed: 10, total: 10, failed: 1 },
+  });
+  expect(
+    pipelineRuntime(node, { ...snapshot, timeline: { ...timeline, skipped: 6, existing: 6 } }, false),
+  ).toMatchObject({ state: 'incomplete', dateSettled: false, coverage: { completed: 8, total: 10 } });
   expect(pipelineRuntime(node, { ...snapshot, timelineStale: true }, false).state).toBe('loading');
   for (const [changes, state] of [
-    [{ videos: 2, videoDates: 2 }, 'incomplete'],
-    [{ existing: 7 }, 'incomplete'],
-    [{ existing: 7, protected: 1 }, 'incomplete'],
-    [{ existing: 7, unsupported: 1 }, 'incomplete'],
+    [{ videos: 2, videoDates: 2 }, 'completed'],
+    [{ existing: 7 }, 'idle'],
+    [{ existing: 7, protected: 1 }, 'idle'],
+    [{ existing: 7, unsupported: 1 }, 'idle'],
     [{ written: undefined, existing: undefined }, 'unavailable'],
     [{ skipped: 7, failed: 1 }, 'failed'],
     [{ completed: 0, written: 0, existing: 10, skipped: 10 }, 'completed'],

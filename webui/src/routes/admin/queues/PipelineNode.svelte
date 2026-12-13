@@ -127,7 +127,11 @@
           : $t('pipeline.offline')}{:else}{runtime.xmp ? 'XMP · ' : ''}{runtime.stale
           ? $t('pipeline.stale')
           : $t(
-              runtime.ingest && runtime.state === 'failed' ? 'pipeline.ingest_error' : stateKeys[runtime.state],
+              runtime.dateSettled
+                ? 'pipeline.date_settled'
+                : runtime.ingest && runtime.state === 'failed'
+                  ? 'pipeline.ingest_error'
+                  : stateKeys[runtime.state],
             )}{/if}</span
     >
     {#if runtime.state === 'backfill' && coverage?.notStarted}
@@ -138,7 +142,9 @@
     {/if}
     {#if coverage?.failed}
       <span class="text-red-600 dark:text-red-300"
-        >{runtime.state === 'failed' ? '' : $t(runtime.ingest ? 'pipeline.ingest_error' : 'failed')}
+        >{runtime.state === 'failed' && !runtime.dateSettled
+          ? ''
+          : $t(runtime.ingest ? 'pipeline.ingest_error' : 'failed')}
         {coverage.failed.toLocaleString($locale)}</span
       >
     {/if}
@@ -152,6 +158,9 @@
     {/if}
   </span>
   {#if coverage}{@render progressRow(coverageLabel, coverage.completed, coverage.total)}{/if}
+  {#if coverage && runtime.dateCoverage !== undefined}
+    {@render progressRow($t('pipeline.date_coverage'), runtime.dateCoverage, coverage.total)}
+  {/if}
   {#if runtime.phone}{@render progressRow(
       $t('content_inventory.backup'),
       runtime.phone.ready,
@@ -165,7 +174,7 @@
         <span>{reason.label} {reason.value?.toLocaleString($locale)}</span>
       {/each}
     </span>
-  {:else if metrics.length}
+  {:else if metrics.length > 0 && runtime.dateCoverage === undefined}
     <span class="mt-auto flex w-full justify-between gap-1 tabular-nums">
       {#each metrics as metric (metric.label)}
         <span class="flex min-w-0 flex-col"

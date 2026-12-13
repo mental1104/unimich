@@ -9,9 +9,10 @@
   import { requestIphoneBackupProgress } from '#lib/services/iphone-backup.service.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
+  import { locale } from '#lib/stores/preferences.store.ts';
   import { watchMobileDevices, type MobileDevice } from '#lib/stores/websocket.ts';
   import { isSource, nodeQueues, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
-  import { pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
+  import { coveragePercent, pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
   import {
     AssetJobName,
     QueueName,
@@ -153,7 +154,7 @@
                 : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
             id === 'timeline'
-              ? 'pipeline.date_coverage'
+              ? 'pipeline.date_processed'
               : id === QueueName.NikonPairing
                 ? 'photo_pairs.coverage'
                 : id === 'fingerprints'
@@ -473,47 +474,80 @@
               />
             {:else if iphone.stale}<p role="alert">{$t('iphone_backup.stale')}</p>{/if}
           {:else if selected === 'timeline'}
-            <p>{$t('pipeline.date_policy')}</p>
             {#if dates.stale && !asset}<p role="alert">{$t('pipeline.stale')}</p>{/if}
-            {#if dates.data && !asset}
+            {#if dates.data && !asset && current.runtime.coverage}
               {const progress = $derived(dates.data)}
-              <p>
-                {$t('pipeline.date_stats', {
-                  values: {
-                    frozen: progress.frozen,
-                    completed: progress.completed,
-                    skipped: progress.skipped,
-                    failed: progress.failed,
-                    queued: progress.queued,
-                    running: progress.running,
-                    total: progress.total,
-                  },
-                })}
+              {const processed = $derived(current.runtime.coverage.completed)}
+              {const covered = $derived(current.runtime.dateCoverage)}
+              <p class="font-semibold">
+                {$t(current.runtime.dateSettled ? 'pipeline.date_settled' : stateKeys[current.runtime.state])}
+                {#if progress.failed}<span class="ms-2 text-red-600 dark:text-red-300"
+                    >{$t('failed')} {progress.failed.toLocaleString($locale)}</span
+                  >{/if}
               </p>
-              {#if progress.videos !== undefined && progress.videoDates !== undefined}
-                <p>{$t('pipeline.date_videos', { values: { videos: progress.videos, dated: progress.videoDates } })}</p>
-              {/if}
-              {#if progress.written !== undefined && progress.existing !== undefined && progress.protected !== undefined && progress.unsupported !== undefined}
-                <p>
-                  {$t('pipeline.date_audit', {
-                    values: {
-                      existing: progress.existing,
-                      written: progress.written,
-                      protected: progress.protected,
-                      unsupported: progress.unsupported,
-                      pending:
-                        progress.total -
-                        progress.existing -
-                        progress.written -
-                        progress.protected -
-                        progress.unsupported -
-                        progress.failed -
-                        progress.running -
-                        progress.queued,
-                    },
-                  })}
-                </p>
-              {/if}
+              {#each [{ label: 'pipeline.date_processed' as const, value: processed }, { label: 'pipeline.date_coverage' as const, value: covered }] as row (row.label)}
+                <section class="space-y-1 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+                  <h3 class="flex flex-wrap justify-between gap-1 font-semibold">
+                    <span>{$t(row.label)}</span>
+                    {#if row.value !== undefined}<span class="tabular-nums"
+                        >{coveragePercent(row.value, progress.total, $locale)}</span
+                      >{/if}
+                  </h3>
+                  {#if row.value !== undefined}
+                    {#if progress.total > 0}<progress
+                        class="block h-2 w-full accent-primary"
+                        aria-label={$t(row.label)}
+                        value={row.value}
+                        max={progress.total}
+                      ></progress>{/if}
+                    <p class="tabular-nums">
+                      {row.value.toLocaleString($locale)} / {progress.total.toLocaleString($locale)}
+                    </p>
+                    {#if row.label === 'pipeline.date_processed'}
+                      <p>
+                        {$t('pipeline.date_stats', {
+                          values: {
+                            completed: progress.completed,
+                            skipped: progress.skipped,
+                            failed: progress.failed,
+                            queued: progress.queued,
+                            running: progress.running,
+                            pending: Math.max(0, progress.total - processed - progress.running - progress.queued),
+                          },
+                        })}
+                      </p>
+                    {:else}
+                      <p>
+                        {$t('pipeline.date_sources', {
+                          values: { existing: progress.existing, written: progress.written },
+                        })}
+                      </p>
+                      {#if progress.protected !== undefined && progress.unsupported !== undefined && progress.total > row.value}
+                        <p>
+                          {$t('pipeline.date_audit', {
+                            values: {
+                              protected: progress.protected,
+                              unsupported: progress.unsupported,
+                              failed: progress.failed,
+                              other: Math.max(
+                                0,
+                                processed - row.value - progress.protected - progress.unsupported - progress.failed,
+                              ),
+                              pending: progress.total - processed,
+                            },
+                          })}
+                        </p>
+                      {/if}
+                    {/if}
+                  {:else}<p>{$t('pipeline.stale')}</p>{/if}
+                </section>
+              {/each}
+              <p class="text-sm text-gray-600 dark:text-gray-300">
+                {$t('pipeline.date_policy')}
+                {#if progress.videos !== undefined && progress.videoDates !== undefined}
+                  {$t('pipeline.date_videos', { values: { videos: progress.videos, dated: progress.videoDates } })}
+                {/if}
+              </p>
               <div class="flex flex-wrap gap-2">
                 {#each dateCommands as command (command)}
                   <button

@@ -1,3 +1,7 @@
+2026-12-13 Web 日期固化区分任务进度和原片日期覆盖率
+- 来源 dev 725d7f7fa，构建输入已逐文件比对，沿用官方 v3.4.2，无上游同步。Fork pipeline-runtime、PipelineNode、QueueGraph 与英简繁翻译按在线图片分别显示终态（成功、跳过、失败）与已核验拍摄日期（已有、补写）。结束时保留失败提示，详情拆分未覆盖原因，视频单列。未改 API、数据库、原片、队列行为或原生客户端。
+- Mac 内置盘复用依赖，修正禁用时缺统计的详情回归，最终 TypeScript、Svelte、ESLint、Vite、16 项单测通过。Web v3.4.2 在 Chromium 156 本地及 NAS 各 10 项通过，含中文汇总数据回放，接口模拟。线上 1320 个文件摘要一致，入口缓存更新重启 immich_server 后健康。未验证真实管理员交互或移动端。临时构建与测试副本约 249 MiB，保留摘要与验证记录。显示异常可恢复 deployments/web-date-progress-20261213/previous.tar.gz 并刷新服务入口。
+
 2026-12-13 Web 相册拖到分区与侧栏分组
 - 来源 dev c4ef9e945，沿用官方 v3.4.2，未同步上游。Fork 相册页、AlbumCategories、SavedSearchesSidebar、AlbumsList 与 AlbumsTable 支持普通及智能相册从封面和列表拖到顶部或侧栏分区、页内或侧栏分组。直接拖到其他分区沿用新建相册的未分组规则，按需创建，保留原组其他成员、只读权限与排序。无 API、数据库及原生端变化。
 - Mac 复用依赖，Vite、TypeScript、Svelte、ESLint、相册 Vitest 22 项通过。Web v3.4.2 Chromium 本地和 NAS 静态页各 21 项通过，group-menu.spec.ts 覆盖跨区、刷新、复用、返回默认与归属冲突。模拟接口，真实图库、触屏及原生端未验证。
