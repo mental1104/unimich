@@ -2709,6 +2709,12 @@
     "empty": "本页没有更多候选。"
   },
   "pipeline": {
+    "face_scope_label": "人脸识别统计范围",
+    "face_scope": "按机器检测出的可见人脸统计。相似人脸太少时，识别后仍可能未归属人物。",
+    "duplicate_scope_label": "重复项目检测统计范围",
+    "duplicate_scope": "只统计时间线和归档中未堆叠的项目。堆叠内的所有项目（含封面）均不计入。",
+    "fingerprint_scope_label": "内容指纹统计范围",
+    "fingerprint_scope": "统计全库资产，包括隐藏项目和回收站中的项目，因此总数可能高于可见资产数。",
     "active_files": "正在处理的文件",
     "active_empty": "当前没有正在处理的文件",
     "active_error": "文件列表获取失败，请刷新重试。",

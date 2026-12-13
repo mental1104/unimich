@@ -1,3 +1,7 @@
+2026-12-13 队列图补充三项统计范围提示
+- 基于 dev 60d4b6e96，沿用官方 v3.4.2，未同步上游。Fork PipelineCanvas 复用照片配对信息按钮，英简中文案解释人脸未归属、重复检测排除整个堆叠、内容指纹包含隐藏和回收站。仅 Web 展示，无调度、统计、API、数据库和原生端变更。
+- Mac 复用依赖，Web v3.4.2 格式、ESLint、TS、Svelte、Vite 通过。queues.spec.ts 增加悬停、Tab、Esc、点击断言，Chromium 本地和 NAS 静态页面各 9 项通过，本地模拟触屏点按通过。接口模拟，真实管理员会话和实体触屏未验证。NAS 1320 文件校验，重启 immich_server 后入口摘要和健康通过。清理隔离目录和传输包约 244 MiB。异常时恢复 web-scopeinfo-20261213/previous.tar.gz 并回退提交。
+
 2026-12-13 接入后先检查日期，内容指纹和元数据独立处理
 - 来源 dev 1e11552be，未同步上游。保留 Fork 原片日期保护、同步上传判重与有序索引。worker_role、worker_timeline_date、worker_metadata、consumer 将新图片的首次提取延至日期检查之后。原任务等待时释放槽位，保留来源、ID 和尝试预算。首次写回保留文件名、相机和时区证据，缺 EXIF 行时仅首次接入可在锁定事务内创建。已有元数据、视频和停用日期队列的场景保留原入口。历史固化不创建元数据任务。
 - content-inventory、content_inventory_order 和 jobqueue 为有序远端消费者增加显式启用的 date-refresh。每 15 秒检查空闲队列，单批最多 128 项。历史只处理有匹配写回回执的 changed 项，保留成功指纹、不可变版本和其他任务。固定作业 ID 去重，执行前重查，按原资产版本提交，保留单文件失败。基础设施失败重试预算为三次，耗尽保留至人工重试。不会触发全库重读和封存。开关和回退见 server/docs/fork-global-content.md。

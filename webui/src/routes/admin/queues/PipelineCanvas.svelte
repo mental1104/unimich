@@ -5,7 +5,7 @@
   import { QueueName } from '@immich/sdk';
   import { Icon, Tooltip, type IconLike } from '@immich/ui';
   import { mdiFitToScreenOutline, mdiFlagCheckered, mdiGraphOutline, mdiInformationOutline, mdiRestore } from '@mdi/js';
-  import { t } from 'svelte-i18n';
+  import { t, type Translations } from 'svelte-i18n';
   import PipelineNode from './PipelineNode.svelte';
 
   let {
@@ -17,6 +17,13 @@
     selected?: NodeId;
     onselect: (id: NodeId) => void;
   } = $props();
+  let openScope = $state<NodeId>();
+  const scopes: Partial<Record<NodeId, { label: Translations; text: Translations }>> = {
+    [QueueName.NikonPairing]: { label: 'photo_pairs.scope_label', text: 'photo_pairs.coverage_scope' },
+    [QueueName.FacialRecognition]: { label: 'pipeline.face_scope_label', text: 'pipeline.face_scope' },
+    [QueueName.DuplicateDetection]: { label: 'pipeline.duplicate_scope_label', text: 'pipeline.duplicate_scope' },
+    fingerprints: { label: 'pipeline.fingerprint_scope_label', text: 'pipeline.fingerprint_scope' },
+  };
   let percent = $state(false);
   let compact = $state(false);
   const graph = $derived(layoutPipeline(nodes, compact));
@@ -190,11 +197,12 @@
         {/each}
       </svg>
       {#each nodes as node (node.queue)}
+        {const scope = $derived(scopes[node.queue])}
         {const pos = $derived(graph.positions.get(node.queue)!)}
         <div class="absolute" style={`left:${pos.x}px;top:${pos.y}px;width:${nodeWidth}px;height:${nodeHeight}px`}>
           <PipelineNode
             {percent}
-            hasScopeHint={node.queue === QueueName.NikonPairing}
+            hasScopeHint={!!scope}
             title={node.title}
             icon={node.icon}
             runtime={node.runtime}
@@ -204,13 +212,21 @@
             terminal={graph.paths.every((edge) => edge.from !== node.queue)}
             onclick={() => onselect(node.queue)}
           />
-          {#if node.queue === QueueName.NikonPairing}
-            <Tooltip text={$t('photo_pairs.coverage_scope')}>
+          {#if scope}
+            <Tooltip
+              text={$t(scope.text)}
+              open={openScope === node.queue}
+              onOpenChange={(open) => {
+                if (open) openScope = node.queue;
+                else if (openScope === node.queue) openScope = undefined;
+              }}
+            >
               {#snippet child({ props })}
                 <button
                   {...props}
                   type="button"
-                  aria-label={$t('photo_pairs.scope_label')}
+                  aria-label={$t(scope.label)}
+                  onclick={() => (openScope = node.queue)}
                   class="absolute inset-e-9 top-2 grid size-7 cursor-help place-items-center rounded-full text-primary hover:bg-subtle focus-visible:outline-2"
                 >
                   <Icon icon={mdiInformationOutline} size="18" />

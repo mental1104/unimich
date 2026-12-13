@@ -80,6 +80,25 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(shortcut).toHaveAttribute('aria-current', 'page');
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
   await expect(canvas.locator('button[aria-pressed]')).toHaveCount(15);
+  for (const name of ['face', 'duplicate', 'fingerprint']) {
+    const info = canvas.getByRole('button', { name: `pipeline.${name}_scope_label` });
+    const description = page.getByText(`pipeline.${name}_scope`, { exact: true });
+    await info.hover();
+    await expect(description).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(description).toBeHidden();
+    await info.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(info).toBeFocused();
+    await expect(description).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(description).toBeHidden();
+    await info.click();
+    await expect(description).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(description).toBeHidden();
+  }
   const date = canvas.getByRole('button', { name: /pipeline.date / });
   await expect(date).toContainText('98 / 125');
   await page.getByRole('button', { name: 'pipeline.percent', exact: true }).click();
