@@ -29,6 +29,12 @@ export class Mock {
       if (passed) {
         await settleExpectations(this.api, this.logger);
       }
+      if (page && baseURL && new URL(page.url()).origin === new URL(baseURL).origin) {
+        await page.evaluate(() => {
+          for (const key of Object.keys(localStorage))
+            if (key.startsWith('immich.browse.')) localStorage.removeItem(key);
+        });
+      }
       await page?.goto('about:blank');
       page?.off('download', onDownload);
       this.logger.teardown();

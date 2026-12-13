@@ -5,7 +5,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import AlbumMap from '#lib/components/album-page/AlbumMap.svelte';
   import AlbumSummary from '#lib/components/album-page/AlbumSummary.svelte';
-  import RatingFilter, { defaultRatings, selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
+  import RatingFilter, { selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
   import ActivityStatus from '#lib/components/asset-viewer/ActivityStatus.svelte';
   import ActivityViewer from '#lib/components/asset-viewer/ActivityViewer.svelte';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
@@ -46,6 +46,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { isAlbumsRoute, navigate, type AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
   import { AlbumLikeFilter, AlbumUserRole, AssetTypeEnum, AssetVisibility } from '@immich/sdk';
@@ -88,7 +89,8 @@
   let showAlbumUsers = $derived(timelineManager?.showAssetOwners ?? false);
 
   const timelineMultiSelectManager = new AssetMultiSelectManager();
-  let ratings = $state.raw(defaultRatings);
+  const preferences = $derived(browsePreferences(`album:${params.albumId}`));
+  let ratings = $derived(preferences.ratings());
   const albumRatings = $derived(
     selectedRatings(ratings)
       ?.map((value) => value ?? 0)
@@ -98,11 +100,17 @@
   function selectRatings(next: (number | null)[]) {
     assetMultiSelectManager.clear();
     timelineMultiSelectManager.clear();
-    ratings = next;
+    ratings = preferences.saveRatings(next);
   }
 
-  let albumAssetFilter = $state<'all' | 'favorite' | 'mine' | 'any'>('all');
-  let albumAssetType = $state<AssetTypeEnum | undefined>(undefined);
+  let albumAssetFilter = $derived.by(() => {
+    const filter = preferences.read('albumFilter');
+    return (['favorite', 'mine', 'any'] as const).find((option) => option === filter) ?? ('all' as const);
+  });
+  let albumAssetType = $derived.by(() => {
+    const media = preferences.read('media');
+    return media === AssetTypeEnum.Image || media === AssetTypeEnum.Video ? media : undefined;
+  });
   const isAlbumFiltered = $derived(
     albumAssetFilter !== 'all' || albumAssetType !== undefined || albumRatings !== undefined,
   );
@@ -112,12 +120,14 @@
     assetMultiSelectManager.clear();
     timelineMultiSelectManager.clear();
     albumAssetType = value;
+    preferences.save('media', value ?? 'all');
   }
 
   function selectAlbumAssetFilter(value: typeof albumAssetFilter) {
     assetMultiSelectManager.clear();
     timelineMultiSelectManager.clear();
     albumAssetFilter = value;
+    preferences.save('albumFilter', value);
   }
 
   $effect(() => {

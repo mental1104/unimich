@@ -22,12 +22,12 @@
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getStackBulkActions } from '#lib/services/stack.service.ts';
   import { type OnLink, type OnUnlink } from '#lib/utils/actions.ts';
-  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { AssetTypeEnum, AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon } from '@immich/ui';
   import { mdiDotsVertical, mdiHeart, mdiHeartOutline } from '@mdi/js';
-  import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -39,12 +39,18 @@
   }
   let { assetType: initialType, title }: Props = $props();
   const main = $derived(initialType === AssetTypeEnum.Image);
-  const media = $derived(main ? page.url.searchParams.get('media') : 'video');
+  const preferences = $derived(browsePreferences(main ? 'photos' : 'videos'));
+  let savedMedia = $derived(preferences.read('media'));
+  let savedFavorites = $derived(preferences.read('favorites'));
+  const media = $derived(main ? (page.url.searchParams.get('media') ?? savedMedia) : 'video');
   const assetType = $derived(
     media === 'video' ? AssetTypeEnum.Video : media === 'all' ? undefined : AssetTypeEnum.Image,
   );
-  const onlyFavorites = $derived(main && page.url.searchParams.get('favorites') === '1');
+  const onlyFavorites = $derived(main && (page.url.searchParams.get('favorites') ?? savedFavorites) === '1');
   function setFilter(key: 'media' | 'favorites', value: string | undefined) {
+    preferences.save(key, value ?? '');
+    if (key === 'media') savedMedia = value ?? null;
+    else savedFavorites = value ?? null;
     const url = new URL(page.url.href);
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
@@ -53,29 +59,13 @@
   }
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  // 首次查询即使用保存的显示方式，避免onMount触发两轮并行初始化。
-  let sceneStacks = $state(untrack(readScenePreference));
-
-  /** @returns 外层显示默认开启；仅显式保存false时关闭，存储不可用时仍使用默认值。 */
-  function readScenePreference(): boolean {
-    try {
-      return typeof localStorage === 'undefined' || localStorage.getItem('immich.scene-stacks') !== 'false';
-    } catch {
-      return true;
-    }
-  }
-
-  /** @param event 总开关变更；只改变Web显示偏好，不修改资产或原生叠放。 */
-  const changeSceneStacks = (event: Event) => {
+  let sceneStacks = $derived(preferences.read('sceneStacks') !== 'false');
+  function changeSceneStacks(event: Event) {
     sceneStacks = (event.currentTarget as HTMLInputElement).checked;
-    try {
-      localStorage.setItem('immich.scene-stacks', String(sceneStacks));
-    } catch {
-      // 存储不可用只影响下次访问，不阻止当前显示切换。
-    }
-  };
+    preferences.save('sceneStacks', String(sceneStacks));
+  }
   // 在查询层限制媒体类型，使计数、分页、全选与查看器导航使用相同范围。
-  let ratings = $state.raw(defaultRatings);
+  let ratings = $derived(preferences.ratings());
   const options = $derived({
     ratings: encodeRatings(ratings),
     visibility: onlyFavorites ? undefined : AssetVisibility.Timeline,
@@ -173,7 +163,7 @@
           ></button
         >
       {/if}
-      <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
+      <RatingFilter {ratings} onchange={(next) => (ratings = preferences.saveRatings(next))} />
       {#if assetType === AssetTypeEnum.Image}{@render sceneStackButton()}{/if}
     </div>
   {/snippet}

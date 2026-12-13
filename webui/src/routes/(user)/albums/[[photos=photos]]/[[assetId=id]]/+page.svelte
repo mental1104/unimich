@@ -3,7 +3,7 @@
   import AlbumCategories from '#lib/components/album-page/AlbumCategories.svelte';
   import AlbumViewToggle from '#lib/components/album-page/AlbumViewToggle.svelte';
   import Albums from '#lib/components/album-page/AlbumsList.svelte';
-  import RatingFilter, { defaultRatings, selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
+  import RatingFilter, { selectedRatings } from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
@@ -25,6 +25,7 @@
   import { albumMatcher, categoryFor, directoryGroups, smartEntries } from '#lib/utils/album-directory.ts';
   import { albumScope } from '#lib/utils/album-navigation.ts';
   import { createAlbumAndRedirect, findFilterOption } from '#lib/utils/album-utils.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { Button, IconButton, modalManager } from '@immich/ui';
   import { mdiArrowDown, mdiArrowUp, mdiPlus } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -60,8 +61,9 @@
 
   const ownedAlbums = $derived(queries.ownedAlbums.data ?? []);
   const sharedAlbums = $derived(queries.sharedAlbums.data ?? []);
-  let flat = $state(false);
-  let ratings = $state.raw(defaultRatings);
+  const preferences = $derived(browsePreferences('albums'));
+  let flat = $derived(preferences.read('flat') === 'true');
+  let ratings = $derived(preferences.ratings());
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   const allAlbums = $derived([
     ...new Map([...ownedAlbums, ...sharedAlbums].map((album) => [album.id, album])).values(),
@@ -149,7 +151,6 @@
 
   function selectGroup(name: string | null) {
     groupName = name;
-    flat = false;
     const folderId = folders.find((item) => item.name.trim() === name)?.id;
     void goto(albumScope(categoryId, name, folderId), { replace: true, shallow: true });
   }
@@ -282,7 +283,7 @@
 <UserPageLayout title={data.meta.title} truncateTitle {@attach scrollMemory({ routeStartsWith: Route.albums() })}>
   {#snippet buttons()}
     {#if flat && hasRegular && !selectionMode}
-      <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
+      <RatingFilter {ratings} onchange={(next) => (ratings = preferences.saveRatings(next))} />
     {/if}
   {/snippet}
   <div
@@ -434,7 +435,10 @@
                   type="button"
                   class="rounded-full px-4 py-1.5 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-black"
                   aria-pressed={flat === mode}
-                  onclick={() => (flat = mode)}
+                  onclick={() => {
+                    flat = mode;
+                    preferences.save('flat', String(mode));
+                  }}
                   >{mode
                     ? $t(visibleSmart.length > 0 ? 'album_flat_regular' : 'album_flat_view')
                     : $t('albums')}</button

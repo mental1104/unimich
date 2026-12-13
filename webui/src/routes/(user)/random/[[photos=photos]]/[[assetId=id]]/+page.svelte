@@ -7,18 +7,16 @@
   import { queryClient } from '#lib/queries/client.ts';
   import { getRandomPhotosQuery } from '#lib/queries/search.query.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
-  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { ActionButton, Button } from '@immich/ui';
   import { mdiShuffleVariant } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
-  let ratings = $state.raw(defaultRatings);
+  const preferences = $derived(browsePreferences('random'));
+  let ratings = $derived(preferences.ratings());
   const query = createQuery(
-    () =>
-      getRandomPhotosQuery(
-        encodeRatings(ratings) === encodeRatings(defaultRatings) ? undefined : encodeRatings(ratings),
-      ),
+    () => getRandomPhotosQuery(ratings),
     () => queryClient,
   );
   let viewport = $state({ width: 0, height: 0 });
@@ -50,7 +48,7 @@
       <RatingFilter
         {ratings}
         onchange={(next) => {
-          ratings = next;
+          ratings = preferences.saveRatings(next);
           scrollTop = 0;
           scrollContainer?.scrollTo({ top: 0 });
         }}

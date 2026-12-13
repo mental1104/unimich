@@ -1,3 +1,8 @@
+2026-12-13 各浏览页记忆上次筛选
+- 来源 dev 0195bcd3b，沿用官方 v3.4.2，未同步上游。Fork Web browse-preferences 按本地浏览器、账号、页面及相册或人物 ID 隔离，保留旧相似叠放默认值。MediaTimeline、随机照片、待整理、收藏夹、地图、相册与人物页面在查询前恢复适用的星级、媒体、收藏、点赞和视图选择。显式链接优先，随机照片预加载复用同一筛选。无 API、数据库、原生端变更。
+- Mac 复用依赖，Web v3.4.2 Vite、TypeScript、Svelte、ESLint、Prettier、Vitest 9 项通过。Chromium 本地与 NAS 静态页各 34 项通过，含刷新、链接和页面隔离。接口模拟，未验证真实多账号切换或原生端。NAS 入口摘要匹配。
+- 禁用本地存储后回退默认，偏好不跨设备。异常时恢复 web-view-memory-1213/previous.tar.gz 并重启静态宿主，旧 immutable 文件保留。
+
 2026-12-13 拖动普通相册与智能相册到左侧自定义分组
 - 来源 dev 4e1dc437d，沿用官方 v3.4.2，未同步上游。Fork Web 相册页、AlbumsList、AlbumCardGroup、AlbumsTable 和 AlbumsTableRow 支持从封面和列表单张拖入本页分组导航，目标高亮，普通相册复用分组更新，智能相册按需解析文件夹并移动规则。保留卡片排序与右键入口，同组和只读相册不写入，选择模式停用拖动。无 API、数据库和原生端变更。
 - Mac 复用依赖，Web v3.4.2 Vite、ESLint、TypeScript、Svelte、相册 Vitest 22 项通过。group-menu.spec.ts 新增两种视图拖动、刷新、空组、自定义排序及只读验证。Chromium 本地与 NAS 静态页各 16 项通过，使用模拟接口，未写入私人相册，未验证触屏和原生端。

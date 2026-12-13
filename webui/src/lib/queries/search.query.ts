@@ -1,5 +1,6 @@
 import { isPanoramaImage } from '#lib/components/asset-viewer/x5/x5-jpg.ts';
 import { registerPanoramaLayoutIds } from '#lib/managers/panorama-layout.svelte.ts';
+import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
 import { AssetTypeEnum, AssetVisibility, searchAssets, searchRandom } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
@@ -41,8 +42,10 @@ export const getX5PanoramaIdsQuery = (userId: string) =>
   });
 
 /** 可选星级在抽样前生效，返回最多 60 张可见照片的随机查询，排除视频、归档、锁定和垃圾箱资产。 */
-export const getRandomPhotosQuery = (ratings?: string) =>
-  queryOptions({
+export const getRandomPhotosQuery = (selection: (number | null)[]) => {
+  const encoded = encodeRatings(selection);
+  const ratings = encoded === encodeRatings(defaultRatings) ? undefined : encoded;
+  return queryOptions({
     queryKey: [...searchQueryKey, 'random-photos', ratings],
     // 查看器打开、关闭和重新聚焦时保留当前批次，避免用户浏览途中照片被替换。
     staleTime: Infinity,
@@ -61,3 +64,4 @@ export const getRandomPhotosQuery = (ratings?: string) =>
         { signal },
       ),
   });
+};

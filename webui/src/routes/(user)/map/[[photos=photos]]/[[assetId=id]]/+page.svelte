@@ -11,7 +11,8 @@
   import { mapSettings } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
-  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { LoadingSpinner } from '@immich/ui';
   import { onDestroy } from 'svelte';
@@ -30,7 +31,8 @@
   let selectedClusterIds = $state.raw(new Set<string>());
   let city = $state<string>();
   let selectedClusterBBox = $state.raw<SelectionBBox>();
-  let ratings = $state.raw(defaultRatings);
+  const preferences = $derived(browsePreferences('map'));
+  let ratings = $derived(preferences.ratings());
   let isTimelinePanelVisible = $state(false);
 
   function closeTimelinePanel() {
@@ -70,7 +72,7 @@
         {ratings}
         onchange={(next) => {
           closeTimelinePanel();
-          ratings = next;
+          ratings = preferences.saveRatings(next);
         }}
       />{/snippet}
     <h1 class="sr-only">{data.meta.title}</h1>

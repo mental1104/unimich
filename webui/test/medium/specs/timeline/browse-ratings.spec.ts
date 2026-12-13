@@ -28,6 +28,10 @@ test('random sampling respects the selection on shuffle', async ({ page, api }) 
   await page.getByRole('button', { name: 'shuffle_photos' }).click();
   await expect.poll(() => api.searchRandom.calls.length).toBe(3);
   expect(api.searchRandom.calls.at(-1)?.params?.ratings).toBe('5,4,3,1,0');
+  await page.reload();
+  await expect(group.locator('[aria-pressed=true]')).toHaveCount(5);
+  expect(api.searchRandom.calls).toHaveLength(4);
+  expect(api.searchRandom.calls.at(-1)?.params?.ratings).toBe('5,4,3,1,0');
   expect(api.searchRandom).toHaveBeenCalledWith({ body: expect.objectContaining({ type: 'IMAGE' }) });
   expect(api.searchRandom).toHaveBeenCalledWith({
     params: { ratings: '5,4,3,1,0' },
@@ -100,4 +104,32 @@ test('clearing the last people filter stays clear on reload and on the person pa
   await page.locator('[data-order-id] a').first().click();
   await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.ratings).toBe('5,4,3,2,1,0');
   await expect(group.locator('[aria-pressed=true]')).toHaveCount(0);
+});
+
+test('restores photo controls on a fresh visit independently of videos and explicit links', async ({ page, api }) => {
+  await page.goto(Route.photos());
+  const stars = page.getByRole('group', { name: 'rating' });
+  const media = page.getByRole('group', { name: 'media_type' });
+  const stacks = page.getByRole('checkbox', { name: 'scene_stacks' });
+  const favorite = page.getByRole('button', { name: 'only_favorites' });
+  await stacks.uncheck();
+  await stars.getByRole('button').nth(4).click();
+  await favorite.click();
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+  await media.getByText('all', { exact: true }).click();
+  await expect(media.getByText('all', { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto(Route.videos());
+  await expect(stars.locator('[aria-pressed=true]')).toHaveCount(4);
+  await page.goto(Route.photos() + '?media=video&favorites=0');
+  await expect(media.getByText('videos', { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+  await page.goto(Route.photos());
+  await expect(media.getByText('all', { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => api.getTimeBuckets.calls.at(-1)?.params?.ratings).toBe('5,4,3,1,0');
+  await media.getByText('photos', { exact: true }).click();
+  await expect(stacks).not.toBeChecked();
+  await page.reload();
+  await expect(stacks).toBeVisible();
+  await expect(stacks).not.toBeChecked();
 });

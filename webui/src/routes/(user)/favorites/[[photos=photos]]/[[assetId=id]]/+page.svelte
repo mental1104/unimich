@@ -17,7 +17,8 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
-  import { defaultRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
   import { mdiDotsVertical } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -30,7 +31,8 @@
   let { data }: Props = $props();
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
-  let ratings = $state.raw(defaultRatings);
+  const preferences = $derived(browsePreferences('favorites'));
+  let ratings = $derived(preferences.ratings());
   const options = $derived({ isFavorite: true, withStacked: true, ratings: encodeRatings(ratings) });
 
   const handleEscape = () => {
@@ -49,7 +51,10 @@
 </script>
 
 <UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} title={data.meta.title} scrollbar={false}>
-  {#snippet buttons()}<RatingFilter {ratings} onchange={(next) => (ratings = next)} />{/snippet}
+  {#snippet buttons()}<RatingFilter
+      {ratings}
+      onchange={(next) => (ratings = preferences.saveRatings(next))}
+    />{/snippet}
   <Timeline
     enableAssetContextMenu
     enableRouting={true}

@@ -1,7 +1,8 @@
 import { QueryParameter } from '#lib/constants.ts';
 import type { PeopleFilter } from '#lib/types.ts';
 import { authenticate } from '#lib/utils/auth.ts';
-import { decodeRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
+import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+import { encodeRatings } from '#lib/utils/browse-ratings.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { getAllPeople } from '@immich/sdk';
 import type { PageLoad } from './$types';
@@ -21,7 +22,7 @@ export const load = (async ({ url }) => {
     isHidden: getBoolean(QueryParameter.IS_HIDDEN),
     name: url.searchParams.get(QueryParameter.SEARCHED_PEOPLE) ?? undefined,
   };
-  const ratings = decodeRatings(url.searchParams.get('ratings'));
+  const ratings = browsePreferences('people').ratings(url.searchParams.get('ratings'));
   const people = await getAllPeople({ withHidden: true, ...filter, ratings: encodeRatings(ratings) });
   const $t = await getFormatter();
 

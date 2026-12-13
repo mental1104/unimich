@@ -15,6 +15,7 @@
   import { customPeopleOrders, locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { handlePromiseError } from '#lib/utils.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { moveCard, orderCards } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -45,6 +46,7 @@
 
   const ratings = $derived(data.ratings);
   async function changeRatings(next: (number | null)[]) {
+    browsePreferences('people').saveRatings(next);
     const url = new URL(page.url.href);
     url.searchParams.set('ratings', next.length > 0 ? encodeRatings(next) : 'all');
     await goto(url, { reset: false, replace: true });
@@ -375,7 +377,8 @@
           class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
         >
           <PeopleCard
-            ratings={page.url.searchParams.get('ratings') ?? undefined}
+            ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
+              (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
             {person}
             onMergePeople={() => handleMergePeople(person)}
           />

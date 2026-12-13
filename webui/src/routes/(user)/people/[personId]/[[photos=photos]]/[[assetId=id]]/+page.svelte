@@ -33,7 +33,8 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
-  import { decodeRatings, encodeRatings } from '#lib/utils/browse-ratings.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
@@ -78,7 +79,16 @@
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   const numberOfAssets = $derived(timelineManager?.assetCount ?? data.statistics.assets);
-  let ratings = $state.raw(decodeRatings(page.url.searchParams.get('ratings')));
+  const preferences = $derived(browsePreferences(`person:${data.person.id}`));
+  let ratings = $derived(preferences.ratings(page.url.searchParams.get('ratings')));
+  function selectRatings(next: (number | null)[]) {
+    ratings = preferences.saveRatings(next);
+    if (page.url.searchParams.has('ratings')) {
+      const url = new URL(page.url.href);
+      url.searchParams.delete('ratings');
+      void goto(url, { replace: true, reset: false });
+    }
+  }
   const options = $derived({
     ratings: encodeRatings(ratings),
     visibility: AssetVisibility.Timeline,
@@ -555,7 +565,7 @@
     {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
       <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(previousRoute)}>
         {#snippet trailing()}
-          <RatingFilter {ratings} onchange={(next) => (ratings = next)} />
+          <RatingFilter {ratings} onchange={selectRatings} />
           <ActionButton action={Access} />
           <ContextMenuButton
             items={[SelectFeaturePhoto, Edit, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}
