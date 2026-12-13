@@ -1,5 +1,6 @@
--- name: MediaElevatedOwner :one
-SELECT EXISTS(SELECT 1 FROM public.asset WHERE id=$1 AND "ownerId"=$2);
+-- 本人原片按主键判定，锁定资产仍需有效的 PIN 解锁状态。
+-- name: MediaReadableOwner :one
+SELECT EXISTS(SELECT 1 FROM public.asset WHERE id=$1 AND "ownerId"=$2 AND (visibility!='locked' OR sqlc.arg(elevated)::boolean));
 
 -- name: AssetDetail :one
 SELECT * FROM public.asset WHERE id=$1;

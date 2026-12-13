@@ -123,16 +123,18 @@ func (q *Queries) LibraryStatistics(ctx context.Context, id string) (LibraryStat
 }
 
 const registeredExternalMedia = `-- name: RegisteredExternalMedia :one
-SELECT EXISTS(SELECT 1 FROM public.asset a WHERE a."isExternal" AND a."libraryId" IS NOT NULL AND
-(a."originalPath"=$1 OR EXISTS(SELECT 1 FROM public.asset_file f WHERE f."assetId"=a.id AND f.path=$1)))
+SELECT (EXISTS(SELECT 1 FROM public.asset a WHERE a."originalPath"=$1 AND a."isExternal" AND a."libraryId" IS NOT NULL)
+OR EXISTS(SELECT 1 FROM public.asset_file f JOIN public.asset a ON a.id=f."assetId"
+WHERE f.path=$1 AND a."isExternal" AND a."libraryId" IS NOT NULL))::boolean AS registered
 `
 
 // 已鉴权资源的文件只允许使用数据库登记的外部原片/派生文件，不开放任意请求路径。
+// 原片按路径索引命中时无需再扫描派生文件，两条分支均要求属于外部库。
 func (q *Queries) RegisteredExternalMedia(ctx context.Context, originalpath string) (bool, error) {
 	row := q.db.QueryRow(ctx, registeredExternalMedia, originalpath)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var registered bool
+	err := row.Scan(&registered)
+	return registered, err
 }
 
 const softDeleteLibrary = `-- name: SoftDeleteLibrary :exec

@@ -11,11 +11,10 @@ import (
 
 // CanReadMedia 在 ctx 下核对 userID 对 id 的真实资源权限，elevated 不扩展到他人锁定资产。
 func (s *MediaStore) CanReadMedia(ctx context.Context, userID, id string, elevated bool) (bool, error) {
-	if elevated {
-		owner, e := s.q.MediaElevatedOwner(ctx, sqlcgen.MediaElevatedOwnerParams{ID: id, OwnerId: userID})
-		if e != nil || owner {
-			return owner, e
-		}
+	// 常见的本人读取仅查主键；未命中时保留相簿、实况视频及伙伴共享判定。
+	owner, e := s.q.MediaReadableOwner(ctx, sqlcgen.MediaReadableOwnerParams{ID: id, OwnerId: userID, Elevated: elevated})
+	if e != nil || owner {
+		return owner, e
 	}
 	ids, e := s.q.ShareableAlbumAssets(ctx, sqlcgen.ShareableAlbumAssetsParams{UserID: userID, Ids: []string{id}})
 	return len(ids) > 0, e

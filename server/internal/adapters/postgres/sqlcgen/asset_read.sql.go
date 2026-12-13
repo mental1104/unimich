@@ -395,17 +395,19 @@ func (q *Queries) AssetVideo(ctx context.Context, id string) (AssetVideoRow, err
 	return i, err
 }
 
-const mediaElevatedOwner = `-- name: MediaElevatedOwner :one
-SELECT EXISTS(SELECT 1 FROM public.asset WHERE id=$1 AND "ownerId"=$2)
+const mediaReadableOwner = `-- name: MediaReadableOwner :one
+SELECT EXISTS(SELECT 1 FROM public.asset WHERE id=$1 AND "ownerId"=$2 AND (visibility!='locked' OR $3::boolean))
 `
 
-type MediaElevatedOwnerParams struct {
-	ID      string
-	OwnerId string
+type MediaReadableOwnerParams struct {
+	ID       string
+	OwnerId  string
+	Elevated bool
 }
 
-func (q *Queries) MediaElevatedOwner(ctx context.Context, arg MediaElevatedOwnerParams) (bool, error) {
-	row := q.db.QueryRow(ctx, mediaElevatedOwner, arg.ID, arg.OwnerId)
+// 本人原片按主键判定，锁定资产仍需有效的 PIN 解锁状态。
+func (q *Queries) MediaReadableOwner(ctx context.Context, arg MediaReadableOwnerParams) (bool, error) {
+	row := q.db.QueryRow(ctx, mediaReadableOwner, arg.ID, arg.OwnerId, arg.Elevated)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

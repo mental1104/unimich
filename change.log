@@ -1,3 +1,8 @@
+2026-12-13 降低外部图库原画播放每次 Range 请求的查询开销
+- dev a219ac407，沿用官方 v3.4.2，未同步上游。asset_read.sql、libraries.sql、postgres/asset_read.go 及 sqlc 1.31.1 生成文件对本人访问按资产主键判断，保留锁定状态、PIN 和未命中时完整相簿、伙伴及 Live Photo 共享判定。已登记外部原片按路径索引匹配，派生文件仍校验对应外部库。未缓存授权。保留 Fork 原画、悬浮预览及原有 Range、HTTP、SDK 和客户端语义，无迁移。
+- NAS i7-1165G7，现网同一外部库 4K HEVC 原片，只读事务、单连接、预备语句每组先热身一次再交替 10 次，psql 计时含本地往返。两条查询合计中位 75.23 → 0.37 ms，范围 70.97–87.56 → 0.18–0.57 ms。执行计划确认原片命中跳过派生文件扫描。仅限本人样本，未测整条 HTTP、CPU/RSS、冷盘吞吐、共享访问性能或 Safari 真机播放。
+- Mac 内置盘复用缓存，Go 定向 4 项、Linux ARM64 go vet 和隔离 PostgreSQL 17 media_read_access_test.go 通过（测试程序复制后补执行权限）。linux/amd64 API media-range-1213-r1 构建、传输校验和 NAS 配置摘要一致，更新后 healthy、ping 正常、匿名 Range 401。未验证官方及原生客户端。交付 20261213-media-range，Mac 同摘要镜像和 441 MiB 包已回收，隔离库移除，216 MiB 隔离副本和编译产物移入废纸篓。异常撤销本提交重建，或在无后续部署时按 api-r1.previous 恢复 browsejsonb-1213-r1。
+
 2026-12-13 按相簿和人物保存浏览配置快照
 - 来源 dev 195a569b7，Web 合入 3b58da7d5 的地图改动后构建。沿用官方 v3.4.2，未同步上游。Go Identity、PostgreSQL、userRoutes 和 browse_snapshot 新增 /api/fork/browse-preferences/{scope} GET、PATCH。校验当前账号、偏好权限、UUID、类型和字段。沿用 user_metadata 的 JSONB，账号与普通相簿、智能相簿、人物 ID 分行，按字段原子合并，初次导入不覆盖既有快照。无迁移，不改变官方偏好、SDK 或原生端。扩展见 openapi/README.md，旧 verify.mjs 依赖已移除的 Nest 编译产物，未运行。
 - Web 3.4.2 browse-preferences、browse-snapshot 及相簿、人物和范围搜索页面加载快照，同对象顺序写入。保存排序和星级，相簿另存媒体类型与仅收藏。随机模式重开时重新洗牌。保留浏览器回退，读取空快照才导入已有个人选项，不保存临时搜索和随机种子。
