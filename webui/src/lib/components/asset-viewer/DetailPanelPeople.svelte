@@ -58,7 +58,7 @@
 </script>
 
 {#if !authManager.isSharedLink}
-  <section class="px-4 pt-4 text-sm">
+  <section class="px-4 pt-1 text-sm">
     {#if isOwner || visiblePeople.length > 0}
       <div class="flex h-10 w-full items-center justify-between">
         <Text size="small" color="muted">{$t('people')}</Text>
@@ -101,7 +101,7 @@
       </div>
     {/if}
 
-    <div class="mt-2 grid {visiblePeople.length <= 6 ? 'grid-cols-3 gap-3' : 'grid-cols-4 gap-2'}">
+    <div class="grid empty:hidden {visiblePeople.length <= 6 ? 'grid-cols-3 gap-3' : 'grid-cols-4 gap-2'}">
       {#each visiblePeople as person (person.id)}
         {const personFaces = $derived(faceManager.facesByPersonId.get(person.id) ?? [])}
         {const isHighlighted = $derived(

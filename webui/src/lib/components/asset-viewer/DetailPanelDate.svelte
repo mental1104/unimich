@@ -38,20 +38,20 @@
 {#if dateTime}
   <button
     type="button"
-    class="flex w-full place-items-start justify-between gap-4 py-4 text-start"
+    class="flex w-full place-items-start justify-between gap-3 py-2.5 text-start"
     onclick={handleChangeDate}
     title={isOwner ? $t('edit_date') : ''}
     class:hover:text-primary={isOwner}
     data-testid="detail-panel-edit-date-button"
   >
-    <div class="flex gap-4">
-      <Icon icon={mdiCalendar} size="24" />
+    <div class="flex min-w-0 gap-3 wrap-anywhere">
+      <Icon icon={mdiCalendar} size="20" />
 
       <div>
         <p>
           {dateTime.toLocaleString({ month: 'short', day: 'numeric', year: 'numeric' }, { locale: $locale })}
         </p>
-        <div class="flex gap-2 text-sm">
+        <div class="text-[13px]/5 text-gray-600 dark:text-gray-400">
           <p>
             {dateTime.toLocaleString(
               {
@@ -75,9 +75,9 @@
     {/if}
   </button>
 {:else if !dateTime && isOwner}
-  <div class="flex place-items-start justify-between gap-4 py-4">
-    <div class="flex gap-4">
-      <Icon icon={mdiCalendar} size="24" />
+  <div class="flex place-items-start justify-between gap-3 py-2.5">
+    <div class="flex min-w-0 gap-3 wrap-anywhere">
+      <Icon icon={mdiCalendar} size="20" />
     </div>
     <div class="p-1">
       <Icon icon={mdiPencil} size="20" />

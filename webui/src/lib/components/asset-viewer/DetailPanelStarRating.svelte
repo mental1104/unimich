@@ -28,7 +28,7 @@
 </script>
 
 {#if !authManager.isSharedLink && authManager.authenticated && authManager.preferences.ratings.enabled}
-  <section class="px-4 pt-4">
+  <section class="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
     <StarRating {rating} readOnly={!isOwner} onRating={(rating) => handlePromiseError(handleChangeRating(rating))} />
   </section>
 {/if}

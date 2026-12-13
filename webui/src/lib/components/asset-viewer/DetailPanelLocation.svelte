@@ -36,31 +36,30 @@
   };
 </script>
 
-{#if asset.exifInfo?.country}
+{#if asset.exifInfo?.city || asset.exifInfo?.state || asset.exifInfo?.country}
+  {const { city, state, country } = $derived(asset.exifInfo)}
+  {const places = $derived(
+    [
+      city && localizedLocationManager.display('city', city, asset.exifInfo),
+      state && localizedLocationManager.display('state', state, asset.exifInfo),
+      country && localizedLocationManager.display('country', country),
+    ].filter(Boolean),
+  )}
   <button
     type="button"
-    class="flex w-full place-items-start justify-between gap-4 py-4 text-start"
+    class="flex w-full place-items-start justify-between gap-3 py-2.5 text-start"
     onclick={isOwner ? onAction : undefined}
     title={isOwner ? $t('edit_location') : ''}
     class:hover:text-primary={isOwner}
   >
-    <div class="flex gap-4">
-      <div><Icon icon={mdiMapMarkerOutline} size="24" /></div>
+    <div class="flex min-w-0 gap-3 wrap-anywhere">
+      <div><Icon icon={mdiMapMarkerOutline} size="20" /></div>
 
       <div>
-        {#if asset.exifInfo?.city}
-          <p>{localizedLocationManager.display('city', asset.exifInfo.city, asset.exifInfo)}</p>
-        {/if}
-        {#if asset.exifInfo?.state}
-          <div class="flex gap-2 text-sm">
-            <p>{localizedLocationManager.display('state', asset.exifInfo.state, asset.exifInfo)}</p>
-          </div>
-        {/if}
-        {#if asset.exifInfo?.country}
-          <div class="flex gap-2 text-sm">
-            <p>{localizedLocationManager.display('country', asset.exifInfo.country)}</p>
-          </div>
-        {/if}
+        <p>{places[0]}</p>
+        {#if places.length > 1}<p class="text-[13px]/5 text-gray-600 dark:text-gray-400">
+            {places.slice(1).join(' · ')}
+          </p>{/if}
       </div>
     </div>
 
@@ -70,15 +69,15 @@
       </div>
     {/if}
   </button>
-{:else if !asset.exifInfo?.city && isOwner}
+{:else if isOwner}
   <button
     type="button"
-    class="flex w-full place-items-start justify-between gap-4 rounded-lg py-4 text-start hover:text-primary"
+    class="flex w-full place-items-start justify-between gap-3 rounded-lg py-2.5 text-start hover:text-primary"
     onclick={onAction}
     title={$t('add_location')}
   >
-    <div class="flex gap-4">
-      <div><Icon icon={mdiMapMarkerOutline} size="24" /></div>
+    <div class="flex min-w-0 gap-3 wrap-anywhere">
+      <div><Icon icon={mdiMapMarkerOutline} size="20" /></div>
       <p>{$t('add_a_location')}</p>
     </div>
     <div class="p-1 focus:outline-none">

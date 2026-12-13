@@ -30,10 +30,10 @@
 </script>
 
 {#if isOwner}
-  <section class="mt-10 px-4">
+  <section class="px-4 pt-2">
     <Textarea
       bind:value={description}
-      class="max-h-40 resize-none border-b border-gray-500 bg-transparent ps-0 ring-0 outline-none focus:border-b-2 focus:border-immich-primary focus:ring-0 dark:bg-transparent dark:focus:border-immich-dark-primary"
+      class="max-h-40 resize-none rounded-lg border border-transparent bg-gray-100 px-3 text-sm ring-0 outline-none focus:border-immich-primary focus:ring-0 dark:bg-gray-800 dark:focus:border-immich-dark-primary"
       rows={1}
       grow
       shape="rectangle"
@@ -47,7 +47,7 @@
     />
   </section>
 {:else if description}
-  <section class="mt-6 px-4">
+  <section class="px-4 pt-2">
     <p class="w-full text-base wrap-break-word whitespace-pre-line text-black dark:text-white">{description}</p>
   </section>
 {/if}

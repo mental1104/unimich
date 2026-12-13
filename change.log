@@ -1,3 +1,10 @@
+2026-12-13｜Web 照片详情侧栏精简
+- 来源 dev cccee0544，沿用官方 v3.4.2 详情组件，本次未同步上游。移除 Web 查看器共用的 DetailPanelTasks、手动执行与轮询，保留后台任务、管理入口和 Fork 原有权限。API、数据库、SDK 和原生客户端无改动。
+- DetailPanel 及日期、描述、人物、星级、位置子组件缩减留白，合并相机和镜头信息，保留检索与编辑。按光圈、曝光时间、ISO、焦距横向展示已有值，地址分主次两行，缩短地图。detail-panel 和 face-editor 测试补齐地名与场景叠放模拟，并覆盖缺失参数和移除任务入口。
+- Mac mini 内置盘复用依赖。Web 3.4.2 的 Prettier、ESLint、tsc、svelte-check、Vite 构建通过。Playwright 1.64.1 / Chromium 156 本地模拟 API 的详情、人物和查看器 16 项通过。测试结束清除该用例侧栏开关，避免跨用例影响。
+- NAS web-photo-info-20261213 校验 1353 文件，重启 immich_server 后健康，入口 SHA256 5555cab67ad4592421d72373a334a9452adb33fc21e8d183e0813192452e45a9。线上静态页面配模拟数据 14 项通过，两项虚构分享地址文档返回 404；测试环境为这两个地址提供线上 /photos 入口后 16 项通过，另验中文合成截图。真实图库、真实分享、Safari、移动端未验证。
+- 若详情编辑或显示回归，恢复该目录 previous.tar.gz 和保留的 immutable 资源并重启，回退本提交。临时 Web 构建目录约 224 MiB、传输包约 22 MiB，验收后清理，保留清单及测试记录。
+
 2026-12-13 Web 共享页统一显示智能相簿
 - 基于 dev 51591aa27，沿用官方 v3.4.2，无上游同步。Web 3.4.2 在 album-directory.ts 依本人规则绑定和实际共享状态替换普通卡片，共享页、相簿共享筛选与 SavedSearchesSidebar 使用同一判断。保留收到的普通共享与原成员访问，未改 API、数据库、SDK 或原生客户端。
 - Mac 复用内置盘 Web 依赖与缓存。Prettier、ESLint、TypeScript、Svelte 检查和 Vite 构建通过。saved-searches.spec.ts 覆盖规则直达、取消共享、普通共享及侧栏。fresh-data.spec.ts 改走照片侧栏并补地名模拟，解决原测试等待旧品牌链接超时和缺少接口桩的问题。

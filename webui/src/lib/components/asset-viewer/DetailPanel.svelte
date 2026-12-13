@@ -5,7 +5,6 @@
   import DetailPanelPeople from '#lib/components/asset-viewer/DetailPanelPeople.svelte';
   import DetailPanelRating from '#lib/components/asset-viewer/DetailPanelStarRating.svelte';
   import DetailPanelTags from '#lib/components/asset-viewer/DetailPanelTags.svelte';
-  import DetailPanelTasks from '#lib/components/asset-viewer/DetailPanelTasks.svelte';
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -22,7 +21,7 @@
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, getAssetInfo, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
-  import { mdiCamera, mdiCameraIris, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
+  import { mdiCamera, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -142,13 +141,9 @@
     <DetailPanelDescription {asset} {isOwner} />
     <DetailPanelRating {asset} {isOwner} />
     <DetailPanelPeople {asset} {isOwner} {previousRoute} />
-    {#if isOwner}
-      <DetailPanelTasks {asset} />
-    {/if}
-
-    <div class="p-4">
+    <div class="mx-4 mt-2 border-t border-gray-200 pt-3 text-sm dark:border-gray-700">
       {#if asset.exifInfo}
-        <div class="flex h-10 w-full items-center justify-between text-sm">
+        <div class="mb-1">
           <Text size="small" color="muted">{$t('details')}</Text>
         </div>
       {:else}
@@ -157,10 +152,10 @@
 
       <DetailPanelDate {asset} />
 
-      <div class="flex gap-4 py-4">
-        <div><Icon icon={mdiImageOutline} size="24" /></div>
+      <div class="flex gap-3 py-2.5">
+        <div><Icon icon={mdiImageOutline} size="20" /></div>
 
-        <div class="w-full">
+        <div class="min-w-0 flex-1">
           <div class="flex place-items-start justify-between gap-2 break-all whitespace-pre-wrap">
             <Text title={asset.originalFileName}>{truncateMiddle(asset.originalFileName)}</Text>
             {#if isOwner}
@@ -185,7 +180,7 @@
             </p>
           {/if}
           {#if (asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth) || asset.exifInfo?.fileSizeInByte}
-            <div class="flex gap-2 text-sm">
+            <div class="flex flex-wrap gap-x-2 text-[13px]/5 text-gray-600 dark:text-gray-400">
               {#if asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth}
                 {#if getMegapixel(asset.exifInfo.exifImageHeight, asset.exifInfo.exifImageWidth)}
                   <p>
@@ -203,76 +198,57 @@
         </div>
       </div>
 
-      {#if asset.exifInfo?.make || asset.exifInfo?.model || asset.exifInfo?.exposureTime || asset.exifInfo?.iso}
-        <div class="flex gap-4 py-4">
-          <div><Icon icon={mdiCamera} size="24" /></div>
-
-          <div>
-            {#if asset.exifInfo?.make || asset.exifInfo?.model}
-              {const cameraName = $derived(getCameraName(asset.exifInfo.make, asset.exifInfo.model))}
-              <p>
+      {#if asset.exifInfo}
+        {const exif = $derived(asset.exifInfo)}
+        {#if exif.make || exif.model || exif.lensModel}
+          <div class="flex gap-3 py-2.5">
+            <div><Icon icon={mdiCamera} size="20" /></div>
+            <div class="flex min-w-0 flex-col items-start gap-0.5 wrap-anywhere">
+              {#if exif.make || exif.model}
+                {const cameraName = $derived(getCameraName(exif.make, exif.model))}
                 <a
-                  href={Route.search({
-                    make: asset.exifInfo?.make ?? undefined,
-                    model: asset.exifInfo?.model ?? undefined,
-                  })}
+                  href={Route.search({ make: exif.make ?? undefined, model: exif.model ?? undefined })}
                   title="{$t('search_for')} {cameraName}"
-                  class="hover:text-primary"
+                  class="font-medium hover:text-primary">{cameraName}</a
                 >
-                  {cameraName}
-                </a>
-              </p>
-            {/if}
-
-            <div class="flex gap-2 text-sm">
-              {#if asset.exifInfo.exposureTime}
-                <p>{`${asset.exifInfo.exposureTime} s`}</p>
               {/if}
-
-              {#if asset.exifInfo.iso}
-                <p>{`ISO ${asset.exifInfo.iso}`}</p>
-              {/if}
-            </div>
-          </div>
-        </div>
-      {/if}
-
-      {#if asset.exifInfo?.lensModel || asset.exifInfo?.fNumber || asset.exifInfo?.focalLength}
-        <div class="flex gap-4 py-4">
-          <div><Icon icon={mdiCameraIris} size="24" /></div>
-
-          <div>
-            {#if asset.exifInfo?.lensModel}
-              <p>
+              {#if exif.lensModel}
                 <a
-                  href={Route.search({ lensModel: asset.exifInfo.lensModel })}
-                  title="{$t('search_for')} {asset.exifInfo.lensModel}"
-                  class="line-clamp-1 hover:text-primary"
+                  href={Route.search({ lensModel: exif.lensModel })}
+                  title="{$t('search_for')} {exif.lensModel}"
+                  class="text-[13px]/5 text-gray-600 hover:text-primary dark:text-gray-400 dark:hover:text-primary"
+                  >{exif.lensModel}</a
                 >
-                  {asset.exifInfo.lensModel}
-                </a>
-              </p>
-            {/if}
-
-            <div class="flex gap-2 text-sm">
-              {#if asset.exifInfo?.fNumber}
-                <p>ƒ/{asset.exifInfo.fNumber.toLocaleString($locale)}</p>
-              {/if}
-
-              {#if asset.exifInfo.focalLength}
-                <p>{`${asset.exifInfo.focalLength.toLocaleString($locale)} mm`}</p>
               {/if}
             </div>
           </div>
-        </div>
+        {/if}
+        {#if exif.fNumber || exif.exposureTime || exif.iso || exif.focalLength}
+          {#snippet setting(label: string, value: string)}
+            <div class="px-1 wrap-anywhere">
+              <dt class="text-xs text-gray-600 dark:text-gray-400">{label}</dt>
+              <dd class="mt-1 font-medium tabular-nums">{value}</dd>
+            </div>
+          {/snippet}
+          <dl
+            class="my-2 grid auto-cols-fr grid-flow-col divide-x divide-gray-200 rounded-xl bg-gray-100 py-3 text-center text-[13px] dark:divide-gray-700 dark:bg-gray-800"
+          >
+            {#if exif.fNumber}{@render setting($t('f_number'), 'ƒ/' + exif.fNumber.toLocaleString($locale))}{/if}
+            {#if exif.exposureTime}{@render setting($t('exposure_time'), exif.exposureTime + ' s')}{/if}
+            {#if exif.iso}{@render setting($t('iso'), String(exif.iso))}{/if}
+            {#if exif.focalLength}{@render setting(
+                $t('focal_length'),
+                exif.focalLength.toLocaleString($locale) + ' mm',
+              )}{/if}
+          </dl>
+        {/if}
       {/if}
-
       <DetailPanelLocation {isOwner} {asset} />
     </div>
   </section>
 
   {#if latlng && publicConfig.map.enabled}
-    <div class="h-90">
+    <div class="mx-6 h-52 overflow-hidden rounded-xl">
       {#await import('#lib/components/shared-components/map/Map.svelte')}
         {#await delay(timeToLoadTheMap) then}
           <!-- show the loading spinner only if loading the map takes too much time -->

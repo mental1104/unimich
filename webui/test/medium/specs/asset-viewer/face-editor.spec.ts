@@ -22,6 +22,11 @@ const expectInside = (rect: Rect, viewport: { width: number; height: number }) =
   expect(rect.left + rect.width).toBeLessThanOrEqual(viewport.width);
 };
 
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
+
 test.describe('face editor', () => {
   let asset: AssetResponseDto;
   let people: PersonResponseDto[];

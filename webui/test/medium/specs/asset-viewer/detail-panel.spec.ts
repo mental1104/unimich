@@ -3,6 +3,16 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { SharedLinkType } from '@immich/sdk';
 
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
+
+// 同一 worker 复用页面，避免上个用例的侧栏开关影响下一次点击。
+test.afterEach(async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('asset-viewer-state'));
+});
+
 test.describe('detail panel', () => {
   test('description edits persist after closing and reopening the panel', async ({ page, data, api, app }) => {
     const asset = factory.asset();
@@ -129,6 +139,19 @@ test.describe('detail panel', () => {
     await expect(app.viewer.rating.getByRole('radio', { checked: true })).toHaveValue('3');
   });
 
+  test('groups available camera settings without job controls', async ({ page, data, app }) => {
+    const asset = factory.asset({
+      exifInfo: { fNumber: 2.8, exposureTime: null, iso: null, focalLength: 35, lensModel: 'Example 35mm' },
+    });
+    data.addAssets(asset);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+    await app.viewer.openDetailPanel();
+    const panel = app.viewer.detailPanel;
+    await expect(panel.getByRole('link', { name: 'Example 35mm' })).toBeVisible();
+    await expect(panel.locator('dl dd')).toHaveText(['ƒ/2.8', '35 mm']);
+    await expect(panel.getByRole('region', { name: 'asset_processing_tasks' })).toHaveCount(0);
+  });
   test('camera follows the asset when moving to the next one', async ({ page, data, app }) => {
     const [canon, nikon] = [
       factory.asset({ fileCreatedAt: '2024-06-02T12:00:00.000Z', exifInfo: { make: 'Canon', model: 'EOS R5' } }),
