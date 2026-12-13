@@ -546,3 +546,122 @@ test('edits and re-adds the screenshot dimensions without losing other condition
   });
   expect(saved).not.toHaveProperty('conditions.mediaCategory');
 });
+
+test('random smart album mixes all text and semantic pages before scrolling', async ({
+  page,
+  context,
+  data,
+  api,
+  app,
+}) => {
+  const id = crypto.randomUUID();
+  const preset = { id, name: '风景', folderId: null, conditions: { query: { type: 'smart', value: 'landscape' } } };
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  const photos = Array.from({ length: 137 }, () => factory.asset({ ownerId: data.user.id, width: 600, height: 400 }));
+  data.addAssets(photos);
+  const batches: string[][] = [];
+  const cursors: string[] = [];
+  await context.route('**/api/fork/search/unified', (r) => {
+    if (r.request().method() === 'DELETE') return r.fulfill({ status: 204 });
+    const { unifiedCursor: cursor, forkAlbumBrowse: browse } = r.request().postDataJSON();
+    if (browse?.order === 'random') cursors.push(cursor ?? 'first');
+    return r.fulfill({
+      json: {
+        albums: { items: [] },
+        assets: { items: cursor ? photos.slice(99) : photos.slice(0, 100), nextCursor: cursor ? null : 'semantic' },
+        phase: cursor ? 'semantic' : 'text',
+        semanticStatus: 'ready',
+      },
+    });
+  });
+  api.on({
+    searchAssets: ({ body }) => {
+      const ids = body.filter?.or?.map((branch) => branch.id!.eq!) ?? [];
+      batches.push(ids);
+      const result = data.searchAssets({});
+      return {
+        json: {
+          ...result,
+          assets: { ...result.assets, items: photos.filter((p) => ids.includes(p.id)).toReversed(), nextPage: null },
+        },
+      };
+    },
+  });
+  await page.goto(Route.savedSearches({ ruleId: id }));
+  await page.getByRole('region', { name: '相簿内筛选' }).getByRole('combobox').selectOption('random');
+  await expect.poll(() => batches.length).toBe(1);
+  expect(cursors).toEqual(['first', 'semantic']);
+  expect(batches[0].some((id) => photos.slice(100).some((p) => p.id === id))).toBeTruthy();
+  const first = photos.find((p) => p.id === batches[0][0])!;
+  await expect(app.timeline.thumbnail(first)).toBeInViewport();
+  for (const count of [2, 3]) {
+    await expect
+      .poll(async () => {
+        await page.locator('#search-content').evaluate((el) => {
+          const grid = el.closest('.immich-scrollbar')!;
+          grid.scrollTop = grid.scrollHeight;
+        });
+        return batches.length;
+      })
+      .toBe(count);
+  }
+  expect(batches.map((batch) => batch.length)).toEqual([60, 60, 17]);
+  expect(batches.flat().sort()).toEqual(photos.map((p) => p.id).sort());
+  expect(cursors).toHaveLength(2);
+});
+
+test('structured image smart album follows the ranking cursor and restores shuffled detail order', async ({
+  page,
+  context,
+  api,
+  data,
+  app,
+}) => {
+  const id = crypto.randomUUID();
+  const queryAssetId = crypto.randomUUID();
+  data.userConfig.machineLearning.enabled = true;
+  data.userConfig.machineLearning.clip.enabled = true;
+  const conditions = { queryAssetId, exifConditions: [{ field: 'iso', operator: 'gte', value: 1600 }] };
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [{ id, name: '高感', folderId: null, conditions }] } }),
+  );
+  const photos = [factory.asset({ ownerId: data.user.id }), factory.asset({ ownerId: data.user.id })];
+  data.addAssets(photos);
+  const cursors: string[] = [];
+  await context.route('**/api/fork/search/smart', (r) => {
+    const body = r.request().postDataJSON();
+    expect(body).toMatchObject({ queryAssetId, filter: { iso: { gte: 1600 } } });
+    cursors.push(body.cursor ?? 'start');
+    return r.fulfill({
+      json: { assets: { items: [photos[body.cursor ? 1 : 0]], nextCursor: body.cursor ? null : 'next' } },
+    });
+  });
+  let requested: string[] = [];
+  api.on({
+    searchSmart: () => ({ json: data.searchAssets({}) }),
+    searchAssets: ({ body }) => {
+      requested = body.filter?.or?.map((branch) => branch.id!.eq!) ?? [];
+      const result = data.searchAssets({});
+      return {
+        json: {
+          ...result,
+          assets: {
+            ...result.assets,
+            items: requested.toReversed().map((id) => photos.find((p) => p.id === id)),
+            nextPage: null,
+          },
+        },
+      };
+    },
+  });
+  await page.goto(Route.savedSearches({ ruleId: id }));
+  await page.getByRole('region', { name: '相簿内筛选' }).getByRole('combobox').selectOption('random');
+  await expect.poll(() => requested.length).toBe(2);
+  expect(cursors).toEqual(['start', 'next']);
+  expect(api.searchSmart).toHaveBeenCalled();
+  expect(requested.toSorted()).toEqual(photos.map((p) => p.id).sort());
+  await expect(app.timeline.thumbnail(photos[0])).toBeVisible();
+  await expect(app.timeline.thumbnail(photos[1])).toBeVisible();
+});

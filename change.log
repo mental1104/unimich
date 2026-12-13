@@ -1,3 +1,8 @@
+2026-12-13 Web 智能相簿跨全部匹配结果随机浏览
+- 来源 dev 6806e6cb1，最终构建合入 525608903 的探索入口，沿用官方 v3.4.2，未同步上游。SearchResults.svelte 和 collection.query.ts 将智能相簿的文字、语义、以图搜图排名页收齐为唯一 ID 后统一洗牌，结构化以图搜图沿用 /fork/search/smart 游标。每批最多 60 个 ID 取详情，恢复随机顺序并在空批后继续，切换规则取消旧请求。普通规则继续由数据库排序。保留原有浏览过滤、权限与堆叠，不改 API、数据库、SDK 或原生端。
+- Mac 内置盘复用依赖，Web 3.4.2 ESLint、tsc、Svelte 和 Vite 构建通过。Go HTTP 现有相簿筛选与临时请求解析测试通过。saved-searches.spec.ts 验证文字和语义跨页重复、137 项分 60/60/17 连续取图，以及 ISO 条件下以图搜图续页。首次显示需等待全部排名页，实际耗时随结果数增加。未验证真实登录图库、超大结果集及其他客户端。
+- Chromium 模拟接口本地与 NAS 发布页面各 32 项通过。NAS 校验 1335 个静态文件及入口，重启后健康。交付 20261213-smart-shuffle 保留摘要与验证记录，清理本轮隔离工作目录及 Web 传输包约 246 MiB。若排序异常可恢复 web-smart-shuffle-20261213/previous.tar.gz 与原位保留的不可变资源。
+
 2026-12-13 Web 探索封面直达当前照片
 - dev 6806e6cb1，沿用官方 v3.4.2，未同步上游。ExploreThemeCover 与 route.ts 用当前轮播 ID 和主题生成详情链接。探索 +page.svelte 增加独立九宫格入口，关闭详情进入同主题缩略图。保留最新入库、主题快照、封面轮换及现有集合顺序。SearchResults 支持集合加载时先展示详情，GalleryViewer 处理未载入的照片时保护当前页末项。未改 API、SDK、数据库或原生端。
 - Mac 内置盘复用依赖，Web 3.4.2 隔离副本修正类型根目录和样式检查后 ESLint、tsc、Svelte、Vite 通过。旧预览服务与重建冲突，独立端口重跑 themes.spec.ts 和 context-trash.spec.ts 共 11 项通过。旧 archive.spec.ts 等待侧栏归档入口超时，临时直达归档并模拟地名和场景接口后通过。NAS 1335 文件核验通过，重启 API 刷新入口后健康，线上静态页 Chromium 探索 5 项通过，检查 390 和 1440 像素布局。使用模拟数据，真实账号、其他浏览器和原生端未验证。

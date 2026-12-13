@@ -25,6 +25,7 @@
     albumMemberIds,
     albumSearch,
     collectionLoader,
+    rankedAlbumShuffle,
     withTimelineVisibility,
     type AlbumSearchScope,
     type SearchTerms,
@@ -77,7 +78,6 @@
     mdiPlusBoxOutline,
     mdiSelectAll,
   } from '@mdi/js';
-  import { shuffle } from 'lodash-es';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -135,6 +135,7 @@
   let scrollYHistory = 0;
 
   const pending = $derived(collection && !collection.albumIds && !collection.latest);
+  let shuffledPage: Awaited<ReturnType<typeof rankedAlbumShuffle>> | undefined;
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
   let total = $state<number>();
   let countFailed = $state(false);
@@ -390,6 +391,7 @@
   async function onSearchQueryUpdate() {
     if (unifiedCursor) void cancelUnifiedSearch(unifiedCursor).catch(() => {});
     members = undefined;
+    shuffledPage = undefined;
     generation++;
     searchAbort.abort();
     searchAbort = new AbortController();
@@ -427,6 +429,7 @@
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = undefined;
     collectionFailed = false;
+    const order = scoped.terms.forkAlbumBrowse?.order;
     isLoading = true;
     const requestGeneration = generation;
 
@@ -452,19 +455,31 @@
         }
       }
       const unified = unifiedTextQuery(withTimelineVisibility({ ...searchDto, language: $lang }));
-      const result = loadCollection
-        ? await loadCollection.page(nextPage, searchAbort.signal)
-        : unified
-          ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
-          : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
-            ? await searchSmart(
-                { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
-                { signal: searchAbort.signal },
-              )
-            : await searchAssets(
-                { metadataSearchDto: withTimelineVisibility(searchDto) },
-                { signal: searchAbort.signal },
-              );
+      if (!shuffledPage && !loadCollection && order === 'random' && (unified || searchDto.queryAssetId)) {
+        const loader = await rankedAlbumShuffle(
+          scoped.terms,
+          searchAbort.signal,
+          $lang,
+          config.machineLearning.clip.enabled,
+        );
+        if (requestGeneration !== generation) return;
+        shuffledPage = loader;
+      }
+      const result = shuffledPage
+        ? await shuffledPage(nextPage, searchAbort.signal)
+        : loadCollection
+          ? await loadCollection.page(nextPage, searchAbort.signal)
+          : unified
+            ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
+            : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
+              ? await searchSmart(
+                  { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
+                  { signal: searchAbort.signal },
+                )
+              : await searchAssets(
+                  { metadataSearchDto: withTimelineVisibility(searchDto) },
+                  { signal: searchAbort.signal },
+                );
       if (requestGeneration !== generation) return;
       const { albums, assets } = result;
       if (collection && nextPage === 1 && 'total' in assets) {
@@ -481,16 +496,9 @@
           return true;
         }),
       );
-      // 文字和语义查询按相关性分批返回。只调整智能相簿的浏览顺序，不改变检索游标。
-      const order = searchDto.forkAlbumBrowse?.order;
-      if (order && (unified || searchDto.queryAssetId)) {
-        if (order === 'random') {
-          const incoming = allSearchResultAssets.splice(before);
-          allSearchResultAssets.push(...shuffle(incoming));
-        } else {
-          const direction = order === 'oldest' ? 1 : -1;
-          allSearchResultAssets.sort((a, b) => direction * (Date.parse(a.fileCreatedAt) - Date.parse(b.fileCreatedAt)));
-        }
+      if (order && order !== 'random' && (unified || searchDto.queryAssetId)) {
+        const direction = order === 'oldest' ? 1 : -1;
+        allSearchResultAssets.sort((a, b) => direction * (Date.parse(a.fileCreatedAt) - Date.parse(b.fileCreatedAt)));
       }
       searchResultAssets = collection ? [...allSearchResultAssets] : collapseStackedAssets(allSearchResultAssets);
       if ('semanticStatus' in result) {
@@ -514,12 +522,18 @@
           }, 750);
         }
       } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
-      if (members && nextPage && before === allSearchResultAssets.length && !pollTimer && semanticStatus !== 'failed') {
+      if (
+        (members || shuffledPage) &&
+        nextPage &&
+        before === allSearchResultAssets.length &&
+        !pollTimer &&
+        semanticStatus !== 'failed'
+      ) {
         pollTimer = setTimeout(() => handlePromiseError(loadNextPage()), 0);
       }
     } catch (error) {
       if (requestGeneration === generation && !searchAbort.signal.aborted) {
-        if (collection) collectionFailed = true;
+        if (collection || order === 'random') collectionFailed = true;
         if (error instanceof UnifiedSearchError && error.status === 409) {
           searchExpired = true;
           nextPage = 0;

@@ -13,6 +13,7 @@ import {
   type MetadataSearchDto,
   type SmartSearchDto,
 } from '@immich/sdk';
+import { shuffle } from 'lodash-es';
 import { get } from 'svelte/store';
 
 export type SearchTerms = MetadataSearchDto &
@@ -244,6 +245,69 @@ export async function albumMemberIds(terms: SearchTerms, signal: AbortSignal, la
     page = Number(assets.nextPage) || 0;
   }
   return ids;
+}
+
+// 排名查询先耗尽文字和语义游标，仅保留唯一 ID。分段取详情后按本轮顺序还原。
+export async function rankedAlbumShuffle(terms: SearchTerms, signal: AbortSignal, language: string, clip: boolean) {
+  const ids = new Set<string>();
+  const query = withTimelineVisibility({ ...terms, withExif: false });
+  if (query.queryAssetId && query.filter && clip) {
+    // 结构化以图搜图的官方接口不提供续页。Fork 接口按游标读取，浏览筛选在取详情时求交。
+    let cursor: string | undefined;
+    do {
+      const response = await fetch(`${getBaseUrl()}/fork/search/smart`, {
+        method: 'POST',
+        credentials: 'include',
+        signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          queryAssetId: query.queryAssetId,
+          filter: query.filter,
+          language,
+          size: 250,
+          withExif: false,
+          cursor,
+        }),
+      });
+      if (!response.ok) throw new Error(`Smart album search failed: ${response.status}`);
+      const { assets }: { assets: { items: Pick<AssetResponseDto, 'id'>[]; nextCursor?: string | null } } =
+        await response.json();
+      for (const item of assets.items) ids.add(item.id);
+      cursor = assets.nextCursor ?? undefined;
+    } while (cursor);
+  } else if (!(await addRankedIds(query, ids, signal, language, clip)))
+    throw new Error('Smart album search unavailable');
+  signal.throwIfAborted();
+  const order = shuffle([...ids]);
+  const size = 60;
+  return async (page: number, signal: AbortSignal) => {
+    const end = page * size;
+    const batch = order.slice(end - size, end);
+    const items: AssetResponseDto[] = [];
+    if (batch.length > 0) {
+      const { assets } = await searchAssets(
+        {
+          metadataSearchDto: {
+            filter: {
+              visibility: query.filter?.visibility ?? { eq: query.visibility ?? AssetVisibility.Timeline },
+              trashedAt: query.filter?.trashedAt ?? { eq: null },
+              or: batch.map((id) => ({ id: { eq: id } })),
+            },
+            forkAlbumBrowse: terms.forkAlbumBrowse,
+            size,
+            withExif: true,
+          } as SearchTerms,
+        },
+        { signal },
+      );
+      const byId = new Map(assets.items.map((asset) => [asset.id, asset]));
+      for (const id of batch) {
+        const asset = byId.get(id);
+        if (asset) items.push(asset);
+      }
+    }
+    return { albums: { items: [] }, assets: { items, nextPage: end < order.length ? String(page + 1) : null } };
+  };
 }
 
 export async function timelineExclusions(signal: AbortSignal) {
