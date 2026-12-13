@@ -1,3 +1,9 @@
+2026-12-13｜Web 智能相簿随机封面写回与照片右键设置
+- 基于 dev 2f6a9b357 重建，包含已发布地图和搜索滚动更新。参考官方 v3.4.2 普通相册封面操作，未同步上游。保留 Fork 智能规则及权限，search-preset.query.ts 去掉浏览器封面存取，卡片初选及失效重选都复查目录后使用既有 PATCH，仍匹配时保留，空集不重复写。不同客户端同时写仍以最后成功提交为准。
+- SearchResults 经 GalleryViewer、TimelineAssetContextMenu 向 asset-context-menu.service 传入智能相簿单张设置操作，右键使用命中的照片，桌面单选工具栏显示按钮文字。未改共享副本、Go、数据库、SDK 或原生应用。
+- Mac mini 内置盘复用依赖，Web 3.4.2 Prettier、ESLint、tsc、Svelte 诊断、Vite 构建通过。Chromium 156 本地及 NAS 页面各通过 saved-searches.spec.ts 18 项。合成日期和地点规则关联共享相册，验证初选写回、刷新复用、右键和勾选后点击按钮。使用模拟接口，未在私人图库写入验证，Safari 未验证。
+- NAS web-cover-menu-20261213 校验 1476 项，重启 immich_server 刷新缓存后健康，入口 6e9d9603e515。清理本轮约 342 MiB 隔离构建与 33 MiB 传输包。若右键或封面回归，恢复该部署 previous.tar.gz 与保留的不可变资源并刷新入口。回退页面不撤销已写封面。
+
 2026-12-13｜Web 搜索结果独立滚动
 - 基于 dev 30c7ad52e，对照官方 v3.4.2 搜索页，未同步上游。搜索路由使用视口高度的滚动区，SearchResults.svelte 复用内嵌图库滚动监听，驱动虚拟网格和分页。查看器隐藏网格时保留尺寸，返回保留位置，切换查询回到顶部。保留 Fork 统一搜索及相簿范围，无 API、数据库、原片或原生客户端改动。
 - unified-search.spec.ts 从搜索栏回车并用鼠标滚轮验证上下滚动、详情返回、新查询与跨页加载。旧版 Chromium 在模拟根页面禁滚时失败，普通路径可滚动。Mac mini 内置盘复用依赖，Web 3.4.2 构建、ESLint、tsc、Svelte 检查和 21 项单测通过。Chromium 使用模拟接口和合成数据，真实图库、Safari 与用户现场触发原因未验证。

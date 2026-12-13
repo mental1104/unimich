@@ -45,6 +45,7 @@
     viewerAssets?: AssetResponseDto[];
     withStacked?: boolean;
     stackAssetIds?: ReadonlySet<string>;
+    onSetCover?: (assetId: string) => Promise<void>;
     onContextTrash?: (ids: string[]) => void;
     onViewerAction?: (action: Action) => void;
     assetInteraction: AssetMultiSelectManager;
@@ -70,6 +71,7 @@
     viewerAssets,
     withStacked = false,
     stackAssetIds,
+    onSetCover,
     onContextTrash,
     onViewerAction,
     assetInteraction,
@@ -373,6 +375,7 @@
 {#if enableAssetContextMenu && authManager.authenticated && !authManager.isSharedLink}
   <TimelineAssetContextMenu
     bind:this={assetContextMenu}
+    {onSetCover}
     onAssetDelete={onContextTrash ?? ((ids) => (assets = assets.filter((asset) => !ids.includes(asset.id))))}
     onUndoDelete={onReload}
   />

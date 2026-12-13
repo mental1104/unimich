@@ -20,9 +20,10 @@
     onAssetDelete: OnDelete;
     onUndoDelete?: OnUndoDelete | undefined;
     album?: AlbumResponseDto;
+    onSetCover?: (assetId: string) => Promise<void>;
     onSetPortrait?: (assetId: string) => Promise<void>;
   }
-  let { album, onSetPortrait, onAssetDelete, onUndoDelete }: Props = $props();
+  let { album, onSetCover, onSetPortrait, onAssetDelete, onUndoDelete }: Props = $props();
 
   // 只移入回收站，成功后仅移除本次命中的选择，保留右键目标之外的勾选。
   const onTrash = (assets: TimelineAsset[]) =>
@@ -92,6 +93,7 @@
             onTrash,
             album,
             onSetPortrait,
+            onSetCover,
           );
       if (request.signal.aborted || !anchor.isConnected) return;
       request.abort();

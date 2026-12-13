@@ -38,6 +38,7 @@ function trashItem($t: MessageFormatter, assets: TimelineAsset[], onTrash: Trash
 @param asset 通过权限检查读取的完整单张资产，不能用叠放成员或已选集合替换。
 @param onTrash 将命中资产移入回收站。
 @param album 当前相簿；首页省略，只有相簿编辑者可设置其封面。
+@param onSetCover 智能相簿详情页提供，使用右键命中的单张资产设置封面。
 @param onSetPortrait 仅人物详情页提供，使用右键命中的照片设置当前人物头像。
 @returns 当前账号可执行的单张操作；未登录、分享链接、锁定或已删除资产返回空数组。
 */
@@ -47,6 +48,7 @@ export function getAssetContextMenuActions(
   onTrash: TrashAction,
   album?: AlbumResponseDto,
   onSetPortrait?: (assetId: string) => Promise<void>,
+  onSetCover?: (assetId: string) => Promise<void>,
 ): ActionItem[] {
   if (
     !authManager.authenticated ||
@@ -73,6 +75,8 @@ export function getAssetContextMenuActions(
   }
   if (album && isAlbumEditor(album)) {
     items.push(getAlbumAssetActions($t, album, asset).SetCover);
+  } else if (!album && onSetCover) {
+    items.push({ title: $t('set_as_album_cover'), icon: mdiImageOutline, onAction: () => onSetCover(asset.id) });
   }
   items.push(
     actions.Favorite,

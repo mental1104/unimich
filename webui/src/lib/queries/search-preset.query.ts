@@ -206,9 +206,7 @@ export const getSearchPresetCoverQuery = (preset: SearchPreset) =>
     queryKey: ['saved-search-cover', preset.id, preset.conditions, preset.coverAssetId],
     staleTime: 0,
     queryFn: async ({ signal }) => {
-      const key = 'smart-album-cover:' + preset.id;
-      const pinned = preset.coverAssetId;
-      const current = pinned ?? localStorage.getItem(key);
+      const current = preset.coverAssetId ?? null;
       if (current) {
         const match = await coverCandidate(preset, signal, current);
         if (match === current) return current;
@@ -216,18 +214,18 @@ export const getSearchPresetCoverQuery = (preset: SearchPreset) =>
       }
       const next = await coverCandidate(preset, signal);
       signal.throwIfAborted();
-      if (pinned) {
-        // 再读目录，避免旧页面的结果覆盖另一窗口刚选的封面或新规则。
-        const catalog = await queryClient.fetchQuery(getSearchCatalogQuery());
-        const fresh = catalog.presets.find((p) => p.id === preset.id);
-        signal.throwIfAborted();
-        if (fresh?.coverAssetId !== pinned || JSON.stringify(fresh.conditions) !== JSON.stringify(preset.conditions))
-          return null;
-        await executeMutation(searchPresetCoverMutation, [{ id: preset.id, assetId: next }]);
-      }
-      // 自动封面只在当前浏览器记住，不能将浏览目录等同于手动设置。
-      if (!pinned && next) localStorage.setItem(key, next);
-      else localStorage.removeItem(key);
+      if (next === current) return current;
+      // 初次选取和失效重选都写回同一条记录，写前再次检查其他窗口是否已更新。
+      const catalog = await queryClient.fetchQuery(getSearchCatalogQuery());
+      const fresh = catalog.presets.find((p) => p.id === preset.id);
+      signal.throwIfAborted();
+      if (
+        !fresh ||
+        (fresh.coverAssetId ?? null) !== current ||
+        JSON.stringify(fresh.conditions) !== JSON.stringify(preset.conditions)
+      )
+        return null;
+      await executeMutation(searchPresetCoverMutation, [{ id: preset.id, assetId: next }]);
       return next;
     },
   });

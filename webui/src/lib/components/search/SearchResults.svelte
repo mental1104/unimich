@@ -64,6 +64,7 @@
   } from '@immich/sdk';
   import {
     ActionButton,
+    Button,
     CommandPaletteDefaultProvider,
     Icon,
     IconButton,
@@ -782,6 +783,7 @@
       <GalleryViewer
         enableAssetContextMenu={!onAssetClick}
         {onAssetClick}
+        {onSetCover}
         assets={searchResultAssets}
         matchTimelineSize={embedded}
         {scrollTop}
@@ -856,20 +858,20 @@
           />
           <ActionButton action={Actions.AddToAlbum} />
           {#if onSetCover && assetMultiSelectManager.assets.length === 1}
-            <IconButton
+            <Button
               shape="round"
               color="secondary"
-              variant="ghost"
+              size="small"
               aria-label={$t('set_as_album_cover')}
               title={$t('set_as_album_cover')}
-              icon={mdiImageOutline}
+              leadingIcon={mdiImageOutline}
               onclick={() => {
                 if (onSetCover)
                   handlePromiseError(
                     onSetCover(assetMultiSelectManager.assets[0].id).then(() => assetMultiSelectManager.clear()),
                   );
-              }}
-            />
+              }}><span class="hidden md:inline">{$t('set_as_album_cover')}</span></Button
+            >
           {/if}
           {#if assetMultiSelectManager.isAllUserOwned}
             <FavoriteAction

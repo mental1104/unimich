@@ -972,3 +972,68 @@ test('keeps a newer cover from another window and never replaces one on a failed
   await expect(card.locator('img')).toHaveAttribute('src', new RegExp(third.id));
   expect(writes).toBe(0);
 });
+
+test('saves the first random cover on the server and supports right click and single selection in a linked smart album', async ({
+  page,
+  app,
+  context,
+  data,
+  api,
+}, info) => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const [first, second] = Array.from({ length: 2 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets([first, second]);
+  const preset = {
+    id,
+    name: '乐园',
+    sharedAlbumId: '55555555-5555-4555-8555-555555555555',
+    conditions: { geo: [30, 118, 500], takenAfter: '2026-01-01', takenBefore: '2026-02-01' },
+    coverAssetId: null as string | null,
+  };
+  const writes: string[] = [];
+  let draws = 0;
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await context.route('**/api/fork/search-presets/*/cover', (r) => {
+    expect(r.request().url()).toContain('/' + id + '/cover');
+    expect(r.request().method()).toBe('PATCH');
+    const { assetId } = r.request().postDataJSON();
+    writes.push(assetId);
+    preset.coverAssetId = assetId;
+    return r.fulfill({ status: 204 });
+  });
+  api.on({
+    searchAssets: ({ body }) => {
+      if (body.size === 1 && !body.filter?.id) draws++;
+      const items = [first, second].filter((a) => !body.filter?.id || body.filter.id.eq === a.id).slice(0, body.size);
+      const result = data.searchAssets({});
+      return { json: { ...result, assets: { ...result.assets, items, total: items.length, count: items.length } } };
+    },
+  });
+  await page.addInitScript(() => {
+    if (location.protocol.startsWith('http')) localStorage.removeItem('album-view-settings');
+  });
+  await page.goto(Route.albums());
+  await expect.poll(() => writes).toEqual([first.id]);
+  const card = page.getByTestId('smart-album-card');
+  await expect(card.locator('img')).toHaveAttribute('src', new RegExp(first.id));
+  await page.reload();
+  await expect(card.locator('img')).toHaveAttribute('src', new RegExp(first.id));
+  expect(draws).toBe(1);
+  await card.getByRole('link').click();
+  await app.timeline.thumbnail(second).click({ button: 'right' });
+  await expect(page.getByText('设为相册封面', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('menu.png'), animations: 'disabled' });
+  await page.getByText('设为相册封面', { exact: true }).click();
+  await expect.poll(() => writes).toEqual([first.id, second.id]);
+  await app.timeline.select(first);
+  const action = page.getByRole('button', { name: '设为相册封面', exact: true });
+  await expect(action).toBeVisible();
+  await action.click({ trial: true, timeout: 3000 });
+  await page.getByText('封面已更新', { exact: true }).waitFor({ state: 'hidden', timeout: 9000 });
+  await page.screenshot({ path: info.outputPath('selection.png'), animations: 'disabled' });
+  await action.click({ timeout: 3000 });
+  await expect.poll(() => writes).toEqual([first.id, second.id, first.id]);
+  await expect(action).toHaveCount(0);
+});
