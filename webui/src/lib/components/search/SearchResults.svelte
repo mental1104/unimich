@@ -765,7 +765,7 @@
         {$t('loading_search_results_failed')}
         <button type="button" class="underline" onclick={() => loadNextPage()}>{$t('retry')}</button>
       </div>{/if}
-    {#if searchResultAssets.length > 0}
+    {#if searchResultAssets.length > 0 || (embedded && collection && page.data.asset && searchResultsElement)}
       <GalleryViewer
         enableAssetContextMenu={!onAssetClick}
         {onAssetClick}

@@ -1,12 +1,13 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import { coverCycle } from './cover-cycle.ts';
 
   let { albumId, name, ids, position }: { albumId: string; name: string; ids: string[]; position: number } = $props();
-  let frame: HTMLDivElement;
+  let frame: HTMLAnchorElement;
   let visible = $state(false);
   let reduced = $state(true);
   const latest = $derived(albumId === 'latest');
@@ -80,7 +81,7 @@
     if (!visible || reduced || ids.length < 2) return;
     const interval = latest ? 6500 : 14_000;
     const tick = () => {
-      if (!document.hidden && !frame.closest('a')?.matches(':hover,:focus-within') && next && ready === next) {
+      if (!document.hidden && !frame.matches(':hover,:focus-within') && next && ready === next) {
         current = next;
         loaded = next;
         remember(current);
@@ -94,7 +95,12 @@
   });
 </script>
 
-<div bind:this={frame} class="absolute inset-0">
+<a
+  bind:this={frame}
+  href={Route.explore(latest ? 'latest' : name, current)}
+  aria-label={name}
+  class="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+>
   {#key current}
     {#if current}
       <img
@@ -102,10 +108,10 @@
         alt={name}
         draggable="false"
         loading="lazy"
-        class="absolute inset-0 size-full object-cover"
+        class="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
         transition:fade={{ duration: reduced ? 0 : 900 }}
         onload={() => (loaded = current)}
       />
     {/if}
   {/key}
-</div>
+</a>

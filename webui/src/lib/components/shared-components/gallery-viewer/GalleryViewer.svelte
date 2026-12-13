@@ -123,7 +123,7 @@
 
   const updateCurrentAsset = (asset: AssetResponseDto) => {
     const index = assets.findIndex((oldAsset) => oldAsset.id === asset.id);
-    assets[index] = asset;
+    if (index !== -1) assets[index] = asset;
   };
 
   /** 无参数；同步整页滚动位置，仅供未显式指定内部偏移的调用方使用。 */
@@ -308,15 +308,16 @@
       case AssetAction.DELETE:
       case AssetAction.TRASH: {
         const nextAsset = assetCursor.nextAsset ?? assetCursor.previousAsset;
-        assets.splice(
-          assets.findIndex((currentAsset) => currentAsset.id === action.asset.id),
-          1,
-        );
-        if (assets.length === 0) {
+        // 探索封面可能在尚未加载的分页中，不能误删当前页末项。
+        const index = assets.findIndex((currentAsset) => currentAsset.id === action.asset.id);
+        if (index !== -1) assets.splice(index, 1);
+        if (assets.length === 0 && index !== -1) {
           return await goto(Route.photos());
         }
         if (nextAsset) {
           await navigateToAsset(nextAsset);
+        } else if (index === -1) {
+          await navigate({ targetRoute: 'current', assetId: null });
         }
         onViewerAction?.(action);
         break;

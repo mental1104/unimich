@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetVisibility } from '@immich/sdk';
 
 test.beforeEach(async ({ api, context }) => {
   await context.route('**/api/fork/search/collection', (r) =>
@@ -62,7 +63,7 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   });
   await page.goto(Route.explore());
   const main = page.getByRole('main');
-  const cards = main.locator('a[href*="?theme="]');
+  const cards = main.locator('a[href*="/explore/photos/"]');
   await expect(cards).toHaveCount(9);
   await expect(main.getByText('media_categories')).toHaveCount(0);
   await expect(main.getByText('resolution')).toHaveCount(0);
@@ -75,7 +76,10 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   const tile = await cards.nth(1).boundingBox();
   expect(hero!.width).toBeGreaterThan(tile!.width * 1.9);
   expect(hero!.height).toBeGreaterThan(tile!.height * 1.9);
-  await main.getByRole('link', { name: names[0] }).click();
+  await main.getByRole('link', { name: names[0], exact: true }).click();
+  await app.viewer.waitForAsset(photo);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(Route.explore(names[0]));
   const thumb = page.locator(`[data-thumbnail-focus-container][data-asset="${photo.id}"]`);
   await expect(thumb).toBeVisible();
   expect(requests).toEqual([[snapshots[0].id]]);
@@ -85,6 +89,11 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   await expect(thumb).toBeVisible();
   await main.getByRole('link', { name: 'explore', exact: true }).click();
   await expect(cards).toHaveCount(9);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await main.getByRole('link', { name: names[0] + ' · view_all' }).click();
+  await expect(thumb).toBeVisible();
+  await expect(page).toHaveURL(Route.explore(names[0]));
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.albums());
   await expect(main.getByRole('link', { name: names[0], exact: true })).toHaveAttribute(
     'href',
@@ -127,6 +136,9 @@ test('latest cover follows upload events and opens the latest batch in ingestion
   api.emit('on_upload_success', cover);
   await expect(link.locator('img')).toHaveAttribute('src', new RegExp(cover.id));
   await link.click();
+  await app.viewer.waitForAsset(cover);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(Route.explore('latest'));
   const first = page.locator('[data-thumbnail-focus-container]').first();
   await expect(first).toHaveAttribute('data-asset', cover.id);
   expect(modes.at(-1)).toBe('latestPhotos');
@@ -168,7 +180,7 @@ test('theme covers exhaust the pool, pause independently and only preload one im
   });
   await page.clock.install();
   await page.goto(Route.explore());
-  const cards = page.getByRole('main').locator('a[href*="?theme="]');
+  const cards = page.getByRole('main').locator('a[href*="/explore/photos/"]');
   const src = async (i: number) => cards.nth(i).locator('img').last().getAttribute('src');
   await expect(cards.locator('img')).toHaveCount(2);
   await expect.poll(() => requests.size).toBe(2);
@@ -196,4 +208,43 @@ test('theme covers exhaust the pool, pause independently and only preload one im
   const last = await src(1);
   await page.clock.fastForward(20_000);
   expect(await src(1)).toBe(last);
+  const displayed = pools[1].find((id) => last?.includes(id));
+  expect(displayed).toBeDefined();
+  await expect(cards.nth(1)).toHaveAttribute('href', Route.explore(albums[1].albumName, displayed));
+});
+
+/** 列表尚未返回时即可打开封面。已滚出最新批次的照片归档后，不影响当前批次。 */
+test('opens the cover before the grid resolves and safely archives a photo outside the batch', async ({
+  page,
+  context,
+  data,
+  api,
+  app,
+}) => {
+  const cover = factory.asset({ ownerId: data.user.id });
+  const other = factory.asset({ ownerId: data.user.id });
+  data.addAssets([cover, other]);
+  const grid = Promise.withResolvers<void>();
+  await context.route('**/api/fork/search/collection', async (route) => {
+    if (route.request().postDataJSON().mode === 'coverIds') {
+      return route.fulfill({ json: { latest: [cover.id] } });
+    }
+    await grid.promise;
+    return route.fulfill({ json: { items: [other], total: 1, hasNext: false } });
+  });
+  await page.goto(Route.explore());
+  await page.getByRole('link', { name: 'explore_latest', exact: true }).click();
+  try {
+    await app.viewer.waitForAsset(cover);
+  } finally {
+    grid.resolve();
+  }
+  await expect(page.locator('#search-content')).toContainText('collection_count');
+  await app.viewer.archive();
+  expect(api.updateAsset).toHaveBeenCalledWith({
+    params: { id: cover.id },
+    body: { visibility: AssetVisibility.Archive },
+  });
+  await expect(page).toHaveURL(Route.explore('latest'));
+  await expect(app.timeline.thumbnail(other)).toBeVisible();
 });

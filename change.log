@@ -1,3 +1,8 @@
+2026-12-13 Web 探索封面直达当前照片
+- dev 6806e6cb1，沿用官方 v3.4.2，未同步上游。ExploreThemeCover 与 route.ts 用当前轮播 ID 和主题生成详情链接。探索 +page.svelte 增加独立九宫格入口，关闭详情进入同主题缩略图。保留最新入库、主题快照、封面轮换及现有集合顺序。SearchResults 支持集合加载时先展示详情，GalleryViewer 处理未载入的照片时保护当前页末项。未改 API、SDK、数据库或原生端。
+- Mac 内置盘复用依赖，Web 3.4.2 隔离副本修正类型根目录和样式检查后 ESLint、tsc、Svelte、Vite 通过。旧预览服务与重建冲突，独立端口重跑 themes.spec.ts 和 context-trash.spec.ts 共 11 项通过。旧 archive.spec.ts 等待侧栏归档入口超时，临时直达归档并模拟地名和场景接口后通过。NAS 1335 文件核验通过，重启 API 刷新入口后健康，线上静态页 Chromium 探索 5 项通过，检查 390 和 1440 像素布局。使用模拟数据，真实账号、其他浏览器和原生端未验证。
+- 交付 20261213-explore-detail，隔离目录约 151 MiB 及传输包 22 MiB 移入废纸篓。导航异常撤销本提交重建，或确认无后续发布后使用 web-explore-detail-20261213/previous.tar.gz 回退。
+
 2026-12-13 Web 人物头像右键菜单
 - 来源 dev 505ea5b89，沿用官方 v3.4.2，未同步上游。PeopleCard.svelte 在右键位置复用所点人物的三点菜单及权限和收藏状态，关闭后移除定位点。保留姓名输入框菜单、拖动排序、隐藏姓名及评级链接，无 API、数据库、SDK 和原生端变化。
 - Mac 内置盘复用依赖。Web 3.4.2 ESLint、tsc、Svelte 检查、Vite 构建通过。Chromium 本地及 NAS 发布页各 8 项通过，含 person-context-menu.spec.ts 的目标人物、Esc、隐藏姓名和输入框检查，以及原有人物回归和中文截图。使用模拟接口，真实人物数据、其他浏览器和触屏未验证。

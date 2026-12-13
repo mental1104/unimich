@@ -8,7 +8,7 @@
   import { Route } from '#lib/route.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { Icon } from '@immich/ui';
-  import { mdiArrowLeft } from '@mdi/js';
+  import { mdiApps, mdiArrowLeft } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { throttle } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -132,33 +132,36 @@
     <div class="explore-frame">
       <div class="mosaic">
         {#each themes as item, position (item.id)}
-          <a
-            href={Route.explore() + '?theme=' + (item.id === 'latest' ? 'latest' : encodeURIComponent(item.albumName))}
-            aria-label={item.albumName}
-            class="group relative isolate overflow-hidden rounded-2xl bg-neutral-800 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary {item.shape}"
-          >
-            <div
-              class="absolute inset-0 motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
-            >
-              {const ids = $derived(item.id === 'latest' ? cover.data?.latest : covers.data?.[item.id])}
-              {#if ids?.length}
-                <ExploreThemeCover albumId={item.id} name={item.albumName} {ids} {position} />
-              {:else if covers.isError && item.albumThumbnailAssetId}
-                <ExploreThemeCover
-                  albumId={item.id}
-                  name={item.albumName}
-                  ids={[item.albumThumbnailAssetId]}
-                  {position}
-                />
-              {/if}
-            </div>
-            <div class="caption absolute inset-0 flex flex-col justify-end p-4 md:p-6">
+          {const ids = $derived(item.id === 'latest' ? cover.data?.latest : covers.data?.[item.id])}
+          {const pool = $derived(
+            ids?.length ? ids : covers.isError && item.albumThumbnailAssetId ? [item.albumThumbnailAssetId] : [],
+          )}
+          <div class="group relative isolate overflow-hidden rounded-2xl bg-neutral-800 text-white {item.shape}">
+            {#if pool.length}
+              <ExploreThemeCover albumId={item.id} name={item.albumName} ids={pool} {position} />
+            {/if}
+            <div class="caption pointer-events-none absolute inset-0 flex flex-col justify-end p-4 md:p-6">
               <h2 class="font-semibold tracking-wide">{item.albumName}</h2>
               <p class="mt-1 text-xs text-white/80 md:text-sm">
                 {$t('collection_count', { values: { count: item.assetCount } })}
               </p>
             </div>
-          </a>
+            <a
+              href={Route.explore(item.id === 'latest' ? 'latest' : item.albumName)}
+              aria-label={item.albumName + ' · ' + $t('view_all')}
+              title={$t('view_all')}
+              class="absolute rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white {pool.length >
+              0
+                ? 'inset-e-2 top-2 md:inset-e-4 md:top-4'
+                : 'inset-0 p-2 md:p-4'}"
+            >
+              <span
+                class="ms-auto flex size-11 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/75"
+              >
+                <Icon icon={mdiApps} size="22" />
+              </span>
+            </a>
+          </div>
         {/each}
       </div>
     </div>
