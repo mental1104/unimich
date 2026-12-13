@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"github.com/jackc/pgx/v5"
+	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
 	"strings"
 )
@@ -85,9 +86,17 @@ func addCollectionRules(b *searchSQL, q domain.CollectionSearch) error {
 		column := `asset."originalPath"`
 		if key.directory != "" {
 			column = `asset."originalFileName"`
-			terms = append(terms, `f_unaccent(asset."originalPath") ILIKE (f_unaccent(`+b.bind(key.directory)+"::text)||'%')")
+			if b.pendingBase > 0 {
+				terms = append(terms, "pending_text.path LIKE lower(f_unaccent("+b.bind(key.directory)+"::text)||'%')")
+			} else {
+				terms = append(terms, `f_unaccent(asset."originalPath") ILIKE (f_unaccent(`+b.bind(key.directory)+"::text)||'%')")
+			}
 		}
-		terms = append(terms, "f_unaccent("+column+") ILIKE ANY (ARRAY(SELECT f_unaccent(p)||'%' FROM unnest("+b.bind(groups[key])+"::text[]) AS prefixes(p)))")
+		if b.pendingBase > 0 {
+			terms = append(terms, b.pendingText(column)+" LIKE ANY (ARRAY(SELECT lower(f_unaccent(p))||'%' FROM unnest("+b.bind(groups[key])+"::text[]) AS prefixes(p)))")
+		} else {
+			terms = append(terms, "f_unaccent("+column+") ILIKE ANY (ARRAY(SELECT f_unaccent(p)||'%' FROM unnest("+b.bind(groups[key])+"::text[]) AS prefixes(p)))")
+		}
 		b.conditions = append(b.conditions, "("+strings.Join(terms, " AND ")+") IS NOT TRUE")
 	}
 	return nil
@@ -99,20 +108,43 @@ func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, er
 		b.filterRatings(q.AlbumRatings)
 		return b, nil
 	}
+	b.pendingBase = len(b.conditions)
 	err := addCollectionRules(&b, q)
 	return b, err
+}
+
+// 待整理展开多条规则时，复用同一行的去重音和大小写折叠结果。OFFSET 0 防止子查询被内联。
+func (b *searchSQL) pendingText(column string) string {
+	b.needsPendingText = true
+	if column == `asset."originalPath"` {
+		return "pending_text.path"
+	}
+	return "pending_text.name"
+}
+
+func collectionFrom(from string, b *searchSQL, page bool) string {
+	if b.needsPendingText {
+		from += ` CROSS JOIN LATERAL (SELECT lower(f_unaccent(asset."originalPath")) AS path, lower(f_unaccent(asset."originalFileName")) AS name OFFSET 0) pending_text`
+	}
+	// 先按索引顺序取候选，逐行检查排除规则。避免大量 CASE 使优化器低估行数，改为全量计算后排序。
+	if page && b.pendingBase > 0 && len(b.conditions) > b.pendingBase {
+		rules := strings.Join(b.conditions[b.pendingBase:], " AND ")
+		return from + " CROSS JOIN LATERAL (SELECT 1 WHERE " + rules + " OFFSET 0) pending_match WHERE " + strings.Join(b.conditions[:b.pendingBase], " AND ")
+	}
+	return from + " WHERE " + strings.Join(b.conditions, " AND ")
 }
 
 func collectionCount(user string, q domain.CollectionSearch) (string, []any, error) {
 	b := collectionBase(user, q)
 	// 先排除普通相簿，OFFSET 0 阻止优化器把昂贵规则提前到反连接前。翻页仍可按时间索引提前停止。
 	sql := "SELECT count(*) FROM (SELECT asset.* FROM asset WHERE " + strings.Join(b.conditions, " AND ") + " OFFSET 0) asset"
+	b.pendingBase = len(b.conditions)
 	b.conditions = nil
 	if err := addCollectionRules(&b, q); err != nil {
 		return "", nil, err
 	}
 	if len(b.conditions) > 0 {
-		sql += ` LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ")
+		sql = collectionFrom(sql+` LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`, &b, false)
 	}
 	return sql, b.args, nil
 }
@@ -217,42 +249,11 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 		items, err := s.unifiedDetails(ctx, ids, ids, domain.SmartSearchRequest{Legacy: domain.MetadataSearch{WithEXIF: q.Mode == "latestPhotos"}})
 		return domain.SearchPage{Items: items}, total, err
 	}
-	if q.Mode == "count" {
-		sql, args, err := collectionCount(user, q)
-		if err != nil {
-			return domain.SearchPage{}, 0, err
-		}
-		var n int64
-		err = s.pool.QueryRow(ctx, sql, args...).Scan(&n)
-		return domain.SearchPage{}, n, err
+	ids, total, e := s.collectionIDs(ctx, user, q)
+	if e != nil || q.Mode == "count" {
+		return domain.SearchPage{}, total, e
 	}
-	const size = 100
-	b, e := collectionConditions(user, q)
-	if e != nil {
-		return domain.SearchPage{}, 0, e
-	}
-	count := "0::bigint"
-	if q.Page == 1 && q.Mode == "" {
-		count = "count(*) OVER()"
-	}
-	sql := `SELECT asset.id::text,` + count + ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + collectionOrder(&b, q) + ` LIMIT 101 OFFSET ` + b.bind((q.Page-1)*size)
-	rows, e := s.pool.Query(ctx, sql, b.args...)
-	if e != nil {
-		return domain.SearchPage{}, 0, e
-	}
-	defer rows.Close()
-	var ids []string
-	var total int64
-	for rows.Next() {
-		var id string
-		if e = rows.Scan(&id, &total); e != nil {
-			return domain.SearchPage{}, 0, e
-		}
-		ids = append(ids, id)
-	}
-	if e = rows.Err(); e != nil {
-		return domain.SearchPage{}, 0, e
-	}
+	const size = collectionPageSize
 	page := domain.SearchPage{HasNext: len(ids) > size}
 	if page.HasNext {
 		ids = ids[:size]
@@ -319,4 +320,63 @@ func (b *searchSQL) excludeAlbums(viewer string, q *domain.CollectionSearch) err
 		b.conditions = append(b.conditions, "asset.id<>ALL("+b.bind(q.ExcludedIDs)+"::uuid[])")
 	}
 	return addCollectionRules(b, *q)
+}
+
+const collectionPageSize = 100
+
+func collectionPageSQL(user string, q domain.CollectionSearch) (string, []any, error) {
+	b, e := collectionConditions(user, q)
+	if e != nil {
+		return "", nil, e
+	}
+	count := "0::bigint"
+	if q.Page == 1 && q.Mode == "" {
+		count = "count(*) OVER()"
+	}
+	sql := collectionFrom(`SELECT asset.id::text,`+count+` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`, &b, true) + ` ORDER BY ` + collectionOrder(&b, q) + ` LIMIT 101 OFFSET ` + b.bind((q.Page-1)*collectionPageSize)
+	return sql, b.args, nil
+}
+
+func (s *MediaStore) collectionIDs(ctx context.Context, user string, q domain.CollectionSearch) ([]string, int64, error) {
+	count := q.Mode == "count"
+	build := collectionPageSQL
+	if count {
+		build = collectionCount
+	}
+	query, args, err := build(user, q)
+	if err != nil {
+		return nil, 0, err
+	}
+	var ids []string
+	var total int64
+	read := func(db sqlcgen.DBTX) error {
+		if count {
+			return db.QueryRow(ctx, query, args...).Scan(&total)
+		}
+		rows, err := db.Query(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id, &total); err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return rows.Err()
+	}
+	if q.AlbumIDs != nil || len(q.Structured)+len(q.Legacy) == 0 {
+		err = read(s.pool)
+	} else {
+		// JIT 编译复杂排除规则的耗时可能远超扫描本身。只对本次待整理查询关闭，不影响连接池后续请求。
+		err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SET LOCAL jit=off"); err != nil {
+				return err
+			}
+			return read(tx)
+		})
+	}
+	return ids, total, err
 }

@@ -1,3 +1,8 @@
+2026-12-14｜待整理首屏与总数 SQL 优化
+- 来源 dev a522377fc，参考官方 v3.4.2 search.repository.ts 普通相簿排除逻辑，未同步上游。保留 Fork 智能规则和独立计数。server/internal/adapters/postgres/search.go、search_collection.go、search_structured.go 让待整理分页按时间索引逐行判断，按拍摄时段短路 GPS 等计算，复用路径和文件名规范化结果，仅对带规则的待整理查询用只读事务局部关闭 JIT。API、授权、数据库结构、SDK 与客户端无变更。
+- search_collection_test.go 覆盖时间边界、缺定位、分页计数及池连接 JIT 恢复。Mac mini 隔离 PostgreSQL 17.11 通过 10 项，HTTP 通过 6 项。NAS 当前图库 249 条规则按 Web 默认请求只读串行回放，未清缓存，EXPLAIN ANALYZE 规划加执行，两版关 JIT 首屏 LIMIT 101 从约 572–594 ms 降至 61–62 ms（新版三次），总数从 15 s 超时降到 2.39 s。首批及全量有序 ID 摘要分别一致，计数与全量 45576 项一致。总数仍需遍历候选，未验证登录后客户端端到端耗时、冷缓存或并发负载。
+- 内置 SSD 复用 Go 缓存，清理本次约 222 MiB 临时编译文件、441 MiB 传输包、本地镜像和私有回放输入。NAS 仅部署 linux/amd64 unimich-api:pending-1214-r1，摘要一致、healthy、ping 成功，未认证集合请求 401。若结果或性能回归，恢复 pending-1214/api-r1.previous 对应的 wb-1213-r1 配置并重建 API，回退本提交。
+
 2026-12-14｜Web 相簿浏览支持正方形缩略图
 - dev ae24ea051，参考官方 v3.4.2 layout-utils 原比例布局，未同步上游。保留 Fork 全景、虚拟滚动、星级和随机分页。AlbumPhotoLayout、AlbumBrowseToolbar 与相簿页共用正方形开关，沿用 albums 的账号级浏览器偏好，普通、智能和平铺照片共用，默认原布局。布局不写入搜索条件。
 - layout-utils 为 TimelineManager、GalleryViewer 提供等边网格，按可用宽度计算列数，末行不放大；AlbumsList 和 SearchResults 透传显示选项。只改变缩略图排列，不改原片、查看器、Go、数据库、SDK 或原生端。窄屏筛选控件换行。

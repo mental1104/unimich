@@ -13,8 +13,10 @@ import (
 
 // searchSQL 将动态条件限制在适配器，只有固定 SQL 片段可进入表达式，用户值始终绑定为参数。
 type searchSQL struct {
-	args       []any
-	conditions []string
+	pendingBase      int // 待整理基础条件的数量，其他查询为零。
+	needsPendingText bool
+	args             []any
+	conditions       []string
 }
 
 // bind 为 value 分配位置参数并返回占位符；SQL 类型由固定谓词中的上下文确定。

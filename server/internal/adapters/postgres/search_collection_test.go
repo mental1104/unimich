@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCollectionMembership(t *testing.T) {
@@ -114,7 +115,7 @@ func TestCollectionPrefixGrouping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sql := `SELECT string_agg(asset.id::text,',' ORDER BY asset.id) FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ")
+	sql := collectionFrom(`SELECT string_agg(asset.id::text,',' ORDER BY asset.id) FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`, &b, true)
 	local := func(sql string) string { return strings.ReplaceAll(sql, "f_unaccent(", "pg_temp.identity_text(") }
 	var got string
 	if err = conn.QueryRow(ctx, local(sql), b.args...).Scan(&got); err != nil || got != "2,6,8" {
@@ -417,4 +418,53 @@ func TestTimelineExclusionMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(owner, "1,2,5")
+}
+
+func TestPendingTimedRules(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	config, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	_, err = pool.Exec(ctx, `
+ SET jit=on;
+ CREATE TEMP TABLE asset(id int PRIMARY KEY,"ownerId" text,visibility text default 'timeline',type text default 'IMAGE',"deletedAt" timestamptz,"fileCreatedAt" timestamptz);
+ CREATE TEMP TABLE asset_exif("assetId" int PRIMARY KEY,latitude float8,longitude float8);
+ CREATE TEMP TABLE album(id int,"deletedAt" timestamptz);
+ CREATE TEMP TABLE album_asset("albumId" int,"assetId" int);
+ INSERT INTO asset(id,"ownerId","fileCreatedAt") SELECT i,'u',to_timestamp(i) FROM generate_series(1,6) i;
+ INSERT INTO asset_exif VALUES(1,30,120),(2,30,120),(3,31,120),(4,NULL,120),(6,30,120);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := domain.StructuredSearch{Or: []domain.SearchBranch{{Conditions: []domain.SearchCondition{
+		{Field: "takenAt", Operator: "gte", Value: domain.SearchValue{Kind: domain.SearchDate, Date: time.Unix(2, 0)}},
+		{Field: "takenAt", Operator: "lt", Value: domain.SearchValue{Kind: domain.SearchDate, Date: time.Unix(6, 0)}},
+		{Field: "forkGeo", Operator: "within", Value: domain.SearchValue{Numbers: []float64{30, 120, 100}}},
+	}}}}
+	s := &MediaStore{pool: pool}
+	q := domain.CollectionSearch{Mode: "page", Page: 1, Structured: []domain.StructuredSearch{rule}}
+	ids, _, err := s.collectionIDs(ctx, "u", q)
+	if err != nil || strings.Join(ids, ",") != "6,5,4,3,1" {
+		t.Fatalf("page %v %v", ids, err)
+	}
+	q.Mode = "count"
+	_, total, err := s.collectionIDs(ctx, "u", q)
+	if err != nil || total != 5 {
+		t.Fatalf("count %d %v", total, err)
+	}
+	var jit string
+	if err := pool.QueryRow(ctx, "SHOW jit").Scan(&jit); err != nil || jit != "on" {
+		t.Fatalf("jit %q %v", jit, err)
+	}
 }

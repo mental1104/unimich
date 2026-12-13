@@ -119,6 +119,7 @@ func structuredOrderColumn(field string) (string, bool) {
 // structuredBranch 将 branch 中条件按 AND 组合；空根筛选等价于 true，OR 的空分支已在边界拒绝。
 func (b *searchSQL) structuredBranch(branch domain.SearchBranch) (string, error) {
 	conditions := []string{}
+	var times []string
 	encoded := []domain.SearchCondition{}
 	for _, condition := range branch.Conditions {
 		if condition.Field == "encodedVideoPath" {
@@ -128,6 +129,10 @@ func (b *searchSQL) structuredBranch(branch domain.SearchBranch) (string, error)
 		expression, e := b.structuredCondition(condition)
 		if e != nil {
 			return "", e
+		}
+		if b.pendingBase > 0 && condition.Field == "takenAt" && expression != "" {
+			times = append(times, "("+expression+")")
+			continue
 		}
 		if expression != "" {
 			conditions = append(conditions, "("+expression+")")
@@ -143,6 +148,14 @@ func (b *searchSQL) structuredBranch(branch domain.SearchBranch) (string, error)
 			parts = append(parts, expression)
 		}
 		conditions = append(conditions, `EXISTS(SELECT 1 FROM asset_file f WHERE f."assetId"=asset.id AND f.type='encoded_video' AND NOT f."isEdited" AND `+strings.Join(parts, " AND ")+`)`)
+	}
+	if len(times) > 0 {
+		// 待整理只关心是否命中。先判断拍摄时间，避免在时段外计算球面距离或匹配路径。
+		when := strings.Join(times, " AND ")
+		if len(conditions) == 0 {
+			return "(" + when + ")", nil
+		}
+		return "(CASE WHEN " + when + " THEN " + strings.Join(conditions, " AND ") + " ELSE false END)", nil
 	}
 	if len(conditions) == 0 {
 		return "true", nil
@@ -320,6 +333,9 @@ func (b *searchSQL) compareSearch(column string, operator domain.SearchOperator,
 		op := " ILIKE "
 		if operator == "notLike" {
 			op = " NOT ILIKE "
+		}
+		if b.pendingBase > 0 && (column == `asset."originalPath"` || column == `asset."originalFileName"`) {
+			return b.pendingText(column) + strings.Replace(op, "ILIKE", "LIKE", 1) + "lower(" + operand + ")", nil
 		}
 		return "f_unaccent(" + column + ")" + op + "(" + operand + ")", nil
 	}
