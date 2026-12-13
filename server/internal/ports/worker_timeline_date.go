@@ -42,6 +42,7 @@ type WorkerTimelineSaved struct{ Record, Manual json.RawMessage }
 type WorkerTimelineStore interface {
 	WorkerTaskLedger
 	WorkerTimelineAsset(context.Context, string) (*WorkerTimelineAsset, error)
+	SaveTimelineNotice(context.Context, string, []string) error
 	WorkerTimelineSaved(context.Context, string) (WorkerTimelineSaved, error)
 	WorkerTimelineSidecar(context.Context, string) (*string, error)
 	WorkerTimelineProtected(context.Context, WorkerTimelineAsset) (bool, error)
@@ -53,6 +54,7 @@ type WorkerTimelineStore interface {
 
 // WorkerTimelineFiles 提供严格元数据及安全文件操作；所有路径只来自已读取的资产/验证后的恢复记录。
 type WorkerTimelineFiles interface {
+	QuickOriginalDate(context.Context, string) string
 	ReadWorkerTimelineTags(context.Context, string, bool) (map[string]any, error)
 	RestoreWorkerMetadataOriginal(context.Context, string, []byte) (string, func() error, error)
 	WorkerTimelineSignature(context.Context, string) (string, error)

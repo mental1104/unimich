@@ -1,4 +1,4 @@
-package main
+package history
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mental1104/immich/server/internal/application"
+	"github.com/mental1104/immich/server/internal/domain"
 )
 
 const dateKey = "Exif.Photo.DateTimeOriginal"
@@ -27,7 +27,7 @@ func exivFields(raw []byte, wantOffset bool) (string, string, bool) {
 				return "", "", false
 			}
 			date = f[3] + " " + f[4]
-			if len(date) != 19 || !application.ValidOriginalDate(date) {
+			if len(date) != 19 || !domain.ValidOriginalDate(date) {
 				return "", "", false
 			}
 		case offsetKey:
@@ -46,8 +46,8 @@ func exivFields(raw []byte, wantOffset bool) (string, string, bool) {
 }
 
 // 仅用于只读核验。完整标签、警告检查、写入与最终发布仍沿用原流程。
-func (h *helper) exivDate(ctx context.Context, data []byte, wantOffset bool) (string, string, bool) {
-	if h.exiv == "" {
+func ExivDate(ctx context.Context, binary, root string, data []byte, wantOffset bool) (string, string, bool) {
+	if binary == "" {
 		return "", "", false
 	}
 	jpeg := bytes.HasPrefix(data, []byte("\xff\xd8\xff")) && bytes.Count(data, []byte("Exif\x00\x00")) == 1
@@ -61,8 +61,8 @@ func (h *helper) exivDate(ctx context.Context, data []byte, wantOffset bool) (st
 	if wantOffset {
 		args = append(args, "-K", offsetKey)
 	}
-	cmd := exec.CommandContext(child, h.exiv, append(args, "-Pkycv", "-")...)
-	cmd.Dir = h.root
+	cmd := exec.CommandContext(child, binary, append(args, "-Pkycv", "-")...)
+	cmd.Dir = root
 	cmd.Stdin = bytes.NewReader(data)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

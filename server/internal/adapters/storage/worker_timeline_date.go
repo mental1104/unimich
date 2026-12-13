@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/mental1104/immich/server/internal/config"
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/history"
 	"github.com/mental1104/immich/server/internal/ports"
 	"io"
@@ -155,6 +156,11 @@ func (s *WorkerTimelineFiles) timelineRead(ctx context.Context, path string, bac
 		}
 	}
 	tags["errors"], tags["warnings"] = errorsList, warnings
+	if !backup && commandErr == nil && stderr.Len() == 0 && len(errorsList) == 0 && (len(warnings) > 0 || tags["ExifTool:Warning"] != nil) {
+		if date, ok := tags["EXIF:ExifIFD:DateTimeOriginal"].(string); ok && domain.ValidOriginalDate(date) {
+			tags["dateNotices"] = s.dateNotices(child, absolute, date)
+		}
+	}
 	return tags, nil
 }
 

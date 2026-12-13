@@ -42,7 +42,7 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 		}
 		child, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		if date, _, ok := h.exivDate(child, p, false); ok {
+		if date, _, ok := history.ExivDate(child, h.exiv, h.root, p, false); ok {
 			h.exivAudit.Add(1)
 			return append([]byte{1}, date...)
 		}
@@ -165,7 +165,7 @@ func (h *helper) process(ctx context.Context, op history.Op, p []byte) []byte {
 	if e != nil {
 		return nil
 	}
-	if d, z, ok := h.exivDate(child, b, true); ok && d == date && z == offset {
+	if d, z, ok := history.ExivDate(child, h.exiv, h.root, b, true); ok && d == date && z == offset {
 		h.exivStage.Add(1)
 		return b
 	}

@@ -1,3 +1,4 @@
+import {prepareExiv2} from './prepare-exiv2.mjs';
 /** 从公开工具上下文与不可变worker镜像准备Go运行层，不读取运行容器或图库。
  * 参数为镜像sha256、工具目录、原生像素工具、排序工具、全新外部输出目录，全部路径须绝对。
  */
@@ -37,6 +38,7 @@ try {
 fs.copyFileSync(root+'/build/unimich-worker',output+'/binary');fs.copyFileSync(root+'/server/Dockerfile.worker',output+'/Dockerfile');
 /** modes 规范本轮输出的文件权限，符号链接保持原目标；不访问外部文件。 */
 function modes(p){const s=fs.lstatSync(p);if(s.isSymbolicLink())return;if(s.isDirectory()){fs.chmodSync(p,0o755);for(const n of fs.readdirSync(p))modes(path.join(p,n));}else{fs.chmodSync(p,(s.mode&0o111)?0o755:0o644);}}
+prepareExiv2(output+'/worker-system-runtime');
 modes(output);fs.chmodSync(output,0o700);for(const p of ['binary','profile-image-runtime/usr/local/bin/unimich-profile-image'])fs.chmodSync(output+'/'+p,0o755);
 const receipt={sourceImage:source,unicodeSHA256:createHash('sha256').update(fs.readFileSync(unicode)).digest('hex'),nativeImageSHA256:createHash('sha256').update(fs.readFileSync(native)).digest('hex'),workerSHA256:createHash('sha256').update(fs.readFileSync(output+'/binary')).digest('hex'),typescriptServiceIncluded:false};
 fs.writeFileSync(output+'/SOURCE.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));

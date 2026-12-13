@@ -151,6 +151,12 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 			return "", err
 		}
 	}
+	if record == nil && manual == nil && asset.Initial && asset.DateTimeOriginal == nil && ValidOriginalDate(s.files.QuickOriginalDate(ctx, path)) {
+		if err := cleanup(); err != nil {
+			return "", err
+		}
+		return domain.TimelineExifPresent, nil
+	}
 	tags, readErr := s.files.ReadWorkerTimelineTags(ctx, path, false)
 	cleanupErr := cleanup()
 	if cleanupErr != nil {
@@ -160,7 +166,22 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		return "", readErr
 	}
 	hasOriginal := ValidOriginalDate(workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"]))
-	if (record == nil || record["phase"] == "locked") && manual == nil && hasOriginal && !workerTimelineWarnings(tags) {
+	// 已存在的真实拍摄日期不重写。prepared/embedded 必须继续走恢复和签名验证。
+	if (record == nil || record["phase"] == "locked") && hasOriginal && (manual == nil || asset.DateTimeOriginal != nil) {
+		notes, _ := tags["dateNotices"].([]string)
+		if workerTimelineWarnings(tags) && len(notes) == 0 {
+			return "", errors.New("TIMELINE_METADATA_WARNING")
+		}
+		if asset.DateTimeOriginal != nil && asset.TimeZone != nil {
+			if taken, ok := workerTimelineParse(workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"]), *asset.TimeZone); ok && !taken.Truncate(time.Second).Equal(asset.DateTimeOriginal.Truncate(time.Second)) {
+				notes = append(notes, "TIMELINE_DATABASE_DATE_DIFFERS")
+			}
+		}
+		if len(notes) > 0 {
+			if err := s.store.SaveTimelineNotice(ctx, id, notes); err != nil {
+				return "", err
+			}
+		}
 		return domain.TimelineExifPresent, nil
 	}
 	if workerTimelineWarnings(tags) {

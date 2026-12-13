@@ -273,3 +273,13 @@ func (s *IdentityStore) PublishWorkerTimelineDate(ctx context.Context, asset por
 	}
 	return workerStoreFailure(tx.Commit(ctx))
 }
+
+// SaveTimelineNotice 保存只读核验时的受信警告，不改变日期锁或原片版本。
+func (s *IdentityStore) SaveTimelineNotice(ctx context.Context, id string, notes []string) error {
+	raw, err := json.Marshal(notes)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO asset_metadata("assetId",key,value) VALUES($1,'fork.timeline-date-warning',jsonb_build_object('warnings',$2::jsonb)) ON CONFLICT("assetId",key) DO UPDATE SET value=EXCLUDED.value WHERE asset_metadata.value IS DISTINCT FROM EXCLUDED.value`, id, raw)
+	return workerStoreFailure(err)
+}

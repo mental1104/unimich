@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/mental1104/immich/server/internal/adapters/metadata"
 	"github.com/mental1104/immich/server/internal/config"
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"path"
 	"reflect"
@@ -91,14 +92,7 @@ func workerTimelineEmbedded(tags map[string]any) (ports.WorkerTimelineDate, erro
 	return date, nil
 }
 
-// ValidOriginalDate 仅认可原片 EXIF ExifIFD 中的完整拍摄时间。XMP 和旁车不能作为写入证据。
-func ValidOriginalDate(text string) bool {
-	if len(text) < 19 {
-		return false
-	}
-	stamp, err := time.Parse("2006:01:02 15:04:05", text)
-	return err == nil && stamp.Year() >= 1900
-}
+func ValidOriginalDate(text string) bool { return domain.ValidOriginalDate(text) }
 
 // workerTimelineHasDate 只采用原允许的真实元数据日期；排除系统日期、派生 Composite 字段及1900年前日期。
 func workerTimelineHasDate(tags map[string]any) bool {

@@ -154,3 +154,65 @@ func TestTimelineJPEGWithHEICName(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineNoticePolicy(t *testing.T) {
+	for _, w := range []string{"Error rebuilding maker notes (may be corrupt)", "Invalid XMP", "Bad EXIF date", timelineMicrosoftWarning + " extra", ""} {
+		if NonDateWarning(w) {
+			t.Fatal(w)
+		}
+	}
+	if !NonDateWarning(timelineMicrosoftWarning) || !NonDateWarning("IPTCDigest is not current. XMP may be out of sync") {
+		t.Fatal("unrelated field blocked")
+	}
+}
+
+func TestTimelineIncrementalTools(t *testing.T) {
+	tool := os.Getenv("TIMELINE_TEST_EXIFTOOL")
+	if tool == "" {
+		t.Skip("ExifTool needed")
+	}
+	if _, err := os.Stat("/usr/local/bin/exiv2"); err != nil {
+		t.Skip("worker Exiv2 needed")
+	}
+	files, err := NewWorkerTimelineFiles(&MediaFiles{}, tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, "test.jpg")
+	f, err := os.Create(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = jpeg.Encode(f, image.NewRGBA(image.Rect(0, 0, 32, 32)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	const d = "2025:01:02 12:34:56"
+	if err = exec.Command(tool, "-overwrite_original", "-EXIF:DateTimeOriginal="+d, file).Run(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if files.QuickOriginalDate(ctx, file) != d {
+		t.Fatal("incremental date")
+	}
+	xmp := filepath.Join(dir, "test.xmp")
+	if err = os.WriteFile(xmp, []byte(`<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:MicrosoftPhoto="http://ns.microsoft.com/photo/1.0/" MicrosoftPhoto:Rating="75"/></rdf:RDF></x:xmpmeta>`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = exec.Command(tool, "-xmp<="+xmp, "-overwrite_original", file).Run(); err != nil {
+		t.Fatal(err)
+	}
+	if files.QuickOriginalDate(ctx, file) != "" {
+		t.Fatal("XMP fast path")
+	}
+	notes := files.dateNotices(ctx, file, d)
+	if len(notes) != 1 || notes[0] != timelineMicrosoftWarning {
+		t.Fatal("notice lost", notes)
+	}
+	if files.dateNotices(ctx, file, "2024:01:01 00:00:00") != nil {
+		t.Fatal("different date accepted")
+	}
+}

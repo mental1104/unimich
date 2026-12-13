@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // TimelineDateTask 保留原独立日期固化任务名，不并入官方元数据队列。
 const TimelineDateTask = "timeline-date-freeze"
 
@@ -56,4 +58,13 @@ type TimelineDateJob struct {
 type TimelineDateCandidate struct {
 	ID      string
 	HasTask bool
+}
+
+// ValidOriginalDate 仅认可原片 EXIF ExifIFD 中的完整拍摄时间。XMP 和旁车不能作为写入证据。
+func ValidOriginalDate(text string) bool {
+	if len(text) < 19 {
+		return false
+	}
+	stamp, err := time.Parse("2006:01:02 15:04:05", text)
+	return err == nil && stamp.Year() >= 1900
 }

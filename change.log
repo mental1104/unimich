@@ -1,3 +1,9 @@
+2026-12-13 NAS 增量日期核验和只读警告归档
+- 基于 dev 0900e3036，官方 v3.4.2 基线，未同步上游。官方元数据读取沿用 ExifTool。Fork server/internal/history 与 cmd/history-helper 共享 Exiv2 解析，tools/prepare-go-worker.mjs 在 worker-system-runtime 中安装校验摘要的 Linux amd64 Exiv2 0.28.9，可由 UNIMICH_EXIV2_ARCHIVE 提供离线归档。NAS 首次接入普通 JPEG/PNG 优先检查原片日期，不确定时回退完整检查。
+- application、storage、postgres 和 ports 保留日期锁和发布恢复协议。原片和数据库均已有日期时跳过重复写入，完整核验发现无关警告时按白名单将原文保存为 fork.timeline-date-warning，复用 TIMELINE_EXIF_PRESENT 覆盖统计。未放宽写回保护。无 API、表结构、客户端协议及并发上限变更。
+- Mac 原生 history、helper、application 相关测试及 race 通过。Linux 专用 syscall 无法在 Darwin 原生编译，改用 linux/amd64 build、vet 和容器测试，storage 加载正式 worker 同款 tzdata 后通过增量、警告及写回测试。postgres 禁用路径通过，依赖独立数据库的用例跳过。客户端和真实新增上传未验收。
+- 从当前生产基底叠加同一校验工具层与 Go 二进制，NAS datewarn-1213-r2 导入摘要、健康、Exiv2 版本及队列恢复通过。既有记录按资产和任务版本有条件归档，核验原片未写回。缺失项仅隔离副本试验。清理约 12 GiB 临时目录、传输包和本轮 Mac 镜像。异常回退 faceledger-1213-r1，状态回退另核对私有备份及记录版本，未变更原片。
+
 2026-12-13 人脸识别逐脸持久记账与执行覆盖
 - 来源 dev 970e2ad83，沿用官方 v3.4.2 的匹配阈值、900 锁、延后一次和人物归属流程，无上游同步。Go worker_facial_recognition 在锁内复用 PostgreSQL fork_asset_task_status，以资产和 facial-recognition:脸 ID 唯一键更新最近状态、时间及尝试数。正常无匹配计完成，首次延后保留 queued，错误记失败，取消不伪造成功，写入错误交回原队列。强制重置按范围清账，检测换脸同步移除旧记录；普通资产详情过滤内部逐脸键。无迁移，不扩展自动补跑。
 - queue_progress 按可见 ML 人脸计算已归属或有最终完成证据的覆盖，队列响应增加可选 assigned，同步两份 OpenAPI 和 oazapfts SDK。Web PipelineNode 和 QueueGraph 分开显示已处理、归属、未归属、待核实、延后和失败，保留原来队列任务统计。历史未归属无记录不认定已跑，未触发生产批量重跑。
