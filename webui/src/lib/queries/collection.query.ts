@@ -70,12 +70,12 @@ export async function exploreCoverIds(
   albumIds: string[] | undefined,
   signal: AbortSignal,
 ): Promise<Record<string, string[]>> {
-  const scope = albumIds ? { albumIds } : { forkExclusions: await timelineExclusions(signal) };
+  // 探索的主题与最新入库均不应用个人时间线排除，封面和打开后的集合保持一致。
   const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'coverIds', page: 1, ...scope }),
+    body: JSON.stringify({ mode: 'coverIds', page: 1, albumIds }),
     signal,
   });
   if (!response.ok) throw new Error(`Explore covers failed: ${response.status}`);
@@ -90,7 +90,7 @@ export async function latestPhotos(
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode, page: 1, forkExclusions: await timelineExclusions(signal) }),
+    body: JSON.stringify({ mode, page: 1 }),
     signal,
   });
   if (!response.ok) throw new Error(`Latest photos failed: ${response.status}`);

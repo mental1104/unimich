@@ -8,7 +8,14 @@ test.beforeEach(async ({ api, context }) => {
   );
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
-  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
+  const preset = { id: crypto.randomUUID(), name: 'Smart', conditions: { city: 'Kyoto' } };
+  const timelineExclusions = [crypto.randomUUID(), 'smart:' + preset.id];
+  await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [preset] }));
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({
+      json: { categories: [], groups: [], timelineExclusions },
+    }),
+  );
 });
 
 test('explore opens only curated snapshots, returns from the viewer and keeps personal albums separate', async ({
@@ -43,6 +50,7 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   const requests: string[][] = [];
   await context.route('**/api/fork/search/collection', (r) => {
     const body = r.request().postDataJSON();
+    expect(body).not.toHaveProperty('forkExclusions');
     if (body.mode === 'coverIds')
       return r.fulfill({
         json: body.albumIds
@@ -102,7 +110,9 @@ test('latest cover follows upload events and opens the latest batch in ingestion
   let cover = photos[1];
   const modes: string[] = [];
   await context.route('**/api/fork/search/collection', (r) => {
-    const { mode, page } = r.request().postDataJSON();
+    const body = r.request().postDataJSON();
+    expect(body).not.toHaveProperty('forkExclusions');
+    const { mode, page } = body;
     expect(page).toBe(1);
     modes.push(mode);
     return r.fulfill({

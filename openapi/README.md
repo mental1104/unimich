@@ -57,7 +57,7 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 探索页以 `page: 1` 和 `mode` 单独请求本人时间线最新入库的照片，按 `createdAt` 及 ID 降序，最多 200 张。 `latestCover` 只返回首张，`latestCovers` 最多返回前四张，`latestPhotos` 返回整批。三者的 `total` 都是截取后的总数，`hasNext` 为 false，不能与相册、待整理筛选或随机种子混用。
 
-探索页轮换用 `mode: "coverIds"` 和 `page: 1`，只返回 ID。传入 1 至 8 个 `albumIds` 时，按相簿 ID 返回各自最多 200 张可见照片的 ID 数组，校验相簿成员身份，排除已删除、归档和锁定照片。省略相簿时按 `latest` 返回最新入库的最多 200 张照片 ID，沿用时间线排除条件。浏览器自行打乱顺序，不修改相簿。
+探索页轮换用 `mode: "coverIds"` 和 `page: 1`，只返回 ID。传入 1 至 8 个 `albumIds` 时，按相簿 ID 返回各自最多 200 张可见照片的 ID 数组，校验相簿成员身份，排除已删除、归档和锁定照片。省略相簿时按 `latest` 返回最新入库的最多 200 张照片 ID。探索封面和详情均不应用个人相簿排除设置。浏览器自行打乱顺序，不修改相簿。
 
 旧版探索页用 `mode: "themeCovers"`、`page: 1`、1 至 8 个 `albumIds` 和等长的目标宽高比数组 `coverRatios`（0.25 至 4）请求主题封面。按相册访问权限、照片可见性、评级、比例与分辨率选图，返回相册 ID 到资产 ID 的映射，无候选的相册省略。不会写回相册封面。
 
@@ -71,7 +71,7 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 登录账号通过 `GET /api/fork/album-categories` 读取可选的 `timelineExclusions` 字符串数组。普通相簿键为 UUID，智能相簿键为 `smart:<UUID>`。用 `PUT /api/fork/album-categories/timeline-exclusion` 发送 `{"key":"<相簿键>","enabled":true}`，成功返回 204，取消时发送 false。开启时要求有普通相簿访问权或拥有智能规则，其他账号的偏好和相簿内容不变。
 
-有排除项时，Web 将相同的月查询参数交给 `POST /api/fork/timeline/buckets` 和 `POST /api/fork/timeline/bucket`。JSON 请求体包含普通相簿 `albumIds`、集合筛选 `rules` 和动态排名命中的 `excludedIds`。随机浏览的平铺请求和最新入库模式通过可选字段 `forkExclusions` 传入同一结构。相簿内浏览、原有 GET 接口及官方 SDK 不变。这些 Web 扩展未纳入静态 SDK。排除仅为显示偏好，不能用作访问控制。
+有排除项时，Web 将相同的月查询参数交给 `POST /api/fork/timeline/buckets` 和 `POST /api/fork/timeline/bucket`。JSON 请求体包含普通相簿 `albumIds`、集合筛选 `rules` 和动态排名命中的 `excludedIds`。随机浏览的平铺请求通过可选字段 `forkExclusions` 传入同一结构。探索页省略该字段。相簿内浏览、原有 GET 接口及官方 SDK 不变。这些 Web 扩展未纳入静态 SDK。排除仅为显示偏好，不能用作访问控制。
 
 ### Apple 截图智能相簿
 
