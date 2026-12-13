@@ -195,3 +195,20 @@ func TestTimelineExclusionInput(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionCoverIDs(t *testing.T) {
+	for _, tc := range []struct {
+		extra string
+		valid bool
+	}{
+		{"", true}, {`,"albumIds":["ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"]`, true}, {`,"albumIds":[]`, false}, {`,"albumIds":["bad"]`, false}, {`,"albumRatings":"5"`, false}, {`,"coverRatios":[1.2]`, false},
+	} {
+		store := &collectionRecorder{}
+		s := &Server{search: application.NewSearch(store, nil)}
+		r := httptest.NewRequest("POST", "/api/fork/search/collection", strings.NewReader(`{"mode":"coverIds","page":1`+tc.extra+"}"))
+		err := s.searchCollection(httptest.NewRecorder(), r, domain.Actor{})
+		if (err == nil) != tc.valid || (tc.valid && store.query.Mode != "coverIds") {
+			t.Fatal(tc, err)
+		}
+	}
+}

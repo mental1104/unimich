@@ -278,6 +278,15 @@ func TestCollectionThemeCovers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var album string
+	var ids []string
+	args := []string{"ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"}
+	if err := conn.QueryRow(ctx, themeCoverIDsSQL, "me", args).Scan(&album, &ids); err != nil || album != args[0] || strings.Join(ids, ",") != "1,2,3" {
+		t.Fatal(err, album, ids)
+	}
+	if err := conn.QueryRow(ctx, themeCoverIDsSQL, "other", args).Scan(&album, &ids); err != pgx.ErrNoRows {
+		t.Fatal("unexpected access", err)
+	}
 	for _, tc := range []struct {
 		user  string
 		ratio float64

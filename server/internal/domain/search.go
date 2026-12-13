@@ -44,6 +44,7 @@ type MetadataSearch struct {
 // SearchPage 保存本页真实资产，HasNext 来自数据库多取一项；Total 不能冒充全库总数。
 type SearchPage struct {
 	ThemeCovers map[string]string
+	CoverIDs    map[string][]string
 	Offset      int64
 	Items       []AssetDetail
 	HasNext     bool

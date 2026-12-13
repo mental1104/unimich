@@ -130,6 +130,14 @@ const latestPhotoIDs = `SELECT id::text FROM asset WHERE "ownerId"=$1 AND visibi
  AND type='IMAGE' AND "deletedAt" IS NULL ORDER BY "createdAt" DESC,id DESC LIMIT 200`
 
 // 只读当前用户有权浏览的主题成员。优先避免低星及大幅裁切，再比较评级、分辨率和稳定的 ID。
+// 只返回封面候选 ID，不加载整批照片详情。每个快照单独限制数量并核验成员身份。
+const themeCoverIDsSQL = `SELECT a.id::text, ARRAY(
+ SELECT p.id::text FROM album_asset m JOIN asset p ON p.id=m."assetId"
+ WHERE m."albumId"=a.id AND p.type='IMAGE' AND p.visibility='timeline' AND p."deletedAt" IS NULL
+ ORDER BY p.id LIMIT 200)
+ FROM album a JOIN album_user u ON u."albumId"=a.id
+ WHERE a."deletedAt" IS NULL AND u."userId"=$1 AND a.id=ANY($2::uuid[])`
+
 const themeCoverSQL = `SELECT DISTINCT ON (t.album) t.album::text,p.id::text
 FROM unnest($2::uuid[], $3::float8[]) t(album,ratio)
 JOIN album a ON a.id=t.album AND a."deletedAt" IS NULL
@@ -143,6 +151,23 @@ ORDER BY t.album,coalesce(x.rating,3)<3,
  p.width::bigint*p.height DESC,p.id`
 
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	if q.Mode == "coverIds" && len(q.AlbumIDs) > 0 {
+		rows, err := s.pool.Query(ctx, themeCoverIDsSQL, user, q.AlbumIDs)
+		if err != nil {
+			return domain.SearchPage{}, 0, err
+		}
+		defer rows.Close()
+		covers := make(map[string][]string)
+		for rows.Next() {
+			var album string
+			var ids []string
+			if err := rows.Scan(&album, &ids); err != nil {
+				return domain.SearchPage{}, 0, err
+			}
+			covers[album] = ids
+		}
+		return domain.SearchPage{CoverIDs: covers}, 0, rows.Err()
+	}
 	if q.Mode == "themeCovers" {
 		rows, err := s.pool.Query(ctx, themeCoverSQL, user, q.AlbumIDs, q.CoverRatios)
 		if err != nil {
@@ -159,7 +184,7 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 		}
 		return domain.SearchPage{ThemeCovers: covers}, 0, rows.Err()
 	}
-	if q.Mode == "latestPhotos" || q.Mode == "latestCover" || q.Mode == "latestCovers" {
+	if q.Mode == "coverIds" || q.Mode == "latestPhotos" || q.Mode == "latestCover" || q.Mode == "latestCovers" {
 		sql, args := latestPhotoIDs, []any{user}
 		if q.Exclusions != nil {
 			b := searchSQL{args: args, conditions: []string{`asset."ownerId"=$1 AND asset.visibility='timeline' AND asset.type='IMAGE' AND asset."deletedAt" IS NULL`}}
@@ -174,6 +199,9 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 			return domain.SearchPage{}, 0, err
 		}
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err == nil && q.Mode == "coverIds" {
+			return domain.SearchPage{CoverIDs: map[string][]string{"latest": ids}}, int64(len(ids)), nil
+		}
 		if err != nil || len(ids) == 0 {
 			return domain.SearchPage{}, 0, err
 		}

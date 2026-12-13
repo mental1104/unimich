@@ -66,19 +66,19 @@ function ratingRules(ratings?: (number | null)[]) {
   return rules;
 }
 
-export async function themeCovers(
-  albumIds: string[],
-  coverRatios: number[],
+export async function exploreCoverIds(
+  albumIds: string[] | undefined,
   signal: AbortSignal,
-): Promise<Record<string, string>> {
+): Promise<Record<string, string[]>> {
+  const scope = albumIds ? { albumIds } : { forkExclusions: await timelineExclusions(signal) };
   const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'themeCovers', page: 1, albumIds, coverRatios }),
+    body: JSON.stringify({ mode: 'coverIds', page: 1, ...scope }),
     signal,
   });
-  if (!response.ok) throw new Error(`Theme covers failed: ${response.status}`);
+  if (!response.ok) throw new Error(`Explore covers failed: ${response.status}`);
   return response.json();
 }
 

@@ -1,3 +1,9 @@
+2026-12-13 探索页从每个主题最多 200 张照片中随机轮换封面
+- 来源 dev f71c7941b，交付时保留至 cb74af788 的并行更新，沿用官方 v3.4.2，未同步上游。Go search_collection 增加 Fork 专用 coverIds 模式，按权限只返回可见照片 ID，保留旧模式。更新 openapi/README.md，无数据库、官方 SDK 或原生客户端变更。
+- Web 3.4.2 探索页、collection.query、ExploreThemeCover 与 cover-cycle 按账号和主题在标签页内记录展示进度，完整洗牌后再开始下一轮，候选多于一张时避免首尾相同。「最新」优先新入库，约 6.5 秒切换，八个静态主题错峰后每 14 秒切换。可见卡片最多预取下一张，保留悬停、聚焦、后台、减少动态效果时暂停。主题成员不变。
+- Mac mini 通过 Go vet、HTTP 与隔离 PostgreSQL 17 测试、Web ESLint、Svelte、TypeScript、Vite 和 3 项单测（含 200 张三轮）。Chromium 本地连续两次通过 12 项，NAS 静态资源配模拟接口通过 12 项。只读统计八主题各 200 张，未验证真实账号长时间浏览或移动客户端。
+- 交付目录 20261213-explore-deck。NAS linux/amd64 API coverdeck-1213-r1 已核验，后续 shotsizes-1213-r4 保留相同实现，未认证请求 401。Web 入口 SHA256 前缀 21bce013766b，发布前备份 web-explore-deck-20261213/previous.tar.gz。若轮换或权限异常，先恢复上一版 Web，再按需撤销本次 Go 补丁重建，保留其他会话更新。隔离构建目录约 349 MiB，验收后清理，保留共享缓存与校验记录。
+
 2026-12-13 截图智能相簿按图片尺寸动态匹配
 - 来源 dev ef80bb1af，沿用官方 v3.4.2，未同步上游。Go search_media.go 取消 Apple 分类的文件名、格式和 EXIF 约束，图片可来自任意目录，沿用横竖屏尺寸及手机窄长竖图范围。更新三种语言的 Web 说明和 openapi/README.md，保留既有规则、可见范围、原 isScreenshot 和 SDK，不改接口结构、数据库或文件。相同尺寸的相机照片也会命中，尤其是 1536 × 2048。
 - Mac mini 上 Go vet、15 项 HTTP 与隔离 PostgreSQL 测试通过。新用例在没有文件名、路径、EXIF 的表上覆盖横竖屏、缺尺寸、普通 4:3 和视频。Web 3.4.2 翻译 JSON 解析、tsc、17 项单测、Vite 构建和 14 项 Chromium 相簿搜索测试通过。NAS API 在 coverdeck-1213-r1 上保留同期修改，运行 shotsizes-1213-r4，linux/amd64 摘要及健康检查通过。正式库仅只读核对规则与尺寸汇总。

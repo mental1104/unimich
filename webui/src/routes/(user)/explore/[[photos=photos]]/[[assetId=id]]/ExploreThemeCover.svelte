@@ -1,21 +1,31 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { queryClient } from '#lib/queries/client.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { AssetTypeEnum, AssetVisibility, searchRandom } from '@immich/sdk';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
+  import { fade } from 'svelte/transition';
+  import { coverCycle } from './cover-cycle.ts';
 
-  let {
-    albumId,
-    name,
-    first,
-    position,
-  }: { albumId: string; name: string; first: string | null | undefined; position: number } = $props();
+  let { albumId, name, ids, position }: { albumId: string; name: string; ids: string[]; position: number } = $props();
   let frame: HTMLDivElement;
   let visible = $state(false);
   let reduced = $state(true);
-  let ratio = $state(1);
+  const latest = $derived(albumId === 'latest');
+  const key = $derived(`immich.explore.seen.${authManager.user.id}.${albumId}`);
+  const cycle = $derived.by(() => {
+    let history: string[] = [];
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? '[]');
+      if (Array.isArray(saved)) history = saved;
+    } catch {
+      /* 禁用浏览器存储时仍保留本页的轮换进度。 */
+    }
+    const deck = coverCycle(ids, history, latest ? ids[0] : undefined);
+    return { deck, first: deck.draw(), second: ids.length > 1 ? deck.draw() : undefined };
+  });
+  let current = $derived(cycle.first);
+  let next = $derived(cycle.second);
+  let ready = $state<string>();
+  let failed = $derived(ids.length);
   onMount(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => {
@@ -25,8 +35,6 @@
     motion.addEventListener('change', update);
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      if (visible && entry.boundingClientRect.height)
-        ratio = entry.boundingClientRect.width / entry.boundingClientRect.height;
     });
     observer.observe(frame);
     return () => {
@@ -34,91 +42,70 @@
       motion.removeEventListener('change', update);
     };
   });
-
-  // 只在卡片进入视口时抽样。按实际裁切比例选图，切换时不再请求搜索接口。
-  const sample = createQuery(
-    () => ({
-      queryKey: ['explore-theme-sample', authManager.user.id, albumId],
-      enabled: visible && !reduced,
-      staleTime: 5 * 60_000,
-      retry: false,
-      queryFn: ({ signal }) =>
-        searchRandom(
-          {
-            randomSearchDto: {
-              size: 12,
-              filter: {
-                albumIds: { any: [albumId] },
-                type: { eq: AssetTypeEnum.Image },
-                visibility: { eq: AssetVisibility.Timeline },
-                trashedAt: { eq: null },
-              },
-            },
-          },
-          { signal },
-        ),
-    }),
-    () => queryClient,
-  );
-  const photos = $derived.by(() => {
-    const ids = first ? [first] : [];
-    const candidates = (sample.data ?? [])
-      .map(({ id, width, height }) => ({
-        id,
-        crop: width && height ? Math.abs(Math.log(width / height / ratio)) : Infinity,
-      }))
-      .sort((a, b) => a.crop - b.crop);
-    for (const { id } of candidates) {
-      if (!ids.includes(id)) ids.push(id);
-      if (ids.length === 4) break;
+  function remember(id: string) {
+    if (cycle.deck.history.at(-1) === id) return;
+    cycle.deck.show(id);
+    try {
+      sessionStorage.setItem(key, JSON.stringify(cycle.deck.history));
+    } catch {
+      /* 存储不可用。 */
     }
-    return ids;
-  });
-  let current = $derived(photos[0]);
-  let loaded = $state<string[]>([]);
+  }
+  // 只为当前卡片预取一张；失败的候选跳过，整轮不可用时停止重试。
   $effect(() => {
-    const ids = photos;
+    const id = next;
+    ready = undefined;
+    if (!visible || reduced || !id) return;
+    const image = new Image();
+    const loadedNext = () => {
+      ready = id;
+      failed = ids.length;
+    };
+    const skip = () => {
+      next = --failed > 0 ? cycle.deck.draw() : undefined;
+    };
+    image.addEventListener('load', loadedNext);
+    image.addEventListener('error', skip);
+    image.src = getAssetMediaUrl({ id });
+    return () => {
+      image.removeEventListener('load', loadedNext);
+      image.removeEventListener('error', skip);
+    };
+  });
+  let loaded = $state<string>();
+  $effect(() => {
+    if (visible && current && loaded === current) remember(current);
+  });
+  $effect(() => {
     if (!visible || reduced || ids.length < 2) return;
-    // 首次切换按卡片顺序错开，悬停或键盘聚焦只暂停当前卡片。
-    const advance = () => {
-      if (document.hidden || frame.closest('a')?.matches(':hover,:focus-within')) return;
-      const start = ids.indexOf(current);
-      for (let step = 1; step < ids.length; step++) {
-        const next = ids[(start + step) % ids.length];
-        if (loaded.includes(next)) {
-          current = next;
-          break;
-        }
-      }
-    };
+    const interval = latest ? 6500 : 14_000;
     const tick = () => {
-      advance();
-      timer = setTimeout(tick, 14_000);
+      if (!document.hidden && !frame.closest('a')?.matches(':hover,:focus-within') && next && ready === next) {
+        current = next;
+        loaded = next;
+        remember(current);
+        ready = undefined;
+        next = cycle.deck.draw();
+      }
+      timer = setTimeout(tick, interval);
     };
-    let timer = setTimeout(tick, 4200 + position * 1400);
+    let timer = setTimeout(tick, latest ? interval : 4200 + position * 1400);
     return () => clearTimeout(timer);
   });
 </script>
 
 <div bind:this={frame} class="absolute inset-0">
-  {#each photos as id, index (id)}
-    {#if index === 0 || (!reduced && (visible || loaded.includes(id)))}
+  {#key current}
+    {#if current}
       <img
-        src={getAssetMediaUrl({ id })}
+        src={getAssetMediaUrl({ id: current })}
         alt={name}
         draggable="false"
         loading="lazy"
-        aria-hidden={id !== (reduced ? photos[0] : current)}
-        class="absolute inset-0 size-full object-cover motion-safe:transition-opacity motion-safe:duration-1000"
-        class:opacity-0={id !== (reduced ? photos[0] : current)}
-        onload={() => {
-          if (!loaded.includes(id)) loaded.push(id);
-        }}
-        onerror={() => {
-          loaded = loaded.filter((value) => value !== id);
-          if (current === id && loaded.length > 0) current = loaded[0];
-        }}
+        class="absolute inset-0 size-full object-cover"
+        transition:fade={{ duration: reduced ? 0 : 900 }}
+        onload={() => (loaded = current)}
       />
     {/if}
-  {/each}
+  {/key}
 </div>

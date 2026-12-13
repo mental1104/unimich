@@ -1,11 +1,10 @@
 <script lang="ts">
-  import AlbumCover from '#lib/components/album-page/AlbumCover.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getExploreThemesQuery } from '#lib/queries/album.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { latestPhotos, themeCovers } from '#lib/queries/collection.query.ts';
+  import { exploreCoverIds } from '#lib/queries/collection.query.ts';
   import { Route } from '#lib/route.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { Icon } from '@immich/ui';
@@ -23,9 +22,9 @@
   const selected = $derived(page.url.searchParams.get('theme'));
   const cover = createQuery(
     () => ({
-      queryKey: ['explore-latest', authManager.user.id],
+      queryKey: ['explore-latest-ids', authManager.user.id],
       enabled: !selected,
-      queryFn: ({ signal }) => latestPhotos('latestCovers', signal),
+      queryFn: ({ signal }) => exploreCoverIds(undefined, signal),
       refetchOnMount: 'always' as const,
       refetchOnWindowFocus: 'always' as const,
       refetchInterval: 30_000,
@@ -71,39 +70,25 @@
   const covers = createQuery(
     () => {
       const ids = snapshots.map((album) => album.id);
-      const ratios = snapshots.map(({ shape }) => (shape === 'wide' ? 3.2 : shape === 'portrait' ? 0.76 : 1.55));
       return {
-        queryKey: ['explore-covers', authManager.user.id, ids, ratios],
+        queryKey: ['explore-cover-ids', authManager.user.id, ids],
         enabled: !selected && ids.length > 0,
         staleTime: Infinity,
-        queryFn: ({ signal }) => themeCovers(ids, ratios, signal),
+        queryFn: ({ signal }) => exploreCoverIds(ids, signal),
       };
     },
     () => queryClient,
   );
-  let slide = $state(0);
-  let paused = $state(false);
-  $effect(() => {
-    const items = cover.data?.items;
-    slide = 0;
-    if (selected || !items || items.length < 2) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const timer = setInterval(() => {
-      if (reduced.matches) slide = 0;
-      else if (!document.hidden && !paused) slide = (slide + 1) % items.length;
-    }, 6500);
-    return () => clearInterval(timer);
-  });
   const themes = $derived.by(() => {
-    const newest = cover.data?.items[0];
+    const newest = cover.data?.latest?.[0];
     return newest
       ? [
           {
             id: 'latest',
             shape: 'hero',
             albumName: $t('explore_latest'),
-            albumThumbnailAssetId: newest.id,
-            assetCount: cover.data?.total,
+            albumThumbnailAssetId: newest,
+            assetCount: cover.data?.latest.length,
           },
           ...snapshots,
         ]
@@ -151,32 +136,18 @@
             href={Route.explore() + '?theme=' + (item.id === 'latest' ? 'latest' : encodeURIComponent(item.albumName))}
             aria-label={item.albumName}
             class="group relative isolate overflow-hidden rounded-2xl bg-neutral-800 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary {item.shape}"
-            onmouseenter={() => (paused = item.id === 'latest')}
-            onmouseleave={() => (paused = false)}
-            onfocus={() => (paused = item.id === 'latest')}
-            onblur={() => (paused = false)}
           >
             <div
               class="absolute inset-0 motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105"
             >
-              {#if item.id === 'latest'}
-                {#each cover.data?.items ?? [] as photo, index (photo.id)}
-                  <div
-                    class="absolute inset-0 motion-safe:transition-opacity motion-safe:duration-1000"
-                    class:opacity-0={index !== slide}
-                  >
-                    {#key photo.thumbhash}<AlbumCover
-                        album={{ albumName: item.albumName, albumThumbnailAssetId: photo.id }}
-                        class="rounded-none"
-                        preload
-                      />{/key}
-                  </div>
-                {/each}
-              {:else}
+              {const ids = $derived(item.id === 'latest' ? cover.data?.latest : covers.data?.[item.id])}
+              {#if ids?.length}
+                <ExploreThemeCover albumId={item.id} name={item.albumName} {ids} {position} />
+              {:else if covers.isError && item.albumThumbnailAssetId}
                 <ExploreThemeCover
                   albumId={item.id}
                   name={item.albumName}
-                  first={covers.data?.[item.id] ?? item.albumThumbnailAssetId}
+                  ids={[item.albumThumbnailAssetId]}
                   {position}
                 />
               {/if}
@@ -187,13 +158,6 @@
                 {$t('collection_count', { values: { count: item.assetCount } })}
               </p>
             </div>
-            {#if item.id === 'latest' && (cover.data?.items.length ?? 0) > 1}
-              <div class="absolute inset-e-5 bottom-6 flex gap-1.5 motion-reduce:hidden" aria-hidden="true">
-                {#each cover.data?.items ?? [] as photo, index (photo.id)}
-                  <span class="h-1 w-4 rounded-full bg-white" class:opacity-40={slide !== index}></span>
-                {/each}
-              </div>
-            {/if}
           </a>
         {/each}
       </div>

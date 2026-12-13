@@ -32,8 +32,13 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	if input.CoverRatios != nil && input.Mode != "themeCovers" {
 		return invalidBody()
 	}
-	latest := input.Mode == "latestPhotos" || input.Mode == "latestCover" || input.Mode == "latestCovers"
-	if input.Mode == "themeCovers" {
+	coverIDs := input.Mode == "coverIds"
+	latest := (coverIDs && input.AlbumIDs == nil) || input.Mode == "latestPhotos" || input.Mode == "latestCover" || input.Mode == "latestCovers"
+	if coverIDs && !latest {
+		if input.Page != 1 || len(input.AlbumIDs) > 8 || input.ShuffleSeed != nil || input.AlbumRatings != nil {
+			return invalidBody()
+		}
+	} else if input.Mode == "themeCovers" {
 		if input.Page != 1 || len(input.AlbumIDs) == 0 || len(input.AlbumIDs) > 8 || len(input.CoverRatios) != len(input.AlbumIDs) || input.ShuffleSeed != nil || input.AlbumRatings != nil {
 			return invalidBody()
 		}
@@ -87,6 +92,10 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	result, total, e := s.search.Collection(r.Context(), actor, q)
 	if e != nil {
 		return e
+	}
+	if coverIDs {
+		writeJSON(w, http.StatusOK, result.CoverIDs)
+		return nil
 	}
 	if input.Mode == "themeCovers" {
 		writeJSON(w, http.StatusOK, result.ThemeCovers)
