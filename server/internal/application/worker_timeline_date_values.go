@@ -146,7 +146,9 @@ func workerTimelineChoose(asset ports.WorkerTimelineAsset, historical bool, manu
 		return embedded, nil
 	}
 	named := workerTimelineFilename(asset)
-	preserve := manual != nil || locked || (historical && named == nil)
+	// 历史手机导入可能把 UTC 瞬间直接存入本地时间列。手机记录和原拍摄时间吻合时以瞬间为准，不能再减一次时差。
+	mobile := asset.MobileCreated != nil && asset.DateTimeOriginal != nil && asset.MobileCreated.Equal(*asset.DateTimeOriginal) && asset.LocalDateTime.Equal(*asset.DateTimeOriginal)
+	preserve := mobile || manual != nil || locked || (historical && named == nil)
 	zone := ""
 	requested := false
 	if manual != nil {
@@ -170,6 +172,8 @@ func workerTimelineChoose(asset ports.WorkerTimelineAsset, historical bool, manu
 		namedLocal = &value
 	}
 	if manual != nil && asset.DateTimeOriginal != nil {
+		local = asset.DateTimeOriginal.In(location)
+	} else if mobile {
 		local = asset.DateTimeOriginal.In(location)
 	} else if preserve {
 		wall := asset.LocalDateTime.UTC()

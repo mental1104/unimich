@@ -24,9 +24,9 @@ func TestTimelineLiveScope(t *testing.T) {
 	_, err = conn.Exec(ctx, `
  CREATE TEMP TABLE asset(id uuid PRIMARY KEY,type text,visibility text DEFAULT 'timeline',"deletedAt" timestamptz,"isOffline" boolean,"contentChecksum" bytea,"backupSourceId" uuid,"ownerId" uuid,"libraryId" uuid,"originalPath" text,"localDateTime" timestamptz,"backupChecksum" bytea,"backupMetadata" bytea);
  CREATE TEMP TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea);
- CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz);
+ CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz,"timeZone" text);
  CREATE TEMP TABLE asset_metadata("assetId" uuid,key text,value jsonb);
- CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text);
+ CREATE TEMP TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text,"completedAt" timestamptz,"updatedAt" timestamptz,"failedAt" timestamptz);
  INSERT INTO asset(id,type,"deletedAt","isOffline") SELECT md5(i::text)::uuid,CASE WHEN i=4 THEN 'VIDEO' ELSE 'IMAGE' END,CASE WHEN i=2 THEN now() END,i=3 FROM generate_series(1,4) i;
  INSERT INTO asset(id,type,"deletedAt","isOffline") VALUES (md5('5')::uuid,'VIDEO',now(),false),(md5('6')::uuid,'VIDEO',NULL,true),(md5('7')::uuid,'VIDEO',NULL,false);
  INSERT INTO asset(id,type,visibility,"isOffline") VALUES(md5('8')::uuid,'VIDEO','hidden',false);
@@ -77,6 +77,22 @@ func TestTimelineLiveScope(t *testing.T) {
 			t.Fatal(row, err)
 		}
 		if _, err = conn.Exec(ctx, `UPDATE asset SET "backupMetadata"='changed' WHERE id=md5('2')::uuid`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = conn.Exec(ctx, `UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=md5('1')::uuid; UPDATE asset_exif SET "timeZone"='+08:00'; UPDATE asset SET "localDateTime"=e."dateTimeOriginal"+interval '8h' FROM asset_exif e WHERE e."assetId"=id`); err != nil {
+		t.Fatal(err)
+	}
+	n, err := q.FinishTimelineDatabaseDate(ctx, "c4ca4238-a0b9-2382-0dcc-509a6f75849b")
+	if err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	for _, want := range []int32{1, 0} {
+		row, err = q.TimelineDateTotals(ctx)
+		if err != nil || row.DatabaseOnly != want {
+			t.Fatal(row, err)
+		}
+		if _, err = conn.Exec(ctx, `UPDATE asset_exif SET "dateTimeOriginal"=NULL`); err != nil {
 			t.Fatal(err)
 		}
 	}

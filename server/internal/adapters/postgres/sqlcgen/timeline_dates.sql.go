@@ -76,6 +76,28 @@ func (q *Queries) FailedTimelineDates(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const finishTimelineDatabaseDate = `-- name: FinishTimelineDatabaseDate :execrows
+UPDATE fork_asset_task_status t SET status='completed',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),"errorMessage"='TIMELINE_DATABASE_DATE'
+FROM asset a WHERE a.id=t."assetId" AND a.id=$1 AND t."taskName"='timeline-date-freeze' AND t.status='running'
+ AND a."deletedAt" IS NULL AND NOT a."isOffline" AND a.type='IMAGE' AND a."localDateTime" IS NOT NULL AND isfinite(a."localDateTime")
+ AND a."localDateTime">='1900-01-01' AND EXISTS(
+ SELECT 1 FROM asset_exif de WHERE de."assetId"=a.id AND isfinite(de."dateTimeOriginal") AND
+ CASE WHEN coalesce(de."timeZone",'')='' THEN true
+ WHEN de."timeZone" ~ '^(UTC)?[+-]([0-9]|0[0-9]|1[0-4])(:[0-5][0-9])?$' THEN
+ date_trunc('second',a."localDateTime")=date_trunc('second',de."dateTimeOriginal"+(CASE WHEN replace(de."timeZone",'UTC','') LIKE '%:%' THEN replace(de."timeZone",'UTC','') ELSE replace(de."timeZone",'UTC','')||':00' END)::interval)
+ WHEN de."timeZone" IN (SELECT name FROM pg_timezone_names()) THEN date_trunc('second',a."localDateTime" AT TIME ZONE 'UTC')=date_trunc('second',de."dateTimeOriginal" AT TIME ZONE de."timeZone")
+ ELSE false END)
+`
+
+// 仅用于文件格式不支持的图片。详情有时区时须与时间线同秒，否则沿用 localDateTime。
+func (q *Queries) FinishTimelineDatabaseDate(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, finishTimelineDatabaseDate, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const startTimelineTask = `-- name: StartTimelineTask :execrows
 INSERT INTO public.fork_asset_task_status("assetId","taskName",status,attempts,"startedAt")
 VALUES($1,'timeline-date-freeze','running',1,now())
@@ -138,6 +160,14 @@ count(*) FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_SHARED_D
  AND sm.value#>>'{verifiedShared,checksum}'=encode(a."contentChecksum",'hex')
  AND sm.value->'verifiedShared'->'members'->>(a.id::text)=encode(a."backupChecksum",'hex')||':'||encode(sha256(a."backupMetadata"),'hex')))))::integer AS linked,
 count(*)FILTER(WHERE t.status='skipped' AND t."errorMessage"='TIMELINE_EXIF_UNSUPPORTED')::integer AS unsupported,
+count(*) FILTER(WHERE t.status='completed' AND t."errorMessage"='TIMELINE_DATABASE_DATE' AND a.type='IMAGE' AND a."localDateTime" IS NOT NULL AND isfinite(a."localDateTime")
+ AND a."localDateTime">='1900-01-01' AND EXISTS(
+ SELECT 1 FROM asset_exif de WHERE de."assetId"=a.id AND isfinite(de."dateTimeOriginal") AND
+ CASE WHEN coalesce(de."timeZone",'')='' THEN true
+ WHEN de."timeZone" ~ '^(UTC)?[+-]([0-9]|0[0-9]|1[0-4])(:[0-5][0-9])?$' THEN
+ date_trunc('second',a."localDateTime")=date_trunc('second',de."dateTimeOriginal"+(CASE WHEN replace(de."timeZone",'UTC','') LIKE '%:%' THEN replace(de."timeZone",'UTC','') ELSE replace(de."timeZone",'UTC','')||':00' END)::interval)
+ WHEN de."timeZone" IN (SELECT name FROM pg_timezone_names()) THEN date_trunc('second',a."localDateTime" AT TIME ZONE 'UTC')=date_trunc('second',de."dateTimeOriginal" AT TIME ZONE de."timeZone")
+ ELSE false END))::integer AS database_only,
 count(*)FILTER(WHERE t.status='failed')::integer AS failed,
 count(*)FILTER(WHERE t.status='running')::integer AS running,
 count(*)FILTER(WHERE t.status='queued')::integer AS queued
@@ -164,6 +194,7 @@ type TimelineDateTotalsRow struct {
 	Protected      int32
 	Linked         int32
 	Unsupported    int32
+	DatabaseOnly   int32
 	Failed         int32
 	Running        int32
 	Queued         int32
@@ -190,6 +221,7 @@ func (q *Queries) TimelineDateTotals(ctx context.Context) (TimelineDateTotalsRow
 		&i.Protected,
 		&i.Linked,
 		&i.Unsupported,
+		&i.DatabaseOnly,
 		&i.Failed,
 		&i.Running,
 		&i.Queued,

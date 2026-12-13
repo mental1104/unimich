@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os/exec"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -58,7 +59,7 @@ func (s *WorkerTimelineFiles) dateNotices(ctx context.Context, path, date string
 		case strings.HasSuffix(k, ":Error"):
 			return nil
 		case strings.HasSuffix(k, ":Warning"):
-			if !NonDateWarning(text) {
+			if !NonDateWarning(text) && !timelineOffsetNotice.MatchString(text) {
 				return nil
 			}
 			warnings = append(warnings, text)
@@ -84,3 +85,6 @@ func NonDateWarning(w string) bool {
 	}
 	return false
 }
+
+// 只读提示仍须由应用层核对手机时间、图库和 EXIF。
+var timelineOffsetNotice = regexp.MustCompile(`^\[minor\] Possibly incorrect maker notes offsets \(fix by [+-]?[0-9]+\?\)$`)

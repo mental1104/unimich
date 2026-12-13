@@ -1,3 +1,9 @@
+2026-12-13 日期固化校正手机时间解释并支持仅数据库日期
+- 来源 dev 5051f9344，合并验证至 3a0532402，沿用官方 v3.4.2，未同步上游。Go worker_timeline_date、worker_timeline_group 和存储适配核对手机时间与历史 UTC 数值，避免重复扣除时差。共享组在发布前重验手机时间。托管图片读取当前版本，备份恢复后核对摘要。只读核对 IFD0 和 MakerNotes 警告，临时副本按真实 JPEG/PNG 编码选择后缀。保留原文件名、原件校验、写前备份和共享引用恢复配方。
+- timeline_dates.sql、sqlc 和任务账本对不支持写入的图片检查数据库展示日期，成功记录 TIMELINE_DATABASE_DATE。进度新增可选 databaseOnly 统计，Web QueueGraph、pipeline-runtime 与英简繁翻译单独说明，不计为写入原片。保留 Fork 非隐藏范围和视频确认规则。无迁移和原生端变更。
+- 隔离 PostgreSQL 17 范围与关联组测试、Go 应用层日期 race、Linux amd64 vet 通过。存储测试在 Linux 加载时区数据后使用实际 ExifTool 和合成图片通过。Web 3.4.2 的 TypeScript、Svelte、ESLint、Vite、17 单测、Chromium 本地和线上队列各 9 项、线上浏览等 22 项通过（模拟接口）。未验证真实账号逐项展示、原生真机或故障注入。部署 NAS datealign-1213 的 API r2 和 worker r3，镜像摘要、健康、Web 1323 文件及入口核对通过，保留同期探索功能。Mac 内置盘复用缓存，清理本轮约 6.4 GiB 服务端、192 MiB Web 及 NAS 132 MiB 临时材料。
+- 授权范围内先试一项再分批。183 个源文件时区纠正、30 组补写均独立复核。剩余 53 项时区候选与一组缩略图读取失败未改写。2865 项数据库日期成功，16 个扩展名错配仅隔离验证。未覆盖争议日期或重读存量视频。若出现错误归类或时间偏移，暂停该队列，回退 worker sharedate-1213-r2、API mosaic-1213-r1 和 web-date-align-20261213-r2 的 previous.tar.gz。按 20261213-date-reconcile/recovery 写前记录和逐文件备份核实当前版本后逐项恢复，镜像回退不还原数据。
+
 2026-12-13 Web 探索页错落展示主题，照片页合并随机浏览与排序
 - 来源 dev 5051f9344，沿用官方 v3.4.2，未同步上游。探索页按屏宽组合大图、横图与竖图，保留八个主题快照和最新入库 200 张的范围。最新封面最多四张，每 6.5 秒淡入切换，悬停、聚焦或减少动态效果时暂停。主题封面按评级、宽高比和分辨率选取，不写回相册。
 - UserSidebar 移除随机入口，MediaTimeline 右上角按拍摄时间最新优先、最旧优先或随机展示，默认最新。browse-preferences 按用户在当前浏览器保存排序，复用媒体、收藏、星级条件。RandomGallery 支持换一批并兼容旧 /random 链接。

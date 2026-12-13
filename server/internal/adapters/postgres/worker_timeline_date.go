@@ -23,6 +23,17 @@ func (s *IdentityStore) WorkerTimelineAsset(ctx context.Context, id string) (*po
 	if err != nil {
 		return nil, workerStoreFailure(err)
 	}
+	if a.Type == "IMAGE" {
+		var created *string
+		if err = s.pool.QueryRow(ctx, `SELECT (SELECT value->>'createdAt' FROM asset_metadata WHERE "assetId"=$1 AND key='mobile-app')`, id).Scan(&created); err != nil {
+			return nil, workerStoreFailure(err)
+		}
+		if created != nil {
+			if instant, e := time.Parse(time.RFC3339Nano, *created); e == nil {
+				a.MobileCreated = &instant
+			}
+		}
+	}
 	if a.BackupSourceID != nil && a.Type == "IMAGE" {
 		// 已关联的备份不能再用改写后的源文件执行旧恢复配方。
 		err = s.pool.QueryRow(ctx, `SELECT EXISTS (

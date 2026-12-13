@@ -25,6 +25,12 @@ func (s *WorkerTimelineStore) StartTimelineTask(ctx context.Context, id string) 
 
 // FinishWorkerTask 仍使用原共享账本SQL；失败返回给run的原处理错误分类。
 func (s *WorkerTimelineStore) FinishWorkerTask(ctx context.Context, task domain.WorkerTaskRef, outcome domain.WorkerJobOutcome) error {
+	if outcome == domain.TimelineExifUnsupported {
+		n, err := s.queries.FinishTimelineDatabaseDate(ctx, task.AssetID)
+		if err != nil || n > 0 {
+			return workerStoreFailure(err)
+		}
+	}
 	switch outcome {
 	case domain.TimelineSharedDate, domain.TimelineVideoPresent, domain.TimelineVideoMissing, domain.TimelineExifPresent, domain.TimelineExifProtected, domain.TimelineExifUnsupported:
 		_, err := s.pool.Exec(ctx, `UPDATE fork_asset_task_status SET status='skipped',"completedAt"=now(),"failedAt"=NULL,"updatedAt"=now(),"errorMessage"=$2 WHERE "taskName"='timeline-date-freeze' AND "assetId"=$1 AND status='running'`, task.AssetID, string(outcome))

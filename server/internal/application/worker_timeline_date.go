@@ -183,6 +183,20 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 			return "", err
 		}
 	}
+	if !asset.IsExternal && asset.BackupChecksum == nil {
+		if files, ok := s.files.(ports.WorkerContentOriginalFiles); ok {
+			path, cleanup, err = files.ResolveWorkerContentOriginal(ctx, path)
+			if err != nil {
+				return "", err
+			}
+		}
+	}
+	if asset.BackupChecksum != nil {
+		sum, e := s.files.WorkerTimelineChecksum(ctx, path)
+		if e != nil || sum != workerTimelineHex(asset.BackupChecksum) {
+			return "", errors.Join(errors.New("TIMELINE_BACKUP_MISMATCH"), cleanup())
+		}
+	}
 	if record == nil && manual == nil && asset.Initial && asset.DateTimeOriginal == nil && ValidOriginalDate(s.files.QuickOriginalDate(ctx, path)) {
 		if err := cleanup(); err != nil {
 			return "", err
@@ -198,9 +212,18 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		return "", readErr
 	}
 	hasOriginal := ValidOriginalDate(workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"]))
+	// 不可写格式无需解析全部写入证据。仅由账本在同一条 SQL 内确认照片记录的展示日期。
+	if timelineDatabaseFallback(tags, workerTimelineText(record["phase"])) {
+		return domain.TimelineExifUnsupported, nil
+	}
 	// 已存在的真实拍摄日期不重写。prepared/embedded 必须继续走恢复和签名验证。
 	if (record == nil || record["phase"] == "locked") && hasOriginal && (manual == nil || asset.DateTimeOriginal != nil) {
 		notes, _ := tags["dateNotices"].([]string)
+		for _, note := range notes {
+			if strings.HasPrefix(note, "[minor] Possibly incorrect maker notes offsets") && !timelineNoticeMatches(*asset, tags) {
+				return "", errors.New("TIMELINE_METADATA_WARNING")
+			}
+		}
 		if workerTimelineWarnings(tags) && len(notes) == 0 {
 			return "", errors.New("TIMELINE_METADATA_WARNING")
 		}
@@ -247,9 +270,6 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 	if !hasOriginal && (record == nil || record["phase"] == "locked") {
 		if asset.BackupChecksum != nil || asset.BackupSourceID != nil || !asset.IsExternal || asset.ChecksumAlgorithm != "sha1-path" {
 			return domain.TimelineExifProtected, nil
-		}
-		if kind := workerTimelineText(tags["File:FileType"]); kind != "" && kind != "JPEG" && kind != "PNG" {
-			return domain.TimelineExifUnsupported, nil
 		}
 		if _, present := tags["EXIF:ExifIFD:DateTimeOriginal"]; present {
 			return "", errors.New("TIMELINE_INVALID_ORIGINAL_DATE")
@@ -327,6 +347,12 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		}
 		return domain.TimelineExifPresent, nil
 	}
+	if record["phase"] == "locked" && manual == nil && asset.MobileCreated != nil {
+		instant, ok := workerTimelineParse(workerTimelineText(date["instant"]), "UTC")
+		if !ok || !asset.MobileCreated.Truncate(time.Second).Equal(instant.Truncate(time.Second)) {
+			return domain.TimelineExifProtected, nil
+		}
+	}
 	shared, protected, err := s.store.WorkerTimelineGroup(ctx, *asset, date)
 	if err != nil {
 		return "", err
@@ -335,9 +361,12 @@ func (s *WorkerTimelineDate) FreezeWorkerTimelineDate(ctx context.Context, id st
 		return domain.TimelineExifProtected, nil
 	}
 	// 一些 JPEG 把拍摄时间写在 IFD0。只读确认一致的组，不为移动标签而重写原片。
-	if len(shared) > 0 && record["phase"] == "locked" && manual == nil && tags["EXIF:IFD0:DateTimeOriginal"] != nil {
-		if !workerTimelineSharedExisting(tags, date) {
+	if record["phase"] == "locked" && manual == nil && tags["EXIF:IFD0:DateTimeOriginal"] != nil {
+		if !workerTimelineSharedExisting(tags, date) || (len(shared) == 0 && (asset.MobileCreated == nil || asset.DateTimeOriginal == nil || !asset.MobileCreated.Equal(*asset.DateTimeOriginal))) {
 			return domain.TimelineExifProtected, nil
+		}
+		if len(shared) == 0 {
+			return domain.TimelineExifPresent, nil
 		}
 		err = s.store.ConfirmWorkerTimelineGroup(ctx, *asset, date, shared, func() (string, error) {
 			return s.files.WorkerTimelineChecksum(ctx, asset.OriginalPath)
@@ -428,4 +457,27 @@ func ValidateTimelineSnapshot(path, root, id string, sum []byte) error {
 
 func workerTimelineSharedExisting(tags map[string]any, date ports.WorkerTimelineDate) bool {
 	return tags["File:FileType"] == "JPEG" && !workerTimelineWarnings(tags) && ValidOriginalDate(workerTimelineText(tags["EXIF:IFD0:DateTimeOriginal"])) && workerTimelineCompatibleOriginal(tags, date)
+}
+
+func timelineNoticeMatches(a ports.WorkerTimelineAsset, tags map[string]any) bool {
+	if a.MobileCreated == nil || a.DateTimeOriginal == nil || !a.MobileCreated.Equal(*a.DateTimeOriginal) {
+		return false
+	}
+	text := workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"])
+	if text != a.LocalDateTime.UTC().Format("2006:01:02 15:04:05") {
+		return false
+	}
+	if a.TimeZone != nil && *a.TimeZone != "" {
+		taken, ok := workerTimelineParse(text, *a.TimeZone)
+		return ok && taken.Equal(*a.DateTimeOriginal)
+	}
+	return true
+}
+
+func timelineDatabaseFallback(tags map[string]any, phase string) bool {
+	if phase != "" && phase != "locked" {
+		return false
+	}
+	kind := workerTimelineText(tags["File:FileType"])
+	return kind != "" && kind != "JPEG" && kind != "PNG" && (!ValidOriginalDate(workerTimelineText(tags["EXIF:ExifIFD:DateTimeOriginal"])) || workerTimelineWarnings(tags))
 }

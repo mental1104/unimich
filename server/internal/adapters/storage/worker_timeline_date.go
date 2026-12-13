@@ -483,11 +483,8 @@ func (s *WorkerTimelineFiles) PrepareWorkerTimelineFile(ctx context.Context, pat
 	random[6] = (random[6] & 15) | 64
 	random[8] = (random[8] & 63) | 128
 	uuid := fmt.Sprintf("%x-%x-%x-%x-%x", random[:4], random[4:6], random[6:8], random[8:10], random[10:])
-	ext := filepath.Ext(path)
-	// 部分设备将 JPEG 存为 .HEIC。仅暂存副本使用真实格式，原路径和备份扩展名保持不变。
-	if tags["File:FileType"] == "JPEG" && strings.EqualFold(ext, ".heic") {
-		ext = ".jpg"
-	}
+	// 部分导出程序用错扩展名。只修正临时副本，原件路径与备份沿用原后缀。
+	ext := timelineStageExtension(filepath.Ext(path), tags["File:FileType"])
 	stage := filepath.Join(filepath.Dir(path), ".immich-timeline-"+uuid+ext)
 	backup := filepath.Join(root, id, before+filepath.Ext(path))
 	defer func() {
@@ -821,4 +818,18 @@ func (s *WorkerTimelineFiles) RemoteOriginalDate(ctx context.Context, id, path s
 		return ""
 	}
 	return string(out[1:])
+}
+
+func timelineStageExtension(ext string, kind any) string {
+	switch kind {
+	case "JPEG":
+		if !strings.EqualFold(ext, ".jpg") && !strings.EqualFold(ext, ".jpeg") {
+			return ".jpg"
+		}
+	case "PNG":
+		if !strings.EqualFold(ext, ".png") {
+			return ".png"
+		}
+	}
+	return ext
 }

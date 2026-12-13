@@ -74,6 +74,24 @@ func (s *WorkerTimelineStore) timelineGroup(ctx context.Context, tx pgx.Tx, asse
 	if len(refs) == 0 {
 		return nil, true, nil
 	}
+	// 旧日期锁可能将 UTC 当成本地时间。出现手机时间与锁定瞬间不符时，不能仅凭库内一致就改写共享源。
+	for _, ref := range refs {
+		var stamp *string
+		q := `SELECT value->>'createdAt' FROM asset_metadata WHERE "assetId"=$1 AND key='mobile-app'`
+		if lock {
+			q += " FOR UPDATE"
+		}
+		err = tx.QueryRow(ctx, q, ref.id).Scan(&stamp)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, true, err
+		}
+		if stamp != nil {
+			mobile, e := time.Parse(time.RFC3339Nano, *stamp)
+			if e != nil || !mobile.Truncate(time.Second).Equal(instant.Truncate(time.Second)) {
+				return nil, true, nil
+			}
+		}
+	}
 	var path string
 	snapshot := `SELECT path FROM fork_iphone_source_snapshot WHERE "sourceId"=$1 AND checksum=$2`
 	if lock {

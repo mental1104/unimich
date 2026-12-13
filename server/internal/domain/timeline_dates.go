@@ -31,6 +31,7 @@ type TimelineDateTotals struct {
 	VideoDates     int64 `json:"videoDates"`
 	Written        int64 `json:"written"`
 	Existing       int64 `json:"existing"`
+	DatabaseOnly   int64 `json:"databaseOnly"`
 	Linked         int64 `json:"linked"`
 	Protected      int64 `json:"protected"`
 	Unsupported    int64 `json:"unsupported"`

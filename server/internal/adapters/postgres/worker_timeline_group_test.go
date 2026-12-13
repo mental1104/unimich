@@ -77,6 +77,7 @@ func TestTimelineGroup(t *testing.T) {
 		`UPDATE asset SET "backupChecksum"=decode(repeat('00',20),'hex') WHERE id=md5('2')::uuid`,
 		`UPDATE asset SET "backupMetadata"='broken' WHERE id=md5('2')::uuid`,
 		`INSERT INTO asset(id) VALUES(gen_random_uuid())`,
+		`INSERT INTO asset_metadata SELECT id,'mobile-app','{"createdAt":"2000-01-01T08:00:00Z"}' FROM asset`,
 		`DELETE FROM fork_iphone_source_snapshot`,
 		`UPDATE fork_asset_task_status SET status='running'`,
 		`INSERT INTO fork_iphone_upload_origin SELECT id FROM asset`,

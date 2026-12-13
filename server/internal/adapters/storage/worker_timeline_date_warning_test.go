@@ -216,3 +216,13 @@ func TestTimelineIncrementalTools(t *testing.T) {
 		t.Fatal("different date accepted")
 	}
 }
+
+func TestTimelineStageExtension(t *testing.T) {
+	for _, tc := range []struct{ ext, kind, want string }{
+		{".HEIC", "JPEG", ".jpg"}, {".png", "JPEG", ".jpg"}, {".jpg", "PNG", ".png"}, {".JPEG", "JPEG", ".JPEG"}, {".PNG", "PNG", ".PNG"},
+	} {
+		if got := timelineStageExtension(tc.ext, tc.kind); got != tc.want {
+			t.Fatal(tc, got)
+		}
+	}
+}
