@@ -211,7 +211,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 WHERE scope=? AND json_extract(payload,'$.source.localID')=?
                 """, [key, .text(job.source.localID)], map: Self.decodePhotoBackupJob)
                 if saved.contains(job) { continue }
-                guard job.stage == .queued, job.attempts == 0,
+                guard (job.stage == .queued || job.stage == .paused && job.failure == nil), job.attempts == 0,
                       !saved.contains(where: { $0.source == job.source || $0.completedPhysicalSource == job.source || $0.stage == .cancelled })
                 else { throw PhotoBackupStateError.invalidTransition }
                 end += 1
@@ -251,7 +251,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             """, [.text(scope.cacheNamespace)] + ids.map(SQLiteValue.text)) { $0.text(0) })
             let end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [.text(scope.cacheNamespace)]) ?? -1
             for source in sources where !seen.contains(source.localID) {
-                var job = PhotoBackupJob(source: source)
+                var job = PhotoBackupJob(source: source, nativeInsertion: true)
                 // 当前上传批次没有为新增项查重。暂停态可展示，但不能被正在执行的 Worker 领取。
                 job.pause()
                 try job.validate()
@@ -403,6 +403,13 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                                               [.text(scope.cacheNamespace), .text(job.id.uuidString)], map: Self.decodePhotoBackupJob),
                   saved.source == job.source else { throw PhotoBackupStateError.invalidTransition }
             try updatePhotoBackupRow(job, scope: scope, database: db)
+            // 当前版本已逐项回读成功，和旧回执退役在同一事务提交。
+            if job.stage == .completed, let prior = job.replacesInterruptedLive, saved.replacesInterruptedLive == prior,
+               var old = try db.queryOne("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? AND job_id=?",
+                                         [.text(scope.cacheNamespace), .text(prior.uuidString)], map: Self.decodePhotoBackupJob) {
+                old.retireInterruptedLive(after: job)
+                try updatePhotoBackupRow(old, scope: scope, database: db)
+            }
             try Task.checkCancellation()
         }
     }

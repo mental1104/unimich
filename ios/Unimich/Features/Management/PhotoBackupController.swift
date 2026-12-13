@@ -1015,6 +1015,7 @@ import Photos
             // AppShell feeds back into automaticLibraryChanged. Preserve refreshes
             // on errors or actual original work, including uncertain remote writes.
             var shouldPublishChanges = true
+            var followUpHistory = false
             var explicitVerificationIDs = Set<UUID>()
             let screenLease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
             screenLease.acquire()
@@ -1126,7 +1127,7 @@ import Photos
                         invalidateNativeCheckpoint = true
                         if mode.isNativeAutomatic {
                             self.writeDiagnostics(phase: "planningNativeJournal", force: true)
-                            let scannedJournal = try await Self.prepareNativeAutomaticJournal(journal, scan: scan, deferred: deferred)
+                            let scannedJournal = try await Self.prepareNativeAutomaticJournal(journal, scan: scan, deferred: deferred, insertedIDs: changes?.insertedIDs ?? [])
                             try validateNative()
                             journal = scannedJournal.journal
                             originalPairVerificationIDs.formUnion(scannedJournal.refreshed)
@@ -1160,6 +1161,11 @@ import Photos
                                 let resumed = recoveredInterrupted.ids
                                 originalPairVerificationIDs.formUnion(resumed)
                                 self.nativeInterruptedRecoveryCount += resumed.count
+                            }
+                            if journal.prioritizeNativeInsertions() {
+                                followUpHistory = journal.jobs.contains { $0.stage == .paused }
+                            } else {
+                                originalPairVerificationIDs.formUnion(journal.planInterruptedLiveReplacements(scan))
                             }
                             if !mode.isBackground, let matches = self.localMatches, !journal.jobs.contains(where: { $0.stage == .queued }) {
                                 let stale = journal.pendingAliasChecks()
@@ -1323,6 +1329,9 @@ import Photos
                 }
                 try Self.validate(manager, owner: owner, scope: scope)
                 if mode.isNativeAutomatic {
+                    if followUpHistory, !mode.isBackground, !result.stopped {
+                        self.automaticRequested = true
+                    }
                     shouldPublishChanges = result.completed > 0 || result.failed > 0 || result.sourceRefreshCount > 0
                     if result.sourceRefreshCount > 0, !result.stopped, self.nativeSourceRefreshesRemaining > 0 {
                         // 同一自动执行周期最多主动重扫一次；持续变化转明确失败，不创建扫描或上传死循环。
@@ -1449,11 +1458,11 @@ import Photos
     /// 自动备份恢复与主相簿共用前台；整份任务校验和纯索引准备离开MainActor。
     /// 这里只计算值；调用方在每次await后重核账号、授权和取消，持久化及上传仍走原协调器。
     @concurrent private static func prepareNativeAutomaticJournal(_ initial: PhotoBackupJournal, scan: PhotoBackupLibraryScan,
-                                                                  deferred: Set<PhotoBackupSource>) async throws -> (journal: PhotoBackupJournal, refreshed: Set<UUID>)
+                                                                  deferred: Set<PhotoBackupSource>, insertedIDs: Set<String>) async throws -> (journal: PhotoBackupJournal, refreshed: Set<UUID>)
     {
         try Task.checkCancellation()
         var journal = initial
-        try journal.applyNativeAutomaticLibraryScan(scan, deferredSources: deferred)
+        try journal.applyNativeAutomaticLibraryScan(scan, deferredSources: deferred, insertedIDs: insertedIDs)
         // 已有安全任务仍交给 preflight 核实迟到的远端关联；展示匹配不能让它永久停在取消状态。
         let refreshed = try journal.resumeRefreshedNativeSources(Set(scan.sources))
         try Task.checkCancellation()
@@ -1613,7 +1622,9 @@ import Photos
             try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
         }
         try plan.validate(sources: Set(queued.map(\.source)))
-        if !plan.allowed.isEmpty {
+        if !plan.allowed.isEmpty, queued.allSatisfy({ $0.nativeInsertion == true && $0.attempts == 0 }) {
+            plan.precompute = false
+        } else if !plan.allowed.isEmpty {
             let baseline = await transferBaseline(scope)
             if let phase = try baseline.phase() {
                 plan.precompute = phase == .populated

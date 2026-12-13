@@ -64,6 +64,9 @@ nonisolated struct PhotoBackupJob: Codable, Equatable, Identifiable, Sendable {
     let source: PhotoBackupSource
     private(set) var stage: Stage
     private(set) var attempts: Int
+    // 仅持久变更游标确认的新增项可省略首次指纹预读。旧任务解码为 nil。
+    let nativeInsertion: Bool?
+    let replacesInterruptedLive: UUID?
     private(set) var motionAssetID: UUID?
     private(set) var primaryAssetID: UUID?
     /// 本次已实际导出并发送/查重的主体SHA1；旧任务缺字段保持nil，不能以旧UUID猜测原图证明。
@@ -103,12 +106,31 @@ nonisolated struct PhotoBackupJob: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// source为用户明确选中的当前版本；id为本地任务身份，不作为服务端资产ID使用。
-    init(source: PhotoBackupSource, id: UUID = UUID()) {
+    init(source: PhotoBackupSource, id: UUID = UUID(), nativeInsertion: Bool = false, replacesInterruptedLive: UUID? = nil) {
+        self.nativeInsertion = nativeInsertion ? true : nil
+        self.replacesInterruptedLive = replacesInterruptedLive
         self.id = id
         self.source = source
         stage = .queued
         attempts = 0
         primaryWasDuplicate = false
+    }
+
+    func canReplaceInterruptedLive(with current: PhotoBackupSource) -> Bool {
+        guard stage == .paused, failure == .interrupted, attempts > 0,
+              source.kind == .livePhoto, current.kind == .livePhoto, current.localID == source.localID,
+              let old = source.modifiedAt, let new = current.modifiedAt, new > old,
+              new.timeIntervalSince1970.isFinite, old.timeIntervalSince1970.isFinite,
+              motionAssetID != nil, primaryAssetID == nil, primaryChecksum == nil, !primaryWasDuplicate else { return false }
+        return true
+    }
+
+    mutating func retireInterruptedLive(after verified: PhotoBackupJob) {
+        guard verified.replacesInterruptedLive == id, verified.stage == .completed,
+              verified.primaryChecksum != nil, verified.motionAssetID != nil,
+              canReplaceInterruptedLive(with: verified.source) else { return }
+        stage = .cancelled
+        failure = .sourceChanged
     }
 
     /// 只验证当前任务的持久化不变量，供单项检查点使用；不把回执存在等同于已完成服务器验证。
@@ -607,7 +629,7 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
     /// Foreground-only native scheduling never revives failed/cancelled/unknown work or changes cloud consent.
     /// New current candidates are appended once; only never-attempted paused work may return to queued.
     @discardableResult mutating func applyNativeAutomaticLibraryScan(_ scan: PhotoBackupLibraryScan,
-                                                                     deferredSources: Set<PhotoBackupSource> = []) throws -> Int
+                                                                     deferredSources: Set<PhotoBackupSource> = [], insertedIDs: Set<String> = []) throws -> Int
     {
         try validate(namespace: namespace)
         guard version == 5, scanSource == .nativeLibrary, nativeForegroundBackupEnabled == true,
@@ -624,9 +646,45 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
             }
         }
         let additions = scan.sources.filter { candidates.contains($0) && !existing.contains($0) }
-        jobs.append(contentsOf: additions.map { PhotoBackupJob(source: $0) })
+        jobs.append(contentsOf: additions.map { PhotoBackupJob(source: $0, nativeInsertion: insertedIDs.contains($0.localID)) })
         try validate(namespace: namespace)
         return additions.count
+    }
+
+    /// 新增原片独占本轮，旧任务等下一轮独立核验，避免历史错误阻断新照片。
+    mutating func prioritizeNativeInsertions() -> Bool {
+        guard jobs.contains(where: { $0.stage == .queued && $0.nativeInsertion == true && $0.attempts == 0 }) else { return false }
+        for index in jobs.indices where jobs[index].stage == .queued && (jobs[index].nativeInsertion != true || jobs[index].attempts > 0) {
+            jobs[index].pause()
+        }
+        return true
+    }
+
+    /// 只为单一、仅收到视频回执的中断任务创建当前版本。新任务从零开始，绝不跨版本拼接。
+    mutating func planInterruptedLiveReplacements(_ scan: PhotoBackupLibraryScan) -> Set<UUID> {
+        guard scanSource == .nativeLibrary, nativeForegroundBackupEnabled == true,
+              !jobs.contains(where: { $0.stage == .queued || $0.stage.isInFlight }) else { return [] }
+        let interrupted = jobs.filter { $0.stage == .paused && $0.failure == .interrupted && $0.motionAssetID != nil }
+        guard !interrupted.isEmpty else { return [] }
+        let ids = Set(interrupted.map(\.source.localID))
+        let current = Dictionary(uniqueKeysWithValues: scan.sources.filter { ids.contains($0.localID) }.map { ($0.localID, $0) })
+        let histories = Dictionary(grouping: jobs.filter { ids.contains($0.source.localID) }, by: { $0.source.localID })
+        var planned = Set<UUID>()
+        for old in interrupted {
+            guard let source = current[old.source.localID], old.canReplaceInterruptedLive(with: source),
+                  let history = histories[old.source.localID] else { continue }
+            if history.count == 1 {
+                let replacement = PhotoBackupJob(source: source, replacesInterruptedLive: old.id)
+                jobs.append(replacement)
+                planned.insert(replacement.id)
+            } else if history.count == 2, let saved = history.first(where: { $0.replacesInterruptedLive == old.id }),
+                      saved.source == source, saved.stage == .paused, saved.attempts == 0, saved.failure == nil,
+                      let index = jobs.firstIndex(where: { $0.id == saved.id }) {
+                jobs[index].queueForVerification()
+                planned.insert(saved.id)
+            }
+        }
+        return planned
     }
 
     /// 增量游标已剔除后来匹配的源。只复核从未开始、没有回执且没有同源冲突的历史项。

@@ -8,6 +8,52 @@ import Testing
 /// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test func insertionPrecedesOldQueueEvenWithPopulatedBaseline() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let state = BackupTransferBaseline(file: await f.store.databaseFiles(scope: f.scope).catalog.appendingPathExtension("transfer"))
+            try state.save(.populated)
+            let legacy = nativeAutomaticAsset("legacy", at: 2)
+            let fresh = nativeAutomaticAsset("fresh", at: 3)
+            f.port.assets += [legacy, fresh]
+            var journal = try await f.journal()
+            try journal.applyNativeAutomaticLibraryScan(.plan(f.port.assets), insertedIDs: ["fresh"])
+            try await f.store.savePhotoBackups(journal, scope: f.scope)
+            await f.activate()?.value
+            #expect(f.exporter.observations.map(\.localID) == ["fresh", "legacy"])
+            // 两份合成导出字节相同，旧项应命中新增项，只有一次实际上传。
+            #expect(f.server.counts == [1, 1, 2, 0])
+            #expect(f.server.direct.withLock { $0 } == 1)
+        }
+    }
+
+    @Test func changedInterruptedLiveUsesFreshReceiptsAndRetiresAtomically() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let initial = try await f.journal()
+            let current = PhotoBackupSource(localID: "pair", modifiedAt: Date(timeIntervalSince1970: 3), kind: .livePhoto)
+            let scan = try PhotoBackupLibraryScan.plan([.init(source: current, capturedAt: nil)])
+            var partial = PhotoBackupJob(source: .init(localID: "pair", modifiedAt: Date(timeIntervalSince1970: 2), kind: .livePhoto))
+            try partial.begin(); try partial.exported(); try partial.recordMotion(UUID()); partial.pause()
+            var journal = PhotoBackupJournal(header: initial.header, jobs: [partial])
+            var cancelled = partial
+            cancelled.cancel()
+            var blocked = PhotoBackupJournal(header: initial.header, jobs: [cancelled])
+            #expect(blocked.planInterruptedLiveReplacements(scan).isEmpty)
+            let ids = journal.planInterruptedLiveReplacements(scan)
+            var replacement = try #require(journal.jobs.last)
+            #expect(ids == [replacement.id] && replacement.source == current && replacement.motionAssetID == nil)
+            try await f.store.savePhotoBackups(journal, scope: f.scope)
+            try replacement.begin(); try replacement.exported(); try replacement.recordMotion(UUID())
+            try replacement.recordPrimary(UUID(), duplicate: false, checksum: nativeAutomaticDigest)
+            try await f.store.savePhotoBackupJob(replacement, scope: f.scope)
+            #expect(try await f.journal().jobs.first == partial)
+            try replacement.confirmVerifiedReceipt()
+            try await f.store.savePhotoBackupJob(replacement, scope: f.scope)
+            let saved = try await f.journal()
+            #expect(saved.jobs.first?.stage == .cancelled && saved.jobs.first?.failure == .sourceChanged)
+            #expect(saved.jobs.first?.motionAssetID == partial.motionAssetID && saved.jobs.last == replacement)
+        }
+    }
+
     @Test func emptyLibrarySkipsPreflightAndPersists() async throws {
         try await withNativeAutomatic(enabled: true) { f in
             f.server.initialCount.withLock { $0 = 0 }
