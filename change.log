@@ -1,3 +1,7 @@
+2026-12-13 修正编辑相册弹窗的名称标签
+- dev 6d850238b，沿用官方 v3.4.2，未同步上游。AlbumEditModal.svelte 改用已有 album_name，简体中文显示“相册名称”。保留 Fork 分组和线上视频日期更新，不改通用翻译、API、数据库或原生端。
+- Mac mini 复用 Web 依赖，ESLint、Vite 构建通过。Chromium 在本地与 NAS Web 使用模拟相册验证标签与原名称，未验证真实账号或原生端。回退可还原该行重建 Web，发布前备份在 web-album-label-20261213/previous.tar.gz。
+
 2026-12-13 照片版本与相似场景分开展示
 - dev b20c8fb8d，沿用官方 v3.4.2 基线，本次未同步上游。API 以 05d163998 加已上线的 zonescope 改动构建，核对 c4ef9e945 后仅本轮服务端差异。保留 Fork 版本配对、独立场景服务和视觉查重，未修改调度、数据库与原片。
 - Thumbnail、Timeline、AssetViewer 按可见批次查询本人图片组的版本证据，无法确认的保留中性标签，相册内限制成员。QueueGraph、PipelineNode 和 pipeline-runtime 分列 EXIF 版本配对与 CLIP 场景复核，按发布快照统计候选组。Go photo_versions、scene_progress 和 httpapi 新增私有 POST /api/fork/photo-versions/query 与管理员 GET /api/admin/fork/scene-progress，原接口及 SDK 不变。

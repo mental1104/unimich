@@ -64,7 +64,7 @@
     <AlbumCover {album} class="hidden size-50 shadow-lg sm:flex" />
 
     <div class="flex grow flex-col gap-4">
-      <Field label={$t('name')}>
+      <Field label={$t('album_name')}>
         <Input bind:value={albumName} />
       </Field>
 
