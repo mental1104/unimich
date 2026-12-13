@@ -2,6 +2,7 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { Route } from '#lib/route.ts';
+import { exploreThemes, isExploreTheme } from '#lib/utils/explore-themes.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import {
   AlbumUserRole,
@@ -52,14 +53,19 @@ export const getAllAlbumsQuery = (filter: AlbumsFilter = {}) =>
   queryOptions({
     queryKey: albumsQueryKey,
     queryFn: ({ signal }) => getAllAlbums({}, { signal }),
-    select: (albums) => albums.filter(matchesFilter(filter)),
+    select: (albums) => albums.filter((album) => !isExploreTheme(album)).filter(matchesFilter(filter)),
   });
+
+export const getExploreThemesQuery = () => queryOptions({ ...getAllAlbumsQuery(), select: exploreThemes });
 
 export const getRecentAlbumsQuery = () =>
   queryOptions({
     ...getAllAlbumsQuery(),
     select: (albums) =>
-      [...albums].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 3),
+      albums
+        .filter((album) => !isExploreTheme(album))
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        .slice(0, 3),
   });
 
 export const getAlbumQuery = (id: string) =>
@@ -72,6 +78,7 @@ export const getAlbumsByAssetQuery = (assetId: string) =>
   queryOptions({
     queryKey: [...albumsQueryKey, 'asset', assetId],
     queryFn: ({ signal }) => getAllAlbums({ assetId }, { signal }),
+    select: (albums) => albums.filter((album) => !isExploreTheme(album)),
   });
 
 export const getAlbumStatisticsQuery = () =>

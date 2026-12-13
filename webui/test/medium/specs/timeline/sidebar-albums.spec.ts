@@ -68,7 +68,7 @@ test('edits recent albums in place and leaves viewer links alone', async ({ page
   await page.setViewportSize({ width: 1440, height: 960 });
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await page.route('**/api/fork/search-presets/catalog', (route) =>
-    route.fulfill({ json: { folders: [], presets: [] } }),
+    route.fulfill({ json: { folders: [{ id: crypto.randomUUID(), name: 'Japan' }], presets: [] } }),
   );
   await page.route('**/api/fork/album-categories', (route) => route.fulfill({ json: { categories: [], groups: [] } }));
   const owner = factory.user();
@@ -94,7 +94,7 @@ test('edits recent albums in place and leaves viewer links alone', async ({ page
   await link(AlbumUserRole.Viewer).click({ button: 'right' });
   await expect(dialog).toHaveCount(0);
   await link(AlbumUserRole.Editor).click({ button: 'right' });
-  const name = dialog.getByRole('textbox', { name: 'name', exact: true });
+  const name = dialog.getByRole('textbox', { name: 'album_name', exact: true });
   await expect(name).toHaveValue(AlbumUserRole.Editor);
   await name.fill('Discard');
   await page.keyboard.press('Escape');
