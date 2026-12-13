@@ -83,9 +83,33 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 	if err != nil || record.Failure != "" {
 		t.Fatal("Synthetic inspection failed")
 	}
+	// 同一资产的不同半份证据不能累加，也不能提前推进全库进度。
+	assertCoverage := func(ready int64) {
+		t.Helper()
+		counts, err := catalog.ContentIndexCounts(ctx)
+		if err != nil || counts.Total != 1 || counts.Ready != ready || counts.Pending != 1-ready {
+			t.Fatalf("Unexpected inventory coverage: %+v, %v", counts, err)
+		}
+	}
+	for _, missing := range []string{"sha1", "sha256", "fingerprint"} {
+		partial := record
+		switch missing {
+		case "sha1":
+			partial.Evidence.FileSHA1 = nil
+		case "sha256":
+			partial.Evidence.FileSHA256 = nil
+		case "fingerprint":
+			partial.Evidence.Fingerprint = ""
+		}
+		if ok, cause := catalog.RecordInventory(ctx, partial); ok || cause == nil {
+			t.Fatalf("Accepted evidence without %s", missing)
+		}
+		assertCoverage(0)
+	}
 	if ok, err := catalog.RecordInventory(ctx, record); err != nil || !ok {
 		t.Fatal("Synthetic evidence missing")
 	}
+	assertCoverage(1)
 	// 重入时即使自动解析给出本体候选，也必须沿用已落盘的整文件枚举。
 	changed := record
 	changed.Evidence.Kind, changed.Evidence.Format, changed.Evidence.Fingerprint = "image-body", "JPEG", strings.Repeat("a", 64)
@@ -101,6 +125,7 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 	if ok, cause := catalog.RecordInventory(ctx, failed); cause != nil || !ok {
 		t.Fatal("Failure record was not persisted")
 	}
+	assertCoverage(0)
 	var method, hash string
 	if cause = pool.QueryRow(ctx, `SELECT kind,encode("fileSHA256",'hex') FROM fork_content_index WHERE "assetId"=$1`, original).Scan(&method, &hash); cause != nil || method != "whole-file" || hash == "" {
 		t.Fatal("Failure erased recorded method")
@@ -108,6 +133,7 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 	if ok, cause := catalog.RecordInventory(ctx, changed); cause != nil || !ok {
 		t.Fatal("Failed entry lost its previous method on reentry")
 	}
+	assertCoverage(1)
 	generation, err := catalog.PhotoInventoryGeneration(ctx)
 	if err != nil {
 		t.Fatal(err)

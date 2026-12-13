@@ -1,3 +1,8 @@
+2026-12-13 内容指纹按同一资产版本联合核验
+- 来源 dev 3f236cea4，沿用官方 v3.4.2，未同步上游。i18n/en.json 与 zh_Hans.json 在单条进度与统计说明中标明 SHA-1 和内容指纹共同就绪。沿用 Fork 的 RecordInventory、版本约束和 ContentIndexCounts 逐资产统计，不累加手机匹配进度。无 API、数据库、调度或原生端变更。
+- Mac mini 复用依赖。content_photo_test 在隔离 PostgreSQL 17 验证缺少任一摘要或内容指纹不计数、完整计一次、失败与重试；Go vet、Web 类型检查、Svelte、ESLint、构建、23 项单测和 queues.spec 等 Chromium 本地及 NAS 各 9 项模拟接口测试通过。只读执行生产覆盖查询 178248/178248，未读原片、未触发回填。真实管理员会话和原生客户端未验证。
+- NAS Web 入口与静态摘要校验及健康检查通过。Mac 临时构建约 335 MiB 移至废纸篓，NAS 清理暂存和传输包。若展示异常，恢复 web-fp-atomic-20261213/previous.tar.gz 与保留的静态资源并重启服务。
+
 2026-12-13 内容指纹节点统一全库核验进度
 - 来源 dev 3fa8b17d8，沿用官方 v3.4.2，未同步上游。Fork Web QueueGraph、PipelineNode、pipeline-runtime 和英简翻译只展示全库指纹覆盖，去掉重叠的手机匹配与外部图库子进度。手机匹配状态不再影响节点，控制面移至系统设置的任务设置。保留 SHA-1 兼容计算，无 API、数据库、调度及原生客户端变化。
 - Mac mini 内置盘复用依赖，隔离构建修正 SvelteKit 生成类型路径后 TypeScript、Svelte、ESLint、Vite、23 项单测通过。Chromium 本地及 NAS Web 各 9 项队列测试通过（模拟接口），真实管理员会话及原生客户端未验证。NAS 1317 个文件、线上入口摘要和健康检查通过，未重跑任务。Mac 临时构建与包约 174 MiB 移入废纸篓，NAS 清理暂存和传输包。若进度或操作异常，恢复 web-fp-single-20261213/previous.tar.gz 与保留的旧静态资源并重启 Web 服务。

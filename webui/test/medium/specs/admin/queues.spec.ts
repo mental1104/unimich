@@ -236,6 +236,9 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   expect(await node.boundingBox()).toEqual(initial);
   const fingerprints = canvas.getByRole('button', { name: /content_inventory.node/ });
   await expect(fingerprints).toContainText('55 / 100');
+  const verified = fingerprints.getByRole('progressbar', { name: 'content_inventory.index' });
+  await expect(verified).toHaveAttribute('value', '55');
+  await expect(verified).toHaveAttribute('max', '100');
   await expect(fingerprints.getByRole('progressbar')).toHaveCount(1);
   await fingerprints.click();
   await expect(panel.getByRole('button', { name: 'pipeline.date' })).toBeVisible();
