@@ -5,7 +5,6 @@ import (
 	"errors"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
-	"strings"
 )
 
 // PlanContentIndex 通过 UUID 索引一次生成每百条一个的范围，规划阶段不加载原片和恢复配方。
@@ -79,17 +78,20 @@ func (s *ContentCatalog) ContentIndexCounts(ctx context.Context) (domain.Content
 	return out, rows.Err()
 }
 
-// ContentIndexSignature 在 ctx 下同时核对源版本、完整摘要和真实文件签名；不可变版本可直接复用。
+// ContentIndexSignature 复用已计算的字节摘要。路径和文件状态是缓存失效条件，不持久依赖设备号或挂载卷。
 func (s *ContentCatalog) ContentIndexSignature(ctx context.Context, source domain.ContentInventorySource, signature string) (bool, error) {
+	var bound bool
+	var saved string
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fork_asset_version v JOIN fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=$1 AND v.current AND o.state='ready' AND o."fingerprintVersion"=1),
+ COALESCE((SELECT i.signature::jsonb->>'file' FROM fork_content_index i JOIN asset a ON a.id=i."assetId" WHERE a.id=$1 AND a."updateId"=$3 AND NOT a."isOffline" AND i."fingerprintVersion"=1 AND i.status='ready'
+ AND i.signature::jsonb->>'path'=$2 AND i."fileSHA1"=$4 AND octet_length(i."fileSHA1")=20 AND octet_length(i."fileSHA256")=32),'')`, source.ID, source.Path, source.UpdateID, source.Checksum).Scan(&bound, &saved)
+	hint := domain.ContentFileHint(signature)
+	return bound || (hint != "" && hint == domain.ContentFileHint(saved)), err
+}
+
+// InventoryBytesMatch 仅在不能复用缓存时比较重新读取的原片摘要，不修改已登记的索引。
+func (s *ContentCatalog) InventoryBytesMatch(ctx context.Context, r domain.ContentInventoryRecord) (bool, error) {
 	var valid bool
-	filesystem, suffix := "", ""
-	if strings.HasPrefix(source.Filesystem, "fs1:") && len(strings.Split(signature, ":")) == 5 {
-		filesystem = source.Filesystem
-		_, suffix, _ = strings.Cut(signature, ":")
-	}
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fork_asset_version v JOIN fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=$1 AND v.current AND o.state='ready') OR EXISTS(
- SELECT 1 FROM fork_content_index i JOIN asset a ON a.id=i."assetId" WHERE a.id=$1 AND a."updateId"=$4 AND i."fingerprintVersion"=1 AND i.status='ready'
- AND i.signature::jsonb->>'path'=$2 AND (i.signature::jsonb->>'file'=$3 OR ($6::text<>'' AND i.signature::jsonb->>'filesystem'=$6 AND i.signature::jsonb->>'file' ~ '^[0-9]+:[0-9]+:[0-9]+:-?[0-9]+:-?[0-9]+$' AND substring(i.signature::jsonb->>'file' FROM position(':' IN i.signature::jsonb->>'file')+1)=$7))
- AND ($5::bytea IS NULL OR i."fileSHA1"=$5::bytea) AND octet_length(i."fileSHA256")=32)`, source.ID, source.Path, signature, source.UpdateID, source.Checksum, filesystem, suffix).Scan(&valid)
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM fork_content_index i JOIN asset a ON a.id=i."assetId" WHERE a.id=$1 AND a."updateId"=$2 AND NOT a."isOffline" AND i.status='ready' AND i."fingerprintVersion"=1 AND i.signature::jsonb->>'path'=$3 AND i."fileSHA1"=$4 AND i."fileSHA256"=$5)`, r.Source.ID, r.Source.UpdateID, r.Source.Path, r.Evidence.FileSHA1, r.Evidence.FileSHA256).Scan(&valid)
 	return valid, err
 }

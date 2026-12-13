@@ -161,9 +161,10 @@ func (s *Uploads) Prepare(ctx context.Context, input domain.StagedMedia) (*domai
 		if cause != nil {
 			return nil, nil, cause
 		}
-		if signature != candidate.Signature || !bytes.Equal(actual.FileSHA256, candidate.Evidence.FileSHA256) {
+		if !actual.MatchesFile(candidate.Evidence) {
 			return nil, nil, errors.New("Legacy content changed")
 		}
+		candidate.Signature = signature
 		candidate.Evidence = actual
 		retired = &candidate
 		break

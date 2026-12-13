@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"golang.org/x/sync/errgroup"
 	"os"
 	"strconv"
 	"time"
@@ -250,7 +251,7 @@ func remoteInventoryParallelism(raw string, fallback, maximum int) (int, error) 
 }
 
 // verifyInventoryCoverage 检查每条未绑定资产的真实文件签名与索引；遇到失败就阻止父节点完成。
-// 不重新读取全部文件字节；inode/时间/大小变化必须新建回填任务重算，不把未知源当作不存在。
+// 已验证的摘要和状态一致时不重读，状态变化或缺少独立校验值时复核逻辑原片字节。
 func verifyInventoryCoverage(ctx context.Context, pool *pgxpool.Pool, catalog *postgres.ContentCatalog, files *storage.ContentFiles, checkpoint func(any) error) error {
 	after := "00000000-0000-0000-0000-000000000000"
 	count := 0
@@ -262,32 +263,52 @@ func verifyInventoryCoverage(ctx context.Context, pool *pgxpool.Pool, catalog *p
 		if len(page) == 0 {
 			break
 		}
+		// 文件状态核验有界并行，完整读取最多同时一个，避免多份恢复缓冲区挤占内存。
+		var reads = make(chan struct{}, 1)
+		group, child := errgroup.WithContext(ctx)
+		group.SetLimit(8)
 		for _, source := range page {
-			var bound bool
-			if err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=$1 AND v.current AND o.state='ready')`, source.ID).Scan(&bound); err != nil {
-				return err
-			}
-			if !bound {
-				signature, e := files.InventorySignature(ctx, source)
+			group.Go(func() error {
+				var bound bool
+				if e := pool.QueryRow(child, `SELECT EXISTS(SELECT 1 FROM public.fork_asset_version v JOIN public.fork_content_object o ON o.id=v."contentId" WHERE v."assetId"=$1 AND v.current AND o.state='ready' AND o."fingerprintVersion"=1)`, source.ID).Scan(&bound); e != nil || bound {
+					return e
+				}
+				signature, e := files.InventorySignature(child, source)
 				if e != nil {
 					return errors.New("Inventory source changed")
 				}
-				// 显式封存和有序回填使用同一卷身份、路径、文件签名和摘要检查。
-				source.Filesystem, err = files.InventoryFilesystem(ctx, source)
-				if err != nil {
-					return err
+				valid, e := catalog.ContentIndexSignature(child, source, signature)
+				if e != nil || valid {
+					return e
 				}
-				valid, err := catalog.ContentIndexSignature(ctx, source, signature)
-				if err != nil {
-					return err
+				select {
+				case reads <- struct{}{}:
+					defer func() { <-reads }()
+				case <-child.Done():
+					return child.Err()
+				}
+				record, e := files.InspectInventory(child, source)
+				if e != nil {
+					return e
+				}
+				if record.Failure != "" {
+					return errors.New("Inventory source unavailable")
+				}
+				valid, e = catalog.InventoryBytesMatch(child, record)
+				if e != nil {
+					return e
 				}
 				if !valid {
-					return errors.New("Inventory coverage incomplete")
+					return errors.New("Inventory bytes changed")
 				}
-			}
-			count++
-			after = source.ID
+				return nil
+			})
 		}
+		if err = group.Wait(); err != nil {
+			return err
+		}
+		count += len(page)
+		after = page[len(page)-1].ID
 		if err = checkpoint(struct{ Checked int }{count}); err != nil {
 			return err
 		}

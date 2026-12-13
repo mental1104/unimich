@@ -48,8 +48,3 @@ type PendingOrderedContentIndexStore interface {
 	OrderedContentIndexStore
 	PlanPendingInventory(context.Context) ([]domain.ContentInventoryOrder, error)
 }
-
-// ContentIndexFilesystem 提供稳定文件系统标识，设备号变化时仍须核对同一文件系统和文件身份。
-type ContentIndexFilesystem interface {
-	InventoryFilesystem(context.Context, domain.ContentInventorySource) (string, error)
-}

@@ -48,10 +48,8 @@ func (s *ContentFiles) InspectInventory(ctx context.Context, source domain.Conte
 		return result, nil
 	}
 	defer file.Close()
-	result.Filesystem, err = contentFilesystem(file)
-	if err != nil {
-		return result, err
-	}
+	// 仅保留历史格式兼容信息，无法查询卷标识不影响字节核验。
+	result.Filesystem, _ = contentFilesystem(file)
 
 	var evidence domain.ContentEvidence
 	if len(source.Recovery) == 0 {

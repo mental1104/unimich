@@ -68,7 +68,7 @@ func (s *ContentFiles) CheckLegacySignature(ctx context.Context, source domain.L
 	if err != nil {
 		return err
 	}
-	if actual != source.Signature {
+	if hint := domain.ContentFileHint(actual); hint == "" || hint != domain.ContentFileHint(source.Signature) || len(source.Evidence.FileSHA256) != sha256.Size {
 		return errors.New("Legacy content source changed")
 	}
 	return nil
@@ -137,7 +137,7 @@ func (s *ContentFiles) OpenLegacyVersion(ctx context.Context, legacy domain.Lega
 	if err != nil {
 		return nil, err
 	}
-	if signature != legacy.Signature {
+	if hint := domain.ContentFileHint(signature); hint == "" || hint != domain.ContentFileHint(legacy.Signature) {
 		_ = file.Close()
 		return nil, errors.New("Legacy source changed")
 	}

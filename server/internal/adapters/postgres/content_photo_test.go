@@ -227,7 +227,7 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 			t.Fatal("Verified source selected again")
 		}
 	}
-	// 模拟同一文件系统重挂后设备号变化；卷身份、inode、大小和纳秒时间全部相同才复用。
+	// 挂载标识变化不影响字节证据。时间或摘要变化仍要求重新读取。
 	fs, err := files.InventoryFilesystem(ctx, source)
 	if err != nil || fs == "" {
 		t.Fatal(err)
@@ -247,8 +247,8 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 		t.Fatal("Device-only change invalidated same filesystem", err)
 	}
 	source.Filesystem = "fs1:other-volume"
-	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || valid {
-		t.Fatal("Different filesystem reused evidence", err)
+	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || !valid {
+		t.Fatal("Volume identity was used as content identity", err)
 	}
 	source.Filesystem = fs
 	parts := strings.Split(originalSignature, ":")
@@ -260,8 +260,24 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 	if ok, err = catalog.RecordInventory(ctx, record); err != nil || !ok {
 		t.Fatal(err)
 	}
-	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || valid {
-		t.Fatal("Legacy unknown filesystem guessed device equivalence", err)
+	if valid, err := catalog.ContentIndexSignature(ctx, source, originalSignature); err != nil || !valid {
+		t.Fatal("Remount invalidated legacy binary evidence", err)
+	}
+	if match, err := catalog.InventoryBytesMatch(ctx, record); err != nil || !match {
+		t.Fatal("Revalidated file rejected", err)
+	}
+	differentDigest := record
+	differentDigest.Evidence.FileSHA256 = append([]byte(nil), record.Evidence.FileSHA256...)
+	differentDigest.Evidence.FileSHA256[0] ^= 1
+	if match, err := catalog.InventoryBytesMatch(ctx, differentDigest); err != nil || match {
+		t.Fatal("Different binary accepted", err)
+	}
+	for _, checksum := range [][]byte{nil, []byte("wrong")} {
+		stale := source
+		stale.Checksum = checksum
+		if valid, err := catalog.ContentIndexSignature(ctx, stale, originalSignature); err != nil || valid {
+			t.Fatal("Missing or different digest reused cached evidence", err)
+		}
 	}
 	record.Signature = originalSignature
 	record.Filesystem = fs

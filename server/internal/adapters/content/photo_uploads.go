@@ -84,8 +84,8 @@ func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*
 			if cause != nil {
 				return nil, nil, cause
 			}
-			// 只验证命中源；签名变化或无法恢复均阻断本次请求，不靠旧索引认定相同。
-			if record.Failure != "" || record.Signature != candidate.Signature || record.Evidence.Kind != evidence.Kind || record.Evidence.Format != evidence.Format || record.Evidence.Fingerprint != evidence.Fingerprint || !bytes.Equal(record.Evidence.FileSHA256, candidate.Evidence.FileSHA256) {
+			// 只验证命中源；完整摘要变化或无法恢复均阻断本次请求，不靠旧索引认定相同。
+			if record.Failure != "" || record.Evidence.Kind != evidence.Kind || record.Evidence.Format != evidence.Format || record.Evidence.Fingerprint != evidence.Fingerprint || !record.Evidence.MatchesFile(candidate.Evidence) {
 				return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media source changed; retry after verification"}
 			}
 		}

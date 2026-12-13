@@ -1,3 +1,10 @@
+## 2026-12-13 内容指纹跨挂载复用与二进制核验
+
+- 来源 dev 7a4ffe9ab，沿用官方 v3.4.2 基线，本轮未同步上游。保留 Fork 内容索引和自动封存。Go content-inventory、domain、application、ports、postgres、storage 和上传复用逻辑及 fork-global-content.md 同步更新。HTTP、数据库结构、SDK 和客户端无变更。
+- 跨挂载不再绑定设备号或卷身份。资产摘要、文件状态和索引证据匹配时复用缓存，独立封存遇到证据不足或状态变化时读取逻辑原片核对 SHA-256 和 SHA-1。上传复用旧源仍检查实际字节，保留单次读取期间的替换检测。
+- Mac 定向 race、linux/amd64 go vet 和隔离 PostgreSQL 17 测试通过，覆盖重新挂载、缺失独立摘要和等长内容替换。race 暂存区用链接兼容历史测试文档路径。NAS API 与 content-index 部署 byteid-1213-r1，API 构建保留线上 backupscenario 补丁，二进制摘要一致且服务健康。独立封存成功，数据库与 Safari Web v3.4.2 队列确认 178,248/178,248 已完成、目录已核验。未改原片，未批量重建，未全库逐字节重读。NAS 实机重启和客户端上传端到端未验证。
+- 回退时暂停核验并核对并行发布，按部署前记录恢复 content-index autoseal-1213-r1 与 API backupscenario-1213-r1，回退镜像不会撤销目录封存。
+
 2026-12-13 Web 探索入口使用指南针并自动轮换八个主题封面
 - 来源 dev 7a4ffe9ab，沿用官方 v3.4.2，未同步上游。UserSidebar 将探索的放大镜改成指南针，选中时使用实心图标。探索页保留最新入库 200 张、最新封面轮换与八个主题快照，ExploreThemeCover 以原封面起始，进入视口后调用现有 searchRandom，仅从对应相簿可见、未删除的照片中抽样，按卡片宽高比选取，含首图最多四张。各卡片错开启动，按 14 秒周期淡入，悬停、键盘焦点、离开视口或隐藏页面暂停。减少动态效果时只展示首图。
 - 纯 Web 变更，不写相簿或原片，不改 API、数据库、SDK 和原生端。Mac mini 内置盘复用依赖，Web v3.4.2 通过 ESLint、tsc、Svelte 检查及 Vite 构建。Chromium 本地与 NAS 静态页各 12 项通过，含独立轮换、暂停、减少动态效果、访问范围、上传更新、查看器返回及侧栏点击。使用模拟 API，真实账号图库、原生端未验证。
