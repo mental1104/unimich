@@ -1,3 +1,9 @@
+2026-12-13 Web 默认分区的 iPhone 和 iPad 截图智能相簿
+- 基于 dev 4eb894ae0，沿用官方 v3.4.2，未同步上游。Go search_media、search_structured 及 HTTP 校验增加两种 Fork 结构化分类，保留原 isScreenshot 行为。Web media-categories、搜索管理器、搜索摘要、相簿浏览及三种语言沿用已保存搜索，首次显示全部星级，后续使用个人选择。openapi/README.md 记录扩展，不改官方 SDK、鉴权或数据库结构。
+- 以屏幕尺寸、描述和文件名识别，额外接纳缺相机参数的窄长竖图及指定 iPad 尺寸的历史编号图。推断可能误收壁纸、压缩照片，或漏掉裁剪和重命名截图。智能相簿按已有逻辑参与待整理过滤，不改原片、评级、主时间线排除设置或已有相簿成员。
+- Mac mini 上通过 Go vet、14 项 HTTP/隔离 PostgreSQL 测试、Web ESLint、tsc、Svelte 检查、18 项单测、Vite 构建及 30 项 Playwright 测试。扩展旧 iPad 规则后复跑 Go、构建和 8 项智能相簿浏览器测试。生产 API 基于 backupscenario-1213-r2 源码，linux/amd64 镜像 appleshots-1213-r4，Web 入口和健康检查通过。线上静态资源配合模拟 API 跑通 14 项浏览器用例，实际账号登录交互及官方客户端未验证。
+- 仅在指定默认分区的截图目录添加两条智能规则，按生产只读汇总核对。回退前按交付记录核对规则 ID、归属与内容，仅在未变更且获授权时移除新增规则，随后恢复原 Web 和 API，避免旧版误读条件。
+
 2026-12-13 Web 按账号从时间线排除普通和智能相簿
 - 来源 dev 7a4ffe9ab，构建保留同期探索封面和内容指纹更新，核对至 3e757fc09。沿用官方 v3.4.2，未同步上游。AlbumBrowseToolbar 增加可逆开关，album-category 通过个人 user_metadata 按键保存，不修改相簿、相片、共享权限或备份。普通相簿实时检查成员及访问权，智能相簿复用已存规则，任一命中即排除，临时筛选不参与。
 - TimelineManager、Go timeline 和 search_collection 在月计数、明细、随机抽样和最新入库截取前排除。动态文字和参考图规则按页读取 ID，命中量大时可能增加加载时间和请求大小。相簿内浏览与搜索保留，非时间线的全局搜索和直接链接不受限。Fork 接口说明见 openapi/README.md，不改官方 GET、SDK、数据库结构和原生客户端。

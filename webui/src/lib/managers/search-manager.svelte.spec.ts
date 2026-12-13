@@ -1,9 +1,11 @@
+import { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
 import { MediaType, QueryType } from '#lib/constants.ts';
 import { getSearchPresetQuery, searchManager } from '#lib/managers/search-manager.svelte.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 import { goto } from '$app/navigation';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('#lib/managers/auth-manager.svelte.ts', () => ({ authManager: { authenticated: true, user: { id: 'test' } } }));
 
 describe('SearchManager', () => {
   beforeEach(() => {
@@ -12,6 +14,22 @@ describe('SearchManager', () => {
     vi.mocked(goto).mockClear();
   });
 
+  it.each([
+    ['iphone-screenshot', 'forkIphoneScreenshot'],
+    ['ipad-screenshot', 'forkIpadScreenshot'],
+  ] as const)('retains %s when reopening and refining', (mediaCategory, flag) => {
+    const conditions = { mediaCategory, mediaType: MediaType.Image } as const;
+    const query = getSearchPresetQuery(conditions);
+    expect(query.filter).toMatchObject({ [flag]: { eq: true }, type: { eq: AssetTypeEnum.Image } });
+    searchManager.setQuery(query);
+    expect(searchManager.filter.mediaCategory).toBe(mediaCategory);
+    searchManager.filter.query = 'trip';
+    expect(searchManager.structuredQuery.filter).toMatchObject({ [flag]: { eq: true } });
+    expect(albumBrowse('smart:device', conditions).query.ratings).toBeUndefined();
+    albumBrowse('smart:device', conditions).setRatings([2]);
+    expect(albumBrowse('smart:device', conditions).query.ratings).toBe('2');
+    expect(albumBrowse('ordinary').query.ratings).toBe('5,4,3,0');
+  });
   it('defaults to smart search', () => {
     expect(searchManager.filter.queryType).toBe('smart');
   });

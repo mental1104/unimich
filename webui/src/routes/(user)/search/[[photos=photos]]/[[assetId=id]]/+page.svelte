@@ -8,7 +8,7 @@
     const current = data.scope;
     if (!current) return;
     const browse = current.preset
-      ? albumBrowse('smart:' + current.preset.id, current.preset.conditions.rating)
+      ? albumBrowse('smart:' + current.preset.id, current.preset.conditions)
       : albumBrowse(current.albumId);
     return { ...current, browse: browse.query };
   });

@@ -1,14 +1,19 @@
 import { browsePreferences } from '#lib/utils/browse-preferences.ts';
 import { ratingOptions } from '#lib/utils/browse-ratings.ts';
+import type { SearchPresetConditions } from '#lib/utils/search-presets.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
-export function albumBrowse(id: string, fixedRating?: number | null) {
+export function albumBrowse(id: string, conditions?: SearchPresetConditions) {
   const preferences = browsePreferences(`album:${id}`);
   const media = preferences.read('media');
   let type = $state(media === AssetTypeEnum.Image || media === AssetTypeEnum.Video ? media : undefined);
   let favorites = $state(preferences.read('albumFilter') === 'favorite');
-  // 已固定星级的规则初次打开时，不能被默认的 3–5 星过滤掉。
-  let ratings = $state(fixedRating === undefined || preferences.read('ratings') ? preferences.ratings() : []);
+  // 截图常被评为低星。首次查看时保留全部星级，之后尊重该相簿的个人选择。
+  const allRatings =
+    conditions?.rating !== undefined ||
+    conditions?.mediaCategory === 'iphone-screenshot' ||
+    conditions?.mediaCategory === 'ipad-screenshot';
+  let ratings = $state(allRatings && !preferences.read('ratings') ? [] : preferences.ratings());
   const query = $derived({
     media: type,
     favorites,

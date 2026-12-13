@@ -332,7 +332,12 @@ class SearchManager {
       rating: searchQuery.rating,
       exifConditions,
       isPanorama: searchQuery.isPanorama ?? false,
-      mediaCategory: mediaCategories.find((category) => searchQuery[category.flag])?.id,
+      mediaCategory: mediaCategories.find(({ flag }) => {
+        if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot') {
+          return (structured as Partial<Record<typeof flag, { eq: boolean }>> | undefined)?.[flag]?.eq;
+        }
+        return searchQuery[flag];
+      })?.id,
       resolution: searchQuery.resolution,
       orientation: searchQuery.orientation,
     };
@@ -360,6 +365,10 @@ class SearchManager {
     const query = filter.query.trim() || undefined;
 
     const exifFilter: ApiSearchFilter = fileSearchFilter(filter);
+    // Fork 设备分类只使用结构化分支，避免旧版平铺接口忽略未知字段。
+    const flag = mediaCategories.find(({ id }) => id === filter.mediaCategory)?.flag;
+    if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot')
+      Object.assign(exifFilter, { [flag]: { eq: true } });
     for (const { field, operator, value } of filter.exifConditions) {
       const numericFilters = exifFilter as unknown as Record<string, Record<string, number>>;
       numericFilters[field] = { ...numericFilters[field], [operator]: value };

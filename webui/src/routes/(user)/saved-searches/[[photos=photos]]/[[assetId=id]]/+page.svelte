@@ -37,7 +37,7 @@
       savingCover = false;
     }
   }
-  const browse = $derived(preset ? albumBrowse('smart:' + preset.id, preset.conditions.rating) : undefined);
+  const browse = $derived(preset ? albumBrowse('smart:' + preset.id, preset.conditions) : undefined);
   let refresh = $state(0);
   const searchTerms = $derived(
     preset && browse ? { ...getSearchPresetQuery(preset.conditions), forkAlbumBrowse: browse.query } : undefined,

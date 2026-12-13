@@ -454,3 +454,39 @@ test('smart albums combine saved conditions with per-album browse filters', asyn
     .poll(() => requests.at(-1))
     .toMatchObject({ city: 'Kyoto', forkAlbumBrowse: { favorites: false, media: 'VIDEO' } });
 });
+
+for (const [mediaCategory, flag] of [
+  ['iphone-screenshot', 'forkIphoneScreenshot'],
+  ['ipad-screenshot', 'forkIpadScreenshot'],
+] as const) {
+  test(`opens ${mediaCategory} with all ratings and retains its device filter`, async ({
+    page,
+    api,
+    context,
+    data,
+  }) => {
+    const id = crypto.randomUUID();
+    const preset = {
+      id,
+      name: mediaCategory,
+      folderId: null,
+      conditions: { mediaCategory, mediaType: MediaType.Image },
+    };
+    await context.route('**/api/fork/search-presets/catalog', (r) =>
+      r.fulfill({ json: { folders: [], presets: [preset] } }),
+    );
+    const requests: unknown[] = [];
+    api.on({
+      searchAssets: ({ body }) => {
+        requests.push(body);
+        return { json: data.searchAssets({}) };
+      },
+    });
+    await page.goto(Route.savedSearches({ ruleId: id }));
+    const filter = { type: { eq: 'IMAGE' }, [flag]: { eq: true } };
+    await expect.poll(() => requests.at(-1)).toMatchObject({ filter });
+    expect(requests.at(-1)).not.toHaveProperty('forkAlbumBrowse.ratings');
+    await page.getByRole('region', { name: '相簿内筛选' }).getByRole('button', { name: '我收藏的' }).click();
+    await expect.poll(() => requests.at(-1)).toMatchObject({ filter, forkAlbumBrowse: { favorites: true } });
+  });
+}

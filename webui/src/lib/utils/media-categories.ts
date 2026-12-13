@@ -16,6 +16,20 @@ export const mediaCategories = [
     type: AssetTypeEnum.Image,
   },
   {
+    id: 'iphone-screenshot',
+    flag: 'forkIphoneScreenshot',
+    title: 'iphone_screenshots',
+    description: 'iphone_screenshots_description',
+    type: AssetTypeEnum.Image,
+  },
+  {
+    id: 'ipad-screenshot',
+    flag: 'forkIpadScreenshot',
+    title: 'ipad_screenshots',
+    description: 'ipad_screenshots_description',
+    type: AssetTypeEnum.Image,
+  },
+  {
     id: 'delta-screenshot',
     flag: 'isDeltaScreenshot',
     title: 'delta_screenshots',

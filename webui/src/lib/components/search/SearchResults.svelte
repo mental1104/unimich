@@ -563,12 +563,14 @@
     const labels: Record<string, string> = { iso: 'ISO', fNumber: '光圈', exposureTime: '快门', focalLength: '焦段' };
     const operators: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=' };
     return Object.entries(filter)
-      .flatMap(([field, conditions]) =>
-        Object.entries(conditions).map(
+      .flatMap(([field, conditions]) => {
+        if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');
+        if (field === 'forkIpadScreenshot') return $t('ipad_screenshots');
+        return Object.entries(conditions).map(
           ([operator, value]) =>
             `${labels[field] ?? field} ${operators[operator] ?? operator} ${value}${field === 'focalLength' ? ' mm' : field === 'exposureTime' ? ' 秒' : ''}`,
-        ),
-      )
+        );
+      })
       .join(' · ');
   }
 

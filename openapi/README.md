@@ -70,3 +70,9 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 登录账号通过 `GET /api/fork/album-categories` 读取可选的 `timelineExclusions` 字符串数组。普通相簿键为 UUID，智能相簿键为 `smart:<UUID>`。用 `PUT /api/fork/album-categories/timeline-exclusion` 发送 `{"key":"<相簿键>","enabled":true}`，成功返回 204，取消时发送 false。开启时要求有普通相簿访问权或拥有智能规则，其他账号的偏好和相簿内容不变。
 
 有排除项时，Web 将相同的月查询参数交给 `POST /api/fork/timeline/buckets` 和 `POST /api/fork/timeline/bucket`。JSON 请求体包含普通相簿 `albumIds`、集合筛选 `rules` 和动态排名命中的 `excludedIds`。随机浏览的平铺请求和最新入库模式通过可选字段 `forkExclusions` 传入同一结构。相簿内浏览、原有 GET 接口及官方 SDK 不变。这些 Web 扩展未纳入静态 SDK。排除仅为显示偏好，不能用作访问控制。
+
+### Apple 截图智能相簿
+
+已保存搜索的 `conditions.mediaCategory` 支持 `iphone-screenshot` 和 `ipad-screenshot`。Web 在结构化 `filter` 中分别发送 `forkIphoneScreenshot` 或 `forkIpadScreenshot`，值为 `{"eq":true}`。两者沿用现有搜索的权限与可见性，均为 Fork 扩展，不改变官方 SDK 和原有 `isScreenshot` 条件。
+
+按横竖屏尺寸及 Screenshot 描述或无相机参数的 IMG_ 编号 PNG 识别。iPhone 还接纳缺少厂商、型号、镜头和光圈的竖图，宽 360–1800 像素且高宽比 2.14–2.19。iPad 系列还接纳符合指定屏幕尺寸、无厂商、机型、镜头、光圈、ISO、曝光时间和焦距信息的 IMG_ 编号 JPEG 或 HEIC。分类是启发式判断，不能证明来源设备，不写入资产元数据。
