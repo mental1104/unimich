@@ -5,7 +5,7 @@
   import { getPersonActions } from '#lib/services/person.service.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { type PersonResponseDto } from '@immich/sdk';
-  import { ContextMenuButton } from '@immich/ui';
+  import { ContextMenuButton, menuManager } from '@immich/ui';
   import { mdiAccountMultipleCheckOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
@@ -32,10 +32,32 @@
     Unfavorite,
     Access,
   ]);
+
+  // 复用当前人物的三点菜单，仅在右键时创建定位点，避免为整页人物常驻额外节点。
+  const oncontextmenu = async (event: MouseEvent) => {
+    if (event instanceof PointerEvent && event.pointerType === 'touch') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const anchor = document.createElement('span');
+    anchor.className = 'pointer-events-none fixed size-0';
+    anchor.style.left = event.clientX + 'px';
+    anchor.style.top = event.clientY + 'px';
+    document.body.append(anchor);
+    try {
+      await menuManager.show({ target: anchor, items, 'aria-label': $t('show_person_options') });
+    } finally {
+      anchor.remove();
+    }
+  };
 </script>
 
 <div id="people-card" class="relative" role="group">
-  <a href={Route.viewPerson(person, { previousRoute: Route.people(), ratings })} draggable="false" class="group">
+  <a
+    href={Route.viewPerson(person, { previousRoute: Route.people(), ratings })}
+    draggable="false"
+    class="group"
+    {oncontextmenu}
+  >
     <div class="@container relative size-full rounded-xl brightness-95 filter">
       <ImageThumbnail
         shadow
