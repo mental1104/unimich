@@ -24,11 +24,14 @@
     mdiFolderEditOutline,
     mdiPlusBoxOutline,
     mdiShareVariantOutline,
+    mdiShuffleVariant,
     mdiTrashCanOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   interface Props {
+    flat?: boolean;
+    shuffleSeed?: number;
     selectableAlbumIds: string[];
     selectedAlbumIds: string[];
     selectedAlbums: AlbumResponseDto[];
@@ -46,6 +49,8 @@
   }
 
   let {
+    flat = false,
+    shuffleSeed = $bindable(),
     selectableAlbumIds,
     selectedAlbumIds,
     selectedAlbums,
@@ -243,14 +248,28 @@
   <p class="hidden md:block">{$t('create_album')}</p>
 </Button>
 
-<!-- Sort Albums -->
-<Dropdown
-  title={$t('sort_albums_by')}
-  options={[...sortOptionsMetadata, custom]}
-  selectedOption={selectedSortOption}
-  onSelect={handleChangeSortBy}
-  render={({ id }) => ({
-    title: albumSortByNames[id],
-    icon: id === AlbumSortBy.Custom ? mdiDrag : sortIcon,
-  })}
-/>
+{#if flat}
+  <Dropdown
+    title={$t('display_order')}
+    options={['newest_first', 'shuffle']}
+    selectedOption={shuffleSeed === undefined ? 'newest_first' : 'shuffle'}
+    onSelect={(option) => {
+      shuffleSeed = option === 'shuffle' ? crypto.getRandomValues(new Uint32Array(1))[0] : undefined;
+    }}
+    render={(option) => ({
+      title: option === 'shuffle' ? $t('shuffle') : $t('newest_first'),
+      icon: option === 'shuffle' ? mdiShuffleVariant : mdiArrowDownThin,
+    })}
+  />
+{:else}
+  <Dropdown
+    title={$t('sort_albums_by')}
+    options={[...sortOptionsMetadata, custom]}
+    selectedOption={selectedSortOption}
+    onSelect={handleChangeSortBy}
+    render={({ id }) => ({
+      title: albumSortByNames[id],
+      icon: id === AlbumSortBy.Custom ? mdiDrag : sortIcon,
+    })}
+  />
+{/if}

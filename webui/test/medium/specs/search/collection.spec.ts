@@ -52,6 +52,44 @@ test('flat view keeps selected group while opening and closing a photo', async (
   await expect.poll(() => requests.at(-1)).toEqual([c.id]);
 });
 
+test('flat photos reshuffle independently of album sorting and keep the current filters', async ({
+  page,
+  context,
+  data,
+}) => {
+  const album = factory.album();
+  data.addAlbums(album);
+  const photo = factory.asset({ ownerId: data.user.id });
+  data.addAssets([photo]);
+  const requests: { shuffleSeed?: number; albumIds: string[]; albumRatings: string }[] = [];
+  await context.route('**/api/fork/search/collection', (r) => {
+    requests.push(r.request().postDataJSON());
+    return r.fulfill({ json: { items: [photo], total: 1, hasNext: false } });
+  });
+  await page.goto(Route.albums());
+  await page.getByRole('button', { name: 'album_flat_view' }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0].shuffleSeed).toBeUndefined();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('newest_first').click();
+  await button('shuffle').click();
+  await expect.poll(() => requests.at(-1)?.shuffleSeed).toEqual(expect.any(Number));
+  const seed = requests.at(-1)?.shuffleSeed;
+  await expect(button('shuffle')).toHaveCount(1);
+  await button('shuffle').click();
+  await button('shuffle').last().click();
+  await expect.poll(() => requests.at(-1)?.shuffleSeed).not.toEqual(seed);
+  expect(requests.at(-1)).toMatchObject({
+    albumIds: [album.id],
+    albumRatings: '5,4,3,0',
+    shuffleSeed: expect.any(Number),
+  });
+  await expect(button('shuffle')).toHaveCount(1);
+  await button('shuffle').click();
+  await button('newest_first').click();
+  await expect.poll(() => requests.at(-1)?.shuffleSeed).toBeUndefined();
+});
+
 test('pending combines ordinary filters and every text and semantic page', async ({ context, page, data }) => {
   const photo = factory.asset({ ownerId: data.user.id });
   const video = factory.asset({ ownerId: data.user.id, type: AssetTypeEnum.Video });

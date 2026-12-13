@@ -76,7 +76,7 @@
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
   type Props = {
-    collection?: { albumIds?: string[]; ratings?: (number | null)[] };
+    collection?: { albumIds?: string[]; shuffleSeed?: number; ratings?: (number | null)[] };
     embedded?: boolean;
     searchTerms?: MetadataSearchDto | SmartSearchDto;
     onAssetClick?: (asset: AssetResponseDto) => void;
@@ -354,7 +354,13 @@
     total = undefined;
     countFailed = false;
     loadCollection = collection
-      ? collectionLoader(collection.albumIds, $lang, config.machineLearning.clip.enabled, collection.ratings)
+      ? collectionLoader(
+          collection.albumIds,
+          $lang,
+          config.machineLearning.clip.enabled,
+          collection.ratings,
+          collection.shuffleSeed,
+        )
       : undefined;
     await loadNextPage(true);
   }

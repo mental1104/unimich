@@ -76,6 +76,7 @@ export function collectionLoader(
   language: string,
   clip: boolean,
   ratings?: (number | null)[],
+  shuffleSeed?: number,
 ) {
   let scope: Scope | undefined;
   async function request(page: number, signal: AbortSignal, mode?: 'page' | 'count') {
@@ -86,6 +87,7 @@ export function collectionLoader(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...scope,
+        shuffleSeed: albumIds ? shuffleSeed : undefined,
         albumRatings: albumIds ? ratings?.map((value) => value ?? 0).join(',') : undefined,
         page,
         mode,

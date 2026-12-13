@@ -116,6 +116,14 @@ func collectionCount(user string, q domain.CollectionSearch) (string, []any, err
 	return sql, b.args, nil
 }
 
+func collectionOrder(b *searchSQL, q domain.CollectionSearch) string {
+	// 同一轮翻页使用相同种子，哈希相同时按唯一 ID 排序。
+	if q.AlbumIDs != nil && q.ShuffleSeed != nil {
+		return "hashtextextended(asset.id::text," + b.bind(int64(*q.ShuffleSeed)) + "::bigint),asset.id"
+	}
+	return `asset."fileCreatedAt" DESC,asset.id DESC`
+}
+
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
 	if q.Mode == "count" {
 		sql, args, err := collectionCount(user, q)
@@ -135,7 +143,7 @@ func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain
 	if q.Page == 1 && q.Mode == "" {
 		count = "count(*) OVER()"
 	}
-	sql := `SELECT asset.id::text,` + count + ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY asset."fileCreatedAt" DESC,asset.id DESC LIMIT 101 OFFSET ` + b.bind((q.Page-1)*size)
+	sql := `SELECT asset.id::text,` + count + ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + collectionOrder(&b, q) + ` LIMIT 101 OFFSET ` + b.bind((q.Page-1)*size)
 	rows, e := s.pool.Query(ctx, sql, b.args...)
 	if e != nil {
 		return domain.SearchPage{}, 0, e

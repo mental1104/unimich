@@ -1,3 +1,9 @@
+2026-12-13 相册平铺照片支持随机排序
+- dev 5ab72a023，沿用官方 v3.4.2，未同步上游。Web AlbumsControls 在平铺模式显示最新优先与随机，再选随机重新打乱。页面内保留种子，刷新默认最新优先。AlbumsList、SearchResults 与 collection.query.ts 在筛选、翻页时沿用当前种子。保留普通相册并集、星级筛选、卡片排序和待整理逻辑。
+- Fork POST /api/fork/search/collection 为相册范围增加可选 uint32 shuffleSeed，见 openapi/README.md。Go search_collection 用带种子的 PostgreSQL 哈希和资产 ID 在分页前稳定排序，不变更权限、响应、静态 SDK、表结构或原生端。浏览中成员变化仍可能影响偏移分页。
+- Mac mini 复用 Go 和 Web 缓存。Go vet、HTTP 5 项和隔离 PostgreSQL 17 测试 4 项通过，含 231 项分三页对照。Web 构建、TypeScript、ESLint、Svelte 检查及 36 项单测通过。Chromium 本地和 NAS Web 各 6 项模拟接口测试通过。真实账号与超大相册耗时未验证。
+- NAS linux/amd64 API flatshuffle-1213-r1 摘要一致，健康检查通过，未登录请求 401。Web 静态文件与入口已核验。若排序或分页异常，先还原 web-album-shuffle-20261213/previous.tar.gz，再用 flatshuffle-1213/api-r1.previous 恢复服务配置并重建 API。清理本轮隔离构建目录约 3.6 GiB，保留校验与测试记录。
+
 2026-12-13 视频日期核验与可见资产主进度
 - 来源 dev 6d850238b，官方 v3.4.2 未同步。Go timeline_dates SQL、账本、worker、history-helper 与 Web 队列详情支持元数据就绪后发现视频，保留图片写回和原有并发、固定资产作业、暂停与有限重试。视频核验电影头和容器标签，保留原片，用户确认不计入原片实测。在线主进度排除 hidden，隐藏视频单列。Fork 管理接口扩展视频计数，full OpenAPI 未声明静态响应 DTO，无官方 SDK、数据库结构或原生客户端改动。
 - Mac 助手按快照协助后停止。按用户要求暂停队列，保留已有和未检出的实测记录，核对原快照及版本后将 34,427 条存量视频任务标记用户确认（含隐藏及此前读取失败，保留失败来源），恢复队列后 83 条旧消息排空，确认项 attempts 无增长。主进度 162,012/162,012，非隐藏视频 19,450，其中 18,904 用户确认、534 实测已有、12 未检出。原图片失败 527。无视频写回，不据此认定全部原片有日期。

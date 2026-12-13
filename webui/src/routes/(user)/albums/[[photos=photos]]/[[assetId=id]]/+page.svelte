@@ -62,6 +62,7 @@
   const ownedAlbums = $derived(queries.ownedAlbums.data ?? []);
   const sharedAlbums = $derived(queries.sharedAlbums.data ?? []);
   const preferences = $derived(browsePreferences('albums'));
+  let shuffleSeed = $state<number>();
   let flat = $derived(preferences.read('flat') === 'true');
   let ratings = $derived(preferences.ratings());
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
@@ -352,6 +353,8 @@
       class="flex flex-wrap items-center gap-2 border-b p-3"
     >
       <AlbumsControls
+        flat={flat && hasRegular && !selectionMode}
+        bind:shuffleSeed
         {categoryId}
         onCustomSort={() => (flat = false)}
         {selectableAlbumIds}
@@ -497,6 +500,7 @@
         {:else if queries.ownedAlbums.data || visibleSmart.length}
           <Albums
             flat={flat && hasRegular && !selectionMode}
+            {shuffleSeed}
             ratings={selectedRatings(ratings)}
             customAlbumIds={[...allAlbums, ...smartAlbums].map((album) => album.id)}
             smartAlbums={visibleSmart}

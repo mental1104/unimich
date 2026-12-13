@@ -13,6 +13,7 @@ var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
+		ShuffleSeed  *uint32                      `json:"shuffleSeed"`
 		AlbumRatings *string                      `json:"albumRatings"`
 		Mode         string                       `json:"mode"`
 		Page         int64                        `json:"page"`
@@ -22,6 +23,9 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	}
 	if err := decode(r, &input); err != nil {
 		return err
+	}
+	if input.ShuffleSeed != nil && input.AlbumIDs == nil {
+		return invalidBody()
 	}
 	if input.Mode != "" && (input.AlbumIDs != nil || (input.Mode != "page" && input.Mode != "count") || (input.Mode == "count" && input.Page != 1)) {
 		return invalidBody()
@@ -36,7 +40,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 			}
 		}
 	}
-	q := domain.CollectionSearch{Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	q := domain.CollectionSearch{ShuffleSeed: input.ShuffleSeed, Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
 	if input.AlbumRatings != nil {
 		if input.AlbumIDs == nil || actor.SharedLink != nil {
 			return invalidBody()

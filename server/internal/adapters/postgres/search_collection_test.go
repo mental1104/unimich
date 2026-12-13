@@ -192,3 +192,31 @@ func TestAlbumRatingsAcrossViews(t *testing.T) {
 		check(&b, ` FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`)
 	}
 }
+
+func TestCollectionShufflePages(t *testing.T) {
+	url := os.Getenv("UNIMICH_COLLECTION_TEST_URL")
+	if url == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	read := func(seed uint32, offset, limit int) string {
+		t.Helper()
+		b := searchSQL{}
+		order := collectionOrder(&b, domain.CollectionSearch{AlbumIDs: []string{"album"}, ShuffleSeed: &seed})
+		var ids string
+		err := conn.QueryRow(ctx, `SELECT string_agg(id::text,',') FROM (SELECT id FROM (SELECT md5(i::text)::uuid AS id FROM generate_series(1,231) i) asset ORDER BY `+order+` LIMIT $2 OFFSET $3) page`, b.args[0], limit, offset).Scan(&ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	all := read(42, 0, 231)
+	if all != read(42, 0, 100)+","+read(42, 100, 100)+","+read(42, 200, 100) || all == read(43, 0, 231) {
+		t.Fatal("inconsistent shuffle")
+	}
+}
