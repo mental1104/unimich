@@ -188,7 +188,7 @@
 {#await import('#lib/components/asset-viewer/AssetViewer.svelte') then { default: AssetViewer }}
   <AssetViewer
     {withStacked}
-    stackAssetIds={withStacked && album ? timelineManager.albumAssets : undefined}
+    stackAssetIds={withStacked && album ? timelineManager.albumStackAssetIds : undefined}
     cursor={assetCursor}
     {isShared}
     {album}

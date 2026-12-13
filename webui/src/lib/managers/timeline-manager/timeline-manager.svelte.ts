@@ -83,6 +83,8 @@ export class TimelineManager extends VirtualScrollManager {
   isInitialized = $state(false);
   isScrollingOnLoad = false;
   months: TimelineMonth[] = $state([]);
+  // 大图只显示本相簿中的堆叠成员。添加照片时的已选、禁用状态由 albumAssets 单独维护。
+  readonly albumStackAssetIds = new SvelteSet<string>();
   albumAssets: Set<string> = new SvelteSet();
   scrubberMonths: ScrubberMonth[] = $state([]);
   scrubberTimelineHeight: number = $state(0);
@@ -357,6 +359,7 @@ export class TimelineManager extends VirtualScrollManager {
       );
     });
     this.albumAssets.clear();
+    this.albumStackAssetIds.clear();
     this.updateViewportGeometry(false);
   }
 
@@ -384,6 +387,7 @@ export class TimelineManager extends VirtualScrollManager {
     this.isInitialized = false;
     this.months = [];
     this.albumAssets.clear();
+    this.albumStackAssetIds.clear();
     await this.initTask.execute(async (signal) => {
       this.#options = options;
       await this.#initializeTimelineMonths(signal);

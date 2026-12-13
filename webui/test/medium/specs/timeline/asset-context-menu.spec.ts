@@ -174,3 +174,53 @@ test('a late response cannot replace the latest right clicked asset', async ({ p
     .click();
   expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: second.id }, body: { isFavorite: true } });
 });
+
+test('album stack membership never disables browsing but still prevents duplicate additions', async ({
+  page,
+  app,
+  api,
+  data,
+}) => {
+  const ownerId = data.user.id;
+  const cover = factory.asset({ ownerId });
+  const sameMonth = { ownerId, fileCreatedAt: cover.fileCreatedAt, localDateTime: cover.localDateTime };
+  const single = factory.asset(sameMonth);
+  const outside = factory.asset(sameMonth);
+  const stack = factory.stack({ assets: [cover, outside] });
+  cover.stack = { id: stack.id, primaryAssetId: cover.id, assetCount: 2 };
+  const album = factory.album({ albumUsers: [{ role: AlbumUserRole.Owner, user: data.user }] });
+  data.addAssets([cover, single, outside]).addAlbums(album).addToAlbum(album.id, [cover, single]);
+  api.on({ getStack: () => ({ json: stack }) });
+  await page.route('**/api/fork/photo-versions/query', (r) => r.fulfill({ json: [stack.id] }));
+  await page.goto(Route.viewAlbum(album));
+  const photo = app.timeline.thumbnail(single);
+  const primary = app.timeline.thumbnail(cover);
+  await expect(photo).toBeVisible();
+  for (const tile of [photo, primary]) {
+    await expect(tile).not.toHaveAttribute('data-disabled', 'true', { timeout: 2000 });
+    await expect(tile).not.toHaveAttribute('data-selected');
+    await tile.click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: 'actions', exact: true });
+    await expect(menu.getByRole('menuitem', { name: 'to_favorite', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  }
+  await primary.click();
+  await app.viewer.waitForAsset(cover);
+  await expect(page.getByTestId('stack-slideshow').locator('[data-asset="' + outside.id + '"]')).toHaveCount(0);
+  await app.viewer.backButton.click();
+  await photo.click();
+  await app.viewer.waitForAsset(single);
+  await app.viewer.backButton.click();
+  await page.getByRole('button', { name: 'add_photos', exact: true }).click();
+  await expect(photo).toHaveAttribute('data-disabled', 'true');
+  await expect(app.timeline.thumbnail(outside)).toBeVisible();
+  await expect(app.timeline.thumbnail(outside)).not.toHaveAttribute('data-disabled', 'true');
+  await page.keyboard.press('Escape');
+  await expect(app.timeline.thumbnail(outside)).toHaveCount(0);
+  await expect(photo).toBeVisible();
+  await expect(photo).not.toHaveAttribute('data-disabled');
+  await photo.hover();
+  await photo.getByRole('checkbox').click();
+  await expect(photo).toHaveAttribute('data-selected', 'true');
+});

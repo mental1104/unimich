@@ -48,8 +48,9 @@ export async function loadFromTimeBuckets(
     if (!albumAssets || signal.aborted) {
       return;
     }
+    const members = options.timelineAlbumId ? timelineManager.albumAssets : timelineManager.albumStackAssetIds;
     for (const id of albumAssets.id) {
-      timelineManager.albumAssets.add(id);
+      members.add(id);
     }
   }
 

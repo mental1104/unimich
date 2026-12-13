@@ -287,12 +287,12 @@
     getAlbumAssetsActions($t, album, timelineMultiSelectManager.assets, timelineManager.albumAssets),
   );
 
+  // Escape 由 Timeline 统一处理，右键菜单打开时只关闭菜单。
   const Close = $derived({
     title: $t('go_back'),
     icon: mdiArrowLeft,
     onAction: handleEscape,
     $if: () => !assetViewerManager.isViewing,
-    shortcuts: { key: 'Escape' },
   });
 </script>
 

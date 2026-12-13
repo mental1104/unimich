@@ -1,3 +1,8 @@
+2026-12-13 修复普通相簿含堆叠月份的照片变灰与右键失效
+- 来源 dev f71c7941b，构建合入 ef80bb1af 的队列布局，沿用官方 v3.4.2，未同步上游。TimelineManager、load-support、TimelineAssetViewer 将大图堆叠成员与添加照片时的防重复选择分开。普通相簿页取消重复 Escape 快捷键，交由时间线处理，关闭右键菜单不再同时返回相册。保留共享权限和相簿内版本范围。无 API、数据库或原生端变化。
+- 线上旧页面用合成数据复现同月普通照片 data-disabled=true。Mac 内置盘复用依赖，Web 3.4.2 ESLint、tsc、Svelte、Vite 和 66 项单测通过。asset-context-menu 新增右键、浏览、勾选、关闭菜单和去重回归。本地与 NAS Chromium 分组运行相簿及菜单 12 项、媒体导航 4 项均通过。场景折叠用例与其他文件合跑两次失败，独立重复 3 次通过，合跑差异未定位。浏览器使用模拟 API，未验证私人图库及其他浏览器。
+- NAS Web 1332 文件、入口及健康核验通过，中文右键截图见交付 20261213-album-click。异常时撤回本次补丁重建，部署前入口备份 web-album-click-20261213/previous.tar.gz。隔离构建与包约 312 MiB 移入废纸篓，保留核验记录。
+
 2026-12-13 队列有向图人脸检测与识别同排
 - 基于 dev 3d1201c45，核对至 f71c7941b，沿用官方 v3.4.2，未同步上游。webui/src/lib/utils/pipeline-layout.ts 在智能搜索分叉时为上方相似场景预留一行，人脸检测水平连接人脸识别，OCR 独立结束。未改 API、数据库、队列依赖和原生端。
 - asset-pipeline.spec.ts 覆盖全图、单资产与紧凑布局，Vitest 18 项、ESLint、TypeScript 和 Vite 构建通过。Web 3.4.2 Chromium 本地和 NAS 各通过 9 项队列用例与 1 项中文坐标检查，使用模拟接口。真实登录会话与原生客户端未验证。
