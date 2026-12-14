@@ -247,6 +247,53 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 		fmt.Printf("vision body=%t n=%d errors=%d remaining=%d MiB=%.1f elapsed=%.2fs results=%v\n", bodyOnly, processed, fail, len(byPath), float64(total)/1048576, time.Since(now).Seconds(), counts)
 		return nil
 	}
+	// 单个发布者按发送顺序接收，辅助机可并行分析。每张回复只关联队首的资产。
+	type frame struct {
+		asset *asset
+		size  int64
+	}
+	pending := make([]frame, 0, 48)
+	var pendingBytes int64
+	consume := func() error {
+		a, size := pending[0].asset, pending[0].size
+		pending = pending[1:]
+		pendingBytes -= size
+		line, e := lines.ReadSlice('\n')
+		if e != nil {
+			if bodyOnly {
+				failed(a)
+			}
+			return e
+		}
+		var points []detection
+		var ok bool
+		if photoMode {
+			points, ok, e = acceptPhoto(a, line, reviewRoot())
+			if e != nil {
+				return e
+			}
+		} else {
+			points, ok = applyVision(a, line, bodyOnly, peaksOnly)
+		}
+		if !ok {
+			failed(a)
+			return nil
+		}
+		total += size
+		processed++
+		progressState.record(0)
+		seen := map[string]bool{}
+		for _, p := range points {
+			if !seen[p.Kind] {
+				counts[p.Kind]++
+				seen[p.Kind] = true
+			}
+		}
+		if processed%1000 == 0 {
+			return progress()
+		}
+		return nil
+	}
 	for {
 		h, e := tr.Next()
 		if e == io.EOF {
@@ -263,6 +310,11 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 		if h.Typeflag != tar.TypeReg || h.Size <= 0 || h.Size > 32<<20 {
 			failed(a)
 			continue
+		}
+		for pendingBytes+h.Size > 64<<20 {
+			if err := consume(); err != nil {
+				return err
+			}
 		}
 		if photoMode {
 			if _, e = in.Write([]byte{photoFlags(a)}); e != nil {
@@ -281,40 +333,17 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 			}
 			return e
 		}
-		line, e := lines.ReadSlice('\n')
-		if e != nil {
-			if bodyOnly {
-				failed(a)
-			}
-			return e
-		}
-		var points []detection
-		if photoMode {
-			points, ok, e = acceptPhoto(a, line, reviewRoot())
-			if e != nil {
-				return e
-			}
-		} else {
-			points, ok = applyVision(a, line, bodyOnly, peaksOnly)
-		}
-		if !ok {
-			failed(a)
-			continue
-		}
-		total += h.Size
-		processed++
-		progressState.record(0)
-		seen := map[string]bool{}
-		for _, p := range points {
-			if !seen[p.Kind] {
-				counts[p.Kind]++
-				seen[p.Kind] = true
-			}
-		}
-		if processed%1000 == 0 {
-			if err = progress(); err != nil {
+		pending = append(pending, frame{a, h.Size})
+		pendingBytes += h.Size
+		if !prefetch || len(pending) >= 48 {
+			if err := consume(); err != nil {
 				return err
 			}
+		}
+	}
+	for len(pending) > 0 {
+		if err := consume(); err != nil {
+			return err
 		}
 	}
 	if _, err = io.Copy(io.Discard, out); err != nil {

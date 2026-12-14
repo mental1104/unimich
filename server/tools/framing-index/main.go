@@ -26,6 +26,9 @@ func save(st state) error {
 	}
 	return os.Rename("state.next", "state.gob")
 }
+
+var prefetch bool
+
 func main() {
 	syscall.Umask(0077)
 	limit := flag.Int("limit", 0, "maximum frames")
@@ -38,7 +41,11 @@ func main() {
 	flag.BoolVar(&localNAS, "nas-local", false, "run on the NAS host")
 	flag.BoolVar(&photoMode, "photography", false, "versioned photography DAG")
 	flag.BoolVar(&delegate, "delegate", false, "authenticated helper via stdin/stdout")
+	flag.BoolVar(&prefetch, "prefetch", false, "pipeline frames to ordered helper")
 	flag.Parse()
+	if prefetch && !delegate {
+		log.Fatal("prefetch requires delegate")
+	}
 	if delegate {
 		if !photoMode || !localNAS || *workers != 1 {
 			log.Fatal("delegate requires single NAS coordinator")

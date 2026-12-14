@@ -13,6 +13,11 @@ case "${1:-}" in
     exec 9>scheduler.lock
     flock -n 9 || exit 0
     while test ! -e paused; do
+      # 连续助算时给下一批的 SSH 握手留时间，失联后自动回到本地。
+      if test -e fast.finished && test "$(( $(date +%s) - $(stat -c %Y fast.finished) ))" -lt 30; then
+        sleep 5
+        continue
+      fi
       if flock -n cycle.lock true; then
         if test -f latest.log; then mv latest.log previous.log; fi
         if ./run.sh once >latest.log 2>&1; then
@@ -27,7 +32,7 @@ case "${1:-}" in
       sleep 1200
     done
     ;;
-  once|helper|verify)
+  once|helper|fast|verify)
     test ! -e paused
     exec 8>cycle.lock
     flock -n 8 || exit 75
@@ -36,10 +41,16 @@ case "${1:-}" in
     shift
     case "$mode" in
       once) set -- -limit 1050 -publish ;;
+      fast) set -- -limit 4200 -publish -delegate -prefetch ;;
       helper) set -- -limit 1400 -publish -delegate ;;
       verify) set -- -limit 24 -export ;;
     esac
     date -u >&2
+    if test "$mode" = fast; then
+      nice -n 10 timeout 3500 ./framing-index -nas-local -photography -vision ./nas-infer.sh "$@"
+      touch fast.finished
+      exit 0
+    fi
     exec nice -n 10 timeout 3500 ./framing-index -nas-local -photography -vision ./nas-infer.sh "$@"
     ;;
   *) exit 2 ;;

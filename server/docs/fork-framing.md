@@ -62,9 +62,10 @@ models 子目录在私有目录内允许容器 UID 65534 读取，挂载为只�
 
 - NAS 在私有目录运行 `./run.sh verify` 可处理 24 张、更新检查点并导出本地 snapshot.sqlite，不切换线上索引。运行 `./run.sh start` 启动独占循环。查看 latest.log 中的 photography、queue、checkpoint、published 和 index ready。调度宿主重启后需重新启动循环，Mac 的 local.unimich.framing 登录任务每 20 分钟通过 SSH 幂等补启动。NAS 正常运行期间无需 Mac 在线。
 - Mac 和 Windows 均可在与 NAS 相同的 photo.py 和 review.py 上执行 `python photo.py --models <目录> --helper`，通过已有 nas SSH 别名请求一个批次。需要 OpenCV 4.14、NumPy 2.5.4、Pillow 13、ONNX Runtime 1.31，Mac 验证环境为 Python 3.12。4070 Ti 使用匹配的 onnxruntime-gpu 并追加 `--cuda`，缺少 CUDA provider 时停止。保持脚本 LF 字节一致，模型与脚本校验通过后才开始传图。所有节点用相同预处理、阈值、模型和结果校验，不回退到 Apple Vision。设备浮点运算仍可能有微差。
-- Mac 可将 assist.sh、photo.py 和 review.py 复制到私有辅助目录，使用同目录的 venv 与 models。运行 assist.sh 最多执行 40 批，队列清空、锁冲突或异常即退出，创建 stop-assist 可在批次间停止。通过 VECLIB_MAXIMUM_THREADS、OPENBLAS_NUM_THREADS 和 OMP_NUM_THREADS 限制辅助机底层计算线程。
+- Mac 历史刷库将 assist.sh、fast_helper.py、photo.py 和 review.py 复制到私有辅助目录，使用同目录的 venv 与 models。通过普通优先级的登录会话运行 bash assist.sh，或使用未设置 Background 的一次性 LaunchAgent。PHOTO_WORKERS 默认为 12，可选 1 到 24。每路共用相同的模型会话，底层推理保持单线程。脚本最多处理 100 批，确认队列为空或发生异常即退出。遇到锁忙每 5 秒重试，最多 120 次，创建 stop-assist 可在批次间停止。
+- fast 模式每批最多 4200 张，在途最多 48 张且 JPEG 合计不超过 64 MiB。并行执行原始单帧代码，专用线程按提交顺序回传，NAS 仅由持锁进程逐条写入。批末保存检查点并发布。连接中断时已接收的结果按原有检查点策略保存，未确认的预览可重算。每批成功后 NAS 留 30 秒供辅助机续接，然后恢复本地调度。此模式只改变传输和调度，不更换推理配方或重置已完成的分析。
 
-- 辅助批次与本地任务共用独占锁，空闲时一次最多领取 1400 张。辅助端只通过管道收发当前预览、点位和复盘结果，调度及发布都在 NAS 完成。锁忙返回 75，不抢占在途批次。手工运行前可按下方方式让循环退出，再移除 paused 后运行辅助批次。完成后恢复循环。
+- 辅助批次与本地任务共用独占锁，常规单路 helper 模式一次最多领取 1400 张。辅助端只通过管道收发当前预览、点位和复盘结果，调度及发布都在 NAS 完成。锁忙返回 75，不抢占在途批次。手工运行前可按下方方式让循环退出，再移除 paused 后运行辅助批次。完成后恢复循环。
 - 暂停时在 NAS 工作目录创建 paused，等当前 cycle.lock 和 scheduler.lock 释放。回退先停用 Mac 补启动，确认没有其他发布器，核验并以同文件系统临时硬链接加原子重命名恢复备份 current.sqlite。保留 feedback.sqlite，恢复与旧版匹配的私有检查点、程序和 Mac 启动脚本。旧版 Vision 工具仅供本地历史验证，当前程序拒绝从旧路径发布。
 
 ## 查看刷库进度
