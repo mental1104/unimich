@@ -64,6 +64,7 @@ func TestWorkerThumbnailHistogram(t *testing.T) {
 	}{
 		{name: "original", path: "source.jpg", revision: "a", source: histogram.Original},
 		{name: "embedded", path: "source.NEF", revision: "b", source: histogram.Embedded},
+		{name: "sony embedded", path: "source.ArW", revision: "b", source: histogram.Embedded},
 		{name: "old decoder", path: "source.jpg", revision: "c", source: histogram.Original, missing: true},
 		{name: "failed image", path: "source.jpg", revision: "d", source: histogram.Original, fail: true},
 		{name: "no revision", path: "source.jpg"},
@@ -98,5 +99,45 @@ func TestWorkerThumbnailHistogram(t *testing.T) {
 				t.Fatalf("decodes %d, source %q, deliveries %d", f.decodeCount, f.requestedSource, delivered)
 			}
 		})
+	}
+}
+
+type sonyJPEGFixture struct {
+	histogramFixture
+	released bool
+}
+
+func (f *sonyJPEGFixture) ExtractWorkerThumbnail(context.Context, string) (*ports.WorkerThumbnailExtract, error) {
+	return &ports.WorkerThumbnailExtract{Path: "camera.jpg", Format: "jpeg", Release: func() error {
+		f.released = true
+		return nil
+	}}, nil
+}
+
+func (f *sonyJPEGFixture) DecodeWorkerThumbnail(_ context.Context, path string, opts ports.WorkerThumbnailDecodeOptions) (ports.WorkerThumbnailPixels, error) {
+	if path != "camera.jpg" || opts.HistogramSource != histogram.Embedded || opts.Orientation == nil || *opts.Orientation != "6" {
+		return ports.WorkerThumbnailPixels{}, errors.New("expected the oriented camera JPEG")
+	}
+	return ports.WorkerThumbnailPixels{Width: 4000, Height: 6000}, nil
+}
+
+func TestSonyARWCameraJPEG(t *testing.T) {
+	f := &sonyJPEGFixture{}
+	handler := NewWorkerAssetThumbnails(f, f, nil, f, nil, f, f, nil, nil, false)
+	handler.OnHistogram = func(context.Context, ports.WorkerThumbnailAssetData, *histogram.Result) {}
+	asset := ports.WorkerThumbnailAssetData{
+		Type: "IMAGE", OriginalFileName: "sample.ARW", OriginalPath: "sample.ARW", CaptureRevision: "a",
+		Exif: ports.WorkerThumbnailExif{Orientation: new("6")},
+	}
+	cfg, _ := f.WorkerThumbnailImagePolicy(t.Context())
+	d, err := handler.extract(t.Context(), asset, cfg, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.fullsize || d.convert || f.released {
+		t.Fatal("the camera JPEG should be available for the full-size copy without conversion")
+	}
+	if err := d.close(); err != nil || !f.released {
+		t.Fatal("embedded file was not released")
 	}
 }

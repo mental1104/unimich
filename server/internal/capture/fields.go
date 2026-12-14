@@ -13,11 +13,17 @@ var (
 	nikon = profile{makeName: "Nikon"}
 	apple = profile{makeName: "Apple"}
 	canon = profile{makeName: "Canon"}
+	sony  = profile{makeName: "Sony"}
+	a7IV  = profile{makeName: "Sony", model: "ILCE-7M4"}
+	a7V   = profile{makeName: "Sony", model: "ILCE-7M5"}
 	z5II  = profile{"Nikon", "NIKON Z5_2", "0402"}
 )
 
 // 这里仅保留需特殊分派的机型，避免原样复制任意设备描述。
-var models = map[profile]int32{{makeName: z5II.makeName, model: z5II.model}: CurrentVersion}
+var models = map[profile]int32{
+	{makeName: z5II.makeName, model: z5II.model}: CurrentVersion,
+	a7IV: 2, a7V: 2,
+}
 
 func knownMake(s string) string {
 	switch strings.ToUpper(s) {
@@ -27,6 +33,8 @@ func knownMake(s string) string {
 		return apple.makeName
 	case "CANON":
 		return canon.makeName
+	case "SONY":
+		return sony.makeName
 	case "DJI":
 		return "DJI"
 	}
@@ -148,23 +156,37 @@ var (
 	wbField            = field[balance]{{}: extractFunc[balance](readBalance)}
 	evField            = field[sourced[float64]]{{}: fromTag("ExifIFD:ExposureCompensation", compensation)}
 	meterField         = field[string]{{}: metering.from("ExifIFD:MeteringMode")}
-	autoISOField       = field[bool]{nikon: extractFunc[bool](autoISO)}
-	stabilizationField = field[string]{nikon: stabilization.from("Nikon:VibrationReduction"), canon: stabilization.from("Canon:ImageStabilization")}
-	pictureField       = field[string]{nikon: pictureProfiles.from("Nikon:PictureControlName"), canon: pictureProfiles.from("Canon:PictureStyle")}
-	focusField         = field[string]{nikon: focusModes.from("Nikon:FocusMode"), canon: focusModes.from("Canon:FocusMode")}
-	areaField          = field[string]{z5II: afAreas.from("Nikon:AFAreaMode")}
-	acquiredField      = field[sourced[bool]]{z5II: fromTag("Nikon:FocusResult", func(v string) *bool { return new(v == "focus") })}
-	stableField        = field[sourced[bool]]{apple: fromTag("Apple:AFStable", func(v string) *bool { return new(v == "1") })}
-	confidenceField    = field[int32]{apple: extractFunc[int32](func(t values) *int32 {
+	autoISOField       = field[bool]{nikon: extractFunc[bool](autoISO), sony: extractFunc[bool](sonyAutoISO)}
+	stabilizationField = field[string]{
+		nikon: stabilization.from("Nikon:VibrationReduction"), canon: stabilization.from("Canon:ImageStabilization"),
+		sony: stabilization.from("Sony:ImageStabilization"),
+	}
+	pictureField = field[string]{
+		nikon: pictureProfiles.from("Nikon:PictureControlName"), canon: pictureProfiles.from("Canon:PictureStyle"),
+		sony: pictureProfiles.from("Sony:CreativeStyle"),
+	}
+	focusField = field[string]{
+		nikon: focusModes.from("Nikon:FocusMode"), canon: focusModes.from("Canon:FocusMode"), sony: focusModes.from("Sony:FocusMode"),
+	}
+	areaField       = field[string]{z5II: afAreas.from("Nikon:AFAreaMode"), sony: extractFunc[string](sonyAreaMode)}
+	acquiredField   = field[sourced[bool]]{z5II: fromTag("Nikon:FocusResult", func(v string) *bool { return new(v == "focus") })}
+	stableField     = field[sourced[bool]]{apple: fromTag("Apple:AFStable", func(v string) *bool { return new(v == "1") })}
+	confidenceField = field[int32]{apple: extractFunc[int32](func(t values) *int32 {
 		if v, e := strconv.ParseInt(t["Apple:AFConfidence"], 10, 32); e == nil && v >= 0 {
 			return new(int32(v))
 		}
 		return nil
 	})}
-	distanceField = field[float64]{nikon: extractFunc[float64](func(t values) *float64 { return distance(t["Nikon:FocusDistance"]) })}
-	rangeField    = field[distanceRange]{apple: extractFunc[distanceRange](focusRange)}
-	regionField   = field[[]Region]{z5II: extractFunc[[]Region](nikonRegions)}
-	subjectField  = field[Region]{{}: extractFunc[Region](subjectRegion)}
+	distanceField = field[float64]{
+		nikon: extractFunc[float64](func(t values) *float64 { return distance(t["Nikon:FocusDistance"]) }),
+		sony:  extractFunc[float64](sonyFocusDistance),
+	}
+	rangeField  = field[distanceRange]{apple: extractFunc[distanceRange](focusRange)}
+	regionField = field[[]Region]{
+		z5II: extractFunc[[]Region](nikonRegions),
+		a7IV: extractFunc[[]Region](sonyRegions), a7V: extractFunc[[]Region](sonyRegions),
+	}
+	subjectField = field[Region]{{}: extractFunc[Region](subjectRegion)}
 )
 
 func compensation(s string) *float64 {

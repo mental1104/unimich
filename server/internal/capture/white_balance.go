@@ -9,7 +9,8 @@ import (
 
 type balance struct {
 	*whitebalance.Info
-	source string
+	source    string
+	namedAxes string
 }
 
 func readBalance(t values) *balance {
@@ -21,11 +22,23 @@ func readBalance(t values) *balance {
 	if wb == nil {
 		return nil
 	}
+	// 模式可来自通用 EXIF，双轴布局由实际微调标签决定。
+	namedAxes := "canon_ab_gm"
+	if t["Sony:WBShiftAB_GM_Precise"] != "" || t["Sony:WBShiftAB_GM"] != "" {
+		namedAxes = "sony_ab_gm"
+	}
 	// 以首个有证据的模式为主来源。仅有色温或微调时也记录其来源。
-	for _, k := range []string{"Nikon:WhiteBalance", "Canon:WhiteBalance", "ExifIFD:WhiteBalance", "IFD0:WhiteBalance", "Canon:ColorTempAsShot", "Apple:ColorTemperature", "XMP-drone-dji:WhiteBalanceCCT", "Nikon:WhiteBalanceFineTune", "Canon:WBShiftAB", "Canon:WBShiftGM"} {
-		if t[k] != "" {
-			return &balance{wb, k}
+	for _, k := range []string{"Nikon:WhiteBalance", "Canon:WhiteBalance", "Sony:WhiteBalance", "ExifIFD:WhiteBalance", "IFD0:WhiteBalance",
+		"Canon:ColorTempAsShot", "Apple:ColorTemperature", "XMP-drone-dji:WhiteBalanceCCT", "Nikon:WhiteBalanceFineTune",
+		"Canon:WBShiftAB", "Canon:WBShiftGM", "Sony:WBShiftAB_GM_Precise", "Sony:WBShiftAB_GM"} {
+		if t[k] == "" {
+			continue
 		}
+		// 精细值可能缺轴或越界，此时解析器实际采用普通双轴值。
+		if k == "Sony:WBShiftAB_GM_Precise" && whitebalance.Parse(map[string]any{k: t[k]}) == nil {
+			continue
+		}
+		return &balance{Info: wb, source: k, namedAxes: namedAxes}
 	}
 	return nil
 }
@@ -67,11 +80,11 @@ func (wb balance) apply(r *Result) {
 	}
 	for i, part := range parts {
 		if v, ok := strings.CutPrefix(part, "G-M "); ok {
-			layout = "canon_ab_gm"
+			layout = wb.namedAxes
 			i = 1
 			part = v
 		} else if v, ok := strings.CutPrefix(part, "A-B "); ok {
-			layout = "canon_ab_gm"
+			layout = wb.namedAxes
 			i = 0
 			part = v
 		}

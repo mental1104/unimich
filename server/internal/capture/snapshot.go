@@ -49,6 +49,13 @@ var whitelist = [...]tag{
 	{"Apple:AFStable", flag}, {"Apple:AFConfidence", numeric}, {"Apple:FocusDistanceRange", distanceText},
 	{"Canon:ImageStabilization", stabilization.keep}, {"Canon:PictureStyle", pictureProfiles.keep},
 	{"Canon:FocusMode", focusModes.keep},
+	{"Sony:WhiteBalance", wbLabel}, {"Sony:ColorTemperature", kelvin},
+	{"Sony:WBShiftAB_GM_Precise", numeric}, {"Sony:WBShiftAB_GM", numeric},
+	{"Sony:ISOSetting", sonyISOSetting}, {"Sony:ImageStabilization", stabilization.keep},
+	{"Sony:CreativeStyle", pictureProfiles.keep}, {"Sony:FocusMode", focusModes.keep},
+	{"Sony:AFAreaMode", sonyAreas.keep}, {"Sony:AFAreaModeSetting", sonyAreas.keep},
+	{"Sony:FocusLocation", numeric}, {"Sony:FocusLocation2", numeric},
+	{"Sony:FocusFrameSize", sonyFrameSize}, {"Composite:FocusDistance2", distanceText},
 }
 
 var tagIDs = func() map[string]byte {
@@ -208,6 +215,12 @@ func qualified(k, makeName string) (string, int) {
 		return "ExifIFD:" + strings.TrimPrefix(k, "IFD0:"), 1000 + priority
 	}
 	if strings.Contains(k, ":") {
+		if makeName != "" && makeName != sony.makeName && (strings.HasPrefix(k, "Sony:") || k == "Composite:FocusDistance2") {
+			return "", 0
+		}
+		if makeName == sony.makeName && (strings.HasPrefix(k, "Nikon:") || strings.HasPrefix(k, "Canon:")) {
+			return "", 0
+		}
 		return k, priority
 	}
 	switch k {
@@ -216,16 +229,23 @@ func qualified(k, makeName string) (string, int) {
 	case "WhiteBalanceCCT":
 		return "XMP-drone-dji:WhiteBalanceCCT", 2000
 	case "WhiteBalance":
-		if makeName == nikon.makeName || makeName == canon.makeName {
+		if makeName == nikon.makeName || makeName == canon.makeName || makeName == sony.makeName {
 			return makeName + ":" + k, 2000
 		}
+	case "FocusDistance2":
+		if makeName == sony.makeName {
+			return "Composite:" + k, 2000
+		}
 	case "WhiteBalanceFineTune", "ColorTemperatureAuto":
+		if makeName == sony.makeName {
+			return "", 0
+		}
 		// 兼容缺少 Make 的无组白平衡标签，沿用既有解析器的轴语义。
 		return "Nikon:" + k, 2000
 	case "ColorTempAsShot", "WBShiftAB", "WBShiftGM":
 		return "Canon:" + k, 2000
 	case "ColorTemperature":
-		// 只有 Canon 手动 K 档允许读取此设置值。Apple 读原片实测值。
+		// Canon 和 Sony 仅在手动 K 档读取设置值。Apple 读原片实测值。
 		if makeName == "" {
 			return "Canon:" + k, 2000
 		}

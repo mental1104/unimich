@@ -183,20 +183,22 @@ func workerThumbnailSRGB(exif ports.WorkerThumbnailExif) bool {
 	return true
 }
 
-// extract 在ctx下保留NEF小内嵌JPEG优先、全尺寸决策和decodeImage二次配置读取；失败回收已创建临时文件。
+// extract 优先使用 NEF 和 ARW 的内嵌画面，失败回收已创建的临时文件。
 func (s *WorkerAssetThumbnails) extract(ctx context.Context, asset ports.WorkerThumbnailAssetData, image ports.WorkerThumbnailImagePolicy, edited bool) (decoded workerThumbnailDecoded, err error) {
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, decoded.close())
 		}
 	}()
-	nef := strings.EqualFold(filepath.Ext(asset.OriginalFileName), ".nef")
-	if (image.ExtractEmbedded || nef) && workerThumbnailRawFilename(asset.OriginalFileName) {
+	ext := strings.ToLower(filepath.Ext(asset.OriginalFileName))
+	// 这两类原片可能无法直接解码。优先取相机内嵌的 JPEG，供预览、全尺寸查看和直方图共用。
+	preferEmbedded := ext == ".nef" || ext == ".arw"
+	if (image.ExtractEmbedded || preferEmbedded) && workerThumbnailRawFilename(asset.OriginalFileName) {
 		decoded.extracted, err = s.renderer.ExtractWorkerThumbnail(ctx, asset.OriginalPath)
 		if err != nil {
 			return decoded, err
 		}
-		if decoded.extracted != nil && !nef {
+		if decoded.extracted != nil && !preferEmbedded {
 			info, inspectErr := s.renderer.InspectWorkerThumbnail(ctx, decoded.extracted.Path)
 			if inspectErr != nil {
 				return decoded, inspectErr
@@ -210,7 +212,7 @@ func (s *WorkerAssetThumbnails) extract(ctx context.Context, asset ports.WorkerT
 		}
 	}
 	panorama := asset.Exif.ProjectionType != nil && *asset.Exif.ProjectionType == "EQUIRECTANGULAR"
-	decoded.fullsize = ((image.FullsizeEnabled || nef || panorama) && !workerThumbnailWebSupported(asset.OriginalPath)) || edited
+	decoded.fullsize = ((image.FullsizeEnabled || preferEmbedded || panorama) && !workerThumbnailWebSupported(asset.OriginalPath)) || edited
 	decoded.convert = decoded.fullsize && (decoded.extracted == nil || !workerThumbnailWebSupported(" ."+decoded.extracted.Format))
 	input := asset.OriginalPath
 	var orientation *string

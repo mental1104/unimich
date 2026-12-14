@@ -182,6 +182,44 @@ test('focus boxes are visible without details and the toggle lasts until closing
   await expect(region).toBeVisible();
 });
 
+test('Sony eye tracking shows the AF box without inferring focus confirmation', async ({ page, app, data, api }) => {
+  const photo = factory.asset({
+    width: 1200,
+    height: 800,
+    exifInfo: { make: 'SONY', model: 'ILCE-7M5', orientation: '1', exifImageWidth: 1200, exifImageHeight: 800 },
+  });
+  const sony = {
+    focusMode: 'af_c',
+    afAreaMode: 'animal_eye_tracking',
+    regions: [{ ...box, source: 'Sony:FocusLocation+FocusFrameSize' }],
+    wbMode: 'auto',
+    wbVariant: 'Auto',
+    wbShiftLayout: 'sony_ab_gm',
+    wbShift1: 0,
+    wbShift2: 0,
+    wbFineTuneRaw: 'A-B 0 / G-M 0',
+  };
+  data.addAssets(photo);
+  api.on({ getAssetInfo: () => ({ json: { ...photo, exifInfo: { ...photo.exifInfo, capture: sony } } }) });
+  await page.goto(Route.viewAsset({ id: photo.id }));
+  await app.viewer.waitForAsset(photo);
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  const region = page.getByTestId('review-region');
+  await expect(region).toBeVisible();
+  await expect(region).toHaveCSS('border-top-color', 'rgb(103, 255, 220)');
+  await expect(region).toHaveAttribute('style', /left: 37.5%/);
+  await expect(region).toHaveAttribute('style', /top: 30%/);
+  await expect(page.getByTestId('review-point')).toHaveCount(0);
+
+  await app.viewer.openDetailPanel();
+  const panel = page.getByTestId('photo-review');
+  await expect(panel).toContainText('AF-C · photo_review.animal_eye_tracking');
+  await expect(panel).not.toContainText('photo_review.captured');
+  await expect(panel).not.toContainText('photo_review.missed');
+  await expect(panel.locator('dl[aria-label="white_balance"] dd')).toHaveText(['white_balance_auto', 'A-B 0 / G-M 0']);
+  await expect(region).toBeVisible();
+});
+
 test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo', async ({ page, app, data, api }) => {
   const portrait = {
     width: 4032,

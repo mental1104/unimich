@@ -6,6 +6,7 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 	"github.com/mental1104/immich/server/internal/whitebalance"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -42,6 +43,26 @@ func (s *WorkerMetadataReader) readTags(ctx context.Context, file string) (ports
 		return empty, nil
 	}
 	return NormalizeWorkerMetadataTags(raw, s.geo)
+}
+
+// ARW 的 ImageSize 可能包含传感器边缘。只有原片的有效裁幅与拍摄尺寸
+// 一致且未超出原始画幅时，才使用该尺寸来对齐内嵌 JPEG 和相机对焦框。
+func sonyARWSize(tags map[string]any) string {
+	if tags["FileType"] != "ARW" || !strings.EqualFold(workerMetadataTagString(tags["Make"]), "Sony") {
+		return ""
+	}
+	crop := strings.Fields(workerMetadataTagString(tags["DefaultCropSize"]))
+	if len(crop) != 2 {
+		return ""
+	}
+	for i, dim := range []string{"ImageWidth", "ImageHeight"} {
+		size, err := strconv.ParseUint(crop[i], 10, 32)
+		raw, rawErr := strconv.ParseUint(workerMetadataTagString(tags[dim]), 10, 32)
+		if err != nil || rawErr != nil || size == 0 || size > raw || crop[i] != workerMetadataTagString(tags["Exif"+dim]) {
+			return ""
+		}
+	}
+	return strings.Join(crop, "x")
 }
 
 // ReadWorkerMetadata 在ctx下先启动原片、首个未编辑侧车和可选probe，再沿原日期/时区/时长/HEIF规则合并；probe错误传播。
@@ -123,6 +144,9 @@ func (s *WorkerMetadataReader) ReadWorkerMetadata(ctx context.Context, asset por
 	dateKeys := []string{"SubSecDateTimeOriginal", "SubSecCreateDate", "DateTimeOriginal", "CreationDate", "CreateDate", "MediaCreateDate", "DateTimeCreated", "GPSDateTime", "DateTimeUTC", "SonyDateTime2", "SourceImageCreateTime"}
 	// 只取本次原片读取值，防止旁车调色参数覆盖拍摄设置。失败降级时不清除旧值。
 	if asset.Type == "IMAGE" && len(media.Errors) == 0 && media.Tags["FileType"] != nil {
+		if size := sonyARWSize(media.Tags); size != "" {
+			media.Tags["ImageSize"] = size
+		}
 		out.WhiteBalance = whitebalance.Parse(media.Tags)
 		out.WhiteBalanceRead = true
 		// 旁路只接收原片白名单字段。生成失败时仍排队，从对应原片重新读取。

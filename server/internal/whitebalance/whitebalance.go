@@ -17,29 +17,36 @@ type Info struct {
 func Parse(tags map[string]any) *Info {
 	t := selectFields(tags)
 	var info Info
-	for _, key := range []string{"Nikon:WhiteBalance", "Canon:WhiteBalance", "ExifIFD:WhiteBalance", "IFD0:WhiteBalance", "WhiteBalance"} {
+	for _, key := range []string{"Nikon:WhiteBalance", "Canon:WhiteBalance", "Sony:WhiteBalance", "ExifIFD:WhiteBalance", "IFD0:WhiteBalance", "WhiteBalance"} {
 		info.Mode, info.Temperature = mode(t[key])
 		if info.Mode != "" {
 			break
 		}
 	}
 
-	// Canon 会在自动或预设模式下也记录手动 K 档的设置。Nikon 的自动测量值
-	// 同样不能覆盖手动 K 档，或用来给日光、阴天等预设补一个色温。
-	if info.Mode == "Manual Temperature (Kelvin)" {
-		info.Temperature = t.kelvin("Canon:ColorTemperature", "ColorTemperature")
+	if t.isSony() {
+		// Sony 的 ColorTemperature 只在手动 K 档代表本次设定，自动模式不推算。
+		if info.Mode == "Manual Temperature (Kelvin)" {
+			info.Temperature = t.kelvin("Sony:ColorTemperature", "ColorTemperature")
+		}
+		info.FineTune = sonyFineTune(t)
+	} else {
+		// Canon 会在自动或预设模式下也记录手动 K 档的设置。Nikon 的自动测量值
+		// 同样不能覆盖手动 K 档，或用来给日光、阴天等预设补一个色温。
+		if info.Mode == "Manual Temperature (Kelvin)" {
+			info.Temperature = t.kelvin("Canon:ColorTemperature", "ColorTemperature")
+		}
+		if info.Temperature == 0 {
+			info.Temperature = t.kelvin("Canon:ColorTempAsShot", "Apple:ColorTemperature", "XMP-drone-dji:WhiteBalanceCCT", "ColorTempAsShot", "WhiteBalanceCCT")
+		}
+		if info.Temperature == 0 && strings.EqualFold(t["Make"], "Apple") {
+			info.Temperature = t.kelvin("ColorTemperature")
+		}
+		if info.Temperature == 0 && (strings.HasPrefix(info.Mode, "Auto") || strings.HasSuffix(info.Mode, " Auto")) {
+			info.Temperature = t.kelvin("Nikon:ColorTemperatureAuto", "ColorTemperatureAuto")
+		}
+		info.FineTune = fineTune(t)
 	}
-	if info.Temperature == 0 {
-		info.Temperature = t.kelvin("Canon:ColorTempAsShot", "Apple:ColorTemperature", "XMP-drone-dji:WhiteBalanceCCT", "ColorTempAsShot", "WhiteBalanceCCT")
-	}
-	if info.Temperature == 0 && strings.EqualFold(t["Make"], "Apple") {
-		info.Temperature = t.kelvin("ColorTemperature")
-	}
-	if info.Temperature == 0 && (strings.HasPrefix(info.Mode, "Auto") || strings.HasSuffix(info.Mode, " Auto")) {
-		info.Temperature = t.kelvin("Nikon:ColorTemperatureAuto", "ColorTemperatureAuto")
-	}
-
-	info.FineTune = fineTune(t)
 	if info == (Info{}) {
 		return nil
 	}
@@ -48,6 +55,16 @@ func Parse(tags map[string]any) *Info {
 
 type fields map[string]string
 
+func (t fields) isSony() bool {
+	for _, key := range []string{"IFD0:Make", "Make"} {
+		if makeName := t[key]; makeName != "" {
+			return strings.EqualFold(makeName, "Sony")
+		}
+	}
+	return t["Sony:WhiteBalance"] != "" || t["Sony:ColorTemperature"] != "" || t["Sony:WhiteBalanceFineTune"] != "" ||
+		t["Sony:WBShiftAB_GM_Precise"] != "" || t["Sony:WBShiftAB_GM"] != ""
+}
+
 // 同名标签优先主值，其次按 Copy 序号选择。保留组名以排除 XMP 调色记录、缩略图等来源。
 func selectFields(tags map[string]any) fields {
 	t := make(fields)
@@ -55,7 +72,8 @@ func selectFields(tags map[string]any) fields {
 	for key, raw := range tags {
 		name := key[strings.LastIndexByte(key, ':')+1:]
 		switch name {
-		case "Make", "WhiteBalance", "ColorTemperature", "ColorTempAsShot", "ColorTemperatureAuto", "WhiteBalanceCCT", "WhiteBalanceFineTune", "WBShiftAB", "WBShiftGM":
+		case "Make", "WhiteBalance", "ColorTemperature", "ColorTempAsShot", "ColorTemperatureAuto", "WhiteBalanceCCT", "WhiteBalanceFineTune",
+			"WBShiftAB", "WBShiftGM", "WBShiftAB_GM_Precise", "WBShiftAB_GM":
 		default:
 			continue
 		}
@@ -89,6 +107,13 @@ func selectFields(tags map[string]any) fields {
 		}
 		t[key] = s
 	}
+	// 优先原片声明的品牌，混入其他机型的同名模式不应覆盖标准 EXIF。
+	if t.isSony() {
+		delete(t, "Nikon:WhiteBalance")
+		delete(t, "Canon:WhiteBalance")
+	} else {
+		delete(t, "Sony:WhiteBalance")
+	}
 	return t
 }
 
@@ -96,6 +121,9 @@ func selectFields(tags map[string]any) fields {
 func mode(s string) (string, int) {
 	if s == "" {
 		return "", 0
+	}
+	if strings.EqualFold(s, "Color Temperature/Color Filter") || strings.EqualFold(s, "Color Temperature") {
+		return "Manual Temperature (Kelvin)", 0
 	}
 	if strings.HasSuffix(s, "K") || strings.HasSuffix(s, "k") {
 		if k := kelvin(s); k != 0 {
@@ -133,6 +161,20 @@ func kelvin(s string) int {
 		return 0
 	}
 	return k
+}
+
+// Sony 的单值 WhiteBalanceFineTune 与 Nikon 的轴定义不同，只采用明确的双轴值。
+func sonyFineTune(t fields) string {
+	for _, key := range []string{"Sony:WBShiftAB_GM_Precise", "WBShiftAB_GM_Precise", "Sony:WBShiftAB_GM", "WBShiftAB_GM"} {
+		parts := strings.Fields(t[key])
+		if len(parts) != 2 {
+			continue
+		}
+		if ab, gm := shift(parts[0]), shift(parts[1]); ab != "" && gm != "" {
+			return "A-B " + ab + " / G-M " + gm
+		}
+	}
+	return ""
 }
 
 func fineTune(t fields) string {

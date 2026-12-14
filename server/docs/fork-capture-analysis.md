@@ -6,6 +6,19 @@
 
 每次领取在 PostgreSQL 内使用 SKIP LOCKED 和三分钟租约。任务状态同步到 `fork_asset_task_status`，每张照片每个节点一行。普通失败最多执行三次，退避 30 秒和 5 分钟。任务终态释放二进制快照。写回先锁当前原片，核对摘要、外部路径、修改时间、代次和本次租约，再在同一事务内更新任务和结果。换片后详情查询也会排除旧版本。所有拍摄结果存入专用列，区域表按用途和序号存多行，直方图使用固定长度校验和总和校验。业务筛选须复用已有的资产与 EXIF 读权限。
 
+## Sony 原片
+
+通用提取版本保持为 1，SONY 的 ILCE-7M5 和 ILCE-7M4 单独登记为版本 2。增量任务的目标版本是下限，结果的 `extractor_version` 取该机型的实际版本。ILCE-7M5 已用 ARW 和同次拍摄的 JPEG 比对。ILCE-7M4 的区域解析使用相同字段约定，目前只有合成用例，缺少保留这些厂商标签的真机样片。
+
+| 详情字段 | 来源与取值 |
+| --- | --- |
+| 对焦区域 | `FocusLocation` 依次给出参考宽高与中心坐标。主值不可用时尝试 `FocusLocation2`。按 [ExifTool 的 Sony 标签定义](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Sony.pm#L1698-L1707) 配合 `FocusFrameSize` 生成一个 `af_box`。手动对焦、缺少有效宽高或中心越界时不绘制。 |
+| 对焦状态 | `FocusMode`、`AFAreaMode` 分别记录对焦和跟踪模式，后者缺失或不识别时读取 `AFAreaModeSetting`。框和眼部跟踪都不能证明合焦。正数 `Composite:FocusDistance2` 仅作估算距离。 |
+| 白平衡 | 优先使用 Sony 模式，只有手动色温模式才读取 `ColorTemperature` 设置值。微调先读 `WBShiftAB_GM_Precise`，再尝试 `WBShiftAB_GM`，以 `sony_ab_gm` 保存两轴，保留零值和符号。 |
+| 其他设置 | 自动 ISO 使用 `ISOSetting`，防抖取自 `ImageStabilization`，图像风格取自 `CreativeStyle`。 |
+
+Sony ARW 的 `DefaultCropSize` 与 EXIF 成像宽高一致且未越出原始画幅时，元数据节点使用该裁幅。缩略图节点优先提取相机内嵌画面，复用现有全尺寸 JPEG 及预览生成逻辑。此时直方图来源为 `embedded`，仅反映画面渲染后的分布。补提拍摄参数不会重算资产尺寸，旧 ARW 如有尺寸或预览问题，需对相关文件刷新元数据和缩略图。
+
 ## 安装、运行与回退
 
 在隔离库验证后备份库结构和在用镜像。以下命令在 server 目录执行，psql 使用现有目标库连接配置。先由数据库维护角色运行一次 DDL，再发布带新版图像工具的 worker 和 API。应用角色与建表角色不同时，脚本只给现有 asset 所有者授予新表必要权限。程序启动不自动改库。

@@ -58,6 +58,33 @@ func TestParse(t *testing.T) {
 		{"Canon flat falls back to as shot", map[string]any{
 			"WhiteBalance": "Manual Temperature (Kelvin)", "ColorTemperature": 65535, "ColorTempAsShot": 4200,
 		}, Info{Mode: "Manual Temperature (Kelvin)", Temperature: 4200}},
+		{"Sony ILCE-7M5 ARW and JPEG", map[string]any{
+			"IFD0:Make": "SONY", "IFD0:Model": "ILCE-7M5", "Sony:WhiteBalance": "Auto", "Sony:ColorTemperature": "Auto",
+			"Sony:WBShiftAB_GM_Precise": "0.00 0.00", "Sony:WBShiftAB_GM": "0 0", "Sony:WhiteBalanceFineTune": 0,
+		}, Info{Mode: "Auto", FineTune: "A-B 0 / G-M 0"}},
+		{"Sony grouped manual prefers precise pair", map[string]any{
+			"ExifIFD:WhiteBalance": "Manual", "Sony:Copy1:WhiteBalance": "Color Temperature/Color Filter",
+			"Sony:Copy1:ColorTemperature": "5200 K", "Sony:WBShiftAB_GM": "2 0",
+			"Sony:Copy2:WBShiftAB_GM_Precise": "2.00 1.00", "Sony:Copy1:WBShiftAB_GM_Precise": "1.50 -0.25",
+		}, Info{"Manual Temperature (Kelvin)", 5200, "A-B +1.5 / G-M -0.25"}},
+		{"Sony flat manual", map[string]any{
+			"Make": "Sony", "WhiteBalance": "Color Temperature", "ColorTemperature": 4900,
+			"WBShiftAB_GM_Precise": "-0.50 1.75", "WBShiftAB_GM": "-1 2", "WhiteBalanceFineTune": 0,
+		}, Info{"Manual Temperature (Kelvin)", 4900, "A-B -0.5 / G-M +1.75"}},
+		{"Sony flat auto ignores stored setpoint and single tune", map[string]any{
+			"Make": "SONY", "WhiteBalance": "Auto", "ColorTemperature": 6000, "WhiteBalanceFineTune": 2,
+		}, Info{Mode: "Auto"}},
+		{"Sony preset ignores temperature and falls back to valid pair", map[string]any{
+			"Sony:WhiteBalance": "Underwater", "ExifIFD:WhiteBalance": "Auto", "Sony:ColorTemperature": 6000,
+			"Sony:WBShiftAB_GM_Precise": "0 13", "Sony:WBShiftAB_GM": "-2 0",
+		}, Info{Mode: "Underwater", FineTune: "A-B -2 / G-M 0"}},
+		{"Sony generic manual is not a Kelvin setting", map[string]any{
+			"IFD0:Make": "SONY", "ExifIFD:WhiteBalance": "Manual", "Sony:ColorTemperature": 5500,
+			"Sony:WhiteBalanceFineTune": 0,
+		}, Info{Mode: "Manual"}},
+		{"Sony shift only", map[string]any{
+			"Sony:WBShiftAB_GM_Precise": "-0.00 +0.25",
+		}, Info{FineTune: "A-B 0 / G-M +0.25"}},
 		{"unknown vendor mode falls back to EXIF", map[string]any{
 			"Nikon:WhiteBalance": "private note", "ExifIFD:WhiteBalance": "Auto", "IFD0:WhiteBalance": "Manual",
 		}, Info{Mode: "Auto"}},
@@ -89,6 +116,9 @@ func TestNoEvidence(t *testing.T) {
 		{"WhiteBalance": "Manual\nprivate", "WhiteBalanceFineTune": "2 leaked", "WBShiftGM": "NaN", "WBShiftAB": 999},
 		{"Apple:ColorTemperature": 4515.5, "WhiteBalance": map[string]any{"mode": "Auto"}, "WBShiftAB": "1e-3"},
 		{"Canon:Copy1:Other:WhiteBalance": "Auto", "Apple:Copy0:ColorTemperature": 4400, "ExifIFD:Copy:WhiteBalance": "Auto"},
+		{"Make": "SONY", "WhiteBalanceFineTune": 0, "ColorTemperature": 5100, "WBShiftAB_GM_Precise": "0"},
+		{"Sony:WhiteBalanceFineTune": 2, "Sony:WBShiftAB_GM_Precise": "0 0 1", "Sony:WBShiftAB_GM": "0 junk"},
+		{"Make": "SONY", "XMP-crs:WBShiftAB_GM_Precise": "1 2", "IFD1:WBShiftAB_GM": "3 4"},
 	} {
 		if got := Parse(tags); got != nil {
 			t.Errorf("unexpected result %+v for %v", got, tags)
