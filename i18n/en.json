@@ -239,6 +239,58 @@
     "ev": "Try both exposure compensations on the same scene. Check whether detail is lost in bright areas.",
     "framing": "Use the same settings and change only the framing. Compare the space around the eyes or above the summit."
   },
+  "portrait_sort": {
+    "title": "Composition sorting",
+    "default": "Composition · Default",
+    "anchor": "Reference",
+    "guides": "Guides",
+    "near": "Closest first",
+    "far": "Farthest first",
+    "count": "{count} of {total} ranked",
+    "loading": "Measuring portraits in this theme…",
+    "missing": "Not measured ({count})",
+    "explain": "A reliable reference or capture settings are missing. Try a different reference or return to the default order.",
+    "pick": "Select two photos. Reverse the order to pick one from each end.",
+    "rules": {
+      "thirdsLine": "Vertical thirds",
+      "thirds": "Thirds intersections",
+      "center": "Frame center",
+      "golden": "Golden intersections",
+      "goldenLine": "Vertical golden lines",
+      "eyeLine": "Eyes on upper third",
+      "axis": "Horizontal centering"
+    },
+    "anchors": {
+      "auto": "Auto",
+      "body": "Body center",
+      "eyes": "Eye midpoint",
+      "face": "Face center",
+      "group": "Group center",
+      "manual": "Manual point"
+    },
+    "hint": {
+      "thirdsLine": "Horizontal distance to the nearer vertical third, relative to width.",
+      "thirds": "Distance to the nearest thirds intersection, relative to the diagonal.",
+      "center": "Distance to the center, relative to the diagonal.",
+      "golden": "Distance to the nearest golden intersection, relative to the diagonal.",
+      "goldenLine": "Horizontal distance to the nearer golden line, relative to width.",
+      "eyeLine": "Distance from the eyes to the upper third, relative to height.",
+      "axis": "Horizontal distance to the vertical centerline, relative to width."
+    },
+    "move_left": "left by {percent} of the frame width",
+    "move_right": "right by {percent} of the frame width",
+    "move_up": "up by {percent} of the frame height",
+    "move_down": "down by {percent} of the frame height",
+    "move_join": " and ",
+    "reframe": "Try reframing to move {point} {move}.",
+    "aligned": "{point} is aligned. Compare the space around the subject.",
+    "unranked_hint": "The selected point is unavailable for ranking. You can still explore other points here.",
+    "deviation": "Offset {percent}",
+    "guide_x": "Guide from left",
+    "guide_y": "Guide from top",
+    "width_delta": "Offset as a share of width",
+    "height_delta": "Offset as a share of height"
+  },
   "portrait_readout": {
     "body_x": "Figure",
     "eye_y": "Eyes",

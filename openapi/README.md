@@ -219,6 +219,7 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 | --- | --- | --- |
 | `GET /api/fork/framing?topic=snow&mode=featured&offset=0&limit=48` | `asset.read` | 必填 `topic` 为 `snow` 或 `portrait`。模式与分页默认值如左，偏移 0 至 1000000，每页 1 至 100 项。返回 `{items,nextOffset}`。 |
 | `GET /api/fork/framing/{id}` | `asset.read` | 返回单张。未入索引或旧版分析已失效时分数为零，仍可纠错。无权或不存在统一返回 404。 |
+| `POST /api/fork/framing/batch` | `asset.read` | 只读。传入 `{ids: string[]}`，含 1 至 200 个不重复的 UUID，忽略大小写。按请求顺序返回 `{items}`，每项与单张结构相同，不限精选分数。跳过无权、不存在或不符合拍摄条件的照片。未分析时仍可返回当前版本的手工点位。 |
 | `PUT /api/fork/framing/{id}` | `asset.read` 和 `asset.update` | 请求须带 `topic`，至少提供 `label` 或 `manual` 之一。建议携带上次读取的 `version`，图像版本变化返回 409。成功返回单张。 |
 
 `featured` 和 `all` 的模型分数下限分别为 0.65 和 0.35，包含边界。范例 `example` 和确认 `yes` 优先展示，不受分数限制。`no` 排除，`unsure` 保持模型排序，`reset` 清除当前专题标签。`review` 只收录当前专题未标注且分数在 [0.35, 0.65) 的照片，先显示最接近 0.65 的照片。模型项按分数和拍摄时间降序，再按 ID 升序。分页游标包含已跳过的过期候选，空页也须以 `nextOffset` 为准，值为 null 时停止。标注或发布新快照后可从头刷新。

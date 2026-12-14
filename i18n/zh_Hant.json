@@ -239,6 +239,58 @@
     "ev": "對同一場景試用這兩個曝光補償值，比較亮部紋理保留了多少。",
     "framing": "保持拍攝參數不變，只調整取景。比較人物視線方向或山峰上方的留白。"
   },
+  "portrait_sort": {
+    "title": "構圖排序",
+    "default": "構圖排序 · 預設",
+    "anchor": "參考點",
+    "guides": "輔助線",
+    "near": "最接近優先",
+    "far": "最偏離優先",
+    "count": "共 {total} 張，參與排序 {count} 張",
+    "loading": "正在讀取本主題的人物位置…",
+    "missing": "暫無法測量（{count} 張）",
+    "explain": "缺少可靠的參考點、拍攝參數或分析結果。可以切換參考點，或返回預設排序。",
+    "pick": "選兩張照片。選好第一張後，可以反轉排序，從另一端選第二張。",
+    "rules": {
+      "thirdsLine": "三分線構圖",
+      "thirds": "三分交點構圖",
+      "center": "中心構圖",
+      "golden": "黃金分割構圖",
+      "goldenLine": "黃金分割線構圖",
+      "eyeLine": "眼睛上三分線",
+      "axis": "左右置中"
+    },
+    "anchors": {
+      "auto": "自動",
+      "body": "人物重心",
+      "eyes": "雙眼中點",
+      "face": "人臉中心",
+      "group": "群體中心",
+      "manual": "手動標記"
+    },
+    "hint": {
+      "thirdsLine": "到最近垂直三分線的距離，佔畫寬的比例。",
+      "thirds": "到最近三分交點的距離，佔畫面對角線的比例。",
+      "center": "到畫面中心的距離，佔畫面對角線的比例。",
+      "golden": "到最近黃金分割交點的距離，佔畫面對角線的比例。",
+      "goldenLine": "到最近垂直黃金分割線的距離，佔畫寬的比例。",
+      "eyeLine": "雙眼中點到上三分線的距離，佔畫高的比例。",
+      "axis": "只看左右位置。偏差為到垂直中軸線的距離佔畫寬的比例。"
+    },
+    "move_left": "向左移畫寬的 {percent}",
+    "move_right": "向右移畫寬的 {percent}",
+    "move_up": "向上移畫高的 {percent}",
+    "move_down": "向下移畫高的 {percent}",
+    "move_join": "，再",
+    "reframe": "試著調整取景，讓{point}{move}。",
+    "aligned": "{point}已經對齊，可以再看看人物周圍的留白。",
+    "unranked_hint": "缺少排序所需的參考點，這張照片未參與排名。可在這裡嘗試其他參考點。",
+    "deviation": "偏差 {percent}",
+    "guide_x": "垂直線距左邊緣",
+    "guide_y": "水平線距上邊緣",
+    "width_delta": "偏差占畫寬",
+    "height_delta": "偏差占畫高"
+  },
   "portrait_readout": {
     "body_x": "人物",
     "eye_y": "眼睛",

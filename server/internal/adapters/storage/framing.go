@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/mental1104/immich/server/internal/ports"
 	_ "github.com/ncruces/go-sqlite3/driver"
@@ -118,6 +119,25 @@ func (s *FramingIndex) Read(ctx context.Context, owner, id, version string) (por
 	return scanFraming(db.QueryRowContext(ctx, `WITH candidates(owner,id,version) AS (VALUES(?,?,?)) `+framingFields, owner, id, version))
 }
 
+// 批量点位和手工标记在同一份快照里读取。占位符之外不拼接任何输入。
+func (s *FramingIndex) ReadBatch(ctx context.Context, owner string, keys []ports.FramingKey) ([]ports.FramingEntry, error) {
+	if len(keys) == 0 {
+		return []ports.FramingEntry{}, nil
+	}
+	db, err := s.open(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	args := make([]any, 0, 4*len(keys))
+	for i, key := range keys {
+		args = append(args, owner, key.ID, key.Version, i)
+	}
+	query := `WITH candidates(owner,id,version,ordinal) AS (VALUES (?,?,?,?)` +
+		strings.Repeat(",(?,?,?,?)", len(keys)-1) + ") " + framingFields + " ORDER BY c.ordinal"
+	return queryFraming(ctx, db, query, args...)
+}
+
 func (s *FramingIndex) Candidates(ctx context.Context, owner string, q ports.FramingQuery, take int) ([]ports.FramingEntry, error) {
 	db, err := s.open(ctx, false)
 	if err != nil {
@@ -155,7 +175,11 @@ func (s *FramingIndex) Candidates(ctx context.Context, owner string, q ports.Fra
  ORDER BY priority,score DESC,stamp DESC,id,version
  LIMIT ?2 OFFSET min(?3,(SELECT count(*) FROM chosen)))
  ` + framingFields + ` ORDER BY c.priority,c.score DESC,c.stamp DESC,c.id,c.version`
-	rows, err := db.QueryContext(ctx, query, owner, take, q.Offset)
+	return queryFraming(ctx, db, query, owner, take, q.Offset)
+}
+
+func queryFraming(ctx context.Context, db *sql.DB, query string, args ...any) ([]ports.FramingEntry, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

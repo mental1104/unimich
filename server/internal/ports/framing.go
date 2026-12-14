@@ -15,7 +15,12 @@ type FramingIndex interface {
 	PhotoReviewIndex
 	Candidates(ctx context.Context, owner string, query FramingQuery, take int) ([]FramingEntry, error)
 	Read(ctx context.Context, owner, id, version string) (FramingEntry, error)
+	ReadBatch(ctx context.Context, owner string, keys []FramingKey) ([]FramingEntry, error)
 	Save(ctx context.Context, owner, id, version string, correction FramingCorrection) error
+}
+
+type FramingKey struct {
+	ID, Version string
 }
 
 type FramingQuery struct {

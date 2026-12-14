@@ -1,3 +1,9 @@
+2026-12-14｜探索的人像照片支持按构图远近排序并联动复盘
+- 基于 dev 2e6fde0cf，沿用官方 v3.4.2，未同步上游。webui 的探索人像专题保留默认集合和单一入口，PortraitGallery、PortraitTile、portrait.query.ts 和 portrait-ranking.ts 按完整专题去重后比较七种构图、六类参考点及偏差方向，缺失项单列。眼线上三分规则固定选双眼。联动 FramingDialog、CompositionReview 和双图盲选，共用几何、方向提示和单轴裁切预览。只校正贴边检测框的微小浮点溢出，补充三语词条。详见 server/docs/fork-framing.md。
+- server/internal 的 framing 新增只读 POST /api/fork/framing/batch 和测试，沿用本人可见性、光圈快门门槛及预览版本。每批最多 200 项，批量核对权限后读同一快照，保留人工点位和原有复盘分档。更新 openapi/README.md，官方协议与 SDK、数据库、模型、索引任务和原片均不变。
+- Mac mini 的 Go HTTP 定向 race、Linux 目标 vet、隔离 PostgreSQL 17 版本检查和存储测试通过。Web 生产构建、tsc、项目 Svelte 检查、改动源码 ESLint 和 Prettier、66 项 Vitest 通过。只读复用专题点位测试规则与方向。Chromium 使用模拟接口与样本在本地构建、线上静态资源各通过 39 项，中文界面另验桌面、390 像素和 200 项分页。未验证真实账号的端到端交互、手动标记写回和原生客户端。
+- NAS 更新 linux/amd64 API unimich-api:portrait-sort-1214-r1（配置摘要 4b9493e05073）与 Web（入口 8fef4d52be8a），核验 1503 个文件、健康状态、匿名批量请求 401 及回退包。保留摘要、截图和验证记录，回收 Mac 本次隔离副本约 551 MiB 和传输包约 474 MiB，保留共享依赖缓存。若权限、排序或浏览回归，配套恢复 portrait-sort-1214/previous.yml 的 random-fast-1214-r1 与 web-portrait-sort-20261214/previous.tar.gz，核对入口和服务健康。
+
 2026-12-14｜首页随机查询延后执行智能排除条件
 - 基于 dev 3137a7cc0 构建，提交时保留后续 dev 580687a5a。沿用官方 v3.4.2，未同步上游。server/internal/adapters/postgres/search_random_page.go 先按基础权限、评级、普通相册排除和固定种子排序，再通过带 OFFSET 0 的 LATERAL 逐条核对智能规则，取满一页即停止。外层显式保留哈希与 UUID 全序及游标边界。保留全部排除规则、缺少 EXIF 的资产与 NULL 语义。旧无种子请求和堆叠分支沿用原逻辑。
 - 保留 Fork 的搜索、分享、目录与元数据差异。未修改 API、SDK、数据库结构、用户偏好和照片。与并行的堆叠需求拆分文件及构建来源，只提交本轮排除查询优化，其他会话改动保留在工作区。

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -129,6 +130,41 @@ func TestFramingSnapshot(t *testing.T) {
 	var v string
 	if err = db.QueryRow("SELECT version FROM photos WHERE id='a'").Scan(&v); err != nil || v != "v1" {
 		t.Fatalf("previous snapshot %v %s", err, v)
+	}
+}
+
+func TestFramingBatch(t *testing.T) {
+	ctx := t.Context()
+	s := NewFramingIndex(t.TempDir())
+	publishFraming(t, s.root, "v1")
+	point := ports.FramingPoint{X: 0.1, Y: 0.9}
+	for _, id := range []string{"a", "b", "missing"} {
+		if err := s.Save(ctx, "owner", id, "v1", ports.FramingCorrection{ManualSet: true, Manual: &point}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keys := []ports.FramingKey{
+		{ID: "missing", Version: "v1"},
+		{ID: "e", Version: "v1"},
+		{ID: "b", Version: "v2"},
+		{ID: "a", Version: "v1"},
+	}
+	for len(keys) < 200 {
+		keys = append(keys, ports.FramingKey{ID: fmt.Sprint(len(keys)), Version: "v1"})
+	}
+	rows, err := s.ReadBatch(ctx, "owner", keys)
+	if err != nil || len(rows) != len(keys) {
+		t.Fatalf("batch size %d, error %v", len(rows), err)
+	}
+	for i, row := range rows {
+		if row.ID != keys[i].ID || row.Version != keys[i].Version {
+			t.Fatalf("wrong order or version at %d", i)
+		}
+	}
+	if rows[0].Analysis != nil || rows[0].Manual == nil || *rows[0].Manual != point ||
+		rows[1].Portrait != 0 || rows[2].Manual != nil || rows[2].Portrait != 0 ||
+		rows[3].Analysis == nil || rows[3].Portrait != 0.1 || rows[3].Manual == nil || *rows[3].Manual != point {
+		t.Fatal("incorrect owner, version, manual point or low-score snapshot")
 	}
 }
 

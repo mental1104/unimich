@@ -61,6 +61,12 @@ describe('Composition geometry', () => {
       analysisMarkers({ ...analysis, points: [{ ...eye, box: { ...eye.box, x: -1 } }] }, frame)[0].box,
     ).toBeUndefined();
   });
+  it('clamps only single precision rounding at the right and bottom edges of analysis boxes', () => {
+    const markers = (width: number) =>
+      analysisMarkers({ ...frame, points: [{ ...eye, box: { x: 0.25, y: 0.25, width, height: 0.75000003 } }] }, frame);
+    expect(markers(0.75000003)[0].box).toEqual({ x: 0.25, y: 0.25, width: 0.75, height: 0.75 });
+    expect(markers(0.7501)[0].box).toBeUndefined();
+  });
   it('uses only visible faces in the matching preview coordinate system', () => {
     const face = {
       boundingBoxX1: 120,
@@ -129,6 +135,16 @@ describe('Composition geometry', () => {
     expect(projectPoint(corner, crop)).toEqual(corner);
     expect(cutsSubject(crop, [eye])).toBe(true);
     expect(cutsSubject(fullFrame, [eye])).toBe(false);
+  });
+  it('aligns only the requested portrait axis even at the edge of the other axis', () => {
+    const eyes = { x: 0, y: 0.28 };
+    const body = { x: 0.45, y: 1 };
+    const eyeCrop = alignCrop(eyes, { x: 0, y: 1 / 3 }, 'y');
+    const bodyCrop = alignCrop(body, { x: 0.5, y: 1 }, 'x');
+    expect(eyeCrop.scale).toBeCloseTo(0.84);
+    expect(projectPoint(eyes, eyeCrop).y).toBeCloseTo(1 / 3);
+    expect(bodyCrop.scale).toBeCloseTo(0.9);
+    expect(projectPoint(body, bodyCrop)).toEqual({ x: 0.5, y: 1 });
   });
   it('clamps panning to the image and keeps the selected subject in view', () => {
     const crop = panCrop({ x: 0.8, y: -1, scale: 0.7 }, eye);

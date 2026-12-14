@@ -24,7 +24,6 @@
     guides,
     inFrame,
     minScale,
-    nearestGuide,
     panCrop,
     projectPoint,
     sourcePoint,
@@ -34,10 +33,12 @@
     type Rule,
   } from './composition-geometry.ts';
   import { portraitFrame, portraitPoints, type SubjectPoint } from './portrait-geometry.ts';
+  import { measurePortraitPoint, type PortraitMeasure, type PortraitRule } from './portrait-ranking.ts';
 
   interface Props {
     asset: AssetResponseDto;
     analysis?: CompositionAnalysis;
+    ranked?: { rule: PortraitRule; measure?: PortraitMeasure };
     manual?: Point;
     onpoint?: (point: Point | null) => void;
     message?: string;
@@ -45,7 +46,7 @@
     busy?: boolean;
     onclose: () => void;
   }
-  let { asset, analysis, manual, onpoint, onclose, message, feedback, busy = false }: Props = $props();
+  let { asset, analysis, ranked, manual, onpoint, onclose, message, feedback, busy = false }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let width = $state(0);
@@ -63,7 +64,7 @@
   const clipped = $derived(histogram ? histogram.lumaBins[255] / histogram.pixelCount : 0);
   const seconds = $derived(exposureSeconds(exif?.exposureTime));
   const rules: Rule[] = ['thirds', 'center', 'golden'];
-  let rule = $state<Rule>('thirds');
+  let chosenRule = $state<Rule>();
   let show = $state(true);
   let showFocus = $state(true);
   let showCenter = $state(true);
@@ -100,14 +101,34 @@
       return { ...p, key: p.kind + order, name: $t(`composition_review.${p.kind}`) + n };
     });
   });
-  const active = $derived(candidates.find((p) => p.key === selected) ?? candidates[0]);
+  const initial = $derived(mismatch ? undefined : ranked?.measure);
+  const rankedPoint = $derived(
+    initial &&
+      candidates.find((p) => p.kind === initial.point.kind && p.x === initial.point.x && p.y === initial.point.y),
+  );
+  const active = $derived(candidates.find((p) => p.key === selected) ?? rankedPoint ?? candidates[0]);
+  const lineRule = $derived(
+    initial && initial.axes !== 'xy' && (initial.axes !== 'y' || active?.kind === 'eyes') ? ranked?.rule : undefined,
+  );
+  const rule = $derived(chosenRule ?? initial?.grid ?? 'thirds');
+  const metric = $derived(chosenRule ?? lineRule ?? rule);
   const subject = $derived(active?.portrait);
   const composition = $derived(subject && portraitFrame(subject, crop));
   const pose = $derived(subject?.pose.map((p) => ({ ...projectPoint(p, crop), kind: p.kind })) ?? []);
   const projected = $derived(active && projectPoint(active, crop));
-  const target = $derived(projected && nearestGuide(projected, rule));
-  const distance = $derived(frame && projected && target ? diagonal(projected, target, frame) : 0);
+  // 初始取景沿用列表的测量和画幅。裁切后按相同的规则重算，不把贴线误作贴交点。
+  const measure = $derived(
+    active && projected && frame
+      ? rankedPoint === active && !chosenRule && crop.scale === 1
+        ? initial
+        : measurePortraitPoint({ kind: active.kind, ...projected }, metric, initial && analysis ? analysis : frame)
+      : undefined,
+  );
+  const target = $derived(measure?.target);
+  const distance = $derived(measure?.distance ?? 0);
   const lines = $derived(guides(rule));
+  const verticals = $derived(measure?.axes === 'y' ? [] : lines);
+  const horizontals = $derived(measure?.axes === 'x' ? [] : measure?.axes === 'y' ? [lines[0]] : lines);
   const nearestAf = $derived.by(() => {
     if (!frame || !active || af.length === 0) return;
     let nearest = af[0];
@@ -125,6 +146,29 @@
   const css = (v: number) => v * 100 + '%';
   const signed = (v: number) => (v >= 0.0005 ? '+' : '') + percent(v);
   const text = (p: Point) => percent(p.x) + '  ·  ' + percent(p.y);
+  const guidance = $derived.by(() => {
+    if (!ranked || !target || !projected || !active) return;
+    const dx = target.x - projected.x;
+    const dy = target.y - projected.y;
+    const moves: string[] = [];
+    if (Math.abs(dx) >= 0.0005) {
+      moves.push(
+        $t(dx < 0 ? 'portrait_sort.move_left' : 'portrait_sort.move_right', {
+          values: { percent: percent(Math.abs(dx)) },
+        }),
+      );
+    }
+    if (Math.abs(dy) >= 0.0005) {
+      moves.push(
+        $t(dy < 0 ? 'portrait_sort.move_up' : 'portrait_sort.move_down', {
+          values: { percent: percent(Math.abs(dy)) },
+        }),
+      );
+    }
+    return moves.length > 0
+      ? $t('portrait_sort.reframe', { values: { point: active.name, move: moves.join($t('portrait_sort.move_join')) } })
+      : $t('portrait_sort.aligned', { values: { point: active.name } });
+  });
 
   // 避免把查看器底下的翻片或退出快捷键一起触发。
   onMount(() => {
@@ -217,7 +261,7 @@
     onpoint?.(point ?? null);
   }
   function align() {
-    if (active && target) crop = alignCrop(active, target);
+    if (active && target) crop = alignCrop(active, target, measure?.axes);
     show = true;
   }
 
@@ -339,10 +383,12 @@
             {#if show}
               <span class="overlay" aria-hidden="true">
                 <svg width="100%" height="100%" class="grid-lines">
-                  {#each lines as line (line)}
-                    <line x1={css(line)} x2={css(line)} y1="0" y2="100%" />
+                  {#each horizontals as line (line)}
                     <line y1={css(line)} y2={css(line)} x1="0" x2="100%" />
-                    {#each lines as cross (cross)}
+                  {/each}
+                  {#each verticals as line (line)}
+                    <line x1={css(line)} x2={css(line)} y1="0" y2="100%" />
+                    {#each horizontals as cross (cross)}
                       <circle
                         cx={css(line)}
                         cy={css(cross)}
@@ -425,15 +471,26 @@
         {/if}
       </div>
       <div class="toolbar" role="group" aria-label={$t('composition_review.reference')}>
+        {#if lineRule}
+          <button
+            type="button"
+            aria-pressed={metric === lineRule}
+            data-testid={'composition-' + lineRule}
+            onclick={() => {
+              chosenRule = undefined;
+              show = true;
+            }}>{$t(`portrait_sort.rules.${lineRule}`)}</button
+          >
+        {/if}
         {#each rules as option (option)}
           <button
             type="button"
-            aria-pressed={option === rule}
+            aria-pressed={option === metric}
             data-testid={'composition-' + option}
             onclick={() => {
-              rule = option;
+              chosenRule = option;
               show = true;
-            }}>{$t(`composition_review.${option}`)}</button
+            }}>{ranked ? $t(`portrait_sort.rules.${option}`) : $t(`composition_review.${option}`)}</button
           >
         {/each}
         <label><input type="checkbox" bind:checked={show} />{$t('composition_review.guides')}</label>
@@ -456,8 +513,20 @@
     <aside>
       {#if message}<p role="status" class="warn">{message}</p>{/if}
       {#if mismatch}<p role="status" class="warn">{$t('composition_review.mismatch')}</p>{/if}
+      {#if ranked && frame && !initial && !mismatch}
+        <p role="status" class="warn">{$t('portrait_sort.unranked_hint')}</p>
+      {/if}
       {#if projected && active && target && frame}
-        {#if subject && composition}
+        {#if initial && guidance}
+          <section class="tips" aria-live="polite" data-testid="composition-ranked">
+            <h3>
+              {$t(`portrait_sort.rules.${metric}`)}
+              <strong class="value">{$t('portrait_sort.deviation', { values: { percent: percent(distance) } })}</strong>
+            </h3>
+            <p>{guidance}</p>
+          </section>
+        {/if}
+        {#if subject && composition && measure?.axes === 'xy'}
           <section data-testid="composition-portrait-summary">
             <PortraitReadout {subject} {composition} {crop} {center} {rule} />
           </section>
@@ -472,14 +541,20 @@
           <dl>
             <dt>{$t('composition_review.position')}</dt>
             <dd>{text(projected)}</dd>
-            <dt>{$t('composition_review.intersect')}</dt>
-            <dd>{text(target)}</dd>
-            <dt>{$t('composition_review.offset')}</dt>
-            <dd class="value">{signed(projected.x - target.x)} · {signed(projected.y - target.y)}</dd>
-            <dt>{$t('composition_review.distance')}</dt>
+            {#if measure?.axes === 'x' || measure?.axes === 'y'}
+              <dt>{$t(measure.axes === 'x' ? 'portrait_sort.guide_x' : 'portrait_sort.guide_y')}</dt>
+              <dd>{percent(target[measure.axes])}</dd>
+              <dt>{$t(measure.axes === 'x' ? 'portrait_sort.width_delta' : 'portrait_sort.height_delta')}</dt>
+            {:else}
+              <dt>{$t('composition_review.intersect')}</dt>
+              <dd>{text(target)}</dd>
+              <dt>{$t('composition_review.offset')}</dt>
+              <dd class="value">{signed(projected.x - target.x)} · {signed(projected.y - target.y)}</dd>
+              <dt>{$t('composition_review.distance')}</dt>
+            {/if}
             <dd>{percent(distance)}</dd>
           </dl>
-          <p>{$t('composition_review.axes')}</p>
+          {#if measure?.axes === 'xy'}<p>{$t('composition_review.axes')}</p>{/if}
         </section>
         <section>
           <h3>

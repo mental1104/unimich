@@ -15,6 +15,7 @@
   import { page } from '$app/state';
   import type { PageData } from './$types';
   import ExploreThemeCover from './ExploreThemeCover.svelte';
+  import PortraitGallery from './PortraitGallery.svelte';
 
   let { data }: { data: PageData } = $props();
   const query = createQuery(getExploreThemesQuery, () => queryClient);
@@ -119,7 +120,11 @@
     </div>
   {:else if theme}
     {#key theme.id}
-      <SearchResults embedded collection={{ albumIds: [theme.id] }} searchTerms={{}} />
+      {#if theme.albumName === '人像照片'}
+        <PortraitGallery albumId={theme.id} />
+      {:else}
+        <SearchResults embedded collection={{ albumIds: [theme.id] }} searchTerms={{}} />
+      {/if}
     {/key}
   {:else if !selected && cover.isError && themes.length === 0}
     <div role="alert" class="p-6">

@@ -239,6 +239,58 @@
     "ev": "对同一场景试用这两个曝光补偿值，比较亮部纹理保留了多少。",
     "framing": "保持拍摄参数不变，只调整取景。对比人物视线方向或山峰上方的留白。"
   },
+  "portrait_sort": {
+    "title": "构图排序",
+    "default": "构图排序 · 默认",
+    "anchor": "参考点",
+    "guides": "辅助线",
+    "near": "最接近优先",
+    "far": "最偏离优先",
+    "count": "共 {total} 张，参与排序 {count} 张",
+    "loading": "正在读取本专题的人物位置…",
+    "missing": "暂无法测量（{count} 张）",
+    "explain": "缺少可靠的参考点、拍摄参数或分析结果。可以切换参考点，或返回默认排序。",
+    "pick": "选两张照片。选好第一张后，可以反转排序，从另一端选第二张。",
+    "rules": {
+      "thirdsLine": "三分线构图",
+      "thirds": "三分交点构图",
+      "center": "中心构图",
+      "golden": "黄金分割构图",
+      "goldenLine": "黄金分割线构图",
+      "eyeLine": "眼睛上三分线",
+      "axis": "左右居中"
+    },
+    "anchors": {
+      "auto": "自动",
+      "body": "人物重心",
+      "eyes": "双眼中点",
+      "face": "人脸中心",
+      "group": "群体中心",
+      "manual": "手动标记"
+    },
+    "hint": {
+      "thirdsLine": "到最近竖向三分线的距离，占画宽的比例。",
+      "thirds": "到最近三分交点的距离，占画面对角线的比例。",
+      "center": "到画面中心的距离，占画面对角线的比例。",
+      "golden": "到最近黄金分割交点的距离，占画面对角线的比例。",
+      "goldenLine": "到最近竖向黄金分割线的距离，占画宽的比例。",
+      "eyeLine": "双眼中点到上三分线的距离，占画高的比例。",
+      "axis": "只看左右位置。偏差为到竖向中轴线的距离占画宽的比例。"
+    },
+    "move_left": "向左移画宽的 {percent}",
+    "move_right": "向右移画宽的 {percent}",
+    "move_up": "向上移画高的 {percent}",
+    "move_down": "向下移画高的 {percent}",
+    "move_join": "，再",
+    "reframe": "试着调整取景，让{point}{move}。",
+    "aligned": "{point}已经对齐，可以再看看人物周围的留白。",
+    "unranked_hint": "缺少排序所需的参考点，这张照片未参与排名。可在这里尝试其他参考点。",
+    "deviation": "偏差 {percent}",
+    "guide_x": "竖线距左边缘",
+    "guide_y": "横线距上边缘",
+    "width_delta": "偏差占画宽",
+    "height_delta": "偏差占画高"
+  },
   "portrait_readout": {
     "body_x": "人物",
     "eye_y": "眼睛",

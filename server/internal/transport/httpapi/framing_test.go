@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,6 +27,8 @@ type framingFixture struct {
 	permissions []string
 	saves       []ports.FramingCorrection
 	batches     int
+	indexReads  int
+	indexDown   bool
 	query       ports.FramingQuery
 	reviewQuery ports.ReviewQuery
 	choices     []*ports.ReviewChoice
@@ -60,6 +63,17 @@ func (f *framingFixture) Read(_ context.Context, owner, id, version string) (por
 		return ports.FramingEntry{}, ports.ErrNotFound
 	}
 	return ports.FramingEntry{ID: id, Version: version}, nil
+}
+func (f *framingFixture) ReadBatch(_ context.Context, owner string, keys []ports.FramingKey) ([]ports.FramingEntry, error) {
+	f.indexReads++
+	if owner != "owner" || f.indexDown {
+		return nil, ports.ErrNotFound
+	}
+	out := make([]ports.FramingEntry, 0, len(keys))
+	for _, key := range keys {
+		out = append(out, ports.FramingEntry{ID: key.ID, Version: key.Version})
+	}
+	return out, nil
 }
 func (f *framingFixture) Save(_ context.Context, owner, id, version string, c ports.FramingCorrection) error {
 	if owner != "owner" || id != framingA || version != "v2" {
@@ -155,6 +169,56 @@ func TestFramingHTTP(t *testing.T) {
 			t.Fatal("non-owner list")
 		}
 	}
+}
+
+func TestFramingBatchHTTP(t *testing.T) {
+	const path = "/api/fork/framing"
+	f, s, call := framingTestServer(t, path)
+	body := func(ids ...string) string {
+		t.Helper()
+		b, err := json.Marshal(map[string][]string{"ids": ids})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	input := body(framingC, framingB, framingA)
+	call("POST", "/batch", input, 401)
+	f.permissions = []string{"asset.update"}
+	call("POST", "/batch", input, 403)
+	f.permissions = []string{"asset.read"}
+	if sharedRouteEnabled("POST", path+"/batch") {
+		t.Fatal("shared link allowed")
+	}
+	actor := domain.Actor{User: domain.User{ID: "owner"}, SharedLink: &domain.SharedLink{}}
+	if _, err := s.framing.Batch(t.Context(), actor, []string{framingA}); err == nil {
+		t.Fatal("shared batch")
+	}
+	ids := make([]string, 201)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("aaaaaaaa-0000-4000-8000-%012d", i)
+	}
+	for _, invalid := range []string{`{}`, `{"ids":[]}`, body("invalid"), body(ids[0], strings.ToUpper(ids[0])), body(ids...)} {
+		call("POST", "/batch", invalid, 400)
+	}
+	if f.batches != 0 || f.indexReads != 0 {
+		t.Fatal("invalid request reached data layer")
+	}
+	raw := call("POST", "/batch", input, 200)
+	var batch struct {
+		Items []ports.FramingEntry `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(raw), &batch); err != nil || len(batch.Items) != 2 ||
+		batch.Items[0].ID != framingC || batch.Items[0].Version != "v1" ||
+		batch.Items[1].ID != framingA || batch.Items[1].Version != "v2" || f.batches != 1 || f.indexReads != 1 {
+		t.Fatalf("unexpected batch %s (%d, %d)", raw, f.batches, f.indexReads)
+	}
+	raw = call("POST", "/batch", body(ids[:200]...), 200)
+	if !strings.Contains(raw, `"items":[]`) || f.indexReads != 1 || len(f.saves) != 0 {
+		t.Fatalf("unavailable assets %s", raw)
+	}
+	f.indexDown = true
+	call("POST", "/batch", input, 503)
 }
 
 func (f *framingFixture) PhotographyProgress(context.Context) ports.PhotographyProgress {

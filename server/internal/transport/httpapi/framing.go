@@ -20,6 +20,7 @@ func (s *Server) framingRoutes(r chi.Router) {
 	s.route(r, "GET", path+"/subjects/{id}", "asset.read", false, s.photoReview)
 	s.route(r, "PUT", path+"/subjects/{id}", "asset.update", false, s.photoReview)
 	s.route(r, "GET", path, "asset.read", false, s.framingList)
+	s.route(r, "POST", path+"/batch", "asset.read", false, s.framingBatch)
 	s.route(r, "GET", path+"/{id}", "asset.read", false, s.framingPhoto)
 	s.route(r, "PUT", path+"/{id}", "asset.update", false, s.framingPhoto)
 }
@@ -45,6 +46,22 @@ func (s *Server) framingList(w http.ResponseWriter, r *http.Request, actor domai
 		return err
 	}
 	writeJSON(w, http.StatusOK, page)
+	return nil
+}
+
+func (s *Server) framingBatch(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var input struct {
+		IDs []string `json:"ids"`
+	}
+	if err := decode(r, &input); err != nil {
+		return err
+	}
+	items, err := s.framing.Batch(r.Context(), actor, input.IDs)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 	return nil
 }
 

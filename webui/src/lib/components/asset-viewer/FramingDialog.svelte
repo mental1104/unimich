@@ -1,5 +1,10 @@
 <script lang="ts">
   import CompositionReview from '#lib/components/asset-viewer/CompositionReview.svelte';
+  import {
+    portraitMeasure,
+    type PortraitAnchor,
+    type PortraitRule,
+  } from '#lib/components/asset-viewer/portrait-ranking.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import {
@@ -21,9 +26,16 @@
   let {
     id,
     topic,
+    ranking,
     onclose,
     onchange,
-  }: { id: string; topic?: Topic; onclose: () => void; onchange?: (entry: FramingEntry) => void } = $props();
+  }: {
+    id: string;
+    topic?: Topic;
+    ranking?: { rule: PortraitRule; anchor: PortraitAnchor };
+    onclose: () => void;
+    onchange?: (entry: FramingEntry) => void;
+  } = $props();
   let asset = $state.raw<AssetResponseDto>();
   let entry = $state.raw<FramingEntry>();
   let loading = $state(true);
@@ -31,6 +43,11 @@
   let busy = $state(false);
   let message = $state('');
   const chosen = $derived(topic ?? (entry && entry.snow > entry.portrait ? 'snow' : 'portrait'));
+  const ranked = $derived(
+    ranking && entry
+      ? { rule: ranking.rule, measure: portraitMeasure(entry, ranking.rule, ranking.anchor) }
+      : undefined,
+  );
   const actions: [Label, string][] = [
     ['yes', mdiCheck],
     ['no', mdiClose],
@@ -88,6 +105,7 @@
 {#if asset && entry}
   <CompositionReview
     {asset}
+    {ranked}
     analysis={entry.analysis ? { ...entry.analysis, topic: chosen } : undefined}
     manual={entry.manual}
     {message}

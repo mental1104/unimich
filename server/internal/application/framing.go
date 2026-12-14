@@ -82,6 +82,48 @@ func visibleFraming[T any](ctx context.Context, assets ports.FramingAssets, owne
 	return items, nil, nil
 }
 
+// Batch 只使用当前账号可见的版本。探索专题成员不受复盘的精选分数限制。
+func (s *Framing) Batch(ctx context.Context, actor domain.Actor, ids []string) ([]ports.FramingEntry, error) {
+	if err := framingAccess(actor); err != nil {
+		return nil, err
+	}
+	if len(ids) < 1 || len(ids) > 200 {
+		return nil, fault(domain.Invalid, "Invalid framing batch size")
+	}
+	seen := make(map[string]bool, len(ids))
+	normalized := make([]string, len(ids))
+	for i, id := range ids {
+		if !domain.ValidSceneUUID(id) {
+			return nil, fault(domain.Invalid, "Invalid photo ID")
+		}
+		id = strings.ToLower(id)
+		if seen[id] {
+			return nil, fault(domain.Invalid, "Duplicate photo ID")
+		}
+		seen[id] = true
+		normalized[i] = id
+	}
+	owner := actor.User.ID
+	current, err := s.assets.FramingVersions(ctx, owner, normalized)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]ports.FramingKey, 0, len(normalized))
+	for _, id := range normalized {
+		if version := current[id]; version != "" {
+			keys = append(keys, ports.FramingKey{ID: id, Version: version})
+		}
+	}
+	if len(keys) == 0 {
+		return []ports.FramingEntry{}, nil
+	}
+	items, err := s.index.ReadBatch(ctx, owner, keys)
+	if err != nil {
+		return nil, fault(domain.Unavailable, "Framing index unavailable")
+	}
+	return items, nil
+}
+
 // Photo 允许对尚未分析的照片作标记。反馈按当前版本写入，旧快照和旧标签都不继承。
 func (s *Framing) Photo(ctx context.Context, actor domain.Actor, id string, c *ports.FramingCorrection) (ports.FramingEntry, error) {
 	var zero ports.FramingEntry

@@ -35,6 +35,14 @@ function validBox(box: Box) {
   return inFrame(box) && box.width > 0 && box.height > 0 && box.x + box.width <= 1 && box.y + box.height <= 1;
 }
 
+// 推理坐标由单精度浮点数导出。贴边框的起点与宽高相加可能略大于 1。
+function analysisBox(box?: Box) {
+  if (!box || validBox(box)) return box;
+  if (box.x + box.width > 1 + 1e-7 || box.y + box.height > 1 + 1e-7) return;
+  const clipped = { ...box, width: Math.min(box.width, 1 - box.x), height: Math.min(box.height, 1 - box.y) };
+  return validBox(clipped) ? clipped : undefined;
+}
+
 const kinds = new Set(['eye', 'face', 'person', 'peak', 'saliency', 'silhouette', ...joints]);
 
 // 分析和人脸坐标都基于已经转正的预览。不能再应用一次原片方向。
@@ -44,7 +52,7 @@ export function analysisMarkers(analysis: CompositionAnalysis | undefined, frame
     .filter(
       (p) => inFrame(p) && kinds.has(p.kind) && Number.isFinite(p.confidence) && p.confidence >= 0 && p.confidence <= 1,
     )
-    .map((p) => ({ ...p, box: p.box && validBox(p.box) ? p.box : undefined }));
+    .map((p) => ({ ...p, box: analysisBox(p.box) }));
 }
 
 export function faceMarkers(faces: AssetFaceResponseDto[], frame: Size): Marker[] {
@@ -124,10 +132,17 @@ export function sourcePoint(p: Point, crop: Crop): Point {
 }
 
 // 保持画幅且不补边。缩到允许的最小范围仍不能对齐时，保留实际偏差。
-export function alignCrop(p: Point, target: Point): Crop {
+export function alignCrop(p: Point, target: Point, axes: 'x' | 'y' | 'xy' = 'xy'): Crop {
   const limit = (v: number, t: number) => Math.min(v / t, (1 - v) / (1 - t));
-  const scale = Math.max(minScale, Math.min(1, limit(p.x, target.x), limit(p.y, target.y)));
-  return panCrop({ scale, x: p.x - target.x * scale, y: p.y - target.y * scale }, p);
+  // 单轴对齐时，另一方向保留原位置，避免画面边沿的 0/0 或不必要的放大。
+  const scale = Math.max(
+    minScale,
+    Math.min(1, axes === 'y' ? 1 : limit(p.x, target.x), axes === 'x' ? 1 : limit(p.y, target.y)),
+  );
+  return panCrop(
+    { scale, x: p.x - (axes === 'y' ? p.x : target.x) * scale, y: p.y - (axes === 'x' ? p.y : target.y) * scale },
+    p,
+  );
 }
 
 // 允许拖动预览，但不把当前分析点拖出画面。
