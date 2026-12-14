@@ -33,7 +33,15 @@ func main() {
 	publish := flag.Bool("publish", false, "publish a verified index to NAS")
 	workers := flag.Int("workers", 1, "number of local Vision workers")
 	vision := flag.String("vision", "../framing-vision", "vision CLI")
+	bodyLimit := flag.Int("body-limit", 0, "maximum additional single-person frames")
+	bodyVision := flag.String("body-vision", "", "body Vision CLI (defaults to -vision)")
 	flag.Parse()
+	if *bodyVision == "" {
+		*bodyVision = *vision
+	}
+	if *bodyLimit < 0 {
+		log.Fatal("invalid body limit")
+	}
 	lock, err := os.OpenFile("index.lock", os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		log.Fatal(err)
@@ -68,8 +76,20 @@ func main() {
 	queue := candidates(result.Rows)
 	fmt.Printf("queue=%d\n", len(queue))
 	if *limit > 0 {
-		if err = enrich(ctx, *vision, queue[:min(*limit, len(queue))], *workers, func() error { return save(result) }); err != nil {
+		if err = enrich(ctx, *vision, queue[:min(*limit, len(queue))], *workers, false, func() error { return save(result) }); err != nil {
 			log.Fatal(err)
+		}
+	}
+	if *bodyLimit > 0 {
+		bodies := bodyCandidates(result.Rows)
+		fmt.Printf("body queue=%d\n", len(bodies))
+		if len(bodies) > 0 {
+			if err = checkBodyCLI(ctx, *bodyVision); err != nil {
+				log.Fatal(err)
+			}
+			if err = enrich(ctx, *bodyVision, bodies[:min(*bodyLimit, len(bodies))], *workers, true, func() error { return save(result) }); err != nil {
+				log.Fatal(err)
+			}
 		}
 	}
 	measureCorrections(result.Rows)

@@ -225,4 +225,6 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 
 单张和列表项均含 `id, version, snow, portrait`，可附 `snowLabel, portraitLabel, manual, analysis`。分析含 `width, height, points`，每个点含 `kind, x, y, confidence` 及可选的 `box {x,y,width,height}`。点与框采用显示预览中以左上角为原点的归一化坐标。`manual` 为两个专题共用的 `{x,y}`，取值均在 [0,1]，传 null 清除，省略则保持。纠错按用户、照片和图像版本保存，收藏与时间调整不影响已有标注。原片、EXIF、相簿、资产表和分析快照均不写入。
 
+人像的 `analysis.points` 可能附带 `kind=silhouette`（可见人体轮廓的加权重心及外接框）、`shoulders`、`hips`、`knees`、`ankles`（左右同名关节中点）。与原有的 `person` 人体框中心、`face`、`eye` 和 `saliency` 分开使用。不会返回分割掩码。所有点都可缺失，客户端忽略不认识的 kind。
+
 `IMMICH_FORK_FRAMING_DIR` 默认为 `/photo-edit-workbench/.framing`。目录由部署方预先创建。发布端以原子替换方式提供已关闭、不依赖 WAL 的 `current.sqlite`，API 按请求只读打开。独立的 `feedback.sqlite` 保存个人纠错，替换或回退快照须保留它。未首次发布时可读取未分析单张和已确认项，存储不可用时返回 503。

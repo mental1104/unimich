@@ -9,6 +9,7 @@
   import { mdiClose, mdiCrop, mdiCrosshairs, mdiGrid, mdiRestore } from '@mdi/js';
   import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
+  import PortraitReadout from './PortraitReadout.svelte';
   import {
     alignCrop,
     analysisMarkers,
@@ -32,6 +33,7 @@
     type Marker,
     type Rule,
   } from './composition-geometry.ts';
+  import { portraitFrame, portraitPoints, type SubjectPoint } from './portrait-geometry.ts';
 
   interface Props {
     asset: AssetResponseDto;
@@ -65,6 +67,7 @@
   let show = $state(true);
   let showFocus = $state(true);
   let showCenter = $state(true);
+  let showPose = $state(false);
   let crop = $state.raw<Crop>(fullFrame);
   let selected = $state<string>();
   let correction = $derived(inFrame(manual) ? manual : undefined);
@@ -80,10 +83,9 @@
   const center = $derived(detected.find((p) => p.kind === 'saliency') ?? frame?.contrast);
   const candidates = $derived.by(() => {
     if (!frame) return [];
-    const points = detected.filter((p) => p.kind !== 'saliency');
-    const preferred = analysis?.topic === 'snow' ? 'peak' : 'eye';
-    points.sort((a, b) => Number(b.kind === preferred) - Number(a.kind === preferred));
-    if (points.length === 0 && !asset.isEdited) points.push(...faceMarkers(faces, frame));
+    const raw = detected.filter((p) => p.kind !== 'saliency');
+    if (raw.length === 0 && !asset.isEdited) raw.push(...faceMarkers(faces, frame));
+    const points: SubjectPoint[] = portraitPoints(raw, analysis?.topic === 'snow');
     // 优先真实主体和机身记录，视觉重心在多对焦点相机上也便于切换。
     const firstCamera = camera[0];
     if (firstCamera) points.push(firstCamera);
@@ -99,6 +101,9 @@
     });
   });
   const active = $derived(candidates.find((p) => p.key === selected) ?? candidates[0]);
+  const subject = $derived(active?.portrait);
+  const composition = $derived(subject && portraitFrame(subject, crop));
+  const pose = $derived(subject?.pose.map((p) => ({ ...projectPoint(p, crop), kind: p.kind })) ?? []);
   const projected = $derived(active && projectPoint(active, crop));
   const target = $derived(projected && nearestGuide(projected, rule));
   const distance = $derived(frame && projected && target ? diagonal(projected, target, frame) : 0);
@@ -113,8 +118,7 @@
   });
   const cropped = $derived(crop.scale < 1);
   const portrait = $derived(
-    active &&
-      (['face', 'eye', 'person'].includes(active.kind) || (active.kind === 'manual' && analysis?.topic === 'portrait')),
+    active && (subject || active.kind === 'eye' || (active.kind === 'manual' && analysis?.topic === 'portrait')),
   );
   const peak = $derived(active?.kind === 'peak' || (active?.kind === 'manual' && analysis?.topic === 'snow'));
   const percent = (v: number) => Number((v * 100).toFixed(1)) + '%';
@@ -373,6 +377,34 @@
                   {const xy = $derived(projectPoint(center, crop))}
                   <span class="diamond" style:left={css(xy.x)} style:top={css(xy.y)}></span>
                 {/if}
+                {#if subject}
+                  {#if composition?.anchor && active.kind !== composition.anchor.kind}
+                    {const overall = $derived(projectPoint(composition.anchor, crop))}
+                    {@render region(composition.anchor)}
+                    <span class="body-mark" style:left={css(overall.x)} style:top={css(overall.y)}></span>
+                  {/if}
+                  {#if subject.eyes && active.kind !== 'eyes' && active.kind !== 'eye'}
+                    {const mid = $derived(projectPoint(subject.eyes, crop))}
+                    <span class="eye-mark" style:left={css(mid.x)} style:top={css(mid.y)}></span>
+                  {/if}
+                  {#if showPose && pose.length > 0}
+                    <svg width="100%" height="100%" class="grid-lines pose">
+                      {#each pose as joint, i (joint.kind)}
+                        {#if i > 0}
+                          <line x1={css(pose[i - 1].x)} y1={css(pose[i - 1].y)} x2={css(joint.x)} y2={css(joint.y)} />
+                        {/if}
+                        <circle cx={css(joint.x)} cy={css(joint.y)} r="4" />
+                        <text
+                          x={css(joint.x)}
+                          y={css(joint.y)}
+                          dx={joint.x > 0.72 ? -10 : 10}
+                          dy="4"
+                          text-anchor={joint.x > 0.72 ? 'end' : 'start'}>{$t(`composition_review.${joint.kind}`)}</text
+                        >
+                      {/each}
+                    </svg>
+                  {/if}
+                {/if}
                 {#if projected && active}
                   {@render region(active)}
                   <span class="anchor" style:left={css(projected.x)} style:top={css(projected.y)}></span>
@@ -405,6 +437,19 @@
           >
         {/each}
         <label><input type="checkbox" bind:checked={show} />{$t('composition_review.guides')}</label>
+        {#if pose.length > 0}
+          <label
+            ><input
+              type="checkbox"
+              checked={showPose && show}
+              onchange={(e) => {
+                showPose = e.currentTarget.checked;
+                show = true;
+              }}
+              data-testid="composition-pose"
+            />{$t('portrait_readout.pose')}</label
+          >
+        {/if}
       </div>
       <p class="hint">{$t(cropped ? 'composition_review.drag' : 'composition_review.place')}</p>
     </div>
@@ -412,6 +457,11 @@
       {#if message}<p role="status" class="warn">{message}</p>{/if}
       {#if mismatch}<p role="status" class="warn">{$t('composition_review.mismatch')}</p>{/if}
       {#if projected && active && target && frame}
+        {#if subject && composition}
+          <section data-testid="composition-portrait-summary">
+            <PortraitReadout {subject} {composition} {crop} {center} {rule} />
+          </section>
+        {/if}
         <section aria-live="polite" data-testid="composition-measure">
           <h3>
             <span class="gold"></span>{active.name}
@@ -523,9 +573,11 @@
             {$t(
               peak
                 ? 'composition_review.peak_tip'
-                : portrait
-                  ? 'composition_review.portrait_tip'
-                  : 'composition_review.general_tip',
+                : subject && composition
+                  ? `portrait_readout.tip_${composition.scale}`
+                  : portrait
+                    ? 'composition_review.portrait_tip'
+                    : 'composition_review.general_tip',
             )}
           </p>
           {#if portrait && seconds && seconds >= 1 / 100 && exif?.exposureTime && exif.iso && exif.iso > 0 && Number.isFinite(exif.iso)}
@@ -723,6 +775,35 @@
   }
   .box.camera {
     border: 2px solid var(--mint);
+  }
+  .body-mark,
+  .eye-mark {
+    transform: translate(-50%, -50%);
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--gold);
+    border: 1.5px solid #12151e;
+  }
+  .eye-mark {
+    width: 15px;
+    height: 7px;
+    border-radius: 5px;
+    background: #e1b7ff;
+  }
+  .pose line {
+    stroke: var(--mint);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+  }
+  .pose circle,
+  .pose text {
+    fill: var(--mint);
+    stroke: #12151e;
+    stroke-width: 2;
+    paint-order: stroke;
+    font-size: 12px;
+    font-weight: 600;
   }
   .anchor,
   .diamond,

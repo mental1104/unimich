@@ -18,9 +18,11 @@ import (
 )
 
 type detection struct {
-	Kind             string
-	X, Y, Confidence float64
-	Box              *struct{ X, Y, Width, Height float64 }
+	Kind       string   `json:"kind"`
+	X          float64  `json:"x"`
+	Y          float64  `json:"y"`
+	Confidence float64  `json:"confidence"`
+	Box        *bodyBox `json:"box,omitempty"`
 }
 type visionResult struct {
 	Width, Height int
@@ -34,7 +36,7 @@ func readResult(line []byte) (visionResult, bool) {
 	}
 	for _, p := range r.Points {
 		switch p.Kind {
-		case "eye", "face", "person", "peak", "saliency":
+		case "eye", "face", "person", "peak", "saliency", "silhouette", "shoulders", "hips", "knees", "ankles":
 		default:
 			return r, false
 		}
@@ -96,7 +98,58 @@ func mergeRidge(old string, result visionResult) (string, bool) {
 	return string(data), err == nil
 }
 
-func analyze(ctx context.Context, bin string, targets []*asset) error {
+func applyVision(a *asset, line []byte, bodyOnly, peaksOnly bool) ([]detection, bool) {
+	r, ok := readResult(line)
+	if !ok {
+		return nil, false
+	}
+	raw := strings.TrimSpace(string(line))
+	if bodyOnly {
+		raw, ok = mergeBody(a.Analysis, r)
+		if !ok {
+			return nil, false
+		}
+		// 日志仅统计确实追加的结果，剔除位置冲突时被拒绝的点。
+		if raw == a.Analysis {
+			r.Points = nil
+		} else {
+			merged, _ := readResult([]byte(raw))
+			r.Points = r.Points[:0]
+			for _, p := range merged.Points {
+				if isBodyPoint(p.Kind) {
+					r.Points = append(r.Points, p)
+				}
+			}
+		}
+		a.BodyRevision = bodyRevision
+		a.BodyNext, a.BodyAttempts = 0, 0
+	} else if a.Analysis != "" {
+		// 完整分析和峰顶补算混批时仅追加峰顶，保留已有的身体和其他视觉点。
+		if !peaksOnly {
+			peaks := r.Points[:0]
+			for _, p := range r.Points {
+				if p.Kind == "peak" {
+					peaks = append(peaks, p)
+				}
+			}
+			r.Points = peaks
+		}
+		raw, ok = mergeRidge(a.Analysis, r)
+		if !ok {
+			return nil, false
+		}
+	}
+	a.Analysis = raw
+	if !bodyOnly {
+		a.RidgeRevision = ridgeRevision
+		a.Next = 0
+		a.Attempts = 0
+	}
+
+	return r.Points, true
+}
+
+func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) error {
 	if len(targets) == 0 {
 		return nil
 	}
@@ -110,7 +163,9 @@ func analyze(ctx context.Context, bin string, targets []*asset) error {
 			break
 		}
 	}
-	if peaksOnly {
+	if bodyOnly {
+		args = append(args, "--body-only")
+	} else if peaksOnly {
 		args = append(args, "--peaks-only")
 	}
 	model := exec.CommandContext(ctx, bin, args...)
@@ -159,12 +214,17 @@ func analyze(ctx context.Context, bin string, targets []*asset) error {
 	var total int64
 	counts := map[string]int{}
 	failed := func(a *asset) {
+		if bodyOnly {
+			bodyFailure(a)
+			fail++
+			return
+		}
 		a.Attempts++
 		a.Next = time.Now().Add(time.Duration(a.Attempts*a.Attempts) * time.Minute).Unix()
 		fail++
 	}
 	progress := func() error {
-		fmt.Printf("vision n=%d errors=%d remaining=%d MiB=%.1f elapsed=%.2fs results=%v\n", processed, fail, len(byPath), float64(total)/1048576, time.Since(now).Seconds(), counts)
+		fmt.Printf("vision body=%t n=%d errors=%d remaining=%d MiB=%.1f elapsed=%.2fs results=%v\n", bodyOnly, processed, fail, len(byPath), float64(total)/1048576, time.Since(now).Seconds(), counts)
 		return nil
 	}
 	for {
@@ -185,36 +245,33 @@ func analyze(ctx context.Context, bin string, targets []*asset) error {
 			continue
 		}
 		if e = binary.Write(in, binary.BigEndian, uint32(h.Size)); e != nil {
+			if bodyOnly {
+				failed(a)
+			}
 			return e
 		}
 		if _, e = io.CopyN(in, tr, h.Size); e != nil {
+			if bodyOnly {
+				failed(a)
+			}
 			return e
 		}
 		line, e := lines.ReadBytes('\n')
 		if e != nil {
+			if bodyOnly {
+				failed(a)
+			}
 			return e
 		}
-		r, ok := readResult(line)
+		points, ok := applyVision(a, line, bodyOnly, peaksOnly)
 		if !ok {
 			failed(a)
 			continue
 		}
-		raw := strings.TrimSpace(string(line))
-		if peaksOnly {
-			raw, ok = mergeRidge(a.Analysis, r)
-			if !ok {
-				failed(a)
-				continue
-			}
-		}
-		a.Analysis = raw
-		a.RidgeRevision = ridgeRevision
-		a.Next = 0
-		a.Attempts = 0
 		total += h.Size
 		processed++
 		seen := map[string]bool{}
-		for _, p := range r.Points {
+		for _, p := range points {
 			if !seen[p.Kind] {
 				counts[p.Kind]++
 				seen[p.Kind] = true
@@ -240,7 +297,7 @@ func analyze(ctx context.Context, bin string, targets []*asset) error {
 }
 
 // 分段并发流，每段只修改自己的资产，等待各段结束后再保存检查点。
-func enrich(ctx context.Context, bin string, targets []*asset, workers int, checkpoint func() error) error {
+func enrich(ctx context.Context, bin string, targets []*asset, workers int, bodyOnly bool, checkpoint func() error) error {
 	if workers < 1 || workers > 4 {
 		return errors.New("workers must be 1..4")
 	}
@@ -256,7 +313,7 @@ func enrich(ctx context.Context, bin string, targets []*asset, workers int, chec
 			part := batch[:n]
 			batch = batch[n:]
 			jobs++
-			go func() { errorsCh <- analyze(ctx, bin, part) }()
+			go func() { errorsCh <- analyze(ctx, bin, part, bodyOnly) }()
 		}
 		var groupErr error
 		for range jobs {

@@ -10,15 +10,16 @@ import type { AssetFaceResponseDto } from '@immich/sdk';
 import type { MessageFormatter } from 'svelte-i18n';
 
 export type Rule = 'thirds' | 'center' | 'golden';
-type Box = Point & Size;
+export type Box = Point & Size;
+export const joints = ['shoulders', 'hips', 'knees', 'ankles'] as const;
 type Detection = Point & {
-  kind: 'eye' | 'face' | 'person' | 'peak' | 'saliency';
+  kind: 'eye' | 'face' | 'person' | 'peak' | 'saliency' | 'silhouette' | (typeof joints)[number];
   confidence: number;
   box?: Box;
 };
 export type CompositionAnalysis = Size & { points: Detection[]; topic?: string };
 export type Marker = Point & {
-  kind: Detection['kind'] | 'focus' | 'estimated' | 'subject' | 'manual' | 'contrast';
+  kind: Detection['kind'] | 'eyes' | 'group' | 'focus' | 'estimated' | 'subject' | 'manual' | 'contrast';
   confidence?: number;
   box?: Box;
 };
@@ -34,7 +35,7 @@ function validBox(box: Box) {
   return inFrame(box) && box.width > 0 && box.height > 0 && box.x + box.width <= 1 && box.y + box.height <= 1;
 }
 
-const kinds = new Set(['eye', 'face', 'person', 'peak', 'saliency']);
+const kinds = new Set(['eye', 'face', 'person', 'peak', 'saliency', 'silhouette', ...joints]);
 
 // 分析和人脸坐标都基于已经转正的预览。不能再应用一次原片方向。
 export function analysisMarkers(analysis: CompositionAnalysis | undefined, frame: Size): Marker[] {
@@ -138,7 +139,7 @@ export function panCrop(crop: Crop, p: Point): Crop {
 
 export function cutsSubject(crop: Crop, points: Marker[]) {
   return points.some((p) => {
-    if (!['eye', 'face', 'person', 'peak'].includes(p.kind)) return false;
+    if (!['eye', 'face', 'person', 'silhouette', 'peak'].includes(p.kind)) return false;
     const { x, y, width, height } = p.box ?? { ...p, width: 0, height: 0 };
     return x < crop.x || y < crop.y || x + width > crop.x + crop.scale || y + height > crop.y + crop.scale;
   });

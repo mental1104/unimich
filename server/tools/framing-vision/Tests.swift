@@ -131,6 +131,92 @@ func verifyGeometry() {
   precondition(Box(CGRect(x: 2, y: 1, width: 1, height: 1)) == nil)
 }
 
+func verifyBodyGeometry() {
+  let width = 40
+  let height = 50
+  let stride = 48
+  func mask(_ blocks: [(Range<Int>, Range<Int>, UInt8)]) -> Candidate? {
+    var bytes = [UInt8](repeating: 0, count: stride * height)
+    for y in 0..<height {
+      for x in width..<stride { bytes[y * stride + x] = 255 }
+    }
+    for (xs, ys, value) in blocks {
+      for y in ys {
+        for x in xs { bytes[y * stride + x] = value }
+      }
+    }
+    return bytes.withUnsafeBufferPointer {
+      silhouette($0, w: width, h: height, stride: stride)
+    }
+  }
+
+  // 左上 L 形主块，右下噪点不应拉偏重心、外接框或令坐标上下颠倒。
+  let subject = (4..<10, 3..<23, UInt8(255))
+  let arm = (10..<18, 3..<8, UInt8(255))
+  let result = mask([subject, arm, (34..<35, 42..<43, 255)])!
+  precondition(result.kind == "silhouette")
+  precondition(abs(result.x - 8.75 / 40) < 0.0001)
+  precondition(abs(result.y - 11.125 / 50) < 0.0001)
+  precondition(abs(result.confidence - 160.0 / 161) < 0.0001)
+  let box = result.box!
+  precondition(abs(box.x - 0.1) < 0.0001 && abs(box.y - 0.06) < 0.0001)
+  precondition(abs(box.width - 0.35) < 0.0001 && abs(box.height - 0.4) < 0.0001)
+  let weighted = mask([subject, (10..<16, 3..<23, 180)])!
+  precondition(weighted.x < 0.25 && weighted.x > 0.23)
+  precondition(mask([subject, (22..<30, 8..<36, 255)]) == nil)
+  precondition(mask([(0..<width, 0..<height, 255)]) == nil)
+  precondition(mask([(10..<11, 4..<6, 255)]) == nil)
+  precondition(mask([(10..<25, 4..<26, 130)]) == nil)
+  precondition(mask([(0..<width, 0..<height, 70), subject]) == nil)
+  precondition(mask([]) == nil)
+
+  let left = CGPoint(x: 0.2, y: 0.8)
+  let right = CGPoint(x: 0.5, y: 0.7)
+  let joint = jointCenter("shoulders", left: left, right: right, confidence: 0.88)!
+  precondition(abs(joint.x - 0.35) < 0.0001 && abs(joint.y - 0.25) < 0.0001)
+  precondition(joint.box == nil && joint.confidence == 0.88)
+  precondition(jointCenter("hips", left: left, right: right, confidence: 0.2) == nil)
+  precondition(
+    jointCenter("ankles", left: left, right: CGPoint(x: 2, y: 1), confidence: 0.9) == nil)
+}
+
+func verifyBodyCLI(_ binary: String) throws {
+  for mode in ["--body-version", "--mask-only", "--body-only"] {
+    let child = Process()
+    let input = Pipe()
+    let output = Pipe()
+    child.executableURL = URL(fileURLWithPath: binary)
+    child.arguments = [mode]
+    child.standardInput = input
+    child.standardOutput = output
+    try child.run()
+    if mode != "--body-version" {
+      try input.fileHandleForWriting.write(contentsOf: framed(Data()))
+      try input.fileHandleForWriting.write(
+        contentsOf: framed(fixture(.snow, width: 1440, height: 960)))
+      try input.fileHandleForWriting.write(
+        contentsOf: framed(fixture(.blob, width: 960, height: 1600)))
+    }
+    try input.fileHandleForWriting.close()
+    let data = output.fileHandleForReading.readDataToEndOfFile()
+    child.waitUntilExit()
+    precondition(child.terminationStatus == 0)
+    if mode == "--body-version" {
+      precondition(data == Data("1\n".utf8))
+      continue
+    }
+    let lines = data.split(separator: 10)
+    precondition(lines.count == 3)
+    let decoder = JSONDecoder()
+    let error = try decoder.decode([String: String].self, from: lines[0])
+    precondition(error["error"] == "invalidJPEG")
+    let wide = try decoder.decode(Analysis.self, from: lines[1])
+    let tall = try decoder.decode(Analysis.self, from: lines[2])
+    precondition(wide.width == 1440 && wide.height == 960 && wide.points.isEmpty)
+    precondition(tall.width == 960 && tall.height == 1600 && tall.points.isEmpty)
+  }
+}
+
 @main
 struct Tests {
   static func main() throws {
@@ -145,8 +231,10 @@ struct Tests {
       return
     }
     verifyGeometry()
+    verifyBodyGeometry()
+    try verifyBodyCLI(CommandLine.arguments[1])
     try verifyProtocol(binary: CommandLine.arguments[1], quick: false)
     try verifyProtocol(binary: CommandLine.arguments[1], quick: true)
-    print("Framing vision geometry and protocol checks passed (standard, quick)")
+    print("Framing vision geometry and protocol checks passed (standard, quick, body, mask)")
   }
 }

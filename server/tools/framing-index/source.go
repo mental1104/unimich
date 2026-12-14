@@ -73,6 +73,10 @@ type asset struct {
 	Snow, Portrait                 float64
 	Analysis                       string
 	RidgeRevision                  int
+	BodyRevision, BodyAttempts     int
+	BodyNext                       int64
+	portraitConfirmed              bool
+	portraitRejected               bool
 	Attempts                       int
 	Next                           int64
 	Priority                       bool
@@ -278,7 +282,9 @@ if test -s .framing/feedback.sqlite; then sqlite3 -readonly .framing/feedback.sq
 		if a := rows[f[0]]; a != nil && a.Version == f[1] {
 			labels[a.ID] = [2]string{f[2], f[3]}
 			a.snowConfirmed = f[2] == "yes" || f[2] == "example"
-			a.Priority = a.snowConfirmed || f[3] == "yes" || f[3] == "example"
+			a.portraitConfirmed = f[3] == "yes" || f[3] == "example"
+			a.portraitRejected = f[3] == "no"
+			a.Priority = a.snowConfirmed || a.portraitConfirmed
 			x, ex := strconv.ParseFloat(f[4], 64)
 			y, ey := strconv.ParseFloat(f[5], 64)
 			if ex == nil && ey == nil && x >= 0 && x <= 1 && y >= 0 && y <= 1 {

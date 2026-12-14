@@ -1,3 +1,10 @@
+2026-12-14｜人像复盘区分人体轮廓、双眼和画面重心
+- 基于 dev 3f59a991d，沿用官方 v3.4.2 的查看器和现有照片权限，本次未同步上游。保留 Fork 的两类摄影专题、标注、虚拟裁切和焦点对照。WebUI 的 CompositionReview、PortraitReadout、portrait-geometry 与三语文案增加主体横向、双眼纵向独立测量，显示人物占幅、留白、景别估计及关节附近裁切提示。多人默认看群体，避免将重叠人物的脸和身体强行关联，人工点优先。
+- server/tools/framing-vision 和 framing-index 仅对单人候选补算分割重心与肩髋膝踝中点。单独握手、版本、退避和断点恢复。每次增量上限 500 张。快照延用现有结构，扩充可选点类型，旧版 Web 忽略未知类型。API 和 worker 镜像、官方 SDK、原生客户端、PostgreSQL、原图、原有反馈不变。使用与回退见 server/docs/fork-framing.md 和 openapi/README.md。
+- Mac mini 内置 SSD 原生 Swift 编译、严格格式和协议几何测试、Go 竞态与 vet、Web 构建、应用 tsc、Svelte、ESLint、Prettier 通过。Chromium 单测 58/58，生产包本机及 NAS 实际静态资源配合模拟接口 Playwright 各 23/23。测试目录独立 tsc 仍有其他文件的 12 项旧诊断。未在私人登录会话、Safari 或原生客户端验收，未测人工标注定位准确率。
+- Mac 首批 350 张加双路 17785 张，后者含导出耗时 103.99 秒。保留 15288 张可用轮廓、3643 张四组关节。既有 launchd 任务原位更新，接入 13 条新增向量并完成 3 张预览分析，退出码 0。NAS 快照完整性、资产版本全量比对、1488 个 Web 文件、入口摘要、匿名 401 与服务健康通过。Web 更新重启 API 以刷新入口。生产无新增推理进程常驻。NAS 单核独立 ONNX 测量限既有模型，未验证替代 Apple Vision 的 Linux 模型。交付目录 20261214-portrait-review 留存测量及回退证据，隔离 worktree 约 676 MiB 构建、分析中间副本与临时依赖随验证完成回收。
+- 若点位错配或增量异常，停止 local.unimich.framing，恢复该轮 rollback 的 Mac 程序、脚本及私有 before-body-20261214.gob，核验并恢复上一版只读快照，保留 feedback.sqlite。Web 可用 web-portrait-review-20261214 的备份恢复。升级时复核人像点类型与预览方向。
+
 2026-12-14｜原生图库导航、智能相簿浏览与上传队列
 - 基于 dev b5106ff4c 与官方 v3.4.2，未同步上游。保留 Unimich 原生 Swift 客户端和签名身份，未改服务端、Web、SDK 接口或数据库结构。Unimich.xcodeproj 与本地 ImmichAPI 包的最低部署版本降到 17.0。AdaptiveGlass 和 AdaptiveScroll 在 iOS 26 起使用原生玻璃，旧系统保留材质按钮和手势。旧版 PhotoKit 缺少的导入日期留空，编辑过的资产缺少调整时间时以修改时间核对，不推测缺失的视频投影信息。AssetViewerCaptureReview 沿用领域层的对焦和直方图展示值，移除视图对 ImmichAPI 的直接导入。
 - AppShellView、NativeAppTabShell、PhotosView 将照片、相簿、人物、地图、探索设为独立目的地。照片内记住账号的全部、照片、视频筛选，iPad 宽窗口保留侧栏。LibraryDirectoryView 支持搜索人物、多人同框、地图选点和可见范围浏览。AlbumsView、ForkAlbumDirectory 与 SmartAlbumCatalog 读取已授权的目录、分区和分组，按绑定关系隐藏共享副本，保留收到的共享。时间、经纬度、文本、参考图分别沿用现有搜索接口，不能表示的规则提示重试，不放宽条件。智能相簿为只读浏览，目录接口不可用时保留普通相簿。

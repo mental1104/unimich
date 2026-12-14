@@ -146,7 +146,9 @@ final class Analyzer {
     people.upperBodyOnly = false
   }
 
-  func analyze(_ data: Data, peaksOnly: Bool = false) throws -> Analysis {
+  func analyze(
+    _ data: Data, peaksOnly: Bool = false, bodyOnly: Bool = false, maskOnly: Bool = false
+  ) throws -> Analysis {
     guard data.starts(with: [0xff, 0xd8]),
       let source = CGImageSourceCreateWithData(data as CFData, nil),
       CGImageSourceGetStatus(source) == .statusComplete,
@@ -160,13 +162,17 @@ final class Analyzer {
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: false,
-      kCGImageSourceThumbnailMaxPixelSize: quick ? 768 : 1536,
+      kCGImageSourceThumbnailMaxPixelSize: bodyOnly ? 512 : (quick ? 768 : 1536),
       kCGImageSourceShouldCacheImmediately: true,
     ]
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
     else { throw Problem.invalidJPEG }
     var points = [Candidate]()
+    if bodyOnly {
+      if min(image.width, image.height) >= 64 { points = try bodyPoints(image, maskOnly: maskOnly) }
+      return Analysis(width: w, height: h, points: points)
+    }
     if min(image.width, image.height) >= 48, let ridge = Ridge(image), ridge.hasContrast {
       if peaksOnly {
         if let peak = ridge.snowPeak() { points.append(peak) }
