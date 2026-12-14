@@ -17,7 +17,7 @@ def prepare(document: JsonObject, extensions: JsonObject) -> JsonObject:
 
     Args:
         document: 完整官方OpenAPI对象；调用方必须提供components.schemas。
-            本函数准备元数据、配置、评分引用和照片详情的可选白平衡字段。
+            本函数准备元数据、配置、评分引用和照片详情的可选拍摄字段。
         extensions: 仓库固定的搜索扩展Schema输入，不修改；只补入明确使用的字段及依赖。
     Returns:
         同一可变文档，供Swift生成器读取；智能搜索nextPage保留。
@@ -63,6 +63,10 @@ def prepare(document: JsonObject, extensions: JsonObject) -> JsonObject:
             "fineTune": {"type": "string"},
         },
     }
+    # 用独立引用绑定本地容错解码器，避免单个可选分析结果影响整张照片。
+    for field, schema_name in (("capture", "ForkCapture"), ("histogram", "ForkHistogram")):
+        schemas[schema_name] = {"type": "object"}
+        exif[field] = {"$ref": "#/components/schemas/" + schema_name}
     # 从可空的内联评分提取等价引用，才能用生成器typeOverrides保留显式null。
     # 只调整生成类型归属；min/max/nullable及文档等原始约束完整保留。
     smart_properties = cast(JsonObject, schemas["SmartSearchDto"]["properties"])

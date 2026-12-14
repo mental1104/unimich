@@ -686,6 +686,12 @@ public actor ImmichClient {
                 throw Self.map(status: statusCode)
             }
             let exif = response.exifInfo
+            guard response.id == id else { throw ImmichAPIError.invalidResponse }
+            let capture = response._type == .IMAGE ? exif?.capture?.value : nil
+            let histogram = response._type == .IMAGE ? exif?.histogram?.value : nil
+            let mode = exif?.whiteBalance?.mode ?? capture?.wbVariant ?? capture?.wbMode
+            let temperature = exif?.whiteBalance?.temperature ?? capture?.temperatureK
+            let fineTune = exif?.whiteBalance?.fineTune ?? capture?.wbFineTuneRaw
             return ImmichAssetDetail(
                 id: response.id,
                 capturedAt: response.localDateTime,
@@ -702,9 +708,12 @@ public actor ImmichClient {
                 focalLength: exif?.focalLength,
                 aperture: exif?.fNumber,
                 exposureTime: exif?.exposureTime,
-                whiteBalance: exif?.whiteBalance.map {
-                    ImmichWhiteBalance(mode: $0.mode, temperature: $0.temperature, fineTune: $0.fineTune)
-                },
+                whiteBalance: mode == nil && temperature == nil && fineTune == nil
+                    ? nil : ImmichWhiteBalance(mode: mode, temperature: temperature, fineTune: fineTune),
+                capture: capture,
+                histogram: histogram?.isValid == true ? histogram : nil,
+                captureOrientation: capture == nil ? nil : exif?.orientation,
+                isEdited: response.isEdited,
                 latitude: exif?.latitude,
                 longitude: exif?.longitude,
                 city: exif?.city,

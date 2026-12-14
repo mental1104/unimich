@@ -17,15 +17,18 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getOcrBoundingBoxes } from '#lib/utils/ocr-utils.ts';
   import { getBoundingBox, type BoundingBox } from '#lib/utils/people-utils.ts';
+  import { matchesAspect } from '#lib/utils/photo-review.ts';
   import { type SharedLinkResponseDto } from '@immich/sdk';
   import { toastManager } from '@immich/ui';
   import { onDestroy, untrack } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import type { AssetCursor } from './AssetViewer.svelte';
+  import type { PhotoReviewSession } from './photo-review.svelte.ts';
 
   type Props = {
     cursor: AssetCursor;
+    review?: PhotoReviewSession;
     element?: HTMLDivElement;
     sharedLink?: SharedLinkResponseDto;
     onReady?: () => void;
@@ -33,7 +36,7 @@
     onSwipe?: (event: SwipeCustomEvent) => void;
   };
 
-  let { cursor, element = $bindable(), sharedLink, onReady, onError, onSwipe }: Props = $props();
+  let { cursor, review, element = $bindable(), sharedLink, onReady, onError, onSwipe }: Props = $props();
 
   const { slideshowState, slideshowLook } = slideshowStore;
   const asset = $derived(cursor.current);
@@ -42,13 +45,14 @@
 
   let visibleImageReady: boolean = $state(false);
 
-  let previousAssetId: string | undefined;
+  const reviewKey = $derived(`${asset.id}:${asset.checksum}:${asset.thumbhash}`);
+  let previousSource: string | undefined;
   $effect.pre(() => {
-    const id = asset.id;
-    if (id === previousAssetId) {
+    // 替换原片可能保留旧缩略图。新图就绪前不可把新坐标投影到上一张。
+    if (reviewKey === previousSource) {
       return;
     }
-    previousAssetId = id;
+    previousSource = reviewKey;
     untrack(() => {
       assetViewerManager.resetZoomState();
       visibleImageReady = false;
@@ -80,6 +84,51 @@
 
   const highlightedBoxes = $derived(getBoundingBox(assetViewerManager.highlightedFaces, overlaySize));
   const isHighlighting = $derived(highlightedBoxes.length > 0);
+  const canReview = $derived(
+    asset.hasMetadata &&
+      !asset.isEdited &&
+      !vectorImage &&
+      !asset.duration &&
+      !asset.exifInfo?.projectionType &&
+      !assetViewerManager.isShowEditor &&
+      !assetViewerManager.isFaceEditMode &&
+      !assetViewerManager.isEditFacesPanelOpen &&
+      !ocrManager.showOverlay &&
+      $slideshowState === SlideshowState.None &&
+      assetViewerManager.isShowDetailPanel,
+  );
+  $effect(() => {
+    const session = review;
+    if (!session) return;
+    const image = assetViewerManager.imgRef;
+    const quality = assetViewerManager.imageLoaderStatus?.quality;
+    const { width, height } = asset;
+    if (
+      canReview &&
+      image &&
+      visibleImageReady &&
+      width &&
+      height &&
+      containerWidth &&
+      containerHeight &&
+      (quality?.preview === 'success' || quality?.original === 'success') &&
+      matchesAspect(getNaturalSize(image), { width, height })
+    ) {
+      session.frame = { key: reviewKey, width, height, containerWidth, containerHeight };
+      return () => {
+        session.frame = undefined;
+      };
+    }
+  });
+  const overlay = $derived(
+    canReview && !isHighlighting && review?.frame?.key === reviewKey && review.overlay?.key === reviewKey
+      ? review.overlay
+      : undefined,
+  );
+  let maskCanvas = $state<HTMLCanvasElement>();
+  $effect(() => {
+    if (maskCanvas && overlay?.mask) maskCanvas.getContext('2d')?.putImageData(overlay.mask, 0, 0);
+  });
 
   let visibleBoxes = $state<BoundingBox[]>([]);
   $effect(() => {
@@ -251,6 +300,34 @@
       {/if}
     {/snippet}
     {#snippet overlays()}
+      {#if overlay?.mask}
+        <canvas
+          bind:this={maskCanvas}
+          width={overlay.mask.width}
+          height={overlay.mask.height}
+          class="absolute inset-0 size-full"
+          data-testid="review-mask"
+          aria-hidden="true"
+        ></canvas>
+      {/if}
+      {#if overlay?.region}
+        {const box = $derived(overlay.region)}
+        <div class="absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div
+            data-testid="review-region"
+            class={[
+              'absolute -translate-1/2 border-2 shadow-[0_0_0_1px_#0009,inset_0_0_0_1px_#0006]',
+              box.subject ? 'border-dashed border-white' : 'border-[#67ffdc]',
+              box.round && 'rounded-full',
+            ]}
+            style:left={box.x * 100 + '%'}
+            style:top={box.y * 100 + '%'}
+            style:width={box.width ? box.width * 100 + '%' : '12px'}
+            style:height={box.height ? box.height * 100 + '%' : '12px'}
+            style:border-width={2 / assetViewerManager.zoom + 'px'}
+          ></div>
+        </div>
+      {/if}
       <div
         class="pointer-events-none absolute inset-0 transition-opacity duration-150"
         style:opacity={isHighlighting ? 1 : 0}
@@ -302,6 +379,11 @@
       {/each}
     {/snippet}
   </AdaptiveImage>
+  {#if overlay?.label}
+    <span class="pointer-events-none absolute bottom-24 left-4 rounded-sm bg-black/75 px-2 py-1 text-xs text-white"
+      >{overlay.label}</span
+    >
+  {/if}
   {#if vectorImage}
     <label
       class="absolute right-4 bottom-4 z-10 flex items-center gap-2 rounded-lg bg-white/95 p-2 text-sm text-gray-900 shadow-sm dark:bg-gray-900/95 dark:text-gray-100"

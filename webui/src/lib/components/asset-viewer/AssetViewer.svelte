@@ -59,6 +59,7 @@
   import VideoViewer from './VideoWrapperViewer.svelte';
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
+  import { PhotoReviewSession } from './photo-review.svelte.ts';
   import X5InspViewer from './x5/X5InspViewer.svelte';
   import { isX5InspAsset, type X5InspFallback } from './x5/x5-insp';
   import { isPanoramaImage } from './x5/x5-jpg';
@@ -118,6 +119,28 @@
   const visibleStackAssets = $derived(stack?.assets.filter(({ id }) => !stackAssetIds || stackAssetIds.has(id)) ?? []);
 
   const asset = $derived(previewStackedAsset ?? cursor.current);
+  let review = $state.raw(new PhotoReviewSession());
+  $effect(() => {
+    // 只在用户收起侧栏时结束本轮对比，切图或遇到缺失元数据的照片不中断。
+    if (!assetViewerManager.isShowDetailPanel) {
+      untrack(() => {
+        if (review.focusZoomState === assetViewerManager.zoomState) assetViewerManager.resetZoomState();
+        review = new PhotoReviewSession();
+      });
+    }
+  });
+  $effect(() => {
+    const pin = review.reference;
+    if (
+      pin &&
+      (authManager.isSharedLink ||
+        !authManager.authenticated ||
+        authManager.user.id !== pin.ownerId ||
+        (pin.id === asset.id && (!asset.hasMetadata || asset.checksum !== pin.checksum)))
+    ) {
+      review.reference = undefined;
+    }
+  });
   const nextAsset = $derived(cursor.nextAsset);
   const previousAsset = $derived(cursor.previousAsset);
   let sharedLink = getSharedLink();
@@ -483,6 +506,7 @@
   const { Tag, TagPeople } = $derived(getAssetActions($t, asset));
   const showDetailPanel = $derived(
     asset.hasMetadata &&
+      (!authManager.isSharedLink || sharedLink?.showMetadata !== false) &&
       $slideshowState === SlideshowState.None &&
       assetViewerManager.isShowDetailPanel &&
       !assetViewerManager.isShowEditor,
@@ -640,7 +664,7 @@
     {:else if viewerKind === 'CropArea'}
       <CropArea {asset} />
     {:else if viewerKind === 'PhotoViewer'}
-      <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {onSwipe} />
+      <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {onSwipe} {review} />
     {:else if viewerKind === 'VideoViewer'}
       <VideoViewer
         {asset}
@@ -694,7 +718,12 @@
       translate="yes"
     >
       {#if showDetailPanel}
-        <DetailPanel {asset} currentAlbum={album} />
+        <DetailPanel
+          {asset}
+          currentAlbum={album}
+          {review}
+          stacked={visibleStackAssets.some((item) => item.id === asset.id)}
+        />
       {:else if assetViewerManager.isShowEditor}
         <EditorPanel {asset} onClose={closeEditor} />
       {/if}

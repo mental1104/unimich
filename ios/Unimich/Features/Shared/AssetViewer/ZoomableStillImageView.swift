@@ -15,6 +15,7 @@ struct ZoomableStillImageView: View {
     let showsBackground: Bool
     let reportsRenderedImageMetadata: Bool
     let fullResolutionRequestID: Int?
+    let review: AssetReviewOverlay?
     let renderedImageMetadataChanged: (AssetViewerRenderedImageMetadata) -> Void
     let displayedImageChanged: (UIImage, AssetViewerRenderedImageSource) -> Void
     let fullResolutionLoadFailed: (String?) -> Void
@@ -42,6 +43,7 @@ struct ZoomableStillImageView: View {
         showsBackground: Bool,
         reportsRenderedImageMetadata: Bool,
         fullResolutionRequestID: Int?,
+        review: AssetReviewOverlay? = nil,
         renderedImageMetadataChanged: @escaping (AssetViewerRenderedImageMetadata) -> Void,
         displayedImageChanged: @escaping (UIImage, AssetViewerRenderedImageSource) -> Void = { _, _ in },
         fullResolutionLoadFailed: @escaping (String?) -> Void,
@@ -58,6 +60,7 @@ struct ZoomableStillImageView: View {
         self.showsBackground = showsBackground
         self.reportsRenderedImageMetadata = reportsRenderedImageMetadata
         self.fullResolutionRequestID = fullResolutionRequestID
+        self.review = review
         self.renderedImageMetadataChanged = renderedImageMetadataChanged
         self.displayedImageChanged = displayedImageChanged
         self.fullResolutionLoadFailed = fullResolutionLoadFailed
@@ -238,9 +241,18 @@ struct ZoomableStillImageView: View {
     }
 
     private func zoomableImage(_ image: UIImage) -> some View {
-        ZoomableImageScrollView(
+        let active = isSelected && loadedRevision == asset.thumbnailRevision
+            && review?.assetID == asset.id && renderedSource != .thumbnail
+            && review.map { AssetCaptureTarget.matches($0.displaySize, image.size) } == true
+        let current = active ? review : nil
+        let maskAllowed = current?.mark != nil && renderedSource?.supportsLumaMark == true
+            && media.savedPhotosLibrary == nil
+            && media.mediaReadOrigin(assetID: asset.id, revision: loadedRevision) != .devicePhotos
+        return ZoomableImageScrollView(
             image: image,
             assetID: asset.id,
+            review: current,
+            maskAllowed: maskAllowed,
             fitRect: fitRect,
             reduceMotion: reduceMotion,
             animatesFitChanges: animatesFitChanges,
@@ -254,6 +266,7 @@ struct ZoomableStillImageView: View {
             livePhotoPressChanged: livePhotoPressChanged,
             toggleChrome: toggleChrome
         )
+        .clipShape(ReviewViewport(rect: current?.zoomID == nil ? nil : fitRect))
     }
 
     private func reportMetadata(
@@ -379,9 +392,18 @@ struct ZoomableStillImageView: View {
     }
 }
 
+private nonisolated struct ReviewViewport: Shape {
+    let rect: CGRect?
+    func path(in bounds: CGRect) -> Path {
+        Path(rect ?? bounds)
+    }
+}
+
 private struct ZoomableImageScrollView: UIViewRepresentable {
     let image: UIImage
     let assetID: String
+    let review: AssetReviewOverlay?
+    let maskAllowed: Bool
     let fitRect: CGRect
     let reduceMotion: Bool
     let animatesFitChanges: Bool
@@ -472,6 +494,7 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
         context.coordinator.livePhotoPressRecognizer?.isEnabled = supportsLivePhotoPlayback
         if context.coordinator.assetID != assetID {
             context.coordinator.cancelLivePhotoPress()
+            context.coordinator.clearReview()
             context.coordinator.assetID = assetID
             context.coordinator.isResettingZoom = true
             scrollView.setZoomScale(1, animated: false)
@@ -498,11 +521,14 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
             } else {
                 imageView.image = image
             }
+            context.coordinator.canvas.setNeedsLayout()
         }
+        context.coordinator.updateReview(review, maskAllowed: maskAllowed, image: image, animated: !reduceMotion)
     }
 
     static func dismantleUIView(_ scrollView: ViewerZoomScrollView, coordinator: Coordinator) {
         coordinator.cancelLivePhotoPress()
+        coordinator.clearReview()
         #if DEBUG
             coordinator.zoomDiagnostics.stop()
         #endif
@@ -525,6 +551,10 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
         private var requestedFitRect = CGRect.zero
         private var didApplyInitialFitRect = false
         private var requestedFitAnimation: Animation?
+        private var zoomID: UUID?
+        private var maskTask: Task<Void, Never>?
+        private weak var markedImage: UIImage?
+        private var selectedMark: AssetReviewOverlay.LumaMark?
         var zoomChanged: (Bool) -> Void
         var livePhotoPressChanged: (Bool) -> Void
         var toggleChrome: () -> Void
@@ -551,6 +581,67 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
             canvas
         }
 
+        func clearReview() {
+            maskTask?.cancel()
+            maskTask = nil
+            markedImage = nil
+            selectedMark = nil
+            canvas.maskImage.image = nil
+            canvas.target = nil
+            zoomID = nil
+        }
+
+        func updateReview(_ review: AssetReviewOverlay?, maskAllowed: Bool, image: UIImage, animated: Bool) {
+            let target = review?.showsRegion == true ? review?.target : nil
+            if canvas.target != target {
+                canvas.target = target
+            }
+            let mark = maskAllowed ? review?.mark : nil
+            if mark != selectedMark || (mark != nil && markedImage !== image) {
+                maskTask?.cancel()
+                selectedMark = mark
+                markedImage = mark == nil ? nil : image
+                canvas.maskImage.image = nil
+                if let mark {
+                    maskTask = Task(priority: .userInitiated) { [weak self] in
+                        let mask = await AssetReviewMask.render(image: image, mark: mark)
+                        guard !Task.isCancelled, let self, markedImage === image, selectedMark == mark else { return }
+                        canvas.maskImage.image = mask
+                    }
+                }
+            }
+
+            let request = review?.zoomID
+            guard request != zoomID else { return }
+            zoomID = request
+            // 离开 SwiftUI 更新回调后再通知缩放状态，防止视图更新期间回写选择状态。
+            let id = assetID
+            Task { @MainActor [weak self] in
+                guard let self, assetID == id, zoomID == request, let scrollView else { return }
+                if let point = review?.target?.center, request != nil {
+                    scrollView.layoutIfNeeded()
+                    canvas.layoutIfNeeded()
+                    let photo = canvas.photoRect
+                    guard !photo.isEmpty else { return }
+                    let scale = min(2.5, scrollView.maximumZoomScale)
+                    let destination = CGRect(
+                        x: photo.minX + photo.width * point.x - canvas.fitRect.midX / scale,
+                        y: photo.minY + photo.height * point.y - canvas.fitRect.midY / scale,
+                        width: scrollView.bounds.width / scale,
+                        height: scrollView.bounds.height / scale
+                    )
+                    isZoomTransitionActive = animated
+                    scrollView.zoom(to: destination, animated: animated)
+                    reportZoom(true)
+                } else if scrollView.zoomScale > scrollView.minimumZoomScale || isZoomTransitionActive {
+                    isZoomTransitionActive = false
+                    scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false)
+                    reportZoom(false)
+                    applyRequestedFitRect()
+                }
+            }
+        }
+
         func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with _: UIView?) {
             guard !isResettingZoom else { return }
             isZoomTransitionActive = true
@@ -564,6 +655,7 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
 
         func scrollViewDidZoom(_ scrollView: UIScrollView) {
             guard !isResettingZoom else { return }
+            canvas.updateStroke(zoom: scrollView.zoomScale)
             if scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 {
                 reportZoom(true)
             }
@@ -704,6 +796,16 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
 
 private final class ViewerZoomCanvasView: UIView {
     let imageView = UIImageView()
+    let maskImage = UIImageView()
+    private let focus = CAShapeLayer()
+    var target: AssetCaptureTarget? {
+        didSet { setNeedsLayout() }
+    }
+
+    var photoRect: CGRect {
+        AssetViewerMediaGeometry.renderedPixelRect(pixelSize: imageView.image?.size ?? .zero, in: fitRect)
+    }
+
     var fitRect = CGRect.zero {
         didSet { setNeedsLayout() }
     }
@@ -711,6 +813,16 @@ private final class ViewerZoomCanvasView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         addSubview(imageView)
+        maskImage.contentMode = .scaleAspectFit
+        maskImage.isUserInteractionEnabled = false
+        addSubview(maskImage)
+        layer.addSublayer(focus)
+        focus.fillColor = nil
+        focus.shadowColor = UIColor.black.cgColor
+        focus.shadowOffset = .zero
+        focus.shadowOpacity = 0.9
+        focus.shadowRadius = 1
+        updateStroke(zoom: 1)
     }
 
     @available(*, unavailable)
@@ -721,6 +833,73 @@ private final class ViewerZoomCanvasView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         imageView.frame = fitRect
+        maskImage.frame = fitRect
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let rect = photoRect
+        guard let target, !rect.isEmpty else {
+            focus.path = nil
+            return
+        }
+        focus.frame = rect
+        focus.masksToBounds = true
+        let center = CGPoint(x: rect.width * target.center.x, y: rect.height * target.center.y)
+        let width = target.size == .zero ? 12 : max(2, rect.width * target.size.width)
+        let height = target.size == .zero ? 12 : max(2, rect.height * target.size.height)
+        let box = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        focus.path = (target.circular ? UIBezierPath(ovalIn: box) : UIBezierPath(rect: box)).cgPath
+        focus.strokeColor = target.isSubject ? UIColor.white.cgColor : UIColor.systemMint.cgColor
+        focus.lineDashPattern = target.isSubject ? [5, 3] : nil
+    }
+
+    func updateStroke(zoom: CGFloat) {
+        guard target != nil || zoom == 1 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        focus.lineWidth = 2 / max(1, zoom)
+        CATransaction.commit()
+    }
+}
+
+/// 色阶只在用户选择后对当前预览计算，不重新下载图像，也不读取原片。
+nonisolated enum AssetReviewMask {
+    @concurrent static func render(image: UIImage, mark: AssetReviewOverlay.LumaMark) async -> UIImage? {
+        guard !Task.isCancelled, let bitmap = image.cgImage,
+              let color = CGColorSpace(name: mark.colorSpace == "p3" ? CGColorSpace.displayP3 : CGColorSpace.sRGB)
+        else { return nil }
+        let scale = min(1, 1600 / CGFloat(max(bitmap.width, bitmap.height)))
+        let width = max(1, Int((CGFloat(bitmap.width) * scale).rounded()))
+        let height = max(1, Int((CGFloat(bitmap.height) * scale).rounded()))
+        let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: color, bitmapInfo: format),
+            let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        context.draw(bitmap, in: CGRect(x: 0, y: 0, width: width, height: height))
+        for y in 0 ..< height {
+            if Task.isCancelled {
+                return nil
+            }
+            var p = bytes.advanced(by: y * width * 4)
+            for _ in 0 ..< width {
+                let alpha = Int(p[3])
+                if alpha != 0 {
+                    // Core Graphics 输出预乘 RGBA，服务端 v1 按未预乘的编码值四舍五入。
+                    let r = (Int(p[0]) * 255 + alpha / 2) / alpha
+                    let g = (Int(p[1]) * 255 + alpha / 2) / alpha
+                    let b = (Int(p[2]) * 255 + alpha / 2) / alpha
+                    let luma = (2126 * r + 7152 * g + 722 * b + 5000) / 10000
+                    if mark.range.contains(luma) {
+                        p[0] = 174; p[1] = 44; p[2] = 135; p[3] = 183
+                    } else {
+                        p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0
+                    }
+                }
+                p = p.advanced(by: 4)
+            }
+        }
+        guard !Task.isCancelled, let mask = context.makeImage() else { return nil }
+        return UIImage(cgImage: mask, scale: image.scale, orientation: image.imageOrientation)
     }
 }
 

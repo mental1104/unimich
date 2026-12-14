@@ -1,0 +1,177 @@
+import {
+  bandRatio,
+  bands,
+  comparisonRows,
+  focusZoom,
+  lumaMask,
+  photoSettings,
+  projectRegion,
+  sameSource,
+  sampleLuma,
+  samplePreview,
+  validHistogram,
+  type Histogram,
+} from '#lib/utils/photo-review.ts';
+import { factory } from '#test/unit/factories.ts';
+import { t } from 'svelte-i18n';
+import { get } from 'svelte/store';
+
+const box = {
+  kind: 'af_box' as const,
+  referenceWidth: 400,
+  referenceHeight: 200,
+  centerX: 100,
+  centerY: 20,
+  width: 20,
+  height: 40,
+};
+const landscape = { width: 800, height: 400 };
+const portrait = { width: 400, height: 800 };
+
+describe('photo review', () => {
+  it.each([
+    [1, 0.25, 0.1],
+    [2, 0.75, 0.1],
+    [3, 0.75, 0.9],
+    [4, 0.25, 0.9],
+    [5, 0.1, 0.25],
+    [6, 0.9, 0.25],
+    [7, 0.9, 0.75],
+    [8, 0.1, 0.75],
+  ])('projects a camera rectangle through EXIF orientation %d', (orientation, x, y) => {
+    const swapped = orientation >= 5;
+    expect(projectRegion(box, String(orientation), swapped ? portrait : landscape)).toEqual({
+      x,
+      y,
+      width: swapped ? 0.2 : 0.05,
+      height: swapped ? 0.05 : 0.2,
+      subject: false,
+      round: false,
+    });
+  });
+  it('withholds invalid or ambiguous coordinates and never guesses point positions', () => {
+    expect(projectRegion(box, '1', portrait)).toBeUndefined();
+    expect(projectRegion(box, undefined, landscape)).toBeUndefined();
+    expect(projectRegion({ ...box, kind: 'af_point', pointCode: 'A1' }, '1', landscape)).toBeUndefined();
+    expect(projectRegion({ ...box, centerX: 400 }, '1', landscape)).toBeUndefined();
+    expect(projectRegion({ ...box, width: undefined }, '1', landscape)).toBeUndefined();
+  });
+  it('retains the subject distinction for a center and a circular area', () => {
+    const subject = { ...box, kind: 'subject' as const, height: undefined, width: undefined };
+    expect(projectRegion(subject, '1', landscape)).toMatchObject({ round: true, width: 0, height: 0, subject: true });
+    expect(projectRegion({ ...subject, diameter: 40 }, '8', portrait)).toMatchObject({
+      round: true,
+      width: 0.2,
+      height: 0.1,
+      subject: true,
+    });
+  });
+  it('includes letterboxing and constrains zoom to the viewport', () => {
+    const region = projectRegion(box, '8', portrait)!;
+    expect(focusZoom({ width: 1000, height: 800 }, portrait, region)).toEqual({
+      currentPositionX: -180,
+      currentPositionY: -800,
+      currentZoom: 2,
+    });
+    expect(focusZoom(landscape, landscape, projectRegion(box, '1', landscape)!)).toMatchObject({
+      currentPositionX: 0,
+      currentPositionY: 0,
+    });
+  });
+  it('keeps zero compensation and fine tuning, and fills partial capture data from older white balance', () => {
+    const settings = photoSettings(
+      { whiteBalance: { mode: 'Manual', fineTune: '0 / 0' }, capture: { compensationEv: 0, temperatureK: 4300 } },
+      get(t),
+      'en',
+    );
+    expect(settings.whiteBalance).toEqual([
+      ['white_balance', 'white_balance_manual'],
+      ['white_balance_temperature', '4300 K'],
+      ['white_balance_fine_tune', '0 / 0'],
+      ['photo_review.ev', '0 EV'],
+    ]);
+    expect(photoSettings({ capture: { compensationEv: 0.7, wbVariant: 'Auto0' } }, get(t), 'en').whiteBalance).toEqual([
+      ['white_balance', 'white_balance_auto 0'],
+      ['photo_review.ev', '+0.7 EV'],
+    ]);
+  });
+  it('rejects a fallback from a changed file, owner or visibility', () => {
+    const asset = factory.asset({ checksum: 'a', hasMetadata: true });
+    expect(sameSource(asset, asset)).toBe(true);
+    for (const change of [{ id: 'other' }, { checksum: 'b' }, { ownerId: 'other' }, { hasMetadata: false }]) {
+      expect(sameSource(asset, { ...asset, ...change })).toBe(false);
+    }
+    expect(sameSource({ ...asset, hasMetadata: false }, asset)).toBe(false);
+  });
+  it('compares all fields appearing on either photo', () => {
+    expect(
+      comparisonRows(
+        [
+          ['WB', 'auto'],
+          ['ISO', '200'],
+        ],
+        [
+          ['WB', 'auto'],
+          ['EV', '0 EV'],
+        ],
+      ),
+    ).toEqual([
+      { name: 'WB', value: 'auto', old: 'auto' },
+      { name: 'ISO', value: '200', old: undefined },
+      { name: 'EV', value: undefined, old: '0 EV' },
+    ]);
+  });
+  it('validates all 256 counts against the server denominator', () => {
+    const bins = Array.from({ length: 256 }, () => 1);
+    const histogram: Histogram = {
+      pixelSource: 'embedded',
+      colorSpace: 'srgb',
+      algorithmVersion: 1,
+      width: 16,
+      height: 16,
+      pixelCount: 256,
+      lumaBins: bins,
+      redBins: bins,
+      greenBins: bins,
+      blueBins: bins,
+    };
+    expect(validHistogram(histogram)).toBe(true);
+    expect(bandRatio(histogram, bands[5])).toBe(43 / 256);
+    expect(bands.reduce((sum, b) => sum + bandRatio(histogram, b), 0)).toBe(1);
+    expect(validHistogram({ ...histogram, redBins: bins.slice(1) })).toBe(false);
+    expect(validHistogram({ ...histogram, pixelCount: 250 })).toBe(false);
+    expect(validHistogram({ ...histogram, greenBins: [-1, 3, ...bins.slice(2)] })).toBe(false);
+  });
+  it('measures and masks the same pixels, excluding transparent ones', () => {
+    const pixels = new ImageData(
+      new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 0, 255, 255, 255, 128]),
+      5,
+      1,
+    );
+    const sample = sampleLuma(pixels)!;
+    expect([...sample.luma]).toEqual([54, 182, 18, -1, 255]);
+    const mask = lumaMask(sample, bands[5]);
+    expect([...mask.data.filter((_, i) => i % 4 === 3)]).toEqual([0, 0, 0, 0, 185]);
+    expect(sampleLuma(new ImageData(1, 1))).toBeUndefined();
+    expect(bands.map((b) => [b.lo, b.hi])).toEqual([
+      [0, 42],
+      [43, 84],
+      [85, 127],
+      [128, 170],
+      [171, 212],
+      [213, 255],
+    ]);
+  });
+  it('caps sampling resolution and rejects an incorrectly oriented preview', async () => {
+    const image = new Image();
+    image.src =
+      'data:image/svg+xml,' +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1200"><rect width="2400" height="1200" fill="white"/></svg>',
+      );
+    await image.decode();
+    expect(samplePreview(image, landscape)).toMatchObject({ width: 768, height: 384, colorSpace: 'sRGB' });
+    expect(samplePreview(image, landscape, 'p3')).toMatchObject({ width: 768, height: 384, colorSpace: 'Display P3' });
+    expect(samplePreview(image, portrait)).toBeUndefined();
+  });
+});

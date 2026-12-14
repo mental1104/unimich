@@ -29,6 +29,7 @@ const createDefaultZoomState = (): ZoomImageWheelState => ({
 export type Events = {
   Zoom: [];
   ZoomChange: [ZoomImageWheelState];
+  ZoomToRegion: [Pick<ZoomImageWheelState, 'currentZoom' | 'currentPositionX' | 'currentPositionY'>];
   Copy: [];
   FaceEditModeChange: [boolean];
 };

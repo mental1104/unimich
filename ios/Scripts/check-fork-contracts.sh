@@ -7,6 +7,8 @@ build_directory=$(mktemp -d "${TMPDIR:-/tmp}/remmich-contracts.XXXXXX")
 # 客户端新增同步和上传依赖后，契约编译显式加入所需领域模型、Photos 边界和实际存储实现，不包含 UIKit 控制器。
 trap 'rm -rf "$build_directory"' EXIT
 swiftc -swift-version 6 \
+  Packages/ImmichAPI/Sources/ImmichAPI/ImmichCapture.swift \
+  Unimich/Domain/Timeline/AssetCapture.swift \
   Unimich/Domain/Albums/AlbumModels.swift \
   Unimich/Domain/Albums/ForkAlbumDirectory.swift \
   Unimich/Domain/Backup/PhotoBackupAlbumSelection.swift \

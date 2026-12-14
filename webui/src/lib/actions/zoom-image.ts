@@ -21,10 +21,29 @@ export const zoomImageAction = (node: HTMLElement, options?: { zoomTarget?: HTML
     zoomTarget: options?.zoomTarget,
   });
 
-  const unsubscribes = [
-    assetViewerManager.on({ ZoomChange: (state) => zoomInstance.setState(state) }),
-    zoomInstance.subscribe(({ state }) => assetViewerManager.onZoomChange(state)),
-  ];
+  const listen = () => zoomInstance.subscribe(({ state }) => assetViewerManager.onZoomChange(state));
+  let stopListening = listen();
+  const rebuild = () => {
+    stopListening();
+    zoomInstance.cleanup();
+    zoomInstance = createZoomImageWheel(node, {
+      maxZoom: options?.maxZoom ?? 10,
+      initialState: assetViewerManager.zoomState,
+      zoomTarget: options?.zoomTarget,
+    });
+    stopListening = listen();
+    node.style.overflow = 'visible';
+    node.style.touchAction = 'none';
+  };
+  const unsubscribe = assetViewerManager.on({
+    ZoomChange: (state) => zoomInstance.setState(state),
+    // 库的 setState 只围绕中央缩放，指定位置仅在 initialState 中生效。
+    ZoomToRegion: (position) => {
+      assetViewerManager.cancelZoomAnimation();
+      assetViewerManager.onZoomChange({ ...assetViewerManager.zoomState, ...position });
+      rebuild();
+    },
+  });
 
   const controller = new AbortController();
   const { signal } = controller;
@@ -137,14 +156,8 @@ export const zoomImageAction = (node: HTMLElement, options?: { zoomTarget?: HTML
     update(newOptions?: { zoomTarget?: HTMLElement; maxZoom?: number }) {
       if ((newOptions?.maxZoom ?? 10) !== (options?.maxZoom ?? 10)) {
         // SVG 与普通照片切换时释放旧订阅，避免遗留手势处理器或沿用 50 倍上限。
-        unsubscribes[1]();
-        zoomInstance.cleanup();
-        zoomInstance = createZoomImageWheel(node, {
-          maxZoom: newOptions?.maxZoom ?? 10,
-          initialState: assetViewerManager.zoomState,
-          zoomTarget: newOptions?.zoomTarget,
-        });
-        unsubscribes[1] = zoomInstance.subscribe(({ state }) => assetViewerManager.onZoomChange(state));
+        options = newOptions;
+        rebuild();
       }
       options = newOptions;
       if (newOptions?.zoomTarget !== undefined) {
@@ -153,9 +166,8 @@ export const zoomImageAction = (node: HTMLElement, options?: { zoomTarget?: HTML
     },
     destroy() {
       controller.abort();
-      for (const unsubscribe of unsubscribes) {
-        unsubscribe();
-      }
+      unsubscribe();
+      stopListening();
       zoomInstance.cleanup();
     },
   };

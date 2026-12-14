@@ -8,6 +8,8 @@ typeOverrides:
     NumberFilterNullable: ImmichNullableNumberFilter
     DateFilterNullable: ImmichNullableDateFilter
     NullableLegacySearchRating: ImmichNullableRatingValue
+    ForkCapture: ImmichCaptureField
+    ForkHistogram: ImmichHistogramField
 filter:
   operations:
     - pingServer

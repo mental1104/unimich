@@ -2,7 +2,15 @@ import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
-test('stack strip lists the stack and the detail panel follows the selected asset', async ({ page, data, app }) => {
+test('stack strip lists the stack and the detail panel follows the selected asset', async ({
+  page,
+  data,
+  app,
+  api,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+  await page.route('**/api/fork/photo-versions/query', (route) => route.fulfill({ json: [] }));
   const primary = factory.asset({ tags: [factory.tag({ name: '1', value: 'test/1' })] });
   const second = factory.asset({ tags: [factory.tag({ name: '2', value: 'test/2' })] });
   data

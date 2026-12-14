@@ -856,7 +856,11 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
                 country: detail.country,
                 whiteBalance: detail.whiteBalance.map {
                     AssetWhiteBalance(mode: $0.mode, temperature: $0.temperature, fineTune: $0.fineTune)
-                }
+                },
+                capture: detail.capture,
+                histogram: detail.histogram,
+                captureOrientation: detail.captureOrientation,
+                isEdited: detail.isEdited
             )
         } catch {
             try requireCurrent(requestGeneration)

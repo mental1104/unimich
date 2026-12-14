@@ -269,6 +269,10 @@ nonisolated struct AssetDetail: Hashable, Identifiable, Sendable {
     let country: String?
     var whiteBalance: AssetWhiteBalance?
     var cachedPlace: PlaceLocation?
+    var capture: AssetCapture?
+    var histogram: AssetHistogram?
+    var captureOrientation: String?
+    var isEdited = false
 
     static func hasCameraMetadata(make: String?, model: String?) -> Bool {
         [make, model].contains { $0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }

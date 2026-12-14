@@ -90,6 +90,9 @@ actor CachedAssetDetailReader: AssetDetailReading {
         guard !Task.isCancelled, requestGeneration == generation, self.scope == scope else { throw CancellationError() }
         let composed = try? await store.cachedAssetMetadata(id: id, scope: scope)
         guard !Task.isCancelled, requestGeneration == generation, self.scope == scope else { throw CancellationError() }
-        return composed ?? detail
+        // 只从本地合成地点。拍摄详情和四通道统计留在本次在线会话，不把原始结果复制到全库缓存。
+        var result = detail
+        result.cachedPlace = composed?.cachedPlace ?? detail.cachedPlace
+        return result
     }
 }

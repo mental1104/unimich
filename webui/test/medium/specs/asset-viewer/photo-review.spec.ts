@@ -1,0 +1,180 @@
+import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+
+const bins = Array.from({ length: 256 }, () => 1);
+const histogram = {
+  pixelSource: 'embedded',
+  colorSpace: 'p3',
+  algorithmVersion: 1,
+  width: 16,
+  height: 16,
+  pixelCount: 256,
+  lumaBins: bins,
+  redBins: bins,
+  greenBins: bins,
+  blueBins: bins,
+};
+const box = {
+  kind: 'af_box',
+  referenceWidth: 1200,
+  referenceHeight: 800,
+  centerX: 450,
+  centerY: 240,
+  width: 90,
+  height: 80,
+};
+const capture = {
+  focusMode: 'af_c',
+  afAreaMode: 'wide_s',
+  focusAcquired: false,
+  autoIso: false,
+  compensationEv: 0,
+  temperatureK: 5500,
+  regions: [box],
+};
+
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
+test.afterEach(async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('asset-viewer-state'));
+});
+
+test('camera coordinates, preview sampling and pinned exposure follow the displayed asset', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const portrait = factory.asset({
+    fileCreatedAt: '2024-03-03T00:00:00Z',
+    width: 800,
+    height: 1200,
+    exifInfo: { orientation: '8', exifImageWidth: 1200, exifImageHeight: 800 },
+  });
+  const points = factory.asset({ fileCreatedAt: '2024-03-02T00:00:00Z', width: 1200, height: 800 });
+  const edited = factory.asset({ fileCreatedAt: '2024-03-01T00:00:00Z', width: 1200, height: 800, isEdited: true });
+  data.addAssets([portrait, points, edited]);
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      const info =
+        asset.id === points.id
+          ? { compensationEv: 0.7, temperatureK: 4800, regions: [{ kind: 'af_point', pointCode: 'C3' }] }
+          : capture;
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture: info, histogram } } };
+    },
+  });
+  await page.goto(Route.viewAsset({ id: portrait.id }));
+  await app.viewer.waitForAsset(portrait);
+  await app.viewer.openDetailPanel();
+  const panel = page.getByTestId('photo-review');
+  const region = page.getByTestId('review-region');
+  await expect(panel).toContainText('photo_review.missed');
+  await expect(region).toBeVisible();
+  await expect(region).toHaveAttribute('style', /left: 30%/);
+  await expect(region).toHaveAttribute('style', /top: 62.5%/);
+  await page.getByTestId('review-zoom').click();
+  await expect(app.viewer.image('original')).toBeVisible();
+  await expect(page.getByTestId('review-zoom')).toHaveText('photo_review.reset');
+  const bounds = (await region.boundingBox())!;
+  const frame = (await page.getByTestId('viewer-content').boundingBox())!;
+  expect(Math.abs(bounds.x + bounds.width / 2 - frame.x - frame.width / 2)).toBeLessThan(2);
+  expect(Math.abs(bounds.y + bounds.height / 2 - frame.y - frame.height / 2)).toBeLessThan(2);
+  await page.getByTestId('review-zoom').click();
+  await expect(page.getByTestId('review-zoom')).toHaveText('photo_review.zoom_focus');
+  await page.getByTestId('review-pin').click();
+  await expect(page.getByTestId('review-source')).toHaveText('photo_review.embedded · Display P3');
+  await page.getByTestId('review-band-5').click();
+  await expect(page.getByTestId('review-mask')).toHaveAttribute('height', '768');
+  await expect(page.getByTestId('review-source')).toHaveText('photo_review.embedded · Display P3');
+  await expect(page.getByTestId('review-mark')).toContainText('16.8%');
+  await expect(page.getByTestId('review-mark')).toContainText('photo_review.sample · Display P3');
+  await page.getByTestId('review-clear').click();
+  await expect(page.getByTestId('review-mask')).toHaveCount(0);
+  await page.getByTestId('review-band-0').click();
+  await expect(page.getByTestId('review-mask')).toBeVisible();
+  await page.getByTestId('review-rgb').click();
+  await expect(page.getByTestId('review-mask')).toHaveCount(0);
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(points);
+  await expect(page.getByTestId('review-rgb')).toHaveAttribute('aria-pressed', 'true');
+  await expect(region).toHaveCount(0);
+  await expect(page.getByTestId('review-focus')).toHaveCount(0);
+  await page.getByTestId('review-codes').click();
+  await expect(panel).toContainText('C3');
+  await expect(panel.locator('dl[aria-label="white_balance"] dd')).toHaveText(['4800 K', '5500 K', '+0.7 EV', '0 EV']);
+  await page.getByTestId('review-pin').click();
+  await expect(panel).not.toContainText('5500 K');
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(edited);
+  await expect(panel).toContainText('photo_review.edited');
+  await page.getByTestId('review-luma').click();
+  await expect(region).toHaveCount(0);
+  await expect(page.getByTestId('review-band-5')).toHaveCount(0);
+});
+
+test('a version fetch distinguishes a phone subject from a camera AF box', async ({ page, app, data, api }) => {
+  const first = factory.asset({ width: 1200, height: 800 });
+  const second = factory.asset({ width: 1200, height: 800 });
+  const stack = factory.stack({ assets: [first, second] });
+  data.addStacks(stack);
+  await page.route('**/api/fork/photo-versions/query', (route) => route.fulfill({ json: [stack.id] }));
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      const info = asset.id === first.id ? capture : { afStable: true, regions: [{ ...box, kind: 'subject' }] };
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture: info } } };
+    },
+  });
+  await page.goto(Route.viewAsset({ id: first.id }));
+  await app.viewer.waitForAsset(first);
+  await app.viewer.openDetailPanel();
+  const region = page.getByTestId('review-region');
+  await expect(region).toBeVisible();
+  await app.viewer.stackThumbnail(second).click();
+  await expect(page.getByTestId('photo-review')).toContainText('photo_review.stable');
+  await expect(region).toHaveCount(0);
+  await page.getByTestId('review-focus').click();
+  await expect(region).toHaveCSS('border-top-style', 'dashed');
+  await page.keyboard.press('i');
+  await expect(region).toHaveCount(0);
+});
+
+test('closing details clears the review session and focus zoom, preserving manual zoom', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const photo = factory.asset({ width: 1200, height: 800 });
+  data.addAssets(photo);
+  api.on({ getAssetInfo: () => ({ json: { ...photo, exifInfo: { ...photo.exifInfo, capture, histogram } } }) });
+  await page.goto(Route.viewAsset({ id: photo.id }));
+  await app.viewer.waitForAsset(photo);
+  await app.viewer.openDetailPanel();
+  const panel = page.getByTestId('photo-review');
+  const focus = page.getByTestId('review-focus');
+  const zoom = page.getByTestId('review-zoom');
+  const pin = page.getByTestId('review-pin');
+  await pin.click();
+  await zoom.click();
+  await expect(zoom).toHaveText('photo_review.reset');
+  await focus.click();
+  await page.getByTestId('review-rgb').click();
+  await app.viewer.infoButton.click();
+  await expect(panel).toHaveCount(0);
+  await app.viewer.infoButton.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('review-luma')).toHaveAttribute('aria-pressed', 'true');
+  await expect(focus).toHaveAttribute('aria-checked', 'true');
+  await expect(zoom).toHaveText('photo_review.zoom_focus');
+  await page.keyboard.press('z');
+  await expect(zoom).toHaveText('photo_review.reset');
+  await app.viewer.infoButton.click();
+  await expect(panel).toHaveCount(0);
+  await app.viewer.infoButton.click();
+  await expect(zoom).toHaveText('photo_review.reset');
+});

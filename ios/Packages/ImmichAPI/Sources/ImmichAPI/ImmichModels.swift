@@ -150,6 +150,10 @@ public struct ImmichAssetDetail: Hashable, Sendable {
     public let aperture: Double?
     public let exposureTime: String?
     public let whiteBalance: ImmichWhiteBalance?
+    public let capture: ImmichCapture?
+    public let histogram: ImmichHistogram?
+    public let captureOrientation: String?
+    public let isEdited: Bool
     public let latitude: Double?
     public let longitude: Double?
     public let city: String?
@@ -173,6 +177,10 @@ public struct ImmichAssetDetail: Hashable, Sendable {
         aperture: Double?,
         exposureTime: String?,
         whiteBalance: ImmichWhiteBalance? = nil,
+        capture: ImmichCapture? = nil,
+        histogram: ImmichHistogram? = nil,
+        captureOrientation: String? = nil,
+        isEdited: Bool = false,
         latitude: Double?,
         longitude: Double?,
         city: String?,
@@ -195,6 +203,10 @@ public struct ImmichAssetDetail: Hashable, Sendable {
         self.aperture = aperture
         self.exposureTime = exposureTime
         self.whiteBalance = whiteBalance
+        self.capture = capture
+        self.histogram = histogram
+        self.captureOrientation = captureOrientation
+        self.isEdited = isEdited
         self.latitude = latitude
         self.longitude = longitude
         self.city = city

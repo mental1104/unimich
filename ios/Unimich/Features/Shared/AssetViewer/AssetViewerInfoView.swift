@@ -20,6 +20,11 @@ nonisolated enum AssetViewerRenderedImageSource: Equatable, Sendable {
     case fullSize
     case original
 
+    /// 当前项可以从预览切换到原片，切换后按新画面重绘。缩略图可能有独立裁剪。
+    var supportsLumaMark: Bool {
+        self != .thumbnail
+    }
+
     var exportTier: MediaExportTier {
         switch self {
         case .thumbnail: .thumbnail
@@ -158,6 +163,7 @@ struct AssetViewerInfoView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.assetLocations) private var locations
 
+    @Binding var review: AssetReviewSession
     let state: AssetViewerDetailState
     let renderedImageMetadata: AssetViewerRenderedImageMetadata?
     let videoPlaybackMetadata: AssetViewerVideoPlaybackMetadata?
@@ -269,7 +275,24 @@ struct AssetViewerInfoView: View {
     }
 
     private func details(_ detail: AssetDetail, viewportSize: CGSize) -> some View {
-        VStack(spacing: 16) {
+        let equipment = equipmentSummary(for: detail)
+        let hasReview = !isVideo(detail) && (detail.capture != nil || detail.histogram != nil || review.reference != nil)
+        return VStack(spacing: 16) {
+            if hasReview {
+                AssetViewerCaptureReview(
+                    session: $review,
+                    detail: detail,
+                    camera: equipment.camera,
+                    lens: equipment.lens,
+                    source: renderedImageMetadata?.source,
+                    isServerImage: mediaReadOrigin == .immichResource,
+                    fullResolutionState: fullResolutionState,
+                    loadFullResolution: loadFullResolution
+                )
+                .background(infoSurface)
+                .clipShape(.rect(cornerRadius: DesignMetrics.defaultCornerRadius))
+            }
+
             if let storagePresence {
                 storagePresence
             }
@@ -346,16 +369,15 @@ struct AssetViewerInfoView: View {
                 }
                 .padding(16)
 
-                let equipment = equipmentSummary(for: detail)
-                if equipment.hasContent {
+                if hasReview ? equipment.photo != nil : equipment.hasContent {
                     Divider().overlay(Color.primary.opacity(0.16))
                     VStack(spacing: 6) {
-                        if let camera = equipment.camera {
+                        if !hasReview, let camera = equipment.camera {
                             Text(camera)
                                 .foregroundStyle(.primary)
                                 .accessibilityIdentifier("asset-viewer-camera")
                         }
-                        if let lens = equipment.lens {
+                        if !hasReview, let lens = equipment.lens {
                             Text(lens)
                                 .accessibilityIdentifier("asset-viewer-lens")
                         }
@@ -371,10 +393,12 @@ struct AssetViewerInfoView: View {
                     .padding(16)
                 }
 
-                factRow(exposureFacts(for: detail))
-                if !isVideo(detail), let balance = detail.whiteBalance {
-                    factRow(Self.whiteBalanceFacts(balance))
-                        .accessibilityIdentifier("asset-viewer-white-balance")
+                if !hasReview {
+                    factRow(Self.exposureFacts(for: detail))
+                    if !isVideo(detail), let balance = detail.whiteBalance {
+                        factRow(Self.whiteBalanceFacts(balance))
+                            .accessibilityIdentifier("asset-viewer-white-balance")
+                    }
                 }
 
                 if let location = locationSummary(for: detail) {
@@ -537,7 +561,7 @@ struct AssetViewerInfoView: View {
         return ["3gp", "avi", "m4v", "mkv", "mov", "mp4", "webm"].contains(pathExtension)
     }
 
-    private func exposureFacts(for detail: AssetDetail) -> [(String, String)] {
+    static func exposureFacts(for detail: AssetDetail) -> [(String, String)] {
         var values: [(String, String)] = []
         if let iso = detail.iso {
             values.append(("ISO", "\(iso)"))

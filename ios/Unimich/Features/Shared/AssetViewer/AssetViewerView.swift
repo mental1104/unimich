@@ -67,6 +67,7 @@ struct AssetViewerView: View {
     @State private var viewerRefresh = AssetViewerRefreshController()
     @State private var favorite = ViewerFavoriteController()
     @State private var showsInfo = false
+    @State private var captureReview = AssetReviewSession()
     @State private var detailStates: [String: AssetViewerDetailState] = [:]
     @State private var selectedPlace: PlaceLocation?
     @State private var selectedPlaceAssetID: String?
@@ -773,6 +774,7 @@ struct AssetViewerView: View {
         viewerLoading
             .onChange(of: session.selectedAssetID) { _, newAssetID in
                 viewerRefresh.cancel()
+                captureReview.clearSelection()
                 interactiveMapFrame = nil
                 infoScrollDismissalBlocked = false
                 logMemoryPlayback("selection")
@@ -798,12 +800,16 @@ struct AssetViewerView: View {
             }
             .onChange(of: showsInfo) { _, shown in
                 if !shown {
+                    captureReview = AssetReviewSession()
                     infoScrollDismissalBlocked = false
                     interactiveMapFrame = nil
                 }
             }
             .onChange(of: locations?.namespace) { _, _ in interactiveMapFrame = nil }
-            .onChange(of: media.management.generation) { _, _ in viewerRefresh.cancel() }
+            .onChange(of: media.management.generation) { _, _ in
+                viewerRefresh.cancel()
+                captureReview = AssetReviewSession()
+            }
             .onChange(of: isDismissing) {
                 _, value in if value {
                     viewerRefresh.cancel()
@@ -1096,6 +1102,7 @@ struct AssetViewerView: View {
             if isLandscape, infoProgress > 0 {
                 ZStack(alignment: .leading) {
                     AssetViewerInfoView(
+                        review: $captureReview,
                         state: detailState(for: asset.id),
                         renderedImageMetadata: renderedImageMetadataForInfo(for: asset),
                         videoPlaybackMetadata: videoPlaybackMetadata(for: asset),
@@ -1105,8 +1112,7 @@ struct AssetViewerView: View {
                         retry: { retryDetail(for: asset.id) },
                         loadFullResolution: { requestFullResolution(for: asset.id) },
                         storagePresence: AnyView(AssetStoragePresenceView(media: media, asset: asset)),
-                        mediaReadOrigin: media.mediaReadOrigin(assetID: asset.id, revision: asset.thumbnailRevision)
-                            ?? (media.savedPhotosLibrary != nil ? .devicePhotos : .immichResource),
+                        mediaReadOrigin: readOrigin(for: asset),
                         place: asset.id == session.selectedAssetID ? currentPlace : nil,
                         showsMap: showsInfo && !openingIsActive,
                         mapViewportSize: CGSize(width: infoWidth, height: viewerRect.height),
@@ -1140,6 +1146,7 @@ struct AssetViewerView: View {
             } else if infoProgress > 0 {
                 ZStack(alignment: .top) {
                     AssetViewerInfoView(
+                        review: $captureReview,
                         state: detailState(for: asset.id),
                         renderedImageMetadata: renderedImageMetadataForInfo(for: asset),
                         videoPlaybackMetadata: videoPlaybackMetadata(for: asset),
@@ -1149,8 +1156,7 @@ struct AssetViewerView: View {
                         retry: { retryDetail(for: asset.id) },
                         loadFullResolution: { requestFullResolution(for: asset.id) },
                         storagePresence: AnyView(AssetStoragePresenceView(media: media, asset: asset)),
-                        mediaReadOrigin: media.mediaReadOrigin(assetID: asset.id, revision: asset.thumbnailRevision)
-                            ?? (media.savedPhotosLibrary != nil ? .devicePhotos : .immichResource),
+                        mediaReadOrigin: readOrigin(for: asset),
                         place: asset.id == session.selectedAssetID ? currentPlace : nil,
                         showsMap: showsInfo && !openingIsActive,
                         bottomContentInset: mapUnderlap,
@@ -1207,6 +1213,19 @@ struct AssetViewerView: View {
             .allowsHitTesting(false)
     }
 
+    private func readOrigin(for asset: TimelineAssetSummary) -> MediaReadOrigin {
+        media.mediaReadOrigin(assetID: asset.id, revision: asset.thumbnailRevision)
+            ?? (media.savedPhotosLibrary != nil ? .devicePhotos : .immichResource)
+    }
+
+    private func reviewOverlay(for asset: TimelineAssetSummary) -> AssetReviewOverlay? {
+        guard showsInfo, !isDismissing, session.selectedAssetID == asset.id,
+              asset.mediaKind != .video, let detail = selectedAssetDetail,
+              detail.id == asset.id else { return nil }
+        let source = readOrigin(for: asset) == .immichResource ? renderedImageMetadataByAssetID[asset.id]?.source : nil
+        return captureReview.overlay(for: detail, source: source)
+    }
+
     private func mediaPage(
         asset: TimelineAssetSummary,
         requestSize: CGSize,
@@ -1233,6 +1252,7 @@ struct AssetViewerView: View {
                     height: Int(max(1, requestSize.height * displayScale))
                 ),
                 fullResolutionRequestID: fullResolutionRequestIDs[asset.id],
+                review: reviewOverlay(for: asset),
                 videoPosterLoaded: { image in
                     if asset.id == session.selectedAssetID,
                        displayedShareImage?.assetID != asset.id || displayedShareImage?.revision != asset.thumbnailRevision
@@ -1278,6 +1298,7 @@ struct AssetViewerView: View {
                     if isZoomed {
                         pauseMemoryAutoRotation()
                     } else {
+                        captureReview.zoomID = nil
                         resumeMemoryAutoRotation()
                     }
                     guard !isMemoryViewer,
@@ -4452,6 +4473,7 @@ private struct AssetViewerFitPage: View {
     let showsVideoPoster: Bool
     let targetPixels: MediaPixelSize
     let fullResolutionRequestID: Int?
+    let review: AssetReviewOverlay?
     let videoPosterLoaded: (UIImage) -> Void
     let renderedImageMetadataChanged: (AssetViewerRenderedImageMetadata) -> Void
     let displayedImageChanged: (UIImage, AssetViewerRenderedImageSource) -> Void
@@ -4502,6 +4524,7 @@ private struct AssetViewerFitPage: View {
                     showsBackground: showsBackground && !usesInsetStage,
                     reportsRenderedImageMetadata: isSelected,
                     fullResolutionRequestID: fullResolutionRequestID,
+                    review: review,
                     renderedImageMetadataChanged: renderedImageMetadataChanged,
                     displayedImageChanged: displayedImageChanged,
                     fullResolutionLoadFailed: fullResolutionLoadFailed,

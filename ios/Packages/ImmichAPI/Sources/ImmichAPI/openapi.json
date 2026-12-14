@@ -22310,6 +22310,12 @@
                 "type": "string"
               }
             }
+          },
+          "capture": {
+            "$ref": "#/components/schemas/ForkCapture"
+          },
+          "histogram": {
+            "$ref": "#/components/schemas/ForkHistogram"
           }
         },
         "type": "object"
@@ -32628,6 +32634,12 @@
           }
         ],
         "x-immich-state": "Deprecated"
+      },
+      "ForkCapture": {
+        "type": "object"
+      },
+      "ForkHistogram": {
+        "type": "object"
       }
     }
   }

@@ -63,6 +63,12 @@ const dispatchSplitTouch = (page: Page, box: { x: number; y: number; width: numb
   );
 
 test.describe('OCR bounding boxes', () => {
+  test.beforeEach(async ({ context, api }) => {
+    api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+    await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+    await context.route('**/api/fork/photo-versions/query', (route) => route.fulfill({ json: [] }));
+  });
+
   test('toggle with the OCR button and show the recognized text', async ({ page, data, app }) => {
     const asset = setup(data);
     await page.goto(Route.viewAsset({ id: asset.id }));
