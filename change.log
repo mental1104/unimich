@@ -1,3 +1,9 @@
+2026-12-14｜历史照片白平衡补提完成及 iPad 安装复核
+- 续接 dev ae24ea051，在 b101e83a0 复核，沿用官方 v3.4.2，未同步上游。沿用 Fork 的 Worker 元数据提取、单张详情权限和账号缓存。本次补充运行记录，未改 API、数据库结构或客户端代码。
+- 暂停后按原片版本续读余下 70367 张。142574 张在线未删除照片逐张比对一致，读取错误、漏写和冲突均为 0。92203 条新增记录全部按资产及更新标识复核。模式 92203 张，色温 82026 张，微调 45446 张，三项齐全 43474 张，另有 50371 张未读到可用字段。按线上 Worker 的完整参数重读 26 张，结果一致。
+- 后续新照片和重新提取沿用 metadataExtraction 队列的 AssetExtractMetadata 任务。复核 worker_metadata_reader.go、worker_metadata.go 和 worker_metadata.sql，原片标签在合并旁车前读取，保存时核对原片版本。NAS Worker 和 API 健康，线上 Web 与 API 仍包含详情扩展。
+- 实体 iPad 恢复连接后，使用与 iPhone 一致的签名包完成原位安装、启动和进程检查，见 ios/docs/fork-compatibility.md。两台真机的历史照片展示未验证。回退沿用 12 月 13 日记录，保留提取回执和原片，避免删除后续更新。
+
 2026-12-14｜Web 待整理智能分组、相簿补漏和单张文件修正
 - 来源 dev 749d67eb3，参考官方 v3.4.2 的搜索筛选与相簿成员机制，未同步上游。保留 Fork 的相簿排序、共享、星级、待整理分页和独立计数。webui 的 pending 路由、PendingSuggestions、PendingReview、PendingRepair、pending.query、pending-groups 和中英文文案增加按需分组。既有相簿参考按私有相簿和 UTC 日汇总。按时间与可用定位生成拍摄事件，目录、设备或文件名前缀生成来源草稿。目录线索和游戏画面对照独立展示，画面相似度仅供核对，每张需预览后另行确认。
 - SearchPresetModal、SavedSearchEditor、collection.query 和服务端 search_presets 通过可选 countsAsOrganized 控制是否从待整理排除，来源草稿默认关闭，事件和已有规则默认开启，旧请求编辑时保留设置。沿用 user_metadata。Go search_collection、search_suggestions、prefix_suggestion 和 pending_correction 提供游标候选、同目录多前缀画面对比与单张修正。search_statistics_validation 修复 forkGeo.within 三元组统计。详见 openapi/README.md。无数据库迁移，未改官方 SDK、worker 和原生客户端。
