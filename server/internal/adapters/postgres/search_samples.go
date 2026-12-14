@@ -46,6 +46,9 @@ func (b *searchSQL) shuffleOrder(cursor *domain.ShuffleCursor) string {
 }
 
 func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elevated bool, q domain.MetadataSearch) ([]domain.AssetDetail, error) {
+	if q.Shuffle != nil && q.Exclusions != nil && (q.WithStacked == nil || !*q.WithStacked) {
+		return s.randomExclusionPage(ctx, viewer, elevated, q)
+	}
 	b, e := legacySearchConditions(viewer, elevated, q, true)
 	if e != nil {
 		return nil, e
