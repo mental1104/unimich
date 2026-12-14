@@ -239,6 +239,7 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 			return
 		}
 		a.Attempts++
+		progressState.record(a.Attempts)
 		a.Next = time.Now().Add(time.Duration(a.Attempts*a.Attempts) * time.Minute).Unix()
 		fail++
 	}
@@ -299,6 +300,7 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 		}
 		total += h.Size
 		processed++
+		progressState.record(0)
 		seen := map[string]bool{}
 		for _, p := range points {
 			if !seen[p.Kind] {

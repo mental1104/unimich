@@ -4,14 +4,16 @@
   import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { getContentInventoryQuery } from '#lib/queries/content-inventory.query.ts';
+  import { getPhotographyProgressQuery } from '#lib/queries/photography-progress.query.ts';
   import { readInitialQueues } from '#lib/queries/queue.query.ts';
   import { getSceneProgressQuery } from '#lib/queries/scene-progress.query.ts';
   import { Route } from '#lib/route.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
   import { requestTimelineDate, type TimelineDateCommand } from '#lib/services/timeline-date.service.ts';
+  import { locale } from '#lib/stores/preferences.store.ts';
   import { watchMobileDevices, type MobileDevice } from '#lib/stores/websocket.ts';
   import { isSource, nodeQueues, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
-  import { pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
+  import { coveragePercent, pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
   import {
     AssetJobName,
     QueueName,
@@ -22,6 +24,7 @@
   } from '@immich/sdk';
   import {
     mdiCalendarCheckOutline,
+    mdiCameraOutline,
     mdiCellphoneArrowDown,
     mdiCloudUploadOutline,
     mdiFingerprint,
@@ -87,6 +90,11 @@
   const dateCommands: TimelineDateCommand[] = ['start', 'pause', 'resume', 'retry'];
   let assetId = $state('');
   let asset = $state<AssetResponseDto>();
+  const photography = createQuery(() => ({
+    ...getPhotographyProgressQuery(),
+    enabled: !asset,
+    refetchInterval: selected === 'photography' ? 3000 : 10_000,
+  }));
   const scenes = createQuery(() => ({
     ...getSceneProgressQuery(),
     enabled: !asset,
@@ -135,43 +143,51 @@
   const nodes = $derived(
     pipelineNodes
       .filter((node) => !asset || !isSource(node.queue))
-      .filter((node) => (node.queue !== 'fingerprints' && node.queue !== 'scenes') || !asset)
+      .filter(
+        (node) => (node.queue !== 'fingerprints' && node.queue !== 'photography' && node.queue !== 'scenes') || !asset,
+      )
       .map((node) => {
         const id = node.queue;
         const item =
-          id === 'scenes'
-            ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
-            : isSource(id)
-              ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
-              : id === 'timeline'
-                ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
-                : id === 'fingerprints'
-                  ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
-                  : asQueueItem($t, { name: id });
+          id === 'photography'
+            ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
+            : id === 'scenes'
+              ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
+              : isSource(id)
+                ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
+                : id === 'timeline'
+                  ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
+                  : id === 'fingerprints'
+                    ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
+                    : asQueueItem($t, { name: id });
         return {
           ...node,
           ...item,
           title: id === QueueName.Library ? $t('pipeline.ingest') : item.title,
           hint:
-            id === 'scenes'
-              ? $t('scene_ui.hint')
-              : id === 'timeline'
-                ? $t('pipeline.date_hint')
-                : id === 'fingerprints'
-                  ? $t('content_inventory.hint')
-                  : $t(`pipeline.hint.${id}`),
+            id === 'photography'
+              ? $t('photography_ui.hint')
+              : id === 'scenes'
+                ? $t('scene_ui.hint')
+                : id === 'timeline'
+                  ? $t('pipeline.date_hint')
+                  : id === 'fingerprints'
+                    ? $t('content_inventory.hint')
+                    : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
-            id === 'scenes'
-              ? 'scene_ui.coverage'
-              : id === QueueName.NikonPairing
-                ? 'photo_pairs.coverage'
-                : id === 'fingerprints'
-                  ? 'content_inventory.index'
-                  : id === QueueName.FacialRecognition
-                    ? 'pipeline.faces'
-                    : id === QueueName.Library
-                      ? 'pipeline.files'
-                      : 'pipeline.assets',
+            id === 'photography'
+              ? 'photography_ui.coverage'
+              : id === 'scenes'
+                ? 'scene_ui.coverage'
+                : id === QueueName.NikonPairing
+                  ? 'photo_pairs.coverage'
+                  : id === 'fingerprints'
+                    ? 'content_inventory.index'
+                    : id === QueueName.FacialRecognition
+                      ? 'pipeline.faces'
+                      : id === QueueName.Library
+                        ? 'pipeline.files'
+                        : 'pipeline.assets',
           ),
           runtime: pipelineRuntime(
             node,
@@ -181,6 +197,8 @@
               devices: devices?.length,
               pending,
               previous: history?.progress,
+              photography: photography.data,
+              photographyError: photography.isError,
               scenes: scenes.data,
               sceneError: scenes.isError,
               timeline: dates.data,
@@ -210,7 +228,7 @@
     }
     const request = quiet ? generation : ++generation;
     if (!quiet) {
-      if (selected === 'fingerprints' || selected === 'scenes') selected = undefined;
+      if (selected && ['fingerprints', 'photography', 'scenes'].includes(selected)) selected = undefined;
       asset = undefined;
       traceError = '';
     }
@@ -344,7 +362,7 @@
     {#if current && selected}
       {#key selected}
         <PipelineDetails node={current} {nodes} onselect={select} onclose={() => (selected = undefined)}>
-          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'scenes'}
+          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'photography' && selected !== 'scenes'}
             {#if config.data?.job}
               <QueueConcurrency
                 name={selected === 'timeline' ? 'timelineDate' : selected}
@@ -360,7 +378,7 @@
               >
             {/if}
           {/if}
-          {#if !asset && selected !== 'scenes'}<ActiveFiles node={selected} />{/if}
+          {#if !asset && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles node={selected} />{/if}
           {#if asset}
             <p>
               {$t(stateKeys[current.runtime.state])}
@@ -444,6 +462,47 @@
             {:else}
               <p>{$t('pipeline.upload_note')}</p>
             {/if}
+          {:else if selected === 'photography'}
+            {#if photography.data}
+              {const p = $derived(photography.data)}
+              {#if p.total > 0}
+                <div class="flex items-center gap-3 tabular-nums">
+                  <progress
+                    class="h-2 flex-1 accent-primary"
+                    aria-label={$t('photography_ui.coverage')}
+                    max={p.total}
+                    value={p.completed}
+                  ></progress>
+                  <span>{coveragePercent(p.completed, p.total, $locale)}</span>
+                </div>
+              {/if}
+              <dl class="grid grid-cols-2 gap-2 tabular-nums">
+                <dt>{$t('photography_ui.coverage')}</dt>
+                <dd>{p.completed.toLocaleString()} / {p.total.toLocaleString()}</dd>
+                <dt>{$t('photography_ui.remaining')}</dt>
+                <dd>{current.runtime.waiting?.toLocaleString()}</dd>
+                <dt>{$t('photography_ui.deferred')}</dt>
+                <dd>{p.deferred.toLocaleString()}</dd>
+                <dt>{$t('failed')}</dt>
+                <dd>{p.failed.toLocaleString()}</dd>
+                <dt>{$t('photography_ui.batch')}</dt>
+                <dd>{p.batchDone.toLocaleString()} / {p.batchSize.toLocaleString()}</dd>
+                <dt>{$t('photography_ui.device')}</dt>
+                <dd>{p.device === 'mac' ? 'Mac mini' : p.device.toUpperCase()}</dd>
+              </dl>
+              <p>
+                {#if !current.runtime.stale}{$t(`photography_ui.${p.phase}`)} ·
+                {/if}{new Date(p.generatedAt).toLocaleString()}
+              </p>
+            {/if}
+            {#if photography.isError || current.runtime.stale}
+              <p role="alert">
+                {$t('pipeline.stale')}
+                <button type="button" class="text-primary underline" onclick={() => photography.refetch()}
+                  >{$t('retry')}</button
+                >
+              </p>
+            {:else if !photography.data}<p>{$t('loading')}</p>{/if}
           {:else if selected === 'scenes'}
             {#if scenes.data}
               {const p = $derived(scenes.data)}

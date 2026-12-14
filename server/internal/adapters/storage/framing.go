@@ -198,3 +198,17 @@ func (s *FramingIndex) Save(ctx context.Context, owner, id, version string, c po
 		owner, id, version, snow, portrait, x, y, c.Topic == "snow" && c.Label != "", c.Topic == "portrait" && c.Label != "", c.ManualSet, c.ManualSet)
 	return err
 }
+
+func (s *FramingIndex) PhotographyProgress(ctx context.Context) ports.PhotographyProgress {
+	var p, missing ports.PhotographyProgress
+	file := filepath.Join(s.root, "photography.json")
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 2048 || ctx.Err() != nil {
+		return missing
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || json.Unmarshal(data, &p) != nil || !p.Valid() {
+		return missing
+	}
+	return p
+}

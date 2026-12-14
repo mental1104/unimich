@@ -103,9 +103,13 @@ func main() {
 	} else {
 		queue = candidates(result.Rows)
 	}
+	if *publish {
+		startProgress(len(queue), *limit)
+	}
 	fmt.Printf("queue=%d\n", len(queue))
 	if *limit > 0 {
 		if err = enrich(ctx, *vision, queue[:min(*limit, len(queue))], *workers, false, func() error { return save(result) }); err != nil {
+			progressState.flush("error")
 			log.Fatal(err)
 		}
 	}
@@ -128,9 +132,12 @@ func main() {
 	}
 	measureCorrections(result.Rows)
 	if *export || *publish {
+		progressState.flush("publishing")
 		if err = snapshot(ctx, result, *export, *publish); err != nil {
+			progressState.flush("error")
 			log.Fatal(err)
 		}
 	}
+	progressState.flush("idle")
 	fmt.Println("index ready")
 }

@@ -240,6 +240,19 @@
     "deep_tone_monochrome": "Deep tone monochrome"
   },
   "scene_stacks": "Similar scenes",
+  "photography_ui": {
+    "batch": "Batch processed",
+    "coverage": "Analyzed / candidates",
+    "deferred": "Awaiting retry",
+    "device": "Batch device",
+    "error": "Batch failed",
+    "hint": "Analyzes composition in snow mountain and portrait candidates. Results appear after each batch is published.",
+    "idle": "Idle",
+    "node": "Photography enrichment",
+    "publishing": "Publishing",
+    "remaining": "Remaining incl. retries",
+    "running": "Analyzing"
+  },
   "scene_ui": {
     "versions": "{count} versions",
     "group": "Group · {count}",

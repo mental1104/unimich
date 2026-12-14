@@ -242,6 +242,19 @@
   "photo_edit_apply_original": "套用至原照片",
   "photo_edit_apply_original_confirm": "將此版本套用至這張照片？舊原片會保留，其他使用者的照片不受影響。",
   "scene_stacks": "相似場景",
+  "photography_ui": {
+    "batch": "批次進度",
+    "coverage": "已分析 / 候選",
+    "deferred": "其中待重試",
+    "device": "批次裝置",
+    "error": "批次異常",
+    "hint": "僅分析雪山和人像候選相片的構圖。每批發佈後，結果才會在相片頁顯示。",
+    "idle": "閒置",
+    "node": "攝影富化",
+    "publishing": "正在發佈",
+    "remaining": "剩餘（含重試）",
+    "running": "正在分析"
+  },
   "scene_ui": {
     "versions": "{count} 版本",
     "group": "群組 · {count}",

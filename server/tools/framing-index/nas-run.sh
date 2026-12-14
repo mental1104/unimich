@@ -32,6 +32,7 @@ case "${1:-}" in
     exec 8>cycle.lock
     flock -n 8 || exit 75
     mode=$1
+    export PHOTO_HELPER="${2:-cpu}"
     shift
     case "$mode" in
       once) set -- -limit 1050 -publish ;;

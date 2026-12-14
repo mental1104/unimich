@@ -228,3 +228,7 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 人像的 `analysis.points` 可能附带 `kind=silhouette`（可见人体轮廓的加权重心及外接框）、`shoulders`、`hips`、`knees`、`ankles`（左右同名关节中点）。与原有的 `person` 人体框中心、`face`、`eye` 和 `saliency` 分开使用。不会返回分割掩码。所有点都可缺失，客户端忽略不认识的 kind。
 
 `IMMICH_FORK_FRAMING_DIR` 默认为 `/photo-edit-workbench/.framing`。目录由部署方预先创建。发布端以原子替换方式提供已关闭、不依赖 WAL 的 `current.sqlite`，API 按请求只读打开。独立的 `feedback.sqlite` 保存个人纠错，替换或回退快照须保留它。未首次发布时可读取未分析单张和已确认项，存储不可用时返回 503。
+
+### 摄影富化进度
+
+`GET /api/admin/fork/photography-progress` 为仅管理员可读的 Fork 扩展，要求 `queue.read`，禁止缓存。返回雪山和人像候选并集的 `total`、`completed`、`deferred`、`failed`，以及 `batchSize`、`batchDone`、`phase`、`device`、`generatedAt`。无有效快照时 `available=false`。不返回具体资产或账号信息，不改变官方 SDK。

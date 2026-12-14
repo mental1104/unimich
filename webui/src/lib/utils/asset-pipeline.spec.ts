@@ -61,7 +61,7 @@ describe('asset processing graph', () => {
 describe('pipeline presentation', () => {
   it('reserves the main row for ingestion through thumbnails and separates side branches', () => {
     const single = pipelineNodes.filter(
-      ({ queue }) => !isSource(queue) && queue !== 'scenes' && queue !== 'fingerprints',
+      ({ queue }) => !isSource(queue) && queue !== 'photography' && queue !== 'scenes' && queue !== 'fingerprints',
     );
     for (const compact of [false, true]) {
       for (const nodes of [pipelineNodes, single]) {
@@ -79,7 +79,7 @@ describe('pipeline presentation', () => {
 
   it('keeps face recognition horizontally aligned with detection when search branches split', () => {
     const single = pipelineNodes.filter(
-      ({ queue }) => !isSource(queue) && queue !== 'scenes' && queue !== 'fingerprints',
+      ({ queue }) => !isSource(queue) && queue !== 'photography' && queue !== 'scenes' && queue !== 'fingerprints',
     );
     for (const compact of [false, true]) {
       for (const nodes of [pipelineNodes, single]) {
@@ -435,4 +435,37 @@ it('counts scene candidate groups separately from visual duplicates and photos',
   );
   expect(pipelineRuntime(node, { ...snapshot, sceneError: true }, false).state).toBe('unavailable');
   expect(pipelineRuntime(node, { ...snapshot, asset: {} as AssetResponseDto }, false).state).toBe('unknown');
+});
+
+it('tracks the photography cohort independently and expires stopped helpers', () => {
+  const node = { queue: 'photography' } as const;
+  const photography = {
+    available: true,
+    phase: 'running',
+    device: 'mac',
+    generatedAt: new Date().toISOString(),
+    total: 80,
+    completed: 30,
+    deferred: 3,
+    failed: 2,
+    batchSize: 10,
+    batchDone: 5,
+  } as const;
+  const snapshot = { queues: [], timelineStale: false, photography };
+  expect(nodeQueues(node.queue)).toEqual([]);
+  expect(getPipelineAncestors(node.queue).has(QueueName.SmartSearch)).toBe(true);
+  expect(pipelineRuntime(node, snapshot, false)).toMatchObject({
+    state: 'running',
+    waiting: 48,
+    failed: 2,
+    coverage: { completed: 30, total: 80 },
+  });
+  expect(
+    pipelineRuntime(
+      node,
+      { ...snapshot, photography: { ...photography, generatedAt: new Date(0).toISOString() } },
+      false,
+    ).state,
+  ).toBe('unavailable');
+  expect(pipelineRuntime(node, { ...snapshot, photographyError: true }, false).state).toBe('unavailable');
 });

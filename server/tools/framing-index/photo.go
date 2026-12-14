@@ -106,6 +106,7 @@ func photoQueue(rows map[string]*asset, now int64) []*asset {
 		}
 		return x.ID < y.ID
 	})
+	progressState.Completed, progressState.Deferred, progressState.Failed = done, waiting, failed
 	fmt.Printf("photography recipe=%.12s done=%d deferred=%d failed=%d\n", recipeHex, done, waiting, failed)
 	return queue
 }

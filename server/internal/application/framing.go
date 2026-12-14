@@ -116,3 +116,7 @@ func (s *Framing) Photo(ctx context.Context, actor domain.Actor, id string, c *p
 	}
 	return entry, nil
 }
+
+func (s *Framing) PhotographyProgress(ctx context.Context) ports.PhotographyProgress {
+	return s.index.PhotographyProgress(ctx)
+}

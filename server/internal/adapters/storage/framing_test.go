@@ -159,3 +159,26 @@ func TestFramingConcurrentCorrections(t *testing.T) {
 		t.Fatalf("%v %+v", err, entry)
 	}
 }
+
+func TestPhotographyProgress(t *testing.T) {
+	s := NewFramingIndex(t.TempDir())
+	file := filepath.Join(s.root, "photography.json")
+	if s.PhotographyProgress(t.Context()).Available {
+		t.Fatal("missing snapshot")
+	}
+	for _, tc := range []struct {
+		data  string
+		valid bool
+	}{
+		{"{", false},
+		{`{"available":true,"phase":"running","device":"nas","generatedAt":"2026-01-01T00:00:00Z","total":5,"completed":4,"deferred":2}`, false},
+		{`{"available":true,"phase":"running","device":"mac","generatedAt":"2026-01-01T00:00:00Z","total":5,"completed":4,"deferred":1}`, true},
+	} {
+		if err := os.WriteFile(file, []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if p := s.PhotographyProgress(t.Context()); p.Available != tc.valid {
+			t.Fatalf("bad snapshot %+v", p)
+		}
+	}
+}

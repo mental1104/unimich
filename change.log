@@ -1,3 +1,8 @@
+2026-12-14｜任务队列展示摄影富化进度
+- 基于 dev e0be77f95，沿用官方 v3.4.2，未同步上游。server/tools/framing-index 由当前发布者原子写入单账号汇总，server/internal 的管理员只读接口要求 queue.read。WebUI 在智能搜索下游展示摄影富化，选中后每 3 秒查询分析覆盖、批次、设备、待重试和失败。沿用 NAS 独立调度，无额外 Bull 作业、数据库迁移、官方 SDK 或客户端协议变更。详见 server/docs/fork-framing.md 和 openapi/README.md。
+- Mac mini 通过 Go race、vet、存储和 HTTP 定向测试，Ruff 与 6 项 Python 测试。NAS 使用同一脚本和权重试跑 24 张成功，切换 Mac mini 后验证计数递增。API 镜像 unimich-api:photo-progress-1214-r1 为 linux/amd64，匿名请求返回 401。Web 生产构建、tsc、仓库标准 Svelte 检查、改动文件 ESLint、20 项任务图单测和 9 项 Chromium 管理页测试通过。部署后入口摘要与构建一致，服务健康，线上静态资源复跑 9 项通过。额外使用 svelte-check --tsconfig 检查时，照片、视频页面两个未改动的 page.spec.ts 存在组件类型错误。
+- 浏览器验证使用模拟管理员与接口，未验证真实管理员会话、官方客户端、4070 Ti 和整库完成结果。回退使用 NAS web-photography-progress-20261214 的 previous.tar.gz 和 API 的 api-r1.previous，待批次锁释放后统一恢复上一版调度器与辅助脚本。保留图库、索引和反馈。
+
 2026-12-14｜雪山与人像统一摄影富化 DAG
 - 基于 dev 3c3479f45，沿用官方 v3.4.2，未同步上游。server/tools/framing-index 与 server/docs/fork-framing.md 将正式发布切换到 NAS 独立调度，复用 CLIP、授权预览和可见脸框。NAS 和辅助端校验同一脚本和三个权重，用 FastSal COCO A、YOLOv8n 姿态与分割、两轮山脊检测，按版本保留检查点、退避、失败旧结果和人工反馈。Mac launchd 负责补启动，SSH 辅助端无索引写入路径。API、PG、SDK、客户端与原图无变更。
 - Mac mini 内置 SSD 完成 Go race、vet、Linux amd64 交叉编译、Ruff、6 项 Python 测试、脚本语法检查。Mac 和 NAS 各运行人像与雪山各 32 张，215 个点类型与数量一致，最大单轴差小于 0.018%。旧版首批 Mac 成功 1398 张，NAS 继续处理，发现两张长预览触发保护，改用 JPEG 降采样并优先重试。最终 NAS 48 张零错误，138503 行快照校验及发布成功。单核 512 MiB 为推理容器限制，宿主 Go 进程另占内存。未验证 Windows CUDA、全量完成、重启及人工精度。清理内置盘重复 wheel 分片约 94 MiB，保留隔离依赖和模型验证记录。

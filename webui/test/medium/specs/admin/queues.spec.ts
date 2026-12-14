@@ -53,8 +53,24 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
       })),
     }),
   });
+  let analyzed = 30;
   await page.route('**/api/admin/fork/*', (route) => {
     const name = route.request().url().split('/').at(-1);
+    if (name === 'photography-progress')
+      return route.fulfill({
+        json: {
+          available: true,
+          phase: 'running',
+          device: 'mac',
+          generatedAt: new Date().toISOString(),
+          total: 80,
+          completed: analyzed,
+          deferred: 3,
+          failed: 2,
+          batchSize: 10,
+          batchDone: analyzed - 25,
+        },
+      });
     if (name === 'scene-progress')
       return route.fulfill({
         json: {
@@ -104,7 +120,19 @@ test('shows the pipeline first and keeps controls in a closable inspector', asyn
   await expect(page).toHaveURL(Route.queues());
   await expect(shortcut).toHaveAttribute('aria-current', 'page');
   const canvas = page.getByRole('region', { name: 'pipeline.canvas' });
-  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(16);
+  await expect(canvas.locator('button[aria-pressed]')).toHaveCount(17);
+  const photo = canvas.getByRole('button', { name: /photography_ui.node/ });
+  await expect(photo).toContainText('30 / 80');
+  await photo.click();
+  const panelPhoto = page.getByRole('complementary', { name: 'photography_ui.node' });
+  await expect(panelPhoto).toContainText('Mac mini');
+  await expect(panelPhoto).toContainText('5 / 10');
+  await expect(panelPhoto).toContainText('48');
+  analyzed++;
+  await expect(panelPhoto).toContainText('6 / 10');
+  await expect(photo).toContainText('31 / 80');
+  await expect(panelPhoto.getByRole('spinbutton')).toHaveCount(0);
+  await panelPhoto.getByRole('button', { name: 'close' }).click();
   const scenes = canvas.getByRole('button', { name: /scene_ui.node/ });
   await expect(scenes).toContainText('95 / 120');
   await scenes.click();

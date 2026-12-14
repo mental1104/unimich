@@ -240,6 +240,19 @@
     "deep_tone_monochrome": "深色调单色"
   },
   "scene_stacks": "相似场景",
+  "photography_ui": {
+    "batch": "批次进度",
+    "coverage": "已分析 / 候选",
+    "deferred": "其中待重试",
+    "device": "批次设备",
+    "error": "批次异常",
+    "hint": "仅分析雪山和人像候选照片的构图。每批发布后，结果才会在照片页显示。",
+    "idle": "空闲",
+    "node": "摄影富化",
+    "publishing": "正在发布",
+    "remaining": "剩余（含重试）",
+    "running": "正在分析"
+  },
   "scene_ui": {
     "versions": "{count} 版本",
     "group": "分组 · {count}",

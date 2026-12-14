@@ -15,6 +15,7 @@ func (s *Server) framingRoutes(r chi.Router) {
 		return
 	}
 	const path = "/api/fork/framing"
+	s.route(r, "GET", "/api/admin/fork/photography-progress", "queue.read", true, s.photographyProgress)
 	s.route(r, "GET", path, "asset.read", false, s.framingList)
 	s.route(r, "GET", path+"/{id}", "asset.read", false, s.framingPhoto)
 	s.route(r, "PUT", path+"/{id}", "asset.update", false, s.framingPhoto)
@@ -90,5 +91,11 @@ func (s *Server) framingPhoto(w http.ResponseWriter, r *http.Request, actor doma
 		return err
 	}
 	writeJSON(w, http.StatusOK, entry)
+	return nil
+}
+
+func (s *Server) photographyProgress(w http.ResponseWriter, r *http.Request, _ domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, http.StatusOK, s.framing.PhotographyProgress(r.Context()))
 	return nil
 }

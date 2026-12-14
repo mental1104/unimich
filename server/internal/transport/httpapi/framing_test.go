@@ -21,6 +21,7 @@ const (
 )
 
 type framingFixture struct {
+	admin bool
 	ports.IdentityStore
 	permissions []string
 	saves       []ports.FramingCorrection
@@ -32,7 +33,7 @@ func (f *framingFixture) APIKeyByHash(context.Context, []byte) (domain.APIKey, e
 	return domain.APIKey{UserID: "owner", Permissions: f.permissions}, nil
 }
 func (f *framingFixture) UserByID(_ context.Context, owner string) (domain.User, error) {
-	return domain.User{ID: owner}, nil
+	return domain.User{ID: owner, IsAdmin: f.admin}, nil
 }
 func (f *framingFixture) FramingVersions(_ context.Context, owner string, _ []string) (map[string]string, error) {
 	f.batches++
@@ -144,6 +145,35 @@ func TestFramingHTTP(t *testing.T) {
 		}
 		if _, err := s.framing.List(t.Context(), actor, ports.FramingQuery{Topic: "snow", Mode: "all", Limit: 2}); err == nil {
 			t.Fatal("non-owner list")
+		}
+	}
+}
+
+func (f *framingFixture) PhotographyProgress(context.Context) ports.PhotographyProgress {
+	return ports.PhotographyProgress{Available: true, Total: 8, Completed: 3}
+}
+
+func TestPhotographyProgressAuth(t *testing.T) {
+	f := &framingFixture{permissions: []string{"queue.read"}}
+	s := Server{framing: application.NewFraming(f, f), identity: application.NewIdentity(f, nil, nil, nil)}
+	router := chi.NewRouter()
+	s.framingRoutes(router)
+	for _, tc := range []struct {
+		key  bool
+		code int
+	}{{false, 401}, {true, 403}, {true, 200}} {
+		req := httptest.NewRequest("GET", "/api/admin/fork/photography-progress", nil)
+		f.admin = tc.code == 200
+		if tc.key {
+			req.Header.Set("x-api-key", "synthetic-test")
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if tc.code == 200 && (!strings.Contains(w.Body.String(), `"completed":3`) || !strings.Contains(w.Header().Get("Cache-Control"), "no-store")) {
+			t.Fatal("bad progress response")
+		}
+		if w.Code != tc.code {
+			t.Fatalf("expected %d got %d", tc.code, w.Code)
 		}
 	}
 }

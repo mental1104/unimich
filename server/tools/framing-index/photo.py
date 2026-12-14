@@ -426,7 +426,8 @@ def main():
             "-oBatchMode=yes",
             "-oServerAliveInterval=20",
             "nas",
-            "cd ~/.unimich-photography && ./run.sh helper",
+            "cd ~/.unimich-photography && ./run.sh helper "
+            + ("cuda" if args.cuda else "mac" if sys.platform == "darwin" else "cpu"),
         ],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,

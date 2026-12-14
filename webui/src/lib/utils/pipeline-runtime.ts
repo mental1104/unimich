@@ -1,4 +1,5 @@
 import type { ContentInventoryProgress } from '#lib/queries/content-inventory.query.ts';
+import type { PhotographyProgress } from '#lib/queries/photography-progress.query.ts';
 import type { SceneProgress } from '#lib/queries/scene-progress.query.ts';
 import type { TimelineDateProgress } from '#lib/services/timeline-date.service.ts';
 import { QueueName, type AssetResponseDto, type QueueResponseDto } from '@immich/sdk';
@@ -30,6 +31,8 @@ export type Runtime = {
 };
 
 type Snapshot = {
+  photography?: PhotographyProgress;
+  photographyError?: boolean;
   scenes?: SceneProgress;
   sceneError?: boolean;
   devices?: number;
@@ -102,6 +105,32 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       failed,
       stale: timelineStale,
       coverage,
+    };
+  }
+  if (id === 'photography') {
+    const p = snapshot.photography;
+    if (!p?.available) return { state: snapshot.photographyError ? 'unavailable' : 'loading' };
+    const active = p.phase === 'running' || p.phase === 'publishing';
+    const stale = snapshot.photographyError || Date.now() - Date.parse(p.generatedAt) > (active ? 2 : 45) * 60_000;
+    const waiting = p.total - p.completed - p.failed;
+    return {
+      state: stale
+        ? 'unavailable'
+        : p.phase === 'error'
+          ? 'failed'
+          : active
+            ? 'running'
+            : p.failed
+              ? 'failed'
+              : waiting
+                ? 'incomplete'
+                : p.total
+                  ? 'completed'
+                  : 'idle',
+      stale,
+      waiting,
+      failed: p.failed,
+      coverage: { completed: p.completed, total: p.total },
     };
   }
   if (id === 'scenes') {
