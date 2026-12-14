@@ -1,0 +1,149 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/mental1104/immich/server/internal/application"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
+)
+
+const (
+	framingA = "00000000-0000-4000-8000-000000000001"
+	framingB = "00000000-0000-4000-8000-000000000002"
+	framingC = "00000000-0000-4000-8000-000000000003"
+)
+
+type framingFixture struct {
+	ports.IdentityStore
+	permissions []string
+	saves       []ports.FramingCorrection
+	batches     int
+	query       ports.FramingQuery
+}
+
+func (f *framingFixture) APIKeyByHash(context.Context, []byte) (domain.APIKey, error) {
+	return domain.APIKey{UserID: "owner", Permissions: f.permissions}, nil
+}
+func (f *framingFixture) UserByID(_ context.Context, owner string) (domain.User, error) {
+	return domain.User{ID: owner}, nil
+}
+func (f *framingFixture) FramingVersions(_ context.Context, owner string, _ []string) (map[string]string, error) {
+	f.batches++
+	if owner != "owner" {
+		return nil, ports.ErrNotFound
+	}
+	return map[string]string{framingA: "v2", framingC: "v1"}, nil
+}
+func (f *framingFixture) Candidates(_ context.Context, owner string, q ports.FramingQuery, take int) ([]ports.FramingEntry, error) {
+	f.query = q
+	if owner != "owner" || take != q.Limit*3+1 {
+		return nil, ports.ErrNotFound
+	}
+	rows := []ports.FramingEntry{{ID: framingA, Version: "v1"}, {ID: framingB, Version: "v1"}, {ID: framingC, Version: "v1"}, {ID: framingA, Version: "v2"}}
+	if q.Offset >= len(rows) {
+		return nil, nil
+	}
+	return rows[q.Offset:], nil
+}
+func (f *framingFixture) Read(_ context.Context, owner, id, version string) (ports.FramingEntry, error) {
+	if owner != "owner" {
+		return ports.FramingEntry{}, ports.ErrNotFound
+	}
+	return ports.FramingEntry{ID: id, Version: version}, nil
+}
+func (f *framingFixture) Save(_ context.Context, owner, id, version string, c ports.FramingCorrection) error {
+	if owner != "owner" || id != framingA || version != "v2" {
+		return ports.ErrNotFound
+	}
+	f.saves = append(f.saves, c)
+	return nil
+}
+
+func TestFramingHTTP(t *testing.T) {
+	const path = "/api/fork/framing"
+	const single = "/" + framingA
+	f := &framingFixture{}
+	s := Server{framing: application.NewFraming(f, f), identity: application.NewIdentity(f, nil, nil, nil)}
+	router := chi.NewRouter()
+	router.Use(jsonBodyGuard)
+	s.framingRoutes(router)
+	call := func(method, suffix, body string, want int) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(method, path+suffix, strings.NewReader(body))
+		if f.permissions != nil {
+			r.Header.Set("x-api-key", "synthetic-test")
+		}
+		if body != "" {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		router.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s expected %d got %d %s", method, suffix, want, w.Code, w.Body.String())
+		}
+		if w.Code == http.StatusOK && w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatal("unsafe cache")
+		}
+		return w.Body.String()
+	}
+	call("GET", "?topic=snow", "", 401)
+	call("GET", single, "", 401)
+	call("PUT", single, `{"topic":"snow","label":"yes"}`, 401)
+	f.permissions = []string{"asset.read"}
+	call("PUT", single, `{"topic":"snow","label":"yes"}`, 403)
+	f.permissions = []string{"asset.update"}
+	call("PUT", single, `{"topic":"snow","label":"yes"}`, 403)
+	call("GET", single, "", 403)
+	f.permissions = []string{"asset.read", "asset.update"}
+	for _, query := range []string{"", "?topic=bad", "?topic=snow&mode=bad", "?topic=snow&limit=0", "?topic=snow&offset=-1", "?topic=portrait&limit=101", "?topic=portrait&offset=1000001", "?topic=snow&limit=5.1"} {
+		call("GET", query, "", 400)
+	}
+	call("GET", "?topic=snow", "", 200)
+	if f.query.Mode != "featured" || f.query.Limit != 48 || f.query.Offset != 0 || f.batches != 1 {
+		t.Fatalf("query %+v batches %d", f.query, f.batches)
+	}
+	for i, url := range []string{"?topic=portrait&mode=review&limit=1", "?topic=portrait&mode=review&limit=1&offset=3"} {
+		var page ports.FramingPage
+		raw := call("GET", url, "", 200)
+		if err := json.Unmarshal([]byte(raw), &page); err != nil || len(page.Items) != 1 || page.Items[0].ID != []string{framingC, framingA}[i] || i == 0 && (page.NextOffset == nil || *page.NextOffset != 3) || i == 1 && page.NextOffset != nil {
+			t.Fatalf("pagination %s", raw)
+		}
+	}
+	call("GET", "/invalid", "", 400)
+	call("GET", "/"+framingB, "", 404)
+	call("PUT", "/"+framingB, `{"topic":"snow","label":"yes"}`, 404)
+	call("PUT", single, `{"topic":"snow","label":"yes","version":"v1"}`, 409)
+	for _, body := range []string{`{}`, `{"topic":"snow"}`, `{"topic":"snow","label":null}`, `{"topic":"snow","label":"invalid"}`, `{"topic":"snow","manual":{"x":0}}`, `{"topic":"snow","manual":{"x":0,"y":2}}`, `{"topic":"snow","manual":{"x":-1,"y":0}}`, `{"topic":"snow","manual":{"x":null,"y":0}}`, `{"topic":"sky","manual":null}`} {
+		call("PUT", single, body, 400)
+	}
+	if len(f.saves) != 0 {
+		t.Fatal("invalid write")
+	}
+	if v := call("GET", single, "", 200); !strings.Contains(v, `"version":"v2"`) {
+		t.Fatal(v)
+	}
+	call("PUT", single, `{"topic":"portrait","label":"example","manual":{"x":1,"y":0},"version":"v2"}`, 200)
+	call("PUT", single, `{"topic":"snow","label":"reset"}`, 200)
+	call("PUT", single, `{"topic":"snow","manual":null}`, 200)
+	if len(f.saves) != 3 || f.saves[0].Label != "example" || f.saves[0].Manual == nil || f.saves[0].Manual.X != 1 || f.saves[1].ManualSet || !f.saves[2].ManualSet || f.saves[2].Manual != nil {
+		t.Fatalf("writes %+v", f.saves)
+	}
+	if sharedRouteEnabled("GET", path) || sharedRouteEnabled("GET", path+"/{id}") || sharedRouteEnabled("PUT", path+"/{id}") {
+		t.Fatal("shared link allowed")
+	}
+	for _, actor := range []domain.Actor{{}, {SharedLink: &domain.SharedLink{}, User: domain.User{ID: "owner"}}} {
+		if _, err := s.framing.Photo(t.Context(), actor, framingA, nil); err == nil {
+			t.Fatal("non-owner read")
+		}
+		if _, err := s.framing.List(t.Context(), actor, ports.FramingQuery{Topic: "snow", Mode: "all", Limit: 2}); err == nil {
+			t.Fatal("non-owner list")
+		}
+	}
+}

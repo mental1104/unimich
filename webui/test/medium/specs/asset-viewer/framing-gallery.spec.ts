@@ -1,0 +1,173 @@
+import type { Correction, FramingEntry } from '#lib/queries/framing.query.ts';
+import { Route } from '#lib/route.ts';
+import type { MockData } from '#test/common/data.ts';
+import { factory } from '#test/common/factories.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+import type { BrowserContext } from '@playwright/test';
+
+test.beforeEach(({ api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+});
+
+async function gallery(context: BrowserContext, data: MockData, rejectFirst = false) {
+  const assets = [35, 85, 50].map((focalLength, i) =>
+    factory.asset({
+      width: 1200,
+      height: 800,
+      originalFileName: 'Sample-' + i + '.jpg',
+      exifInfo: { fNumber: 2.8, exposureTime: '1/500', iso: 200, focalLength },
+    }),
+  );
+  data.addAssets(assets);
+  const items: FramingEntry[] = assets.map(({ id }, i) => ({
+    id,
+    version: 'sample-' + i,
+    snow: 0.7,
+    portrait: 0.8,
+    analysis: {
+      width: 1200,
+      height: 800,
+      points: [
+        { kind: 'peak', x: 0.31, y: 0.24, confidence: 0.64 },
+        { kind: 'eye', x: 0.66, y: 0.41, confidence: 0.79 },
+      ],
+    },
+  }));
+  const requests: string[] = [];
+  const writes: Correction[] = [];
+  await context.route('**/api/fork/search/collection', (route) => route.fulfill({ json: { latest: [assets[0].id] } }));
+  await context.route('**/api/fork/framing**', async (route) => {
+    const req = route.request();
+    const { pathname, searchParams } = new URL(req.url());
+    if (pathname === '/api/fork/framing') {
+      const topic = searchParams.get('topic');
+      const mode = searchParams.get('mode');
+      const offset = Number(searchParams.get('offset'));
+      const limit = Number(searchParams.get('limit'));
+      requests.push([topic, mode, offset, limit].join('/'));
+      const list = items.filter((item) => item.snowLabel !== 'no' || topic !== 'snow');
+      // 模拟两页之间排序变化，第二页含上页最后一张。
+      if (limit === 1)
+        return route.fulfill({ json: { items: [topic === 'snow' ? items[0] : items[1]], nextOffset: null } });
+      if (mode === 'all')
+        return route.fulfill({
+          json: offset === 0 ? { items: list.slice(0, 2), nextOffset: 2 } : { items: list.slice(1), nextOffset: null },
+        });
+      return route.fulfill({ json: { items: mode === 'review' ? list.slice(-1) : list, nextOffset: null } });
+    }
+    const item = items.find((entry) => pathname.endsWith('/' + entry.id));
+    if (!item) return route.fulfill({ status: 404 });
+    if (req.method() === 'PUT') {
+      const body = req.postDataJSON() as Correction;
+      writes.push(body);
+      if (rejectFirst && writes.length === 1) return route.fulfill({ status: 409, json: { message: 'Conflict' } });
+      item[body.topic === 'snow' ? 'snowLabel' : 'portraitLabel'] = body.label === 'reset' ? undefined : body.label;
+    }
+    return route.fulfill({ json: item });
+  });
+  return { assets, requests, writes };
+}
+
+test('Explore links to both composition themes and switches modes with deduplicated pagination', async ({
+  page,
+  context,
+  data,
+}) => {
+  const { assets, requests } = await gallery(context, data);
+  await page.goto(Route.explore());
+  const main = page.getByRole('main');
+  const snow = main.locator('a[href="' + Route.explore('snow') + '"]');
+  const portrait = main.locator('a[href="' + Route.explore('portrait') + '"]');
+  await expect(snow).toContainText('framing.snow');
+  await expect(portrait).toContainText('framing.portrait');
+  await expect(snow.locator('img')).toHaveAttribute('src', new RegExp(assets[0].id));
+  await expect(portrait.locator('img')).toHaveAttribute('src', new RegExp(assets[1].id));
+  expect(requests).toEqual(expect.arrayContaining(['snow/featured/0/1', 'portrait/featured/0/1']));
+  await expect(snow).toBeVisible();
+  await expect(portrait).toBeVisible();
+  await snow.click();
+  await expect(page).toHaveURL('/explore?theme=snow');
+  const cards = main.getByRole('button', { name: /^composition_review\.title \d+$/ });
+  await expect(cards).toHaveCount(3);
+  await main.getByRole('button', { name: 'framing.all', exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  const more = main.getByRole('button', { name: 'framing.more' });
+  await more.click();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.last().locator('img')).toHaveAttribute('src', new RegExp(assets[2].id));
+  await expect(more).toHaveCount(0);
+  await main.getByRole('button', { name: 'framing.review', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().locator('img')).toHaveAttribute('src', new RegExp(assets[2].id));
+  expect(requests.slice(-4)).toEqual(['snow/featured/0/48', 'snow/all/0/48', 'snow/all/2/48', 'snow/review/0/48']);
+});
+
+test('snow review preserves the old label on conflict then refreshes the gallery on success', async ({
+  page,
+  context,
+  data,
+  logger,
+  api,
+}) => {
+  const { requests, writes, assets } = await gallery(context, data, true);
+  await page.goto('/explore?theme=snow');
+  const first = page.getByRole('button', { name: 'composition_review.title 1', exact: true });
+  await first.click();
+  const review = page.getByTestId('composition-review');
+  await expect(page.getByTestId('composition-peak1')).toHaveAttribute('aria-pressed', 'true');
+  const reject = review.getByRole('button', { name: 'framing.snow · framing.no', exact: true });
+  await reject.click();
+  await expect(review).toContainText('framing.write_failed');
+  await expect(reject).toHaveAttribute('aria-pressed', 'false');
+  expect(logger.error).toHaveBeenCalledWith(/409/);
+  await reject.click();
+  await expect(review).toContainText('framing.saved');
+  await expect(reject).toHaveAttribute('aria-pressed', 'true');
+  expect(writes).toEqual(Array.from({ length: 2 }, () => ({ topic: 'snow', label: 'no', version: 'sample-0' })));
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await expect(first.locator('img')).toHaveAttribute('src', new RegExp(assets[1].id));
+  expect(requests).toEqual(['snow/featured/0/48', 'snow/featured/0/48']);
+  expect(api.updateAsset).not.toHaveBeenCalled();
+});
+
+test('portrait blind comparison reveals settings after a choice and opens the correct photo for review', async ({
+  page,
+  context,
+  data,
+}) => {
+  const { writes, requests, assets } = await gallery(context, data);
+  await page.goto('/explore?theme=portrait');
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'framing.pair', exact: true }).click();
+  const start = main.getByRole('button', { name: /^framing\.start/ });
+  const card = (n: number) => main.getByRole('button', { name: 'composition_review.title ' + n, exact: true });
+  await card(2).click();
+  await expect(card(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(card(2)).toContainText('A');
+  await expect(start).toBeDisabled();
+  await card(1).click();
+  await expect(card(3)).toBeDisabled();
+  await expect(card(1)).toContainText('B');
+  await expect(card(2)).toBeEnabled();
+  await start.click();
+  const pair = page.getByTestId('framing-pair');
+  await expect(page.getByTestId('framing-pick-B')).toBeEnabled();
+  await expect(pair).not.toContainText(/35 mm|85 mm|Sample-/);
+  await expect(page.getByTestId('framing-results')).toHaveCount(0);
+  await page.keyboard.press('b');
+  await expect(page.getByTestId('framing-pick-B')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('framing-results')).toContainText('85 mm');
+  await expect(page.getByTestId('framing-results')).toContainText('35 mm');
+  await expect(page.getByTestId('framing-results')).toContainText('framing_pair.focal');
+  await page.getByTestId('framing-review-B').click();
+  await expect(pair).toHaveCount(0);
+  const review = page.getByTestId('composition-review');
+  await expect(review).toContainText(assets[0].originalFileName);
+  await expect(page.getByTestId('composition-eye1')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'framing.pair', exact: true })).toBeVisible();
+  expect(requests).toEqual(['portrait/featured/0/48']);
+  expect(writes).toHaveLength(0);
+});

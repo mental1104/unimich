@@ -1,0 +1,133 @@
+import type { Correction, FramingEntry } from '#lib/queries/framing.query.ts';
+import { Route } from '#lib/route.ts';
+import { factory } from '#test/common/factories.ts';
+import { expect, test } from '#test/medium/fixtures.ts';
+
+test.beforeEach(async ({ context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+});
+
+test('saves manual corrections in original coordinates, restores them and closes only the review on Escape', async ({
+  page,
+  app,
+  data,
+  context,
+  api,
+}) => {
+  const asset = factory.asset({
+    width: 1200,
+    height: 800,
+    exifInfo: { orientation: '1', fNumber: 4, exposureTime: '1/500', iso: 200 },
+  });
+  data.addAssets(asset);
+  const entry: FramingEntry = {
+    id: asset.id,
+    version: 'version-1',
+    snow: 0.8,
+    portrait: 0.1,
+    analysis: {
+      width: 1200,
+      height: 800,
+      points: [
+        { kind: 'peak', x: 0.28, y: 0.33, confidence: 0.8 },
+        { kind: 'saliency', x: 0.3, y: 0.5, confidence: 0.7 },
+      ],
+    },
+  };
+  const writes: Correction[] = [];
+  await context.route('**/api/fork/framing/' + asset.id, async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as Correction;
+      writes.push(body);
+      entry.manual = body.manual ?? undefined;
+    }
+    await route.fulfill({ json: entry });
+  });
+  await page.goto(Route.viewAsset({ id: asset.id }));
+  await app.viewer.waitForAsset(asset);
+  const open = page.getByRole('button', { name: 'composition_review.title', exact: true });
+  const review = page.getByTestId('composition-review');
+  await open.click();
+  await expect(page.getByTestId('composition-peak1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(review).toContainText('1/500 s');
+  await page.getByTestId('composition-align').click();
+  await expect(page.getByTestId('composition-reset')).toBeEnabled();
+  await page.getByTestId('composition-photo').click();
+  await expect(review).toContainText('framing.saved');
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ topic: 'snow', version: entry.version });
+  expect(writes[0].manual?.x).toBeCloseTo(0.42);
+  expect(writes[0].manual?.y).toBeCloseTo(0.47);
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await app.viewer.waitForAsset(asset);
+  await open.click();
+  await expect(page.getByTestId('composition-manual1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('composition-measure')).toContainText('42% · 47%');
+  await page.getByTestId('composition-clear').click();
+  await expect(review).toContainText('framing.saved');
+  expect(writes[1]).toEqual({ topic: 'snow', version: entry.version, manual: null });
+  await page.keyboard.press('Escape');
+  await expect(review).toHaveCount(0);
+  await app.viewer.waitForAsset(asset);
+  expect(api.updateAsset).not.toHaveBeenCalled();
+});
+
+test('keeps a cropped preview read-only, including drag, and withholds unedited focus boxes', async ({
+  page,
+  app,
+  data,
+  context,
+  api,
+}) => {
+  const asset = factory.asset({ width: 900, height: 1200, isEdited: true, exifInfo: { orientation: '1' } });
+  data.addAssets(asset);
+  const box = {
+    kind: 'af_box',
+    referenceWidth: 900,
+    referenceHeight: 1200,
+    centerX: 300,
+    centerY: 450,
+    width: 80,
+    height: 50,
+  };
+  api.on({
+    getAssetInfo: () => ({ json: { ...asset, exifInfo: { ...asset.exifInfo, capture: { regions: [box] } } } }),
+  });
+  const methods: string[] = [];
+  await context.route('**/api/fork/framing/' + asset.id, async (route) => {
+    methods.push(route.request().method());
+    await route.fulfill({
+      json: {
+        id: asset.id,
+        version: 'edited',
+        snow: 0,
+        portrait: 0.8,
+        analysis: { width: 900, height: 1200, points: [{ kind: 'eye', x: 0.3, y: 0.28, confidence: 0.89 }] },
+      },
+    });
+  });
+  await page.goto(Route.viewAsset({ id: asset.id }));
+  await app.viewer.waitForAsset(asset);
+  await page.getByRole('button', { name: 'composition_review.title', exact: true }).click();
+  const review = page.getByTestId('composition-review');
+  await expect(review).toContainText('photo_review.edited');
+  await expect(page.getByTestId('composition-focus1')).toHaveCount(0);
+  await page.getByTestId('composition-align').click();
+  const measure = page.getByTestId('composition-measure');
+  await expect(measure).toContainText('33.3% · 33.3%');
+  const bounds = (await page.getByTestId('composition-photo').boundingBox())!;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - bounds.width * 0.05, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(measure).toContainText('28.3% · 33.3%');
+  await page.getByTestId('composition-reset').click();
+  await expect(measure).toContainText('30% · 28%');
+  await expect(page.getByTestId('composition-manual1')).toHaveCount(0);
+  expect(methods).toEqual(['GET']);
+  expect(api.updateAsset).not.toHaveBeenCalled();
+});

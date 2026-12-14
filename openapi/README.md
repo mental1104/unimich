@@ -210,3 +210,19 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 | `histogram` | `lumaBins`, `redBins`, `greenBins`, `blueBins`, `luma0Ratio`, `luma255Ratio` | 每个数组按 0 至 255 依次给出计数。亮度两端的比例为 0 至 1，比较时应使用相同来源、色彩空间和算法版本，不宜用于推断 RAW 传感器饱和度 |
 
 可选扩展沿用白平衡的兼容方式，不改官方 SDK。运维与补提见[拍摄分析](../server/docs/fork-capture-analysis.md)。
+
+### 摄影专题与构图纠错
+
+`/api/fork/framing` 为 Go 服务端独立扩展，沿用账号鉴权，不改变官方 SDK。只针对本人在线、活动、未删除的时间线照片。共享链接无法使用。列表逐批核验 PostgreSQL 当前归属、状态和图像版本，不应用个人时间线排除条件。所有响应禁止共享缓存。
+
+| 请求 | 权限 | 语义 |
+| --- | --- | --- |
+| `GET /api/fork/framing?topic=snow&mode=featured&offset=0&limit=48` | `asset.read` | 必填 `topic` 为 `snow` 或 `portrait`。模式与分页默认值如左，偏移 0 至 1000000，每页 1 至 100 项。返回 `{items,nextOffset}`。 |
+| `GET /api/fork/framing/{id}` | `asset.read` | 返回单张。未入索引或旧版分析已失效时分数为零，仍可纠错。无权或不存在统一返回 404。 |
+| `PUT /api/fork/framing/{id}` | `asset.read` 和 `asset.update` | 请求须带 `topic`，至少提供 `label` 或 `manual` 之一。建议携带上次读取的 `version`，图像版本变化返回 409。成功返回单张。 |
+
+`featured` 和 `all` 的模型分数下限分别为 0.65 和 0.35，包含边界。范例 `example` 和确认 `yes` 优先展示，不受分数限制。`no` 排除，`unsure` 保持模型排序，`reset` 清除当前专题标签。`review` 只收录当前专题未标注且分数在 [0.35, 0.65) 的照片，先显示最接近 0.65 的照片。模型项按分数和拍摄时间降序，再按 ID 升序。分页游标包含已跳过的过期候选，空页也须以 `nextOffset` 为准，值为 null 时停止。标注或发布新快照后可从头刷新。
+
+单张和列表项均含 `id, version, snow, portrait`，可附 `snowLabel, portraitLabel, manual, analysis`。分析含 `width, height, points`，每个点含 `kind, x, y, confidence` 及可选的 `box {x,y,width,height}`。点与框采用显示预览中以左上角为原点的归一化坐标。`manual` 为两个专题共用的 `{x,y}`，取值均在 [0,1]，传 null 清除，省略则保持。纠错按用户、照片和图像版本保存，收藏与时间调整不影响已有标注。原片、EXIF、相簿、资产表和分析快照均不写入。
+
+`IMMICH_FORK_FRAMING_DIR` 默认为 `/photo-edit-workbench/.framing`。目录由部署方预先创建。发布端以原子替换方式提供已关闭、不依赖 WAL 的 `current.sqlite`，API 按请求只读打开。独立的 `feedback.sqlite` 保存个人纠错，替换或回退快照须保留它。未首次发布时可读取未分析单张和已确认项，存储不可用时返回 503。

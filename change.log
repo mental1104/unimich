@@ -1,3 +1,11 @@
+2026-12-14｜探索雪山与人像，按主体点位复盘构图
+- 来源 dev b5106ff4c，沿用官方 v3.4.2 的资产可见性、预览、智能检索和人脸信息，本轮未同步上游。保留 Fork 的最新上传、原主题相簿和相机信息叠加。Web 探索新增雪山与人像专题、待判断、双图盲选和纠错。查看器增加手工点、三分线、中心、黄金分割、焦点和视觉重心对照、虚拟裁切及参数练习。仅预览裁切。
+- server/internal 增加 /api/fork/framing（openapi/README.md），每次核验本人时间线照片和显示版本，不接受共享链接。独立只读快照与个人反馈库分离。不改官方 API、SDK、PostgreSQL、原片或相簿。server/tools/framing-index 和 framing-vision 由 Mac mini 消费已有预览和搜索向量，按版本续算并原子发布。人工主题标签即时优先，按拍摄日留出验收后才校准精选阈值。依赖、限制与回退见 server/docs/fork-framing.md。
+- Mac mini 内置 SSD 上通过 Swift 格式、合成几何与协议测试、Go 索引竞态及 vet，隔离 Linux amd64 通过 HTTP 权限、SQLite 并发、PostgreSQL 17.12 版本和归属验证。Web 生产构建、Prettier、ESLint、Svelte、应用 tsc 及 Chromium 52 项单测通过。原查看器两项回归触发加载时序问题，等待原图框和版本切换就绪后复测两轮 40/40，保持原位置精度要求。独立测试目录类型检查仍有其他文件报错。
+- Apple Container 构建 linux/amd64 API unimich-api:framing-1214-r1，来源 b5106ff4c+framing-b0d0b498319c，NAS 导入核对配置摘要后原位更新 API 和 Web，worker 不变。健康、匿名 401、1488 个静态文件和实际入口摘要通过。使用 NAS 提供的 Web 和合成接口运行 Chromium 回归 20/20。未验收私人登录会话、真实反馈写入、Safari 或原生客户端。未测真实标注精确率、召回率及并发生产性能。
+- 首次单账号 138490 张评分、46572 张候选与优先样本完成分析。两路正式批次 45122 张耗时 1198.47 秒，另有试批 1450 张。对 5633 张旧版未命中峰顶的候选只补算山脊，耗时 91.28 秒。快照完整性与全量 ID、版本核对通过，未耗尽重试。Mac 登录任务每 1200 秒同步，首次退出码 0，队列为空且未重复发布。保留约 68 MiB 私有运行文件，临时 worktree 的构建、验证副本及依赖缓存约 830 MiB 随工作区回收。隔离合成测试与摘要保存在 20261214-framing 交付目录。
+- 若归属、版本或点位异常，停止 local.unimich.framing，核对后切回 previous.sqlite，保留 feedback.sqlite。需要整体回退时先恢复 web-framing-20261214 的 Web 备份，再用 framing-1214 的 API 配置备份恢复 clock-edit-1214-r2。后续同步须复核预览路径、搜索向量模型、可见性与机身坐标约定。
+
 2026-12-14｜补充尼康和佳能机型的对焦区域及通用主体信息
 - 基于 dev 3df87e105，沿用官方 v3.4.2 的元数据和 Web 查看器流程，本次未同步上游。server/internal/capture 复用字段提取接口、原片快照、独立任务和结构化列。为 Nikon Z 6II、Z 5、Canon EOS 7D Mark II 登记版本 3，分别校验 0301 布局和 65 点 AFInfo。通用规则补充主体距离与主体中心，修正缺少厂商信息时扁平白平衡的来源。保留原有 0402 手动辅助框、Sony 及其他厂商规则。未改变原片、库结构、API、SDK、原生客户端或直方图任务。
 - webui 的 photo-review、PhotoReview 及三语文案支持两套 81 点标定、人物与动物自动区域和单独的距离显示。无坐标时只按符合条件的画幅显示黄色估算点。主体位置和距离不推断合焦。条件、来源和补提命令见 server/docs/fork-capture-analysis.md。

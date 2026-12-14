@@ -79,10 +79,14 @@ test('camera coordinates, preview sampling and pinned exposure follow the displa
   await page.getByTestId('review-zoom').click();
   await expect(app.viewer.image('original')).toBeVisible();
   await expect(page.getByTestId('review-zoom')).toHaveText('photo_review.reset');
-  const bounds = (await region.boundingBox())!;
-  const frame = (await page.getByTestId('viewer-content').boundingBox())!;
-  expect(Math.abs(bounds.x + bounds.width / 2 - frame.x - frame.width / 2)).toBeLessThan(2);
-  expect(Math.abs(bounds.y + bounds.height / 2 - frame.y - frame.height / 2)).toBeLessThan(2);
+  // 原图替换预览时对焦框会重新挂载，按最终可见的框核对两个方向的位置。
+  await expect(async () => {
+    const bounds = await region.boundingBox();
+    const frame = await page.getByTestId('viewer-content').boundingBox();
+    if (!bounds || !frame) throw new Error('Waiting for focus overlay');
+    expect(Math.abs(bounds.x + bounds.width / 2 - frame.x - frame.width / 2)).toBeLessThan(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - frame.y - frame.height / 2)).toBeLessThan(2);
+  }).toPass({ timeout: 5000 });
   await page.getByTestId('review-zoom').click();
   await expect(page.getByTestId('review-zoom')).toHaveText('photo_review.zoom_focus');
   await page.getByTestId('review-pin').click();
@@ -590,7 +594,9 @@ test('a version fetch distinguishes a phone subject from a camera AF box', async
   await app.viewer.openDetailPanel();
   const region = page.getByTestId('review-region');
   await expect(region).toBeVisible();
+  await expect(page.getByText('scene_ui.version_title', { exact: false })).toBeVisible();
   await app.viewer.stackThumbnail(second).click();
+  await app.viewer.waitForAsset(second);
   await expect(page.getByTestId('photo-review')).toContainText('photo_review.stable');
   await expect(region).toHaveCount(0);
   await expect(page.getByTestId('viewer-focus-toggle')).toHaveCount(0);

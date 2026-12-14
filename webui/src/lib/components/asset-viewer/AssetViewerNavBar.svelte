@@ -33,10 +33,12 @@
     mdiCrosshairs,
     mdiCrosshairsGps,
     mdiDotsVertical,
+    mdiGrid,
     mdiRobotOutline,
     mdiVideoOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
+  import FramingDialog from './FramingDialog.svelte';
   import type { PhotoReviewSession } from './photo-review.svelte.ts';
 
   interface Props {
@@ -93,7 +95,23 @@
   const Actions = $derived(getAssetActions($t, { ...asset, stackPrimaryAssetId: stack?.primaryAssetId }, album));
   const StackActions = $derived(getStackActions($t, stack, asset));
   const sharedLink = getSharedLink();
+  let reviewId = $state('');
+  const canReview = $derived(
+    isOwner &&
+      !sharedLink &&
+      !authManager.isSharedLink &&
+      !asset.isTrashed &&
+      asset.type === AssetTypeEnum.Image &&
+      asset.visibility === AssetVisibility.Timeline,
+  );
+  $effect(() => {
+    if (!canReview || asset.id !== reviewId) reviewId = '';
+  });
 </script>
+
+{#if reviewId && reviewId === asset.id && canReview}
+  <FramingDialog id={reviewId} onclose={() => (reviewId = '')} />
+{/if}
 
 <CommandPaletteDefaultProvider name={$t('assets')} actions={withoutIcons([Close, Cast, ...Object.values(Actions)])} />
 
@@ -138,6 +156,17 @@
         shape="round"
         variant={review.showFocus ? 'filled' : 'ghost'}
         onclick={() => (review.showFocus = !review.showFocus)}
+      />
+    {/if}
+    {#if canReview}
+      <IconButton
+        icon={mdiGrid}
+        aria-label={$t('composition_review.title')}
+        title={$t('composition_review.title')}
+        color="secondary"
+        shape="round"
+        variant="ghost"
+        onclick={() => (reviewId = asset.id)}
       />
     {/if}
     <ActionButton action={Actions.Info} />

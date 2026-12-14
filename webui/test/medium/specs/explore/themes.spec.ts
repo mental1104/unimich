@@ -4,6 +4,7 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetVisibility } from '@immich/sdk';
 
 test.beforeEach(async ({ api, context }) => {
+  await context.route('**/api/fork/framing?*', (r) => r.fulfill({ json: { items: [], nextOffset: null } }));
   await context.route('**/api/fork/search/collection', (r) =>
     r.fulfill({ json: { items: [], total: 0, hasNext: false } }),
   );
