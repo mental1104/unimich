@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/gob"
 	"flag"
@@ -35,7 +36,23 @@ func main() {
 	vision := flag.String("vision", "../framing-vision", "vision CLI")
 	bodyLimit := flag.Int("body-limit", 0, "maximum additional single-person frames")
 	bodyVision := flag.String("body-vision", "", "body Vision CLI (defaults to -vision)")
+	flag.BoolVar(&localNAS, "nas-local", false, "run on the NAS host")
+	flag.BoolVar(&photoMode, "photography", false, "versioned photography DAG")
+	flag.BoolVar(&delegate, "delegate", false, "authenticated helper via stdin/stdout")
 	flag.Parse()
+	if delegate {
+		if !photoMode || !localNAS || *workers != 1 {
+			log.Fatal("delegate requires single NAS coordinator")
+		}
+		wireOut = os.Stdout
+		os.Stdout = os.Stderr
+	}
+	if photoMode && (*bodyLimit != 0 || *workers != 1 || *limit < 1) {
+		log.Fatal("photography requires one worker, positive limit and no legacy pass")
+	}
+	if *publish && (!photoMode || !localNAS) {
+		log.Fatal("publishing requires the photography DAG")
+	}
 	if *bodyVision == "" {
 		*bodyVision = *vision
 	}
@@ -62,6 +79,11 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+	} else if !os.IsNotExist(e) {
+		log.Fatal(e)
+	}
+	if prev.Owner != "" && prev.Owner != owner {
+		log.Fatal("state owner mismatch")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Hour)
 	defer cancel()
@@ -69,11 +91,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err = save(result); err != nil {
-		log.Fatal(err)
+	if !photoMode {
+		if err = save(result); err != nil {
+			log.Fatal(err)
+		}
 	}
 	summarize(result.Rows)
-	queue := candidates(result.Rows)
+	var queue []*asset
+	if photoMode {
+		queue = photoQueue(result.Rows, time.Now().Unix())
+	} else {
+		queue = candidates(result.Rows)
+	}
 	fmt.Printf("queue=%d\n", len(queue))
 	if *limit > 0 {
 		if err = enrich(ctx, *vision, queue[:min(*limit, len(queue))], *workers, false, func() error { return save(result) }); err != nil {
@@ -90,6 +119,11 @@ func main() {
 			if err = enrich(ctx, *bodyVision, bodies[:min(*bodyLimit, len(bodies))], *workers, true, func() error { return save(result) }); err != nil {
 				log.Fatal(err)
 			}
+		}
+	}
+	if delegate && len(queue) == 0 {
+		if err = handshake(wireOut, bufio.NewReader(photoInput)); err != nil {
+			log.Fatal(err)
 		}
 	}
 	measureCorrections(result.Rows)

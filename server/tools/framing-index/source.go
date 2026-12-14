@@ -1,4 +1,4 @@
-// Command framing-index runs the two private photography topics on the Mac, outside the NAS API.
+// Command framing-index runs a private photography DAG outside the API and upload workers.
 package main
 
 import (
@@ -34,6 +34,9 @@ var uuid = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-
 var safeThumb = regexp.MustCompile(`^[a-f0-9-]{36}/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9-]{36}_preview(_edited)?\.jpeg$`)
 
 func remote(ctx context.Context, command string) *exec.Cmd {
+	if localNAS {
+		return exec.CommandContext(ctx, "/bin/sh", "-c", command)
+	}
 	return exec.CommandContext(ctx, "/usr/bin/ssh", "-oBatchMode=yes", "-oConnectTimeout=10", "-oServerAliveInterval=15", "-oServerAliveCountMax=3", "nas", command)
 }
 func stream(parent context.Context, q string, fn func([]string) error) error {
@@ -72,6 +75,8 @@ type asset struct {
 	Scores                         [4]float64
 	Snow, Portrait                 float64
 	Analysis                       string
+	PhotoKey, PhotoAttemptKey      string
+	faces                          string
 	RidgeRevision                  int
 	BodyRevision, BodyAttempts     int
 	BodyNext                       int64
@@ -103,18 +108,20 @@ func catalog(ctx context.Context, owner string) (map[string]*asset, error) {
 		return nil, errors.New("incompatible CLIP model")
 	}
 	// 仅拉取当前账号可见的照片及其展示版预览。文件路径只用于本轮内存内的读取。
-	q := `WITH faces as (SELECT "assetId",max(("boundingBoxX2"-"boundingBoxX1")::float / nullif("imageWidth",0)*("boundingBoxY2"-"boundingBoxY1")/nullif("imageHeight",0)) as fraction FROM asset_face WHERE "deletedAt" is null and "isVisible" and "ownerId"='` + owner + `' group by 1),
+	q := `WITH faces as (SELECT "assetId",max(("boundingBoxX2"-"boundingBoxX1")::float / nullif("imageWidth",0)*("boundingBoxY2"-"boundingBoxY1")/nullif("imageHeight",0)) as fraction,
+ string_agg(concat_ws(',',"imageWidth","imageHeight","boundingBoxX1","boundingBoxY1","boundingBoxX2","boundingBoxY2"),';' ORDER BY id) filter(where "sourceType"='machine-learning' and not exists (select 1 from person p where p."personGroupId"=af."personGroupId" and p."ownerId"=af."ownerId" and p."isHidden")) AS boxes
+ FROM asset_face af WHERE "deletedAt" is null and "isVisible" and "ownerId"='` + owner + `' group by 1),
  seeds as (select m."assetId",bool_or(b."albumName"='山川与雪山') snow,bool_or(b."albumName"='人像照片') portrait from album b
  join album_user au on au."albumId"=b.id AND au.role='owner' AND au."userId"='` + owner + `'
  join album_asset m on m."albumId"=b.id where b."deletedAt" is null and b."albumName" in ('山川与雪山','人像照片') and b.description like '2026-11-22%快照不会自动更新。' group by 1)
  SELECT a.id,md5(encode(a.checksum,'hex')||':'||a."isEdited"::text||':'||f."updateId"::text),extract(epoch from a."fileCreatedAt")::bigint,
- substring(f.path from 14),coalesce(faces.fraction,0),s.xmin::text,coalesce(seeds.snow,false),coalesce(seeds.portrait,false),coalesce(ex."fNumber">0 OR ex."exposureTime" is not null,false)
+ substring(f.path from 14),coalesce(faces.fraction,0),s.xmin::text,coalesce(seeds.snow,false),coalesce(seeds.portrait,false),coalesce(ex."fNumber">0 OR ex."exposureTime" is not null,false),coalesce(faces.boxes,'')
  FROM asset a JOIN smart_search s ON s."assetId"=a.id JOIN asset_file f ON f."assetId"=a.id AND f.type='preview' AND f."isEdited"=a."isEdited"
  LEFT JOIN asset_exif ex on ex."assetId"=a.id LEFT JOIN faces on faces."assetId"=a.id LEFT JOIN seeds on seeds."assetId"=a.id
  WHERE a."ownerId"='` + owner + `' AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline" AND f.path LIKE '/data/thumbs/%'`
 	rows := map[string]*asset{}
 	err = stream(ctx, q, func(f []string) error {
-		if len(f) != 9 || !uuid.MatchString(f[0]) || !safeThumb.MatchString(f[3]) || !strings.Contains(f[3], "/"+f[0]+"_") || len(f[1]) != 32 {
+		if len(f) != 10 || !uuid.MatchString(f[0]) || !strings.HasPrefix(f[3], owner+"/") || !safeThumb.MatchString(f[3]) || !strings.Contains(f[3], "/"+f[0]+"_") || len(f[1]) != 32 {
 			return errors.New("invalid or mismatched preview record")
 		}
 		stamp, e := strconv.ParseInt(f[2], 10, 64)
@@ -125,7 +132,7 @@ func catalog(ctx context.Context, owner string) (map[string]*asset, error) {
 		if e != nil {
 			return errors.New("invalid area")
 		}
-		rows[f[0]] = &asset{ID: f[0], Version: f[1], Revision: f[5], Stamp: stamp, Face: face, SeedSnow: f[6] == "t", SeedPortrait: f[7] == "t", Camera: f[8] == "t", path: f[3]}
+		rows[f[0]] = &asset{ID: f[0], Version: f[1], Revision: f[5], Stamp: stamp, Face: face, SeedSnow: f[6] == "t", SeedPortrait: f[7] == "t", Camera: f[8] == "t", faces: f[9], path: f[3]}
 		return nil
 	})
 	if err == nil && len(rows) == 0 {

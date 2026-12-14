@@ -99,6 +99,7 @@ func syncCatalog(ctx context.Context, owner string, previous state) (state, erro
 		b := previous.Rows[a.ID]
 		if previous.Owner == owner && b != nil && b.Version == a.Version {
 			a.Analysis = b.Analysis
+			a.PhotoKey, a.PhotoAttemptKey = b.PhotoKey, b.PhotoAttemptKey
 			a.RidgeRevision = b.RidgeRevision
 			a.BodyRevision, a.BodyAttempts, a.BodyNext = b.BodyRevision, b.BodyAttempts, b.BodyNext
 			a.Next = b.Next

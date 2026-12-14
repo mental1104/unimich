@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -163,25 +164,43 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 			break
 		}
 	}
+	if photoMode {
+		peaksOnly = false
+	}
 	if bodyOnly {
 		args = append(args, "--body-only")
 	} else if peaksOnly {
 		args = append(args, "--peaks-only")
 	}
-	model := exec.CommandContext(ctx, bin, args...)
-	in, err := model.StdinPipe()
-	if err != nil {
-		return err
+	var in io.WriteCloser
+	var resp io.ReadCloser
+	if delegate {
+		in = wireOut
+		resp = photoInput
+	} else {
+		model := exec.CommandContext(ctx, bin, args...)
+		model.Stderr = os.Stderr
+		model.WaitDelay = 5 * time.Second
+		var err error
+		in, err = model.StdinPipe()
+		if err != nil {
+			return err
+		}
+		resp, err = model.StdoutPipe()
+		if err != nil {
+			return err
+		}
+		if err = model.Start(); err != nil {
+			return err
+		}
+		defer func() { in.Close(); model.Wait() }()
 	}
-	resp, err := model.StdoutPipe()
-	if err != nil {
-		return err
+	lines := bufio.NewReaderSize(resp, 32768)
+	if photoMode {
+		if e := handshake(in, lines); e != nil {
+			return e
+		}
 	}
-	if err = model.Start(); err != nil {
-		return err
-	}
-	defer func() { in.Close(); cancel(); model.Wait() }()
-	lines := bufio.NewReader(resp)
 	// 一批一条 SSH，管道背压限制预览驻留。只允许清单中的普通文件，按路径而非流中位置关联。
 	var list strings.Builder
 	byPath := map[string]*asset{}
@@ -244,6 +263,11 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 			failed(a)
 			continue
 		}
+		if photoMode {
+			if _, e = in.Write([]byte{photoFlags(a)}); e != nil {
+				return e
+			}
+		}
 		if e = binary.Write(in, binary.BigEndian, uint32(h.Size)); e != nil {
 			if bodyOnly {
 				failed(a)
@@ -256,14 +280,19 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 			}
 			return e
 		}
-		line, e := lines.ReadBytes('\n')
+		line, e := lines.ReadSlice('\n')
 		if e != nil {
 			if bodyOnly {
 				failed(a)
 			}
 			return e
 		}
-		points, ok := applyVision(a, line, bodyOnly, peaksOnly)
+		var points []detection
+		if photoMode {
+			points, ok = applyPhoto(a, line)
+		} else {
+			points, ok = applyVision(a, line, bodyOnly, peaksOnly)
+		}
 		if !ok {
 			failed(a)
 			continue
@@ -293,6 +322,9 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 	if err = progress(); err != nil {
 		return err
 	}
+	if photoMode && fail > 0 && processed == 0 {
+		return errors.Join(e, errors.New("all photography results failed"))
+	}
 	return e
 }
 
@@ -301,7 +333,10 @@ func enrich(ctx context.Context, bin string, targets []*asset, workers int, body
 	if workers < 1 || workers > 4 {
 		return errors.New("workers must be 1..4")
 	}
-	const chunk = 350
+	chunk := 350
+	if delegate {
+		chunk = len(targets)
+	}
 	for len(targets) > 0 {
 		total := min(chunk*workers, len(targets))
 		batch := targets[:total]

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 安装当前登录用户的增量任务。运行目录与源码、临时 worktree 分开。
+# 安装 NAS 调度器补启动任务，Mac 无需运行推理进程。
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
@@ -8,7 +8,6 @@ label=local.unimich.framing
 plist="$HOME/Library/LaunchAgents/$label.plist"
 domain=gui/$(id -u)
 [[ "$dir" == /* && -d "$dir" && -O "$dir" && ! -L "$dir" ]]
-[[ -s "$dir/owner" && -x "$dir/framing-index" && -x "$dir/framing-vision" ]]
 [[ $(stat -f %Lp "$dir") == 700 ]]
 launchctl print "$domain" >/dev/null
 if launchctl print "$domain/$label" >/dev/null 2>&1; then

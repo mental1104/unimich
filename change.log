@@ -1,3 +1,8 @@
+2026-12-14｜雪山与人像统一摄影富化 DAG
+- 基于 dev 3c3479f45，沿用官方 v3.4.2，未同步上游。server/tools/framing-index 与 server/docs/fork-framing.md 将正式发布切换到 NAS 独立调度，复用 CLIP、授权预览和可见脸框。NAS 和辅助端校验同一脚本和三个权重，用 FastSal COCO A、YOLOv8n 姿态与分割、两轮山脊检测，按版本保留检查点、退避、失败旧结果和人工反馈。Mac launchd 负责补启动，SSH 辅助端无索引写入路径。API、PG、SDK、客户端与原图无变更。
+- Mac mini 内置 SSD 完成 Go race、vet、Linux amd64 交叉编译、Ruff、6 项 Python 测试、脚本语法检查。Mac 和 NAS 各运行人像与雪山各 32 张，215 个点类型与数量一致，最大单轴差小于 0.018%。旧版首批 Mac 成功 1398 张，NAS 继续处理，发现两张长预览触发保护，改用 JPEG 降采样并优先重试。最终 NAS 48 张零错误，138503 行快照校验及发布成功。单核 512 MiB 为推理容器限制，宿主 Go 进程另占内存。未验证 Windows CUDA、全量完成、重启及人工精度。清理内置盘重复 wheel 分片约 94 MiB，保留隔离依赖和模型验证记录。
+- 回退先暂停调度及辅助机，停用 Mac 补启动，确认锁释放，恢复上线前的 NAS 快照和 Mac 旧版脚本与检查点，保留反馈。正式刷库不再由 Apple Vision 发布。
+
 2026-12-14｜人像复盘区分人体轮廓、双眼和画面重心
 - 基于 dev 3f59a991d，沿用官方 v3.4.2 的查看器和现有照片权限，本次未同步上游。保留 Fork 的两类摄影专题、标注、虚拟裁切和焦点对照。WebUI 的 CompositionReview、PortraitReadout、portrait-geometry 与三语文案增加主体横向、双眼纵向独立测量，显示人物占幅、留白、景别估计及关节附近裁切提示。多人默认看群体，避免将重叠人物的脸和身体强行关联，人工点优先。
 - server/tools/framing-vision 和 framing-index 仅对单人候选补算分割重心与肩髋膝踝中点。单独握手、版本、退避和断点恢复。每次增量上限 500 张。快照延用现有结构，扩充可选点类型，旧版 Web 忽略未知类型。API 和 worker 镜像、官方 SDK、原生客户端、PostgreSQL、原图、原有反馈不变。使用与回退见 server/docs/fork-framing.md 和 openapi/README.md。
