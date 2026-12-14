@@ -1,3 +1,8 @@
+2026-12-15｜修复人物详情响应式筛选参数的枚举类型收窄
+- 基于 dev f746e2fa3 与官方 v3.4.2，未同步上游。人物详情 +page.svelte 的 options 改用 $derived.by 回调，使 TypeScript 在回调作用域正确检查可切换的 viewMode，保留选头像只取照片及普通照片、视频筛选行为。无 API、SDK、数据库或原生客户端变化。
+- Mac mini Web 3.4.2 生产构建、tsc、改动组件 ESLint 通过，全项目 svelte-check 为 0 错误、0 警告。Chromium 模拟接口定向验证媒体筛选、右键头像、单张选头像 3 项通过，隐藏姓名单独复测通过。宽范围两次测试分别有隐藏姓名、卡片数量断言失败，未将整组记为通过，修改前隐藏姓名单独及生产构建复测均通过。未完成真实账号验收。
+- NAS 静态文件已替换为入口 ec0c6e3c0946，并校验文件清单和 previous.sha256。验收时发现 API 已退出，尝试启动后发现数据库与多个服务陆续停止，随后 Docker daemon 关闭，未能确认线上响应与健康状态。备份位于 web-person-type-20261215/previous.tar.gz，恢复服务后需核验实际响应，异常时恢复原静态包并重启 API。清理本轮约 390 MiB 隔离副本和传输包，保留共享缓存和交付记录。
+
 2026-12-15｜清理旧工作区并补齐相簿共享存储注入
 - 来源主工作区旧分支 codex/fix-native-backup-pending-convergence（3ccd985c3），归并至 dev e6061aaeb；沿用官方 v3.4.2，未同步上游。核对原 1351 条状态：658 个旧路径已在远端删除，682 个现存文件内容可在远端历史找到，其余 11 个逐项核对。保留 dev 后续图库状态、毫秒版本比较、增量备份与中断 Live Photo 核验实现，不以旧工作区覆盖新代码或较新的验收记录。
 - MediaLibraryController 的 photoBackupAlbumSync 与 photoBackupAlbumAutomation 补回会话 libraryIndexStore 注入，沿用现有 SQLite actor 串行写入机制；AccountSessionIsolationTests 补回隔离账号库中备份任务恢复及取消回写断言。保留当前工程命名、安装身份、数据和全部 Fork 功能；无 API、SDK、服务端、数据库迁移或官方客户端变更。

@@ -114,14 +114,14 @@
   const numberOfAssets = $derived(
     sorting.value === 'random' ? data.statistics.assets : (timelineManager?.assetCount ?? data.statistics.assets),
   );
-  const options = $derived({
+  const options = $derived.by(() => ({
     ...sorting.timeline,
     assetType: viewMode === PersonPageViewMode.SELECT_PERSON ? AssetTypeEnum.Image : mediaType,
     ratings: encodeRatings(ratings),
     visibility: AssetVisibility.Timeline,
     personId: data.person.id,
     withPartners: true,
-  });
+  }));
 
   let isEditingName = $state(false);
   let previousRoute = $state<string>(Route.explore());
