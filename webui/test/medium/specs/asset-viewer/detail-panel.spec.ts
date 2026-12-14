@@ -84,7 +84,7 @@ test.describe('detail panel', () => {
     await expect(app.viewer.description).toHaveValue('new description');
   });
 
-  test('date editor shows the asset zone and keeps a chosen one', async ({ page, data, app }) => {
+  test('date editor shows the asset zone and keeps a chosen one', async ({ page, data, app, api }) => {
     const asset = factory.asset({
       fileCreatedAt: '2025-12-01T18:30:00.000Z',
       localDateTime: '2025-12-01T11:30:00.000Z',
@@ -108,6 +108,27 @@ test.describe('detail panel', () => {
 
     await app.viewer.changeDate.dateInput.fill('2025-12-01T12:00');
     await expect(app.viewer.changeDate.timezoneInput).toHaveValue('Pacific/Pitcairn (-08:00)');
+    api.on({
+      updateAsset: () => ({
+        json: {
+          ...asset,
+          fileCreatedAt: '2025-12-01T20:00:00.000Z',
+          localDateTime: '2025-12-01T12:00:00.000Z',
+          exifInfo: { dateTimeOriginal: '2025-12-01T20:00:00.000Z', timeZone: 'UTC-8' },
+        },
+      }),
+    });
+    await app.dialog.getByRole('button', { name: 'confirm', exact: true }).click();
+    await expect(app.dialog).toHaveCount(0);
+    expect(api.updateAsset).toHaveBeenCalledWith({
+      params: { id: asset.id },
+      body: { dateTimeOriginal: '2025-12-01T12:00:00.000-08:00' },
+    });
+    // 不发送 WebSocket 消息，再次编辑应读取刚保存的服务端时间。
+    await app.viewer.editDateButton.click();
+    await expect(app.viewer.changeDate.dateInput).toHaveValue('2025-12-01T12:00');
+    await expect(app.viewer.changeDate.timezoneInput).toHaveValue('UTC-8 (-08:00)');
+    await page.keyboard.press('Escape');
   });
 
   test('location editor clamps coordinates to the valid range', async ({ data, api, app, page }) => {

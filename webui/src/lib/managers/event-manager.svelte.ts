@@ -19,7 +19,7 @@ import type {
   UserAdminResponseDto,
 } from '@immich/sdk';
 
-export type PhotoChange = { rating?: number | null; isFavorite?: boolean };
+export type PhotoChange = { rating?: number | null; isFavorite?: boolean; dateChanged?: boolean };
 
 export type Events = {
   PhotosChanged: [string[], PhotoChange];

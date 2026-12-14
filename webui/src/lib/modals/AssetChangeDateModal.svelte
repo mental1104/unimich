@@ -1,6 +1,7 @@
 <script lang="ts">
   import Combobox from '#lib/components/shared-components/Combobox.svelte';
   import DateInput from '#lib/elements/DateInput.svelte';
+  import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { getPreferredTimeZone, getTimezones, toIsoDate } from '#lib/modals/timezone-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -21,20 +22,21 @@
   let { initialDate = DateTime.now(), initialTimeZone, timezoneInput = true, asset, onClose }: Props = $props();
 
   let selectedDate = $state(initialDate.toFormat("yyyy-MM-dd'T'HH:mm:ss.SSS"));
-  const timezones = $derived(getTimezones(selectedDate));
+  const timezones = $derived(getTimezones(selectedDate, initialTimeZone));
 
-  let selectedOption = $state(getPreferredTimeZone(initialDate, initialTimeZone, getTimezones(selectedDate)));
+  let selectedOption = $state(getPreferredTimeZone(initialDate, initialTimeZone, timezones));
 
   const onSubmit = async () => {
-    if (!date.isValid || !selectedOption) {
-      onClose(false);
+    if (!date.isValid || !selectedOption?.valid) {
       return;
     }
 
     // Get the local date/time components from the selected string using neutral timezone
     const isoDate = toIsoDate(selectedDate, selectedOption);
     try {
-      await updateAsset({ id: asset.id, updateAssetDto: { dateTimeOriginal: isoDate } });
+      const updated = await updateAsset({ id: asset.id, updateAssetDto: { dateTimeOriginal: isoDate } });
+      eventManager.emit('AssetUpdate', updated);
+      eventManager.emit('PhotosChanged', [updated.id], { dateChanged: true });
       onClose(true);
     } catch (error) {
       handleError(error, $t('errors.unable_to_change_date'));
@@ -45,7 +47,7 @@
   const updateSelectedDate = (value: string) => {
     selectedDate = value;
 
-    selectedOption = getPreferredTimeZone(initialDate, initialTimeZone, getTimezones(value), selectedOption);
+    selectedOption = getPreferredTimeZone(initialDate, initialTimeZone, timezones, selectedOption);
   };
 
   // when changing the time zone, assume the configured date/time is meant for that time zone (instead of updating it)
@@ -58,7 +60,7 @@
   onClose={() => onClose(false)}
   {onSubmit}
   submitText={$t('confirm')}
-  disabled={!date.isValid || !selectedOption}
+  disabled={!date.isValid || !selectedOption?.valid}
   size="small"
 >
   <Label for="datetime" class="mb-1 block">{$t('date_and_time')}</Label>

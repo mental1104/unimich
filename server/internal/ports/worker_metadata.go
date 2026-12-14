@@ -187,13 +187,15 @@ type WorkerMetadataSavedDate struct {
 
 // WorkerMetadataAssetUpdate 明确尺寸省略与清空；编辑资产已有尺寸不得被原片重新覆盖。
 type WorkerMetadataAssetUpdate struct {
-	KeepCapture         bool
-	ID                  string
-	Dates               WorkerMetadataDates
-	ModifiedAt          time.Time
-	Duration            *float64
-	Width, Height       *float64
-	SetWidth, SetHeight bool
+	// 比较原始微秒精度快照，不能在解析期间覆盖用户对拍摄时间的编辑。
+	PreviousCreated, PreviousLocal time.Time
+	KeepCapture                    bool
+	ID                             string
+	Dates                          WorkerMetadataDates
+	ModifiedAt                     time.Time
+	Duration                       *float64
+	Width, Height                  *float64
+	SetWidth, SetHeight            bool
 }
 
 // WorkerMetadataWriteStore 保存原独立提交顺序；EXIF/流/关键帧为单条CTE，标签关联另行事务，不伪造整体回滚。

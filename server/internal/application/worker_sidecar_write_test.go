@@ -74,27 +74,21 @@ func (p *sidecarCancellationBoundary) hit(stage string) {
 
 // WorkerSidecarForWrite 提供固定日期编辑快照，ctx 是否取消由应用用例检查。
 func (p *sidecarCancellationBoundary) WorkerSidecarForWrite(context.Context, string) (*ports.WorkerSidecarWriteAsset, error) {
-	p.hit("asset")
+	if len(p.trace) == 0 {
+		p.hit("asset")
+	} else {
+		p.hit("recheck")
+	}
 	date := "2020-01-02T03:04:05Z"
-	return &ports.WorkerSidecarWriteAsset{WorkerSidecarAsset: ports.WorkerSidecarAsset{ID: "1970", OriginalPath: "1970.jpg"}, Exif: ports.WorkerSidecarExif{DateTimeOriginal: &date}}, nil
-}
-
-// WorkerSidecarLocks 返回日期与描述锁，确保后续真实执行路径包含 source 读取。
-func (p *sidecarCancellationBoundary) WorkerSidecarLocks(context.Context, string) ([]string, error) {
-	p.hit("locks")
-	return []string{"dateTimeOriginal", "description"}, nil
+	return &ports.WorkerSidecarWriteAsset{WorkerSidecarAsset: ports.WorkerSidecarAsset{ID: "1970", OriginalPath: "1970.jpg"}, Exif: ports.WorkerSidecarExif{
+		DateTimeOriginal: &date, LockedProperties: []string{"dateTimeOriginal", "description"},
+	}}, nil
 }
 
 // SaveWorkerSidecar 只记录保存边界，不模拟文件/数据库已提交。
 func (p *sidecarCancellationBoundary) SaveWorkerSidecar(context.Context, string, string) error {
 	p.hit("save")
 	return nil
-}
-
-// WorkerSidecarSource 返回普通文件名，取消后不得继续解锁。
-func (p *sidecarCancellationBoundary) WorkerSidecarSource(context.Context, string) (*ports.WorkerSidecarSource, error) {
-	p.hit("source")
-	return &ports.WorkerSidecarSource{OriginalFileName: "1970.jpg"}, nil
 }
 
 // UnlockWorkerSidecarProperties 仅记录是否发生不应有的后续调用，不伪造数据库写入。
@@ -109,9 +103,9 @@ func (p *sidecarCancellationBoundary) WriteWorkerSidecarTags(context.Context, st
 	return true, nil
 }
 
-// TestWorkerSidecarWriteCancellation 的 t 验证五个前序阶段取消后不再保存/解锁，也不返回业务成功。
+// TestWorkerSidecarWriteCancellation 验证各阶段取消后不再保存/解锁，也不返回业务成功。
 func TestWorkerSidecarWriteCancellation(t *testing.T) {
-	stages := []string{"asset", "locks", "write", "save", "source"}
+	stages := []string{"asset", "write", "save", "recheck"}
 	for index, stage := range stages {
 		t.Run(stage, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())

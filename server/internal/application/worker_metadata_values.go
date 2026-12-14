@@ -18,7 +18,6 @@ import (
 
 var workerMetadataIntegerPrefix = regexp.MustCompile(`^[+-]?\d+`)
 var workerMetadataFloatPrefix = regexp.MustCompile(`^[+-]?(?:(?:\d+\.?\d*)|(?:\.\d+))(?:[eE][+-]?\d+)?`)
-var workerMetadataSavedOffset = regexp.MustCompile(`^UTC([+-])(\d{1,2})(?::(\d{2}))?$`)
 var workerMetadataDateKeys = []string{"SubSecDateTimeOriginal", "SubSecCreateDate", "DateTimeOriginal", "CreationDate", "CreateDate", "MediaCreateDate", "DateTimeCreated", "GPSDateTime", "DateTimeUTC", "SonyDateTime2", "SourceImageCreateTime"}
 var mobilePhotoName = regexp.MustCompile(`(?i)^IMG_[0-9]{4,8}\.(png|jpe?g|heic)$`)
 
@@ -28,7 +27,7 @@ func mobileCaptureDate(asset ports.WorkerMetadataAsset, wall, modified time.Time
 		return ports.WorkerMetadataDates{}, false
 	}
 	instant := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), wall.Nanosecond(), location)
-	if !workerMetadataWallUTC(instant).Equal(wall) || instant.Equal(wall) {
+	if !domain.CaptureWallTime(instant).Equal(wall) || instant.Equal(wall) {
 		return ports.WorkerMetadataDates{}, false
 	}
 	// 重提取时仅复用与当前原片墙钟和配置偏移同时吻合的既有时间对，保留亚秒精度。
@@ -64,35 +63,19 @@ func mobileCaptureDate(asset ports.WorkerMetadataAsset, wall, modified time.Time
 	return ports.WorkerMetadataDates{DateTimeOriginal: instant.UTC(), LocalDateTime: wall, TimeZone: &zone}, true
 }
 
-// workerMetadataWallUTC 返回时间在当前时区的年月日时分秒，以UTC存储墙钟而非转换瞬间。
-func workerMetadataWallUTC(value time.Time) time.Time {
-	return time.Date(value.Year(), value.Month(), value.Day(), value.Hour(), value.Minute(), value.Second(), value.Nanosecond(), time.UTC)
-}
-
-// workerMetadataSavedZone 沿保存EXIF的UTC/固定区/IANA名字读取，不对非法旧时区猜测本地默认。
-func workerMetadataSavedZone(zone string) *time.Location {
-	if zone == "" {
-		return nil
-	}
-	if zone == "UTC" || zone == "UTC+0" {
-		return time.UTC
-	}
-	if loc, e := time.LoadLocation(zone); e == nil {
-		return loc
-	}
-	if m := workerMetadataSavedOffset.FindStringSubmatch(zone); m != nil {
-		h, _ := strconv.Atoi(m[2])
-		minutes, _ := strconv.Atoi(m[3])
-		if h > 14 || minutes > 59 {
-			return nil
+// 人工日期优先；仅补位、日期缺失或无法识别旧时区时保持原时间线，不能回退到原片日期。
+func workerMetadataLockedDates(asset ports.WorkerMetadataAsset, saved ports.WorkerMetadataSavedDate) (ports.WorkerMetadataDates, bool) {
+	if !saved.GeoFill && saved.DateTimeOriginal != nil {
+		zone := "UTC"
+		if saved.TimeZone != nil {
+			zone = *saved.TimeZone
 		}
-		seconds := (h*60 + minutes) * 60
-		if m[1] == "-" {
-			seconds = -seconds
+		if loc := domain.CaptureTimeLocation(zone); loc != nil {
+			instant := saved.DateTimeOriginal.In(loc)
+			return ports.WorkerMetadataDates{DateTimeOriginal: instant, LocalDateTime: domain.CaptureWallTime(instant), TimeZone: saved.TimeZone}, false
 		}
-		return time.FixedZone(zone, seconds)
 	}
-	return nil
+	return ports.WorkerMetadataDates{DateTimeOriginal: asset.FileCreatedAt, LocalDateTime: asset.LocalDateTime, TimeZone: saved.TimeZone}, true
 }
 
 // workerMetadataChooseDates 保留原优先标签、截图文件名权威标签保护、显式UTC+0与最早文件时间回退。
@@ -169,7 +152,7 @@ func workerMetadataChooseDates(asset ports.WorkerMetadataAsset, tags ports.Worke
 	if selected != nil {
 		instant := selected.Value
 		if !selected.HasZone {
-			instant = workerMetadataWallUTC(instant)
+			instant = domain.CaptureWallTime(instant)
 			if zone == nil && tags.ZoneLocation == nil && selected.Zone == "" {
 				if dates, ok := mobileCaptureDate(asset, instant, stats.ModifiedAt, backupLocation, backupRoot); ok {
 					return dates
@@ -181,7 +164,7 @@ func workerMetadataChooseDates(asset ports.WorkerMetadataAsset, tags ports.Worke
 			loc = tags.ZoneLocation
 		}
 		local := instant.In(loc)
-		return ports.WorkerMetadataDates{DateTimeOriginal: instant, LocalDateTime: workerMetadataWallUTC(local), TimeZone: zone}
+		return ports.WorkerMetadataDates{DateTimeOriginal: instant, LocalDateTime: domain.CaptureWallTime(local), TimeZone: zone}
 	}
 	earliest := asset.FileCreatedAt
 	if stats.ModifiedAt.Before(earliest) {

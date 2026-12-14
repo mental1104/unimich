@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,8 +24,6 @@ func NewWorkerSidecarWrite(store ports.WorkerSidecarWriteStore, writer ports.Wor
 	return &WorkerSidecarWrite{store, writer}
 }
 
-var sidecarFixedZone = regexp.MustCompile(`(?i)^utc(?:([+-]\d{1,2})(?::(\d{2}))?)?$`)
-
 // workerSidecarDate 将已选中的原时刻合并已选中时区；非法日期/时区返回显式 nil，与原 Luxon.toISO() 相同。
 // zone 为 nil 使用进程本地时区；输入是数据库 ISO，按毫秒截断，固定零偏移使用 Z。
 func workerSidecarDate(value string, zone *string) any {
@@ -39,27 +35,12 @@ func workerSidecarDate(value string, zone *string) any {
 	location := time.Local
 	fixed := false
 	if zone != nil {
-		if *zone == "" {
-			return nil
-		}
-		if strings.EqualFold(*zone, "GMT") {
-			location = time.UTC
-			fixed = true
-		} else if m := sidecarFixedZone.FindStringSubmatch(*zone); m != nil {
-			hours, _ := strconv.Atoi(m[1])
-			minutes, _ := strconv.Atoi(m[2])
-			offset := hours*60 + minutes
-			if strings.HasPrefix(m[1], "-") {
-				offset = hours*60 - minutes
-			}
-			location = time.FixedZone("", offset*60)
-			fixed = true
-		} else if lower := strings.ToLower(*zone); lower != "local" && lower != "system" && lower != "default" {
-			var err error
-			location, err = time.LoadLocation(*zone)
-			if err != nil {
+		if lower := strings.ToLower(*zone); lower != "local" && lower != "system" && lower != "default" {
+			location = domain.CaptureTimeLocation(*zone)
+			if location == nil {
 				return nil
 			}
+			fixed = location == time.UTC
 		}
 	}
 	instant = instant.In(location)
@@ -73,6 +54,17 @@ func workerSidecarDate(value string, zone *string) any {
 		return text + "Z"
 	}
 	return text + instant.Format("-07:00")
+}
+
+func sidecarLockedDate(exif ports.WorkerSidecarExif) any {
+	if exif.DateTimeOriginal == nil || !slices.Contains(exif.LockedProperties, "dateTimeOriginal") {
+		return nil
+	}
+	var zone *string
+	if slices.Contains(exif.LockedProperties, "timeZone") {
+		zone = exif.TimeZone
+	}
+	return workerSidecarDate(*exif.DateTimeOriginal, zone)
 }
 
 // HandleWorkerJob 在 ctx 下执行原 sidecar/SidecarWrite；普通写入失败 skipped，缺少资产或 EXIF 为 failed。
@@ -100,28 +92,23 @@ func (s *WorkerSidecarWrite) HandleWorkerJob(ctx context.Context, job ports.Queu
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	locks, err := s.store.WorkerSidecarLocks(ctx, data.ID)
-	if err != nil {
-		return "", err
-	}
-	// 补位是图库确认记录，独立于 XMP 的写入和解锁生命周期。
-	locks = slices.DeleteFunc(locks, func(property string) bool { return property == "fork.geo-fill" })
+	// 日期、时区和补位由图库长期保留。旁车缺失或读回失败都不能恢复原片上的错误时间。
+	exif := asset.Exif
+	locks := slices.DeleteFunc(slices.Clone(exif.LockedProperties), func(property string) bool {
+		return property == "fork.geo-fill" || property == "dateTimeOriginal" || property == "timeZone"
+	})
 	selected := map[string]bool{}
 	for _, property := range locks {
 		selected[property] = true
 	}
 	tags := map[string]any{}
-	exif := asset.Exif
 	if selected["description"] {
 		tags["Description"] = exif.Description
 		tags["ImageDescription"] = exif.Description
 	}
-	if selected["dateTimeOriginal"] && exif.DateTimeOriginal != nil && *exif.DateTimeOriginal != "" {
-		var zone *string
-		if selected["timeZone"] {
-			zone = exif.TimeZone
-		}
-		tags["DateTimeOriginal"] = workerSidecarDate(*exif.DateTimeOriginal, zone)
+	// nil 在写入器中表示删除标签；无法确定时区时保留现有 XMP。
+	if date := sidecarLockedDate(exif); date != nil {
+		tags["DateTimeOriginal"] = date
 	}
 	if selected["latitude"] {
 		tags["GPSLatitude"] = exif.Latitude
@@ -169,32 +156,44 @@ func (s *WorkerSidecarWrite) HandleWorkerJob(ctx context.Context, job ports.Queu
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if selected["dateTimeOriginal"] {
-		source, err := s.store.WorkerSidecarSource(ctx, asset.ID)
+	// 同一资产的写任务可能逆序完成。落盘后复核日期，至多追写一次新值，不用旧快照重放其他字段。
+	for retry := 0; tags["DateTimeOriginal"] != nil; retry++ {
+		current, err := s.store.WorkerSidecarForWrite(ctx, asset.ID)
 		if err != nil {
 			return "", err
 		}
-		if source != nil {
-			file := source.OriginalFileName
-			if file == "" {
-				file = source.OriginalPath
-			}
-			if workerGameScreenshot(file, exif.Make, exif.Model) {
-				filtered := make([]string, 0, len(locks))
-				for _, property := range locks {
-					if property != "dateTimeOriginal" && property != "timeZone" {
-						filtered = append(filtered, property)
-					}
-				}
-				locks = filtered
-			}
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		if current == nil || current.OriginalPath != asset.OriginalPath {
+			return domain.WorkerJobSkipped, nil
+		}
+		date := sidecarLockedDate(current.Exif)
+		if date == tags["DateTimeOriginal"] || date == nil {
+			break
+		}
+		if retry > 0 {
+			return "", errors.New("sidecar date changed during write")
+		}
+		tags = map[string]any{"DateTimeOriginal": date}
+		written, err = s.writer.WriteWorkerSidecarTags(ctx, destination, tags)
+		if err != nil {
+			return "", err
+		}
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		if !written {
+			return domain.WorkerJobSkipped, nil
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if err := s.store.UnlockWorkerSidecarProperties(ctx, asset.ID, locks); err != nil {
-		return "", err
+	if len(locks) > 0 {
+		if err := s.store.UnlockWorkerSidecarProperties(ctx, asset.ID, locks); err != nil {
+			return "", err
+		}
 	}
 	return domain.WorkerJobSuccess, nil
 }

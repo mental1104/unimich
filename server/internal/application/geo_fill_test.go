@@ -31,8 +31,10 @@ type geoSidecar struct {
 	tags     map[string]any
 }
 
-func (p *geoSidecar) WorkerSidecarLocks(context.Context, string) ([]string, error) {
-	return []string{"fork.geo-fill", "description"}, nil
+func (p *geoSidecar) WorkerSidecarForWrite(ctx context.Context, id string) (*ports.WorkerSidecarWriteAsset, error) {
+	asset, err := p.sidecarCancellationBoundary.WorkerSidecarForWrite(ctx, id)
+	asset.Exif.LockedProperties = []string{"fork.geo-fill", "description"}
+	return asset, err
 }
 func (p *geoSidecar) UnlockWorkerSidecarProperties(_ context.Context, _ string, locks []string) error {
 	p.released = locks

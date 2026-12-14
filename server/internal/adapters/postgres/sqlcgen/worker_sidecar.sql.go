@@ -20,7 +20,10 @@ func (q *Queries) DeleteWorkerSidecars(ctx context.Context, assetid string) erro
 }
 
 const unlockWorkerSidecarProperties = `-- name: UnlockWorkerSidecarProperties :exec
-UPDATE asset_exif SET "lockedProperties"=NULLIF(ARRAY(SELECT DISTINCT property FROM unnest("lockedProperties")property WHERE NOT property=ANY($1::varchar[])),'{}'::varchar[]) WHERE "assetId"=$2::uuid
+UPDATE asset_exif SET "lockedProperties"=NULLIF(ARRAY(
+ SELECT DISTINCT property FROM unnest("lockedProperties")property
+ WHERE property IN ('dateTimeOriginal','timeZone','fork.geo-fill') OR NOT property=ANY($1::varchar[])
+),'{}'::varchar[]) WHERE "assetId"=$2::uuid
 `
 
 type UnlockWorkerSidecarPropertiesParams struct {
@@ -50,38 +53,10 @@ const workerSidecarForWrite = `-- name: WorkerSidecarForWrite :one
 SELECT jsonb_build_object('ID',a.id,'OriginalPath',a."originalPath",'Files',COALESCE((SELECT jsonb_agg(jsonb_build_object('Path',f.path,'IsEdited',f."isEdited")) FROM asset_file f WHERE f."assetId"=a.id AND f.type='sidecar'),'[]'::jsonb),'Exif',to_jsonb(e)) FROM asset a JOIN asset_exif e ON e."assetId"=a.id WHERE a.id=$1 LIMIT 1
 `
 
-// 与原 getForSidecarWriteJob 一样必须存在 EXIF；文件数组仍包含编辑版，不能将其计数条件改成原始版是否存在。
+// 在同一快照读取 EXIF 和 lockedProperties，避免新锁配上旧的拍摄日期。文件数组仍包含编辑版。
 func (q *Queries) WorkerSidecarForWrite(ctx context.Context, id string) ([]byte, error) {
 	row := q.db.QueryRow(ctx, workerSidecarForWrite, id)
 	var jsonb_build_object []byte
 	err := row.Scan(&jsonb_build_object)
 	return jsonb_build_object, err
-}
-
-const workerSidecarLocks = `-- name: WorkerSidecarLocks :one
-SELECT COALESCE("lockedProperties",'{}'::varchar[])::varchar[] FROM asset_exif WHERE "assetId"=$1
-`
-
-// 编辑锁单独读取，不从前一份 EXIF 快照推断，保留两次查询之间的并发更新边界。
-func (q *Queries) WorkerSidecarLocks(ctx context.Context, assetid string) ([]string, error) {
-	row := q.db.QueryRow(ctx, workerSidecarLocks, assetid)
-	var column_1 []string
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const workerSidecarSource = `-- name: WorkerSidecarSource :one
-SELECT "originalPath","originalFileName" FROM asset WHERE id=$1 LIMIT 1
-`
-
-type WorkerSidecarSourceRow struct {
-	OriginalPath     string
-	OriginalFileName string
-}
-
-func (q *Queries) WorkerSidecarSource(ctx context.Context, id string) (WorkerSidecarSourceRow, error) {
-	row := q.db.QueryRow(ctx, workerSidecarSource, id)
-	var i WorkerSidecarSourceRow
-	err := row.Scan(&i.OriginalPath, &i.OriginalFileName)
-	return i, err
 }

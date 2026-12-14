@@ -31,22 +31,10 @@ func (p *sidecarWriteProbe) WorkerSidecarForWrite(ctx context.Context, id string
 	return p.IdentityStore.WorkerSidecarForWrite(ctx, id)
 }
 
-// WorkerSidecarLocks 在 ctx 下记录独立锁读取，不从资产快照模拟锁字段。
-func (p *sidecarWriteProbe) WorkerSidecarLocks(ctx context.Context, id string) ([]string, error) {
-	p.trace = append(p.trace, []any{"locks"})
-	return p.IdentityStore.WorkerSidecarLocks(ctx, id)
-}
-
 // SaveWorkerSidecar 在 ctx 下真实 upsert；触发器失败后仍保留此前已写文件。
 func (p *sidecarWriteProbe) SaveWorkerSidecar(ctx context.Context, id, path string) error {
 	p.trace = append(p.trace, []any{"save"})
 	return p.IdentityStore.SaveWorkerSidecar(ctx, id, path)
-}
-
-// WorkerSidecarSource 记录落盘后的独立文件名读取，不能合并到第一条查询。
-func (p *sidecarWriteProbe) WorkerSidecarSource(ctx context.Context, id string) (*ports.WorkerSidecarSource, error) {
-	p.trace = append(p.trace, []any{"source"})
-	return p.IdentityStore.WorkerSidecarSource(ctx, id)
 }
 
 // UnlockWorkerSidecarProperties 在 ctx 下记录实际 properties 后提交原解锁 SQL，不修改调用方切片。
@@ -117,7 +105,7 @@ func TestWorkerSidecarWriteProtocolCase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	raw, err := os.ReadFile("/tmp/worker-sidecar-write-original.json")
+	raw, err := os.ReadFile("/tmp/worker-sidecar-write-expected.json")
 	if err != nil {
 		t.Fatal(err)
 	}

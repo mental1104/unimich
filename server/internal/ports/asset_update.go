@@ -15,10 +15,8 @@ type AssetUpdateStore interface {
 	MutationState(ctx context.Context, id string) (domain.AssetMutationState, error)
 	// PatchAssetFields 在 ctx 下仅对 userID 的 ids 应用 patch，返回实际影响数；无字段时不触发更新。
 	PatchAssetFields(ctx context.Context, userID string, ids []string, patch domain.AssetFieldsPatch) (int64, error)
-	// PatchEXIF 在 ctx 下对 userID 的 ids 写 patch，single 决定单项 upsert 或原批量只更新既有 EXIF。
+	// PatchEXIF 在 ctx 下对 userID 的 ids 写 patch，时间编辑同步写入主表，普通批量编辑仅更新已有 EXIF。
 	PatchEXIF(ctx context.Context, userID string, ids []string, patch domain.EXIFPatch, single bool) error
-	// ShiftEXIF 在 ctx 下为 userID 的 ids 按 delta 分钟偏移日期，可选 zone 写入原时区文本。
-	ShiftEXIF(ctx context.Context, userID string, ids []string, delta int64, zone *string) error
 	// RemoveAssetAlbums 在 ctx 下移除 userID 拥有的 ids 的全部相簿关系，不删除资产。
 	RemoveAssetAlbums(ctx context.Context, userID string, ids []string) error
 }

@@ -1,3 +1,12 @@
+2026-12-14｜修复照片和视频改时后时间线、详情和智能相簿不一致
+- 来源 dev ef9a8ae53，集成到 fad3687c7。对照官方 v3.4.2 的 asset.service.ts 和 Web 改时弹窗，未同步上游。保留 Fork 的智能相簿、共享、位置补录和旁车任务。原有单项和批量 PUT 的地址、请求结构、权限、成功状态及分钟单位不变。无迁移、SDK 或移动端变更。
+- server 的 asset_update 用同一事务写入 EXIF、拍摄瞬间和当地时间。按 ID 排序加锁后读取最新日期，补齐缺失 EXIF，明确换区时按目标时刻换算当地时间，非法时区拒绝写入。worker_sidecar_write 和 worker_metadata 持久保留人工日期及其时区，重新提取时核验时间快照，旁车并发写入发现新编辑时最多追写一次。更新对应查询、sqlcgen 和测试。日期锁在回退时仍要保留。
+- webui 的 AssetChangeDateModal、AssetSelectionChangeDateModal、timezone-utils 和列表刷新逻辑让平移默认保留时区，支持单独换区，按目标日期解析夏令时和非整小时偏移，保存后刷新详情、时间线和搜索。批量设定绝对时间继续将所选项设为同一时间。
+- Mac mini 复用 Go 与 Web 依赖。sqlc 1.31.1、Linux amd64 go vet、Go 定向 12 项、隔离 PostgreSQL 17.11 的并发、跨日、空 EXIF、补位、重提取和 HTTP 回归通过。HTTP 测试使用模拟队列和旁车读写。直接运行全量 domain 和 application 时，一项路由测试查找旧路径 docs/engineering/go-worker/inventory.json 失败，在隔离副本将 docs 指到现有 doc 后两包全通过。未改清单或该测试。
+- Web 3.4.2 的类型、Svelte、ESLint、23 个单测、5 个 Chromium 模拟接口场景及生产构建通过。未验证历史 Node 与真实 ExifTool 的差异测试、真实用户从浏览器提交至后台写盘的全链路、官方移动端及 iOS 真机。
+- Apple Container 构建 linux/amd64，合并已在线的小标题排序和拍摄分析来源后部署 API clock-edit-1214-r2、Worker clock-edit-1214-r1，NAS 导入配置摘要均匹配。并行更新的 cap-1214-r2 Worker 已核对仍包含改时修复。API 和 Worker 健康，两个改时入口匿名请求均为 401。Web 核验 1482 个文件，线上入口摘要 5857201ed6ee。Mac 端已清理本轮导入成功的 3 个镜像、传输包、临时构建副本与测试二进制，传输包之外的临时文件约 656 MiB，保留共享缓存、来源摘要与回退资料。
+- 如果时间或相簿匹配异常，暂停相关编辑，恢复 web-clock-edit-20261214/previous.tar.gz，参考 clock-edit-1214/api-r2.previous 和 worker-r1.previous 回退对应服务。若已有并行升级，基于当前版本单独撤销本次差异并重新构建，保留后续功能。程序回退不撤销已经确认的图库编辑。
+
 2026-12-14｜拍摄分析旁路与全库补提
 - 来源 dev ef9a8ae53，合入时对齐 3ea41bcce。参照官方 v3.4.2 元数据完成事件，未同步上游。保留 Go worker、现有元数据与缩略图主流程、旧白平衡兼容读写和 EXIF 权限。
 - server/internal/capture 按机型和布局为各字段注册 Go 提取器。capture-analysis 在元数据完成后接收原片白名单快照，capture-histogram 复用缩小前像素。历史通过原片、手机恢复或内容版本提取拍摄参数，未编辑预览生成四通道统计。直方图标注来源、色彩空间、尺寸和版本。新增详情字段见 openapi/README.md，未改客户端和官方 SDK。

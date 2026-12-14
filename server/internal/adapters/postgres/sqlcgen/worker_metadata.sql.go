@@ -272,27 +272,46 @@ func (q *Queries) RemoveWorkerMetadataMotionAlbums(ctx context.Context, id strin
 }
 
 const saveWorkerMetadataAsset = `-- name: SaveWorkerMetadataAsset :exec
-UPDATE asset SET duration=$1::float8,"localDateTime"=CASE WHEN $2::boolean THEN "localDateTime" ELSE $3::timestamptz END,"fileCreatedAt"=CASE WHEN $2::boolean THEN "fileCreatedAt" ELSE $4::timestamptz END,"fileModifiedAt"=$5::timestamptz,width=CASE WHEN $6::boolean THEN $7::float8 ELSE width END,height=CASE WHEN $8::boolean THEN $9::float8 ELSE height END WHERE id=$10::uuid
+WITH capture AS (
+ SELECT $12::boolean OR EXISTS(
+   SELECT 1 FROM asset_exif e WHERE e."assetId"=$11::uuid AND (
+     ('fork.geo-fill'=ANY(e."lockedProperties") AND NOT 'dateTimeOriginal'=ANY(e."lockedProperties"))
+     OR ('dateTimeOriginal'=ANY(e."lockedProperties") AND
+       (e."dateTimeOriginal" IS DISTINCT FROM $5::timestamptz OR e."timeZone" IS DISTINCT FROM $13::varchar))
+   )
+ ) AS keep
+)
+UPDATE asset SET duration=$1::float8,
+ "localDateTime"=CASE WHEN capture.keep OR ("fileCreatedAt","localDateTime") IS DISTINCT FROM ($2::timestamptz,$3::timestamptz)
+   THEN "localDateTime" ELSE $4::timestamptz END,
+ "fileCreatedAt"=CASE WHEN capture.keep OR ("fileCreatedAt","localDateTime") IS DISTINCT FROM ($2::timestamptz,$3::timestamptz)
+   THEN "fileCreatedAt" ELSE $5::timestamptz END,
+ "fileModifiedAt"=$6::timestamptz,width=CASE WHEN $7::boolean THEN $8::float8 ELSE width END,height=CASE WHEN $9::boolean THEN $10::float8 ELSE height END
+FROM capture WHERE id=$11::uuid
 `
 
 type SaveWorkerMetadataAssetParams struct {
-	Duration     *float64
-	KeepCapture  bool
-	LocalDate    time.Time
-	OriginalDate time.Time
-	Modified     time.Time
-	SetWidth     bool
-	Width        *float64
-	SetHeight    bool
-	Height       *float64
-	ID           string
+	Duration        *float64
+	PreviousCreated time.Time
+	PreviousLocal   time.Time
+	LocalDate       time.Time
+	OriginalDate    time.Time
+	Modified        time.Time
+	SetWidth        bool
+	Width           *float64
+	SetHeight       bool
+	Height          *float64
+	ID              string
+	KeepCapture     bool
+	Zone            *string
 }
 
-// 原资产写入单独提交；尺寸省略与NULL区分，编辑尺寸由调用方明确选择。
+// 原资产写入单独提交。重新核对当前 EXIF 锁和拍摄时间快照，避免解析期间的编辑或等待行锁期间提交的编辑被旧任务覆盖。
 func (q *Queries) SaveWorkerMetadataAsset(ctx context.Context, arg SaveWorkerMetadataAssetParams) error {
 	_, err := q.db.Exec(ctx, saveWorkerMetadataAsset,
 		arg.Duration,
-		arg.KeepCapture,
+		arg.PreviousCreated,
+		arg.PreviousLocal,
 		arg.LocalDate,
 		arg.OriginalDate,
 		arg.Modified,
@@ -301,6 +320,8 @@ func (q *Queries) SaveWorkerMetadataAsset(ctx context.Context, arg SaveWorkerMet
 		arg.SetHeight,
 		arg.Height,
 		arg.ID,
+		arg.KeepCapture,
+		arg.Zone,
 	)
 	return err
 }

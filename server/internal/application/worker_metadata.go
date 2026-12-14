@@ -181,25 +181,16 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 	if e != nil {
 		return "", e
 	}
-	if saved != nil && saved.GeoFill && saved.DateTimeOriginal != nil {
-		// 尤其无时区的相机照片，保留原有当地时间，不按补上的坐标重新解释。
-		dates = ports.WorkerMetadataDates{DateTimeOriginal: asset.FileCreatedAt, LocalDateTime: asset.LocalDateTime, TimeZone: saved.TimeZone}
-	} else if saved != nil && saved.DateTimeOriginal != nil {
-		zone := "UTC"
-		if saved.TimeZone != nil {
-			zone = *saved.TimeZone
-		}
-		if loc := workerMetadataSavedZone(zone); loc != nil {
-			instant := saved.DateTimeOriginal.Truncate(time.Millisecond).In(loc)
-			dates = ports.WorkerMetadataDates{DateTimeOriginal: instant, LocalDateTime: workerMetadataWallUTC(instant), TimeZone: saved.TimeZone}
-		}
+	keepCapture := false
+	if saved != nil {
+		dates, keepCapture = workerMetadataLockedDates(asset, *saved)
 	}
 	exif, update, e := s.prepare(ctx, asset, result, stats, dates, policy)
 	if e != nil {
 		return "", e
 	}
-	// 原数据库可能保留微秒，补位时不使用毫秒快照重写拍摄列。
-	update.KeepCapture = saved != nil && saved.GeoFill
+	update.KeepCapture = keepCapture
+	update.PreviousCreated, update.PreviousLocal = asset.FileCreatedAt, asset.LocalDateTime
 	if result.WhiteBalanceRead && asset.Type == "IMAGE" && asset.WhiteBalanceSource != "" {
 		exif["whiteBalance"] = result.WhiteBalance
 		exif["wbSource"] = asset.WhiteBalanceSource

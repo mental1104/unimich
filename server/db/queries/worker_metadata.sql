@@ -18,9 +18,24 @@ SELECT "dateTimeOriginal","timeZone",
  ('fork.geo-fill'=ANY("lockedProperties") AND NOT 'dateTimeOriginal'=ANY("lockedProperties"))::boolean AS geo_fill
 FROM asset_exif WHERE "assetId"=sqlc.arg(id)::uuid AND "lockedProperties" && ARRAY['dateTimeOriginal','fork.geo-fill']::varchar[];
 
--- 原资产写入单独提交；尺寸省略与NULL区分，编辑尺寸由调用方明确选择。
+-- 原资产写入单独提交。重新核对当前 EXIF 锁和拍摄时间快照，避免解析期间的编辑或等待行锁期间提交的编辑被旧任务覆盖。
 -- name: SaveWorkerMetadataAsset :exec
-UPDATE asset SET duration=sqlc.narg(duration)::float8,"localDateTime"=CASE WHEN sqlc.arg(keep_capture)::boolean THEN "localDateTime" ELSE sqlc.arg(local_date)::timestamptz END,"fileCreatedAt"=CASE WHEN sqlc.arg(keep_capture)::boolean THEN "fileCreatedAt" ELSE sqlc.arg(original_date)::timestamptz END,"fileModifiedAt"=sqlc.arg(modified)::timestamptz,width=CASE WHEN sqlc.arg(set_width)::boolean THEN sqlc.narg(width)::float8 ELSE width END,height=CASE WHEN sqlc.arg(set_height)::boolean THEN sqlc.narg(height)::float8 ELSE height END WHERE id=sqlc.arg(id)::uuid;
+WITH capture AS (
+ SELECT sqlc.arg(keep_capture)::boolean OR EXISTS(
+   SELECT 1 FROM asset_exif e WHERE e."assetId"=sqlc.arg(id)::uuid AND (
+     ('fork.geo-fill'=ANY(e."lockedProperties") AND NOT 'dateTimeOriginal'=ANY(e."lockedProperties"))
+     OR ('dateTimeOriginal'=ANY(e."lockedProperties") AND
+       (e."dateTimeOriginal" IS DISTINCT FROM sqlc.arg(original_date)::timestamptz OR e."timeZone" IS DISTINCT FROM sqlc.narg(zone)::varchar))
+   )
+ ) AS keep
+)
+UPDATE asset SET duration=sqlc.narg(duration)::float8,
+ "localDateTime"=CASE WHEN capture.keep OR ("fileCreatedAt","localDateTime") IS DISTINCT FROM (sqlc.arg(previous_created)::timestamptz,sqlc.arg(previous_local)::timestamptz)
+   THEN "localDateTime" ELSE sqlc.arg(local_date)::timestamptz END,
+ "fileCreatedAt"=CASE WHEN capture.keep OR ("fileCreatedAt","localDateTime") IS DISTINCT FROM (sqlc.arg(previous_created)::timestamptz,sqlc.arg(previous_local)::timestamptz)
+   THEN "fileCreatedAt" ELSE sqlc.arg(original_date)::timestamptz END,
+ "fileModifiedAt"=sqlc.arg(modified)::timestamptz,width=CASE WHEN sqlc.arg(set_width)::boolean THEN sqlc.narg(width)::float8 ELSE width END,height=CASE WHEN sqlc.arg(set_height)::boolean THEN sqlc.narg(height)::float8 ELSE height END
+FROM capture WHERE id=sqlc.arg(id)::uuid;
 
 -- 原EXIF与可选流/关键帧单条CTE，冲突时逐列保留被锁旧值；不改lockedProperties。
 -- name: SaveWorkerMetadataExif :exec

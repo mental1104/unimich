@@ -7,7 +7,63 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 )
+
+const assetCaptureEdits = `-- name: AssetCaptureEdits :many
+SELECT a.id, a."fileCreatedAt", a."localDateTime", e."timeZone",
+ (coalesce($1::text::timestamptz,
+   CASE WHEN isfinite(e."dateTimeOriginal") THEN e."dateTimeOriginal" ELSE a."fileCreatedAt" END)
+   + ($2::bigint::text||' minute')::interval)::timestamptz AS instant
+FROM public.asset a LEFT JOIN public.asset_exif e ON e."assetId"=a.id
+WHERE a."ownerId"=$3::uuid AND a.id=ANY($4::uuid[])
+`
+
+type AssetCaptureEditsParams struct {
+	OriginalDate *string
+	Delta        int64
+	UserID       string
+	Ids          []string
+}
+
+type AssetCaptureEditsRow struct {
+	ID            string
+	FileCreatedAt time.Time
+	LocalDateTime time.Time
+	TimeZone      *string
+	Instant       time.Time
+}
+
+func (q *Queries) AssetCaptureEdits(ctx context.Context, arg AssetCaptureEditsParams) ([]AssetCaptureEditsRow, error) {
+	rows, err := q.db.Query(ctx, assetCaptureEdits,
+		arg.OriginalDate,
+		arg.Delta,
+		arg.UserID,
+		arg.Ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssetCaptureEditsRow{}
+	for rows.Next() {
+		var i AssetCaptureEditsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FileCreatedAt,
+			&i.LocalDateTime,
+			&i.TimeZone,
+			&i.Instant,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const assetMutationState = `-- name: AssetMutationState :one
 SELECT id,"ownerId",type,visibility,"originalPath","livePhotoVideoId" FROM public.asset WHERE id=$1
@@ -36,37 +92,61 @@ func (q *Queries) AssetMutationState(ctx context.Context, id string) (AssetMutat
 	return i, err
 }
 
+const lockAssetCapture = `-- name: LockAssetCapture :many
+SELECT id FROM public.asset
+WHERE "ownerId"=$1::uuid AND id=ANY($2::uuid[])
+ORDER BY id FOR UPDATE
+`
+
+type LockAssetCaptureParams struct {
+	UserID string
+	Ids    []string
+}
+
+// 在读取旧日期之前按主键排序加锁，等待并发编辑后下一条语句能看到其提交值。
+func (q *Queries) LockAssetCapture(ctx context.Context, arg LockAssetCaptureParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockAssetCapture, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const patchAssetEditEXIF = `-- name: PatchAssetEditEXIF :exec
 UPDATE public.asset_exif e SET
  description=COALESCE($1::text,e.description),
- "dateTimeOriginal"=CASE WHEN $2::boolean THEN $3::text::timestamptz ELSE e."dateTimeOriginal" END,
- "timeZone"=COALESCE($4::varchar,e."timeZone"),
- latitude=COALESCE($5::float8,e.latitude),longitude=COALESCE($6::float8,e.longitude),
- rating=CASE WHEN $7::boolean THEN $8::int ELSE e.rating END,
- "lockedProperties"=NULLIF(ARRAY(SELECT DISTINCT unnest(e."lockedProperties"||$9::varchar[])),'{}'::varchar[])
-WHERE e."assetId"=ANY($10::uuid[]) AND EXISTS(SELECT 1 FROM public.asset a WHERE a.id=e."assetId" AND a."ownerId"=$11::uuid)
+ latitude=COALESCE($2::float8,e.latitude),longitude=COALESCE($3::float8,e.longitude),
+ rating=CASE WHEN $4::boolean THEN $5::int ELSE e.rating END,
+ "lockedProperties"=NULLIF(ARRAY(SELECT DISTINCT unnest(e."lockedProperties"||$6::varchar[])),'{}'::varchar[])
+WHERE e."assetId"=ANY($7::uuid[]) AND EXISTS(SELECT 1 FROM public.asset a WHERE a.id=e."assetId" AND a."ownerId"=$8::uuid)
 `
 
 type PatchAssetEditEXIFParams struct {
-	Description  *string
-	SetDate      bool
-	OriginalDate *string
-	Zone         *string
-	Latitude     *float64
-	Longitude    *float64
-	SetRating    bool
-	Rating       *int32
-	Properties   []string
-	Ids          []string
-	UserID       string
+	Description *string
+	Latitude    *float64
+	Longitude   *float64
+	SetRating   bool
+	Rating      *int32
+	Properties  []string
+	Ids         []string
+	UserID      string
 }
 
 func (q *Queries) PatchAssetEditEXIF(ctx context.Context, arg PatchAssetEditEXIFParams) error {
 	_, err := q.db.Exec(ctx, patchAssetEditEXIF,
 		arg.Description,
-		arg.SetDate,
-		arg.OriginalDate,
-		arg.Zone,
 		arg.Latitude,
 		arg.Longitude,
 		arg.SetRating,
@@ -130,71 +210,78 @@ func (q *Queries) RemoveMutableAssetAlbums(ctx context.Context, arg RemoveMutabl
 	return err
 }
 
-const shiftAssetEditEXIF = `-- name: ShiftAssetEditEXIF :exec
-UPDATE public.asset_exif e SET
- "dateTimeOriginal"=e."dateTimeOriginal"+($1::bigint::text||' minute')::interval,
- "timeZone"=COALESCE($2::varchar,e."timeZone"),
- "lockedProperties"=NULLIF(ARRAY(SELECT DISTINCT unnest(e."lockedProperties"||ARRAY['dateTimeOriginal','timeZone']::varchar[])),'{}'::varchar[])
-WHERE e."assetId"=ANY($3::uuid[]) AND EXISTS(SELECT 1 FROM public.asset a WHERE a.id=e."assetId" AND a."ownerId"=$4::uuid)
+const saveAssetCapture = `-- name: SaveAssetCapture :execrows
+WITH input AS (
+ SELECT unnest($2::uuid[]) AS id, unnest($3::timestamptz[]) AS instant,
+        unnest($4::varchar[]) AS zone, unnest($5::timestamptz[]) AS wall
+), saved AS (
+ INSERT INTO public.asset_exif ("assetId","dateTimeOriginal","timeZone","lockedProperties")
+ SELECT a.id, i.instant, i.zone, ARRAY['dateTimeOriginal','timeZone']::varchar[]
+ FROM public.asset a JOIN input i ON a.id=i.id WHERE a."ownerId"=$1::uuid
+ ON CONFLICT ("assetId") DO UPDATE SET
+  "dateTimeOriginal"=excluded."dateTimeOriginal", "timeZone"=excluded."timeZone",
+  "lockedProperties"=ARRAY(SELECT DISTINCT unnest(asset_exif."lockedProperties"||excluded."lockedProperties"))
+ RETURNING "assetId"
+)
+UPDATE public.asset a SET "fileCreatedAt"=i.instant,"localDateTime"=i.wall
+FROM input i JOIN saved s ON s."assetId"=i.id WHERE a.id=i.id AND a."ownerId"=$1::uuid
 `
 
-type ShiftAssetEditEXIFParams struct {
-	Delta  int64
-	Zone   *string
-	Ids    []string
-	UserID string
+type SaveAssetCaptureParams struct {
+	UserID   string
+	Ids      []string
+	Instants []time.Time
+	Zones    []string
+	Walls    []time.Time
 }
 
-func (q *Queries) ShiftAssetEditEXIF(ctx context.Context, arg ShiftAssetEditEXIFParams) error {
-	_, err := q.db.Exec(ctx, shiftAssetEditEXIF,
-		arg.Delta,
-		arg.Zone,
-		arg.Ids,
+// 两张表使用同一组时刻，已有位置和其它手动编辑锁原样保留。
+func (q *Queries) SaveAssetCapture(ctx context.Context, arg SaveAssetCaptureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveAssetCapture,
 		arg.UserID,
+		arg.Ids,
+		arg.Instants,
+		arg.Zones,
+		arg.Walls,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertAssetEditEXIF = `-- name: UpsertAssetEditEXIF :exec
-INSERT INTO public.asset_exif ("assetId",description,"dateTimeOriginal","timeZone",latitude,longitude,rating,"lockedProperties")
-SELECT a.id,COALESCE($1::text,''),$2::text::timestamptz,$3::varchar,
-$4::float8,$5::float8,$6::int,$7::varchar[]
-FROM public.asset a WHERE a.id=$8::uuid AND a."ownerId"=$9::uuid
+INSERT INTO public.asset_exif ("assetId",description,latitude,longitude,rating,"lockedProperties")
+SELECT a.id,COALESCE($1::text,''),
+$2::float8,$3::float8,$4::int,$5::varchar[]
+FROM public.asset a WHERE a.id=$6::uuid AND a."ownerId"=$7::uuid
 ON CONFLICT ("assetId") DO UPDATE SET
  description=COALESCE($1::text,asset_exif.description),
- "dateTimeOriginal"=CASE WHEN $10::boolean THEN EXCLUDED."dateTimeOriginal" ELSE asset_exif."dateTimeOriginal" END,
- "timeZone"=COALESCE($3::varchar,asset_exif."timeZone"),
- latitude=COALESCE($4::float8,asset_exif.latitude),longitude=COALESCE($5::float8,asset_exif.longitude),
- rating=CASE WHEN $11::boolean THEN EXCLUDED.rating ELSE asset_exif.rating END,
- "lockedProperties"=NULLIF(ARRAY(SELECT DISTINCT unnest(asset_exif."lockedProperties"||$7::varchar[])),'{}'::varchar[])
+ latitude=COALESCE($2::float8,asset_exif.latitude),longitude=COALESCE($3::float8,asset_exif.longitude),
+ rating=CASE WHEN $8::boolean THEN EXCLUDED.rating ELSE asset_exif.rating END,
+ "lockedProperties"=NULLIF(ARRAY(SELECT DISTINCT unnest(asset_exif."lockedProperties"||$5::varchar[])),'{}'::varchar[])
 `
 
 type UpsertAssetEditEXIFParams struct {
-	Description  *string
-	OriginalDate *string
-	Zone         *string
-	Latitude     *float64
-	Longitude    *float64
-	Rating       *int32
-	Properties   []string
-	ID           string
-	UserID       string
-	SetDate      bool
-	SetRating    bool
+	Description *string
+	Latitude    *float64
+	Longitude   *float64
+	Rating      *int32
+	Properties  []string
+	ID          string
+	UserID      string
+	SetRating   bool
 }
 
 func (q *Queries) UpsertAssetEditEXIF(ctx context.Context, arg UpsertAssetEditEXIFParams) error {
 	_, err := q.db.Exec(ctx, upsertAssetEditEXIF,
 		arg.Description,
-		arg.OriginalDate,
-		arg.Zone,
 		arg.Latitude,
 		arg.Longitude,
 		arg.Rating,
 		arg.Properties,
 		arg.ID,
 		arg.UserID,
-		arg.SetDate,
 		arg.SetRating,
 	)
 	return err

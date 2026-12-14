@@ -7,8 +7,9 @@ import (
 
 // WorkerSidecarExif 是写入用的原 EXIF 快照；指针/切片的 nil 保留数据库 NULL，不能变成字段未选中。
 type WorkerSidecarExif struct {
-	Description                             string
-	DateTimeOriginal, TimeZone, Make, Model *string
+	Description                string
+	DateTimeOriginal, TimeZone *string
+	LockedProperties           []string
 	// PostgreSQL JSON 将非有限浮点数表示为字符串；这里只透传，不把原库合法值解码成 Go float 后报错。
 	Latitude, Longitude json.RawMessage
 	Rating              *int
@@ -21,15 +22,10 @@ type WorkerSidecarWriteAsset struct {
 	Exif WorkerSidecarExif
 }
 
-// WorkerSidecarSource 是写入后重新读取的原文件名；读取时点不能提前到写入前。
-type WorkerSidecarSource struct{ OriginalPath, OriginalFileName string }
-
 // WorkerSidecarWriteStore 在 ctx 下读取原快照和独立提交文件引用/编辑锁；不对整条流程加事务。
 type WorkerSidecarWriteStore interface {
 	WorkerSidecarForWrite(ctx context.Context, id string) (*WorkerSidecarWriteAsset, error)
-	WorkerSidecarLocks(ctx context.Context, id string) ([]string, error)
 	SaveWorkerSidecar(ctx context.Context, id, path string) error
-	WorkerSidecarSource(ctx context.Context, id string) (*WorkerSidecarSource, error)
 	UnlockWorkerSidecarProperties(ctx context.Context, id string, properties []string) error
 }
 

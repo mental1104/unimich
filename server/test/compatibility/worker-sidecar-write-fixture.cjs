@@ -8,12 +8,45 @@ function quote(value){return "'"+String(value).replaceAll("'","''")+"'";}
 function setupFiles(f,binary){assert.equal(root,'/tmp/unimich-worker-sidecar-write-fixture');fs.rmSync(root,{recursive:true,force:true});fs.mkdirSync(root);fs.writeFileSync(root+'/original-sentinel','unchanged-1970-original');if(f.existing){execFileSync(binary,['-XMP:Description=old-description','-XMP:Rating=4',root+'/'+f.existing],{stdio:'pipe'});}if(f.blocked)fs.mkdirSync(root+'/blocked');}
 /** snapshot 独立读取锁/文件引用及真实 XMP 标签；排除系统时间字段，NULL 锁和空数组仍保持区别。 */
 async function snapshot(pool,binary){const locks=(await pool.query('SELECT "assetId",CASE WHEN "lockedProperties" IS NULL THEN NULL ELSE ARRAY(SELECT p FROM unnest("lockedProperties")p ORDER BY p) END AS locks,description,rating,tags FROM asset_exif ORDER BY "assetId"')).rows;const files=(await pool.query('SELECT "assetId",path,"isEdited" FROM asset_file ORDER BY "assetId","isEdited"')).rows;const xmp=[];for(const name of fs.readdirSync(root).sort()){if(!name.endsWith('.xmp')||!fs.statSync(root+'/'+name).isFile())continue;const result=JSON.parse(execFileSync(binary,['-j','-G1','-XMP:all',root+'/'+name],{encoding:'utf8'}))[0];delete result.SourceFile;xmp.push({name,tags:result});}assert.equal(fs.readFileSync(root+'/original-sentinel','utf8'),'unchanged-1970-original');return {locks,files,xmp};}
+/** 保留冻结的 Node 原始结果。Fork 在同一份快照读取锁，写入日期后核对最新值，重复运行仍保留时间锁。 */
+function expectPersistentDates(f) {
+ const dateKeys = ['dateTimeOriginal', 'timeZone'];
+ for (const step of f.steps) {
+  step.trace = step.trace.filter(([name]) => name !== 'locks');
+ }
+ if (!f.locks?.includes('dateTimeOriginal') || f.date === null) return;
+ const [first, second] = f.steps;
+ const locked = f.locks.filter(key => dateKeys.includes(key)).sort();
+ if (f.name === 'date-invalid-zone') {
+  for (const step of f.steps) {
+   step.trace = [['asset']];
+   step.outcome = 'skipped';
+   step.state.locks[0].locks = locked;
+   step.state.files = [];
+   step.state.xmp = [];
+  }
+  return;
+ }
+ const [, path, tags] = first.trace.find(([name]) => name === 'write');
+ first.trace = first.trace.flatMap(entry => {
+  if (entry[0] === 'source') return [['asset']];
+  if (entry[0] !== 'unlock') return [entry];
+  const release = entry[1].filter(key => !dateKeys.includes(key));
+  return release.length ? [['unlock', release]] : [];
+ });
+ first.state.locks[0].locks = locked;
+ second.trace = [['asset'], ['write', path, {DateTimeOriginal: tags.DateTimeOriginal}], ['asset']];
+ second.outcome = 'success';
+ second.state = first.state;
+}
 /** main 严格校验隔离环境后执行两次原业务或两次 Go 业务，观察真实文件与数据库终态。 */
 async function main(){
  assert.equal(process.env.UNIMICH_WORKER_SIDECAR_WRITE_TEST,'isolated');const url=new URL(process.env.UNIMICH_WORKER_TEST_DATABASE_URL);assert.equal(url.hostname,'127.0.0.1');assert(url.pathname.startsWith('/unimich_worker_test_'));
  const pool=new Pool({connectionString:url.toString()}),db=new Kysely(getKyselyConfig({connectionType:'url',url:url.toString()})),logger={setContext(){},warn(){},log(){},debug(){}},metadata=new MetadataRepository(logger),binary=await metadata.exiftool.options.exiftoolPath();
  try{const action=process.argv[2]||'original';if(action==='validate-go'){
   const reference=JSON.parse(fs.readFileSync('/tmp/worker-sidecar-write-original.json'));assert.equal(reference.cases.length,38);
+  reference.cases.forEach(expectPersistentDates);
+  fs.writeFileSync('/tmp/worker-sidecar-write-expected.json',JSON.stringify(reference));
   for(let index=0;index<reference.cases.length;index++){const f=reference.cases[index];process.env.TZ=f.zone||'UTC';setupFiles(f,binary);await pool.query(f.setup);
    process.stdout.write(execFileSync('/tmp/worker-sidecar-write.test',['-test.run','^TestWorkerSidecarWriteProtocolCase$','-test.v'],{encoding:'utf8',timeout:45000,env:{...process.env,UNIMICH_WORKER_SIDECAR_WRITE_CASE:String(index),UNIMICH_WORKER_TEST_EXIFTOOL:binary}}));
    assert.deepEqual(await snapshot(pool,binary),f.steps.at(-1).state);console.log(JSON.stringify({phase:'independent-sidecar-write-check',name:f.name}));

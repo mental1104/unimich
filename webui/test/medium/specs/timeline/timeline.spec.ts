@@ -187,43 +187,82 @@ test.describe('timeline', () => {
       await expect(app.timeline.albumPicker.selectAlbumsTitle).toHaveCount(0);
     });
 
-    test('change date sends the chosen date in the chosen time zone', async ({ page, data, api, app }) => {
-      const assets = data.addTimeline({ years: 1 });
-      await page.goto(Route.photos());
-
-      await app.timeline.select(assets[0]);
-      await app.timeline.selectionBar.changeDate();
-      await app.timeline.changeDate.dateInput.fill('2024-07-01T00:00');
-      await app.timeline.changeDate.timezoneInput.fill('Europe/Berlin');
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('Enter');
-      await app.timeline.changeDate.confirmButton.click();
-
-      await expect(app.timeline.selected).toHaveCount(0);
-      expect(api.updateAssets).toHaveBeenCalledWith({
-        body: { ids: [assets[0].id], dateTimeOriginal: '2024-07-01T00:00:00.000+02:00' },
+    test.describe('change date', () => {
+      test.beforeEach(async ({ context, api }) => {
+        api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+        await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
       });
-    });
+      test('sends the chosen date in the chosen time zone', async ({ page, data, api, app }) => {
+        const assets = data.addTimeline({ years: 1 });
+        await page.goto(Route.photos());
 
-    test('change date by offset sends the offset in minutes', async ({ page, data, api, app }) => {
-      const assets = data.addTimeline({ years: 1 });
-      await page.goto(Route.photos());
+        await app.timeline.select(assets[0]);
+        await app.timeline.selectionBar.changeDate();
+        await app.timeline.changeDate.dateInput.fill('2024-07-01T00:00');
+        await app.timeline.changeDate.timezoneInput.fill('Europe/Berlin');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await app.timeline.changeDate.confirmButton.click();
 
-      await app.timeline.select(assets[0]);
-      await app.timeline.thumbnail(assets[1]).click();
-      await app.timeline.selectionBar.changeDate();
-      await app.timeline.changeDate.offsetSwitch.click();
-      await app.timeline.changeDate.daysInput.fill('5');
-      await app.timeline.changeDate.hoursInput.fill('4');
-      await app.timeline.changeDate.minutesInput.fill('3');
-      await app.timeline.changeDate.confirmButton.click();
+        await expect(app.timeline.selected).toHaveCount(0);
+        expect(api.updateAssets).toHaveBeenCalledWith({
+          body: { ids: [assets[0].id], dateTimeOriginal: '2024-07-01T00:00:00.000+02:00' },
+        });
+      });
 
-      await expect(app.timeline.selected).toHaveCount(0);
-      expect(api.updateAssets).toHaveBeenCalledWith({
-        body: expect.objectContaining({
-          ids: [assets[0].id, assets[1].id],
-          dateTimeRelative: 5 * 24 * 60 + 4 * 60 + 3,
-        }),
+      test('by offset sends the offset in minutes', async ({ page, data, api, app }) => {
+        const assets = data.addTimeline({ years: 1 });
+        await page.goto(Route.photos());
+
+        await app.timeline.select(assets[0]);
+        await app.timeline.thumbnail(assets[1]).click();
+        await app.timeline.selectionBar.changeDate();
+        await app.timeline.changeDate.offsetSwitch.click();
+        await expect(app.timeline.changeDate.timezoneInput).toHaveValue('');
+        await expect(app.timeline.changeDate.confirmButton).toBeDisabled();
+        await app.timeline.changeDate.daysInput.fill('5');
+        await app.timeline.changeDate.hoursInput.fill('4');
+        await app.timeline.changeDate.minutesInput.fill('3');
+        const before = api.getTimeBuckets.calls.length;
+        await app.timeline.changeDate.confirmButton.click();
+
+        await expect(app.timeline.selected).toHaveCount(0);
+        await expect.poll(() => api.getTimeBuckets.calls.length).toBe(before + 1);
+        expect(api.updateAssets).toHaveBeenCalledWith({
+          body: {
+            ids: [assets[0].id, assets[1].id],
+            dateTimeRelative: 5 * 24 * 60 + 4 * 60 + 3,
+          },
+        });
+      });
+
+      test('by negative offset does not apply the browser zone', async ({ page, data, api, app }) => {
+        const assets = data.addTimeline({ years: 1 });
+        await page.goto(Route.photos());
+        await app.timeline.select(assets[0]);
+        await app.timeline.selectionBar.changeDate();
+        await app.timeline.changeDate.offsetSwitch.click();
+        await page.getByTitle('Toggle sign').click();
+        await app.timeline.changeDate.hoursInput.fill('8');
+        await app.timeline.changeDate.confirmButton.click();
+        await expect(app.timeline.selected).toHaveCount(0);
+        expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [assets[0].id], dateTimeRelative: -480 } });
+      });
+
+      test('by offset supports explicitly changing only the zone', async ({ page, data, api, app }) => {
+        const assets = data.addTimeline({ years: 1 });
+        await page.goto(Route.photos());
+        await app.timeline.select(assets[0]);
+        await app.timeline.selectionBar.changeDate();
+        await app.timeline.changeDate.offsetSwitch.click();
+        await app.timeline.changeDate.timezoneInput.fill('Asia/Shanghai');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await app.timeline.changeDate.confirmButton.click();
+        await expect(app.timeline.selected).toHaveCount(0);
+        expect(api.updateAssets).toHaveBeenCalledWith({
+          body: { ids: [assets[0].id], dateTimeRelative: 0, timeZone: 'Asia/Shanghai' },
+        });
       });
     });
 

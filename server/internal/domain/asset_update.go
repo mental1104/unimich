@@ -13,6 +13,7 @@ type AssetFieldsPatch struct {
 // EXIFPatch 保存用户编辑的原始日期和具体值，日期字符串继续交给原 PostgreSQL 类型解析。
 // RatingSet 区分未提供与 null，Zone 只由已验证请求或原固定时区提取规则构造。
 type EXIFPatch struct {
+	RelativeMinutes         int64
 	Description, Date, Zone *string
 	Latitude, Longitude     *float64
 	RatingSet               bool

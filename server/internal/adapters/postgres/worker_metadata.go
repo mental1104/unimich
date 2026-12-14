@@ -33,7 +33,7 @@ func (s *IdentityStore) WorkerMetadataAsset(ctx context.Context, id string) (*po
 	if e != nil {
 		return nil, workerStoreFailure(e)
 	}
-	out := &ports.WorkerMetadataAsset{WhiteBalanceSource: row.WbSource, ID: row.ID, OwnerID: row.OwnerId, ClusterGroupID: row.ClusterGroupId, Type: row.Type, OriginalPath: row.OriginalPath, OriginalFileName: row.OriginalFileName, LocalDateTime: row.LocalDateTime.Truncate(time.Millisecond), FileCreatedAt: row.FileCreatedAt.Truncate(time.Millisecond), FileModifiedAt: row.FileModifiedAt.Truncate(time.Millisecond), Width: row.Width, Height: row.Height, IsEdited: row.IsEdited, IsExternal: row.IsExternal, LibraryID: row.LibraryId, LivePhotoVideoID: row.LivePhotoVideoId, BackupChecksum: row.BackupChecksum, BackupMetadata: row.BackupMetadata}
+	out := &ports.WorkerMetadataAsset{WhiteBalanceSource: row.WbSource, ID: row.ID, OwnerID: row.OwnerId, ClusterGroupID: row.ClusterGroupId, Type: row.Type, OriginalPath: row.OriginalPath, OriginalFileName: row.OriginalFileName, LocalDateTime: row.LocalDateTime, FileCreatedAt: row.FileCreatedAt, FileModifiedAt: row.FileModifiedAt.Truncate(time.Millisecond), Width: row.Width, Height: row.Height, IsEdited: row.IsEdited, IsExternal: row.IsExternal, LibraryID: row.LibraryId, LivePhotoVideoID: row.LivePhotoVideoId, BackupChecksum: row.BackupChecksum, BackupMetadata: row.BackupMetadata}
 	if row.IsRaw != nil {
 		out.IsRaw = *row.IsRaw
 	}
@@ -69,7 +69,12 @@ func (s *IdentityStore) WorkerMetadataSavedDate(ctx context.Context, id string) 
 
 // SaveWorkerMetadataAsset 在ctx下独立提交原资产时间/时长/可选尺寸，不把EXIF失败伪装成整任务回滚。
 func (s *IdentityStore) SaveWorkerMetadataAsset(ctx context.Context, value ports.WorkerMetadataAssetUpdate) error {
-	return workerStoreFailure(s.queries.SaveWorkerMetadataAsset(ctx, sqlcgen.SaveWorkerMetadataAssetParams{KeepCapture: value.KeepCapture, ID: value.ID, Duration: value.Duration, LocalDate: value.Dates.LocalDateTime, OriginalDate: value.Dates.DateTimeOriginal, Modified: value.ModifiedAt, SetWidth: value.SetWidth, Width: value.Width, SetHeight: value.SetHeight, Height: value.Height}))
+	return workerStoreFailure(s.queries.SaveWorkerMetadataAsset(ctx, sqlcgen.SaveWorkerMetadataAssetParams{
+		ID: value.ID, Duration: value.Duration, Modified: value.ModifiedAt,
+		PreviousCreated: value.PreviousCreated, PreviousLocal: value.PreviousLocal, KeepCapture: value.KeepCapture,
+		LocalDate: value.Dates.LocalDateTime, OriginalDate: value.Dates.DateTimeOriginal, Zone: value.Dates.TimeZone,
+		SetWidth: value.SetWidth, Width: value.Width, SetHeight: value.SetHeight, Height: value.Height,
+	}))
 }
 
 // SaveWorkerMetadataExif 在ctx下执行原单条多表CTE；nil流参数表示不更新该表，不删除旧流。

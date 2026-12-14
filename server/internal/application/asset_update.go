@@ -138,25 +138,19 @@ func (s *AssetUpdate) Bulk(ctx context.Context, actor domain.Actor, update domai
 	if e := s.requireMutable(ctx, actor, update.IDs); e != nil {
 		return e
 	}
-	sidecar := editedEXIF(update.EXIF)
-	if sidecar {
-		if e := s.store.PatchEXIF(ctx, actor.User.ID, update.IDs, update.EXIF, false); e != nil {
-			return e
-		}
+	patch := update.EXIF
+	patch.Zone = update.Zone
+	if patch.Zone == nil && patch.Date != nil {
+		patch.Zone = fixedAssetZone(*patch.Date)
 	}
-	zone := update.Zone
-	if zone == nil && update.EXIF.Date != nil {
-		zone = fixedAssetZone(*update.EXIF.Date)
-	}
-	delta := int64(0)
 	if update.Relative != nil {
-		delta = *update.Relative
+		patch.RelativeMinutes = *update.Relative
 	}
-	if delta != 0 || zone != nil {
-		if e := s.store.ShiftEXIF(ctx, actor.User.ID, update.IDs, delta, zone); e != nil {
+	sidecar := editedEXIF(patch)
+	if sidecar {
+		if e := s.store.PatchEXIF(ctx, actor.User.ID, update.IDs, patch, false); e != nil {
 			return e
 		}
-		sidecar = true
 	}
 	if _, e := s.store.PatchAssetFields(ctx, actor.User.ID, update.IDs, update.Fields); e != nil {
 		return e
@@ -194,7 +188,7 @@ func (s *AssetUpdate) Bulk(ctx context.Context, actor domain.Actor, update domai
 
 // editedEXIF 判断 patch 是否包含原可写 EXIF 字段；显式 null 评级与空 description 都需要旁车处理。
 func editedEXIF(patch domain.EXIFPatch) bool {
-	return patch.Description != nil || patch.Date != nil || patch.Latitude != nil || patch.Longitude != nil || patch.RatingSet || patch.Zone != nil
+	return patch.RelativeMinutes != 0 || patch.Description != nil || patch.Date != nil || patch.Latitude != nil || patch.Longitude != nil || patch.RatingSet || patch.Zone != nil
 }
 
 // assetFixedZoneShape 沿用当前 Luxon ISO 日期/时间及显式偏移形状，只提取固定区，不把 IANA 括号区当固定区。
@@ -221,7 +215,7 @@ func fixedAssetZone(value string) *string {
 		if total != 0 {
 			zone = fmt.Sprintf("UTC%s%d", sign, total/60)
 			if total%60 != 0 {
-				zone += fmt.Sprintf(":%d", total%60)
+				zone += fmt.Sprintf(":%02d", total%60)
 			}
 		}
 	}

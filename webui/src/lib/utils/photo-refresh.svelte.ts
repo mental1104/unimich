@@ -34,7 +34,9 @@ export function applyPhotoChanges(assets: AssetResponseDto[], changes: Map<strin
 
 export function leavesPhotoFilter(changes: Map<string, PhotoChange>, ratings?: string, favorite?: boolean) {
   const allowed = ratings?.split(',');
-  for (const { rating, isFavorite } of changes.values()) {
+  for (const { rating, isFavorite, dateChanged } of changes.values()) {
+    // 时间改动可能影响日期分组、排序和智能相簿成员，按原查询重新加载。
+    if (dateChanged) return true;
     if (rating !== undefined && allowed && !allowed.includes(String(rating ?? 0))) return true;
     if (isFavorite !== undefined && favorite !== undefined && isFavorite !== favorite) return true;
   }

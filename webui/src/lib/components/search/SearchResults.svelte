@@ -358,7 +358,8 @@
   onPhotoChanges((changes) => {
     applyPhotoChanges(allSearchResultAssets, changes);
     // 待整理还取决于已保存搜索的排除规则，需重新计算范围与总数。
-    for (const { rating, isFavorite } of changes.values()) {
+    for (const { rating, isFavorite, dateChanged } of changes.values()) {
+      if (dateChanged) return onSearchQueryUpdate();
       if (collection) {
         if (pending || (rating !== undefined && collection.ratings && !collection.ratings.includes(rating))) {
           return onSearchQueryUpdate();

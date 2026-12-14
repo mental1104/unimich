@@ -1,4 +1,5 @@
-import { DateTime, Duration } from 'luxon';
+import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+import { DateTime, FixedOffsetZone } from 'luxon';
 
 export type ZoneOption = {
   /**
@@ -38,38 +39,30 @@ export type ZoneOption = {
 };
 
 const userTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-const knownTimezones = Intl.supportedValuesOf('timeZone');
+const knownTimezones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
 
-export function getTimezones(selectedDate: string) {
-  // Use a fixed modern date to calculate stable timezone offsets for the list
-  // This ensures that the offsets shown in the combobox are always current,
-  // regardless of the historical date selected by the user.
-  return knownTimezones
+export function getTimezones(selectedDate: string, initialTimeZone?: string) {
+  // 服务端可能只保存了 UTC+8 等固定偏移，不能默默换成某个采用夏令时的地区。
+  const zones =
+    initialTimeZone && !knownTimezones.includes(initialTimeZone)
+      ? [...knownTimezones, initialTimeZone]
+      : knownTimezones;
+  return zones
     .map((zone) => zoneOptionForDate(zone, selectedDate))
     .filter((zone) => zone.valid)
     .sort((zoneA, zoneB) => sortTwoZones(zoneA, zoneB));
 }
 
-export function getModernOffsetForZoneAndDate(
-  zone: string,
-  dateString: string,
-): { offsetMinutes: number; offsetFormat: string } {
-  const dt = DateTime.fromISO(dateString, { zone });
-
-  // we determine the *modern* offset for this zone based on its current rules.
-  // To do this, we "move" the date to the current year, keeping the local time components.
-  // This allows Luxon to apply current-year DST rules.
-  const modernYearDt = dt.set({ year: DateTime.now().year });
-
-  // Calculate the offset at that modern year's date.
-  const modernOffsetMinutes = modernYearDt.setZone(zone, { keepLocalTime: true }).offset;
-  const modernOffsetFormat = modernYearDt.setZone(zone, { keepLocalTime: true }).toFormat('ZZ');
-
-  return { offsetMinutes: modernOffsetMinutes, offsetFormat: modernOffsetFormat };
+// 时间线的两个字段都以 UTC 分量存储，差值才是拍摄时的偏移，与浏览器所在时区无关。
+export function getTimelineEditDate(asset: Pick<TimelineAsset, 'localDateTime' | 'fileCreatedAt'>) {
+  const localDateTime = DateTime.fromObject(asset.localDateTime, { zone: 'utc' });
+  const fileCreatedAt = DateTime.fromObject(asset.fileCreatedAt, { zone: 'utc' });
+  const offset = Math.round(localDateTime.diff(fileCreatedAt, 'minutes').minutes);
+  if (!Number.isFinite(offset) || Math.abs(offset) > 14 * 60) return localDateTime;
+  return localDateTime.setZone(FixedOffsetZone.instance(offset), { keepLocalTime: true });
 }
 
 function zoneOptionForDate(zone: string, date: string) {
-  const { offsetMinutes, offsetFormat: zoneOffsetAtDate } = getModernOffsetForZoneAndDate(zone, date);
   // For validity, we still need to check if the exact date/time exists in the *original* timezone.
   // Use the fact that in DST gaps Luxon advances the missing time by an hour.
   // Ignore milliseconds:
@@ -87,8 +80,8 @@ function zoneOptionForDate(zone: string, date: string) {
   const valid = dateInTimezone.isValid && exists;
   return {
     value: zone,
-    offsetMinutes,
-    label: zone + ' (' + zoneOffsetAtDate + ')' + (valid ? '' : ' [invalid date!]'),
+    offsetMinutes: dateInTimezone.offset,
+    label: zone + ' (' + dateInTimezone.toFormat('ZZ') + ')' + (valid ? '' : ' [invalid date!]'),
     valid,
   };
 }
@@ -122,7 +115,10 @@ export function getPreferredTimeZone(
   selectedOption?: ZoneOption,
 ) {
   const offset = date.offset;
-  const previousSelection = timezones.find((item) => item.value === selectedOption?.value);
+  // 切换到夏令时跳过的时间时，保留原选择并阻止保存，避免自动换区。
+  const previousSelection =
+    selectedOption &&
+    (timezones.find((item) => item.value === selectedOption.value) ?? { ...selectedOption, valid: false });
   const fromInitialTimeZone = timezones.find((item) => item.value === initialTimeZone);
   const sameAsUserTimeZone = timezones.find((item) => item.offsetMinutes === offset && item.value === userTimeZone);
   const firstWithSameOffset = timezones.find((item) => item.offsetMinutes === offset);
@@ -136,16 +132,8 @@ export function getPreferredTimeZone(
 }
 
 export function toDatetime(selectedDate: string, selectedZone: ZoneOption) {
-  const dtComponents = DateTime.fromISO(selectedDate, { zone: 'utc' });
-
-  // Determine the modern, DST-aware offset for the selected IANA zone
-  const { offsetMinutes } = getModernOffsetForZoneAndDate(selectedZone.value, selectedDate);
-
-  // Construct the final ISO string with a fixed-offset zone.
-  const fixedOffsetZone = `UTC${offsetMinutes >= 0 ? '+' : ''}${Duration.fromObject({ minutes: offsetMinutes }).toFormat('hh:mm')}`;
-
-  // Create a DateTime object in this fixed-offset zone, preserving the local time.
-  return DateTime.fromObject(dtComponents.toObject(), { zone: fixedOffsetZone });
+  // 按目标日期的历史时区规则解析，交给 Luxon 处理负半小时等非整点偏移。
+  return DateTime.fromISO(selectedDate, { zone: selectedZone.value });
 }
 
 export function toIsoDate(selectedDate: string, selectedZone: ZoneOption) {
