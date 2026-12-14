@@ -131,3 +131,22 @@ test('keeps a cropped preview read-only, including drag, and withholds unedited 
   expect(methods).toEqual(['GET']);
   expect(api.updateAsset).not.toHaveBeenCalled();
 });
+
+test('hides composition review for a screenshot and for partial or invalid capture settings', async ({
+  page,
+  app,
+  data,
+}) => {
+  const screenshots = [
+    { fNumber: null, exposureTime: null },
+    { fNumber: 2.8, exposureTime: null },
+    { fNumber: null, exposureTime: '1/250' },
+    { fNumber: 4, exposureTime: '1/0' },
+  ].map((exifInfo) => factory.asset({ exifInfo }));
+  data.addAssets(screenshots);
+  for (const asset of screenshots) {
+    await page.goto(Route.viewAsset(asset));
+    await app.viewer.waitForAsset(asset);
+    await expect(page.getByRole('button', { name: 'composition_review.title', exact: true })).toHaveCount(0);
+  }
+});

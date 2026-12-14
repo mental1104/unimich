@@ -112,6 +112,12 @@ func main() {
 	} else {
 		queue = candidates(result.Rows)
 	}
+	// 仅移除不再符合条件的照片时，没有推理批次代为保存检查点。
+	if photoMode && len(queue) == 0 && len(result.Rows) != len(prev.Rows) {
+		if err = save(result); err != nil {
+			log.Fatal(err)
+		}
+	}
 	if *publish {
 		startProgress(len(queue), *limit)
 	}

@@ -147,7 +147,7 @@ export function cutsSubject(crop: Crop, points: Marker[]) {
 
 // 相机可能保存分数或十进制秒数，不按拍摄参数臆测运动或弃片。
 export function exposureSeconds(value?: string | null) {
-  const match = /^(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/.exec(value?.trim() ?? '');
+  const match = /^(\d+(?:\.\d+)?|\.\d+)(?:\/(\d+(?:\.\d+)?|\.\d+))?$/.exec(value?.trim() ?? '');
   if (!match) return;
   const seconds = Number(match[1]) / Number(match[2] ?? 1);
   return seconds > 0 && Number.isFinite(seconds) ? seconds : undefined;

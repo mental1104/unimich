@@ -102,7 +102,8 @@
       !authManager.isSharedLink &&
       !asset.isTrashed &&
       asset.type === AssetTypeEnum.Image &&
-      asset.visibility === AssetVisibility.Timeline,
+      asset.visibility === AssetVisibility.Timeline &&
+      review.hasCaptureExposure,
   );
   $effect(() => {
     if (!canReview || asset.id !== reviewId) reviewId = '';

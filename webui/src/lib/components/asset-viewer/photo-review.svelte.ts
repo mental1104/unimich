@@ -1,6 +1,7 @@
 import { estimateFocusPoints, projectRegion, type PhotoExif } from '#lib/utils/photo-review.ts';
 import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
 import type { ZoomImageWheelState } from '@zoom-image/core';
+import { exposureSeconds } from './composition-geometry.ts';
 
 export type ReviewFrame = {
   key: string;
@@ -28,6 +29,13 @@ export class PhotoReviewSession {
   constructor(getAsset: () => AssetResponseDto, getExif: () => PhotoExif | undefined) {
     this.getAsset = getAsset;
     this.getExif = getExif;
+  }
+
+  // 与摄影索引使用相同的拍摄参数，等当前照片的详情就绪再开放构图复盘。
+  get hasCaptureExposure() {
+    const exif = this.getExif();
+    const aperture = exif?.fNumber ?? 0;
+    return aperture > 0 && Number.isFinite(aperture) && exposureSeconds(exif?.exposureTime) !== undefined;
   }
 
   // 画框跟随正在显示的照片。侧栏只是控制入口之一，关闭时不销毁焦点和用户的开关选择。

@@ -396,7 +396,7 @@
     "deferred": "Awaiting retry",
     "device": "Batch device",
     "error": "Batch failed",
-    "hint": "Reviews subjects and light in timeline photos with previews. New results appear in Explore after each batch is published.",
+    "hint": "Only timeline photos with a preview, valid aperture and shutter speed are analyzed. New results appear in Explore after each batch is published.",
     "idle": "Idle",
     "node": "Photography enrichment",
     "publishing": "Publishing",

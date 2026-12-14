@@ -213,7 +213,7 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 
 ### 摄影专题与构图纠错
 
-`/api/fork/framing` 为 Go 服务端独立扩展，沿用账号鉴权，不改变官方 SDK。只针对本人在线、活动、未删除的时间线照片。共享链接无法使用。列表逐批核验 PostgreSQL 当前归属、状态和图像版本，不应用个人时间线排除条件。所有响应禁止共享缓存。
+`/api/fork/framing` 为 Go 服务端独立扩展，沿用账号鉴权，不改变官方 SDK。只针对本人在线、活动、未删除且同时具备有效光圈和快门的时间线照片。光圈值和曝光秒数必须为有限正数，曝光时间支持十进制或分数秒。共享链接无法使用。列表逐批核验 PostgreSQL 当前归属、状态、拍摄参数和图像版本，不应用个人时间线排除条件。所有响应禁止共享缓存。
 
 | 请求 | 权限 | 语义 |
 | --- | --- | --- |
@@ -227,15 +227,15 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 
 人像的 `analysis.points` 可能附带 `kind=silhouette`（可见人体轮廓的加权重心及外接框）、`shoulders`、`hips`、`knees`、`ankles`（左右同名关节中点）。与原有的 `person` 人体框中心、`face`、`eye` 和 `saliency` 分开使用。不会返回分割掩码。所有点都可缺失，客户端忽略不认识的 kind。
 
-`IMMICH_FORK_FRAMING_DIR` 默认为 `/photo-edit-workbench/.framing`。目录由部署方预先创建。发布端以原子替换方式提供已关闭、不依赖 WAL 的 `current.sqlite`，API 按请求只读打开。独立的 `feedback.sqlite` 保存个人纠错，替换或回退快照须保留它。未首次发布时可读取未分析单张和已确认项，存储不可用时返回 503。
+`IMMICH_FORK_FRAMING_DIR` 默认为 `/photo-edit-workbench/.framing`。目录由部署方预先创建。发布端以原子替换方式提供已关闭、不依赖 WAL 的 `current.sqlite`，API 按请求只读打开。独立的 `feedback.sqlite` 保存个人纠错，替换或回退快照须保留它。未首次发布时可读取符合条件的未分析单张和已确认项，存储不可用时返回 503。缺少有效光圈或快门时，列表跳过该项，单张读取和纠错返回 404，原反馈保留。
 
 ### 摄影富化进度
 
-`GET /api/admin/fork/photography-progress` 为仅管理员可读的 Fork 扩展，要求 `queue.read`，禁止缓存。返回当前可分析的本人时间线照片的 `total`、`completed`、`deferred`、`failed`，以及 `batchSize`、`batchDone`、`phase`、`device`、`generatedAt`。无有效快照时 `available=false`。不返回具体资产或账号信息，不改变官方 SDK。
+`GET /api/admin/fork/photography-progress` 为仅管理员可读的 Fork 扩展，要求 `queue.read`，禁止缓存。只统计具有预览和有效光圈、快门的本人时间线照片。返回 `total`、`completed`、`deferred`、`failed`，以及 `batchSize`、`batchDone`、`phase`、`device`、`generatedAt`。无有效快照时 `available=false`。不返回具体资产或账号信息，不改变官方 SDK。
 
 ### 主体与光影复盘
 
-沿用摄影专题的本人时间线权限、版本核验、缓存策略和分页范围。只返回当前版本已分析的照片。旧快照或未发布时列表为空，未分析、无权或详情缺失时单张返回 404。以下扩展不改官方 SDK。
+沿用摄影专题的本人时间线权限、光圈与快门要求、版本核验、缓存策略和分页范围。只返回当前版本已分析的照片。旧快照或未发布时列表为空，未分析、无权或详情缺失时单张返回 404。以下扩展不改官方 SDK。
 
 | 请求 | 权限 | 语义 |
 | --- | --- | --- |

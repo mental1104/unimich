@@ -75,10 +75,6 @@ func rank(a *asset) {
 	s := a.Scores
 	a.Snow = logistic((s[0] - .105 + .8*(s[0]-s[1]-.045)) / .024)
 	a.Portrait = logistic((s[2] + .02 + 1.2*(s[2]-s[3]-.055) + min(.085, math.Sqrt(a.Face)*.60)) / .026)
-	if !a.Camera {
-		a.Portrait *= .52
-		a.Snow *= .55
-	}
 }
 func syncCatalog(ctx context.Context, owner string, previous state) (state, error) {
 	now := time.Now()

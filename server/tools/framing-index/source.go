@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mental1104/immich/server/internal/domain"
 )
 
 const (
@@ -68,27 +70,27 @@ func stream(parent context.Context, q string, fn func([]string) error) error {
 }
 
 type asset struct {
-	ID, Version, Revision          string
-	Stamp                          int64
-	Face                           float64
-	SeedSnow, SeedPortrait, Camera bool
-	Scores                         [4]float64
-	Snow, Portrait                 float64
-	Analysis                       string
-	Review                         *reviewRecord
-	PhotoKey, PhotoAttemptKey      string
-	faces                          string
-	RidgeRevision                  int
-	BodyRevision, BodyAttempts     int
-	BodyNext                       int64
-	portraitConfirmed              bool
-	portraitRejected               bool
-	Attempts                       int
-	Next                           int64
-	Priority                       bool
-	snowConfirmed                  bool
-	manual                         *[2]float64
-	path                           string
+	ID, Version, Revision      string
+	Stamp                      int64
+	Face                       float64
+	SeedSnow, SeedPortrait     bool
+	Scores                     [4]float64
+	Snow, Portrait             float64
+	Analysis                   string
+	Review                     *reviewRecord
+	PhotoKey, PhotoAttemptKey  string
+	faces                      string
+	RidgeRevision              int
+	BodyRevision, BodyAttempts int
+	BodyNext                   int64
+	portraitConfirmed          bool
+	portraitRejected           bool
+	Attempts                   int
+	Next                       int64
+	Priority                   bool
+	snowConfirmed              bool
+	manual                     *[2]float64
+	path                       string
 }
 type state struct {
 	Owner, Revision string
@@ -116,30 +118,43 @@ func catalog(ctx context.Context, owner string) (map[string]*asset, error) {
  join album_user au on au."albumId"=b.id AND au.role='owner' AND au."userId"='` + owner + `'
  join album_asset m on m."albumId"=b.id where b."deletedAt" is null and b."albumName" in ('山川与雪山','人像照片') and b.description like '2026-11-22%快照不会自动更新。' group by 1)
  SELECT a.id,md5(encode(a.checksum,'hex')||':'||a."isEdited"::text||':'||f."updateId"::text),extract(epoch from a."fileCreatedAt")::bigint,
- substring(f.path from 14),coalesce(faces.fraction,0),coalesce(s.xmin::text,''),coalesce(seeds.snow,false),coalesce(seeds.portrait,false),coalesce(ex."fNumber">0 OR ex."exposureTime" is not null,false),coalesce(faces.boxes,'')
+ substring(f.path from 14),coalesce(faces.fraction,0),coalesce(s.xmin::text,''),coalesce(seeds.snow,false),coalesce(seeds.portrait,false),coalesce(ex."fNumber"::text,''),coalesce(btrim(ex."exposureTime", E' \t\n\r'),''),coalesce(faces.boxes,'')
  FROM asset a LEFT JOIN smart_search s ON s."assetId"=a.id JOIN asset_file f ON f."assetId"=a.id AND f.type='preview' AND f."isEdited"=a."isEdited"
  LEFT JOIN asset_exif ex on ex."assetId"=a.id LEFT JOIN faces on faces."assetId"=a.id LEFT JOIN seeds on seeds."assetId"=a.id
  WHERE a."ownerId"='` + owner + `' AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline" AND f.path LIKE '/data/thumbs/%'`
 	rows := map[string]*asset{}
+	seen := false
 	err = stream(ctx, q, func(f []string) error {
-		if len(f) != 10 || !uuid.MatchString(f[0]) || !strings.HasPrefix(f[3], owner+"/") || !safeThumb.MatchString(f[3]) || !strings.Contains(f[3], "/"+f[0]+"_") || len(f[1]) != 32 {
-			return errors.New("invalid or mismatched preview record")
-		}
-		stamp, e := strconv.ParseInt(f[2], 10, 64)
-		if e != nil {
-			return errors.New("invalid date")
-		}
-		face, e := strconv.ParseFloat(f[4], 64)
-		if e != nil {
-			return errors.New("invalid area")
-		}
-		rows[f[0]] = &asset{ID: f[0], Version: f[1], Revision: f[5], Stamp: stamp, Face: face, SeedSnow: f[6] == "t", SeedPortrait: f[7] == "t", Camera: f[8] == "t", faces: f[9], path: f[3]}
-		return nil
+		seen = true
+		return addCapture(rows, owner, f)
 	})
-	if err == nil && len(rows) == 0 {
+	if err == nil && !seen {
 		return nil, errors.New("empty catalog, retaining previous snapshot")
 	}
 	return rows, err
+}
+
+// 先筛选再合并检查点，防止截图从旧结果、人工反馈或重试队列重新进入分析。
+func addCapture(rows map[string]*asset, owner string, f []string) error {
+	if len(f) != 11 {
+		return errors.New("invalid catalog row")
+	}
+	if !domain.HasCaptureExposure(f[8], f[9]) {
+		return nil
+	}
+	if !uuid.MatchString(f[0]) || !strings.HasPrefix(f[3], owner+"/") || !safeThumb.MatchString(f[3]) || !strings.Contains(f[3], "/"+f[0]+"_") || len(f[1]) != 32 {
+		return errors.New("invalid or mismatched preview record")
+	}
+	stamp, e := strconv.ParseInt(f[2], 10, 64)
+	if e != nil {
+		return errors.New("invalid date")
+	}
+	face, e := strconv.ParseFloat(f[4], 64)
+	if e != nil {
+		return errors.New("invalid area")
+	}
+	rows[f[0]] = &asset{ID: f[0], Version: f[1], Revision: f[5], Stamp: stamp, Face: face, SeedSnow: f[6] == "t", SeedPortrait: f[7] == "t", faces: f[10], path: f[3]}
+	return nil
 }
 
 type vector [dim]float32
@@ -175,25 +190,23 @@ func vectors(ctx context.Context, owner string, rows map[string]*asset, ids []st
 	if !uuid.MatchString(owner) {
 		return errors.New("invalid account")
 	}
-	filter := ""
-	if len(ids) != len(rows) {
-		if len(ids) > 4096 {
-			for len(ids) > 0 {
-				n := min(len(ids), 4096)
-				if err := vectors(ctx, owner, rows, ids[:n], fn); err != nil {
-					return err
-				}
-				ids = ids[n:]
+	// 冷启动也只读取筛选后的向量。
+	if len(ids) > 4096 {
+		for len(ids) > 0 {
+			n := min(len(ids), 4096)
+			if err := vectors(ctx, owner, rows, ids[:n], fn); err != nil {
+				return err
 			}
-			return nil
+			ids = ids[n:]
 		}
-		for _, id := range ids {
-			if !uuid.MatchString(id) {
-				return errors.New("invalid asset")
-			}
-		}
-		filter = " AND a.id IN ('" + strings.Join(ids, "','") + "')"
+		return nil
 	}
+	for _, id := range ids {
+		if !uuid.MatchString(id) {
+			return errors.New("invalid asset")
+		}
+	}
+	filter := " AND a.id IN ('" + strings.Join(ids, "','") + "')"
 	q := `SELECT a.id,s.xmin::text,translate(encode(vector_send(s.embedding),'base64'),chr(10),'') FROM smart_search s JOIN asset a ON a.id=s."assetId" WHERE a."ownerId"='` + owner + `' and a.type='IMAGE' and a.visibility='timeline' AND a.status='active' and a."deletedAt" is null and not a."isOffline"` + filter
 	return stream(ctx, q, func(f []string) error {
 		if len(f) != 3 {

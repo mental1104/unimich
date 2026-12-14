@@ -37,7 +37,10 @@ describe('Composition geometry', () => {
   it('filters invalid camera values and preserves zero compensation', () => {
     expect(exposureSeconds('1/125')).toBe(0.008);
     expect(exposureSeconds('0.008')).toBe(0.008);
+    expect(exposureSeconds(' .5 ')).toBe(0.5);
     expect(exposureSeconds('1/0')).toBeUndefined();
+    expect(exposureSeconds('0/60')).toBeUndefined();
+    expect(exposureSeconds('1/30s')).toBeUndefined();
     expect(
       compositionFields(
         { iso: -100, focalLength: Infinity, fNumber: 0, exposureTime: '?', capture: { compensationEv: 0 } },

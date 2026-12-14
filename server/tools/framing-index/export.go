@@ -19,7 +19,8 @@ import (
 	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
-const schema = `CREATE TABLE photos(
+const schema = `CREATE TABLE catalog(owner TEXT NOT NULL);
+CREATE TABLE photos(
  id TEXT PRIMARY KEY,owner TEXT NOT NULL,version TEXT NOT NULL,snow REAL NOT NULL,
  portrait REAL NOT NULL,analysis TEXT NOT NULL,stamp INTEGER NOT NULL)`
 const indexes = `CREATE INDEX snow_order ON photos(owner,snow DESC,stamp DESC,id,version);
@@ -85,6 +86,10 @@ func build(ctx context.Context, path string, st state, ids []string) error {
 		return err
 	}
 	defer tx.Rollback()
+	// 筛选结果可能为空，下一次发布仍需核验快照归属。
+	if _, err = tx.ExecContext(ctx, "INSERT INTO catalog VALUES(?)", st.Owner); err != nil {
+		return err
+	}
 	insert, err := tx.PrepareContext(ctx, "INSERT INTO photos VALUES(?,?,?,?,?,?,?)")
 	if err != nil {
 		return err
@@ -152,7 +157,9 @@ test ! -L feedback.sqlite
 if test ! -e feedback.sqlite; then (set -C; : > feedback.sqlite); fi
 test -f feedback.sqlite
 if test -f current.sqlite; then
- test "$(sqlite3 -readonly current.sqlite 'select owner from photos limit 1')" = '`+owner+`'
+ previous=$(sqlite3 -readonly current.sqlite 'select owner from photos limit 1')
+ if test -z "$previous"; then previous=$(sqlite3 -readonly current.sqlite 'select owner from catalog'); fi
+ test "$previous" = '`+owner+`'
 fi
 temp=$(mktemp .upload.XXXXXXXX)
 trap 'rm -f "$temp" "$temp.previous"' EXIT
@@ -172,7 +179,7 @@ mv -f "$temp" current.sqlite`)
 }
 
 func snapshot(ctx context.Context, st state, keep, publish bool) error {
-	if len(st.Rows) == 0 || !uuid.MatchString(st.Owner) {
+	if st.Rows == nil || (!photoMode && len(st.Rows) == 0) || !uuid.MatchString(st.Owner) {
 		return errors.New("invalid snapshot")
 	}
 	start := time.Now()

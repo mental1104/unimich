@@ -127,3 +127,52 @@ func TestOnlyAddSummit(t *testing.T) {
 		t.Fatal("mixed previews")
 	}
 }
+
+func TestExposureRequiredBeforeQueue(t *testing.T) {
+	prev := progressState
+	defer func() { progressState = prev }()
+	rows := map[string]*asset{}
+	f := []string{testID, testVersion, "100", testOwner + "/ab/12/" + testID + "_preview.jpeg", "0.5", "revision", "t", "t", "", "", "face"}
+	for _, pair := range [][2]string{{"", ""}, {"2.8", ""}, {"", "1/60"}, {"4", "1/0"}} {
+		f[8], f[9] = pair[0], pair[1]
+		if err := addCapture(rows, testOwner, f); err != nil || len(rows) != 0 {
+			t.Fatal("ineligible seed entered photography catalog", err)
+		}
+	}
+	if len(photoQueue(rows, 0)) != 0 || progressState.Completed != 0 {
+		t.Fatal("filtered photos counted")
+	}
+	f[8], f[9] = "4", "1/200"
+	if err := addCapture(rows, testOwner, f); err != nil {
+		t.Fatal(err)
+	}
+	if q := photoQueue(rows, 0); len(q) != 1 || q[0].ID != testID || q[0].faces != "face" {
+		t.Fatal("eligible photo or face data lost")
+	}
+}
+
+func TestFilteredSnapshotCanBecomeEmpty(t *testing.T) {
+	t.Chdir(t.TempDir())
+	prev := photoMode
+	photoMode = true
+	defer func() { photoMode = prev }()
+	st := state{Owner: testOwner, Rows: map[string]*asset{testID: {ID: testID, Version: testVersion}}}
+	if err := snapshot(t.Context(), st, true, false); err != nil {
+		t.Fatal(err)
+	}
+	delete(st.Rows, testID)
+	if err := snapshot(t.Context(), st, true, false); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite3", "file:snapshot.sqlite?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var owner string
+	var photos, reviews int
+	err = db.QueryRow("select owner,(select count(*) from photos),(select count(*) from reviews) from catalog").Scan(&owner, &photos, &reviews)
+	if err != nil || owner != testOwner || photos != 0 || reviews != 0 {
+		t.Fatal("empty snapshot retained results or lost owner", err)
+	}
+}
