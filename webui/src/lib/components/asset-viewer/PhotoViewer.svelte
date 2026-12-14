@@ -310,6 +310,22 @@
           aria-hidden="true"
         ></canvas>
       {/if}
+      {#if overlay?.points}
+        <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {#each overlay.points as point (point.code)}
+            <span
+              data-testid="review-point"
+              class={[
+                'absolute -translate-1/2 rounded-full border-2 border-amber-300 shadow-[0_0_0_1px_#000b,inset_0_0_0_1px_#000a]',
+                overlay.points.length === 1 ? 'size-5' : 'size-2.5',
+              ]}
+              style:left={point.x * 100 + '%'}
+              style:top={point.y * 100 + '%'}
+              style:scale={1 / assetViewerManager.zoom}
+            ></span>
+          {/each}
+        </div>
+      {/if}
       {#if overlay?.region}
         {const box = $derived(overlay.region)}
         <div class="absolute inset-0 overflow-hidden" aria-hidden="true">

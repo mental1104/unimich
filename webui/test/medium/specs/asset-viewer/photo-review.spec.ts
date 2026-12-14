@@ -116,6 +116,67 @@ test('camera coordinates, preview sampling and pinned exposure follow the displa
   await expect(page.getByTestId('review-band-5')).toHaveCount(0);
 });
 
+test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo', async ({ page, app, data, api }) => {
+  const portrait = {
+    width: 4032,
+    height: 6048,
+    exifInfo: {
+      make: 'NIKON CORPORATION',
+      model: 'NIKON Z5_2',
+      orientation: '8',
+      exifImageWidth: 6048,
+      exifImageHeight: 4032,
+    },
+  };
+  const single = factory.asset({ ...portrait, fileCreatedAt: '2026-04-03T00:00:00Z' });
+  const multiple = factory.asset({ ...portrait, fileCreatedAt: '2026-04-02T00:00:00Z' });
+  const edited = factory.asset({ ...portrait, fileCreatedAt: '2026-04-01T00:00:00Z', isEdited: true });
+  data.addAssets([single, multiple, edited]);
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      const codes = asset.id === multiple.id ? ['F10', 'F11', 'G10'] : ['G11'];
+      const regions = codes.map((pointCode) => ({ kind: 'af_point', source: 'Nikon:AFInfo2/0402', pointCode }));
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture: { afAreaMode: 'auto', regions } } } };
+    },
+  });
+
+  await page.goto(Route.viewAsset({ id: single.id }));
+  await app.viewer.waitForAsset(single);
+  await app.viewer.openDetailPanel();
+  const panel = page.getByTestId('photo-review');
+  const points = page.getByTestId('review-point');
+  const focus = page.getByTestId('review-focus');
+  const zoom = page.getByTestId('review-zoom');
+  await expect(points).toBeVisible();
+  await expect(page.getByTestId('review-region')).toHaveCount(0);
+  await expect(panel.getByText('G11')).toBeVisible();
+  const marker = (await points.boundingBox())!;
+  const image = (await app.viewer.image('preview').boundingBox())!;
+  expect((marker.x + marker.width / 2 - image.x) / image.width).toBeCloseTo(0.5, 2);
+  expect((marker.y + marker.height / 2 - image.y) / image.height).toBeCloseTo(0.543, 2);
+  await focus.click();
+  await expect(points).toHaveCount(0);
+  await focus.click();
+  await expect(points).toBeVisible();
+  await zoom.click();
+  await expect(app.viewer.image('original')).toBeVisible();
+  await expect(zoom).toHaveText('photo_review.reset');
+  await expect(points).toBeVisible();
+  await zoom.click();
+
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(multiple);
+  await expect(points).toHaveCount(3);
+  for (const point of await points.all()) {
+    await expect(point).toBeVisible();
+  }
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(edited);
+  await expect(panel.getByText('G11')).toBeVisible();
+  await expect(points).toHaveCount(0);
+});
+
 test('a version fetch distinguishes a phone subject from a camera AF box', async ({ page, app, data, api }) => {
   const first = factory.asset({ width: 1200, height: 800 });
   const second = factory.asset({ width: 1200, height: 800 });

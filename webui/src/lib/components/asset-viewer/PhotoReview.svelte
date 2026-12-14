@@ -4,6 +4,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import {
     comparisonRows,
+    estimateFocusPoints,
     focusZoom,
     photoSettings,
     projectRegion,
@@ -60,6 +61,13 @@
   const subject = $derived(target?.kind === 'subject');
   const codes = $derived(regions.filter((r) => r.kind === 'af_point' && r.pointCode).map((r) => r.pointCode));
   const region = $derived(frame && target ? projectRegion(target, exif.orientation, frame) : undefined);
+  const points = $derived(frame && !target && codes.length > 0 ? estimateFocusPoints(exif, frame) : []);
+  const zoomTarget = $derived(region ?? (points.length === 1 ? points[0] : undefined));
+  const estimatedLabel = $derived(
+    points.length === 1
+      ? points[0].code + ' · ' + $t('photo_review.estimated_points')
+      : $t('photo_review.estimated_points'),
+  );
   const showRegion = $derived(subject ? review.showSubject : review.showFocus);
   let mask = $state.raw<ImageData>();
   let maskLabel = $state<string>();
@@ -68,8 +76,13 @@
     review.overlay = {
       key,
       region: showRegion ? region : undefined,
+      points: showRegion && points.length > 0 ? points : undefined,
       mask,
-      label: [region && showRegion && subject ? $t('photo_review.subject') : undefined, maskLabel]
+      label: [
+        region && showRegion && subject ? $t('photo_review.subject') : undefined,
+        showRegion && points.length > 0 ? estimatedLabel : undefined,
+        maskLabel,
+      ]
         .filter(Boolean)
         .join(' · '),
     };
@@ -83,7 +96,7 @@
   }
   const zoomed = $derived(assetViewerManager.zoom > 1);
   function zoom() {
-    if (!frame || !region) return;
+    if (!frame || !zoomTarget) return;
     if (zoomed) {
       assetViewerManager.resetZoomState();
       return;
@@ -91,7 +104,7 @@
     setRegion(true);
     assetViewerManager.emit(
       'ZoomToRegion',
-      focusZoom({ width: frame.containerWidth, height: frame.containerHeight }, frame, region),
+      focusZoom({ width: frame.containerWidth, height: frame.containerHeight }, frame, zoomTarget),
     );
     review.focusZoomState = assetViewerManager.zoomState;
   }
@@ -206,7 +219,7 @@
         </div>
       </div>
     {/if}
-    {#if asset.isEdited && (target || histogram)}
+    {#if asset.isEdited && (target || codes.length || histogram)}
       <p class="py-2 text-xs text-gray-600 dark:text-gray-400">{$t('photo_review.edited')}</p>
     {/if}
     {#if focus || status || target || codes.length}
@@ -215,7 +228,7 @@
           <h3 class="inline-flex items-center gap-1.5 text-sm font-semibold">
             <Icon icon={mdiCrosshairs} size="17" />{$t(subject ? 'photo_review.subject' : 'photo_review.focus')}
           </h3>
-          {#if region}
+          {#if region || points.length}
             <button
               type="button"
               role="switch"
@@ -224,7 +237,13 @@
               data-testid="review-focus"
               onclick={() => setRegion(!showRegion)}
             >
-              {$t(subject ? 'photo_review.show_subject' : 'photo_review.show_focus')}
+              {$t(
+                subject
+                  ? 'photo_review.show_subject'
+                  : points.length > 0
+                    ? 'photo_review.show_points'
+                    : 'photo_review.show_focus',
+              )}
               <span
                 class={[
                   'inline-flex h-5 w-9 items-center rounded-full p-0.5',
@@ -239,7 +258,7 @@
         {#if focus}<p>{focus}</p>{/if}
         <div class="flex flex-wrap items-center justify-between gap-1">
           {#if status}<span class="text-xs text-gray-600 dark:text-gray-400">{status}</span>{/if}
-          {#if region}
+          {#if zoomTarget}
             <button
               type="button"
               class="inline-flex items-center gap-1 rounded-sm py-1 font-medium text-primary hover:underline"
@@ -250,17 +269,29 @@
                 zoomed ? 'photo_review.reset' : subject ? 'photo_review.zoom_subject' : 'photo_review.zoom_focus',
               )}
             </button>
-          {:else if target && frame}
+          {:else if target && !asset.isEdited}
             <span class="text-xs text-gray-600 dark:text-gray-400">{$t('photo_review.mismatch')}</span>
           {/if}
         </div>
         {#if codes.length}
-          <details>
-            <summary class="cursor-pointer py-1 text-primary" data-testid="review-codes"
-              >{$t('photo_review.codes', { values: { count: codes.length } })}</summary
-            >
-            <p class="text-xs/relaxed tabular-nums">{codes.join(' · ')}</p>
-          </details>
+          {#if codes.length <= 4}
+            <p data-testid="review-codes" class="flex flex-wrap items-center gap-2 text-xs">
+              {$t('photo_review.codes', { values: { count: codes.length } })}
+              <strong class="font-semibold tabular-nums">{codes.join(' · ')}</strong>
+            </p>
+          {:else}
+            <details>
+              <summary class="cursor-pointer py-1 text-primary" data-testid="review-codes">
+                {$t('photo_review.codes', { values: { count: codes.length } })} · {codes.slice(0, 3).join(' · ')}…
+              </summary>
+              <p class="text-xs/relaxed tabular-nums">{codes.join(' · ')}</p>
+            </details>
+          {/if}
+          {#if !asset.isEdited}
+            <p class="text-xs text-gray-600 dark:text-gray-400">
+              {$t(points.length > 0 ? 'photo_review.point_hint' : 'photo_review.codes_only')}
+            </p>
+          {/if}
         {/if}
       </section>
     {/if}

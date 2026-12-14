@@ -1,4 +1,4 @@
-import type { FocusRegion, PhotoExif } from '#lib/utils/photo-review.ts';
+import type { FocusPoint, FocusRegion, PhotoExif } from '#lib/utils/photo-review.ts';
 import type { ZoomImageWheelState } from '@zoom-image/core';
 
 export type ReviewFrame = {
@@ -19,5 +19,11 @@ export class PhotoReviewSession {
   expanded = $state(false);
   reference = $state.raw<{ id: string; checksum: string; ownerId: string; name: string; exif: PhotoExif }>();
   frame = $state.raw<ReviewFrame>();
-  overlay = $state.raw<{ key: string; region?: FocusRegion; mask?: ImageData; label?: string }>();
+  overlay = $state.raw<{
+    key: string;
+    region?: FocusRegion;
+    points?: FocusPoint[];
+    mask?: ImageData;
+    label?: string;
+  }>();
 }

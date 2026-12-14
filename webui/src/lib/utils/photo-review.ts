@@ -4,6 +4,7 @@ import type { MessageFormatter } from 'svelte-i18n';
 
 type Region = {
   kind: 'af_box' | 'subject' | 'af_point';
+  source?: string;
   pointCode?: string;
   referenceWidth?: number;
   referenceHeight?: number;
@@ -123,8 +124,63 @@ export function matchesAspect(a: Size, b: Size) {
   );
 }
 
-// 原始参考画面的中心和范围经过 EXIF 方向变换后投影到未裁剪的显示画幅。
-// 只知道点编号时不能反推坐标。主体区域还可能仅有中心或直径。
+function orientedCenter(x: number, y: number, o: number) {
+  return [
+    [x, y],
+    [1 - x, y],
+    [1 - x, 1 - y],
+    [x, 1 - y],
+    [y, x],
+    [1 - y, x],
+    [1 - y, 1 - x],
+    [y, 1 - x],
+  ][o - 1];
+}
+
+function imageOrientation(orientation: string | null | undefined) {
+  return orientation === '90' ? 6 : orientation === '-90' ? 8 : Number(orientation);
+}
+
+export type FocusPoint = { code: string; x: number; y: number };
+
+// ExifTool Nikon.pm 的 afPoints299 以 G12 为中心。0402 也用于其他点阵，必须核对机型和画幅。
+// 用同机型单点 AF 坐标的相邻峰间距估算位置。不同裁幅只显示编号，不生成像素框。
+export function estimateFocusPoints(exif: PhotoExif, frame: Size): FocusPoint[] {
+  const { model, capture, exifImageWidth: w, exifImageHeight: h } = exif;
+  const regions = capture?.regions;
+  const o = imageOrientation(exif.orientation);
+  if (
+    model !== 'NIKON Z5_2' ||
+    (capture?.afAreaMode !== 'auto' && capture?.afAreaMode !== 'tracking_3d') ||
+    !Array.isArray(regions) ||
+    regions.length === 0 ||
+    regions.length > 299 ||
+    !((w === 6048 && h === 4032) || (w === 6064 && h === 4040)) ||
+    !matchesAspect(o > 4 ? { width: h, height: w } : { width: w, height: h }, frame)
+  )
+    return [];
+  const points: FocusPoint[] = [];
+  const seen = new Set<string>();
+  for (const { kind, source, pointCode: code } of regions) {
+    if (
+      kind !== 'af_point' ||
+      source !== 'Nikon:AFInfo2/0402' ||
+      !code ||
+      !/^[A-M](?:[1-9]|1\d|2[0-3])$/.test(code) ||
+      seen.has(code)
+    )
+      return [];
+    seen.add(code);
+    const column = Number(code.slice(1)) - 12;
+    const row = 'ABCDEFGHIJKLM'.indexOf(code[0]) - 6;
+    const center = orientedCenter((3023 + 261 * column) / 6048, (2016 + 284 * row) / 4032, o);
+    if (!center) return [];
+    points.push({ code, x: center[0], y: center[1] });
+  }
+  return points;
+}
+
+// 仅投影原始参考画面中的实测区域。主体区域还可能仅有中心或直径。
 export function projectRegion(
   region: Region,
   orientation: string | null | undefined,
@@ -150,18 +206,8 @@ export function projectRegion(
     (kind === 'af_box' && (!width || diameter !== undefined))
   )
     return;
-  const o = orientation === '90' ? 6 : orientation === '-90' ? 8 : Number(orientation);
-  const positions = [
-    [x, y],
-    [1 - x, y],
-    [1 - x, 1 - y],
-    [x, 1 - y],
-    [y, x],
-    [1 - y, x],
-    [1 - y, 1 - x],
-    [y, 1 - x],
-  ];
-  const center = positions[o - 1];
+  const o = imageOrientation(orientation);
+  const center = orientedCenter(x, y, o);
   if (!center || !matchesAspect(o > 4 ? { width: h, height: w } : { width: w, height: h }, frame)) return;
   return {
     x: center[0],
@@ -174,7 +220,7 @@ export function projectRegion(
 }
 
 // 缩放目标是完整容器。照片在其中居中显示，宽高比不同时须先扣掉留白。
-export function focusZoom(container: Size, photo: Size, region: FocusRegion) {
+export function focusZoom(container: Size, photo: Size, region: Pick<FocusRegion, 'x' | 'y'>) {
   const scale = Math.min(container.width / photo.width, container.height / photo.height);
   const offset = (length: number, size: number, center: number) =>
     Math.min(0, Math.max(-length, -length / 2 + (1 - 2 * center) * size * scale));

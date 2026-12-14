@@ -2,6 +2,7 @@ import {
   bandRatio,
   bands,
   comparisonRows,
+  estimateFocusPoints,
   focusZoom,
   lumaMask,
   photoSettings,
@@ -49,12 +50,62 @@ describe('photo review', () => {
       round: false,
     });
   });
-  it('withholds invalid or ambiguous coordinates and never guesses point positions', () => {
+  it('withholds invalid or ambiguous coordinates and keeps IDs out of measured boxes', () => {
     expect(projectRegion(box, '1', portrait)).toBeUndefined();
     expect(projectRegion(box, undefined, landscape)).toBeUndefined();
     expect(projectRegion({ ...box, kind: 'af_point', pointCode: 'A1' }, '1', landscape)).toBeUndefined();
     expect(projectRegion({ ...box, centerX: 400 }, '1', landscape)).toBeUndefined();
     expect(projectRegion({ ...box, width: undefined }, '1', landscape)).toBeUndefined();
+  });
+  const nikon = {
+    model: 'NIKON Z5_2',
+    exifImageWidth: 6048,
+    exifImageHeight: 4032,
+    orientation: '1',
+    capture: {
+      afAreaMode: 'auto',
+      regions: ['G11', 'G12', 'A1', 'M23'].map((pointCode) => ({
+        kind: 'af_point' as const,
+        source: 'Nikon:AFInfo2/0402',
+        pointCode,
+      })),
+    },
+  };
+  const fx = { width: 1440, height: 960 };
+  it('distinguishes an estimated AF grid from an exact region and rotates all point IDs', () => {
+    const [left, center, first, last] = estimateFocusPoints(nikon, fx);
+    expect(left.x).toBeCloseTo(0.457);
+    expect(center.x).toBeCloseTo(0.5);
+    expect(center.y).toBe(0.5);
+    expect(first.x).toBeLessThan(0.05);
+    expect(first.y).toBeLessThan(0.1);
+    expect(last.x).toBeGreaterThan(0.95);
+    expect(last.y).toBeGreaterThan(0.9);
+    const rotated = estimateFocusPoints({ ...nikon, orientation: '8' }, { width: 960, height: 1440 });
+    expect(rotated).toHaveLength(4);
+    expect(rotated[0]).toEqual({ code: 'G11', x: 0.5, y: 1 - left.x });
+    expect(estimateFocusPoints({ ...nikon, exifImageWidth: 6064, exifImageHeight: 4040 }, fx)).toHaveLength(4);
+  });
+  it('does not transfer a full-frame AF grid to unknown layouts, crops or invalid sets', () => {
+    const { capture } = nikon;
+    const [point] = capture.regions;
+    for (const change of [
+      { model: 'NIKON Z50_2' },
+      { exifImageWidth: 3984, exifImageHeight: 2656 },
+      { orientation: '6' },
+      { orientation: undefined },
+      { capture: { ...capture, afAreaMode: 'single' } },
+      { capture: { ...capture, regions: [point, point] } },
+      ...[
+        { source: 'Nikon:AFInfo2/0401' },
+        { pointCode: 'N1' },
+        { pointCode: 'G01' },
+        { pointCode: 'M24' },
+        { pointCode: 'G0' },
+      ].map((value) => ({ capture: { ...capture, regions: [point, { ...point, ...value }] } })),
+    ]) {
+      expect(estimateFocusPoints({ ...nikon, ...change }, fx)).toEqual([]);
+    }
   });
   it('retains the subject distinction for a center and a circular area', () => {
     const subject = { ...box, kind: 'subject' as const, height: undefined, width: undefined };
