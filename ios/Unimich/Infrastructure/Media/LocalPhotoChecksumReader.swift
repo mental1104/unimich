@@ -79,7 +79,7 @@ import UniformTypeIdentifiers
         let resources = PHAssetResource.assetResources(for: asset).map(describe).sorted(by: precedes)
         let kind: LocalPhotoIdentity.MediaKind = asset.mediaType == .video ? .video : asset.mediaSubtypes.contains(.photoLive) ? .livePhoto : .image
         let snapshot = LocalPhotoSnapshot(identity: .init(localIdentifier: asset.localIdentifier, modificationDate: asset.modificationDate, mediaKind: kind),
-                                          creationDate: asset.creationDate, adjustmentTime: asset.adjustmentTimestamp, hasAdjustments: asset.hasAdjustments,
+                                          creationDate: asset.creationDate, adjustmentTime: asset.backupAdjustmentTime, hasAdjustments: asset.hasAdjustments,
                                           latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude, pixelWidth: asset.pixelWidth,
                                           pixelHeight: asset.pixelHeight, duration: asset.duration, mediaSubtypes: asset.mediaSubtypes.rawValue,
                                           resources: resources.map(\.descriptor), cloudIdentity: .unavailable)
@@ -92,7 +92,7 @@ import UniformTypeIdentifiers
         try Task.checkCancellation()
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identity.localIdentifier], options: LocalPhotoExplicitAssetQuery.options()).firstObject,
               asset.modificationDate == identity.modificationDate, !asset.hasAdjustments,
-              identity.mediaKind != .livePhoto || (asset.adjustmentTimestamp == nil && resource.descriptor.role == .originalPhoto && resource.format == .image)
+              identity.mediaKind != .livePhoto || (asset.backupAdjustmentTime == nil && resource.descriptor.role == .originalPhoto && resource.format == .image)
         else { throw LocalPhotoChecksumError.sourceChanged }
         let selected = PHAssetResource.assetResources(for: asset).filter { describe($0) == resource }
         guard selected.count == 1, let selected = selected.first else { throw LocalPhotoChecksumError.sourceChanged }

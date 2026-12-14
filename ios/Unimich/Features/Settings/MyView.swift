@@ -10,6 +10,7 @@ struct MyView: View {
     let saveProfile: (ConnectionProfileDraft) async -> ConnectionProfileSaveResult
     let signOut: (Bool) async -> Void
     let sessionController: AppSessionController?
+    @State private var showsSync = false
     @State private var showsBackup = false
     @State private var showsPartners = false
     #if DEBUG
@@ -51,6 +52,10 @@ struct MyView: View {
             }
             if let sessionController {
                 Section("Backup & Sync") {
+                    Button { showsSync = true } label: {
+                        Label("Library sync", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .accessibilityIdentifier("my-library-sync")
                     Button { showsBackup = true } label: {
                         Label("Photo Backup", systemImage: "arrow.triangle.2.circlepath.icloud")
                     }
@@ -64,7 +69,7 @@ struct MyView: View {
                     NavigationLink {
                         settings(initialPage: .index)
                     } label: {
-                        Label("Library Sync & Index", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Library index and cache", systemImage: "square.grid.2x2")
                     }
                     Button { showsPartners = true } label: {
                         Label("Partner Sharing", systemImage: "person.2")
@@ -106,6 +111,11 @@ struct MyView: View {
         }
         .navigationTitle("Me")
         .accessibilityIdentifier("my-root")
+        .gallerySyncPresentation(isPresented: $showsSync) {
+            if let sessionController {
+                GallerySyncPanel(media: sessionController.media).environment(libraryIndex)
+            }
+        }
         .sheet(isPresented: $showsBackup) {
             if let sessionController {
                 PhotoBackupView(controller: sessionController.media.management, backup: sessionController.media.photoBackups,

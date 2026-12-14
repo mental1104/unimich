@@ -85,7 +85,7 @@ struct AlbumOverviewHeaderTests {
         state.typeSize = .accessibility5
         host.view.setNeedsLayout()
         try await waitUntil {
-            control.selectedSegmentIndex == 1 && control.bounds.height > originalHeight
+            control.selectedSegmentIndex == 2 && control.bounds.height > originalHeight
                 && ((control.titleTextAttributes(for: .normal)?[.font] as? UIFont)?.pointSize ?? 0) > originalFont.pointSize
         }
         #expect(findScope(in: host.view) === control && state.scope == .shared)
@@ -93,7 +93,7 @@ struct AlbumOverviewHeaderTests {
         state.width = 802
         state.typeSize = .large
         try await waitUntil { (control.titleTextAttributes(for: .normal)?[.font] as? UIFont)?.pointSize == originalFont.pointSize }
-        #expect(findScope(in: host.view) === control && state.scope == .shared && control.selectedSegmentIndex == 1)
+        #expect(findScope(in: host.view) === control && state.scope == .shared && control.selectedSegmentIndex == 2)
     }
 
     /// 实际原生valueChanged走原有binding；上层scope转场拒绝选择时，控件必须回到真实值而非显示未生效状态。
@@ -113,7 +113,10 @@ struct AlbumOverviewHeaderTests {
         state.permitsScopeChange = true
         control.selectedSegmentIndex = 1
         control.sendActions(for: .valueChanged)
-        #expect(state.scope == .shared && control.selectedSegmentIndex == 1)
+        #expect(state.scope == .mine && control.selectedSegmentIndex == 1)
+        control.selectedSegmentIndex = 2
+        control.sendActions(for: .valueChanged)
+        #expect(state.scope == .shared && control.selectedSegmentIndex == 2)
         control.selectedSegmentIndex = UISegmentedControl.noSegment
         control.sendActions(for: .valueChanged)
         #expect(state.scope == .shared)

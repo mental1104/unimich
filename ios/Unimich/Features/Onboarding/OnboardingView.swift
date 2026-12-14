@@ -70,7 +70,7 @@ struct OnboardingView: View {
                 layout {
                     branding.frame(maxWidth: horizontal ? 300 : 440)
                     VStack(spacing: 20) {
-                        GlassEffectContainer(spacing: 16) {
+                        AdaptiveGlassContainer(spacing: 16) {
                             connectionCard
                         }
                         Label("Back up and manage your library with explicit controls.", systemImage: "lock.shield")
@@ -135,7 +135,7 @@ struct OnboardingView: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .buttonBorderShape(.circle)
                     .disabled(isBusy)
                     .accessibilityLabel(L10n.string(server == nil ? "Back to account" : "Back to server address"))
@@ -167,7 +167,7 @@ struct OnboardingView: View {
                             requestConnection()
                         }
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .disabled(server == nil ? !canConnect : !canSignIn)
                 }
                 .font(.callout)
@@ -183,7 +183,7 @@ struct OnboardingView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 32))
+        .adaptiveGlassEffect(.regular, in: .rect(cornerRadius: 32))
     }
 
     private var serverContent: some View {
@@ -280,7 +280,7 @@ struct OnboardingView: View {
         Button(action: action) {
             Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.glassProminent)
+        .adaptiveGlassButton(prominent: true)
         .tint(accent)
         .disabled(!enabled)
     }

@@ -225,27 +225,24 @@ struct AssetViewerInfoView: View {
                     minHeight: geometry.size.height,
                     alignment: anchorsContentToBottom ? .bottom : .top
                 )
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -1 } action: { away in
+                    scrollAwayFromTop = away
+                    if !scrollInteractionActive {
+                        scrollDismissalBlockedChanged(away)
+                    }
+                }
             }
             .scrollIndicators(.hidden)
             .coordinateSpace(name: "asset-info-scroll")
             .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > 1
-            } action: { _, awayFromTop in
-                scrollAwayFromTop = awayFromTop
-                if !scrollInteractionActive {
-                    scrollDismissalBlockedChanged(awayFromTop)
-                }
-            }
-            .onScrollPhaseChange { _, phase, context in
+            .galleryScrollPhase { phase in
                 if phase == .interacting {
-                    // Keep ownership for the whole swipe, even if it reaches top.
                     scrollInteractionActive = true
-                    scrollDismissalBlockedChanged(context.geometry.contentOffset.y + context.geometry.contentInsets.top > 1)
-                } else if phase == .idle {
-                    scrollInteractionActive = false
-                    scrollDismissalBlockedChanged(context.geometry.contentOffset.y + context.geometry.contentInsets.top > 1)
                 }
+                if phase == .idle {
+                    scrollInteractionActive = false
+                }
+                scrollDismissalBlockedChanged(scrollAwayFromTop)
             }
         }
         .onPreferenceChange(AssetViewerInfoContentHeightKey.self, perform: contentHeightChanged)
@@ -473,7 +470,7 @@ struct AssetViewerInfoView: View {
                     .font(.subheadline.weight(.semibold))
             }
         }
-        .buttonStyle(.glass)
+        .adaptiveGlassButton()
         .buttonBorderShape(.capsule)
         .controlSize(.small)
         .foregroundStyle(

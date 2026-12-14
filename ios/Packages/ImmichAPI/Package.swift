@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "ImmichAPI",
     platforms: [
-        .iOS(.v26),
+        .iOS(.v17),
         .macOS(.v15),
     ],
     products: [

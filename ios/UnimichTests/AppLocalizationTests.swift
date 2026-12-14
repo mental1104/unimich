@@ -83,16 +83,38 @@ import Testing
 /// 底栏顺序和相簿别名共同形成导航契约，不以可见标题作为持久身份。
 @Suite("Unified profile and library navigation")
 struct MyNavigationTests {
-    /// 所有根布局保持五项，“我的”始终最右；照片/视频在主布局继续独立。
-    @Test @MainActor func profileRemainsRightmostAndAlbumsShareLibraryPosition() {
-        #expect(NativeTabLayout.primaryDestinations == [.photos, .videos, .library, .search, .account])
-        for owner in [nil, .photos, .videos] as [NativeTabDestination?] {
-            let tabs = NativeTabLayout.destinations(compactOwner: owner)
-            #expect(tabs.count == 5 && tabs.last == .account)
+    @Test @MainActor func fiveRootsIncludePeopleAndMapInBothMediaModes() {
+        for media in [NativeTabDestination.photos, .videos] {
+            let tabs = NativeTabLayout.destinations(compactOwner: nil, media: media)
+            #expect(tabs.map { NativeTabLayout.descriptor($0) } == AppDestination.allCases)
+            #expect(!tabs.contains(.account))
+            #expect(tabs.last == .search)
         }
-        #expect(NativeTabLayout.adjacentDestination(from: .albums, direction: .previous, compactOwner: nil) == .videos)
-        #expect(NativeTabLayout.adjacentDestination(from: .albums, direction: .next, compactOwner: nil) == .search)
-        #expect(NativeTabLayout.adjacentDestination(from: .account, direction: .next, compactOwner: nil) == nil)
         #expect(NativeTabLayout.pageDirection(from: .albums, to: .library, compactOwner: nil) == nil)
+    }
+
+    @Test @MainActor func filterRestoresOnlyForTheCurrentAccount() throws {
+        let suite = "navigation-tests-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = MediaAccountScope(session: .fixture)
+        let second = MediaAccountScope(session: AccountSession(apiURL: AccountSession.fixture.apiURL,
+                                                               accessToken: "test", userID: "other", userEmail: "other@example.invalid",
+                                                               name: "Test", isAdmin: false, serverVersion: AccountSession.fixture.serverVersion))
+        PhotoTimelineFilter.videos.save(for: first, defaults: defaults)
+        #expect(PhotoTimelineFilter.saved(for: first, defaults: defaults) == .videos)
+        #expect(PhotoTimelineFilter.saved(for: second, defaults: defaults) == .all)
+        let state = NativeTabSelectionState()
+        state.selectMedia(.videos, scope: nil)
+        #expect(state.selection == .videos)
+        state.selection = .map
+        #expect(state.filter == .videos)
+        state.selectMedia(.photos, scope: nil)
+        #expect(state.selection == .photos)
+        #expect(PhotoTimelineFilter.photos.includes(.image))
+        #expect(!PhotoTimelineFilter.photos.includes(.video))
+        #expect(PhotoTimelineFilter.videos.includes(.video))
+        #expect(!PhotoTimelineFilter.videos.includes(.image))
+        #expect(PhotoTimelineFilter.all.includes(.video) && PhotoTimelineFilter.all.includes(.image))
     }
 }

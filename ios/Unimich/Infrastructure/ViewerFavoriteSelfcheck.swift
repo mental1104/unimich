@@ -75,7 +75,7 @@
         static let owner = "10000000-0000-4000-8000-000000000002"
         enum Mode { case normal, reject, foreign, discard }
         struct State { var favorite = false; var puts = 0; var invalidBodies = 0; var mode = Mode.normal }
-        private static let state = Mutex(State())
+        private static let state = LockedState(State())
         static func reset() {
             state.withLock { $0 = State() }
         }

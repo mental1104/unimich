@@ -10,6 +10,8 @@ nonisolated protocol PhotoBackupWorkStoring: Sendable {
     func savePhotoBackupJob(_ job: PhotoBackupJob, scope: MediaAccountScope) async throws
     /// 停止当前账号的排队及执行中项目，保留回执，不自动回滚远端上传。
     func pausePhotoBackupWork(scope: MediaAccountScope) async throws
+    /// 系统收尾只暂停已领取的未完成任务，不改变其他任务的排队顺序。
+    func suspendClaimedPhotoBackups(scope: MediaAccountScope) async throws
 }
 
 /// 并发只允许使用持久存储的原子领取；测试或旧端口不实现时保持串行。
@@ -18,12 +20,20 @@ nonisolated protocol PhotoBackupClaiming: PhotoBackupWorkStoring {
 }
 
 extension SQLiteLibraryIndexStore: PhotoBackupClaiming {
+    func suspendClaimedPhotoBackups(scope: MediaAccountScope) async throws {
+        try recoverPhotoBackupWork(scope: scope)
+    }
+
     func persistDownloadedCopyBinding(_ binding: MediaDownloadBinding, scope: MediaAccountScope) async throws {
         try saveDownloadBinding(binding, scope: scope)
     }
 }
 
 extension PhotoBackupWorkStoring {
+    func suspendClaimedPhotoBackups(scope: MediaAccountScope) async throws {
+        try await pausePhotoBackupWork(scope: scope)
+    }
+
     func persistDownloadedCopyBinding(_: MediaDownloadBinding, scope _: MediaAccountScope) async throws {
         throw LibraryWriteError.unavailable
     }
@@ -38,6 +48,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
     var review = 0
     var stopped = false
     var sourceRefreshCount = 0
+    fileprivate var yieldedToBackground = false
 }
 
 /// 串行执行持久队列的一个前台周期；不持有全量历史、不做定时重试，账号发布权由调用者的validateContext决定。
@@ -45,12 +56,16 @@ nonisolated struct PhotoBackupRunResult: Sendable {
     private let store: any PhotoBackupWorkStoring
     private let exporter: any PhotoBackupResourceExporting
     private let refreshChangedSources: Bool
+    private let uploadWindow: PhotoBackupBackgroundWindow?
 
     /// store只提供持久检查点，exporter负责重新读取当前源；二者均可由测试提供独立的合成实现。
-    init(store: any PhotoBackupWorkStoring, exporter: any PhotoBackupResourceExporting, refreshChangedSources: Bool = false) {
+    init(store: any PhotoBackupWorkStoring, exporter: any PhotoBackupResourceExporting, refreshChangedSources: Bool = false,
+         uploadWindow: PhotoBackupBackgroundWindow? = nil)
+    {
         self.store = store
         self.exporter = exporter
         self.refreshChangedSources = refreshChangedSources
+        self.uploadWindow = uploadWindow
     }
 
     /// scope/userID固定为本轮认证身份，allowCloud固定为用户此次确认的选择；validateContext在每次await前后检查代际。
@@ -88,6 +103,10 @@ nonisolated struct PhotoBackupRunResult: Sendable {
         do {
             while true {
                 try checkContext(validateContext)
+                if uploadWindow?.isDraining == true, try await store.nextQueuedPhotoBackup(scope: scope) == nil {
+                    break
+                }
+                try uploadWindow?.checkAdmission()
                 let next: PhotoBackupJob? = if claimed, let claiming = store as? any PhotoBackupClaiming {
                     try await claiming.claimNextPhotoBackup(scope: scope, preflight: preflight)
                 } else {
@@ -95,6 +114,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                 }
                 guard var job = next else { break }
                 try checkContext(validateContext)
+                try uploadWindow?.checkAdmission()
                 if claimed, job.stage == .existing || job.stage == .failed {
                     if job.stage == .existing {
                         result.skipped += 1
@@ -129,10 +149,12 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                 try await checkpoint(job, scope: scope, validateContext: validateContext)
                 progress(job, result)
                 do {
+                    try uploadWindow?.checkAdmission()
                     let resources = try await exporter.export(job.source, allowCloud: allowCloud)
                     defer { try? FileManager.default.removeItem(at: resources.directory) }
                     try await resourceSize(job.id, Self.resourceBytes(resources))
                     try checkContext(validateContext)
+                    try uploadWindow?.checkAdmission()
                     if !downloadedByDigest.isEmpty, resources.jpeg == nil {
                         let digest = try await Self.verifiedDigest(resources.primary.exportChecksum, file: resources.primary.file)
                         let matches = downloadedByDigest[digest, default: []]
@@ -207,6 +229,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                         var motionChecksum: String?
                         if let motion = resources.motion {
                             let transferID = job.id
+                            try uploadWindow?.checkAdmission()
                             let receipt = try await client.reportingUpload(file: motion.file, filename: motion.name, created: resources.created,
                                                                            modified: resources.modified, favorite: false, hidden: true, livePhotoVideoID: nil, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
                             try checkContext(validateContext)
@@ -220,6 +243,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                             try checkContext(validateContext)
                         }
                         let transferID = job.id
+                        try uploadWindow?.checkAdmission()
                         let primary = try await client.reportingUpload(file: resources.primary.file, filename: resources.primary.name,
                                                                        created: resources.created, modified: resources.modified, favorite: resources.favorite,
                                                                        hidden: false, livePhotoVideoID: job.motionAssetID?.uuidString, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
@@ -236,11 +260,8 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                         let confirmed = try await client.asset(primaryID.uuidString)
                         try checkContext(validateContext)
                         guard UUID(uuidString: confirmed.id) == primaryID, confirmed.ownerId == userID, !confirmed.isTrashed,
-                              confirmed.type == (job.source.kind == .video ? "VIDEO" : "IMAGE")
-                        else {
-                            throw LibraryWriteError.malformedResponse
-                        }
-                        guard confirmed.checksum == originalChecksum, confirmed.isOffline == false else { throw LibraryWriteError.malformedResponse }
+                              confirmed.type == (job.source.kind == .video ? "VIDEO" : "IMAGE"),
+                              confirmed.checksum == originalChecksum, confirmed.isOffline == false else { throw LibraryWriteError.malformedResponse }
                         if job.requiresMotion {
                             guard let motionID = job.motionAssetID,
                                   confirmed.livePhotoVideoId.flatMap(UUID.init(uuidString:)) == motionID
@@ -277,7 +298,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     }
                     progress(job, result)
                 } catch {
-                    if error is PhotoBackupPersistenceError {
+                    if error is PhotoBackupPersistenceError || error is PhotoBackupBackgroundWindow.Deferred {
                         throw error
                     }
                     // 旧代际即使收到真实成功也不得落盘或发布；新一轮会把中断中的状态恢复为暂停。
@@ -308,6 +329,14 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                     return result
                 }
             }
+            return result
+        } catch is PhotoBackupBackgroundWindow.Deferred {
+            try checkContext(validateContext)
+            if !claimed {
+                try await store.suspendClaimedPhotoBackups(scope: scope)
+            }
+            result.yieldedToBackground = true
+            result.stopped = true
             return result
         } catch {
             // 用户停止时Task已取消，但仍须保存暂停；代际已变则不能用旧任务暂停新账号/新会话工作。
@@ -347,6 +376,11 @@ nonisolated struct PhotoBackupRunResult: Sendable {
                         state.result.completed += part.completed; state.result.duplicates += part.duplicates
                         state.result.failed += part.failed; state.result.skipped += part.skipped; state.result.review += part.review
                         state.result.sourceRefreshCount += part.sourceRefreshCount
+                        if part.yieldedToBackground {
+                            // 仅退出当前槽位，给同时在传的原片保留回读与存盘机会。
+                            state.result.yieldedToBackground = true
+                            return
+                        }
                         if part.stopped {
                             state.result.stopped = true
                             state.workers.forEach { $0.cancel() }
@@ -377,6 +411,10 @@ nonisolated struct PhotoBackupRunResult: Sendable {
             if (try? validateContext()) != nil {
                 try await store.pausePhotoBackupWork(scope: scope)
             }
+        } else if state.result.yieldedToBackground {
+            try checkContext(validateContext)
+            try await store.suspendClaimedPhotoBackups(scope: scope)
+            state.result.stopped = true
         }
         try Task.checkCancellation()
         if let failure = state.failure {
@@ -413,6 +451,7 @@ nonisolated struct PhotoBackupRunResult: Sendable {
         }
         for (role, file) in [(PhotoBackupImageRole.raw, resources.primary), (.jpeg, jpeg)] {
             try checkContext(validateContext)
+            try uploadWindow?.checkAdmission()
             let transferID = job.id
             let uploaded = try await client.reportingUpload(file: file.file, filename: file.name, created: resources.created,
                                                             modified: resources.modified, favorite: resources.favorite, hidden: false, livePhotoVideoID: nil, progress: { value in Task { @MainActor in transferProgress(transferID, value) } })
@@ -456,7 +495,8 @@ nonisolated struct PhotoBackupRunResult: Sendable {
 
     /// 只有本地计算摘要的真实传输端口可提供字节证据。其他端口不能用远端回执代替本机校验。
     private static func receiptDigest(_ receipt: LibraryMutationClient.UploadResult, client: any PhotoBackupUploading,
-                                      file: PhotoBackupResources.File) async throws -> String {
+                                      file: PhotoBackupResources.File) async throws -> String
+    {
         if client is PhotoSyncRetryingUploader || client is LibraryMutationClient {
             guard let digest = receipt.checksum else { throw LibraryWriteError.malformedResponse }
             return digest
@@ -464,9 +504,10 @@ nonisolated struct PhotoBackupRunResult: Sendable {
         return try await verifiedDigest(file.exportChecksum, file: file.file)
     }
 
-
     private static func verifiedDigest(_ checksum: String?, file: URL) async throws -> String {
-        if let checksum { return checksum }
+        if let checksum {
+            return checksum
+        }
         return try await originalChecksum(file)
     }
 

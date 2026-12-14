@@ -163,3 +163,42 @@ import Testing
                          userID: owner, userEmail: "synthetic@example.invalid", name: "Synthetic", isAdmin: false,
                          serverVersion: .init(major: 3, minor: 4, patch: 2, prerelease: nil)))
 }
+
+extension PhotoBackupQueuePresentationTests {
+    @Test func previewLimitsRowsWithoutTruncatingPendingTasks() throws {
+        let scope = queueScope("preview"), queue = PhotoBackupQueuePresentation()
+        var jobs = (0 ..< 5000).map {
+            PhotoBackupJob(source: .init(localID: "preview-\($0)", modifiedAt: nil, kind: .photo))
+        }
+        try jobs[4000].begin()
+        jobs[3].fail(.network)
+        jobs[5].pause()
+        try jobs[4].confirmExistingMatch()
+        queue.restore(jobs, scope: scope)
+        #expect(queue.confirmedUploads == 0)
+        #expect(queue.count(in: .active) == 1)
+        #expect(queue.count(in: .waiting) == 4997)
+        #expect(queue.count(in: .failed) == 1)
+        #expect(queue.count(in: .all) == queue.pending)
+        let preview = queue.orderedIDs(in: .all, limit: 5)
+        #expect(preview == [4000, 0, 1, 2, 5].map { jobs[$0].id })
+        #expect(queue.orderedIDs(in: .failed, limit: 5) == [jobs[3].id])
+        #expect(queue.orderedIDs(in: .all).last == jobs.last?.id)
+        #expect(queue.orderedIDs(in: .all, limit: 0).isEmpty)
+        #expect(queue.materializedItemCount == 0)
+        #expect(queue.item(id: preview[0], scope: queueScope("other")) == nil)
+        let rows = preview.compactMap { queue.item(id: $0, scope: scope) }
+        #expect(rows.map(\.id) == preview && queue.materializedItemCount == 5)
+        let reverse = Array(queue.waitingIDsInOrder.reversed())
+        queue.applyWaitingOrder(reverse, scope: scope)
+        #expect(queue.orderedIDs(in: .all, limit: 2) == [jobs[4000].id, jobs[4999].id])
+        try jobs[4000].exported()
+        try jobs[4000].recordPrimary(UUID(), duplicate: false)
+        try jobs[4000].confirmVerifiedReceipt()
+        queue.update(jobs[4000], scope: scope)
+        #expect(queue.confirmedUploads == 1)
+        #expect(queue.orderedIDs(in: .all, limit: 5) == Array(reverse.prefix(5)))
+        queue.retire()
+        #expect(queue.orderedIDs(in: .all).isEmpty && queue.item(id: preview[0], scope: scope) == nil)
+    }
+}

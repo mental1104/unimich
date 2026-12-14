@@ -260,7 +260,7 @@
             var reject = false
         }
 
-        private static let state = Mutex(State())
+        private static let state = LockedState(State())
         static func reset(origin: MediaDownloadOrigin) {
             state.withLock { $0 = State(origin: origin) }
         }

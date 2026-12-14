@@ -240,7 +240,12 @@ nonisolated enum TimelineGridOrder {
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive })
             ?? scenes.first(where: { $0.activationState == .foregroundInactive })
         else { return 120 }
-        let size = scene.keyWindow?.bounds.size ?? scene.effectiveGeometry.coordinateSpace.bounds.size
+        let fallback: CGSize = if #available(iOS 26.0, *) {
+            scene.effectiveGeometry.coordinateSpace.bounds.size
+        } else {
+            scene.coordinateSpace.bounds.size
+        }
+        let size = scene.keyWindow?.bounds.size ?? fallback
         guard size.width > 0, size.height > 0 else { return 120 }
         let columns = timelineColumnCount(
             availableSize: size, minimumLandscapeColumnWidth: scene.traitCollection.userInterfaceIdiom == .phone ? 88 : 120
@@ -765,7 +770,7 @@ private struct TimelineThumbnailScrollVisibility: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.onScrollVisibilityChange(threshold: 0.5, changed)
+            content.adaptiveScrollVisibility(threshold: 0.5, changed)
         } else {
             content
         }

@@ -418,6 +418,7 @@ struct PhotosView: View {
     @State private var memoryViewerIsSwitching = false
     @State private var memoryViewerDismissalRequest = 0
     @State private var semanticCatalog: TimelineSemanticCatalog?
+    @State private var projectedPhotosOnly = false
     @State private var semanticCatalogRevision: UInt64 = 0
     @State private var semanticCatalogIsOpeningWindow = false
     @State private var openingLoaderReleased = false
@@ -429,24 +430,39 @@ struct PhotosView: View {
     @State private var sceneReloadRequest = 0
     @State private var selection = TimelineAssetSelection()
     @State private var sidebarPresented = false
+    @State private var showsSync = false
 
     private var isSelectingAssets: Bool {
         assetSelectionActive || selection.active
     }
 
-    private var selectionToggle: some View {
-        Button(selection.active ? "Cancel" : "Select") {
-            if selection.active {
-                selection.cancel()
-            } else {
-                if !semanticScale.isAssets {
-                    semanticScaleChanged(.square)
-                }
-                selection.begin()
+    private func toggleSelection() {
+        if selection.active {
+            selection.cancel()
+        } else {
+            if !semanticScale.isAssets {
+                semanticScaleChanged(.square)
             }
+            selection.begin()
         }
-        .buttonStyle(.glass).buttonBorderShape(.capsule)
-        .accessibilityIdentifier("timeline-select-toggle")
+    }
+
+    @ViewBuilder private var selectionToggle: some View {
+        if horizontalSizeClass == .compact, !selection.active {
+            Button(action: toggleSelection) {
+                Image(systemName: "checkmark.circle")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select")
+            .accessibilityIdentifier("timeline-select-toggle")
+        } else {
+            Button(selection.active ? "Cancel" : "Select", action: toggleSelection)
+                .adaptiveGlassButton().buttonBorderShape(.capsule)
+                .accessibilityIdentifier("timeline-select-toggle")
+        }
     }
 
     private var showsSelectionControl: Bool {
@@ -455,15 +471,57 @@ struct PhotosView: View {
             && (tabDestination == .photos || tabDestination == .videos)
     }
 
+    private var timelineFilter: PhotoTimelineFilter {
+        guard sidebarNavigation != nil, let tabSelectionState else { return .all }
+        if tabDestination == .videos {
+            return .videos
+        }
+        return tabSelectionState.filter == .photos ? .photos : .all
+    }
+
+    private var filterControl: some View {
+        Picker("Media type", selection: Binding(get: { timelineFilter }, set: { value in
+            guard !isSelectingAssets else { return }
+            tabSelectionState?.selectMedia(value, scope: media.scope)
+        })) {
+            ForEach(PhotoTimelineFilter.allCases, id: \.self) { value in
+                Text(L10n.string(value.title)).tag(value)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 370)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .disabled(isSelectingAssets)
+        .accessibilityIdentifier("timeline-media-filter")
+    }
+
+    private var timelineMenu: some View {
+        Menu {
+            Button("Weeks") { semanticScaleChanged(.week) }
+            Button("Months") { semanticScaleChanged(.month) }
+            Button("Years") { semanticScaleChanged(.year) }
+        } label: {
+            HStack(spacing: 3) {
+                Text(L10n.string(tabSelectionState?.hasSidebar == true && tabDestination == .videos ? "Videos" : "Photos"))
+                    .font(.headline).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2)
+            }
+        }
+        .disabled(isSelectingAssets)
+        .accessibilityIdentifier("timeline-time-menu")
+    }
+
     private var showsSidebarControl: Bool {
-        sidebarNavigation != nil && showsSelectionControl
+        sidebarNavigation != nil && showsSelectionControl && tabSelectionState?.hasSidebar != true
     }
 
     private var sidebarButton: some View {
         Button { sidebarPresented = true } label: {
             Image(systemName: "sidebar.left").frame(width: 44, height: 44)
         }
-        .buttonStyle(.glass).buttonBorderShape(.circle)
+        .adaptiveGlassButton().buttonBorderShape(.circle)
         .disabled(isSelectingAssets)
         .accessibilityLabel("Library navigation")
         .accessibilityIdentifier("library-sidebar-toggle")
@@ -554,7 +612,7 @@ struct PhotosView: View {
 
     /// 场景只接主Photos根页；相簿、Library、视频、回忆及范围页保持原始独立生命周期。
     private var isSceneRoot: Bool {
-        tabDestination == .photos && collectionTitle == nil && libraryMemories == nil && store.sceneSource != nil
+        tabDestination == .photos && collectionTitle == nil && libraryMemories == nil && timelineFilter == .all && store.sceneSource != nil
     }
 
     private var showsSceneControl: Bool {
@@ -652,6 +710,11 @@ struct PhotosView: View {
                 LoadingStateView(isLoading: isTimelineContentLoading)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if store.loadState != .loaded, showsSelectionControl, sidebarNavigation != nil {
+                filterControl.background(.bar)
+            }
+        }
         .onChange(of: isTimelineContentLoading, initial: true) { _, loading in
             loadingVisibilityChanged?(loading)
         }
@@ -728,7 +791,7 @@ struct PhotosView: View {
                             .font(.title3.weight(.semibold)).frame(width: 44, height: 44)
                     }
                     .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .adaptiveGlassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("Back")
                     .highPriorityGesture(LongPressGesture(minimumDuration: 0.35)
                         .exclusively(before: TapGesture())
@@ -761,7 +824,7 @@ struct PhotosView: View {
                             Image(systemName: "info.circle").font(.title3).frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                        .adaptiveGlassEffect(.regular.interactive(), in: .circle)
                         .accessibilityLabel("Album Details")
                     } else {
                         Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
@@ -795,7 +858,7 @@ struct PhotosView: View {
                     TimelineBackButton(identifier: "timeline-range-back", back: navigateBack,
                                        returnToTimeline: returnToRootTimeline)
                 }
-                .sharedBackgroundVisibility(.hidden)
+                .adaptiveSharedBackgroundHidden()
             }
             if UIDevice.current.userInterfaceIdiom == .pad,
                let title = navigationPath.last?.navigationTitle
@@ -804,20 +867,44 @@ struct PhotosView: View {
                     TimelineRangeNavigationTitle(title: title)
                 }
             }
-            if showsSidebarControl {
-                ToolbarItem(placement: .topBarLeading) { sidebarButton }
-                    .sharedBackgroundVisibility(.hidden)
-            }
             if showsSelectionControl {
+                if sidebarNavigation != nil {
+                    ToolbarItem(placement: .topBarLeading) {
+                        HStack(spacing: 4) {
+                            if showsSidebarControl {
+                                sidebarButton
+                            }
+                            timelineMenu
+                        }
+                    }
+                    .adaptiveSharedBackgroundHidden()
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 12) {
-                        if tabDestination == .photos {
-                            GallerySyncSummaryView(media: media)
+                    HStack(spacing: horizontalSizeClass == .compact ? 2 : 7) {
+                        if !isSelectingAssets, let bottomPull {
+                            Button("Search", systemImage: "magnifyingglass", action: bottomPull)
+                                .labelStyle(.iconOnly)
+                                .frame(minWidth: 40, minHeight: 44)
+                                .accessibilityIdentifier("timeline-global-search")
+                        }
+                        if !isSelectingAssets {
+                            GallerySyncSummaryView(media: media) {
+                                if let sidebarNavigation {
+                                    // 照片和视频使用侧栏的同一个面板，避免检查栏被内层导航栈接管。
+                                    sidebarNavigation(.sync, media.management.generation)
+                                } else {
+                                    showsSync = true
+                                }
+                            }
                         }
                         selectionToggle
+                        if !isSelectingAssets, let showAccount, tabSelectionState?.hasSidebar != true {
+                            Button(action: showAccount) { AccountAvatarView(size: 32) }
+                                .accessibilityLabel("Account").accessibilityIdentifier("account-button")
+                        }
                     }
                 }
-                .sharedBackgroundVisibility(.hidden)
+                .adaptiveSharedBackgroundHidden()
             } else if let showAccount, !showsSelectionControl {
                 AccountToolbarButton {
                     dismissPreview()
@@ -838,12 +925,14 @@ struct PhotosView: View {
                 .navigationTitle(navigationPath.last?.navigationTitle ?? "")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar((isPhone && !showsSelectionControl) || (collectionTitle != nil && navigationPath.isEmpty) ? .hidden : .visible, for: .navigationBar)
-                .toolbarBackgroundVisibility(isPhone || navigationPath.isEmpty ? .hidden : .visible, for: .navigationBar)
+                .toolbarBackground(isPhone || navigationPath.isEmpty ? .hidden : .visible, for: .navigationBar)
         }
     }
 
     var body: some View {
         sceneAwareTimeline
+            .sheet(isPresented: $showsSync) { GallerySyncPanel(media: media) }
+            .onChange(of: media.scope) { showsSync = false }
             .onAppear {
                 viewportRuntime.isTimelineActive = isTimelineActive
                 rotationState?.setVisualHandoffEligible(
@@ -909,10 +998,11 @@ struct PhotosView: View {
                     await store.load()
                 }
             }
-            .task(id: semanticCatalogBuildRevision) {
+            .task(id: catalogRequest) {
                 guard let revision = semanticCatalogBuildRevision else { return }
+                let photosOnly = timelineFilter == .photos
                 let openingWindow = store.isOpeningWindow
-                if openingWindow, semanticCatalogIsOpeningWindow, semanticCatalogRevision == revision {
+                if openingWindow, semanticCatalogIsOpeningWindow, semanticCatalogRevision == revision, photosOnly == projectedPhotosOnly {
                     return
                 }
                 if tabDestination == .videos, loadTimeline != nil, semanticCatalog == nil, !openingWindow {
@@ -921,14 +1011,15 @@ struct PhotosView: View {
                 }
                 let assets = await store.semanticAssetsSnapshotAsync()
                 let build = Task.detached(priority: .userInitiated) {
-                    TimelineSemanticCatalog(assets: assets)
+                    TimelineSemanticCatalog(assets: photosOnly ? assets.filter { $0.mediaKind == .image } : assets)
                 }
                 let catalog = await withTaskCancellationHandler {
                     await build.value
                 } onCancel: {
                     build.cancel()
                 }
-                guard !Task.isCancelled, revision == store.semanticContentRevision else { return }
+                guard !Task.isCancelled, revision == store.semanticContentRevision, photosOnly == (timelineFilter == .photos) else { return }
+                projectedPhotosOnly = photosOnly
                 semanticCatalog = catalog
                 semanticCatalogRevision = revision
                 semanticCatalogIsOpeningWindow = openingWindow
@@ -971,13 +1062,17 @@ struct PhotosView: View {
                     let revision = store.semanticContentRevision
                     let openingWindow = store.isOpeningWindow
                     let assets = await store.semanticAssetsSnapshotAsync()
-                    let build = Task.detached(priority: .userInitiated) { TimelineSemanticCatalog(assets: assets) }
+                    let photosOnly = timelineFilter == .photos
+                    let build = Task.detached(priority: .userInitiated) {
+                        TimelineSemanticCatalog(assets: photosOnly ? assets.filter { $0.mediaKind == .image } : assets)
+                    }
                     let catalog = await withTaskCancellationHandler { await build.value } onCancel: { build.cancel() }
                     guard !Task.isCancelled else { return }
                     var transaction = Transaction(animation: nil)
                     transaction.disablesAnimations = true
                     withTransaction(transaction) {
-                        if revision >= semanticCatalogRevision {
+                        if revision >= semanticCatalogRevision, photosOnly == (timelineFilter == .photos) {
+                            projectedPhotosOnly = photosOnly
                             semanticCatalog = catalog
                             semanticCatalogRevision = revision
                             semanticCatalogIsOpeningWindow = openingWindow
@@ -1210,7 +1305,7 @@ struct PhotosView: View {
             Group {
                 if let semanticCatalog {
                     TimelineSemanticCollectionView(
-                        catalog: semanticCatalog, revision: semanticCatalogRevision,
+                        catalog: semanticCatalog, revision: (semanticCatalogRevision &* 2) &+ (projectedPhotosOnly ? 1 : 0),
                         scale: semanticScale, media: media,
                         presenceRevision: media.photoBackups.queue.revision &+ media.deviceGallery.revision &+ media.localMediaMatches.revision
                             &+ (media.galleryIsActive ? 1 : 0) &+ (media.photoBackups.nativeForegroundBackupEnabled ? 2 : 0)
@@ -1299,7 +1394,9 @@ struct PhotosView: View {
                 }
             }
             .overlay {
-                if semanticCatalog?.assets.isEmpty == true {
+                if projectedPhotosOnly, semanticCatalog?.assets.isEmpty == true, !store.hasUnloadedSemanticBuckets, !store.isOpeningWindow {
+                    ContentUnavailableView("No photos", systemImage: "photo")
+                } else if semanticCatalog?.assets.isEmpty == true {
                     switch store.semanticHistoryState {
                     case .empty:
                         if store.hasUnloadedSemanticBuckets {
@@ -1309,7 +1406,11 @@ struct PhotosView: View {
                         }
                     case .failed:
                         Button("Retry loading timeline") { Task { await store.loadOlderSemanticPage() } }
-                    case .idle, .loading, .loaded:
+                    case .idle, .loaded:
+                        if projectedPhotosOnly, store.hasUnloadedSemanticBuckets {
+                            Button("Load older items") { Task { await store.loadOlderSemanticPage() } }
+                        }
+                    case .loading:
                         EmptyView()
                     }
                 }
@@ -1340,6 +1441,9 @@ struct PhotosView: View {
         .ignoresSafeArea(.container, edges: libraryTimelineClearance == nil ? .all : [])
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
+                if showsSelectionControl, sidebarNavigation != nil {
+                    filterControl.background(.bar)
+                }
                 if semanticScale.isPhotoDensity, let visiblePhotoDates {
                     HStack {
                         TimelineVisiblePhotoDateLabel(dates: visiblePhotoDates)
@@ -1363,8 +1467,17 @@ struct PhotosView: View {
         semanticCatalogIsOpeningWindow && !openingLoaderReleased
     }
 
+    private struct CatalogRequest: Equatable {
+        let revision: UInt64?
+        let photosOnly: Bool
+    }
+
+    private var catalogRequest: CatalogRequest {
+        CatalogRequest(revision: semanticCatalogBuildRevision, photosOnly: timelineFilter == .photos)
+    }
+
     private var semanticCatalogBuildRevision: UInt64? {
-        if semanticRuntime.preparedOpeningCatalog != nil, waitsForOpeningTile {
+        if semanticRuntime.preparedOpeningCatalog != nil, waitsForOpeningTile, timelineFilter != .photos {
             return nil
         }
         return store.semanticContentRevision
@@ -1378,6 +1491,9 @@ struct PhotosView: View {
         }
         guard navigationPath.isEmpty else { return false }
         guard let semanticCatalog else { return true }
+        if projectedPhotosOnly, !store.isOpeningWindow {
+            return semanticCatalog.assets.isEmpty && store.semanticHistoryState == .loading
+        }
         guard semanticCatalog.assets.isEmpty else {
             return waitsForOpeningTile && semanticRuntime.preparedOpeningCatalog == nil
         }
@@ -1537,6 +1653,7 @@ struct PhotosView: View {
             route: route,
             store: store,
             media: media,
+            photosOnly: timelineFilter == .photos,
             tabBarTop: tabBarTop,
             libraryTimelineClearance: libraryTimelineClearance,
             assetLayout: presentation.preferences.assetLayout,
@@ -1567,7 +1684,7 @@ struct PhotosView: View {
             content
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.visible, for: .navigationBar)
-                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+                .toolbarBackground(.hidden, for: .navigationBar)
                 .overlay(alignment: .top) {
                     Color.clear
                         .frame(height: 32)

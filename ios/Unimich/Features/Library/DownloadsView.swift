@@ -104,13 +104,13 @@ struct DownloadsView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .buttonBorderShape(.circle)
                         .frame(width: 44, height: 44)
                         .accessibilityLabel("Back")
                         Text("Save History").font(.headline).frame(maxWidth: .infinity)
                         clearButton
-                            .buttonStyle(.glass)
+                            .adaptiveGlassButton()
                             .buttonBorderShape(.circle)
                     }
                 }
@@ -125,7 +125,7 @@ struct DownloadsView: View {
             } else {
                 LibraryPageHeader(title: L10n.string(pageTitle)) {
                     clearButton
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                         .buttonBorderShape(.circle)
                 }
             }
@@ -208,7 +208,7 @@ struct DownloadsView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.glass)
+        .adaptiveGlassButton()
         .buttonBorderShape(.capsule)
         .padding(20)
         .frame(width: 280)
@@ -304,7 +304,7 @@ struct DownloadsView: View {
                                 Button("Retry") { exports.retry(job.id) }
                                     .disabled(!exports.canRetry(job))
                                     .foregroundStyle(.tint)
-                                    .buttonStyle(.glass)
+                                    .adaptiveGlassButton()
                                     .buttonBorderShape(.capsule)
                                     .controlSize(.small)
                                     .frame(minWidth: 44, minHeight: 28)
@@ -313,7 +313,7 @@ struct DownloadsView: View {
                             } else if job.canCancel {
                                 Button("Cancel", role: .destructive) { exports.cancel(job.id) }
                                     .foregroundStyle(.red)
-                                    .buttonStyle(.glass)
+                                    .adaptiveGlassButton()
                                     .buttonBorderShape(.capsule)
                                     .controlSize(.small)
                                     .frame(minWidth: 44, minHeight: 28)
@@ -321,7 +321,7 @@ struct DownloadsView: View {
                                     .transition(.opacity)
                             } else if job.stage == .uncertain {
                                 Button("I checked Photos…") { uncertainJob = job.id }
-                                    .buttonStyle(.glass)
+                                    .adaptiveGlassButton()
                                     .buttonBorderShape(.capsule)
                                     .controlSize(.small)
                                     .frame(minWidth: 44, minHeight: 28)
@@ -348,7 +348,7 @@ struct DownloadsView: View {
                                         .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
                                 }
                                 .accessibilityLabel(L10n.string(job.stage == .paused ? "Resume download" : "Pause download"))
-                                .buttonStyle(.glass)
+                                .adaptiveGlassButton()
                                 .buttonBorderShape(.capsule)
                                 .controlSize(.small)
                                 .frame(minWidth: 44, minHeight: 28)

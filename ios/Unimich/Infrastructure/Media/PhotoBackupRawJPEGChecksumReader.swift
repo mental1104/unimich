@@ -76,7 +76,7 @@ import UniformTypeIdentifiers
         let resources = PHAssetResource.assetResources(for: asset).map(describe).sorted { $0.descriptor.type < $1.descriptor.type }
         let snapshot = LocalPhotoSnapshot(identity: .init(localIdentifier: asset.localIdentifier, modificationDate: asset.modificationDate,
                                                           mediaKind: asset.mediaSubtypes.contains(.photoLive) ? .livePhoto : .image),
-                                          creationDate: asset.creationDate, adjustmentTime: asset.adjustmentTimestamp, hasAdjustments: asset.hasAdjustments,
+                                          creationDate: asset.creationDate, adjustmentTime: asset.backupAdjustmentTime, hasAdjustments: asset.hasAdjustments,
                                           latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude,
                                           pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, duration: asset.duration,
                                           mediaSubtypes: asset.mediaSubtypes.rawValue, resources: resources.map(\.descriptor), cloudIdentity: .unavailable)

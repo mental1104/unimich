@@ -1,11 +1,38 @@
 import CryptoKit
 import Foundation
 import Testing
+import UIKit
 @testable import Unimich
 
 /// 真实SQLite与合成磁盘资源经过实际worker，检查上传副作用前的检查点、完整配对、未知结果停止及取消。
 @Suite("Persistent foreground backup worker")
 struct PhotoBackupWorkerTests {
+    @Test(arguments: [PhotoBackupSource.Kind.photo, .livePhoto])
+    @MainActor func backgroundDrainsOneRequestWithoutStartingAnotherComponent(_ kind: PhotoBackupSource.Kind) async throws {
+        let window = PhotoBackupBackgroundWindow(requestTime: { _ in .init(rawValue: 42) }, endTime: { _ in })
+        defer { window.finish() }
+        let fixture = try await BackupWorkerFixture(kind: kind, secondJob: true, uploadWindow: window)
+        defer { fixture.removeFiles() }
+        let transport = fixture.transport()
+        let wrapped = DrainingTransport(base: transport, window: window)
+        let result = try await fixture.worker.run(scope: fixture.scope, userID: "synthetic", allowCloud: false,
+                                                  client: wrapped, validateContext: {}, progress: { _, _ in })
+        let saved = try await fixture.store.loadPhotoBackups(scope: fixture.scope)
+        #expect(result.stopped && result.failed == 0)
+        #expect(await transport.uploads == 1)
+        #expect(saved.jobs.last?.stage == .queued && saved.jobs.last?.attempts == 0)
+        if kind == .livePhoto {
+            #expect(result.completed == 0)
+            #expect(saved.jobs.first?.motionAssetID == fixture.motionID)
+            #expect(saved.jobs.first?.stage == .paused)
+            #expect(saved.jobs.first?.primaryAssetID == nil)
+        } else {
+            #expect(result.completed == 1)
+            #expect(saved.jobs.first?.stage == .completed)
+            #expect(saved.jobs.first?.primaryAssetID == fixture.primaryID)
+        }
+    }
+
     /// Live Photo两次上传和主体/动态最终回读分别只能看到已落盘的motion/primary/verifying阶段。
     @Test @MainActor func persistsEachCheckpointAndVerifiesTheCompletePair() async throws {
         let fixture = try await BackupWorkerFixture(kind: .livePhoto)
@@ -187,7 +214,7 @@ struct PhotoBackupWorkerTests {
     let kind: PhotoBackupSource.Kind
 
     /// kind为首项媒体类型，secondJob用于证明失败/取消停止后续上传。
-    init(kind: PhotoBackupSource.Kind, secondJob: Bool = false) async throws {
+    init(kind: PhotoBackupSource.Kind, secondJob: Bool = false, uploadWindow: PhotoBackupBackgroundWindow? = nil) async throws {
         self.kind = kind
         root = FileManager.default.temporaryDirectory.appending(path: "BackupWorker-\(UUID())", directoryHint: .isDirectory)
         exportDirectory = root.appending(path: "export", directoryHint: .isDirectory)
@@ -199,7 +226,7 @@ struct PhotoBackupWorkerTests {
         var journal = PhotoBackupJournal(namespace: scope.cacheNamespace)
         try journal.enqueue([.init(localID: "first", modifiedAt: nil, kind: kind)] + (secondJob ? [.init(localID: "second", modifiedAt: nil, kind: .photo)] : []))
         try await store.savePhotoBackups(journal, scope: scope)
-        worker = PhotoBackupWorker(store: store, exporter: SyntheticBackupExporter(directory: exportDirectory, store: store, scope: scope))
+        worker = PhotoBackupWorker(store: store, exporter: SyntheticBackupExporter(directory: exportDirectory, store: store, scope: scope), uploadWindow: uploadWindow)
     }
 
     /// 只回收本测试根目录，不能触及应用账号或系统照片库。
@@ -351,9 +378,36 @@ private actor BackupWorkerTransport: PhotoBackupUploading {
     }
 }
 
+/// 将切后台时刻固定在请求已发出而回执尚未返回时。
+private struct DrainingTransport: PhotoBackupUploading {
+    let base: any PhotoBackupUploading
+    let window: PhotoBackupBackgroundWindow
+
+    func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool, hidden: Bool,
+                livePhotoVideoID: String?) async throws -> LibraryMutationClient.UploadResult
+    {
+        try await window.sending {
+            let result = try await base.upload(file: file, filename: filename, created: created, modified: modified,
+                                               favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID)
+            let protected = await window.begin(allowed: true, expire: {})
+            #expect(protected)
+            return result
+        }
+    }
+
+    func asset(_ id: String) async throws -> ManagedAsset {
+        try await base.asset(id)
+    }
+
+    func recordBackupOrigin(assetID: UUID, origin: PhotoBackupOrigin) async throws {
+        try await base.recordBackupOrigin(assetID: assetID, origin: origin)
+    }
+}
+
 @Suite("Bounded concurrent upload execution")
 @MainActor struct ConcurrentPhotoBackupWorkerTests {
-    @Test(.timeLimit(.minutes(1))) func respectsLimitAndClaimsEverySourceExactlyOnce() async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func respectsLimitAndClaimsEverySourceExactlyOnce(drain: Bool) async throws {
         let root = URL.temporaryDirectory.appending(path: "ConcurrentUploads-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let session = try AccountSession(apiURL: #require(URL(string: "https://concurrent.invalid/api")), accessToken: "synthetic", userID: "owner", userEmail: "synthetic@example.invalid", name: "Synthetic", isAdmin: false, serverVersion: .init(major: 3, minor: 4, patch: 2, prerelease: nil))
@@ -363,9 +417,20 @@ private actor BackupWorkerTransport: PhotoBackupUploading {
         try journal.enqueue((0 ..< 12).map { .init(localID: "concurrent-\($0)", modifiedAt: .distantPast, kind: .photo) })
         try await store.savePhotoBackups(journal, scope: scope)
         let transport = ConcurrentBackupTransport()
-        let worker = PhotoBackupWorker(store: store, exporter: ConcurrentBackupExporter(root: root))
-        let result = try await worker.run(scope: scope, userID: "owner", allowCloud: false, client: transport, concurrency: 3, validateContext: {}, progress: { _, _ in })
+        let window = PhotoBackupBackgroundWindow(requestTime: { _ in .init(rawValue: 42) }, endTime: { _ in })
+        defer { window.finish() }
+        let client: any PhotoBackupUploading = drain ? DrainingTransport(base: transport, window: window) : transport
+        let worker = PhotoBackupWorker(store: store, exporter: ConcurrentBackupExporter(root: root), uploadWindow: drain ? window : nil)
+        let result = try await worker.run(scope: scope, userID: "owner", allowCloud: false, client: client, concurrency: 3, validateContext: {}, progress: { _, _ in })
         let saved = try await store.loadPhotoBackups(scope: scope)
+        if drain {
+            let count = await transport.count
+            #expect((1 ... 3).contains(count))
+            #expect(result.completed == count && result.failed == 0 && result.stopped)
+            #expect(saved.jobs.filter { $0.stage == .completed }.count == count)
+            #expect(saved.jobs.dropFirst(3).allSatisfy { $0.stage == .queued && $0.attempts == 0 })
+            return
+        }
         #expect(result.completed == 12 && result.failed == 0 && !result.stopped)
         #expect(saved.jobs.allSatisfy { $0.stage == .completed && $0.attempts == 1 })
         let peak = await transport.peak, count = await transport.count

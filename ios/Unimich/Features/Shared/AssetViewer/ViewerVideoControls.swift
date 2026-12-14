@@ -53,7 +53,7 @@ struct ViewerVideoControls: View {
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(.white)
-                            .glassEffect(.regular.interactive(), in: Circle())
+                            .adaptiveGlassEffect(.regular.interactive(), in: Circle())
                             .accessibilityLabel("Close")
                             .accessibilityIdentifier("asset-viewer-video-close")
                         } else {
@@ -88,7 +88,7 @@ struct ViewerVideoControls: View {
                                 presentationChanged: routePresentationDidChange
                             )
                             .frame(width: 44, height: 44)
-                            .glassEffect(.regular, in: Circle())
+                            .adaptiveGlassEffect(.regular, in: Circle())
                         }
                     }
 
@@ -167,7 +167,7 @@ struct ViewerVideoControls: View {
     }
 
     private var transportControls: some View {
-        GlassEffectContainer(spacing: 18) {
+        AdaptiveGlassContainer(spacing: 18) {
             HStack(spacing: 18) {
                 transportButton(
                     systemImage: "gobackward.10",
@@ -233,7 +233,7 @@ struct ViewerVideoControls: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .frame(height: 44)
-        .glassEffect(.regular, in: Capsule())
+        .adaptiveGlassEffect(.regular, in: Capsule())
     }
 
     private func transportButton(
@@ -252,7 +252,7 @@ struct ViewerVideoControls: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
-        .glassEffect(.regular.interactive(), in: Circle())
+        .adaptiveGlassEffect(.regular.interactive(), in: Circle())
         .accessibilityLabel(label)
     }
 
@@ -376,7 +376,7 @@ private struct ViewerVideoBufferScrubber: View {
                 Capsule()
                     .fill(.white.opacity(0.14))
                     .frame(height: 6)
-                    .glassEffect(.regular, in: Capsule())
+                    .adaptiveGlassEffect(.regular, in: Capsule())
 
                 Capsule()
                     .fill(.white.opacity(0.46))

@@ -309,7 +309,8 @@ final class MediaLibraryController {
     #if DEBUG
         /// searchUITestPipeline是宿主独立内存/拒绝网络的管线；exports仍为隔离临时依赖，不配置真实账号或队列。
         convenience init(searchUITestPipeline: ImagePipeline, exports: MediaExportController) {
-            self.init(exports: exports)
+            let driver = PhotoKitLocalPhotoMediaDriver(observationCache: .init(observeChanges: false), authorization: { nil })
+            self.init(exports: exports, localPhotoReader: PhotoKitLocalPhotoMediaReader(driver: driver))
             pipeline = searchUITestPipeline
         }
     #endif
@@ -2355,7 +2356,8 @@ final class MediaLibraryController {
             }.filter { queue.job(localID: $0) == nil })
             let stamp = queue.revision
             if !visible.isEmpty, let saved = try? await libraryIndexStore.nativeHistory(visible, scope: scope),
-               !Task.isCancelled, self.scope == scope, queue.revision == stamp {
+               !Task.isCancelled, self.scope == scope, queue.revision == stamp
+            {
                 queue.rememberHistory(saved, scope: scope)
             }
         }

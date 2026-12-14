@@ -1,6 +1,6 @@
 import CryptoKit
-import OSLog
 import Foundation
+import OSLog
 
 /// 仅候选详情GET的精确服务端拒绝可产生此错误；不代表所有400或其他读取/写入失败都是未匹配。
 nonisolated enum LocalMediaCandidateError: Error, Sendable {
@@ -46,7 +46,9 @@ private actor ContentUploadProofQueue {
 
     private func acquire(_ id: UUID) async throws {
         try Task.checkCancellation()
-        if !occupied { occupied = true; return }
+        if !occupied {
+            occupied = true; return
+        }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in waiters.append((id, continuation)) }
         } onCancel: {
@@ -60,8 +62,11 @@ private actor ContentUploadProofQueue {
     }
 
     private func release() {
-        if waiters.isEmpty { occupied = false }
-        else { waiters.removeFirst().1.resume() }
+        if waiters.isEmpty {
+            occupied = false
+        } else {
+            waiters.removeFirst().1.resume()
+        }
     }
 }
 
@@ -290,7 +295,9 @@ final nonisolated class LibraryMutationClient: Sendable {
                         }
                     }
                 } catch {
-                    for (_, reply) in batch { reply.resume(throwing: error) }
+                    for (_, reply) in batch {
+                        reply.resume(throwing: error)
+                    }
                 }
             }
         }
@@ -1428,12 +1435,12 @@ final nonisolated class LibraryMutationClient: Sendable {
     @concurrent func uploadWithNetworkPolicy(file: URL, filename: String, created: Date, modified: Date,
                                              favorite: Bool, hidden: Bool = false, livePhotoVideoID: String? = nil,
                                              progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void = { _ in },
-                                             allowsCellularAccess: Bool, admission: UploadAdmission = .calculate) async throws -> UploadResult
+                                             allowsCellularAccess: Bool, admission: UploadAdmission = .calculate,
+                                             uploadWindow: (any PhotoBackupUploadAdmission)? = nil) async throws -> UploadResult
     {
-        let digests: Digests?
-        switch admission {
-        case .calculate: digests = try await Self.checksumValues(file)
-        case let .prepared(value): digests = value
+        let digests: Digests? = switch admission {
+        case .calculate: try await Self.checksumValues(file)
+        case let .prepared(value): value
         }
         if let digests {
             let match = try await uploadChecks.lookup(digests.hex, client: self)
@@ -1445,12 +1452,14 @@ final nonisolated class LibraryMutationClient: Sendable {
             if let verified = try await contentUploadProofQueue.perform({ [self] in
                 try await tryContentUploadProof(file: file, filename: filename, created: created, modified: modified,
                                                 favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
-                                                allowsCellularAccess: allowsCellularAccess, digest: digests.sha256, bytes: digests.size)
+                                                allowsCellularAccess: allowsCellularAccess, digest: digests.sha256, bytes: digests.size,
+                                                uploadWindow: uploadWindow)
             }) {
                 Self.transferLog.info("preflight_hit files=1 bytes=\(digests.size)")
                 return .init(id: verified.id, status: verified.status, checksum: digests.base64)
             }
         }
+        try await uploadWindow?.checkAdmission()
         let boundary = "Remmich-\(UUID().uuidString)"
         let bodyFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: bodyFile) }
@@ -1480,7 +1489,9 @@ final nonisolated class LibraryMutationClient: Sendable {
         var size: Int64 = 0
         while let chunk = try autoreleasepool(invoking: { try input.read(upToCount: 1024 * 1024) }), !chunk.isEmpty {
             try Task.checkCancellation()
-            if digests == nil { receipt.update(data: chunk) }
+            if digests == nil {
+                receipt.update(data: chunk)
+            }
             size += Int64(chunk.count)
             try output.write(contentsOf: chunk)
         }
@@ -1497,7 +1508,14 @@ final nonisolated class LibraryMutationClient: Sendable {
             request.setValue(digests.hex, forHTTPHeaderField: "x-immich-checksum")
             request.setValue(digests.sha256, forHTTPHeaderField: "X-Unimich-SHA256")
         }
-        let (data, response) = try await session.upload(for: request, fromFile: bodyFile, delegate: PhotoBackupUploadProgressDelegate(progress: progress))
+        let send = { @Sendable [session, request] in
+            try await session.upload(for: request, fromFile: bodyFile, delegate: PhotoBackupUploadProgressDelegate(progress: progress))
+        }
+        let (data, response) = if let uploadWindow {
+            try await uploadWindow.sending(send)
+        } else {
+            try await send()
+        }
         let uploaded = try JSONDecoder().decode(UploadResult.self, from: checked(data, response))
         _ = try validID(uploaded.id)
         guard ["created", "duplicate"].contains(uploaded.status) else { throw LibraryWriteError.malformedResponse }
@@ -1508,18 +1526,24 @@ final nonisolated class LibraryMutationClient: Sendable {
     /// filename/日期/收藏/hidden/Live Photo关系保持本次上传属性；取消、换号和不确定的提交响应继续抛错，由原重试流程先查本人checksum。
     @concurrent private func tryContentUploadProof(file: URL, filename: String, created: Date, modified: Date,
                                                    favorite: Bool, hidden: Bool, livePhotoVideoID: String?,
-                                                   allowsCellularAccess: Bool, digest: String, bytes: Int64) async throws -> UploadResult?
+                                                   allowsCellularAccess: Bool, digest: String, bytes: Int64,
+                                                   uploadWindow: (any PhotoBackupUploadAdmission)?) async throws -> UploadResult?
     {
         guard bytes > 0 else { throw LibraryWriteError.malformedResponse }
+        try await uploadWindow?.checkAdmission()
         let capability = try await contentUploadCapabilities.capability { [self] in
             struct Capabilities: Decodable { let enabled: Bool; let `protocol`: Int; let maxBytes: Int64; let maxFileBytes: Int64?; let proofProtocols: [Int]? }
             do {
                 let (data, status) = try await contentProofJSON("GET", ["fork", "content", "capabilities"], allowsCellularAccess: allowsCellularAccess)
                 guard status == 200 else { throw LibraryWriteError.malformedResponse }
                 let value = try JSONDecoder().decode(Capabilities.self, from: data)
-                if !value.enabled, value.proofProtocols?.contains(2) == true { throw LibraryWriteError.busy }
+                if !value.enabled, value.proofProtocols?.contains(2) == true {
+                    throw LibraryWriteError.busy
+                }
                 guard value.enabled, value.protocol == 1 else { return nil }
-                if value.proofProtocols?.contains(2) == true, let limit = value.maxFileBytes, limit > 0 { return .init(version: 2, maximumBytes: limit) }
+                if value.proofProtocols?.contains(2) == true, let limit = value.maxFileBytes, limit > 0 {
+                    return .init(version: 2, maximumBytes: limit)
+                }
                 return value.maxBytes > 0 ? .init(version: 1, maximumBytes: value.maxBytes) : nil
             } catch let LibraryWriteError.http(code) where [404, 405, 501].contains(code) { return nil }
         }
@@ -1527,6 +1551,7 @@ final nonisolated class LibraryMutationClient: Sendable {
         guard bytes <= capability.maximumBytes else { throw LibraryWriteError.unavailable }
         let asynchronous = capability.version == 2
         try requireMetadataSyncCurrent()
+        try await uploadWindow?.checkAdmission()
         struct ChallengeInput: Encodable { let sha256: String; let size: Int64; let filename: String; let `protocol`: Int }
         struct Challenge: Decodable { let id: String; let nonce: String; let expiresIn: Int; let algorithm: String }
         let challenge: Challenge
@@ -1553,6 +1578,7 @@ final nonisolated class LibraryMutationClient: Sendable {
                                                        fileModifiedAt: modified.ISO8601Format(), isFavorite: favorite,
                                                        hidden: hidden, livePhotoVideoId: livePhotoVideoID.map(validID)))
         let path = ["fork", "content", "challenges", id, asynchronous ? "verify" : "complete"]
+        try await uploadWindow?.checkAdmission()
         var (data, status) = try await contentProofJSON("POST", path, body: body, allowsCellularAccess: allowsCellularAccess)
         if asynchronous {
             let deadline = Date().addingTimeInterval(86400)
@@ -1567,7 +1593,9 @@ final nonisolated class LibraryMutationClient: Sendable {
         }
         try requireMetadataSyncCurrent()
         let reply = try JSONDecoder().decode(ProofReply.self, from: data)
-        if asynchronous, reply.status == "retry-required", reply.id == nil { throw LibraryWriteError.busy }
+        if asynchronous, reply.status == "retry-required", reply.id == nil {
+            throw LibraryWriteError.busy
+        }
         if status == 200, reply.status == "upload-required", reply.id == nil {
             return nil
         }
@@ -1832,5 +1860,25 @@ extension LibraryMutationClient: PhotoBackupProgressUploading {
     {
         try await upload(file: file, filename: filename, created: created, modified: modified, favorite: favorite,
                          hidden: hidden, livePhotoVideoID: livePhotoVideoID, progress: { _ in })
+    }
+}
+
+extension LibraryMutationClient {
+    /// 目录缺失时保留官方相簿。权限或数据错误不能冒充空目录。
+    @concurrent func smartAlbumCatalog() async throws -> SmartAlbumCatalog {
+        do {
+            let data = try await send("GET", ["fork", "search-presets", "catalog"], expectedStatus: 200)
+            return try SmartAlbumCatalog(data: data)
+        } catch let LibraryWriteError.http(status) where [404, 405, 501].contains(status) {
+            return SmartAlbumCatalog()
+        }
+    }
+
+    @concurrent func smartAlbumPage(_ rule: SmartAlbumRule, cursor: String?) async throws -> SmartAlbumPage {
+        let request = try rule.request(cursor: cursor)
+        try Task.checkCancellation()
+        let data = try await send("POST", request.path, body: request.body, expectedStatus: 200)
+        try Task.checkCancellation()
+        return try SmartAlbumPage(data: data)
     }
 }

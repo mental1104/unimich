@@ -74,6 +74,38 @@ nonisolated struct LibraryCardRow<Item: Identifiable>: Identifiable {
 
 struct LibraryCardScroll<Content: View>: View {
     let initialRowID: String
+    let viewportHeight: CGFloat
+    var alignment: UnitPoint = .bottom
+
+    var oldestRowID: String?
+    var oldestItemID: String?
+    var loadOlder: (() async -> Void)?
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            ModernLibraryCardScroll(initialRowID: initialRowID, viewportHeight: viewportHeight, alignment: alignment,
+                                    oldestRowID: oldestRowID, oldestItemID: oldestItemID, loadOlder: loadOlder, content: content)
+        } else {
+            ScrollView {
+                content()
+                    .frame(minHeight: alignment == .bottom ? viewportHeight : nil, alignment: alignment == .bottom ? .bottom : .top)
+                    .legacyViewport { viewport, size in
+                        let remaining = alignment == .top ? size.height - viewport.maxY : viewport.minY
+                        guard remaining < 80, let id = oldestItemID, let loadOlder, requestedID != id else { return }
+                        requestedID = id
+                        Task { await loadOlder() }
+                    }
+            }
+            .defaultScrollAnchor(alignment)
+        }
+    }
+
+    @State private var requestedID: String?
+}
+
+@available(iOS 18.0, *)
+private struct ModernLibraryCardScroll<Content: View>: View {
+    let initialRowID: String
     let alignment: UnitPoint
     let viewportHeight: CGFloat
     let oldestRowID: String?
@@ -225,6 +257,7 @@ private final class LibraryCardOpeningEdge {
     }
 }
 
+@available(iOS 18.0, *)
 private nonisolated struct LibraryCardOpeningGeometry: Equatable {
     let contentHeight: CGFloat
     let width: CGFloat

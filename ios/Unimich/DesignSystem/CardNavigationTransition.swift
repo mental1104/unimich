@@ -3,15 +3,23 @@ import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
 extension View {
-    func cardNavigationSource(id: some Hashable, in namespace: Namespace.ID, cornerRadius: CGFloat = DesignMetrics.defaultCornerRadius) -> some View {
-        matchedTransitionSource(id: id, in: namespace) { source in
-            source.clipShape(.rect(cornerRadius: cornerRadius))
+    @ViewBuilder func cardNavigationSource(id: some Hashable, in namespace: Namespace.ID, cornerRadius: CGFloat = DesignMetrics.defaultCornerRadius) -> some View {
+        if #available(iOS 18.0, *) {
+            matchedTransitionSource(id: id, in: namespace) { source in
+                source.clipShape(.rect(cornerRadius: cornerRadius))
+            }
+        } else {
+            self
         }
     }
 
-    func cardNavigationDestination(id: some Hashable, in namespace: Namespace.ID) -> some View {
-        background(CardPinchBoundary())
-            .navigationTransition(.zoom(sourceID: id, in: namespace))
+    @ViewBuilder func cardNavigationDestination(id: some Hashable, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) {
+            background(CardPinchBoundary())
+                .navigationTransition(.zoom(sourceID: id, in: namespace))
+        } else {
+            self
+        }
     }
 }
 

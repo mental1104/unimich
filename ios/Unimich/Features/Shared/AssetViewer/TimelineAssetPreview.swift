@@ -268,7 +268,7 @@ struct TimelineAssetPreview: View {
                 .zIndex(1)
             actionPanel(horizontal: horizontalActions, rowHeight: actionHeight)
                 .frame(width: layout.panel.width, height: layout.panel.height)
-                .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                .adaptiveGlassEffect(.regular, in: .rect(cornerRadius: 18))
                 .clipShape(.rect(cornerRadius: 18))
                 .contentShape(.rect)
                 .onTapGesture {}

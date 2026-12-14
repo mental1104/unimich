@@ -9,7 +9,7 @@ The [README](README.md) describes available features, limitations and milestone 
 - Xcode 27 or later; the current source has been compiled with Xcode 27.2.
 - The app uses Swift 6 language mode (`SWIFT_VERSION = 6.0`). The local API package requires Swift tools 6.2 or later; the verified Xcode 27.2 toolchain uses Swift 6.4.2.
 - CI uses SwiftFormat 0.64.5; use the same version for reproducible formatting checks. The [build workflow](../.github/workflows/ios-build.yml) downloads the pinned, checksum-verified release for formatting checks.
-- To run the app on a device, iOS/iPadOS 26.6 or later and an account on your Immich server.
+- To run the app on a device, iOS/iPadOS 17 or later and an account on your Immich server.
 
 Swift packages resolve through Xcode. The local API package's generator and runtime dependencies are pinned in [Package.swift](Packages/ImmichAPI/Package.swift); schema provenance is recorded [alongside the package](Packages/ImmichAPI/SCHEMA-PROVENANCE.md).
 

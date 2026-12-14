@@ -7,6 +7,21 @@ import UIKit
 @Observable
 final class NativeTabSelectionState {
     var selection: NativeTabDestination = .photos
+    private(set) var filter: PhotoTimelineFilter = .all
+    private(set) var hasSidebar = false
+
+    func updateSidebar(_ visible: Bool) {
+        hasSidebar = visible
+    }
+
+    func selectMedia(_ value: PhotoTimelineFilter, scope: MediaAccountScope?) {
+        filter = value
+        selection = value == .videos ? .videos : .photos
+        if let scope {
+            value.save(for: scope)
+        }
+    }
+
     var isAlbumSearchExpanded = false
     @ObservationIgnored var isPageInteractionActive = false
 
@@ -86,6 +101,8 @@ enum NativeTabDestination: Hashable {
     case photos
     case videos
     case albums
+    case people
+    case map
     case library
     case account
     case years
@@ -151,21 +168,29 @@ enum NativeTabTransitionTrace {
     }
 }
 
-/// 生成五项底栏；时间范围模式和主模式都将“我的”放在最右，避免产生More溢出入口。
+/// 五项物理标签固定。时间范围在照片页内切换，视频保留自己的控制器。
 enum NativeTabLayout {
-    static let primaryDestinations: [NativeTabDestination] = [
-        .photos, .videos, .library, .search, .account,
-    ]
+    static let primaryDestinations: [NativeTabDestination] = [.photos, .albums, .people, .map, .search]
 
-    /// compactOwner选择照片或视频的时间范围布局；nil返回完整主布局，数组顺序即显示顺序。
-    static func destinations(compactOwner: NativeTabDestination?) -> [NativeTabDestination] {
-        switch compactOwner {
-        case .photos:
-            [.photos, .weeks, .months, .years, .account]
-        case .videos:
-            [.videos, .weeks, .months, .years, .account]
-        default:
-            primaryDestinations
+    static func destinations(compactOwner _: NativeTabDestination?, media: NativeTabDestination = .photos) -> [NativeTabDestination] {
+        [media, .albums, .people, .map, .search]
+    }
+
+    static func canonical(_ destination: NativeTabDestination) -> NativeTabDestination {
+        switch destination {
+        case .library: .albums
+        case .videos, .weeks, .months, .years: .photos
+        default: destination
+        }
+    }
+
+    static func descriptor(_ destination: NativeTabDestination) -> AppDestination {
+        switch canonical(destination) {
+        case .albums: .albums
+        case .people: .people
+        case .map: .map
+        case .search: .explore
+        default: .photos
         }
     }
 
@@ -177,7 +202,7 @@ enum NativeTabLayout {
     ) -> NativeTabDestination? {
         let destinations = destinations(compactOwner: compactOwner)
         // 相簿与分类共享图库底栏位置，仍保留各自导航和手势身份。
-        let canonical = destination == .albums ? NativeTabDestination.library : destination
+        let canonical = canonical(destination)
         guard let index = destinations.firstIndex(of: canonical) else { return nil }
         let adjacentIndex = direction == .next ? index + 1 : index - 1
         guard destinations.indices.contains(adjacentIndex) else { return nil }
@@ -191,8 +216,8 @@ enum NativeTabLayout {
         compactOwner: NativeTabDestination?
     ) -> NativeTabPageDirection? {
         let destinations = destinations(compactOwner: compactOwner)
-        let source = source == .albums ? NativeTabDestination.library : source
-        let destination = destination == .albums ? NativeTabDestination.library : destination
+        let source = canonical(source)
+        let destination = canonical(destination)
         guard let sourceIndex = destinations.firstIndex(of: source),
               let destinationIndex = destinations.firstIndex(of: destination),
               sourceIndex != destinationIndex
@@ -291,6 +316,12 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
     var photosSearchPresented = false
     var searchAccountGeneration: UUID?
     var locations: AssetLocationStore?
+    var people = AnyView(EmptyView())
+    var map = AnyView(EmptyView())
+    var timelineDestination: NativeTabDestination = .photos
+    var sidebarVisible = false
+    var libraryIndex: LibraryIndexController?
+    var avatarMedia: MediaLibraryController?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -302,7 +333,9 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
         controller.tabBarTopChanged = { [weak coordinator = context.coordinator] top in
             coordinator?.setTabBarTop(top)
         }
-        controller.mode = .tabBar
+        if #available(iOS 18.0, *) {
+            controller.mode = .tabBar
+        }
         controller.delegate = context.coordinator
         context.coordinator.controller = controller
         context.coordinator.installPrimaryPageSwipeRecognizers(on: controller)
@@ -326,9 +359,8 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
         private var parent: NativeAppTabShell
         private var installedTabs: [NativeTabDestination]?
         private var isUpdatingTabs = false
-        private var didResolveLibrary = false
+        private weak var previousSelection: UIViewController?
         private var tabBarInteractionBlockedByViewer = false
-        private var didResolveVideos = false
         private var laidOutPreparedDestinations: Set<NativeTabDestination> = []
         private var contentActivationGeneration = 0
         private var contentActivationTask: Task<Void, Never>?
@@ -340,7 +372,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
         private var pageInteractionDirection: NativeTabPageDirection?
         private var pageInteractionController: UIPercentDrivenInteractiveTransition?
         private var pageInteractionDestination: NativeTabDestination?
-        private weak var pageInteractionPreviousTab: UITab?
+        private weak var pageInteractionPreviousTab: UIViewController?
         private var pendingTabBarTop: CGFloat?
 
         private lazy var pagePanRecognizer: UIPanGestureRecognizer = {
@@ -362,6 +394,8 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             ignoresContainerSafeArea: true
         )
         private lazy var libraryController = tabHostingController(rootView: libraryRoot, destination: parent.librarySection)
+        private lazy var peopleController = tabHostingController(rootView: parent.people, destination: .people)
+        private lazy var mapController = tabHostingController(rootView: parent.map, destination: .map)
         private lazy var accountController = tabHostingController(rootView: parent.account, destination: .account)
 
         /// 两个图库子页保持挂载，以保留独立滚动、相簿搜索与导航历史。
@@ -399,52 +433,34 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             if ignoresContainerSafeArea {
                 controller.safeAreaRegions = .keyboard
             }
+            controller.destination = destination
+            configureTab(controller, destination: destination)
             controller.didAppear = { [weak self] in
-                self?.scheduleContentActivation(destination)
+                guard let self else { return }
+                scheduleContentActivation(destination == .albums || destination == .library ? parent.librarySection : destination)
             }
             return controller
         }
 
         /// view为已有页面；独立HostingController显式接收位置服务和应用语言，不依赖跨UIKit的环境继承。
         private func hostedRoot(_ view: AnyView) -> AnyView {
-            AnyView(view.environment(\.assetLocations, parent.locations).environment(\.locale, Locale(identifier: parent.languageCode)))
+            let content = view.environment(\.assetLocations, parent.locations)
+                .environment(\.accountAvatarMedia, parent.avatarMedia)
+                .environment(\.locale, Locale(identifier: parent.languageCode))
+            if let index = parent.libraryIndex {
+                return AnyView(content.environment(index))
+            }
+            return AnyView(content)
         }
 
-        private lazy var photosTab = UITab(
-            title: L10n.string("Photos", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "photo.on.rectangle.angled"), identifier: "photos"
-        ) { [weak self] _ in self?.photosController ?? UIViewController() }
-
-        private lazy var videosTab = UITab(
-            title: L10n.string("Videos", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "play.rectangle"), identifier: "videos"
-        ) { [weak self] _ in self?.videosController ?? UIViewController() }
-
-        private lazy var libraryTab = UITab(
-            title: L10n.string("Library", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "square.grid.2x2"), identifier: "library"
-        ) { [weak self] _ in
-            guard let self else { return UIViewController() }
-            didResolveLibrary = true
-            return libraryController
-        }
-
-        private lazy var yearsTab = UITab(
-            title: L10n.string("Years", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "calendar.circle"), identifier: "years"
-        ) { [weak self] _ in self?.yearsController ?? UIViewController() }
-
-        private lazy var monthsTab = UITab(
-            title: L10n.string("Months", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "calendar"), identifier: "months"
-        ) { [weak self] _ in self?.monthsController ?? UIViewController() }
-
-        private lazy var weeksTab = UITab(
-            title: L10n.string("Weeks", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "7.circle"), identifier: "weeks"
-        ) { [weak self] _ in self?.weeksController ?? UIViewController() }
-
-        /// 普通搜索标签遵循数组顺序，保证“我的”始终在最右；不使用系统独立的尾部搜索槽。
-        private lazy var searchTab = UITab(title: L10n.string("Explore", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "safari"), identifier: "search") { [weak self] _ in
-            self?.searchController ?? UIViewController()
-        }
-
-        private lazy var accountTab = UITab(title: L10n.string("Me", language: AppLanguage(rawValue: parent.languageCode)), image: UIImage(systemName: "person.crop.circle"), identifier: "account") { [weak self] _ in
-            self?.accountController ?? UIViewController()
+        /// 统一使用 iOS 17 起可用的控制器身份。系统根据 OS 版本绘制原生标签栏。
+        private func configureTab(_ controller: UIViewController, destination: NativeTabDestination) {
+            let item = NativeTabLayout.descriptor(destination)
+            let title = L10n.string(item.title, language: AppLanguage(rawValue: parent.languageCode))
+            controller.tabBarItem.title = title
+            controller.tabBarItem.accessibilityLabel = title
+            controller.tabBarItem.image = UIImage(systemName: item.systemImage)
+            controller.tabBarItem.accessibilityIdentifier = "primary-tab-" + item.rawValue
         }
 
         init(_ parent: NativeAppTabShell) {
@@ -469,7 +485,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                       !Task.isCancelled,
                       generation == contentActivationGeneration,
                       parent.selection == destination,
-                      controller?.selectedTab === tab(for: destination)
+                      controller?.selectedViewController === tab(for: destination)
                 else { return }
 
                 // Let UIKit commit the tab selection before the destination's
@@ -480,7 +496,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                 guard !Task.isCancelled,
                       generation == contentActivationGeneration,
                       parent.selection == destination,
-                      controller?.selectedTab === tab(for: destination)
+                      controller?.selectedViewController === tab(for: destination)
                 else { return }
 
                 parent.contentActivationState.activate(destination)
@@ -509,7 +525,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
         }
 
         /// next为最新页面快照；animated只控制标签换组。语言变更更新文案环境，不重置页面身份或备份协调器。
-        func update(_ next: NativeAppTabShell, animated: Bool) {
+        func update(_ next: NativeAppTabShell, animated _: Bool) {
             let previous = parent
             parent = next
 
@@ -525,9 +541,8 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             if previous.videosScrollRequest != next.videosScrollRequest || rangeRequestChanged {
                 videosController.rootView = hostedRoot(next.videos)
             }
-            if didResolveLibrary,
-               previous.libraryContentRevision != next.libraryContentRevision || previous.librarySection != next.librarySection
-               || previous.libraryAtRoot != next.libraryAtRoot || previous.albumsScrollRequest != next.albumsScrollRequest || mediaLayoutChanged
+            if previous.libraryContentRevision != next.libraryContentRevision || previous.librarySection != next.librarySection
+                || previous.libraryAtRoot != next.libraryAtRoot || previous.albumsScrollRequest != next.albumsScrollRequest || mediaLayoutChanged
             {
                 libraryController.rootView = hostedRoot(libraryRoot)
             }
@@ -548,7 +563,12 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                 searchController.rootView = hostedRoot(next.search)
             }
 
-            accountController.rootView = hostedRoot(next.account)
+            if previous.libraryContentRevision != next.libraryContentRevision
+                || previous.searchAccountGeneration != next.searchAccountGeneration
+            {
+                peopleController.rootView = hostedRoot(next.people)
+                mapController.rootView = hostedRoot(next.map)
+            }
             if previous.languageCode != next.languageCode {
                 photosController.rootView = hostedRoot(next.photos)
                 videosController.rootView = hostedRoot(next.videos)
@@ -557,19 +577,10 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                 yearsController.rootView = hostedRoot(next.years)
                 monthsController.rootView = hostedRoot(next.months)
                 weeksController.rootView = hostedRoot(next.weeks)
-                for (tab, title) in [(photosTab, "Photos"), (videosTab, "Videos"), (libraryTab, "Library"), (searchTab, "Explore"), (accountTab, "Me"), (yearsTab, "Years"), (monthsTab, "Months"), (weeksTab, "Weeks")] {
-                    tab.title = L10n.string(title, language: AppLanguage(rawValue: next.languageCode))
-                }
-                if let controller {
-                    // UITab的模型标题改变后，iPhone仍可能保留已创建的UITabBarItem文案；同步实际项目而不重建导航宿主。
-                    if let items = controller.tabBar.items, items.count == controller.tabs.count {
-                        for (item, tab) in zip(items, controller.tabs) {
-                            item.title = tab.title
-                            item.accessibilityLabel = tab.title
-                        }
-                    }
-                    controller.setTabs(controller.tabs, animated: false)
-                    controller.tabBar.setNeedsLayout()
+                peopleController.rootView = hostedRoot(next.people)
+                mapController.rootView = hostedRoot(next.map)
+                for destination in installedTabs ?? [] {
+                    configureTab(tab(for: destination), destination: destination)
                 }
             }
             guard let controller else { return }
@@ -579,21 +590,26 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             }
             isUpdatingTabs = true
             defer { isUpdatingTabs = false }
-            let destinations = NativeTabLayout.destinations(compactOwner: next.compactOwner)
+            if installedTabs == nil || previous.sidebarVisible != next.sidebarVisible {
+                if #available(iOS 18.0, *) {
+                    controller.setTabBarHidden(next.sidebarVisible, animated: false)
+                } else {
+                    controller.tabBar.isHidden = next.sidebarVisible
+                }
+            }
+            let destinations = NativeTabLayout.destinations(compactOwner: next.compactOwner, media: next.timelineDestination)
             if installedTabs != destinations {
                 installedTabs = destinations
-                controller.setTabs(
-                    destinations.map(tab(for:)),
-                    animated: animated
-                )
+                controller.setViewControllers(destinations.map { tab(for: $0) }, animated: false)
             }
             let intendedTab = tab(for: next.selection)
             if pageInteractionController == nil,
-               controller.selectedTab !== intendedTab
+               controller.selectedViewController !== intendedTab
             {
-                controller.selectedTab = intendedTab
+                controller.selectedViewController = intendedTab
             }
-            resolveVideoTab(in: controller)
+            previousSelection = controller.selectedViewController
+            scheduleContentActivation(next.selection)
             layoutPreparedTabs(in: controller)
         }
 
@@ -601,16 +617,15 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             let bounds = controller.view.bounds
             guard bounds.width > 0, bounds.height > 0, controller.transitionCoordinator == nil else { return }
             let tabs: [(NativeTabDestination, AnyView)] = [
-                (.videos, parent.videos), (.library, libraryRoot), (.search, parent.search), (.account, parent.account),
+                (.videos, parent.videos), (.albums, libraryRoot), (.search, parent.search),
             ]
             for (destination, root) in tabs
                 where parent.preparedDestinations.contains(destination)
                 && !laidOutPreparedDestinations.contains(destination)
                 && installedTabs?.contains(destination) == true
             {
-                let destinationTab = tab(for: destination)
-                guard controller.selectedTab !== destinationTab,
-                      let hosting = destinationTab.viewController as? TabContentHostingController else { continue }
+                let hosting = tab(for: destination)
+                guard controller.selectedViewController !== hosting else { continue }
                 hosting.rootView = hostedRoot(root)
                 hosting.loadViewIfNeeded()
                 hosting.view.frame = bounds
@@ -620,34 +635,6 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             }
         }
 
-        private func resolveVideoTab(in controller: UITabBarController) {
-            guard !didResolveVideos,
-                  parent.selection != .videos,
-                  installedTabs?.contains(.videos) == true
-            else { return }
-
-            let bounds = controller.view.bounds
-            guard bounds.width > 0, bounds.height > 0,
-                  let controllerToWarm = videosTab.viewController
-            else { return }
-
-            // Resolve through UITab before the tab bar becomes interactive. Accessing the lazy
-            // controller directly does not populate UITab's provider cache, so UIKit would still
-            // perform first-time controller resolution on the user's first Videos tap.
-            let startedAt = ContinuousClock.now
-            controllerToWarm.loadViewIfNeeded()
-            controllerToWarm.view.frame = bounds
-            controllerToWarm.view.setNeedsLayout()
-            controllerToWarm.view.layoutIfNeeded()
-            didResolveVideos = true
-            let components = startedAt.duration(to: .now).components
-            let elapsedMilliseconds = Int(components.seconds) * 1000
-                + Int(components.attoseconds / 1_000_000_000_000_000)
-            Self.logger.info(
-                "Videos tab controller resolved size=\(Int(bounds.width))x\(Int(bounds.height)) elapsedMs=\(elapsedMilliseconds)"
-            )
-        }
-
         private func setTabBarInteractionBlocked(
             _ blocked: Bool,
             in controller: UITabBarController
@@ -655,13 +642,17 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             let tabBar = controller.tabBar
             // The full-screen viewer covers the timeline and its tab bar. Keep both
             // drawn underneath so dismissal does not reveal a newly fading-in bar.
-            tabBar.isHidden = false
+            if !parent.sidebarVisible {
+                tabBar.isHidden = false
+            }
             tabBar.alpha = 1
             tabBar.isUserInteractionEnabled = !blocked
             tabBar.accessibilityElementsHidden = blocked
         }
 
-        func tabBarController(_: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
+        func tabBarController(_: UITabBarController, didSelect selectedTab: UIViewController) {
+            let previousTab = previousSelection
+            previousSelection = selectedTab
             guard !isUpdatingTabs, let destination = destination(for: selectedTab) else { return }
             defer {
                 if pageInteractionController == nil {
@@ -677,16 +668,16 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
 
         func tabBarController(
             _ tabBarController: UITabBarController,
-            shouldSelectTab tab: UITab
+            shouldSelect tab: UIViewController
         ) -> Bool {
-            if !isUpdatingTabs, tab !== libraryTab, tabBarController.selectedTab === libraryTab,
-               parent.albumSearchExpanded(), let outgoingView = libraryTab.viewController?.viewIfLoaded
+            if !isUpdatingTabs, tab !== libraryController, tabBarController.selectedViewController === libraryController,
+               parent.albumSearchExpanded(), let outgoingView = libraryController.viewIfLoaded
             {
                 outgoingView.endEditing(true)
             }
             // These stacks handle a retap one page at a time.
             if !isUpdatingTabs, pageInteractionController == nil,
-               !parent.isViewerPresented, tabBarController.selectedTab === tab,
+               !parent.isViewerPresented, tabBarController.selectedViewController === tab,
                let destination = destination(for: tab), destination == .albums || destination == .library
             {
                 publishSelection(destination: destination, selectedTab: tab, previousTab: tab, explicitRetap: true)
@@ -696,7 +687,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                   pageInteractionController == nil,
                   NativeTabPageAnimationPolicy.allowsTap(viewerPresented: parent.isViewerPresented,
                                                          reduceMotion: UIAccessibility.isReduceMotionEnabled),
-                  let selectedTab = tabBarController.selectedTab,
+                  let selectedTab = tabBarController.selectedViewController,
                   selectedTab !== tab,
                   let source = destination(for: selectedTab),
                   let destination = destination(for: tab)
@@ -733,7 +724,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             in controller: UITabBarController
         ) {
             guard pageInteractionController == nil,
-                  let previousTab = controller.selectedTab
+                  let previousTab = controller.selectedViewController
             else { return }
 
             let velocity = recognizer.velocity(in: controller.view)
@@ -744,7 +735,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                 compactOwner: parent.compactOwner
             ) else { return }
             // 图库标签的相簿/分类共用物理位置，滑入时恢复当前子页而不是发布错误的活动身份。
-            let destination = adjacent == .library ? parent.librarySection : adjacent
+            let destination = adjacent == .albums ? parent.librarySection : (adjacent == .photos ? parent.timelineDestination : adjacent)
 
             let interaction = UIPercentDrivenInteractiveTransition()
             interaction.completionCurve = .easeOut
@@ -756,7 +747,7 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             parent.pageInteractionChanged(true)
             pendingPageDirection = direction
             isUpdatingTabs = true
-            controller.selectedTab = tab(for: destination)
+            controller.selectedViewController = tab(for: destination)
             isUpdatingTabs = false
 
             guard controller.transitionCoordinator != nil else {
@@ -859,12 +850,12 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
         }
 
         private func restorePageInteractionPreviousTab(
-            _ previousTab: UITab,
+            _ previousTab: UIViewController,
             in controller: UITabBarController
         ) {
-            guard controller.selectedTab !== previousTab else { return }
+            guard controller.selectedViewController !== previousTab else { return }
             isUpdatingTabs = true
-            controller.selectedTab = previousTab
+            controller.selectedViewController = previousTab
             isUpdatingTabs = false
         }
 
@@ -886,8 +877,8 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
 
         private func publishSelection(
             destination: NativeTabDestination,
-            selectedTab: UITab,
-            previousTab: UITab?,
+            selectedTab: UIViewController,
+            previousTab: UIViewController?,
             explicitRetap: Bool = false
         ) {
             controller?.discardRotationVisualHandoff(reason: "tab-selection")
@@ -906,15 +897,15 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
                 lastDestinationChange = (destination, .now)
             }
             NativeTabTransitionTrace.begin(destination: destination)
-            let selectedController = selectedTab.viewController
+            let selectedController: UIViewController? = selectedTab
             Self.logger.info(
                 "Native tab selected destination=\(String(describing: destination), privacy: .public) resolved=\(selectedController != nil) loaded=\(selectedController?.isViewLoaded == true) attached=\(selectedController?.viewIfLoaded?.window != nil)"
             )
-            if selectedTab === photosTab, previousTab === photosTab {
+            if selectedTab === photosController, previousTab === photosController {
                 parent.photosRetapped()
-            } else if selectedTab === videosTab, previousTab === videosTab {
+            } else if selectedTab === videosController, previousTab === videosController {
                 parent.videosRetapped()
-            } else if selectedTab === libraryTab, previousTab === libraryTab {
+            } else if selectedTab === libraryController, previousTab === libraryController {
                 if parent.librarySection == .albums {
                     parent.albumsRetapped()
                 } else {
@@ -1015,48 +1006,24 @@ struct NativeAppTabShell: UIViewControllerRepresentable {
             pageInteractionController
         }
 
-        /// destination是逻辑页面；albums/library返回同一个图库标签，其他页面各自保持稳定UIKit身份。
-        private func tab(for destination: NativeTabDestination) -> UITab {
+        private func tab(for destination: NativeTabDestination) -> TabContentHostingController {
             switch destination {
-            case .photos: photosTab
-            case .videos: videosTab
-            case .albums: libraryTab
-            case .library: libraryTab
-            case .account: accountTab
-            case .years: yearsTab
-            case .months: monthsTab
-            case .weeks: weeksTab
-            case .search: searchTab
+            case .photos: photosController
+            case .videos: videosController
+            case .albums, .library: libraryController
+            case .account: accountController
+            case .people: peopleController
+            case .map: mapController
+            case .years: yearsController
+            case .months: monthsController
+            case .weeks: weeksController
+            case .search: searchController
             }
         }
 
-        /// tab必须属于本宿主；图库返回当前子页身份，外部或未知标签返回nil。
-        private func destination(for tab: UITab) -> NativeTabDestination? {
-            if tab === photosTab {
-                return .photos
-            }
-            if tab === videosTab {
-                return .videos
-            }
-            if tab === libraryTab {
-                return parent.librarySection
-            }
-            if tab === accountTab {
-                return .account
-            }
-            if tab === yearsTab {
-                return .years
-            }
-            if tab === monthsTab {
-                return .months
-            }
-            if tab === weeksTab {
-                return .weeks
-            }
-            if tab === searchTab {
-                return .search
-            }
-            return nil
+        private func destination(for tab: UIViewController) -> NativeTabDestination? {
+            guard let destination = (tab as? TabContentHostingController)?.destination else { return nil }
+            return destination == .library || destination == .albums ? parent.librarySection : destination
         }
     }
 }
@@ -1112,6 +1079,7 @@ private final class NativeTabPageAnimator: NSObject, UIViewControllerAnimatedTra
 
 @MainActor
 private final class TabContentHostingController: UIHostingController<AnyView> {
+    var destination: NativeTabDestination = .photos
     var didAppear: (() -> Void)?
 
     override func viewDidAppear(_ animated: Bool) {
@@ -1329,9 +1297,9 @@ private final class MeasuringTabBarController: UITabBarController {
     }
 
     private var selectedTimelineDestination: NativeTabDestination? {
-        switch selectedTab?.identifier {
-        case "photos": .photos
-        case "videos": .videos
+        switch (selectedViewController as? TabContentHostingController)?.destination {
+        case .photos: .photos
+        case .videos: .videos
         default: nil
         }
     }

@@ -1,5 +1,11 @@
 import Foundation
 
+/// 传输层只负责在发出原片前确认资格，不依赖 UIKit 或界面可见性。
+@MainActor protocol PhotoBackupUploadAdmission: Sendable {
+    func checkAdmission() throws
+    func sending<Value: Sendable>(_ operation: @Sendable () async throws -> Value) async throws -> Value
+}
+
 /// 上传端口和默认进度适配；不包含后台 worker 或 PhotoKit 资源导出实现。
 /// 官方上传/回读的窄边界；真实实现继续使用LibraryMutationClient判重、磁盘multipart和鉴权规则。
 nonisolated protocol PhotoBackupUploading: Sendable {

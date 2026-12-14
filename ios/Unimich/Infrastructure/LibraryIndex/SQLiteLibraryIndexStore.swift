@@ -138,7 +138,8 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
 
     func backupWindow(scope: MediaAccountScope, native: Bool) throws -> BackupWindow {
         guard native, try canRead(scope), let header = try loadPhotoBackupHeader(scope: scope),
-              header.version == 5, header.scanSource == .nativeLibrary else {
+              header.version == 5, header.scanSource == .nativeLibrary
+        else {
             return try .init(journal: loadPhotoBackups(scope: scope), history: [:], incremental: false)
         }
         let db = try photoBackupDatabase(scope: scope)
@@ -155,7 +156,9 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         }
         for (stage, count) in totals {
             guard let value = PhotoBackupJob.Stage(rawValue: stage) else { throw PhotoBackupStateError.invalidJournal }
-            if [.existing, .completed, .cancelled].contains(value) { history[stage] = count }
+            if [.existing, .completed, .cancelled].contains(value) {
+                history[stage] = count
+            }
         }
         guard totals.reduce(0, { $0 + $1.1 }) == jobs.count + history.values.reduce(0, +) else { throw PhotoBackupStateError.invalidJournal }
         let journal = PhotoBackupJournal(header: header, jobs: jobs)
@@ -185,7 +188,8 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
 
     /// 保持历史行和并发追加项原位。旧窗口发生变化时拒绝提交，游标也不前进。
     func commitNativeWindow(_ journal: PhotoBackupJournal, original: BackupWindow, checkpoint: PhotoBackupNativeCheckpoint,
-                            scope: MediaAccountScope) throws {
+                            scope: MediaAccountScope) throws
+    {
         let initial = original.journal
         guard original.incremental, initial.header == journal.header, journal.nativeForegroundBackupEnabled == true,
               journal.jobs.count >= initial.jobs.count else { throw PhotoBackupStateError.invalidTransition }
@@ -201,7 +205,9 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                       try db.queryOne("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? AND job_id=?",
                                       [key, .text(before.id.uuidString)], map: Self.decodePhotoBackupJob) == before
                 else { throw PhotoBackupStateError.invalidTransition }
-                if before != after { try updatePhotoBackupRow(after, scope: scope, database: db) }
+                if before != after {
+                    try updatePhotoBackupRow(after, scope: scope, database: db)
+                }
             }
             var end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [key]) ?? -1
             for job in journal.jobs.dropFirst(initial.jobs.count) {
@@ -210,12 +216,14 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 SELECT job_id,stage,payload FROM main.photo_backup_jobs INDEXED BY photo_backup_local
                 WHERE scope=? AND json_extract(payload,'$.source.localID')=?
                 """, [key, .text(job.source.localID)], map: Self.decodePhotoBackupJob)
-                if saved.contains(job) { continue }
-                guard (job.stage == .queued || job.stage == .paused && job.failure == nil), job.attempts == 0,
+                if saved.contains(job) {
+                    continue
+                }
+                guard job.stage == .queued || job.stage == .paused && job.failure == nil, job.attempts == 0,
                       !saved.contains(where: { $0.source == job.source || $0.completedPhysicalSource == job.source || $0.stage == .cancelled })
                 else { throw PhotoBackupStateError.invalidTransition }
                 end += 1
-                let payload = String(decoding: try JSONEncoder().encode(job), as: UTF8.self)
+                let payload = try String(decoding: JSONEncoder().encode(job), as: UTF8.self)
                 try db.execute("INSERT INTO main.photo_backup_jobs(scope,job_id,position,stage,payload) VALUES(?,?,?,?,?)",
                                [key, .text(job.id.uuidString), .int64(end), .text(job.stage.rawValue), .text(payload)])
             }
@@ -245,7 +253,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             guard let header = try photoBackupHeader(scope: scope, database: db),
                   header.version == 5, header.scanSource == .nativeLibrary, header.nativeForegroundBackupEnabled == true else { return }
             let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
-            let seen = Set(try db.query("""
+            let seen = try Set(db.query("""
             SELECT DISTINCT json_extract(payload,'$.source.localID') FROM main.photo_backup_jobs INDEXED BY photo_backup_local
             WHERE scope=? AND json_extract(payload,'$.source.localID') IN (\(slots))
             """, [.text(scope.cacheNamespace)] + ids.map(SQLiteValue.text)) { $0.text(0) })
@@ -255,7 +263,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 // 当前上传批次没有为新增项查重。暂停态可展示，但不能被正在执行的 Worker 领取。
                 job.pause()
                 try job.validate()
-                let payload = String(decoding: try JSONEncoder().encode(job), as: UTF8.self)
+                let payload = try String(decoding: JSONEncoder().encode(job), as: UTF8.self)
                 try db.execute("INSERT INTO main.photo_backup_jobs(scope,job_id,position,stage,payload) VALUES(?,?,?,?,?)",
                                [.text(scope.cacheNamespace), .text(job.id.uuidString), .int64(end + 1 + Int64(added.count)), .text(job.stage.rawValue), .text(payload)])
                 added.append(job)
@@ -300,7 +308,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                     let end = try db.scalarInt64("SELECT MAX(position) FROM main.photo_backup_jobs WHERE scope=?", [.text(scope.cacheNamespace)]) ?? -1
                     for (index, job) in journal.jobs.dropFirst(saved.count).enumerated() {
                         try Task.checkCancellation()
-                        let payload = String(decoding: try JSONEncoder().encode(job), as: UTF8.self)
+                        let payload = try String(decoding: JSONEncoder().encode(job), as: UTF8.self)
                         try db.execute("INSERT INTO main.photo_backup_jobs(scope,job_id,position,stage,payload) VALUES(?,?,?,?,?)",
                                        [.text(scope.cacheNamespace), .text(job.id.uuidString), .int64(end + 1 + Int64(index)), .text(job.stage.rawValue), .text(payload)])
                     }
@@ -406,7 +414,8 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             // 当前版本已逐项回读成功，和旧回执退役在同一事务提交。
             if job.stage == .completed, let prior = job.replacesInterruptedLive, saved.replacesInterruptedLive == prior,
                var old = try db.queryOne("SELECT job_id,stage,payload FROM main.photo_backup_jobs WHERE scope=? AND job_id=?",
-                                         [.text(scope.cacheNamespace), .text(prior.uuidString)], map: Self.decodePhotoBackupJob) {
+                                         [.text(scope.cacheNamespace), .text(prior.uuidString)], map: Self.decodePhotoBackupJob)
+            {
                 old.retireInterruptedLive(after: job)
                 try updatePhotoBackupRow(old, scope: scope, database: db)
             }
@@ -3438,3 +3447,61 @@ private nonisolated enum SQLiteValue {
 }
 
 private nonisolated let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+/// 地图可能把东经 180° 以西的范围表示成 181°。保留横跨日期变更线的窄区域。
+nonisolated struct LibraryMapArea: Equatable, Sendable {
+    let south: Double
+    let north: Double
+    let west: Double
+    let east: Double
+
+    init?(south: Double, north: Double, west: Double, east: Double) {
+        guard south.isFinite, north.isFinite, west.isFinite, east.isFinite, south <= north else { return nil }
+        self.south = max(-85, south)
+        self.north = min(85, north)
+        let wholeWorld = abs(east - west) >= 360
+        self.west = wholeWorld ? -180 : Self.wrapped(west)
+        self.east = wholeWorld ? 180 : Self.wrapped(east)
+    }
+
+    private static func wrapped(_ longitude: Double) -> Double {
+        let value = longitude.truncatingRemainder(dividingBy: 360)
+        return value < -180 ? value + 360 : value > 180 ? value - 360 : value
+    }
+}
+
+extension SQLiteLibraryIndexStore {
+    /// 与热图使用相同的当前账号、已接受代际和可见性条件。按资源而非坐标分组，保留同点所有视频。
+    func libraryMapAssets(in area: LibraryMapArea, scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
+        guard try canRead(scope) else { return [] }
+        let database = try preparedDatabase(scope: scope)
+        let longitude = area.west <= area.east
+            ? "d.longitude BETWEEN ? AND ?"
+            : "(d.longitude >= ? OR d.longitude <= ?)"
+        let rows = try database.query("""
+        SELECT a.asset_id, a.owner_id, a.captured_at, a.uploaded_at, a.local_offset_hours,
+               a.kind, a.duration_ms, a.aspect_ratio, a.is_favorite, a.live_photo_video_id,
+               a.stack_id, a.stack_asset_count, a.projection_type, a.thumbhash, a.updated_at
+        FROM assets a
+        JOIN sync_state s ON s.scope = a.scope AND s.accepted_generation = a.generation
+        JOIN cache.asset_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
+        WHERE a.scope = ? AND a.owner_id = ? AND a.tombstone = 0 AND a.is_trashed = 0
+          AND a.visibility = 'timeline' AND a.kind IN ('image', 'video')
+          AND d.latitude BETWEEN ? AND ? AND d.longitude BETWEEN -180 AND 180
+          AND \(longitude)
+        ORDER BY a.captured_at DESC, a.asset_id DESC
+        """, [.text(scope.cacheNamespace), .text(scope.userID), .double(area.south), .double(area.north),
+              .double(area.west), .double(area.east)])
+        { row in
+            try Task.checkCancellation()
+            return TimelineAssetSummary(id: row.text(0), ownerID: row.text(1), capturedAt: row.date(2), uploadedAt: row.date(3),
+                                        localOffsetHours: row.double(4), mediaKind: row.text(5) == "video" ? .video : .image,
+                                        durationMilliseconds: row.optionalInt(6), aspectRatio: row.double(7), isFavorite: row.bool(8),
+                                        visibility: .timeline, livePhotoVideoID: row.optionalText(9),
+                                        stack: row.optionalText(10).map { .init(id: $0, assetCount: max(1, row.optionalInt(11) ?? 1)) },
+                                        projectionType: row.optionalText(12), thumbhash: row.optionalText(13), thumbnailRevision: row.date(14))
+        }
+        try Task.checkCancellation()
+        return rows
+    }
+}

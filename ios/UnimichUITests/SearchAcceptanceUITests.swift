@@ -2,65 +2,80 @@ import XCTest
 
 /// 在独立DEBUG宿主验证真实搜索视图；全部账号、结果和像素为本地合成资料。
 final class SearchAcceptanceUITests: XCTestCase {
-    /// 真实UIKit底栏保持五项，“我的”最右；相簿和分类共享图库且记住子页选择。
+    /// 手机五项固定主导航，平板在宽窗口使用独立侧栏。账号面板关闭后保留原浏览状态。
     @MainActor func testUnifiedProfileAndLibraryNavigation() {
         let app = launchProfile(language: "en")
-        XCTAssertTrue(primaryTab("Me", in: app).waitForExistence(timeout: 10))
-        // iPad原生顶部标签会公开重复父子Button；按五个唯一标题核对入口，仍逐项验证顺序与真实操作。
-        let titles = ["Photos", "Videos", "Library", "Explore", "Me"]
-        XCTAssertEqual(Set(app.buttons.allElementsBoundByIndex.map(\.label)), Set(titles))
-        for (left, right) in zip(titles, titles.dropFirst()) {
-            XCTAssertLessThan(primaryTab(left, in: app).frame.midX, primaryTab(right, in: app).frame.midX)
+        let picker = app.segmentedControls.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        let wide = app.buttons["sidebar-account"].exists
+        if !wide {
+            let titles = ["Photos", "Albums", "People", "Map", "Explore"]
+            for (left, right) in zip(titles, titles.dropFirst()) {
+                XCTAssertLessThan(primaryTab(left, in: app).frame.midX, primaryTab(right, in: app).frame.midX)
+            }
+            XCTAssertFalse(primaryTab("Me", in: app).exists)
         }
-        primaryTab("Library", in: app).tap()
-        XCTAssertTrue(element("library-section-picker", in: app).waitForExistence(timeout: 5))
-        app.segmentedControls.buttons["Collections"].tap()
-        XCTAssertTrue(element("profile-fixture-collections", in: app).waitForExistence(timeout: 5))
-        primaryTab("Me", in: app).tap()
+        capture("navigation-photos", app: app)
+        picker.buttons["Videos"].tap()
+        XCTAssertTrue(element("videos-root", in: app).waitForExistence(timeout: 5))
+        capture("navigation-videos", app: app)
+        (wide ? app.buttons["sidebar-person.2"] : primaryTab("People", in: app)).tap()
+        XCTAssertTrue(element("people-manage-entry", in: app).waitForExistence(timeout: 5))
+        capture("navigation-people", app: app)
+        (wide ? app.buttons["sidebar-map"] : primaryTab("Map", in: app)).tap()
+        XCTAssertTrue(app.staticTexts["Map"].firstMatch.waitForExistence(timeout: 5))
+        capture("navigation-map", app: app)
+        (wide ? app.buttons["sidebar-safari"] : primaryTab("Explore", in: app)).tap()
+        XCTAssertTrue(element("explore-root", in: app).waitForExistence(timeout: 5))
+        capture("navigation-explore", app: app)
+        (wide ? app.buttons["sidebar-video"] : primaryTab("Photos", in: app)).tap()
+        XCTAssertTrue(element("videos-root", in: app).waitForExistence(timeout: 5))
+        app.buttons[wide ? "sidebar-account" : "account-button"].firstMatch.tap()
         XCTAssertTrue(element("my-language", in: app).waitForExistence(timeout: 5))
         capture("profile-english", app: app)
-        primaryTab("Library", in: app).tap()
-        XCTAssertTrue(element("profile-fixture-collections", in: app).waitForExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(element("videos-root", in: app).waitForExistence(timeout: 5))
+        (wide ? app.buttons["sidebar-rectangle.stack"] : primaryTab("Albums", in: app)).tap()
+        XCTAssertTrue(element("library-section-picker", in: app).waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["Collections"].firstMatch.tap()
         capture("library-collections-english", app: app)
     }
 
-    /// 中文启动后在应用内切回英文，保留当前导航并验证冷启动语言偏好；不修改设备语言。
     @MainActor func testChineseProfileAndExplicitEnglishSwitch() {
         let suite = "profile-language-ui-" + UUID().uuidString
         let app = launchProfile(language: "zh-Hans", preferencesSuite: suite)
-        XCTAssertTrue(primaryTab("我的", in: app).waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(primaryTab("我的", in: app).frame.midX, primaryTab("探索", in: app).frame.midX)
-        primaryTab("我的", in: app).tap()
+        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 10))
+        let wide = app.buttons["sidebar-account"].exists
+        let account = wide ? "sidebar-account" : "account-button"
+        if !wide {
+            XCTAssertGreaterThan(primaryTab("探索", in: app).frame.midX, primaryTab("地图", in: app).frame.midX)
+        }
+        app.buttons[account].firstMatch.tap()
         element("my-language", in: app).tap()
         XCTAssertTrue(element("app-language-picker", in: app).waitForExistence(timeout: 5))
         capture("profile-language-chinese", app: app)
-        // inline Picker把选项公开为可选按钮，而非独立StaticText；通过可交互选项执行真实切换。
         let english = app.buttons["English"]
         XCTAssertTrue(english.waitForExistence(timeout: 5))
         english.tap()
-        capture("profile-language-after-selection", app: app)
-        XCTAssertTrue(primaryTab("Me", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(primaryTab("Me", in: app).isSelected)
         XCTAssertTrue(element("app-language-settings", in: app).exists)
         capture("profile-language-switched-english", app: app)
         app.terminate()
         let restored = launchProfile(language: nil, preferencesSuite: suite)
-        XCTAssertTrue(primaryTab("Me", in: restored).waitForExistence(timeout: 10))
+        XCTAssertTrue(restored.buttons[account].firstMatch.waitForExistence(timeout: 10))
+        if !wide {
+            XCTAssertTrue(primaryTab("Photos", in: restored).exists)
+        }
     }
 
-    /// title为当前界面语言的标签标题；app为真实验收宿主。兼容iPhone TabBar和iPad顶部原生标签。
-    /// 返回首个实际标签按钮；排除同名导航返回键，后续断言/点击仍由XCTest验证存在、位置和选择状态。
     @MainActor private func primaryTab(_ title: String, in app: XCUIApplication) -> XCUIElement {
-        if app.tabBars.firstMatch.exists {
-            return app.tabBars.firstMatch.buttons.matching(identifier: title).firstMatch
-        }
-        return app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", title, "BackButton")).firstMatch
+        let buttons = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.buttons : app.buttons
+        return buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", title, "BackButton")).firstMatch
     }
 
     /// language仅在显式DEBUG宿主中设置应用偏好；nil保留上次选择以验证重启恢复。
     @MainActor private func launchProfile(language: String?, preferencesSuite: String = "profile-ui-" + UUID().uuidString) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing-profile"]
+        app.launchArguments = ["-ui-testing-profile", "-ui-testing-signed-in"]
         app.launchEnvironment["REMMICH_UI_TEST_PREFERENCES_SUITE"] = preferencesSuite
         if let language {
             app.launchEnvironment["REMMICH_UI_TEST_LANGUAGE"] = language

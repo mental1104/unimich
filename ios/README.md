@@ -11,7 +11,7 @@ This client is maintained in [mental1104/unimich](https://github.com/mental1104/
 <p align="center">
   <a href="https://github.com/Ender-Wang/Remmich/releases/latest"><img src="https://img.shields.io/github/v/release/Ender-Wang/Remmich?label=version&amp;color=blue" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Swift-6-orange?logo=swift" alt="Swift 6" />
-  <img src="https://img.shields.io/badge/iOS-26.6%2B-black?logo=apple" alt="iOS 26.6+" />
+  <img src="https://img.shields.io/badge/iOS-17%2B-black?logo=apple" alt="iOS 17+" />
   <a href="https://github.com/mental1104/unimich/actions/workflows/ios-build.yml"><img src="https://github.com/mental1104/unimich/actions/workflows/ios-build.yml/badge.svg" alt="Build" /></a>
   <a href="https://github.com/mental1104/unimich/actions/workflows/ios-test.yml"><img src="https://github.com/mental1104/unimich/actions/workflows/ios-test.yml/badge.svg" alt="Tests" /></a>
 </p>
@@ -28,7 +28,7 @@ See the **[Roadmap](#roadmap)** for current and planned work.
 
 ## Install
 
-Requires an iPhone or iPad running iOS/iPadOS 26.6 or later and an account on your Immich server.
+Requires an iPhone or iPad running iOS/iPadOS 17 or later and an account on your Immich server.
 
 This fork is currently installed from a local signed Xcode build. No downstream IPA has been released yet. Fork releases are manual and require a successful tested `dev` revision; the SideStore catalog intentionally has no versions until the first downstream release. Upstream releases contain the upstream product and are not builds of this fork.
 

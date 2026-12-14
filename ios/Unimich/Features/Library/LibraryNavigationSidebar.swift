@@ -4,7 +4,7 @@ import UIKit
 
 /// Sidebar choices select existing destinations; none starts a sync or media write.
 nonisolated enum LibrarySidebarAction: Sendable {
-    case photos, videos, albums, favorites, archive, trash, savedSearches
+    case photos, videos, albums, collections, people, map, explore, pending, memories, sync, account, favorites, archive, trash, savedSearches
     case savedSearch(NativeSearchQuery)
 
     var collection: LibraryAssetCollection? {
@@ -59,7 +59,12 @@ struct LibraryNavigationSidebar: View {
                 Section {
                     route("Photos", symbol: "photo", action: .photos, id: "photos", selected: destination == .photos)
                     route("Videos", symbol: "video", action: .videos, id: "videos", selected: destination == .videos)
+                    route("Explore", symbol: "safari", action: .explore, id: "explore")
                     route("Albums", symbol: "rectangle.stack", action: .albums, id: "albums")
+                    route("Collections", symbol: "square.grid.2x2", action: .collections, id: "collections")
+                    route("People", symbol: "person.2", action: .people, id: "people")
+                    route("Map", symbol: "map", action: .map, id: "map")
+                    route("Pending albums", symbol: "tray", action: .pending, id: "pending")
                     route("Favorites", symbol: "heart", action: .favorites, id: "favorites")
                     route("Archive", symbol: "archivebox", action: .archive, id: "archive")
                     route("Trash", symbol: "trash", action: .trash, id: "trash")
@@ -175,5 +180,77 @@ struct SidebarLibraryCollection: View {
             ContentUnavailableView("Connection changed", systemImage: "arrow.triangle.2.circlepath",
                                    description: Text("Open the collection again from the sidebar."))
         }
+    }
+}
+
+/// 宽窗口侧栏与手机照片页的快捷菜单共用同一账号校验和导航操作。
+struct PermanentLibrarySidebar: View {
+    let manager: LibraryManagementController
+    let selection: NativeTabDestination
+    let memoriesEnabled: Bool
+    let navigate: (LibrarySidebarAction, UUID) -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Image(systemName: "photo.stack").foregroundStyle(.tint)
+                Text(verbatim: "Unimich").font(.title2.bold())
+                Spacer()
+            }.padding(.horizontal, 22).padding(.vertical, 10)
+            ScrollView {
+                VStack(spacing: 3) {
+                    route("Photos", "photo", .photos, .photos)
+                    route("Videos", "video", .videos, .videos)
+                    route("Explore", "safari", .explore, .search)
+                    Divider().padding(.vertical, 7)
+                    route("Albums", "rectangle.stack", .albums, .albums)
+                    route("Collections", "square.grid.2x2", .collections, .library)
+                    route("People", "person.2", .people, .people)
+                    route("Map", "map", .map, .map)
+                    Divider().padding(.vertical, 7)
+                    route("Favorites", "heart", .favorites)
+                    if memoriesEnabled {
+                        route("Memories", "sparkles.rectangle.stack", .memories)
+                    }
+                    route("Pending albums", "tray", .pending)
+                    route("Archive", "archivebox", .archive)
+                    route("Trash", "trash", .trash)
+                    route("Saved searches", "bookmark", .savedSearches)
+                }.padding(.horizontal, 12)
+            }
+            VStack(spacing: 4) {
+                route("Library sync", "arrow.triangle.2.circlepath", .sync)
+                Divider()
+                Button { navigate(.account, manager.generation) } label: {
+                    HStack(spacing: 12) {
+                        AccountAvatarView(size: 30)
+                        Text("Account").font(.headline)
+                        Spacer()
+                    }.padding(.horizontal, 8).frame(minHeight: 48).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("sidebar-account")
+            }.padding(.horizontal, 12).padding(.bottom, 8)
+        }
+        .background(.regularMaterial)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("library-permanent-sidebar")
+    }
+
+    private func route(_ title: String, _ icon: String, _ action: LibrarySidebarAction, _ tab: NativeTabDestination? = nil) -> some View {
+        let active = selection == tab
+        return Button { navigate(action, manager.generation) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon).frame(width: 26)
+                Text(L10n.string(title)).lineLimit(2)
+                Spacer(minLength: 0)
+            }
+            .font(.body.weight(active ? .semibold : .regular))
+            .foregroundStyle(active ? Color.accentColor : Color.primary)
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .background(active ? Color.accentColor.opacity(0.14) : Color.clear, in: .rect(cornerRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier("sidebar-" + icon)
     }
 }

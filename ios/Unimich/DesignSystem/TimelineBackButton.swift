@@ -16,7 +16,7 @@ struct TimelineBackButton: View {
             .overlay {
                 TimelineBackGestureSurface(back: back, returnToTimeline: returnToTimeline)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .adaptiveGlassEffect(.regular.interactive(), in: .circle)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Back")
             .accessibilityAddTraits(.isButton)

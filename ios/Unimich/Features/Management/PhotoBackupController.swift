@@ -106,8 +106,58 @@ import Photos
     private(set) var backgroundAutomaticEnabled = false
     private(set) var transferSettings = PhotoBackupTransferSettings()
     private(set) var savingTransferSettings = false
+    private let uploadWindow: PhotoBackupBackgroundWindow
+    private var screenLease: PhotoLibraryIdleTimerLease?
+    var keepingScreenAwake: Bool {
+        screenLease != nil
+    }
+
+    var hasSystemUpload: Bool {
+        uploadWindow.isDraining
+    }
+
+    var foregroundQueuePaused: Bool {
+        usesNativeLibrarySource && transferSettings.queuePaused == true
+    }
+
+    private func holdScreen() {
+        guard !Task.isCancelled, screenLease == nil, !foregroundQueuePaused else { return }
+        let lease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
+        lease.acquire()
+        screenLease = lease
+    }
+
+    private func releaseScreen() {
+        screenLease?.release()
+        screenLease = nil
+    }
+
+    /// 暂停只影响这个账号的队列。重新打开客户端、网络恢复和后台唤醒均须尊重暂停。
+    func setForegroundQueuePaused(_ paused: Bool, using manager: LibraryManagementController) async {
+        guard usesNativeLibrarySource, !savingTransferSettings, let scope = manager.savedAccountScope,
+              queue.accountScope == scope, paused != foregroundQueuePaused else { return }
+        let owner = manager.generation
+        let previous = automaticTask, manual = task
+        var settings = transferSettings
+        settings.queuePaused = paused ? true : nil
+        if paused {
+            cancel()
+            automaticRequested = false
+        }
+        await setTransferSettings(settings, using: manager)
+        await previous?.value
+        await manual?.value
+        guard manager.generation == owner, manager.savedAccountScope == scope,
+              queue.accountScope == scope, foregroundQueuePaused == paused else { return }
+        if !paused, !waitingForUploadWiFi {
+            _ = requestAutomaticWork()
+        }
+    }
+
     var hasBackgroundBackupConsent: Bool {
-        backgroundAutomaticEnabled || (usesNativeLibrarySource && nativeForegroundBackupEnabled && transferSettings.nativeBackgroundEnabled)
+        guard !foregroundQueuePaused else { return false }
+
+        return backgroundAutomaticEnabled || (usesNativeLibrarySource && nativeForegroundBackupEnabled && transferSettings.nativeBackgroundEnabled)
     }
 
     private(set) var uploadWiFiAvailable = false
@@ -125,7 +175,7 @@ import Photos
         let wasWaiting = waitingForUploadWiFi
         waitingForUploadWiFi = mustWait
         if mustWait {
-            task?.cancel(); automaticTask?.cancel()
+            cancel()
             statusMessage = "Waiting for Wi-Fi. Upload tasks and receipts are retained."
         } else if wasWaiting {
             let previous = automaticTask, manual = task
@@ -155,9 +205,12 @@ import Photos
             guard manager.generation == owner, manager.savedAccountScope == scope else { return }
             let changesNetworkPolicy = (transferSettings.wifiOnly == true) != (settings.wifiOnly == true)
             transferSettings = settings
+            if uploadWindow.isDraining || backgroundTask != nil, !hasBackgroundBackupConsent {
+                cancel()
+            }
             if changesNetworkPolicy {
                 // 现有 uploader 的 URLRequest 策略不可变；退休后按新设置续接，不能沿用旧蜂窝许可。
-                task?.cancel(); automaticTask?.cancel()
+                cancel()
                 waitingForUploadWiFi = true
             }
             applyUploadNetworkPolicy()
@@ -292,7 +345,8 @@ import Photos
          preflight: (any PhotoBackupPreflighting)? = nil,
          scanSource: PhotoBackupScanSource = .selectedAlbums, libraryScanner: LibraryScanner? = nil,
          progressiveLibraryScanner: ProgressiveLibraryScanner? = nil,
-         candidateEvidence: PhotoBackupContinuityChecker.DisplayAliasProvider? = nil, diagnosticsURL: URL? = nil)
+         candidateEvidence: PhotoBackupContinuityChecker.DisplayAliasProvider? = nil, diagnosticsURL: URL? = nil,
+         uploadWindow: PhotoBackupBackgroundWindow = .init())
     {
         self.store = store
         self.scanSource = scanSource
@@ -304,6 +358,7 @@ import Photos
         }
         self.candidateEvidence = candidateEvidence
         self.diagnosticsURL = diagnosticsURL
+        self.uploadWindow = uploadWindow
         self.exporter = exporter
         self.preflight = preflight
         self.albumLoader = albumLoader ?? Self.readPhotoAlbums
@@ -326,7 +381,9 @@ import Photos
             try Task.checkCancellation()
             let queueRevision = queue.revision
             let native = usesNativeLibrarySource && usesPersistentNativeChanges
-            if native, running, configurationScope == scope { return }
+            if native, running, configurationScope == scope {
+                return
+            }
             let window = try await PhotoBackupRunCoordinator.perform(scope: scope) { [store] in
                 try Task.checkCancellation()
                 try validateSavedAccount()
@@ -536,9 +593,8 @@ import Photos
         statusMessage = "Scanning the authorized Photos library. No originals or uploads."
         writeDiagnostics(phase: "scanning", force: true)
         task = Task {
-            let screenLease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
-            screenLease.acquire()
-            defer { screenLease.release() }
+            holdScreen()
+            defer { releaseScreen() }
             defer {
                 preparingNativeSources = false
                 running = false; task = nil; writeDiagnostics(phase: "scanFinished", force: true)
@@ -842,6 +898,8 @@ import Photos
         automaticTask = nil
         previous?.cancel(); automaticMonitor?.stop(); automaticMonitor = nil
         if !enabled {
+            uploadWindow.invalidate()
+            releaseScreen()
             nativeForegroundBackupEnabled = false
             automaticSuppressedScopes.insert(scope.cacheNamespace)
             manual?.cancel()
@@ -980,6 +1038,7 @@ import Photos
     /// mode只决定已有日志的计划，不替换Worker或上传契约；manager仍绑定真实当前账号与端点。
     /// 返回实际Task，门禁拒绝返回nil；新恢复模式使用保存规则并只检查已有Photos授权。
     private func runSavedQueue(using manager: LibraryManagementController, mode: ResumeMode) -> Task<Void, Never>? {
+        guard !foregroundQueuePaused else { return nil }
         guard !running else { rejectStart("alreadyRunning", using: manager); return nil }
         guard !configuringAutomatic else { rejectStart("configuring", using: manager); return nil }
         guard !requiresSelectionScan else { rejectStart("scanRequired", using: manager); return nil }
@@ -1017,9 +1076,15 @@ import Photos
             var shouldPublishChanges = true
             var followUpHistory = false
             var explicitVerificationIDs = Set<UUID>()
-            let screenLease = PhotoLibraryIdleTimerLease(timer: ApplicationPhotoReconciliationIdleTimer.shared)
-            screenLease.acquire()
-            defer { screenLease.release() }
+            let window = !mode.isBackground && usesNativeLibrarySource ? uploadWindow : nil
+            window?.finish()
+            if !mode.isBackground {
+                holdScreen()
+            }
+            defer {
+                releaseScreen()
+                window?.finish()
+            }
             defer {
                 preparingNativeSources = false
                 nativeAdmissionOpen = false
@@ -1051,7 +1116,9 @@ import Photos
                     var historyIDs = Set<UUID>()
                     let settings = try await store.photoBackupTransferSettings(scope: scope)
                     try Self.validate(manager, owner: owner, scope: scope)
+                    try Task.checkCancellation()
                     self.transferSettings = settings
+                    guard !self.foregroundQueuePaused else { throw CancellationError() }
                     self.waitingForUploadWiFi = settings.wifiOnly == true && !self.uploadWiFiAvailable
                     try self.requireUploadNetwork()
                     if mode.isBackground, !self.hasBackgroundBackupConsent {
@@ -1079,13 +1146,17 @@ import Photos
                         try validateNative()
                         if mode.isNativeAutomatic, changes?.baselineReason == nil, previousCheckpoint != nil {
                             self.nativeAdmissionOpen = true
-                            if self.admissionRequested { self.scheduleNativeAdmission(manager, scope: scope) }
+                            if self.admissionRequested {
+                                self.scheduleNativeAdmission(manager, scope: scope)
+                            }
                         }
                         let scan: PhotoBackupLibraryScan
+                        var updatedInventory: PhotoBackupNativeCheckpoint?
                         if let changes, changes.baselineReason == nil, let previousCheckpoint, let token = changes.token {
                             let changed = try await Self.planLibraryScan(changes.assets)
                             let current = try previousCheckpoint.applying(affectedIDs: changes.affectedIDs, replacements: changed.sources,
                                                                           token: token, libraryCount: changes.libraryCount)
+                            updatedInventory = current
                             if initial.incremental {
                                 incremental = true
                                 // 已提交游标之前的候选均已规划，只有当前任务与本次变化还需要核对。
@@ -1105,7 +1176,9 @@ import Photos
                             self.statusMessage = "Checking \(changes.affectedIDs.count) Photos changes; resuming the saved backup queue."
                             self.writeDiagnostics(phase: "readingNativeChanges", force: true)
                         } else {
-                            if initial.incremental { journal = try await store.loadPhotoBackups(scope: scope) }
+                            if initial.incremental {
+                                journal = try await store.loadPhotoBackups(scope: scope)
+                            }
                             self.nativeInventoryMode = "baseline"
                             self.nativeBaselineReason = changes?.baselineReason ?? "explicitScan"
                             self.nativeChangedCount = 0
@@ -1119,10 +1192,13 @@ import Photos
                         try validateNative()
                         if let changes, let token = changes.token {
                             let count = changes.baselineReason == nil ? changes.libraryCount : scan.sources.count
-                            let candidates = scan.sources.filter { !deferred.contains($0) }
-                            nativeCheckpoint = .init(namespace: scope.cacheNamespace, token: token, candidates: candidates, libraryCount: count)
+                            let inventory = updatedInventory ?? PhotoBackupNativeCheckpoint(
+                                namespace: scope.cacheNamespace, token: token, candidates: scan.sources, libraryCount: count
+                            )
+                            let selection = inventory.selectingOriginals(deferring: deferred)
+                            nativeCheckpoint = selection.checkpoint
                             self.scannedNativeCount = count
-                            self.deferredNativeCount = count - candidates.count
+                            self.deferredNativeCount = selection.deferredCount
                         }
                         invalidateNativeCheckpoint = true
                         if mode.isNativeAutomatic {
@@ -1262,7 +1338,9 @@ import Photos
                     self.total = restoredQueue.queued
                     self.preparingNativeSources = false
                     self.nativeAdmissionOpen = mode.isNativeAutomatic
-                    if self.admissionRequested { self.scheduleNativeAdmission(manager, scope: scope) }
+                    if self.admissionRequested {
+                        self.scheduleNativeAdmission(manager, scope: scope)
+                    }
                     if mode.isNativeAutomatic, self.total == 0 {
                         self.preflightRetryCount = 0
                         self.nativeIdleCycleCount += 1
@@ -1293,9 +1371,9 @@ import Photos
                             }
                         }
                         return try await PhotoBackupWorker(store: store, exporter: self.retryingExporter(self.exporterForOrigins(plan), manager: manager, owner: owner, scope: scope,
-                                                                                                         keepWaiting: !mode.isBackground),
-                                                           refreshChangedSources: refreshChangedSources).run(
-                            scope: scope, userID: client.userID, allowCloud: cloud, client: self.retryingUploader(client, manager: manager, owner: owner, scope: scope, precompute: plan.precompute, keepWaiting: !mode.isBackground),
+                                                                                                         keepWaiting: !mode.isBackground, uploadWindow: window),
+                                                           refreshChangedSources: refreshChangedSources, uploadWindow: window).run(
+                            scope: scope, userID: client.userID, allowCloud: cloud, client: self.retryingUploader(client, manager: manager, owner: owner, scope: scope, precompute: plan.precompute, keepWaiting: !mode.isBackground, uploadWindow: window),
                             preflight: plan, concurrency: self.transferSettings.concurrentUploads,
                             transferProgress: { [weak self] id, value in
                                 guard manager.generation == owner, manager.backupScope == scope else { return }
@@ -1364,7 +1442,9 @@ import Photos
                 if mode.isNativeAutomatic, nativePreflightStarted, manager.generation == owner {
                     nativePreflightStarted = false
                     if case let LibraryIndexStoreError.sqlite(code, _) = error {
-                        if !lastPreflightFailure.hasPrefix("checkpointSQLite:") { lastPreflightFailure = "SQLite:" + String(code) }
+                        if !lastPreflightFailure.hasPrefix("checkpointSQLite:") {
+                            lastPreflightFailure = "SQLite:" + String(code)
+                        }
                     } else {
                         lastPreflightFailure = String(describing: type(of: error)) + ":" + String((error as NSError).code)
                     }
@@ -1382,7 +1462,8 @@ import Photos
                 }
                 if manager.generation == owner,
                    let saved = try? await store.backupWindow(scope: scope, native: usesPersistentNativeChanges && mode.isNativeAutomatic),
-                   manager.generation == owner {
+                   manager.generation == owner
+                {
                     let prepared = await Self.prepareColdRestoration(saved.journal.jobs, history: saved.history)
                     if manager.generation == owner {
                         apply(saved.journal, scope: scope, restoreConfiguration: !mode.isNativeAutomatic && (!mode.onlyUnattempted || !requiresSelectionScan),
@@ -1420,6 +1501,8 @@ import Photos
 
     /// 停止实际Task，worker负责将未完成任务持久化为暂停；已发送结果可能已被服务器保存。
     func cancel() {
+        releaseScreen()
+        uploadWindow.invalidate()
         preflightRetryTask?.cancel(); preflightRetryTask = nil
         admissionTask?.cancel()
         task?.cancel()
@@ -1748,7 +1831,8 @@ import Photos
     }
 
     private func retryingUploader(_ client: LibraryMutationClient, manager: LibraryManagementController, owner: UUID,
-                                  scope: MediaAccountScope, precompute: Bool, keepWaiting: Bool = true, retryTransientFailures: Bool = true) -> PhotoSyncRetryingUploader
+                                  scope: MediaAccountScope, precompute: Bool, keepWaiting: Bool = true, retryTransientFailures: Bool = true,
+                                  uploadWindow: PhotoBackupBackgroundWindow? = nil) -> PhotoSyncRetryingUploader
     {
         var retry = PhotoSyncRetry(keepWaiting: keepWaiting, validate: {
             try Self.validate(manager, owner: owner, scope: scope)
@@ -1760,7 +1844,7 @@ import Photos
             // 已保存的旧相簿网络恢复策略由外层接管；单轮失败保留日志并等待明确的新路线事件。
             retry.delays = []
         }
-        return .init(base: client, retry: retry, wifiOnly: transferSettings.wifiOnly == true, precompute: precompute)
+        return .init(base: client, retry: retry, wifiOnly: transferSettings.wifiOnly == true, precompute: precompute, uploadWindow: uploadWindow)
     }
 
     private func exporterForOrigins(_ plan: PhotoBackupPreflightPlan) -> any PhotoBackupResourceExporting {
@@ -1770,7 +1854,7 @@ import Photos
     }
 
     private func retryingExporter(_ base: any PhotoBackupResourceExporting, manager: LibraryManagementController, owner: UUID,
-                                  scope: MediaAccountScope, keepWaiting: Bool = true) -> PhotoSyncRetryingExporter
+                                  scope: MediaAccountScope, keepWaiting: Bool, uploadWindow: PhotoBackupBackgroundWindow?) -> PhotoSyncRetryingExporter
     {
         .init(base: base, retry: .init(keepWaiting: keepWaiting, validate: {
             try Task.checkCancellation(); try Self.validate(manager, owner: owner, scope: scope)
@@ -1778,7 +1862,7 @@ import Photos
             self?.continuityMessage = "iCloud 原片读取暂不可用，正在自动重试；进度已保留，可随时暂停。"
         }, onRetry: { [weak self] error, attempt in
             self?.observeRetry(error, attempt: attempt, phase: "retryingPhotos")
-        }))
+        }), uploadWindow: uploadWindow)
     }
 
     private func observeRetry(_ error: any Error, attempt: Int, phase: String) {
@@ -1838,11 +1922,40 @@ extension PhotoBackupController {
         }
         queue.retainAccount(manager.savedAccountScope)
         let nextActive = active ?? automaticActive
+        let unchangedOwner = automaticManager === manager && automaticManagerGeneration == manager.generation
+            && automaticScope == scope && scope != nil && manager.backupScope == scope
+        if !nextActive {
+            releaseScreen()
+        }
+        if unchangedOwner, usesNativeLibrarySource, running, automaticActive != nextActive {
+            if !nextActive, nativeForegroundBackupEnabled, transferSettings.nativeBackgroundEnabled,
+               uploadWindow.begin(allowed: hasBackgroundBackupConsent, expire: { [weak self] in self?.cancel() })
+            {
+                // 保留原 worker 的回执写入权，仅收尾已发出的请求，停止发现新任务。
+                automaticActive = false
+                automaticRequested = false
+                automaticMonitor?.stop()
+                automaticMonitor = nil
+                admissionTask?.cancel()
+                preflightRetryTask?.cancel()
+                return automaticTask ?? task
+            }
+            if nextActive, uploadWindow.isDraining {
+                uploadWindow.finish()
+                automaticActive = true
+                automaticRequested = true
+                holdScreen()
+                installNativePhotoMonitor()
+                return automaticTask ?? task
+            }
+        }
         guard automaticManager !== manager || automaticManagerGeneration != manager.generation || automaticScope != scope || automaticActive != nextActive else {
             return automaticTask
         }
         let previous = automaticTask
         let previousManual = task
+        uploadWindow.invalidate()
+        releaseScreen()
         let retainedNetworkEvent = nextActive && automaticManager === manager && automaticManagerGeneration == manager.generation
             && automaticScope == scope && automaticNetworkRecoveryRequested
         previous?.cancel()
@@ -1852,13 +1965,16 @@ extension PhotoBackupController {
         automaticManager = manager; automaticManagerGeneration = manager.generation
         if automaticScope != scope {
             foregroundAutomaticEnabled = false
-            nativeForegroundBackupEnabled = false
             foregroundNetworkRecoveryEnabled = false
             automaticWaitingForNetwork = false
             lastValidatedNetworkRecoveryEvent = nil
             backgroundAutomaticEnabled = false
-            transferSettings = .init()
-            waitingForUploadWiFi = false
+            // 同一账号的冷恢复可能先于场景通知完成，保留已读取的暂停和网络策略。
+            if configurationScope != scope || scope == nil {
+                nativeForegroundBackupEnabled = false
+                transferSettings = .init()
+                waitingForUploadWiFi = false
+            }
             networkResumeTask?.cancel(); networkResumeTask = nil
             backgroundLastResult = nil
         }
@@ -2070,6 +2186,7 @@ extension PhotoBackupController {
     /// 合并Photos/扫描后的请求；默认关闭、离线、未授权或有当前账号草稿时不进入上传。
     @discardableResult
     private func requestAutomaticWork() -> Task<Void, Never>? {
+        guard !foregroundQueuePaused else { return nil }
         if usesNativeLibrarySource {
             guard nativeForegroundBackupEnabled, automaticActive, let scope = automaticScope, let manager = automaticManager,
                   automaticManagerGeneration == manager.generation, manager.backupScope == scope,
@@ -2109,7 +2226,7 @@ extension PhotoBackupController {
 
     /// 变化通知只触发本机入队。游标仍由正式扫描与日志一起提交，断电后可重放。
     private func scheduleNativeAdmission(_ manager: LibraryManagementController, scope: MediaAccountScope) {
-        guard usesPersistentNativeChanges, automaticActive, manager.backupScope == scope,
+        guard !foregroundQueuePaused, usesPersistentNativeChanges, automaticActive, manager.backupScope == scope,
               automaticManagerGeneration == manager.generation, authorizationStatus() == .authorized,
               !automaticSuppressedScopes.contains(scope.cacheNamespace), !requiresSelectionScan else { return }
         admissionRequested = true
@@ -2118,17 +2235,22 @@ extension PhotoBackupController {
         let epoch = automaticEpoch, owner = manager.generation
         admissionTask = Task { [weak self] in
             guard let self else { return }
-            defer { if automaticEpoch == epoch { admissionTask = nil } }
+            defer {
+                if automaticEpoch == epoch {
+                    admissionTask = nil
+                }
+            }
             let validate: @MainActor @Sendable () throws -> Void = {
                 try self.validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: .authorized)
-                guard !self.automaticSuppressedScopes.contains(scope.cacheNamespace) else { throw CancellationError() }
+                guard !self.foregroundQueuePaused, !self.automaticSuppressedScopes.contains(scope.cacheNamespace) else { throw CancellationError() }
             }
             do {
                 while admissionRequested {
                     try validate()
                     admissionRequested = false
                     let start = ContinuousClock.now
-                    guard try await store.photoBackupNativeForegroundEnabled(scope: scope),
+                    guard try await store.photoBackupTransferSettings(scope: scope).queuePaused != true,
+                          try await store.photoBackupNativeForegroundEnabled(scope: scope),
                           let checkpoint = try await store.loadPhotoBackupNativeCheckpoint(scope: scope) else { return }
                     let delta = try await PhotoKitBackupChangeReader.read(since: checkpoint, insertionsOnly: true, validate: validate)
                     try validate()
@@ -2144,9 +2266,14 @@ extension PhotoBackupController {
                     let added = try await store.admitNativeInsertions(scan.sources, scope: scope)
                     try validate()
                     guard !added.isEmpty else { continue }
-                    if running, preparingNativeSources { arrivalsDuringScan.append(contentsOf: added) }
-                    if queue.accountScope == nil { queue.restore(added, scope: scope) }
-                    else { queue.appendNativeWaiting(added, scope: scope) }
+                    if running, preparingNativeSources {
+                        arrivalsDuringScan.append(contentsOf: added)
+                    }
+                    if queue.accountScope == nil {
+                        queue.restore(added, scope: scope)
+                    } else {
+                        queue.appendNativeWaiting(added, scope: scope)
+                    }
                     let elapsed = start.duration(to: .now).components
                     lastAdmissionMilliseconds = Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000)
                     admittedNativeCount += added.count
@@ -2154,7 +2281,9 @@ extension PhotoBackupController {
                 }
             } catch {
                 // 不前移游标，不影响原有扫描及权限校验。
-                if automaticEpoch == epoch, !Task.isCancelled { writeDiagnostics(phase: "nativeAdmissionDeferred", force: true) }
+                if automaticEpoch == epoch, !Task.isCancelled {
+                    writeDiagnostics(phase: "nativeAdmissionDeferred", force: true)
+                }
             }
         }
     }
@@ -2190,7 +2319,7 @@ extension PhotoBackupController {
                 }
             }
             while automaticRequested {
-                guard !Task.isCancelled, automaticEpoch == epoch, automaticActive,
+                guard !Task.isCancelled, !foregroundQueuePaused, automaticEpoch == epoch, automaticActive,
                       let manager = automaticManager, let scope = automaticScope,
                       automaticManagerGeneration == manager.generation, manager.backupScope == scope,
                       !automaticSuppressedScopes.contains(scope.cacheNamespace) else { return }
@@ -2202,7 +2331,9 @@ extension PhotoBackupController {
                 }
                 do {
                     try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
-                    if admissionTask == nil { scheduleNativeAdmission(manager, scope: scope) }
+                    if admissionTask == nil {
+                        scheduleNativeAdmission(manager, scope: scope)
+                    }
                     await admissionTask?.value
                     try validateAutomatic(manager, owner: owner, scope: scope, epoch: epoch, authorization: authorization)
                     let warm = usesPersistentNativeChanges && nativeForegroundBackupEnabled && configurationScope == scope && queue.accountScope == scope

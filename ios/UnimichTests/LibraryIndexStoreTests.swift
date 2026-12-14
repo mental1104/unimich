@@ -503,6 +503,7 @@ struct LibraryIndexStoreTests {
             Self.asset(id: "near", captureTime: 110),
             Self.asset(id: "distant", captureTime: 115),
             Self.asset(id: "focus", captureTime: 120, kind: .video),
+            Self.asset(id: "coincident", captureTime: 122, kind: .video),
             Self.asset(id: "archive", captureTime: 130, visibility: "archive"),
             Self.asset(id: "partner", captureTime: 140, ownerID: "partner"),
         ]
@@ -512,7 +513,7 @@ struct LibraryIndexStoreTests {
         try await store.upsert(assets: [Self.asset(id: "staging", captureTime: 150)], generation: staging, scope: scope)
 
         for (id, owner, longitude, model) in [
-            ("focus", scope, 179.8, "Z f"), ("near", scope, -179.9, " \n"), ("distant", scope, 12.0, "Cam"),
+            ("focus", scope, 179.8, "Z f"), ("coincident", scope, 179.8, "Z f"), ("near", scope, -179.9, " \n"), ("distant", scope, 12.0, "Cam"),
             ("archive", scope, 45.0, "Cam"), ("partner", scope, 46.0, "Cam"), ("staging", scope, 47.0, "Cam"), ("missing", other, 48.0, "Cam"),
         ] {
             try await store.upsert(assetDetail: .init(
@@ -526,7 +527,18 @@ struct LibraryIndexStoreTests {
         let flags = try await store.libraryCameraMetadata(assetIDs: ["near", "focus", "missing"], scope: scope)
         #expect(flags == ["near": false, "focus": true])
         let places = try await store.libraryPlacesCoverCoordinates(scope: scope)
-        #expect(places.map(\.longitude).sorted() == [-179.9, 12.0, 179.8])
+        #expect(places.map(\.longitude).sorted() == [-179.9, 12.0, 179.8, 179.8])
+        let point = try #require(LibraryMapArea(south: 24.999, north: 25.001, west: 179.799, east: 179.801))
+        let atPoint = try await store.libraryMapAssets(in: point, scope: scope)
+        #expect(atPoint.map(\.id) == ["coincident", "focus"])
+        #expect(atPoint.allSatisfy { $0.mediaKind == .video })
+        let dateLine = try #require(LibraryMapArea(south: 24, north: 26, west: 179, east: 181))
+        let across = try await store.libraryMapAssets(in: dateLine, scope: scope)
+        #expect(across.map(\.id) == ["coincident", "focus", "near"])
+        let world = try #require(LibraryMapArea(south: -90, north: 90, west: -180, east: 180))
+        let visible = try await store.libraryMapAssets(in: world, scope: scope)
+        #expect(visible.map(\.id) == ["coincident", "focus", "distant", "near"])
+        #expect(try await store.libraryMapAssets(in: world, scope: other).isEmpty)
         #expect(try await store.libraryPlacesCoverCoordinates(scope: other).isEmpty)
     }
 

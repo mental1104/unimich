@@ -45,7 +45,7 @@ nonisolated enum MediaVideoMetadata {
         }
         let make = try await hasText(.quickTimeMetadataMake, in: movie)
         let model = try await hasText(.quickTimeMetadataModel, in: movie)
-        let lens = try await hasText(.quickTimeMetadataCameraLensModel, in: camera)
+        let lens = try await hasText(.compatibleLensModel, in: camera)
         guard !tracks.isEmpty,
               !hasText(job.metadata.make) || make,
               !hasText(job.metadata.model) || model,
@@ -105,15 +105,15 @@ nonisolated enum MediaVideoMetadata {
 
     static func cameraItems(existing: [AVMetadataItem], metadata: MediaExportMetadata) -> [AVMetadataItem] {
         var items = existing
-        append(.quickTimeMetadataCameraLensModel, metadata.lens, to: &items)
+        append(.compatibleLensModel, metadata.lens, to: &items)
         if let iso = metadata.iso, iso > 0 {
-            append(.quickTimeMetadataCameraISOSensitivity, String(iso), to: &items)
+            append(.compatibleISOSensitivity, String(iso), to: &items)
         }
         if let aperture = metadata.aperture, aperture.isFinite, aperture > 0 {
-            append(.quickTimeMetadataCameraLensIrisFNumber, String(aperture), to: &items)
+            append(.compatibleLensIrisFNumber, String(aperture), to: &items)
         }
         if let exposure = metadata.exposureTime, let seconds = exposureSeconds(exposure) {
-            append(.quickTimeMetadataCameraShutterSpeedTime, String(seconds), to: &items)
+            append(.compatibleShutterSpeedTime, String(seconds), to: &items)
         }
         // Immich supplies actual focal length, not necessarily 35 mm equivalent.
         // Preserve it as information rather than mislabelling the native 35 mm tag.
@@ -153,5 +153,36 @@ nonisolated enum MediaVideoMetadata {
         item.dataType = kCMMetadataBaseDataType_UTF8 as String
         item.value = value as NSString
         items.append(item)
+    }
+}
+
+/// QuickTime 元数据的公开标识符在旧 SDK 没有 Swift 常量，仍使用同一键并在导出后读回校验。
+nonisolated extension AVMetadataIdentifier {
+    static var compatibleLensModel: Self {
+        if #available(iOS 26.0, *) {
+            return .quickTimeMetadataCameraLensModel
+        }
+        return .init(rawValue: "mdta/com.apple.quicktime.camera.lens_model")
+    }
+
+    static var compatibleISOSensitivity: Self {
+        if #available(iOS 26.0, *) {
+            return .quickTimeMetadataCameraISOSensitivity
+        }
+        return .init(rawValue: "mdta/org.smpte.rdd18.camera.isosensitivity")
+    }
+
+    static var compatibleLensIrisFNumber: Self {
+        if #available(iOS 26.0, *) {
+            return .quickTimeMetadataCameraLensIrisFNumber
+        }
+        return .init(rawValue: "mdta/com.apple.quicktime.camera.lens_irisfnumber")
+    }
+
+    static var compatibleShutterSpeedTime: Self {
+        if #available(iOS 26.0, *) {
+            return .quickTimeMetadataCameraShutterSpeedTime
+        }
+        return .init(rawValue: "mdta/org.smpte.rdd18.camera.shutterspeed_time")
     }
 }

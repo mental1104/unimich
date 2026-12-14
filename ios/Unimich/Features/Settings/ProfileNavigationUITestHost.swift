@@ -1,38 +1,23 @@
 #if DEBUG
     import SwiftUI
 
-    /// 显式DEBUG入口只验证真实底栏、图库容器和“我的”页面；媒体内容为合成文本，不访问账号或网络。
+    /// 仅显式测试入口使用。会话、图库、网络拒绝管线和临时传输目录均为隔离合成数据。
     struct ProfileNavigationUITestHost: View {
-        @State private var navigation = NativeTabSelectionState()
-        @State private var activation = NativeTabContentActivationState()
-        @State private var rotation = TimelineRotationState()
-        @State private var tabBarTop: CGFloat = 0
-        @State private var librarySection: NativeTabDestination = .albums
-        @State private var language = AppLanguageSettings.shared
+        @State private var fixture = SearchUIFixtureHarness()
+        @State private var photos = PhotosTimelineStore(reader: PreviewTimelineReader())
+        @State private var videos = PhotosTimelineStore(reader: VideoTimelineReader(source: PreviewTimelineReader()))
+        @State private var albums = PreviewAlbumReader()
+        @State private var details = PreviewTimelineReader()
+        @State private var presentation = PhotosPresentationState()
         @State private var index = LibraryIndexController(source: PreviewTimelineReader())
+        @State private var offline = ImmichTimelineRepository()
 
-        /// 宿主使用生产UIKit标签和MyView；无测试标记时ContentView永远不会进入这里。
         var body: some View {
-            @Bindable var navigation = navigation
-            NativeAppTabShell(
-                selection: $navigation.selection, tabBarTop: $tabBarTop, rotationState: rotation,
-                contentActivationState: activation, compactOwner: nil, isViewerPresented: false, pageSwipeEnabled: false,
-                photosScrollRequest: 0, videosScrollRequest: 0, groupedScrollRequests: [:], groupedMediaOwner: .photos,
-                languageCode: language.selection.resolvedCode(), librarySection: librarySection,
-                selectLibrarySection: { librarySection = $0; navigation.selection = $0 },
-                libraryContentRevision: .restoring,
-                photosRetapped: {}, videosRetapped: {}, libraryRetapped: {}, groupedTabRetapped: { _ in },
-                account: AnyView(NavigationStack {
-                    MyView(session: .fixture, profile: .init(), activeRoute: nil, routeStatus: .connected,
-                           libraryIndex: index, saveProfile: { _ in .saved(profile: .init()) }, signOut: { _ in }, sessionController: nil)
-                }),
-                photos: AnyView(Text("Photos").accessibilityIdentifier("profile-fixture-photos")),
-                videos: AnyView(Text("Videos").accessibilityIdentifier("profile-fixture-videos")),
-                albums: AnyView(Text("Albums").accessibilityIdentifier("profile-fixture-albums")),
-                library: AnyView(Text("Collections").accessibilityIdentifier("profile-fixture-collections")),
-                years: AnyView(EmptyView()), months: AnyView(EmptyView()), weeks: AnyView(EmptyView()), search: AnyView(Text("Search"))
-            )
-            .ignoresSafeArea()
+            AppShellView(session: .fixture, profile: .init(), activeRoute: nil, routeStatus: .waitingForNetwork,
+                         photos: photos, videos: videos, assetDetails: details, albumSource: albums,
+                         presentation: presentation, media: fixture.media, libraryIndex: index,
+                         saveProfile: { _ in .saved(profile: .init()) }, signOut: { _ in },
+                         previewRepository: offline)
         }
     }
 #endif

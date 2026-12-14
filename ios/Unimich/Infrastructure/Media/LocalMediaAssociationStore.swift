@@ -1,9 +1,8 @@
 import Foundation
-import Synchronization
 
 /// 一个扫描/设置发布代际的同步写许可；撤销与最终原子文件写按同一Mutex排序，旧任务不能迟到覆盖配置。
 final nonisolated class LocalMediaSavePermit: Sendable {
-    private let valid = Mutex(true)
+    private let valid = LockedState(true)
 
     /// 取消/换号调用；返回后此许可不能再执行任何文件写。
     func invalidate() {

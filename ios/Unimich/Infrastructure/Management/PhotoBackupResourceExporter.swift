@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 import Photos
-import Synchronization
 
 /// 一次完整导出的临时原始资源；调用者负责清理directory，不将临时路径或文件字节写入持久队列。
 nonisolated struct PhotoBackupResources: Sendable {
@@ -86,7 +85,7 @@ nonisolated struct PhotoBackupExportError: Error, Sendable {
                                                               pixelWidth: resource.pixelWidth, pixelHeight: resource.pixelHeight)
                     return "\(resource.type.rawValue):\(descriptor.format?.rawValue ?? "other"):\(resource.uniformTypeIdentifier):positivePixels=\(resource.pixelWidth > 0 && resource.pixelHeight > 0):named=\(!resource.originalFilename.isEmpty)"
                 }.sorted().joined(separator: ",")
-                let shape = prefix + "|types=" + types + "|primary=\(primaryCount)|motion=\(motionCount)|alternate=\(alternateCount)|current=\(current)|adjusted=\(asset.hasAdjustments)|adjustmentTime=\(asset.adjustmentTimestamp != nil)|formats=" + formats
+                let shape = prefix + "|types=" + types + "|primary=\(primaryCount)|motion=\(motionCount)|alternate=\(alternateCount)|current=\(current)|adjusted=\(asset.hasAdjustments)|adjustmentTime=\(asset.backupAdjustmentTime != nil)|formats=" + formats
                 counts[shape, default: 0] += 1
             }
             try Task.checkCancellation()
@@ -255,7 +254,7 @@ nonisolated struct PhotoBackupExportError: Error, Sendable {
                                      uniformTypeIdentifier: resource.uniformTypeIdentifier, originalFilename: resource.originalFilename,
                                      pixelWidth: resource.pixelWidth, pixelHeight: resource.pixelHeight)
         }
-        do { return try .init(originals: values, hasAdjustments: asset.hasAdjustments, adjustmentTime: asset.adjustmentTimestamp) }
+        do { return try .init(originals: values, hasAdjustments: asset.hasAdjustments, adjustmentTime: asset.backupAdjustmentTime) }
         catch { throw PhotoBackupExportError(reason: .unsupportedResources) }
     }
 
@@ -353,8 +352,11 @@ final nonisolated class PhotoBackupResourceFileWriter: @unchecked Sendable {
         var writeFailure: (any Error)?
     }
 
-    var exportChecksum: String? { state.withLock { $0.digest.map { Data($0.finalize()).base64EncodedString() } } }
-    private let state: Mutex<State>
+    var exportChecksum: String? {
+        state.withLock { $0.digest.map { Data($0.finalize()).base64EncodedString() } }
+    }
+
+    private let state: LockedState<State>
     private let manager = PHAssetResourceManager.default()
     private let cancelRequest: @Sendable (PHAssetResourceDataRequestID) -> Void
 
@@ -362,7 +364,7 @@ final nonisolated class PhotoBackupResourceFileWriter: @unchecked Sendable {
     init(file: URL, checkDownloadOrigins: Bool = false, cancelRequest: (@Sendable (PHAssetResourceDataRequestID) -> Void)? = nil) throws {
         guard !FileManager.default.fileExists(atPath: file.path),
               FileManager.default.createFile(atPath: file.path, contents: nil) else { throw CocoaError(.fileWriteFileExists) }
-        state = try Mutex(State(handle: FileHandle(forWritingTo: file), digest: checkDownloadOrigins ? Insecure.SHA1() : nil))
+        state = try LockedState(State(handle: FileHandle(forWritingTo: file), digest: checkDownloadOrigins ? Insecure.SHA1() : nil))
         self.cancelRequest = cancelRequest ?? { PHAssetResourceManager.default().cancelDataRequest($0) }
     }
 

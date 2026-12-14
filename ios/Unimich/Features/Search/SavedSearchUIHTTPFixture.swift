@@ -182,8 +182,8 @@
             var task: Task<Void, Never>?
         }
 
-        private static let backends = Mutex<[String: SavedSearchUIHTTPBackend]>([:])
-        private let loading = Mutex(Loading())
+        private static let backends = LockedState<[String: SavedSearchUIHTTPBackend]>([:])
+        private let loading = LockedState(Loading())
 
         /// backend只归属传入的随机host；没有修改系统/共享会话的协议列表。
         static func install(_ backend: SavedSearchUIHTTPBackend, host: String) {

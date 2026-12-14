@@ -69,6 +69,7 @@ final class AlbumPinchInteraction {
 }
 
 /// Attach directly to discovery, without an overlay intercepting album taps.
+@available(iOS 18.0, *)
 struct AlbumPinchGesture: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let canBegin: (CGPoint) -> Bool

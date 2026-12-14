@@ -69,7 +69,122 @@ nonisolated struct AssetCaptureTarget: Equatable, Sendable {
     }
 }
 
+/// 详情界面只读取已校验的展示值。保留原始 Codable 类型，不改变离线缓存格式。
+nonisolated struct CaptureReviewInfo {
+    let capture: AssetCapture
+    var compensationEv: Double? {
+        capture.compensationEv
+    }
+
+    var meteringMode: String? {
+        capture.meteringMode
+    }
+
+    var autoIso: Bool? {
+        capture.autoIso
+    }
+
+    var stabilizationMode: String? {
+        capture.stabilizationMode
+    }
+
+    var pictureProfile: String? {
+        capture.pictureProfile
+    }
+
+    var focusMode: String? {
+        capture.focusMode
+    }
+
+    var afAreaMode: String? {
+        capture.afAreaMode
+    }
+
+    var focusAcquired: Bool? {
+        capture.focusAcquired
+    }
+
+    var afStable: Bool? {
+        capture.afStable
+    }
+
+    var afConfidence: Int? {
+        capture.afConfidence
+    }
+
+    var focusDistanceM: Double? {
+        capture.focusDistanceM
+    }
+
+    var focusNearM: Double? {
+        capture.focusNearM
+    }
+
+    var focusFarM: Double? {
+        capture.focusFarM
+    }
+
+    var hasRegions: Bool {
+        capture.regions?.isEmpty == false
+    }
+
+    var hasSubject: Bool {
+        capture.regions?.contains { $0.kind == "subject" } == true
+    }
+
+    var pointCodes: [String] {
+        (capture.regions ?? []).filter { $0.kind == "af_point" }.compactMap(\.pointCode)
+    }
+}
+
+nonisolated struct HistogramReviewInfo {
+    let histogram: AssetHistogram
+    var pixelSource: String {
+        histogram.pixelSource
+    }
+
+    var colorSpace: String {
+        histogram.colorSpace
+    }
+
+    var width: Int {
+        histogram.width
+    }
+
+    var height: Int {
+        histogram.height
+    }
+
+    var pixelCount: Int {
+        histogram.pixelCount
+    }
+
+    var lumaBins: [Int] {
+        histogram.lumaBins
+    }
+
+    var redBins: [Int] {
+        histogram.redBins
+    }
+
+    var greenBins: [Int] {
+        histogram.greenBins
+    }
+
+    var blueBins: [Int] {
+        histogram.blueBins
+    }
+}
+
 nonisolated extension AssetDetail {
+    var reviewCapture: CaptureReviewInfo? {
+        capture.map { CaptureReviewInfo(capture: $0) }
+    }
+
+    var reviewHistogram: HistogramReviewInfo? {
+        histogram.map { HistogramReviewInfo(histogram: $0) }
+    }
+
     var captureDisplaySize: CGSize {
         CGSize(width: width ?? 0, height: height ?? 0)
     }

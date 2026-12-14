@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 nonisolated enum TimelineCaptureDateFormatting {
     static func monthAndYear(from date: Date) -> String {
@@ -14,7 +13,7 @@ nonisolated enum TimelineCaptureDateFormatting {
         let localeIdentifier: String
     }
 
-    private static let formatters = Mutex<[FormatterKey: DateFormatter]>([:])
+    private static let formatters = LockedState<[FormatterKey: DateFormatter]>([:])
 
     static func string(
         from date: Date,

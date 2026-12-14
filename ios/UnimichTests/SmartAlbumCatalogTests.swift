@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import Unimich
+
+@Suite("Read-only smart album catalog")
+struct SmartAlbumCatalogTests {
+    private let fixture = """
+    {"folders":[{"id":"folder","name":"Group (2)"}],"presets":[
+      {"id":"11111111-1111-4111-8111-111111111111","name":"One","folderId":"folder","sharedAlbumId":"mirror",
+       "coverAssetId":"11111111-1111-4111-8111-111111111113",
+       "conditions":{"takenAfter":"2026-01-03T15:12:34+08:00","takenBefore":"2026-01-03T15:12:38+08:00","geo":[0,0,200]}},
+      {"id":"11111111-1111-4111-8111-111111111112","name":"Two","folderId":null,"sharedAlbumId":"inactive",
+       "conditions":{"query":{"type":"smart","value":"synthetic"},"anyOf":[{"model":"A"},{"make":"B"}]}}
+    ]}
+    """
+
+    @Test func directoryHidesBoundMirrorsButOnlySharesActiveOnes() throws {
+        let catalog = try SmartAlbumCatalog(data: Data(fixture.utf8))
+        let state = try JSONDecoder().decode(ForkAlbumDirectory.State.self, from: Data("""
+        {"categories":[{"id":"a","name":"First"},{"id":"b","name":"Second"}],
+         "groups":[{"groupName":"Group","categoryId":"a"},{"groupName":"Group (2)","categoryId":"b"}],
+         "labels":{"Group (2)":"Group"}}
+        """.utf8))
+        let directory = ForkAlbumDirectory(state: state, albums: [.init(id: "ordinary", customGroupName: "Group")]).including(catalog)
+        #expect(directory.groups(in: "b") == ["Group (2)"])
+        #expect(directory.groupLabel("Group (2)") == "Group")
+        #expect(directory.includes(albumID: catalog.rules[0].id, category: "b", group: "Group (2)"))
+        #expect(!directory.includes(albumID: "ordinary", category: "b", group: nil))
+        #expect(directory.searchText(albumID: catalog.rules[0].id) == "Second Group")
+        func ordinary(_ id: String) -> AlbumSummary {
+            .init(id: id, name: id, description: "", thumbnailAssetID: nil, assetCount: 2,
+                  updatedAt: .distantPast, createdAt: .distantPast, startDate: nil, endDate: nil,
+                  isShared: id != "inactive", ownerName: nil, ownerID: "another-owner")
+        }
+        let result = catalog.combined(with: ["mirror", "incoming", "inactive"].map(ordinary), owner: "me")
+        #expect(result.map(\.id) == ["incoming"] + catalog.rules.map(\.id))
+        #expect(result.filter(\.isShared).map(\.id) == ["incoming", catalog.rules[0].id])
+        #expect(result.filter { $0.isOwned(by: "me") }.count == 2)
+    }
+
+    @Test func travelAndUnifiedRulesPreserveTheirConditionsAndCursors() throws {
+        let catalog = try SmartAlbumCatalog(data: Data(fixture.utf8))
+        let raw = try catalog.rules[0].request(cursor: "page")
+        #expect(raw.path == ["search", "metadata"])
+        let request = try #require(JSONSerialization.jsonObject(with: raw.body) as? [String: Any])
+        #expect(request["cursor"] as? String == "page")
+        let filter = try #require(request["filter"] as? [String: Any])
+        #expect((filter["trashedAt"] as? [String: Any])?["eq"] is NSNull)
+        let groups = try #require(filter["forkGroups"] as? [String: [[String: Any]]])
+        let branch = try #require(groups["any"]?.first)
+        #expect(branch["takenAfter"] as? String == "2026-01-03T15:12:34+08:00")
+        #expect(branch["takenBefore"] as? String == "2026-01-03T15:12:38+08:00")
+        #expect(branch["geo"] as? [Int] == [0, 0, 200])
+        let unified = try catalog.rules[1].request(cursor: "cursor")
+        #expect(unified.path == ["fork", "search", "unified"])
+        let body = try #require(JSONSerialization.jsonObject(with: unified.body) as? [String: Any])
+        #expect(body["query"] as? String == "synthetic")
+        #expect(body["unifiedCursor"] as? String == "cursor")
+        let unifiedFilter = try #require(body["filter"] as? [String: Any])
+        #expect((unifiedFilter["trashedAt"] as? [String: Any])?["eq"] is NSNull)
+        let branches = try #require(unifiedFilter["or"] as? [[String: [String: String]]])
+        #expect(branches == [["model": ["eq": "A"]], ["make": ["eq": "B"]]])
+    }
+
+    @Test func referenceUsesScopedSimilaritySearchAndItsOwnCursor() throws {
+        let id = "11111111-1111-4111-8111-111111111114"
+        let rule = try SmartAlbumRule(id: "smart:sample", name: "Similar", group: "", coverID: nil, sharedAlbumID: nil,
+                                      createdAt: .distantPast, updatedAt: .distantPast,
+                                      conditions: JSONSerialization.data(withJSONObject: ["queryAssetId": id, "model": "Example"]))
+        let request = try rule.request(cursor: "after")
+        #expect(request.path == ["fork", "search", "smart"])
+        let body = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+        #expect(body["queryAssetId"] as? String == id)
+        #expect(body["cursor"] as? String == "after")
+        #expect(body["unifiedCursor"] == nil && body["forkAlbumBrowse"] == nil)
+        let filter = try #require(body["filter"] as? [String: Any])
+        #expect((filter["model"] as? [String: String])?["eq"] == "Example")
+    }
+
+    @Test func unifiedAtomsRetainExactTimeGeographyAndLiteralPath() throws {
+        let rule = SmartAlbumRule(id: "smart:test", name: "Test", group: "", coverID: nil, sharedAlbumID: nil,
+                                  createdAt: .distantPast, updatedAt: .distantPast, conditions: Data("""
+                                  {"query":{"type":"smart","value":"lake"},"directory":{"path":"/**/A_B","recursive":false},
+                                   "takenAfter":"2026-01-01","takenBefore":"2026-01-02T03:04:05+08:00","geo":[1,2,200],"tagIds":null,
+                                   "exifConditions":[{"field":"iso","operator":"gt","value":100}],"mediaType":"image"}
+                                  """.utf8))
+        let request = try rule.request(cursor: nil)
+        let body = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+        let filter = try #require(body["filter"] as? [String: [String: Any]])
+        #expect(filter["originalPath"]?["notLike"] as? String == "%/A\\_B/%/%")
+        #expect(filter["takenAt"]?["gte"] as? String == "2026-01-01T00:00:00.000Z")
+        #expect(filter["takenAt"]?["lte"] as? String == "2026-01-02T03:04:05.999+08:00")
+        #expect(filter["iso"]?["gt"] as? Int == 100)
+        #expect(filter["hasTags"]?["eq"] as? Bool == false)
+        #expect(filter["forkGeo"]?["within"] as? [Int] == [1, 2, 200])
+    }
+
+    @Test func malformedOrConflictingConditionsCannotBecomeAnUnfilteredRequest() throws {
+        for conditions in ["{}", #"{"query":{"value":""}}"#, #"{"city":"A","anyOf":[{"city":"B"}]}"#] {
+            let rule = SmartAlbumRule(id: "smart:test", name: "Test", group: "", coverID: nil,
+                                      sharedAlbumID: nil, createdAt: .distantPast, updatedAt: .distantPast,
+                                      conditions: Data(conditions.utf8))
+            #expect(throws: LibraryWriteError.self) { try rule.request(cursor: nil) }
+        }
+        #expect(throws: LibraryWriteError.self) {
+            try SmartAlbumPage(data: Data(#"{"assets":{"items":[]},"semanticStatus":"failed"}"#.utf8))
+        }
+    }
+
+    @Test func pageDecodesAsViewerCompatibleAssetsWithoutAnIndexWrite() throws {
+        let data = Data("""
+        {"assets":{"nextCursor":"more","items":[{"id":"11111111-1111-4111-8111-111111111111",
+          "ownerId":"11111111-1111-4111-8111-111111111114","type":"VIDEO","isFavorite":true,
+          "visibility":"timeline","isTrashed":false,"originalFileName":"test.mov","originalPath":"test.mov",
+          "fileCreatedAt":"2026-01-03T07:12:34.000Z","createdAt":"2026-01-03T07:15:34.000Z",
+          "localDateTime":"2026-01-03T15:12:34.000Z","duration":2400,"people":[]}]}}
+        """.utf8)
+        let page = try SmartAlbumPage(data: data)
+        #expect(page.assets.count == 1 && page.cursor == "more")
+        #expect(page.assets[0].localOffsetHours == 8 && page.assets[0].mediaKind == .video)
+        #expect(page.assets[0].durationMilliseconds == 2400)
+    }
+}

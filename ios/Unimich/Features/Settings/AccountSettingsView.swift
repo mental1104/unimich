@@ -66,11 +66,7 @@ struct AccountSettingsView: View {
             Image(systemName: displayedSystemImage)
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(
-                    .rotate.clockwise.wholeSymbol,
-                    options: .repeating.speed(0.72),
-                    isActive: rotates && !reduceMotion
-                )
+                .backupSymbolRotation(active: rotates && !reduceMotion)
                 .task(id: "\(systemImage)|\(isActive)|\(reduceMotion)") {
                     if isActive {
                         if displayedSystemImage != systemImage {
@@ -148,7 +144,7 @@ struct AccountSettingsView: View {
     @State private var cardExpansion: CGFloat = 0
     @State private var edgeBackTracksCard = false
     @State private var edgeBackOffset: CGFloat = 0
-    @State private var homeScrollPosition = ScrollPosition(edge: .top)
+    @State private var homeScrollPosition = ProfileScrollTarget()
     @State private var homeScrollOffset: CGFloat = 0
     @State private var homeScrollExtent: CGFloat = 0
     @State private var cardDragStartOffset: CGFloat?
@@ -241,14 +237,14 @@ struct AccountSettingsView: View {
                                 .padding(.horizontal, 24)
                                 .padding(.vertical, isLandscape(contentGeometry.size) ? 12 : 0)
                                 .padding(.bottom, isLandscape(contentGeometry.size) ? 0 : 24)
-                        }
-                        .scrollPosition($homeScrollPosition)
-                        .onScrollGeometryChange(for: CGPoint.self) { geometry in
-                            CGPoint(x: max(0, geometry.contentSize.height - geometry.containerSize.height),
-                                    y: max(0, geometry.contentOffset.y + geometry.contentInsets.top))
-                        } action: { _, value in
-                            homeScrollExtent = value.x
-                            homeScrollOffset = value.y
+                                .background { ProfileScrollAnchor(target: homeScrollPosition) }
+                                .onGeometryChange(for: CGRect?.self) { $0.bounds(of: .scrollView) } action: { rect in
+                                    guard let rect else { return }
+                                    homeScrollOffset = max(0, rect.minY)
+                                }
+                                .onGeometryChange(for: CGFloat.self) { proxy in
+                                    max(0, proxy.size.height - (proxy.bounds(of: .scrollView)?.height ?? 0))
+                                } action: { homeScrollExtent = $0 }
                         }
                         .opacity(expandedCard != nil ? 1 - cardExpansion : (selectedPage == .home ? pageOpacity : 0))
                         .allowsHitTesting(selectedPage == .home && !isPageTransitioning)
@@ -665,7 +661,7 @@ struct AccountSettingsView: View {
                     // One surface grows with the card and blends into the outer panel.
                     Color.clear
                         .frame(width: max(1, frame.width), height: max(1, frame.height))
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
+                        .adaptiveGlassEffect(.regular.interactive(), in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
                     profileCardLabel(page, compact: compact)
                         .frame(width: source.width, height: source.height)
                 }
@@ -796,7 +792,7 @@ struct AccountSettingsView: View {
             Button { navigateBack() } label: {
                 Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Circle())
             }
-            .buttonStyle(.glass)
+            .adaptiveGlassButton()
             .buttonBorderShape(.circle)
             .accessibilityLabel("Back")
             .accessibilityIdentifier("profile-back")
@@ -806,7 +802,7 @@ struct AccountSettingsView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
+        .adaptiveGlassEffect(.regular, in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
         .padding(.top, 6)
     }
 
@@ -998,7 +994,7 @@ struct AccountSettingsView: View {
             AccountSignOutButton(action: performSignOut) {
                 settingsActionLabel("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
             }
-            .buttonStyle(.glass)
+            .adaptiveGlassButton()
             .buttonBorderShape(.capsule)
             .controlSize(.regular)
             .frame(minHeight: 44)
@@ -1120,7 +1116,7 @@ struct AccountSettingsView: View {
                 }
             }
             Button("Add fallback address", systemImage: "plus") { fallbackAddresses.append("") }
-                .font(.footnote).buttonStyle(.glass).buttonBorderShape(.capsule)
+                .font(.footnote).adaptiveGlassButton().buttonBorderShape(.capsule)
             Text("Use addresses for the same Unimich account. Primary is checked first, then fallbacks. Response times refresh while this page is open.")
                 .font(.footnote).foregroundStyle(.secondary)
             Button { validateAndSaveProfile() } label: {
@@ -1130,7 +1126,7 @@ struct AccountSettingsView: View {
                     Text("Save connection").font(.caption.weight(.semibold)).frame(minHeight: 28)
                 }
             }
-            .buttonStyle(.glass).buttonBorderShape(.capsule).disabled(isSaving)
+            .adaptiveGlassButton().buttonBorderShape(.capsule).disabled(isSaving)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
         }
     }
@@ -1572,7 +1568,7 @@ struct AccountSettingsView: View {
     /// 界面标签按当前语言解析；数值、账户资料与外部文本保持原值。
     private func summaryActionButton(_ title: String, width: CGFloat? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(L10n.string(title)).font(.caption.weight(.semibold)).frame(width: width).frame(minHeight: 28) }
-            .buttonStyle(.glass)
+            .adaptiveGlassButton()
             .buttonBorderShape(.capsule)
             .frame(minHeight: 44)
             .padding(.horizontal, 16)
@@ -1670,7 +1666,7 @@ struct AccountSettingsView: View {
                     } label: {
                         Text("Clear Data").foregroundStyle(.red).font(.caption.weight(.medium)).frame(minHeight: 28)
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .buttonBorderShape(.capsule)
                     .controlSize(.small)
                     .frame(minHeight: 44)
@@ -1808,7 +1804,7 @@ struct AccountSettingsView: View {
         Button(role: role, action: action) {
             settingsActionLabel(title, systemImage: systemImage)
         }
-        .buttonStyle(.glass)
+        .adaptiveGlassButton()
         .buttonBorderShape(.capsule)
         .controlSize(.regular)
         .frame(minHeight: 44)
@@ -2453,7 +2449,7 @@ private struct AccountSettingsGlassBackground: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
+            content.adaptiveGlassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
         } else {
             content
         }
@@ -2470,4 +2466,42 @@ private struct AccountSettingsGlassBackground: ViewModifier {
         saveProfile: { _ in .saved(profile: .init()) },
         signOut: { _ in }
     )
+}
+
+/// 手势覆盖在主页卡片上，需要让卡片的拖动同步到同一滚动视图。
+@MainActor private final class ProfileScrollTarget {
+    weak var anchor: UIView?
+
+    func scrollTo(y: CGFloat) {
+        var candidate = anchor?.superview
+        while let view = candidate, !(view is UIScrollView) {
+            candidate = view.superview
+        }
+        guard let scroll = candidate as? UIScrollView else { return }
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: y - scroll.adjustedContentInset.top), animated: false)
+    }
+}
+
+private struct ProfileScrollAnchor: UIViewRepresentable {
+    let target: ProfileScrollTarget
+    func makeUIView(context _: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        target.anchor = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context _: Context) {
+        target.anchor = view
+    }
+}
+
+private extension View {
+    @ViewBuilder func backupSymbolRotation(active: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            symbolEffect(.rotate.clockwise.wholeSymbol, options: .repeating.speed(0.72), isActive: active)
+        } else {
+            symbolEffect(.pulse, isActive: active)
+        }
+    }
 }

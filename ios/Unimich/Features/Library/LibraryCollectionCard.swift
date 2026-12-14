@@ -33,7 +33,7 @@ struct LibraryCollectionCard<Cover: View>: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             if appearance == .glass {
-                Color.clear.glassEffect(.regular, in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
+                Color.clear.adaptiveGlassEffect(.regular, in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius))
             }
             cover
             if appearance == .photographic {
@@ -54,7 +54,7 @@ struct LibraryCollectionCard<Cover: View>: View {
                                     .padding(.horizontal, count < 10 ? 0 : 6)
                                     .padding(.vertical, 3)
                             }
-                            .glassEffect(.regular, in: .capsule)
+                            .adaptiveGlassEffect(.regular, in: .capsule)
                         }
                     }
                 } else {

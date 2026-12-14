@@ -282,7 +282,7 @@ private struct LibraryMemoryCoverRotation: View {
     }
 }
 
-private struct LibraryMemoriesView: View {
+struct LibraryMemoriesView: View {
     let source: ImmichTimelineRepository
     let catalog: LibraryMemoriesStore
     let media: MediaLibraryController

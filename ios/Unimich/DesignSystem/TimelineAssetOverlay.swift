@@ -94,12 +94,12 @@ nonisolated struct AssetViewerOpeningAssetOverlay: View, Animatable {
     var savedToPhotos = false
     var isDownloading = false
 
-    var animatableData: AnimatableValues<CGFloat, CGFloat, CGFloat, CGFloat, CGFloat> {
-        get { AnimatableValues(progress, sourceRect.minX, sourceRect.minY, sourceRect.width, sourceRect.height) }
+    var animatableData: TransitionFrameData {
+        get { .init(progress, .init(sourceRect.origin.animatableData, sourceRect.size.animatableData)) }
         set {
-            progress = newValue.value.0
-            sourceRect = CGRect(x: newValue.value.1, y: newValue.value.2,
-                                width: newValue.value.3, height: newValue.value.4)
+            progress = newValue.first
+            sourceRect.origin.animatableData = newValue.second.first
+            sourceRect.size.animatableData = newValue.second.second
         }
     }
 

@@ -24,7 +24,7 @@ struct AccountSignOutButton<Label: View>: View {
             Button("Cancel") { isPresented = false }
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.glass)
+        .adaptiveGlassButton()
         .buttonBorderShape(.capsule)
         .foregroundStyle(.primary)
         .padding(20)

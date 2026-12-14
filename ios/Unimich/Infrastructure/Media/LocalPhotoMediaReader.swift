@@ -1,7 +1,6 @@
 import AVFoundation
 import Foundation
 import Photos
-import Synchronization
 import UIKit
 
 #if DEBUG
@@ -339,7 +338,7 @@ extension LocalPhotoMediaRequesting {
 /// synchronously on its own queue, so a queued MainActor notification cannot expose an old key.
 @MainActor final class LocalPhotoMediaObservationCache: NSObject, PHPhotoLibraryChangeObserver {
     private struct Entry { let value: LocalPhotoMediaObservation; let asset: PHAsset?; var used: UInt64 }
-    private nonisolated let invalidationEpoch = Mutex(UUID())
+    private nonisolated let invalidationEpoch = LockedState(UUID())
     private let capacity: Int
     private let observeChanges: Bool
     private var activeEpoch = UUID()
@@ -565,7 +564,7 @@ nonisolated struct LocalPhotoPreparedMediaObservation: Sendable {
             try Task.checkCancellation()
             let asset = assets.object(at: index)
             guard let identity = photosIdentity(asset) else { continue }
-            let value = LocalPhotoMediaObservation(identity: identity, access: before, adjustmentTime: asset.adjustmentTimestamp,
+            let value = LocalPhotoMediaObservation(identity: identity, access: before, adjustmentTime: asset.backupAdjustmentTime,
                                                    hasAdjustments: asset.hasAdjustments, pixelWidth: asset.pixelWidth,
                                                    pixelHeight: asset.pixelHeight, duration: asset.duration, mediaSubtypes: asset.mediaSubtypes.rawValue)
             values.append(.init(observation: value, asset: asset))
@@ -598,7 +597,7 @@ nonisolated struct LocalPhotoPreparedMediaObservation: Sendable {
     func observation(for localIdentifier: String) -> LocalPhotoMediaObservation? {
         guard let access = access(), let asset = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: LocalPhotoExplicitAssetQuery.options()).firstObject,
               let identity = identity(asset), let after = self.access(), after == access else { return nil }
-        return .init(identity: identity, access: access, adjustmentTime: asset.adjustmentTimestamp, hasAdjustments: asset.hasAdjustments,
+        return .init(identity: identity, access: access, adjustmentTime: asset.backupAdjustmentTime, hasAdjustments: asset.hasAdjustments,
                      pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, duration: asset.duration, mediaSubtypes: asset.mediaSubtypes.rawValue)
     }
 

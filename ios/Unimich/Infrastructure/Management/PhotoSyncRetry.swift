@@ -1,6 +1,6 @@
 import Foundation
-import Photos
 import OSLog
+import Photos
 
 /// 临时服务器故障保持同一任务与检查点；退避封顶，取消和账号变更立即退出。
 @MainActor struct PhotoSyncRetry {
@@ -10,7 +10,7 @@ import OSLog
     var status: @MainActor (String.LocalizationValue) -> Void = { _ in }
     var onRetry: @MainActor (any Error, Int) -> Void = { _, _ in }
 
-    func call<Value: Sendable>(_ operation: @MainActor () async throws -> Value) async throws -> Value {
+    func call<Value: Sendable>(uploadWindow: PhotoBackupBackgroundWindow? = nil, _ operation: @MainActor () async throws -> Value) async throws -> Value {
         var attempt = 0
         while true {
             try Task.checkCancellation(); try validate()
@@ -21,6 +21,7 @@ import OSLog
             } catch {
                 try Task.checkCancellation(); try validate()
                 guard Self.isTransient(error), !delays.isEmpty, keepWaiting || attempt < delays.count else { throw error }
+                try uploadWindow?.checkAdmission()
                 let delay = delays[min(attempt, delays.count - 1)]
                 attempt += 1
                 onRetry(error, attempt)
@@ -49,10 +50,15 @@ import OSLog
 @MainActor struct PhotoSyncRetryingExporter: PhotoBackupResourceExporting {
     let base: any PhotoBackupResourceExporting
     let retry: PhotoSyncRetry
+    var uploadWindow: PhotoBackupBackgroundWindow?
 
     func export(_ source: PhotoBackupSource, allowCloud: Bool) async throws -> PhotoBackupResources {
         do {
-            return try await retry.call { try await base.export(source, allowCloud: allowCloud) }
+            return try await retry.call(uploadWindow: uploadWindow) {
+                // 等待重试期间可能已切到后台，只在再次读取原片前检查，成功的导出仍交还 Worker 清理。
+                try uploadWindow?.checkAdmission()
+                return try await base.export(source, allowCloud: allowCloud)
+            }
         } catch {
             guard PhotoSyncRetry.isTransient(error) else { throw error }
             try Task.checkCancellation(); try retry.validate()
@@ -68,6 +74,7 @@ import OSLog
     let retry: PhotoSyncRetry
     var wifiOnly = false
     var precompute = true
+    var uploadWindow: PhotoBackupBackgroundWindow?
     private static let log = Logger(subsystem: "io.github.ender-wang.Remmich", category: "BackupTransfer")
 
     @MainActor func upload(file: URL, filename: String, created: Date, modified: Date, favorite: Bool,
@@ -81,22 +88,27 @@ import OSLog
                            hidden: Bool, livePhotoVideoID: String?, progress: @escaping @Sendable (PhotoBackupTransferProgress) -> Void) async throws -> LibraryMutationClient.UploadResult
     {
         try Task.checkCancellation(); try retry.validate()
+        try uploadWindow?.checkAdmission()
         let cached = precompute ? try await LibraryMutationClient.checksumValues(file) : nil
-        if cached == nil { Self.log.info("fingerprint_skipped files=1") }
-        return try await retry.call {
-            try await base.uploadWithNetworkPolicy(file: file, filename: filename, created: created, modified: modified,
-                                                   favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
-                                                   progress: progress, allowsCellularAccess: !wifiOnly, admission: .prepared(cached))
+        if cached == nil {
+            Self.log.info("fingerprint_skipped files=1")
+        }
+        return try await retry.call(uploadWindow: uploadWindow) {
+            try uploadWindow?.checkAdmission()
+            return try await base.uploadWithNetworkPolicy(file: file, filename: filename, created: created, modified: modified,
+                                                          favorite: favorite, hidden: hidden, livePhotoVideoID: livePhotoVideoID,
+                                                          progress: progress, allowsCellularAccess: !wifiOnly, admission: .prepared(cached),
+                                                          uploadWindow: uploadWindow)
         }
     }
 
     @MainActor func asset(_ id: String) async throws -> ManagedAsset {
-        try await retry.call { try await base.asset(id) }
+        try await retry.call(uploadWindow: uploadWindow) { try await base.asset(id) }
     }
 
     @MainActor func recordBackupOrigin(assetID: UUID, origin: PhotoBackupOrigin) async throws {
         // 固定asset/key/value的幂等PUT；不创建媒体或扩大写入范围。
-        try await retry.call { try await base.recordBackupOrigin(assetID: assetID, origin: origin) }
+        try await retry.call(uploadWindow: uploadWindow) { try await base.recordBackupOrigin(assetID: assetID, origin: origin) }
     }
 }
 

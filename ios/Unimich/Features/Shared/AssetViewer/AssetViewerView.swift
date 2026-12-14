@@ -98,7 +98,7 @@ struct AssetViewerView: View {
     @State private var viewerPreviewTargetPixels: MediaPixelSize?
     @State private var pagerPosition: String?
     @State private var pagerWindowCenterID: String
-    @State private var pagerPhase: ScrollPhase = .idle
+    @State private var pagerPhase: GalleryScrollPhase = .idle
     @State private var pagerSelectionTask: Task<Void, Never>?
     @State private var openingInputReady = false
     @State private var openingIsActive: Bool
@@ -383,7 +383,7 @@ struct AssetViewerView: View {
                                     width: memoryPanelRect.width,
                                     height: memoryPanelRect.height
                                 )
-                                .glassEffect(
+                                .adaptiveGlassEffect(
                                     .regular,
                                     in: .rect(cornerRadius: DesignMetrics.defaultCornerRadius)
                                 )
@@ -950,7 +950,7 @@ struct AssetViewerView: View {
                 logMemoryPlayback("position")
                 schedulePagerSelectionSync(assetID)
             }
-            .onScrollPhaseChange { _, phase in
+            .galleryScrollPhase { phase in
                 pagerPhase = phase
                 logMemoryPlayback("scroll-phase")
                 if phase == .idle {
@@ -1894,7 +1894,7 @@ struct AssetViewerView: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular, in: Circle())
+        .adaptiveGlassEffect(.regular, in: Circle())
         .accessibilityLabel("Live Photo")
         .accessibilityValue(livePhotoSoundEnabled ? "Sound on" : "Muted")
         .accessibilityHint("Toggles sound for this viewer session. Press and hold the photo to play once.")
@@ -1929,7 +1929,7 @@ struct AssetViewerView: View {
     }
 
     private var bottomActions: some View {
-        GlassEffectContainer(spacing: 12) {
+        AdaptiveGlassContainer(spacing: 12) {
             HStack(spacing: 0) {
                 MediaShareButton(media: media, selection: shareSelection) { preparing in
                     ZStack {
@@ -1943,7 +1943,7 @@ struct AssetViewerView: View {
                         }
                         .font(.title2.weight(.semibold))
                         .frame(width: controlVisualSize, height: controlVisualSize)
-                        .glassEffect(.regular, in: Circle())
+                        .adaptiveGlassEffect(.regular, in: Circle())
                     }.contentShape(.rect)
                 }
                 .accessibilityIdentifier("asset-viewer-share")
@@ -1993,7 +1993,7 @@ struct AssetViewerView: View {
                 .font(.title2.weight(.semibold))
                 .buttonStyle(.plain)
                 .frame(width: controlHitSize * (media.management.client != nil ? 3 : 2), height: controlVisualSize)
-                .glassEffect(.regular, in: Capsule())
+                .adaptiveGlassEffect(.regular, in: Capsule())
 
                 Spacer(minLength: 12)
 
@@ -2002,7 +2002,7 @@ struct AssetViewerView: View {
                         Image(systemName: saved ? "checkmark" : AssetViewerExportAction.download.systemImage)
                             .font(.title2.weight(.semibold))
                             .frame(width: controlHitSize, height: controlVisualSize)
-                            .glassEffect(.regular, in: Circle())
+                            .adaptiveGlassEffect(.regular, in: Circle())
                     }
                     .accessibilityIdentifier("asset-viewer-download")
                 } else {
@@ -2037,7 +2037,7 @@ struct AssetViewerView: View {
             .accessibilityIdentifier("asset-viewer-refresh")
         }
         .padding(12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+        .adaptiveGlassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityIdentifier("asset-viewer-refresh-status")
     }
 
@@ -2116,7 +2116,7 @@ struct AssetViewerView: View {
                     .font(.title2.weight(.semibold))
                     .offset(y: symbolOffsetY)
                     .frame(width: controlVisualSize, height: controlVisualSize)
-                    .glassEffect(.regular, in: Circle())
+                    .adaptiveGlassEffect(.regular, in: Circle())
             }
             .contentShape(.rect)
         }
@@ -3966,12 +3966,12 @@ nonisolated struct AssetViewerTransitionClipShape: Shape {
     var target: CGRect
     var progress: CGFloat
 
-    var animatableData: AnimatableValues<CGFloat, CGFloat, CGFloat, CGFloat, CGFloat> {
-        get { AnimatableValues(progress, target.minX, target.minY, target.width, target.height) }
+    var animatableData: TransitionFrameData {
+        get { .init(progress, .init(target.origin.animatableData, target.size.animatableData)) }
         set {
-            progress = newValue.value.0
-            target = CGRect(x: newValue.value.1, y: newValue.value.2,
-                            width: newValue.value.3, height: newValue.value.4)
+            progress = newValue.first
+            target.origin.animatableData = newValue.second.first
+            target.size.animatableData = newValue.second.second
         }
     }
 
@@ -4036,12 +4036,22 @@ private final class AssetViewerNativeDismissalController: NSObject {
     private var contentOrigin: CGPoint = .zero
 
     private(set) var isActive = false
-    private var returnLink: UIUpdateLink?
+    private var returnLink: AnyObject?
 
     /// 让归位动画先提交给渲染服务，再恢复图库输入。无需等待弹簧结束或猜测固定延时。
     func afterReturnCommit(_ action: @escaping @MainActor () -> Void) {
         guard let scene = hostView?.window?.windowScene, scene.activationState == .foregroundActive else {
             action()
+            return
+        }
+        guard #available(iOS 18.0, *) else {
+            let token = NSObject()
+            returnLink = token
+            DispatchQueue.main.async { [weak self] in
+                guard let self, returnLink === token else { return }
+                returnLink = nil
+                action()
+            }
             return
         }
         let link = UIUpdateLink(windowScene: scene)
@@ -4227,7 +4237,9 @@ private final class AssetViewerNativeDismissalController: NSObject {
     }
 
     func reset() {
-        returnLink?.isEnabled = false
+        if #available(iOS 18.0, *) {
+            (returnLink as? UIUpdateLink)?.isEnabled = false
+        }
         returnLink = nil
         stopAnimations()
         isActive = false
@@ -4560,7 +4572,7 @@ extension View {
         assetID: String,
         namespace: Namespace.ID?
     ) -> some View {
-        if let namespace {
+        if #available(iOS 18.0, *), let namespace {
             matchedTransitionSource(id: assetID, in: namespace)
         } else {
             self

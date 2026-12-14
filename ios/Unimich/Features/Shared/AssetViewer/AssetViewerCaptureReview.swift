@@ -1,4 +1,3 @@
-import ImmichAPI
 import SwiftUI
 
 /// 仅在本次详情会话保留偏好和参考照片。翻页时选择身份可能先于 onChange 更新，
@@ -59,25 +58,25 @@ struct AssetViewerCaptureReview: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var hasFocus: Bool {
-        guard let capture = detail.capture else { return false }
+        guard let capture = detail.reviewCapture else { return false }
         return capture.focusMode != nil || capture.afAreaMode != nil || capture.focusAcquired != nil
             || capture.afStable != nil || capture.afConfidence != nil || capture.focusDistanceM != nil
-            || capture.focusNearM != nil || capture.focusFarM != nil || capture.regions?.isEmpty == false
+            || capture.focusNearM != nil || capture.focusFarM != nil || capture.hasRegions
     }
 
     private var isSubject: Bool {
-        detail.captureRegion?.isSubject ?? (detail.capture?.regions?.contains { $0.kind == "subject" } == true)
+        detail.captureRegion?.isSubject ?? (detail.reviewCapture?.hasSubject == true)
     }
 
     private var hasParameters: Bool {
         detail.iso != nil || detail.aperture != nil || detail.focalLength != nil
-            || detail.exposureTime != nil || detail.capture?.compensationEv != nil || detail.whiteBalance != nil
+            || detail.exposureTime != nil || detail.reviewCapture?.compensationEv != nil || detail.whiteBalance != nil
     }
 
     private var pane: AssetReviewSession.Pane {
         switch session.pane {
         case .focus where hasFocus: .focus
-        case .histogram where detail.histogram != nil: .histogram
+        case .histogram where detail.reviewHistogram != nil: .histogram
         default: .parameters
         }
     }
@@ -90,7 +89,7 @@ struct AssetViewerCaptureReview: View {
                     if hasFocus {
                         tab(.focus, isSubject ? "Subject area" : "Focus")
                     }
-                    if detail.histogram != nil {
+                    if detail.reviewHistogram != nil {
                         tab(.histogram, "Histogram")
                     }
                 }
@@ -105,11 +104,11 @@ struct AssetViewerCaptureReview: View {
             case .parameters:
                 parameters
             case .focus:
-                if let capture = detail.capture {
+                if let capture = detail.reviewCapture {
                     focus(capture)
                 }
             case .histogram:
-                if let histogram = detail.histogram {
+                if let histogram = detail.reviewHistogram {
                     AssetReviewHistogram(
                         session: $session, assetID: detail.id, histogram: histogram,
                         allowsMarking: isServerImage && source?.supportsLumaMark == true && detail.canMarkLuma
@@ -222,7 +221,7 @@ struct AssetViewerCaptureReview: View {
 
     private func facts(for asset: AssetDetail) -> [String: String] {
         var facts = AssetViewerInfoView.exposureFacts(for: asset)
-        if let value = asset.capture?.compensationEv, value.isFinite {
+        if let value = asset.reviewCapture?.compensationEv, value.isFinite {
             let ev = value.formatted(.number.precision(.fractionLength(0 ... 2)).sign(strategy: .always(includingZero: false)))
             facts.append((L10n.string("Exposure comp."), "\(ev) EV"))
         }
@@ -265,7 +264,7 @@ struct AssetViewerCaptureReview: View {
 
     private var extraFacts: [(String, String)] {
         var values: [(String, String)] = []
-        if let capture = detail.capture {
+        if let capture = detail.reviewCapture {
             if let meter = capture.meteringMode {
                 values.append(("Metering mode", Self.label(meter)))
             }
@@ -279,15 +278,15 @@ struct AssetViewerCaptureReview: View {
                 values.append(("Picture profile", Self.label(profile)))
             }
         }
-        if let histogram = detail.histogram {
+        if let histogram = detail.reviewHistogram {
             values.append(("Histogram source", AssetReviewHistogram.sourceName(histogram)))
             values.append(("Sample size", "\(histogram.width) × \(histogram.height) px"))
         }
         return values
     }
 
-    private func focus(_ capture: AssetCapture) -> some View {
-        let codes = (capture.regions ?? []).filter { $0.kind == "af_point" }.compactMap(\.pointCode)
+    private func focus(_ capture: CaptureReviewInfo) -> some View {
+        let codes = capture.pointCodes
         let zoomed = session.selectionID == detail.id && session.zoomID != nil
         let summary = focusSummary(capture)
         return VStack(alignment: .leading, spacing: 10) {
@@ -348,7 +347,7 @@ struct AssetViewerCaptureReview: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
-            } else if capture.regions?.isEmpty == false, codes.isEmpty {
+            } else if capture.hasRegions, codes.isEmpty {
                 Text("The recorded position cannot be mapped to this image.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -371,7 +370,7 @@ struct AssetViewerCaptureReview: View {
         }
     }
 
-    private func focusSummary(_ capture: AssetCapture) -> String {
+    private func focusSummary(_ capture: CaptureReviewInfo) -> String {
         var facts = [capture.focusMode, capture.afAreaMode].compactMap(\.self).map { Self.label($0) }
         if let distance = capture.focusDistanceM {
             facts.append(distance.formatted(.number.precision(.fractionLength(0 ... 2))) + " m")
@@ -410,7 +409,7 @@ struct AssetViewerCaptureReview: View {
 private struct AssetReviewHistogram: View {
     @Binding var session: AssetReviewSession
     let assetID: String
-    let histogram: AssetHistogram
+    let histogram: HistogramReviewInfo
     let allowsMarking: Bool
 
     /// round(i × 256/6) 分隔六段。显示百分比、图表选区和画面遮罩共用相同的闭区间。
@@ -420,7 +419,7 @@ private struct AssetReviewHistogram: View {
         session.selectionID == assetID && !session.rgb ? session.band : nil
     }
 
-    static func sourceName(_ histogram: AssetHistogram) -> String {
+    static func sourceName(_ histogram: HistogramReviewInfo) -> String {
         let source = switch histogram.pixelSource {
         case "original": L10n.string("Decoded original")
         case "embedded": L10n.string("Embedded image")

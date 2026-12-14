@@ -40,7 +40,7 @@ struct AssetViewerContextHeader: View, Equatable {
 
         ZStack {
             Color.clear
-                .glassEffect(.regular, in: Capsule())
+                .adaptiveGlassEffect(.regular, in: Capsule())
                 .accessibilityHidden(true)
 
             ZStack {

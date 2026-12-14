@@ -679,7 +679,8 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
                 planned.insert(replacement.id)
             } else if history.count == 2, let saved = history.first(where: { $0.replacesInterruptedLive == old.id }),
                       saved.source == source, saved.stage == .paused, saved.attempts == 0, saved.failure == nil,
-                      let index = jobs.firstIndex(where: { $0.id == saved.id }) {
+                      let index = jobs.firstIndex(where: { $0.id == saved.id })
+            {
                 jobs[index].queueForVerification()
                 planned.insert(saved.id)
             }
@@ -953,6 +954,7 @@ nonisolated struct PhotoBackupJournal: Codable, Sendable {
 nonisolated struct PhotoBackupTransferSettings: Codable, Equatable, Sendable {
     var concurrentUploads = 1
     var nativeBackgroundEnabled = false
+    var queuePaused: Bool? = nil
     /// nil 兼容已交付的设置，不用属性默认值覆盖旧 JSON 的缺字段语义。
     var wifiOnly: Bool? = nil
     func validate() throws {

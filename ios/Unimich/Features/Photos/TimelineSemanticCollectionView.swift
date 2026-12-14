@@ -1429,7 +1429,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         collection.isUserInteractionEnabled = value.isActive
         collection.accessibilityElementsHidden = !value.isActive
         let oldFocus = focusedItem(at: CGPoint(x: collection.bounds.midX, y: collection.bounds.midY))
-        let oldFocusID = oldFocus.flatMap { item in catalog.map { $0.assets[representativeIndex(item)].id } }
+        let oldFocusAsset = oldFocus.flatMap { item in catalog.map { $0.assets[representativeIndex(item)] } }
         let focusY = oldFocus.map { $0.frame.midY - collection.contentOffset.y }
         let latest = projection == nil || isAtLatest
         let wasAtTop = collection.contentOffset.y <= -collection.contentInset.top + 1
@@ -1543,7 +1543,24 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                 }
             }
         } else if needsCatalog || needsScale || needsScenes || projectionMissing || bottomAlignmentChanged {
-            let focus = oldFocusID.flatMap { value.catalog.assetIndexes[$0] } ?? max(0, value.catalog.assets.count - 1)
+            let focus = oldFocusAsset.flatMap { asset -> Int? in
+                if let index = value.catalog.assetIndexes[asset.id] {
+                    return index
+                }
+                // 仅看照片时，原中心视频可能被过滤。沿原排序定位相邻照片，避免跳回最新。
+                let assets = value.catalog.assets
+                guard asset.mediaKind == .video, !assets.isEmpty else { return nil }
+                var lower = 0, upper = assets.count
+                while lower < upper {
+                    let middle = lower + (upper - lower) / 2
+                    if assets[middle].isOrdered(before: asset) {
+                        lower = middle + 1
+                    } else {
+                        upper = middle
+                    }
+                }
+                return min(lower, assets.count - 1)
+            } ?? max(0, value.catalog.assets.count - 1)
             if lastSize.width > 0 {
                 install(makeProjection(scale: scale, focus: focus, range: needsCatalog || needsScale || needsScenes || projectionMissing ? nil : projection?.nodeRange),
                         focusing: focus, viewportY: focusY, latest: latest && !needsScale,

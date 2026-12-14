@@ -37,6 +37,14 @@ nonisolated struct PhotoBackupNativeCheckpoint: Codable, Equatable, Sendable {
         return next
     }
 
+    /// 增量窗口没有包含已经完成的历史。只扣除本轮确实延后核对的同一版本。
+    func selectingOriginals(deferring sources: Set<PhotoBackupSource>) -> (checkpoint: Self, deferredCount: Int) {
+        guard !sources.isEmpty else { return (self, 0) }
+        let retained = candidates.filter { !sources.contains($0) }
+        return (Self(namespace: namespace, token: token, candidates: retained, libraryCount: libraryCount),
+                candidates.count - retained.count)
+    }
+
     func scan() throws -> PhotoBackupLibraryScan {
         try .plan(candidates.map { .init(source: $0, capturedAt: nil) })
     }

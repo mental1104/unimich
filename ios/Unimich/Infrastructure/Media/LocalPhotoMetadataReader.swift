@@ -1,7 +1,6 @@
 import CoreLocation
 import Foundation
 import Photos
-import Synchronization
 
 /// 设备媒体关联的只读元数据边界；不请求展示图像/视频或原片，不判断备份完成。
 @MainActor protocol LocalPhotoMetadataReading: Sendable {
@@ -86,7 +85,7 @@ import Synchronization
             let kind: LocalPhotoIdentity.MediaKind = asset.mediaType == .video ? .video : asset.mediaSubtypes.contains(.photoLive) ? .livePhoto : .image
             let descriptors = PHAssetResource.assetResources(for: asset).map(resourceDescriptor).sorted(by: resourcePrecedes)
             snapshots.append(.init(identity: .init(localIdentifier: asset.localIdentifier, modificationDate: asset.modificationDate, mediaKind: kind),
-                                   creationDate: asset.creationDate, adjustmentTime: asset.adjustmentTimestamp,
+                                   creationDate: asset.creationDate, adjustmentTime: asset.backupAdjustmentTime,
                                    hasAdjustments: asset.hasAdjustments, latitude: asset.location?.coordinate.latitude,
                                    longitude: asset.location?.coordinate.longitude, pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight,
                                    duration: asset.duration, mediaSubtypes: asset.mediaSubtypes.rawValue,
@@ -149,7 +148,7 @@ import Synchronization
             var additionalObjects = 0
         }
 
-        private nonisolated static let coverageState = Mutex((value: Coverage(session: UUID()), lastSave: ContinuousClock.now))
+        private nonisolated static let coverageState = LockedState((value: Coverage(session: UUID()), lastSave: ContinuousClock.now))
         private nonisolated static let coverageWriter = DispatchQueue(label: "Remmich.PhotosMetadataCoverage", qos: .utility)
 
         /// Anonymous read-attempt counts only. No IDs, filenames, dates or media contents are saved.

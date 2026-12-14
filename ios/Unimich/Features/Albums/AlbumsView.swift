@@ -24,6 +24,7 @@ nonisolated struct AlbumScrollGeometry: Equatable {
 
 enum AlbumScope: String, CaseIterable, Identifiable {
     case all = "All"
+    case mine = "Mine"
     case shared = "Shared"
     var id: Self {
         self
@@ -41,6 +42,8 @@ private nonisolated struct AlbumScopeContentGeometry: Equatable {
 
 private struct AlbumScopeCaptureKey: Equatable {
     let albums: [AlbumSummary]
+    let category: String?
+    let group: String?
     let query: String
     let sort: AlbumSort
     let direction: AlbumSortDirection
@@ -51,6 +54,11 @@ private struct AlbumScopeCaptureKey: Equatable {
 
 /// 原生相簿总览保留卡片转场/搜索/scope状态，标题栏按当前窗口与字号适配，不更改相簿业务或服务器契约。
 struct AlbumsView: View {
+    private struct CatalogRequest: Equatable {
+        let generation: UUID
+        let revision: Int
+    }
+
     private struct LoadRequest: Equatable {
         let endpoint: URL?
     }
@@ -83,6 +91,9 @@ struct AlbumsView: View {
     @State private var showsAlbumManagement = false
     @State private var forkCategory: String?
     @State private var forkGroup: String?
+    @State private var catalog = SmartAlbumCatalog()
+    @State private var catalogGeneration: UUID?
+    @State private var catalogUnavailable = false
     @State private var sort: AlbumSort = .mostRecentPhoto
     @State private var sortDirection: AlbumSortDirection = .ascending
     @State private var isReordering = false
@@ -134,13 +145,90 @@ struct AlbumsView: View {
         self.store = store
     }
 
+    private var currentCatalog: SmartAlbumCatalog {
+        guard catalogGeneration == media.management.generation, media.scope == accountScope else { return .init() }
+        return catalog
+    }
+
+    private var combined: [AlbumSummary] {
+        guard let owner = accountScope?.userID else { return store.albums }
+        return currentCatalog.combined(with: store.albums, owner: owner)
+    }
+
+    private var directory: ForkAlbumDirectory? {
+        store.forkDirectory?.including(currentCatalog)
+    }
+
     private var filtered: [AlbumSummary] {
-        sort.sorted(store.albums.filter {
-            (contentScope == .all || $0.isShared)
-                && (store.forkDirectory?.includes(albumID: $0.id, category: forkCategory, group: forkGroup) ?? true)
-                && (query.isEmpty || $0.title.localizedStandardContains(query)
-                    || (store.forkDirectory?.searchText(albumID: $0.id).localizedStandardContains(query) ?? false))
-        }, direction: sortDirection)
+        let directory = directory
+        let owner = accountScope?.userID ?? ""
+        let matching = combined.filter { album in
+            let matchesScope = switch contentScope {
+            case .all: true
+            case .mine: album.isOwned(by: owner)
+            case .shared: album.isShared
+            }
+            return matchesScope
+                && (directory?.includes(albumID: album.id, category: forkCategory, group: forkGroup) ?? true)
+                && (query.isEmpty || album.title.localizedStandardContains(query)
+                    || album.description.localizedStandardContains(query)
+                    || (directory?.searchText(albumID: album.id).localizedStandardContains(query) ?? false))
+        }
+        return sort.sorted(matching, direction: sortDirection)
+    }
+
+    private func loadSmartAlbums() async {
+        let manager = media.management
+        let generation = manager.generation
+        guard let owner = accountScope, let client = manager.client,
+              owner == manager.backupScope, owner == media.scope else { return }
+        do {
+            let value = try await client.smartAlbumCatalog()
+            guard !Task.isCancelled, manager.generation == generation,
+                  manager.backupScope == owner, media.scope == owner else { return }
+            catalog = value
+            catalogGeneration = generation
+            catalogUnavailable = false
+        } catch {
+            guard !Task.isCancelled, manager.generation == generation, media.scope == owner else { return }
+            catalogUnavailable = true
+        }
+    }
+
+    private func albumDirectoryFilters(_ directory: ForkAlbumDirectory) -> some View {
+        let category = directory.categories.first { $0.id == forkCategory }?.name
+        let groups = directory.groups(in: forkCategory)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Menu {
+                    Picker("Album partitions", selection: Binding(get: { forkCategory }, set: { forkCategory = $0; forkGroup = nil })) {
+                        Text("All partitions").tag(String?.none)
+                        Text("默认").tag(Optional(ForkAlbumDirectory.defaultCategory))
+                        ForEach(directory.categories) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                    }
+                } label: {
+                    Label(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"), systemImage: "square.grid.2x2")
+                }
+                Menu {
+                    Picker("相簿分组", selection: $forkGroup) {
+                        Text("全部分组").tag(String?.none)
+                        ForEach(groups, id: \.self) { name in
+                            Text(verbatim: name.isEmpty ? L10n.string("未分组") : directory.groupLabel(name)).tag(Optional(name))
+                        }
+                    }
+                } label: {
+                    Label(forkGroup.map { $0.isEmpty ? L10n.string("未分组") : directory.groupLabel($0) } ?? L10n.string("全部分组"),
+                          systemImage: "folder")
+                }
+                if forkGroup != nil || forkCategory != nil {
+                    Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
+                        .labelStyle(.iconOnly)
+                }
+            }
+            .adaptiveGlassButton()
+            .font(.subheadline)
+            .padding(.horizontal, 14)
+        }
     }
 
     private var isSearchExpanded: Bool {
@@ -220,14 +308,33 @@ struct AlbumsView: View {
             guard tabSelectionState.selection == .albums else { return }
             await store.load(fresh: media.management.revision > 0)
         }
+        .task(id: tabSelectionState.selection == .albums ? CatalogRequest(generation: media.management.generation,
+                                                                          revision: media.management.revision) : nil)
+        {
+            if tabSelectionState.selection == .albums {
+                await loadSmartAlbums()
+            }
+        }
         .navigationDestination(for: AlbumSummary.self) { album in
-            AlbumDetailView(album: album, source: source, media: media, assetDetails: assetDetails,
-                            activeEndpoint: activeEndpoint, scrollToLatestRequest: scrollToLatestRequest,
-                            persistence: persistence, scope: accountScope,
-                            timelineRuntime: timelineSessions.runtime(albumID: album.id, namespace: accountScope?.cacheNamespace ?? "unscoped"),
-                            viewerPresentations: viewerPresentations,
-                            tabSelectionState: tabSelectionState, tabBarTop: $tabBarTop, showAccount: showAccount)
-                .cardNavigationDestination(id: album.id, in: albumTransition)
+            Group {
+                if album.id.hasPrefix("smart:") {
+                    if let scope = accountScope, let rule = currentCatalog.rules.first(where: { $0.id == album.id }) {
+                        SmartAlbumView(rule: rule, scope: scope, media: media, assetDetails: assetDetails)
+                            .id(rule)
+                    } else {
+                        ContentUnavailableView("Smart album unavailable", systemImage: "rectangle.stack")
+                            .toolbar(.visible, for: .navigationBar)
+                    }
+                } else {
+                    AlbumDetailView(album: album, source: source, media: media, assetDetails: assetDetails,
+                                    activeEndpoint: activeEndpoint, scrollToLatestRequest: scrollToLatestRequest,
+                                    persistence: persistence, scope: accountScope,
+                                    timelineRuntime: timelineSessions.runtime(albumID: album.id, namespace: accountScope?.cacheNamespace ?? "unscoped"),
+                                    viewerPresentations: viewerPresentations,
+                                    tabSelectionState: tabSelectionState, tabBarTop: $tabBarTop, showAccount: showAccount)
+                }
+            }
+            .cardNavigationDestination(id: album.id, in: albumTransition)
         }
         .sheet(isPresented: $showsAlbumManagement, onDismiss: { Task { await store.load(fresh: true) } }) {
             AlbumManagementView(controller: media.management, source: source, media: media)
@@ -242,7 +349,7 @@ struct AlbumsView: View {
             cancelAlbumReflow()
             scopeSlide.cancel(clearCache: true)
         }
-        .gesture(AlbumSearchDismissSwipe(enabled: canDismissSearchBySwipe, dismiss: dismissSearchBySwipe))
+        .albumSearchSwipe(enabled: canDismissSearchBySwipe, dismiss: dismissSearchBySwipe)
         .nativeEdgeBackAction(active: canDismissSearchBySwipe, animatesContent: false, action: dismissSearchBySwipe)
     }
 
@@ -258,6 +365,14 @@ struct AlbumsView: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
+                    if let directory, !directory.categories.isEmpty || !directory.groupNames.isEmpty {
+                        albumDirectoryFilters(directory)
+                    }
+                    if catalogUnavailable {
+                        Button { Task { await loadSmartAlbums() } } label: {
+                            Label("Smart album unavailable", systemImage: "arrow.clockwise")
+                        }
+                    }
                     if let error = store.errorMessage, !store.albums.isEmpty {
                         Button { Task { await store.load(fresh: true) } } label: {
                             Label(error, systemImage: "arrow.clockwise").font(.callout)
@@ -280,14 +395,14 @@ struct AlbumsView: View {
                                           initiallyMounted: frame.maxY > openingStart)
                             }
                         }
-                        .gesture(AlbumPinchGesture(enabled: listVisible && !voiceOverEnabled,
-                                                   canBegin: { canBeginAlbumPinch(at: $0) },
-                                                   canReceive: { canReceiveAlbumPinch(at: $0) },
-                                                   newInputBegan: { pinchInteraction.prepareForNewInput() },
-                                                   update: { state, magnification, location in
-                                                       handleAlbumPinch(state: state, magnification: magnification,
-                                                                        location: location, metrics: metrics)
-                                                   }))
+                        .albumPinch(enabled: listVisible && !voiceOverEnabled,
+                                    canBegin: { canBeginAlbumPinch(at: $0) },
+                                    canReceive: { canReceiveAlbumPinch(at: $0) },
+                                    newInputBegan: { pinchInteraction.prepareForNewInput() },
+                                    update: { state, magnification, location in
+                                        handleAlbumPinch(state: state, magnification: magnification,
+                                                         location: location, metrics: metrics)
+                                    })
                         .scrollTargetLayout()
                         .padding(.horizontal, 16)
                         .transition(.identity)
@@ -310,6 +425,18 @@ struct AlbumsView: View {
                     AlbumScopeContentGeometry(scope: scopeName, height: geometry.size.height)
                 } action: { scopeSlide.contentChanged($0) }
                 .background { AlbumScopeSlideAnchor(slide: scopeSlide) }
+                .onGeometryChange(for: AlbumScrollGeometry.self) { geometry in
+                    let rect = geometry.bounds(of: .scrollView) ?? .zero
+                    return AlbumScrollGeometry(offset: max(0, rect.minY), topInset: 0,
+                                               viewportHeight: rect.height, contentHeight: geometry.size.height)
+                } action: { new in
+                    guard new.viewportHeight > 0 else { return }
+                    scopeSlide.scrollChanged(scope: contentScope.rawValue, geometry: new)
+                    if reflowViewport.visibleHeight != max(0, new.viewportHeight - clearance) {
+                        cancelAlbumReflow()
+                    }
+                    reflowViewport.visibleHeight = max(0, new.viewportHeight - clearance)
+                }
                 // Explicit bottom requests include the trailing clearance.
                 // This stable target installs no content-resize anchoring.
                 .id(AlbumDiscoveryScrollTarget.content)
@@ -317,8 +444,7 @@ struct AlbumsView: View {
             .ignoresSafeArea(.container, edges: .horizontal)
             .scrollDisabled(pinchInteraction.isActive)
             .contentMargins(.top, clearance, for: .scrollIndicators)
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .defaultScrollAnchor(.bottom, for: .alignment)
+            .initialScrollAnchor(.bottom, align: true)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 reflowViewport.frame = frame
             }
@@ -344,25 +470,12 @@ struct AlbumsView: View {
                 scopeSlide.cancel(clearCache: true)
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: .bottom) }
             }
-            .onScrollPhaseChange { _, phase in
+            .galleryScrollPhase { phase in
                 if phase == .interacting, !pinchInteraction.isActive {
                     reflowViewport.cancelMotion()
                 }
             }
-            .onScrollGeometryChange(for: AlbumScrollGeometry.self) {
-                AlbumScrollGeometry(offset: max(0, $0.contentOffset.y + $0.contentInsets.top),
-                                    topInset: $0.contentInsets.top, viewportHeight: $0.containerSize.height,
-                                    contentHeight: $0.contentSize.height, bottomInset: $0.contentInsets.bottom)
-            } action: { old, new in
-                guard new.viewportHeight > 0 else { return }
-                scopeSlide.scrollChanged(scope: contentScope.rawValue, geometry: new)
-                if old.viewportHeight != new.viewportHeight || old.topInset != new.topInset || old.bottomInset != new.bottomInset {
-                    cancelAlbumReflow()
-                }
-                // Reflow gestures still use the viewport below the
-                // header, even though the reserved space is now in the content.
-                reflowViewport.visibleHeight = max(0, new.viewportHeight - clearance)
-            }
+
             .refreshable { await store.load(fresh: true) }
             .onChange(of: contentScope) {
                 cancelAlbumReflow()
@@ -491,7 +604,7 @@ struct AlbumsView: View {
         }
         .frame(width: width, height: headerRowHeight, alignment: .leading)
         .clipped()
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .adaptiveGlassEffect(.regular.interactive(), in: .capsule)
     }
 
     /// metrics沿用原排序/列表切换参数；只适配菜单命中区域和指针反馈，保留全部现有操作。
@@ -499,22 +612,6 @@ struct AlbumsView: View {
         Menu {
             if media.management.client != nil {
                 Button("创建、重命名或删除相簿") { showsAlbumManagement = true }
-                Divider()
-            }
-            if let directory = store.forkDirectory {
-                Picker("相簿大组", selection: $forkCategory) {
-                    Text("全部大组").tag(String?.none)
-                    Text("默认").tag(Optional(ForkAlbumDirectory.defaultCategory))
-                    ForEach(directory.categories) { Text($0.name).tag(Optional($0.id)) }
-                }
-                Picker("相簿分组", selection: $forkGroup) {
-                    Text("全部分组").tag(String?.none)
-                    ForEach(directory.groupNames, id: \.self) { name in
-                        // 只翻译应用的空名称占位符；用户分组即便与资源键重名也必须保持原样。
-                        Text(name.isEmpty ? L10n.string("未分组") : name).tag(Optional(name))
-                    }
-                }
-                Button("清除目录筛选") { forkCategory = nil; forkGroup = nil }
                 Divider()
             }
             if let message = store.forkErrorMessage {
@@ -534,7 +631,7 @@ struct AlbumsView: View {
             Image(systemName: "arrow.up.arrow.down").font(.system(size: 20)).frame(width: headerControlSize, height: headerRowHeight)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .adaptiveGlassEffect(.regular.interactive(), in: .circle)
         .hoverEffect(.highlight)
         .accessibilityLabel("Album Options")
     }
@@ -626,7 +723,7 @@ struct AlbumsView: View {
             if !reduceMotion, listVisible, store.hasLoaded, let albumLabelHeight {
                 let viewport = reflowViewport.usableFrame
                 scopeSlide.prepare(current: contentScope.rawValue, target: next.rawValue,
-                                   key: AlbumScopeCaptureKey(albums: store.albums, query: query, sort: sort,
+                                   key: AlbumScopeCaptureKey(albums: combined, category: forkCategory, group: forkGroup, query: query, sort: sort,
                                                              direction: sortDirection, list: showsList,
                                                              labelHeight: albumLabelHeight, viewport: viewport.size),
                                    cacheSource: canCacheSource, viewport: viewport,
@@ -1019,6 +1116,7 @@ private struct AlbumScopeSlideAnchor: UIViewRepresentable {
     }
 }
 
+@available(iOS 18.0, *)
 private struct AlbumSearchDismissSwipe: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let dismiss: () -> Void
@@ -1118,7 +1216,7 @@ private struct AlbumCard: View {
             } else {
                 Color.clear
                     .accessibilityLabel(album.title)
-                    .accessibilityValue(album.countLabel)
+                    .accessibilityValue(album.id.hasPrefix("smart:") ? L10n.string("Smart album") : album.countLabel)
             }
         }
         .contentShape(.rect)
@@ -1161,7 +1259,9 @@ private struct AlbumCard: View {
                     Image(systemName: "person.2.fill")
                         .accessibilityLabel("Shared album")
                 }
-                if let date = sort.date(in: album) {
+                if album.id.hasPrefix("smart:") {
+                    Label("Smart album", systemImage: "sparkles")
+                } else if let date = sort.date(in: album) {
                     Text("\(album.countLabel) · \(date.formatted(.dateTime.month(.abbreviated).day().year()))")
                 } else {
                     Text(album.countLabel)
@@ -1223,7 +1323,7 @@ private struct AlbumCover: View {
         .accessibilityHidden(true)
         .task(id: "\(album.thumbnailAssetID ?? "none")|\(album.catalogRevision)|\(String(describing: cachedRevision))") {
             guard cachedRevision == nil, let assetID = album.thumbnailAssetID else { return }
-            let canonical: Date? = if let persistence, let scope {
+            let canonical: Date? = if !album.id.hasPrefix("smart:"), let persistence, let scope {
                 try? await persistence.albumCoverRevision(scope: scope, albumID: album.id, assetID: assetID)
             } else {
                 nil
@@ -1359,6 +1459,73 @@ private struct AlbumDetailView: View {
             }
             .onChange(of: activeEndpoint) { _, endpoint in
                 store.routeDidChange(isReachable: endpoint != nil)
+            }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func albumSearchSwipe(enabled: Bool, dismiss: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            gesture(AlbumSearchDismissSwipe(enabled: enabled, dismiss: dismiss))
+        } else {
+            horizontalPan17(enabled: enabled) { state, translation, _ in
+                if state == .ended, translation.x < -60 {
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func albumPinch(enabled: Bool, canBegin: @escaping (CGPoint) -> Bool, canReceive: @escaping (CGPoint) -> Bool,
+                    newInputBegan: @escaping () -> Void, update: @escaping (UIGestureRecognizer.State, CGFloat, CGPoint) -> Void) -> some View
+    {
+        if #available(iOS 18.0, *) {
+            gesture(AlbumPinchGesture(enabled: enabled, canBegin: canBegin, canReceive: canReceive,
+                                      newInputBegan: newInputBegan, update: update))
+        } else {
+            modifier(AlbumMagnification(enabled: enabled, begin: newInputBegan, update: update))
+        }
+    }
+}
+
+private struct AlbumMagnification: ViewModifier {
+    let enabled: Bool
+    let begin: () -> Void
+    let update: (UIGestureRecognizer.State, CGFloat, CGPoint) -> Void
+    @State private var origin: CGPoint?
+    @State private var frame = CGRect.zero
+    @GestureState private var active = false
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .simultaneousGesture(MagnifyGesture().updating($active) { _, state, _ in state = true }
+                .onChanged { value in
+                    guard enabled else { return }
+                    if origin == nil {
+                        begin()
+                        let point = CGPoint(x: frame.minX + value.startAnchor.x * frame.width, y: frame.minY + value.startAnchor.y * frame.height)
+                        origin = point
+                        update(.began, 1, point)
+                    }
+                    if let origin {
+                        update(.changed, value.magnification, origin)
+                    }
+                }
+                .onEnded { value in
+                    if let origin {
+                        update(.ended, value.magnification, origin)
+                    }
+                    origin = nil
+                    begin()
+                })
+            .onChange(of: active) { _, active in
+                if !active, let point = origin {
+                    update(.cancelled, 1, point)
+                    origin = nil
+                    begin()
+                }
             }
     }
 }

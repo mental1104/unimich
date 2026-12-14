@@ -95,7 +95,7 @@
             var expectedRows = 2
         }
 
-        private static let state = Mutex(State())
+        private static let state = LockedState(State())
         private static let a = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
         private static let b = UUID(uuidString: "10000000-0000-4000-8000-000000000002")!
         private static let c = UUID(uuidString: "10000000-0000-4000-8000-000000000003")!

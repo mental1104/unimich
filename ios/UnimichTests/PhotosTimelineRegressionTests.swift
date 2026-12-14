@@ -246,22 +246,36 @@ struct PhotosTimelineRegressionTests {
     }
 
     @Test @MainActor func nativeTabLayoutRetainsPhotosAndSearchIdentity() {
-        #expect(NativeTabLayout.destinations(compactOwner: nil) == [.photos, .videos, .library, .search, .account])
-        #expect(NativeTabLayout.destinations(compactOwner: .photos) == [.photos, .weeks, .months, .years, .account])
-        #expect(NativeTabLayout.destinations(compactOwner: .videos) == [.videos, .weeks, .months, .years, .account])
-        #expect(NativeTabLayout.adjacentDestination(from: .photos, direction: .previous, compactOwner: nil) == nil)
-        #expect(NativeTabLayout.adjacentDestination(from: .photos, direction: .next, compactOwner: nil) == .videos)
-        #expect(NativeTabLayout.adjacentDestination(from: .albums, direction: .previous, compactOwner: nil) == .videos)
-        #expect(NativeTabLayout.adjacentDestination(from: .albums, direction: .next, compactOwner: nil) == .search)
-        #expect(NativeTabLayout.adjacentDestination(from: .search, direction: .next, compactOwner: nil) == .account)
-        #expect(NativeTabLayout.adjacentDestination(from: .photos, direction: .next, compactOwner: .photos) == .weeks)
-        #expect(NativeTabLayout.adjacentDestination(from: .videos, direction: .next, compactOwner: .videos) == .weeks)
-        #expect(NativeTabLayout.adjacentDestination(from: .months, direction: .previous, compactOwner: .photos) == .weeks)
-        #expect(NativeTabLayout.adjacentDestination(from: .months, direction: .next, compactOwner: .videos) == .years)
-        #expect(NativeTabLayout.pageDirection(from: .photos, to: .library, compactOwner: nil) == .next)
-        #expect(NativeTabLayout.pageDirection(from: .search, to: .videos, compactOwner: nil) == .previous)
-        #expect(NativeTabLayout.pageDirection(from: .photos, to: .photos, compactOwner: nil) == nil)
-        #expect(NativeTabLayout.pageDirection(from: .weeks, to: .years, compactOwner: .photos) == .next)
+        #expect(NativeTabLayout.primaryDestinations == [.photos, .albums, .people, .map, .search])
+        for owner in [nil, .photos, .videos] as [NativeTabDestination?] {
+            #expect(NativeTabLayout.destinations(compactOwner: owner) == NativeTabLayout.primaryDestinations)
+            #expect(NativeTabLayout.adjacentDestination(from: .photos, direction: .previous, compactOwner: owner) == nil)
+            #expect(NativeTabLayout.adjacentDestination(from: .videos, direction: .next, compactOwner: owner) == .albums)
+            #expect(NativeTabLayout.adjacentDestination(from: .albums, direction: .next, compactOwner: owner) == .people)
+            #expect(NativeTabLayout.adjacentDestination(from: .library, direction: .previous, compactOwner: owner) == .photos)
+            #expect(NativeTabLayout.adjacentDestination(from: .people, direction: .next, compactOwner: owner) == .map)
+            #expect(NativeTabLayout.adjacentDestination(from: .map, direction: .next, compactOwner: owner) == .search)
+            #expect(NativeTabLayout.adjacentDestination(from: .search, direction: .next, compactOwner: owner) == nil)
+            #expect(NativeTabLayout.pageDirection(from: .search, to: .videos, compactOwner: owner) == .previous)
+            #expect(NativeTabLayout.pageDirection(from: .photos, to: .videos, compactOwner: owner) == nil)
+        }
+    }
+
+    @Test func sharedFramesRequireEveryPersonInSameAsset() async throws {
+        let first = TimelineBucketID(rawValue: "2026-01-01")
+        let second = TimelineBucketID(rawValue: "2026-02-01")
+        let source = PeopleReaderFixture(entries: [
+            "a": [first: [Self.asset("a"), Self.asset("shared")], second: [Self.asset("only-a")]],
+            "b": [first: [Self.asset("b"), Self.asset("shared")]],
+        ])
+        let both = PeopleTogetherReader(source: source, ids: ["b", "a", "a"])
+        let months = try await both.bucketSummaries(query: .init())
+        #expect(months.map(\.id) == [first])
+        let assets = try await both.assets(in: first, query: .init())
+        #expect(assets.map(\.id) == ["shared"])
+        let one = PeopleTogetherReader(source: source, ids: ["a", "a"])
+        let none = try await one.assets(in: first, query: .init())
+        #expect(none.isEmpty)
     }
 
     @Test @MainActor func rootPageSwipeStartsOnTappableContentButDefersToHorizontalScrollers() {
@@ -1452,5 +1466,21 @@ private actor MemoryRefreshFailureTimelineReader: TimelineReading {
     func failMemoryRefresh() {
         memoryRefreshContinuation?.resume()
         memoryRefreshContinuation = nil
+    }
+}
+
+private nonisolated struct PeopleReaderFixture: TimelineReading {
+    let entries: [String: [TimelineBucketID: [TimelineAssetSummary]]]
+
+    func bucketSummaries(query: TimelineQuery) async throws -> [TimelineBucketSummary] {
+        (entries[query.personID ?? ""] ?? [:]).map { TimelineBucketSummary(id: $0.key, assetCount: $0.value.count) }
+    }
+
+    func assets(in bucketID: TimelineBucketID, query: TimelineQuery) async throws -> [TimelineAssetSummary] {
+        entries[query.personID ?? ""]?[bucketID] ?? []
+    }
+
+    func memories() async throws -> [TimelineMemorySummary] {
+        []
     }
 }

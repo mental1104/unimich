@@ -89,24 +89,27 @@ import Testing
 
     /// 原生格式描述必须明确为 360° 单目；未知、180° 和立体打包均不能默认投影。
     @Test func nativeFormatDescriptionIsPositiveProjectionEvidence() throws {
-        /// projection 是明确的格式投影常量，packed 指示立体打包；返回合成格式描述。
-        func format(_ projection: CFString?, packed: Bool = false) throws -> CMFormatDescription {
-            var extensions: [String: Any] = [:]
-            if let projection {
-                extensions[kCMFormatDescriptionExtension_ProjectionKind as String] = projection
-            }
-            if packed {
-                extensions[kCMFormatDescriptionExtension_ViewPackingKind as String] = kCMFormatDescriptionViewPackingKind_SideBySide
-            }
+        func format(_ extensions: [String: Any] = [:]) throws -> CMFormatDescription {
             var result: CMVideoFormatDescription?
             #expect(CMVideoFormatDescriptionCreate(allocator: nil, codecType: kCMVideoCodecType_H264,
                                                    width: 640, height: 320, extensions: extensions as CFDictionary, formatDescriptionOut: &result) == noErr)
             return try #require(result)
         }
-        #expect(try PanoramaVideoMetadata.kind(in: [format(nil)]) == .flat)
-        #expect(try PanoramaVideoMetadata.kind(in: [format(kCMFormatDescriptionProjectionKind_Equirectangular)]) == .equirectangular)
-        #expect(try PanoramaVideoMetadata.kind(in: [format(kCMFormatDescriptionProjectionKind_HalfEquirectangular)]) == .flat)
-        #expect(try PanoramaVideoMetadata.kind(in: [format(kCMFormatDescriptionProjectionKind_Equirectangular, packed: true)]) == .flat)
+        #expect(try PanoramaVideoMetadata.kind(in: [format()]) == .flat)
+        if #available(iOS 18.0, *) {
+            let key = kCMFormatDescriptionExtension_ProjectionKind as String
+            let full = try format([key: kCMFormatDescriptionProjectionKind_Equirectangular as String])
+            let half = try format([key: kCMFormatDescriptionProjectionKind_HalfEquirectangular as String])
+            let packed = try format([key: kCMFormatDescriptionProjectionKind_Equirectangular as String,
+                                     kCMFormatDescriptionExtension_ViewPackingKind as String: kCMFormatDescriptionViewPackingKind_SideBySide as String])
+            #expect(PanoramaVideoMetadata.kind(in: [full]) == .equirectangular)
+            #expect(PanoramaVideoMetadata.kind(in: [half]) == .flat)
+            #expect(PanoramaVideoMetadata.kind(in: [packed]) == .flat)
+        } else {
+            // iOS 17 不能将未知格式扩展当成系统认证的投影信息。
+            let legacy = try format(["ProjectionKind": "Equirectangular"])
+            #expect(PanoramaVideoMetadata.kind(in: [legacy]) == .flat)
+        }
     }
 
     /// 打开、挂起和关闭原始 INSV 时不安装播放器条目，也不申请生成窗口。

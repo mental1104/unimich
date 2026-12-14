@@ -457,7 +457,7 @@ struct LibraryCollectionTimeline: View {
                                 .frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                        .adaptiveGlassEffect(.regular.interactive(), in: .circle)
                         .accessibilityLabel("Share Link")
                     }
                 }

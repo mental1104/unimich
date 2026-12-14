@@ -15,7 +15,7 @@ struct SavedAccountsView: View {
     }
 
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
+        AdaptiveGlassContainer(spacing: 8) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("ACCOUNTS").font(.caption2.weight(.semibold)).tracking(1.1).foregroundStyle(.secondary)
                 ForEach(entries) { entry in
@@ -30,7 +30,7 @@ struct SavedAccountsView: View {
                                     .frame(minHeight: 44)
                             } else if entry.session != nil {
                                 Button("Switch") { Task { await controller.switchAccount(namespace: entry.id) } }
-                                    .buttonStyle(.glass)
+                                    .adaptiveGlassButton()
                                     .buttonBorderShape(.capsule)
                                     .controlSize(.small)
                                     .font(.subheadline.weight(.medium))
@@ -38,7 +38,7 @@ struct SavedAccountsView: View {
                                     .disabled(controller.isChangingAccount || controller.libraryIndex.isDeletingStoredAccount)
                             } else if let data = entry.localData {
                                 Button("Sign in") { Task { await controller.signInToStoredAccount(serverIdentity: data.serverIdentity) } }
-                                    .buttonStyle(.glass)
+                                    .adaptiveGlassButton()
                                     .buttonBorderShape(.capsule)
                                     .controlSize(.small)
                                     .font(.subheadline.weight(.medium))
@@ -62,7 +62,7 @@ struct SavedAccountsView: View {
                             Button(role: .destructive) { deleteLocalData(data) } label: {
                                 Text("Clear Data").foregroundStyle(.red)
                             }
-                            .buttonStyle(.glass)
+                            .adaptiveGlassButton()
                             .buttonBorderShape(.capsule)
                             .controlSize(.small)
                             .font(.caption.weight(.medium))

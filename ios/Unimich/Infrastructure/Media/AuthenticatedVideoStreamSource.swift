@@ -372,8 +372,11 @@ final nonisolated class AuthenticatedVideoStreamSource: NSObject, @unchecked Sen
     /// remains streaming after a detail open, with no export receipt or permanent movie cache.
     static func nativeOriginalAsset(configuration: AuthenticatedVideoStreamConfiguration) throws -> AVURLAsset {
         let cookie = try playbackCookie(configuration: configuration, path: configuration.url.deletingLastPathComponent().path + "/")
-        return AVURLAsset(url: configuration.url, options: [AVURLAssetHTTPCookiesKey: [cookie],
-                                                            AVURLAssetShouldParseExternalSphericalTagsKey: true])
+        var options: [String: Any] = [AVURLAssetHTTPCookiesKey: [cookie]]
+        if #available(iOS 26.0, *) {
+            options[AVURLAssetShouldParseExternalSphericalTagsKey] = true
+        }
+        return AVURLAsset(url: configuration.url, options: options)
     }
 
     /// path 为当前播放器获准读取的资产目录（以 / 结尾）；返回不进入共享存储的域名限定 Cookie。

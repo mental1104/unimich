@@ -9,6 +9,7 @@ struct PhotoBackupQueueThumbnail: View {
     let scope: MediaAccountScope
     let controller: LibraryManagementController
     let loader: PhotoBackupQueueThumbnailLoader
+    var side: CGFloat = 56
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
     @State private var image: UIImage?
@@ -27,7 +28,7 @@ struct PhotoBackupQueueThumbnail: View {
 
     var body: some View {
         let owner = controller.generation
-        let pixels = max(1, min(256, Int((56 * displayScale).rounded())))
+        let pixels = max(1, min(256, Int((side * displayScale).rounded())))
         let key = ReadKey(localID: source.localID, modifiedAt: source.modifiedAt, kind: source.kind.rawValue,
                           owner: owner, namespace: scope.cacheNamespace, pixels: pixels,
                           active: scenePhase == .active, authorization: loader.authorizationStatus.rawValue)
@@ -41,7 +42,7 @@ struct PhotoBackupQueueThumbnail: View {
                 ProgressView().controlSize(.small)
             }
         }
-        .frame(width: 56, height: 56)
+        .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .accessibilityLabel(L10n.string(unavailable ? "Preview unavailable" : "Local Photos preview"))
         .task(id: key) {
@@ -94,7 +95,7 @@ final class PhotoBackupQueueThumbnailLoader {
     private var maximumRequestedPixels = 0
     private var maximumActiveReads = 0
     private nonisolated static let diagnosticWriter = DispatchQueue(label: "Remmich.BackupQueueThumbnailDiagnostics", qos: .utility)
-    private let reader: any LocalPhotoMediaReading
+    private var reader: (any LocalPhotoMediaReading)?
     private let authorization: @MainActor () -> PHAuthorizationStatus
     private let maximumReads: Int
     private struct Waiter {
@@ -112,7 +113,7 @@ final class PhotoBackupQueueThumbnailLoader {
         authorization()
     }
 
-    init(reader: any LocalPhotoMediaReading = PhotoKitLocalPhotoMediaReader(),
+    init(reader: (any LocalPhotoMediaReading)? = nil,
          authorization: @escaping @MainActor () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) },
          maximumReads: Int = 4, diagnosticsURL: URL? = nil)
     {
@@ -144,6 +145,9 @@ final class PhotoBackupQueueThumbnailLoader {
         try await acquire()
         defer { release(); writeDiagnostics() }
         try validate()
+        // PhotoKit 驱动初始化即注册图库观察者。只有已授权、在当前账号的可见真实任务才需要它。
+        let reader = reader ?? PhotoKitLocalPhotoMediaReader()
+        self.reader = reader
         // The saved task version is not silently replaced by a newer Photos edit.
         guard try await reader.currentIdentityAsync(for: expected, validateContext: validate) == expected else {
             throw PhotoBackupQueueThumbnailError.sourceChanged

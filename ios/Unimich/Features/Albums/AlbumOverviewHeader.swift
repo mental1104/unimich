@@ -60,7 +60,7 @@ struct AlbumOverviewHeader<Search: View, Options: View>: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .adaptiveGlassEffect(.regular.interactive(), in: .capsule)
         .accessibilityLabel("Album Scope").accessibilityValue(scope.rawValue)
         .accessibilityIdentifier("albums-scope-menu")
     }

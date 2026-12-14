@@ -46,12 +46,12 @@ struct MapsPlacesSettingsView: View {
                 HStack {
                     Button(L10n.string(isTesting ? "Testing…" : "Test & Save")) { isTesting = true }
                         .disabled(isTesting || locations == nil)
-                        .buttonStyle(.glass)
+                        .adaptiveGlassButton()
                     Button("Reset to Default") {
                         endpoint = MapsPlacesPreferences.defaultEndpoint
                         saveEndpoint()
                     }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .disabled(isTesting)
                 }
                 if let message {
@@ -81,7 +81,7 @@ struct MapsPlacesSettingsView: View {
                     }
                 }
                 Button("Add Country", systemImage: "plus") { showsCountries = true }
-                    .buttonStyle(.glass)
+                    .adaptiveGlassButton()
                     .disabled(locations == nil)
                 Text("Local uses place names as written locally, such as 世纪公园 in China. Names may use more than one language.")
                     .font(.footnote).foregroundStyle(.secondary)

@@ -24,7 +24,7 @@ struct PhotosSceneControl: View {
                     }
                 }
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
+        .buttonStyle(.plain).adaptiveGlassEffect(.regular.interactive(), in: .circle)
         .accessibilityLabel("Scene grouping").accessibilityValue(state.status)
         .accessibilityIdentifier("photos-scene-groups-control")
     }

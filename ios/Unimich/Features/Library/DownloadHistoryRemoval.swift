@@ -48,7 +48,7 @@ struct DownloadHistoryRemoval: ViewModifier {
             .clipped()
             .contentShape(Rectangle())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
-            .gesture(DownloadHistoryPan(enabled: enabled, direction: direction, revealed: reveal > 0) { phase, translation in
+            .historyPan(enabled: enabled, direction: direction, revealed: reveal > 0) { phase, translation in
                 switch phase {
                 case .began:
                     dragStart = reveal
@@ -69,7 +69,7 @@ struct DownloadHistoryRemoval: ViewModifier {
                 default:
                     settle(dragStart > 0 ? actionWidth : 0)
                 }
-            })
+            }
             .accessibilityActions {
                 if enabled {
                     Button("Remove", action: confirm)
@@ -105,6 +105,7 @@ struct DownloadHistoryRemoval: ViewModifier {
     }
 }
 
+@available(iOS 18.0, *)
 private struct DownloadHistoryPan: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let direction: CGFloat
@@ -165,5 +166,16 @@ nonisolated enum DownloadHistorySwipePolicy {
         // A second drag starts from an already shifted row.
         width > 0 && translation.x * direction >= max(revealed ? 120 : 180, width * (revealed ? 0.45 : 0.75))
             && abs(translation.x) > abs(translation.y) * 1.5
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func historyPan(enabled: Bool, direction: CGFloat, revealed: Bool, update: @escaping (UIGestureRecognizer.State, CGPoint) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            gesture(DownloadHistoryPan(enabled: enabled, direction: direction, revealed: revealed, update: update))
+        } else {
+            horizontalPan17(enabled: enabled) { state, point, _ in update(state, point) }
+        }
     }
 }

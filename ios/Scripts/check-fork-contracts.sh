@@ -11,6 +11,7 @@ swiftc -swift-version 6 \
   Unimich/Domain/Timeline/AssetCapture.swift \
   Unimich/Domain/Albums/AlbumModels.swift \
   Unimich/Domain/Albums/ForkAlbumDirectory.swift \
+  Unimich/Domain/Albums/SmartAlbumCatalog.swift \
   Unimich/Domain/Backup/PhotoBackupAlbumSelection.swift \
   Unimich/Domain/Backup/PhotoBackupAlbumSync.swift \
   Unimich/Domain/Backup/PhotoBackupCandidateSelection.swift \
@@ -87,6 +88,7 @@ swiftc -swift-version 6 \
   Unimich/Domain/Timeline/TimelineCompleteGroupedCatalogBuilder.swift \
   Unimich/Domain/Timeline/TimelineFrameQueryIndex.swift \
   Unimich/Domain/Timeline/TimelineGroupedCatalog.swift \
+  Unimich/Infrastructure/LockedState.swift \
   Unimich/Domain/Timeline/TimelineModels.swift \
   Unimich/Domain/Timeline/TimelineRangeCatalog.swift \
   Unimich/Infrastructure/Management/LibraryMutationClient.swift \
@@ -95,6 +97,7 @@ swiftc -swift-version 6 \
   Unimich/Infrastructure/Media/LocalPhotoDisplayReconciliationStore.swift \
   Unimich/Infrastructure/Media/LocalPhotoDisplayAssociationStore.swift \
   Unimich/Infrastructure/LibraryIndex/AccountStorageLayout.swift \
+  Unimich/Infrastructure/LibraryIndex/LocalSearchRecord.swift \
   Unimich/Infrastructure/Media/LocalPhotoInventory.swift \
   Unimich/Infrastructure/Media/LocalPhotoMetadataSyncCoordinator.swift \
   Unimich/Infrastructure/Media/LocalPhotoDisplayReconciliationRemote.swift \

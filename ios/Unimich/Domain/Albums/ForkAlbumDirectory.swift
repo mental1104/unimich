@@ -15,6 +15,7 @@ nonisolated struct ForkAlbumDirectory: Sendable {
     struct State: Decodable, Sendable {
         let categories: [Category]
         let groups: [Group]
+        var labels: [String: String]? = nil
     }
 
     struct Album: Decodable, Sendable {
@@ -24,17 +25,35 @@ nonisolated struct ForkAlbumDirectory: Sendable {
 
     static let defaultCategory = "__default__"
     let categories: [Category]
-    private let albumGroups: [String: String]
+    private var albumGroups: [String: String]
+    private let labels: [String: String]
     private let groupCategories: [String: String]
 
     init(state: State, albums: [Album]) {
         categories = state.categories
+        labels = state.labels ?? [:]
         albumGroups = Dictionary(albums.map { ($0.id, ($0.customGroupName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) }, uniquingKeysWith: { first, _ in first })
         groupCategories = Dictionary(state.groups.map { ($0.groupName, $0.categoryId) }, uniquingKeysWith: { first, _ in first })
     }
 
     var groupNames: [String] {
         Set(albumGroups.values).sorted()
+    }
+
+    func including(_ catalog: SmartAlbumCatalog) -> Self {
+        var value = self
+        for rule in catalog.rules {
+            value.albumGroups[rule.id] = rule.group
+        }
+        return value
+    }
+
+    func groupLabel(_ key: String) -> String {
+        labels[key] ?? key
+    }
+
+    func groups(in category: String?) -> [String] {
+        groupNames.filter { category == nil || category == (groupCategories[$0] ?? Self.defaultCategory) }
     }
 
     func includes(albumID: String, category: String?, group: String?) -> Bool {
@@ -46,7 +65,7 @@ nonisolated struct ForkAlbumDirectory: Sendable {
     func searchText(albumID: String) -> String {
         let group = albumGroups[albumID] ?? ""
         let category = categories.first { $0.id == groupCategories[group] }?.name ?? "默认"
-        return "\(category) \(group)"
+        return "\(category) \(groupLabel(group))"
     }
 }
 

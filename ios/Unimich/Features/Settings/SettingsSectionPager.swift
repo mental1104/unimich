@@ -62,7 +62,7 @@ struct SettingsSectionPager<Context: View, Page: View>: View {
         .clipped()
         .contentShape(.rect)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
-        .gesture(IndexSectionPan(enabled: enabled && !reduceMotion, direction: direction, update: pan))
+        .indexSectionPan(enabled: enabled && !reduceMotion, direction: direction, update: pan)
     }
 
     private func select(_ section: Int) {

@@ -781,8 +781,12 @@ private struct ZoomableImageScrollView: UIViewRepresentable {
                 // Share SwiftUI's presentation-value animation with Info.
                 // A separate UIKit duration lets the photo finish while the
                 // panel is still reflowing after a first-open update.
-                UIView.animate(animation) {
-                    self.canvas.layoutIfNeeded()
+                if #available(iOS 18.0, *) {
+                    UIView.animate(animation) { self.canvas.layoutIfNeeded() }
+                } else {
+                    UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                        self.canvas.layoutIfNeeded()
+                    }
                 }
             } else {
                 UIView.performWithoutAnimation {

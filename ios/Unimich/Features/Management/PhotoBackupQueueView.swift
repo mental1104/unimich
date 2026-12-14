@@ -209,12 +209,9 @@ struct PhotoBackupQueueRow: View {
     let retry: ((UUID) -> Void)?
     let cancel: ((UUID) -> Void)?
 
-    var compact = false
-
     var body: some View {
         let job = item.job
-        let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        layout {
+        HStack(spacing: 12) {
             PhotoBackupQueueThumbnail(source: job.source, scope: scope, controller: controller, loader: thumbnails)
             VStack(alignment: .leading, spacing: 5) {
                 Text(photoBackupQueueKindTitle(job.source.kind)).font(.subheadline.weight(.semibold))
@@ -242,9 +239,7 @@ struct PhotoBackupQueueRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if !compact {
-                Spacer(minLength: 0)
-            }
+            Spacer(minLength: 0)
             if job.stage == .failed, let retry {
                 Button("Retry") { retry(job.id) }.buttonStyle(.bordered).disabled(actionsDisabled)
             }
@@ -273,7 +268,7 @@ struct PhotoBackupQueueRow: View {
     }
 }
 
-private func photoBackupQueueKindTitle(_ kind: PhotoBackupSource.Kind) -> String {
+func photoBackupQueueKindTitle(_ kind: PhotoBackupSource.Kind) -> String {
     switch kind {
     case .photo: L10n.string("Photo")
     case .video: L10n.string("Video")
@@ -282,7 +277,7 @@ private func photoBackupQueueKindTitle(_ kind: PhotoBackupSource.Kind) -> String
     }
 }
 
-private func photoBackupQueueStageTitle(_ stage: PhotoBackupJob.Stage) -> String {
+func photoBackupQueueStageTitle(_ stage: PhotoBackupJob.Stage) -> String {
     switch stage {
     case .queued: L10n.string("Waiting for Duplicate Check")
     case .exporting: L10n.string("Preparing Original")
@@ -294,54 +289,5 @@ private func photoBackupQueueStageTitle(_ stage: PhotoBackupJob.Stage) -> String
     case .cancelled: L10n.string("Cancelled")
     case .completed: L10n.string("Uploaded")
     case .existing: L10n.string("Matched on Server")
-    }
-}
-
-/// 两列直接呈现持久任务；左侧包含执行中任务，失败项保留单独重试入口。
-struct PhotoBackupQueueColumns: View {
-    let controller: LibraryManagementController
-    let backup: PhotoBackupController
-    let scope: MediaAccountScope
-    var retry: ((UUID) -> Void)?
-    var cancel: ((UUID) -> Void)?
-    @State private var thumbnails = PhotoBackupQueueThumbnailLoader.production()
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            column(title: "Waiting uploads", symbol: "icloud.and.arrow.up",
-                   items: backup.queue.activeItems + backup.queue.waitingItems, failed: false)
-            column(title: "Failed uploads", symbol: "exclamationmark.icloud",
-                   items: backup.queue.failedItems, failed: true)
-        }
-        .accessibilityIdentifier("gallery-upload-columns")
-        .task(id: backup.queue.accountScope) {
-            let authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-            guard controller.savedAccountScope == scope,
-                  authorization == .authorized || authorization == .limited else { return }
-            await backup.loadQueueSizes()
-        }
-    }
-
-    private func column(title: String, symbol: String, items: [PhotoBackupQueueItem], failed: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(L10n.string(title), systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(failed ? Color.orange : .primary)
-            if items.isEmpty {
-                Text(L10n.string(failed ? "No failed uploads" : "No waiting uploads"))
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(items) { item in
-                    PhotoBackupQueueRow(item: item, scope: scope, controller: controller, backup: backup,
-                                        thumbnails: thumbnails, retry: retry, cancel: cancel, compact: true)
-                    Divider()
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityIdentifier(failed ? "gallery-failed-uploads" : "gallery-waiting-uploads")
     }
 }

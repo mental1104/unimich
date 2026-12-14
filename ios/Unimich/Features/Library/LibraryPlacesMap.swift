@@ -24,6 +24,8 @@ struct LibraryPlacesMap: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let source: LibraryPlacesMapSource?
     let place: TimelinePlace?
+    var onArea: ((LibraryMapArea, Bool) -> Void)?
+    @State private var visibleArea: LibraryMapArea?
     @State private var snapshot: LibraryPlacesMapSnapshot?
     @State private var failed = false
 
@@ -37,7 +39,8 @@ struct LibraryPlacesMap: View {
             Color(uiColor: .secondarySystemBackground)
             if let styleURL {
                 NativeLibraryPlacesMap(styleURL: styleURL, snapshot: snapshot, place: place, animated: !reduceMotion,
-                                       didLoadStyle: { failed = false }, didFail: { failed = true })
+                                       didLoadStyle: { failed = false }, didFail: { failed = true },
+                                       visible: { visibleArea = $0 }, tapped: { onArea?($0, false) })
             }
             if failed || locations?.mapStyles?.enabled == false {
                 Text("Map Unavailable")
@@ -57,6 +60,14 @@ struct LibraryPlacesMap: View {
             }
         }
         .clipped()
+        .overlay(alignment: .bottomTrailing) {
+            if let onArea, let visibleArea, !failed, styleURL != nil, snapshot != nil {
+                Button("Visible area", systemImage: "viewfinder") { onArea(visibleArea, true) }
+                    .adaptiveGlassButton()
+                    .padding(12)
+                    .accessibilityIdentifier("map-visible-area")
+            }
+        }
         .task(id: source?.revision) {
             guard let source, let coordinates = try? await source.store.libraryPlacesMapCoordinates(scope: source.scope),
                   !Task.isCancelled else { return }
@@ -88,6 +99,8 @@ private struct NativeLibraryPlacesMap: UIViewRepresentable {
     let animated: Bool
     let didLoadStyle: () -> Void
     let didFail: () -> Void
+    let visible: (LibraryMapArea) -> Void
+    let tapped: (LibraryMapArea) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -101,7 +114,15 @@ private struct NativeLibraryPlacesMap: UIViewRepresentable {
         view.isZoomEnabled = true
         view.isPitchEnabled = false
         view.isRotateEnabled = false
-        view.accessibilityLabel = "Places heatmap"
+        view.accessibilityLabel = L10n.string("Places heatmap")
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.selectPoint(_:)))
+        tap.cancelsTouchesInView = false
+        for gesture in view.gestureRecognizers ?? [] {
+            if let other = gesture as? UITapGestureRecognizer, other.numberOfTapsRequired > 1 {
+                tap.require(toFail: other)
+            }
+        }
+        view.addGestureRecognizer(tap)
         context.coordinator.update(view, value: self)
         return view
     }
@@ -125,6 +146,24 @@ private struct NativeLibraryPlacesMap: UIViewRepresentable {
         private var displayedPlaceHasCoordinates = false
         private var overviewCamera: MLNMapCamera?
         private var cameraGeneration = 0
+
+        private func area(_ bounds: MLNCoordinateBounds) -> LibraryMapArea? {
+            LibraryMapArea(south: bounds.sw.latitude, north: bounds.ne.latitude, west: bounds.sw.longitude, east: bounds.ne.longitude)
+        }
+
+        @objc func selectPoint(_ gesture: UITapGestureRecognizer) {
+            guard let view = gesture.view as? MLNMapView, gesture.state == .ended else { return }
+            let point = gesture.location(in: view)
+            let box = CGRect(x: point.x - 22, y: point.y - 22, width: 44, height: 44).intersection(view.bounds)
+            if let selected = area(view.convert(box, toCoordinateBoundsFrom: view)) {
+                value?.tapped(selected)
+            }
+        }
+
+        func mapView(_ view: MLNMapView, regionDidChangeAnimated _: Bool) {
+            guard let visible = area(view.visibleCoordinateBounds) else { return }
+            Task { @MainActor [weak self] in self?.value?.visible(visible) }
+        }
 
         func update(_ view: MLNMapView, value: NativeLibraryPlacesMap) {
             self.value = value

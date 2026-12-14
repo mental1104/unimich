@@ -2,34 +2,10 @@ import SwiftUI
 import UIKit
 
 /// Reject vertical intent before recognition so the enclosing ScrollView owns it.
-struct IndexSectionPan: UIGestureRecognizerRepresentable {
+struct IndexSectionPan {
     let enabled: Bool
     let direction: CGFloat
     let update: (UIGestureRecognizer.State, CGPoint, CGPoint) -> Void
-
-    func makeCoordinator(converter _: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator(direction: direction)
-    }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        pan.cancelsTouchesInView = false
-        pan.isEnabled = enabled
-        pan.delegate = context.coordinator
-        return pan
-    }
-
-    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
-        context.coordinator.direction = direction
-        if pan.isEnabled != enabled {
-            pan.isEnabled = enabled
-        }
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context _: Context) {
-        update(pan.state, pan.translation(in: pan.view?.window), pan.velocity(in: pan.view?.window))
-    }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var direction: CGFloat
@@ -61,6 +37,44 @@ struct IndexSectionPan: UIGestureRecognizerRepresentable {
 
         func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool {
             true
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+extension IndexSectionPan: UIGestureRecognizerRepresentable {
+    func makeCoordinator(converter _: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator(direction: direction)
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = false
+        pan.isEnabled = enabled
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.direction = direction
+        if pan.isEnabled != enabled {
+            pan.isEnabled = enabled
+        }
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context _: Context) {
+        update(pan.state, pan.translation(in: pan.view?.window), pan.velocity(in: pan.view?.window))
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func indexSectionPan(enabled: Bool, direction: CGFloat, update: @escaping (UIGestureRecognizer.State, CGPoint, CGPoint) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            gesture(IndexSectionPan(enabled: enabled, direction: direction, update: update))
+        } else {
+            horizontalPan17(enabled: enabled, direction: direction, update)
         }
     }
 }

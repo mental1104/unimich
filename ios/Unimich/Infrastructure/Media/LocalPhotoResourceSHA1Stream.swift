@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 import Photos
-import Synchronization
 
 /// PhotoKit分块SHA1与取消状态；只保留哈希内部状态和计数，不累计完整图片/视频，也不写临时原片。
 /// Photos的serial callback队列与Task取消可并行；所有完成权、request ID安装及字节更新都在Mutex内。
@@ -22,7 +21,7 @@ final nonisolated class LocalPhotoResourceSHA1Stream: @unchecked Sendable {
         var failureComplete = false
     }
 
-    private let state = Mutex(State())
+    private let state = LockedState(State())
 
     /// start/cancel只替换系统传输边界，真实摘要/计数/取消规则不被替换；错误或取消不返回部分摘要。
     @MainActor func read(start: Start, cancel: @escaping Cancel) async throws -> LocalPhotoByteDigest {

@@ -135,7 +135,7 @@ nonisolated struct LocalLivePhotoDelivery: Sendable {
               asset.mediaType == .image, asset.mediaSubtypes.contains(.photoLive) else { return nil }
         let resources = PHAssetResource.assetResources(for: asset).map(Self.describe).sorted(by: Self.precedes)
         let snapshot = LocalPhotoSnapshot(identity: .init(localIdentifier: asset.localIdentifier, modificationDate: asset.modificationDate, mediaKind: .livePhoto),
-                                          creationDate: asset.creationDate, adjustmentTime: asset.adjustmentTimestamp, hasAdjustments: asset.hasAdjustments,
+                                          creationDate: asset.creationDate, adjustmentTime: asset.backupAdjustmentTime, hasAdjustments: asset.hasAdjustments,
                                           latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude,
                                           pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, duration: asset.duration, mediaSubtypes: asset.mediaSubtypes.rawValue,
                                           resources: resources.map(\.descriptor), cloudIdentity: .unavailable)

@@ -91,7 +91,7 @@ struct SavedPhotosView: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .adaptiveGlassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel(L10n.string(library.allPhotos ? "Refresh phone photo library" : "Refresh On Device"))
         }
     }

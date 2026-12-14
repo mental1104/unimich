@@ -228,8 +228,8 @@ struct UnimichTests {
         let destinations = AppDestination.allCases
         let titles = destinations.map(\.title)
 
-        #expect(destinations == [.photos, .albums, .library, .search])
-        #expect(titles == ["Photos", "Albums", "Library", "Search"])
+        #expect(destinations == [.photos, .albums, .people, .map, .explore])
+        #expect(titles == ["Photos", "Albums", "People", "Map", "Explore"])
     }
 
     @Test @MainActor func fixtureIdentifiersAreUnique() {

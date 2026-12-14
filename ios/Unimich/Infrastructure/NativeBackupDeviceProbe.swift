@@ -42,7 +42,7 @@
                 let checksum = Data(Insecure.SHA1.hash(data: bytes)).base64EncodedString()
                 report["expectedChecksum"] = checksum; report["byteCount"] = bytes.count
                 report["phase"] = "creationIntent"; try current(); try save()
-                let localID = Mutex<String?>(nil)
+                let localID = LockedState<String?>(nil)
                 let oldIdle = UIApplication.shared.isIdleTimerDisabled
                 UIApplication.shared.isIdleTimerDisabled = true
                 defer { UIApplication.shared.isIdleTimerDisabled = oldIdle }

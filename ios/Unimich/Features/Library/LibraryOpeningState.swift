@@ -388,3 +388,19 @@ final class LibraryOpeningState {
         }
     }
 }
+
+#if DEBUG
+    extension LibraryOpeningState {
+        /// 供隔离导航测试预装与生产路径格式相同的索引摘要，无需连接服务。
+        func prepareNavigationFixture() {
+            preferences = LibraryFeaturePreferences(foldersEnabled: false, sharedLinksEnabled: false,
+                                                    memoriesEnabled: true, peopleEnabled: true)
+            let assets = PreviewFixtures.assets.map(PreviewTimelineReader.map)
+            previews[.recentlyAdded] = .init(count: assets.count, cover: assets.dropFirst().first, hasMissingMetadata: false)
+            previews[.recentlyTaken] = .init(count: assets.count, cover: assets.dropFirst(6).first, hasMissingMetadata: false)
+            people.adoptIndexedPeople(["小林", "小周", "海棠", "云帆", "晓晴", "阿澈", "冬青", "小满", "一诺", "阿元"].enumerated().map { index, name in
+                LibraryPerson(id: "sample-\(index)", name: name, updatedAt: .distantPast)
+            })
+        }
+    }
+#endif

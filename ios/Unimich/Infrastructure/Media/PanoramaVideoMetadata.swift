@@ -5,7 +5,7 @@ import Foundation
 nonisolated enum PanoramaVideoMetadata {
     /// descriptions 为唯一视频轨道的格式描述；仅接受单目 360° 等距柱状，拒绝 180° 和立体打包。
     static func kind(in descriptions: [CMFormatDescription]) -> PanoramaVideoKind {
-        guard !descriptions.isEmpty else { return .flat }
+        guard #available(iOS 18.0, *), !descriptions.isEmpty else { return .flat }
         let supported = descriptions.allSatisfy { description in
             let projection = CMFormatDescriptionGetExtension(description,
                                                              extensionKey: kCMFormatDescriptionExtension_ProjectionKind) as? String

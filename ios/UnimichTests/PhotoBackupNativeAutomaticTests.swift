@@ -3,14 +3,88 @@ import Observation
 import Photos
 import Synchronization
 import Testing
+import UIKit
 @testable import Unimich
 
 /// 真实 Controller/Coordinator/SQLite/Worker 的隔离回归；仅注入合成 Photos、文件和 HTTP，不访问用户图库。
 @Suite("Native foreground original backup")
 @MainActor struct PhotoBackupNativeAutomaticTests {
+    @Test(.timeLimit(.minutes(1)))
+    func queuePausePersistsAcrossLaunchAndBlocksSystemBackupUntilResumed() async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            await f.controller.setTransferSettings(.init(nativeBackgroundEnabled: true), using: f.manager)
+            await f.controller.setForegroundQueuePaused(true, using: f.manager)
+            let stored = try await f.store.photoBackupTransferSettings(scope: f.scope)
+            #expect(stored.queuePaused == true && stored.nativeBackgroundEnabled)
+            #expect(f.controller.nativeForegroundBackupEnabled && !f.controller.hasBackgroundBackupConsent)
+            let cold = f.makeController()
+            await cold.load(using: f.manager)
+            #expect(cold.foregroundQueuePaused)
+            #expect(try await !cold.refreshBackgroundConsent(using: f.manager))
+            #expect(cold.runSystemBackground(using: f.manager) == nil)
+            f.port.assets.append(nativeAutomaticAsset("waiting-until-resumed", at: 2))
+            await f.track(cold.automaticConditionsChanged(using: f.manager, scope: f.scope, active: true))?.value
+            await f.track(cold.automaticLibraryChanged())?.value
+            #expect(f.port.scans == 0 && f.exporter.observations.isEmpty && !cold.keepingScreenAwake)
+            await cold.setForegroundQueuePaused(false, using: f.manager)
+            await cold.waitForCurrentWork()
+            #expect(!cold.foregroundQueuePaused && cold.hasBackgroundBackupConsent)
+            #expect(try await f.store.photoBackupTransferSettings(scope: f.scope).queuePaused == nil)
+            #expect(try await f.journal().jobs.first { $0.source.localID == "waiting-until-resumed" }?.stage == .completed)
+            #expect(f.server.counts == [1, 1, 1, 0])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["allowed", "disabled", "revoked", "expired", "account"])
+    func backgroundTransitionOnlyDrainsAnAuthorizedInFlightPOST(_ event: String) async throws {
+        try await withNativeAutomatic(enabled: true) { f in
+            let clock = NativeUploadTime()
+            let cold = f.makeController(uploadWindow: clock.window())
+            await cold.load(using: f.manager)
+            await cold.setTransferSettings(.init(nativeBackgroundEnabled: event != "disabled"), using: f.manager)
+            let gate = NativeAutomaticConsentGate()
+            f.server.uploadReplyGate.withLock { $0 = gate }
+            defer { gate.release() }
+            f.port.assets.append(nativeAutomaticAsset("transfer", at: 2))
+            let work = try #require(f.track(cold.automaticConditionsChanged(using: f.manager, scope: f.scope, active: true)))
+            let monitor = Task { await work.value; gate.operationFinished() }
+            defer { monitor.cancel() }
+            try #require(await gate.waitForEntry())
+            #expect(cold.keepingScreenAwake && !cold.hasSystemUpload)
+            let retirement = cold.automaticConditionsChanged(using: f.manager, scope: f.scope, active: false)
+            #expect(!cold.keepingScreenAwake)
+            #expect(cold.hasSystemUpload == (event != "disabled"))
+            if event == "expired" {
+                clock.expire?()
+            } else if event == "revoked" {
+                await cold.setTransferSettings(.init(nativeBackgroundEnabled: false), using: f.manager)
+                #expect(!cold.hasBackgroundBackupConsent)
+            } else if event == "account" {
+                f.manager.configure(session: f.otherAccount, endpoint: f.endpoint)
+                _ = f.track(cold.automaticConditionsChanged(using: f.manager, scope: f.manager.backupScope, active: false))
+            }
+            gate.release()
+            await work.value
+            await retirement?.value
+            #expect(!cold.hasSystemUpload && !cold.keepingScreenAwake)
+            #expect(clock.ended == (event == "disabled" ? 0 : 1))
+            let job = try #require(await f.journal().jobs.first { $0.source.localID == "transfer" })
+            if event == "allowed" {
+                #expect(job.stage == .completed && job.primaryChecksum == nativeAutomaticDigest)
+                #expect(f.server.counts == [1, 1, 1, 0])
+            } else {
+                #expect(job.stage != .completed && job.stage != .failed && job.primaryAssetID == nil)
+                #expect(f.server.counts == [1, 1, 0, 0])
+                if event != "account" {
+                    #expect(job.stage == .paused && job.failure == .interrupted)
+                }
+            }
+        }
+    }
+
     @Test func insertionPrecedesOldQueueEvenWithPopulatedBaseline() async throws {
         try await withNativeAutomatic(enabled: true) { f in
-            let state = BackupTransferBaseline(file: await f.store.databaseFiles(scope: f.scope).catalog.appendingPathExtension("transfer"))
+            let state = await BackupTransferBaseline(file: f.store.databaseFiles(scope: f.scope).catalog.appendingPathExtension("transfer"))
             try state.save(.populated)
             let legacy = nativeAutomaticAsset("legacy", at: 2)
             let fresh = nativeAutomaticAsset("fresh", at: 3)
@@ -77,7 +151,7 @@ import Testing
             try state.save(populated ? .populated : .empty)
             var paused = PhotoBackupRunResult()
             paused.stopped = true
-            try state.finish(await f.journal(), result: paused)
+            try await state.finish(f.journal(), result: paused)
             #expect(try BackupTransferBaseline(file: file).phase() == (populated ? .populated : .empty))
             f.server.initialCount.withLock { $0 = populated ? 0 : 1 }
             f.port.assets.append(nativeAutomaticAsset("resumed", at: 2))
@@ -93,7 +167,6 @@ import Testing
             #expect(f.server.counts == [populated ? 2 : 1, 1, 2, 0])
         }
     }
-
 
     @Test(.timeLimit(.minutes(1)))
     func mediaBackupRestoresFromSessionIndex() async throws {
@@ -155,7 +228,7 @@ import Testing
     func nativeQueueReadsOnlyPendingRows() async throws {
         try await withNativeAutomatic(enabled: true) { f in
             let seed = try await f.journal()
-            let count = 10_000
+            let count = 10000
             var jobs = seed.jobs
             for i in 0 ..< count {
                 var job = PhotoBackupJob(source: nativeAutomaticAsset("history-\(i)", at: 1).source)
@@ -216,7 +289,9 @@ import Testing
             await f.activate()?.value
             #expect(f.exporter.observations.isEmpty)
             for _ in 0 ..< 100 {
-                if !f.exporter.observations.isEmpty && !f.controller.running { break }
+                if !f.exporter.observations.isEmpty, !f.controller.running {
+                    break
+                }
                 try await Task.sleep(for: .milliseconds(100))
             }
             let saved = try await f.journal()
@@ -1010,7 +1085,10 @@ private nonisolated func nativeAutomaticDisplayEvidence(_ source: PhotoBackupSou
 
 @MainActor private final class NativeAutomaticPreflight: PhotoBackupPreflighting {
     let port: NativeAutomaticPhotos
-    init(port: NativeAutomaticPhotos) { self.port = port }
+    init(port: NativeAutomaticPhotos) {
+        self.port = port
+    }
+
     func plan(jobs: [PhotoBackupJob], scope _: MediaAccountScope, client _: any PhotoBackupContinuityQuerying, verificationIDs _: Set<UUID>,
               progress: @MainActor (Int, Int) -> Void, validateContext: @MainActor () throws -> Void) async throws -> PhotoBackupPreflightPlan
     {
@@ -1080,15 +1158,19 @@ private nonisolated func nativeAutomaticDisplayEvidence(_ source: PhotoBackupSou
         await controller.automaticConditionsChanged(using: manager, scope: scope, active: false)?.value
     }
 
-    private static func controller(store: SQLiteLibraryIndexStore, port: NativeAutomaticPhotos, exporter: NativeAutomaticExporter, diagnosticsURL: URL? = nil) -> PhotoBackupController {
+    private static func controller(store: SQLiteLibraryIndexStore, port: NativeAutomaticPhotos, exporter: NativeAutomaticExporter,
+                                   diagnosticsURL: URL? = nil, uploadWindow: PhotoBackupBackgroundWindow = .init()) -> PhotoBackupController
+    {
         .init(store: store, exporter: exporter, albumLoader: {
             port.albumReads += 1; Issue.record("Native backup must not request album permission or selection"); throw LibraryWriteError.unavailable
         }, authorizationStatus: { port.authorization }, observeAutomaticPhotos: false, preflight: NativeAutomaticPreflight(port: port),
-        scanSource: .nativeLibrary, libraryScanner: { validate in try await port.scan(validate) }, candidateEvidence: { ids, _ in port.evidence(ids) }, diagnosticsURL: diagnosticsURL)
+        scanSource: .nativeLibrary, libraryScanner: { validate in try await port.scan(validate) }, candidateEvidence: { ids, _ in port.evidence(ids) },
+        diagnosticsURL: diagnosticsURL, uploadWindow: uploadWindow)
     }
 
-    func makeController(diagnosticsURL: URL? = nil) -> PhotoBackupController {
-        let value = Self.controller(store: SQLiteLibraryIndexStore(databaseURL: database), port: port, exporter: exporter, diagnosticsURL: diagnosticsURL)
+    func makeController(diagnosticsURL: URL? = nil, uploadWindow: PhotoBackupBackgroundWindow = .init()) -> PhotoBackupController {
+        let value = Self.controller(store: SQLiteLibraryIndexStore(databaseURL: database), port: port, exporter: exporter,
+                                    diagnosticsURL: diagnosticsURL, uploadWindow: uploadWindow)
         controllers.append(value); return value
     }
 
@@ -1195,6 +1277,18 @@ private nonisolated func nativeAutomaticAccount(endpoint: URL) -> AccountSession
 }
 
 /// Holds the real account coordinator while the explicit consent setter is waiting to persist.
+@MainActor private final class NativeUploadTime {
+    var expire: PhotoBackupBackgroundWindow.Expiry?
+    var ended = 0
+
+    func window() -> PhotoBackupBackgroundWindow {
+        PhotoBackupBackgroundWindow(requestTime: { expiration in
+            self.expire = expiration
+            return .init(rawValue: 23)
+        }, endTime: { _ in self.ended += 1 })
+    }
+}
+
 @MainActor private final class NativeAutomaticConsentGate {
     private enum Event: Hashable { case entry, consent }
     private var results: [Event: Bool] = [:]
@@ -1258,6 +1352,7 @@ private final nonisolated class NativeAutomaticServer: Sendable {
     }
 
     let initialCount = Mutex(1)
+    let uploadReplyGate = Mutex<NativeAutomaticConsentGate?>(nil)
     let statisticsReads = Mutex(0)
     let direct = Mutex(0)
     var uploadAllowsCellular: Bool? {
@@ -1313,8 +1408,7 @@ private final nonisolated class NativeAutomaticServer: Sendable {
                 guard request.value(forHTTPHeaderField: "x-immich-checksum") == nativeAutomaticHex,
                       request.value(forHTTPHeaderField: "X-Unimich-SHA256") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" else { throw URLError(.badServerResponse) }
             }
-            guard
-                  request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") == true else { throw URLError(.cannotDecodeContentData) }
+            guard request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") == true else { throw URLError(.cannotDecodeContentData) }
             let duplicate = state.withLock { value in
                 let previous = value.uploaded
                 value.counts[1] += 1; value.uploaded = true; value.uploadAllowsCellular = request.allowsCellularAccess
@@ -1374,16 +1468,40 @@ private final nonisolated class NativeAutomaticProtocol: URLProtocol, @unchecked
         do {
             guard let url = request.url, let server = Self.servers.withLock({ $0[url.host ?? ""] }) else { throw URLError(.badURL) }
             let (status, data) = try server.reply(request)
-            let mime = url.path.hasSuffix("/sync/stream") ? "application/jsonlines+json" : "application/json"
-            guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": mime]) else { return }
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
+            if request.httpMethod == "POST", url == server.endpoint.appending(path: "assets"),
+               let gate = server.uploadReplyGate.withLock({ $0 })
+            {
+                let pending = PendingReply(responder: self, gate: gate, url: url, status: status, data: data)
+                Task { await pending.deliver() }
+                return
+            }
+            respond(url: url, status: status, data: data)
         } catch {
             if !stopped.withLock({ $0 }) {
                 client?.urlProtocol(self, didFailWithError: error)
             }
         }
+    }
+
+    private nonisolated struct PendingReply: Sendable {
+        let responder: NativeAutomaticProtocol
+        let gate: NativeAutomaticConsentGate
+        let url: URL
+        let status: Int
+        let data: Data
+
+        @MainActor func deliver() async {
+            await gate.hold()
+            responder.respond(url: url, status: status, data: data)
+        }
+    }
+
+    private func respond(url: URL, status: Int, data: Data) {
+        let mime = url.path.hasSuffix("/sync/stream") ? "application/jsonlines+json" : "application/json"
+        guard !stopped.withLock({ $0 }), let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": mime]) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {

@@ -32,6 +32,18 @@ struct AppShellView: View {
     let signOut: (Bool) async -> Void
     var primaryContentLoadingChanged: ((Bool) -> Void)?
     var sessionController: AppSessionController?
+    #if DEBUG
+        var previewRepository: ImmichTimelineRepository?
+    #endif
+
+    private var browsingRepository: ImmichTimelineRepository? {
+        #if DEBUG
+            if let previewRepository {
+                return previewRepository
+            }
+        #endif
+        return albumSource as? ImmichTimelineRepository
+    }
 
     @State private var tabSelectionState = NativeTabSelectionState()
     @State private var tabContentActivationState = NativeTabContentActivationState()
@@ -76,6 +88,53 @@ struct AppShellView: View {
     @State private var photosContentLoading = true
     @State private var videosContentLoading = true
 
+    private enum Panel: String, Identifiable {
+        case account, search, pending, memories
+        var id: String {
+            rawValue
+        }
+    }
+
+    @State private var panel: Panel?
+    @State private var showsSync = false
+    @State private var peoplePath = NavigationPath()
+    @State private var mapPath = NavigationPath()
+    @State private var restoreFilterFor: MediaAccountScope?
+
+    private var mainMediaDestination: NativeTabDestination {
+        switch tabSelectionState.selection {
+        case .weeks, .months, .years, .videos: tabSelectionState.selection
+        default: tabSelectionState.filter == .videos ? .videos : .photos
+        }
+    }
+
+    private var rootCollectionNavigation: LibraryCollectionNavigation {
+        .init(tabBarTop: $tabBarTop, tabSelectionState: nil, viewerPresentations: viewerPresentations,
+              viewerVisibilityChanged: setViewerPresented)
+    }
+
+    @ViewBuilder private func directoryRoot(_ directory: LibraryDirectory) -> some View {
+        let people = directory == .people
+        let title = people ? "People" : "Map"
+        NativeTabContentGate(destination: people ? .people : .map, title: title, activationState: tabContentActivationState) {
+            NavigationStack(path: people ? $peoplePath : $mapPath) {
+                if let source = browsingRepository {
+                    if people, libraryOpening.preferences?.peopleEnabled == false {
+                        ContentUnavailableView(L10n.string(title), systemImage: directory.symbol)
+                    } else {
+                        LibraryDirectoryView(directory: directory, store: people ? libraryOpening.people : libraryOpening.places,
+                                             source: source, media: media, assetDetails: assetDetails, context: rootCollectionNavigation,
+                                             placesMapSource: sessionController.map {
+                                                 LibraryPlacesMapSource(store: $0.libraryIndexStore, scope: MediaAccountScope(session: session), index: libraryIndex)
+                                             }, rootAccount: showAccount)
+                    }
+                } else {
+                    ContentUnavailableView(L10n.string(title), systemImage: directory.symbol)
+                }
+            }
+        }
+    }
+
     private var tabShell: some View {
         @Bindable var navigation = tabSelectionState
         // The native tab retains its hosting root across selections.
@@ -86,7 +145,7 @@ struct AppShellView: View {
             rotationState: timelineRotationState,
             contentActivationState: tabContentActivationState,
             preparedDestinations: tabContentActivationState.preparedDestinations,
-            compactOwner: compactTabOwner,
+            compactOwner: nil,
             isViewerPresented: viewerPresented,
             pageSwipeEnabled: pageSwipeEnabled,
             albumSearchExpanded: { tabSelectionState.isAlbumSearchExpanded },
@@ -227,7 +286,8 @@ struct AppShellView: View {
                                 }
                             },
                             showAccount: showAccount,
-                            sidebarNavigation: navigateSidebar
+                            sidebarNavigation: navigateSidebar,
+                            bottomPull: openPhotosSearch
                         )
                     }
                 }
@@ -368,10 +428,11 @@ struct AppShellView: View {
                     title: "Explore",
                     activationState: tabContentActivationState
                 ) {
-                    NavigationStack {
-                        if let source = albumSource as? ImmichTimelineRepository {
-                            LibraryRandomPhotosView(source: source, media: media, assetDetails: assetDetails,
-                                                    pageTitle: "Explore", presentations: viewerPresentations)
+                    NavigationStack(path: $searchPath) {
+                        if let source = browsingRepository {
+                            ExploreOverview(source: source, media: media, assetDetails: assetDetails, opening: libraryOpening,
+                                            context: rootCollectionNavigation, showAccount: showAccount,
+                                            search: { panel = .search })
                         } else {
                             ContentUnavailableView("Explore", systemImage: "safari",
                                                    description: Text("Connect to your library to explore photos."))
@@ -382,18 +443,92 @@ struct AppShellView: View {
             searchNavigationRequestID: sidebarSearchRequest?.id,
             photosSearchPresented: photosSearchPresented,
             searchAccountGeneration: media.management.generation,
-            locations: sessionController?.locations
+            locations: sessionController?.locations,
+            people: AnyView(directoryRoot(.people)),
+            map: AnyView(directoryRoot(.places)),
+            timelineDestination: mainMediaDestination,
+            sidebarVisible: tabSelectionState.hasSidebar,
+            libraryIndex: libraryIndex,
+            avatarMedia: media
         )
     }
 
     private func openPhotosSearch() {
-        guard !viewerPresented, !photosSearchPresented, photosPath.isEmpty, tabSelectionState.selection == .photos else { return }
+        guard !viewerPresented, !photosSearchPresented else { return }
+        if tabSelectionState.selection == .videos {
+            panel = .search
+            return
+        }
+        guard photosPath.isEmpty, tabSelectionState.selection == .photos else { return }
         photosSearchPresented = true
+    }
+
+    @ViewBuilder private func panelView(_ value: Panel) -> some View {
+        switch value {
+        case .account:
+            NavigationStack {
+                MyView(session: session, profile: profile, activeRoute: activeRoute, routeStatus: routeStatus,
+                       libraryIndex: libraryIndex, saveProfile: saveProfile, signOut: signOut, sessionController: sessionController)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+                    }
+            }
+        case .search:
+            NavigationStack {
+                SearchView(source: albumSource as? ImmichTimelineRepository, media: media,
+                           assetDetails: assetDetails, showAccount: showAccount)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+                    }
+            }
+        case .pending, .memories:
+            NavigationStack {
+                if let source = browsingRepository {
+                    if value == .pending {
+                        LibraryPendingAlbumsView(source: source, ownerID: session.userID, media: media,
+                                                 assetDetails: assetDetails, context: rootCollectionNavigation)
+                    } else {
+                        LibraryMemoriesView(source: source, catalog: libraryOpening.memories,
+                                            media: media, assetDetails: assetDetails, context: rootCollectionNavigation)
+                    }
+                } else {
+                    ContentUnavailableView("Library", systemImage: "photo")
+                }
+            }
+        }
+    }
+
+    private var adaptiveNavigation: some View {
+        GeometryReader { proxy in
+            let wide = UIDevice.current.userInterfaceIdiom == .pad && proxy.size.width >= 840
+            HStack(spacing: 0) {
+                if wide {
+                    PermanentLibrarySidebar(manager: media.management, selection: tabSelectionState.selection,
+                                            memoriesEnabled: libraryOpening.preferences?.memoriesEnabled == true,
+                                            navigate: navigateSidebar)
+                        .padding(.top, proxy.safeAreaInsets.top)
+                        .padding(.bottom, proxy.safeAreaInsets.bottom)
+                        .frame(width: min(264, max(222, proxy.size.width * 0.228)))
+                        .disabled(viewerPresented)
+                    Divider()
+                }
+                tabShell
+            }
+            .onChange(of: wide, initial: true) { _, visible in tabSelectionState.updateSidebar(visible) }
+        }
+        .gallerySyncPresentation(isPresented: $showsSync) {
+            GallerySyncPanel(media: media).environment(libraryIndex)
+        }
+        .sheet(item: $panel) { value in
+            panelView(value)
+                .environment(libraryIndex)
+                .environment(\.accountAvatarMedia, media)
+        }
     }
 
     private var sidebarShell: some View {
         let overviewState = albumsOverview
-        return tabShell
+        return adaptiveNavigation
             .task(id: sidebarCollectionRequest?.id) { await openSidebarCollection() }
             .onChange(of: media.management.generation) { _, _ in
                 sidebarSearchRequest = nil
@@ -460,7 +595,11 @@ struct AppShellView: View {
                           let probe = LiveDeviceAcceptanceProbe.current,
                           probe.scenario != .arrivals || routeStatus == .connected,
                           probe.claimShellNavigation() else { return }
-                    tabSelectionState.selection = probe.scenario == .cache ? .account : probe.scenario == .video ? .videos : .photos
+                    if probe.scenario == .cache {
+                        showAccount()
+                    } else {
+                        tabSelectionState.selectMedia(probe.scenario == .video ? .videos : .all, scope: nil)
+                    }
                     if probe.scenario == .arrivals, let sessionController {
                         probe.startArrivals(session: sessionController)
                     }
@@ -473,7 +612,10 @@ struct AppShellView: View {
             .onChange(of: media.scope, initial: true) { _, _ in media.exports.detailReader = assetDetails }
             .onChange(of: exportScenePhase, initial: true) { _, phase in
                 media.exports.sceneActivityChanged(active: phase == .active)
-                media.photoBackups.automaticConditionsChanged(using: media.management, scope: media.scope, active: phase == .active)
+                // 来电、控制中心等短暂失焦无需中断正在传输的原片。
+                if phase == .active || phase == .background {
+                    media.photoBackups.automaticConditionsChanged(using: media.management, scope: media.scope, active: phase == .active)
+                }
                 media.photoBackupAlbumAutomation.conditionsChanged(using: media.management, scope: media.scope, active: phase == .active)
                 if phase == .active {
                     // 恢复当前账号本机关联；只检查已有权限，重复前台事件复用当前扫描，不主动弹授权框。
@@ -606,6 +748,30 @@ struct AppShellView: View {
     var body: some View {
         let overviewState = albumsOverview
         return inventoryShell
+            .environment(libraryIndex)
+            .onChange(of: MediaAccountScope(session: session), initial: true) { _, scope in
+                guard restoreFilterFor != scope else { return }
+                restoreFilterFor = scope
+                panel = nil
+                showsSync = false
+                #if DEBUG
+                    if previewRepository != nil {
+                        libraryOpening.prepareNavigationFixture()
+                        let arguments = ProcessInfo.processInfo.arguments
+                        if arguments.contains("-profile-explore") {
+                            tabSelectionState.selection = .search
+                        } else if arguments.contains("-profile-people") {
+                            tabSelectionState.selection = .people
+                        } else if arguments.contains("-profile-albums") {
+                            tabSelectionState.selection = .albums
+                        } else {
+                            tabSelectionState.selectMedia(arguments.contains("-profile-videos") ? .videos : .all, scope: nil)
+                        }
+                        return
+                    }
+                #endif
+                tabSelectionState.selectMedia(.saved(for: scope), scope: nil)
+            }
             .task(id: tabSelectionState.selection) {
                 guard tabSelectionState.selection == .albums else { return }
                 await prepareAlbumsOpening(in: overviewState, preloading: false)
@@ -709,19 +875,30 @@ struct AppShellView: View {
         guard owner == media.management.generation else { return }
         sidebarNavigationFailed = false
         switch action {
-        case .photos: tabSelectionState.selection = .photos
-        case .videos: tabSelectionState.selection = .videos
+        case .photos:
+            tabSelectionState.selectMedia(tabSelectionState.filter == .videos ? .all : tabSelectionState.filter, scope: media.scope)
+        case .videos: tabSelectionState.selectMedia(.videos, scope: media.scope)
+        case .collections:
+            librarySection = .library
+            tabSelectionState.selection = .library
+        case .people: tabSelectionState.selection = .people
+        case .map: tabSelectionState.selection = .map
+        case .explore: tabSelectionState.selection = .search
+        case .pending: panel = .pending
+        case .memories: panel = .memories
+        case .sync: showsSync.toggle()
+        case .account: showAccount()
         case .albums:
             librarySection = .albums
             tabSelectionState.selection = .albums
         case let .savedSearch(query):
             photosSearchPresented = true
             sidebarSearchRequest = LibrarySidebarSearchRequest(owner: owner, query: query, showsPresets: false)
-            tabSelectionState.selection = .photos
+            tabSelectionState.selectMedia(.all, scope: media.scope)
         case .savedSearches:
             photosSearchPresented = true
             sidebarSearchRequest = LibrarySidebarSearchRequest(owner: owner, query: nil, showsPresets: true)
-            tabSelectionState.selection = .photos
+            tabSelectionState.selectMedia(.all, scope: media.scope)
         case .favorites, .archive, .trash:
             sidebarCollectionRequest = LibrarySidebarCollectionRequest(owner: owner, action: action)
             librarySection = .library
@@ -895,7 +1072,12 @@ struct AppShellView: View {
     }
 
     private var mayWarmLibraryCovers: Bool {
-        exportScenePhase == .active && (media.hasShownStartupPhoto || photos.loadState == .empty || tabSelectionState.selection == .library)
+        #if DEBUG
+            if previewRepository != nil {
+                return false
+            }
+        #endif
+        return exportScenePhase == .active && (media.hasShownStartupPhoto || photos.loadState == .empty || tabSelectionState.selection == .library)
     }
 
     private var libraryCameraMetadata: LibraryCameraMetadata? {
@@ -924,7 +1106,7 @@ struct AppShellView: View {
     }
 
     private func showAccount() {
-        tabSelectionState.selection = .account
+        panel = .account
     }
 
     private func setViewerPresented(_ presented: Bool) {
@@ -995,6 +1177,8 @@ struct AppShellView: View {
         case .videos: !videosPath.isEmpty
         case .albums: !albumsPath.isEmpty
         case .library: !libraryPath.isEmpty
+        case .people: !peoplePath.isEmpty
+        case .map: true // 水平平移交给地图。
         case .search: !searchPath.isEmpty
         case .account: true
         case .weeks, .months, .years: false
@@ -1128,5 +1312,100 @@ extension EnvironmentValues {
 enum PhotosBottomPullPolicy {
     static func opensSearch(start: CGFloat, bottom: CGFloat, dx: CGFloat, dy: CGFloat) -> Bool {
         bottom > 0 && (0 ... 44).contains(bottom - start) && dy < -30 && -dy > abs(dx)
+    }
+}
+
+private struct ExploreOverview: View {
+    let source: ImmichTimelineRepository
+    let media: MediaLibraryController
+    let assetDetails: any AssetDetailReading
+    let opening: LibraryOpeningState
+    let context: LibraryCollectionNavigation
+    let showAccount: () -> Void
+    let search: () -> Void
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [.init(.adaptive(minimum: 145, maximum: 320), spacing: 12)], spacing: 12) {
+                ForEach([LibraryAssetCollection.recentlyAdded, .recentlyTaken]) { collection in
+                    NavigationLink {
+                        LibraryCollectionTimeline(title: L10n.string(collection.rawValue), source: source,
+                                                  query: collection.query, separatesMedia: true,
+                                                  media: media, assetDetails: assetDetails,
+                                                  tabSelectionState: nil, viewerPresentations: context.viewerPresentations,
+                                                  tabBarTop: context.tabBarTop, opening: opening.collections[collection])
+                    } label: {
+                        cover(collection.rawValue, icon: collection.symbol, asset: opening.previews[collection]?.cover.map(LibraryCoverAsset.init))
+                    }
+                }
+                if opening.preferences?.memoriesEnabled == true {
+                    NavigationLink {
+                        LibraryMemoriesView(source: source, catalog: opening.memories,
+                                            media: media, assetDetails: assetDetails, context: context)
+                    } label: {
+                        cover("Memories", icon: "sparkles.rectangle.stack", asset: opening.memories.covers.first?.asset)
+                    }
+                }
+                NavigationLink {
+                    LibraryRandomPhotosView(source: source, media: media, assetDetails: assetDetails,
+                                            presentations: context.viewerPresentations)
+                } label: {
+                    cover("Random photos", icon: "shuffle", asset: nil)
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Topics").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: [.init(.adaptive(minimum: 145), spacing: 12)], spacing: 12) {
+                    topic("Mountains", icon: "mountain.2")
+                    topic("Seaside", icon: "water.waves")
+                    topic("Sunset", icon: "sunset")
+                    topic("Night views", icon: "moon.stars")
+                    topic("Food", icon: "fork.knife")
+                    topic("Pets", icon: "pawprint")
+                }
+            }.padding()
+        }
+        .navigationTitle("Explore")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Search", systemImage: "magnifyingglass", action: search)
+            }
+            AccountToolbarButton(action: showAccount, showsOnPhone: true)
+        }
+        .accessibilityIdentifier("explore-root")
+    }
+
+    private func cover(_ title: String, icon: String, asset: LibraryCoverAsset?) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            RoundedRectangle(cornerRadius: 20).fill(Color.accentColor.gradient)
+            if let asset {
+                LibraryAssetCover(assetID: asset.id, revision: asset.revision, media: media)
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: 54, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 12)
+            }
+            LinearGradient(colors: [.clear, .black.opacity(0.66)], startPoint: .center, endPoint: .bottom)
+            Text(L10n.string(title)).font(.headline).foregroundStyle(.white).padding(14)
+        }
+        .aspectRatio(1.15, contentMode: .fit)
+        .clipShape(.rect(cornerRadius: 20))
+    }
+
+    private func topic(_ title: String, icon: String) -> some View {
+        var query = NativeSearchQuery()
+        query.text = L10n.string(title)
+        let request = LibrarySidebarSearchRequest(owner: media.management.generation, query: query, showsPresets: false)
+        return NavigationLink {
+            SearchView(source: source, media: media, assetDetails: assetDetails, showAccount: showAccount, sidebarRequest: request)
+        } label: {
+            Label(L10n.string(title), systemImage: icon)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14).frame(minHeight: 54)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        }
     }
 }

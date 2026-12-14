@@ -27,9 +27,10 @@ struct MediaVideoMetadataTests {
         let tracks = try await asset.loadTracks(withMediaType: .video)
         let track = try #require(tracks.first)
         let camera = try await track.load(.metadata)
-        #expect(try await camera.first { $0.identifier == .quickTimeMetadataCameraLensModel }?.load(.stringValue) == "NIKKOR Z 180-600mm")
-        #expect(try await camera.first { $0.identifier == .quickTimeMetadataCameraISOSensitivity }?.load(.stringValue) == "7200")
-        #expect(try await camera.first { $0.identifier == .quickTimeMetadataCameraShutterSpeedTime }?.load(.stringValue) == "0.001")
+        #expect(try await camera.first { $0.identifier == .compatibleLensModel }?.load(.stringValue) == "NIKKOR Z 180-600mm")
+        #expect(try await camera.first { $0.identifier == .compatibleISOSensitivity }?.load(.stringValue) == "7200")
+        #expect(try await camera.first { $0.identifier == .compatibleLensIrisFNumber }?.load(.stringValue) == "6.3")
+        #expect(try await camera.first { $0.identifier == .compatibleShutterSpeedTime }?.load(.stringValue) == "0.001")
         // The saved resource must remain self-contained after staging cleanup.
         try FileManager.default.removeItem(at: source)
         let reopened = AVURLAsset(url: output)
@@ -53,7 +54,7 @@ struct MediaVideoMetadataTests {
         job.metadata.latitude = .nan
         #expect(!MediaVideoMetadata.movieItems(existing: [], job: job).contains { $0.identifier == .quickTimeMetadataLocationISO6709 })
         job.metadata.exposureTime = "1/0"
-        #expect(!MediaVideoMetadata.cameraItems(existing: [], metadata: job.metadata).contains { $0.identifier == .quickTimeMetadataCameraShutterSpeedTime })
+        #expect(!MediaVideoMetadata.cameraItems(existing: [], metadata: job.metadata).contains { $0.identifier == .compatibleShutterSpeedTime })
         let localized = AVMutableMetadataItem()
         localized.identifier = .quickTimeMetadataInformation
         localized.extendedLanguageTag = "en"

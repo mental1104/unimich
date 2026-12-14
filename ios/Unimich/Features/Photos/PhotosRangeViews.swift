@@ -541,7 +541,7 @@ private struct PhotosLibraryGroupedCatalogView: View {
                         .accessibilityIdentifier("timeline-grouped-catalog-loading")
                 }
                 .defaultScrollAnchor(.bottom)
-                .onScrollPhaseChange { _, phase in
+                .galleryScrollPhase { phase in
                     if didSettleInitialViewport, phase == .interacting {
                         userHasScrolled = true
                     }
@@ -557,7 +557,7 @@ private struct PhotosLibraryGroupedCatalogView: View {
                 .onChange(of: scrollToLatestRequest) {
                     proxy.scrollTo(PhotosRangeScrollAnchor.bottom, anchor: .bottom)
                 }
-                .scrollEdgeEffectHidden(for: .bottom)
+                .hideBottomScrollEffect()
                 .ignoresSafeArea(.container, edges: [.top, .horizontal, .bottom])
                 .task(id: PhotosRangeViewportKey(
                     viewport: geometry.size,
@@ -643,7 +643,7 @@ private struct PhotosOlderGroupedCatalogLoader: View {
             UnimichLoadingOverlay(isLoading: isLoading, label: "Loading older date groups")
         }
         .accessibilityIdentifier("timeline-load-older-\(level == .day ? "days" : "weeks")")
-        .onScrollVisibilityChange(threshold: 0.01) { visible in
+        .adaptiveScrollVisibility(threshold: 0.01) { visible in
             isVisible = visible
             if visible {
                 requestLoad()
@@ -727,6 +727,7 @@ struct PhotosRangeAssetsView: View {
     let route: PhotosRangeRoute
     let store: PhotosTimelineStore
     let media: MediaLibraryController
+    var photosOnly = false
     var tabBarTop: CGFloat = 0
     var libraryTimelineClearance: EdgeInsets?
     var assetLayout: PhotosAssetLayout = .square
@@ -767,7 +768,7 @@ struct PhotosRangeAssetsView: View {
                              detail: bucketIDs.count > 1 ? "\(loadedBucketCount) of \(bucketIDs.count) date groups" : nil)
         }
         .environment(\.timelinePreviewAssets, assets)
-        .task(id: LoadKey(route: route, request: loadRequest)) {
+        .task(id: LoadKey(route: route, photosOnly: photosOnly, request: loadRequest)) {
             await loadAssets()
         }
         .onDisappear {
@@ -821,14 +822,10 @@ struct PhotosRangeAssetsView: View {
                     }
                     .scrollTargetLayout()
                     .padding(.top, libraryTimelineClearance?.top ?? 0)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { _ in sourceMoved() }
                 }
                 .defaultScrollAnchor(.bottom)
-                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { old, new in
-                    if old != new {
-                        sourceMoved()
-                    }
-                }
-                .scrollEdgeEffectHidden(for: .bottom)
+                .hideBottomScrollEffect()
                 .photosRangePinchGesture(
                     interaction: pinchInteraction,
                     onPinch: handlePinch
@@ -943,13 +940,14 @@ struct PhotosRangeAssetsView: View {
         guard !Task.isCancelled else { return }
 
         let loadedAssets = PhotosRangeAssetCatalog.assets(for: route, buckets: buckets)
-        assets = loadedAssets
+        assets = photosOnly ? loadedAssets.filter { $0.mediaKind == .image } : loadedAssets
         loadFailed = loadedAssets.isEmpty && expectedAssetCount > 0
         isLoading = false
     }
 
     private struct LoadKey: Equatable {
         let route: PhotosRangeRoute
+        let photosOnly: Bool
         let request: Int
     }
 }
@@ -1634,12 +1632,12 @@ private struct PhotosRangeCardGrid<Item: Identifiable, Content: View>: View wher
                     .scrollTargetLayout()
                 }
                 .defaultScrollAnchor(.bottom)
-                .onScrollPhaseChange { _, phase in
+                .galleryScrollPhase { phase in
                     if didSettleInitialViewport, phase == .interacting {
                         userHasScrolled = true
                     }
                 }
-                .scrollEdgeEffectHidden(for: .bottom)
+                .hideBottomScrollEffect()
                 .ignoresSafeArea(.container, edges: [.top, .horizontal, .bottom])
                 .photosRangePinchGesture(interaction: pinchInteraction, onPinch: onPinch)
                 .task(id: items.last?.id) {
@@ -1944,7 +1942,7 @@ struct PhotosRangeCard: View {
             .onChange(of: currentAsset?.id, initial: true) { _, coverID in
                 onCoverChanged(coverID)
             }
-            .onScrollVisibilityChange(threshold: 0.15) { visible in
+            .adaptiveScrollVisibility(threshold: 0.15) { visible in
                 guard externallyVisible == nil else { return }
                 slideshowLifetime.visibilityChanged(visible) {
                     guard allowsCoverLoading, scenePhase == .active else { return }

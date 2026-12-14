@@ -45,7 +45,7 @@ final class DownloadHistoryNavigationController: UIViewController {
     }
 
     func restrictContentPop() {
-        guard visible, let gesture = navigationController?.interactiveContentPopGestureRecognizer else { return }
+        guard #available(iOS 26.0, *), visible, let gesture = navigationController?.interactiveContentPopGestureRecognizer else { return }
         if contentPop !== gesture {
             restoreContentPop()
             contentPop = gesture

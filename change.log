@@ -1,3 +1,13 @@
+2026-12-14｜原生图库导航、智能相簿浏览与上传队列
+- 基于 dev b5106ff4c 与官方 v3.4.2，未同步上游。保留 Unimich 原生 Swift 客户端和签名身份，未改服务端、Web、SDK 接口或数据库结构。Unimich.xcodeproj 与本地 ImmichAPI 包的最低部署版本降到 17.0。AdaptiveGlass 和 AdaptiveScroll 在 iOS 26 起使用原生玻璃，旧系统保留材质按钮和手势。旧版 PhotoKit 缺少的导入日期留空，编辑过的资产缺少调整时间时以修改时间核对，不推测缺失的视频投影信息。AssetViewerCaptureReview 沿用领域层的对焦和直方图展示值，移除视图对 ImmichAPI 的直接导入。
+- AppShellView、NativeAppTabShell、PhotosView 将照片、相簿、人物、地图、探索设为独立目的地。照片内记住账号的全部、照片、视频筛选，iPad 宽窗口保留侧栏。LibraryDirectoryView 支持搜索人物、多人同框、地图选点和可见范围浏览。AlbumsView、ForkAlbumDirectory 与 SmartAlbumCatalog 读取已授权的目录、分区和分组，按绑定关系隐藏共享副本，保留收到的共享。时间、经纬度、文本、参考图分别沿用现有搜索接口，不能表示的规则提示重试，不放宽条件。智能相簿为只读浏览，目录接口不可用时保留普通相簿。
+- GallerySyncStatusView、PhotoBackupQueuePanel 和 PhotoBackupQueuePresentation 共用当前账号的任务状态，失败单独显示，前五项外可进入完整队列按状态查看、跳转和检查详情。PhotoBackupNativeCheckpoint 在增量更新时保留未变候选，仅统计本轮实际暂缓的任务。PhotoBackupController 按账号持久化可选 queuePaused，兼容原设置，暂停不授予后台权限。前台备份持有防自动锁屏，进入后台释放。原生备份与后台开关都已启用时，PhotoBackupBackgroundWindow 仅为在途请求申请系统收尾时间。PhotoBackupWorker 和 PhotoSyncRetry 停止领取和再次发送，切换账号、撤销同意或到期时退出，未确认项沿原核验路径恢复。保留凭据与原片禁止重定向、现有后台调度及回执验证。未引入系统托管的跨进程原片传输，不保证强退后继续或按字节续传。
+- Xcode 27.2，Unimich 0.7.1 (5)。离线接口检查 10 项、SwiftFormat 0.64.5 修改范围、项目和中英文资源语法通过。iOS 27.2 的 iPhone 18 Pro、iPad Pro 11 英寸 M5 模拟器均通过 36 组 425 项 Swift Testing 及 1 项 XCTest。覆盖 5,000 条队列的按需展示、增量候选、暂停持久化、网络限制、切换账号、系统到期、并发收尾与重试、定位和同框筛选、智能目录、秒级时间和参考图请求、手势和照片详情。
+- iOS 27.2 的 iPhone 18 Pro Max 与 iPad Pro 13 英寸 M5 模拟器各通过 5 项原生交互测试，用隔离样本核对失败重试、完成状态、72 项队列筛到 71 项并跳到末项、查看详情后返回原位、导航和账号偏好。iPhone 17e 模拟器复核中文窄屏。SwiftFormat 0.64.5 检查本轮 108 个 Swift 文件通过。
+- 实机签名包与两套测试构建的源码摘要均为 f72cd04c2d9f，签名严格校验通过。主程序和调试动态库最低 17.0，MapLibre 最低 15.5。iPad Pro 11 英寸（第 4 代）iPadOS 27.3 原位更新，确认版本、进程和竖屏真实图库加载。使用隔离样本核对竖屏检查栏、横屏侧栏、完整队列与重试入口。首次横屏启动未自动展开测试面板，稳定方向后重新启动及旋转复测均显示，结束后恢复竖屏正常启动。免费签名应用名额限制使附加 UI 测试程序未能安装，未移除其他应用。iPhone 15 Pro 不可达，重试返回 CoreDevice 4016，未更新。
+- 真机诊断记录到一次主线程停顿 346 ms，采样栈位于本轮未改动的 PhotosTimelineStore.swift 第 398 行合并时比较图库快照的路径，未做性能归因。只安装了 27.2 模拟器，未验证 17、18 和 26 系统实际运行、线上智能相簿与 Web 全量逐项比对、真机长时间锁屏及断网恢复。未做真机备份写入验收。
+- 构建自 dev b5106ff4c 的工作区，交付时 dev 已前进至 9480e6827，检查期间 iOS 源码未变。清理临时截图、诊断副本和重复导出，三份可复用构建缓存约 8 GiB 已标记结束。内置盘 20261214-mobile-upgrade 留存签名包、校验结果及示例截图约 394 MiB。若导航、上传、账号隔离或旧系统兼容出现回归，先停用自动与后台备份并等待在途请求结束。旧版不识别新增暂停标记，26.6 及以上可用 20261214-photo-review/ios/signed 上一版签名包原位回退，保留账号、队列与回执。无服务端或数据库回退。
+
 2026-12-14｜探索雪山与人像，按主体点位复盘构图
 - 来源 dev b5106ff4c，沿用官方 v3.4.2 的资产可见性、预览、智能检索和人脸信息，本轮未同步上游。保留 Fork 的最新上传、原主题相簿和相机信息叠加。Web 探索新增雪山与人像专题、待判断、双图盲选和纠错。查看器增加手工点、三分线、中心、黄金分割、焦点和视觉重心对照、虚拟裁切及参数练习。仅预览裁切。
 - server/internal 增加 /api/fork/framing（openapi/README.md），每次核验本人时间线照片和显示版本，不接受共享链接。独立只读快照与个人反馈库分离。不改官方 API、SDK、PostgreSQL、原片或相簿。server/tools/framing-index 和 framing-vision 由 Mac mini 消费已有预览和搜索向量，按版本续算并原子发布。人工主题标签即时优先，按拍摄日留出验收后才校准精选阈值。依赖、限制与回退见 server/docs/fork-framing.md。

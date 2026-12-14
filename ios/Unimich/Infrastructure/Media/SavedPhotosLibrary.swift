@@ -2,7 +2,6 @@ import AVFoundation
 import Foundation
 import Observation
 import Photos
-import Synchronization
 import UIKit
 
 nonisolated enum SavedPhotosMediaError: LocalizedError {
@@ -374,7 +373,7 @@ final class SavedPhotosLibrary: NSObject {
                     stop.pointee = true; return
                 }
                 guard asset.mediaType == .image || asset.mediaType == .video else { return }
-                items.append(SavedPhoto(asset: asset, addedAt: asset.creationDate ?? asset.addedDate))
+                items.append(SavedPhoto(asset: asset, addedAt: asset.creationDate ?? asset.libraryImportDate))
             }
             try Task.checkCancellation()
             items.sort {
@@ -407,7 +406,7 @@ final class SavedPhotosLibrary: NSObject {
             guard asset.mediaType == .image || asset.mediaType == .video else { return }
             // addedDate is library import time, not capture time or necessarily
             // the date an existing Photos item was moved into this album.
-            items.append(SavedPhoto(asset: asset, addedAt: asset.addedDate ?? context.saveDates[asset.localIdentifier]))
+            items.append(SavedPhoto(asset: asset, addedAt: asset.libraryImportDate ?? context.saveDates[asset.localIdentifier]))
         }
         try Task.checkCancellation()
         items.sort {
@@ -472,7 +471,7 @@ final class SavedPhotosLibrary: NSObject {
 
         // Count local chunks without retaining the media or fetching it from iCloud.
         let request = PhotoResourceRead<Int>()
-        let byteCount = Mutex(0)
+        let byteCount = LockedState(0)
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = false
         return try await withTaskCancellationHandler {
@@ -552,5 +551,14 @@ extension SavedPhotosLibrary: PHPhotoLibraryChangeObserver {
             changeRefresh?.cancel()
             changeRefresh = Task { [weak self] in await self?.loadIfNeeded() }
         }
+    }
+}
+
+private extension PHAsset {
+    nonisolated var libraryImportDate: Date? {
+        if #available(iOS 26.0, *) {
+            return addedDate
+        }
+        return nil
     }
 }

@@ -70,7 +70,7 @@ struct PhotosGroupedTabView: View {
             .toolbar {
                 if path.isEmpty, UIDevice.current.userInterfaceIdiom == .pad {
                     ToolbarItem(placement: .topBarLeading) { backButton }
-                        .sharedBackgroundVisibility(.hidden)
+                        .adaptiveSharedBackgroundHidden()
                 }
                 AccountToolbarButton(action: showAccount)
             }
@@ -141,7 +141,7 @@ struct PhotosGroupedTabView: View {
         .toolbar {
             if UIDevice.current.userInterfaceIdiom == .pad {
                 ToolbarItem(placement: .topBarLeading) { backButton }
-                    .sharedBackgroundVisibility(.hidden)
+                    .adaptiveSharedBackgroundHidden()
             }
             if UIDevice.current.userInterfaceIdiom == .pad {
                 ToolbarItem(placement: .principal) {

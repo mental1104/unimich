@@ -92,7 +92,7 @@ struct AlbumOverviewContainerResizeTests {
             #expect(header.insetBy(dx: -0.5, dy: -0.5).contains(scope))
             #expect(!scope.intersects(search) && !scope.intersects(options))
         }
-        #expect(control.selectedSegmentIndex == (state.scope == .all ? 0 : 1))
+        #expect(control.selectedSegmentIndex == (state.scope == .all ? 0 : 2))
         #expect(state.query == "Synthetic holiday")
     }
 

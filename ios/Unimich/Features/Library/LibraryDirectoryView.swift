@@ -346,7 +346,7 @@ struct LibraryDirectoryCard: View {
     }
 }
 
-private struct LibraryDirectoryView: View {
+struct LibraryDirectoryView: View {
     @Environment(\.assetLocations) private var locations
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let directory: LibraryDirectory
@@ -356,6 +356,12 @@ private struct LibraryDirectoryView: View {
     let assetDetails: any AssetDetailReading
     let context: LibraryCollectionNavigation
     let placesMapSource: LibraryPlacesMapSource?
+    var rootAccount: (() -> Void)?
+    @State private var peopleSearch = ""
+    @State private var selectsPeople = false
+    @State private var selectedPeople = Set<String>()
+    @State private var together: [String]?
+    @State private var mapSelection: SelectedMapTimeline?
     @State private var showsPeopleManagement = false
     @Namespace private var cardTransition
 
@@ -363,6 +369,17 @@ private struct LibraryDirectoryView: View {
         Group {
             if directory == .places {
                 placesPage
+            } else if directory == .people, let rootAccount {
+                peopleRoot
+                    .navigationTitle("People")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Manage") { showsPeopleManagement = true }
+                                .accessibilityIdentifier("people-manage-entry")
+                        }
+                        AccountToolbarButton(action: rootAccount, showsOnPhone: true)
+                    }
             } else if directory == .people {
                 directoryContent.safeAreaInset(edge: .top, spacing: 0) {
                     LibraryPageHeader(title: directory.rawValue) {
@@ -386,7 +403,91 @@ private struct LibraryDirectoryView: View {
                                  onAttemptFinished: { media.management.publishChanges(ifGeneration: owner) })
                 .id(owner)
         }
-        .onChange(of: media.management.generation) { _, _ in showsPeopleManagement = false }
+        .onChange(of: media.management.generation) { _, _ in
+            showsPeopleManagement = false
+            selectedPeople.removeAll()
+            together = nil
+            selectsPeople = false
+        }
+        .navigationDestination(item: $together) { ids in
+            LibraryCollectionTimeline(title: L10n.string("Together"),
+                                      source: PeopleTogetherReader(source: source, ids: ids),
+                                      query: LibraryDirectoryStore.placeQuery, separatesMedia: true, media: media,
+                                      assetDetails: assetDetails, tabSelectionState: context.tabSelectionState,
+                                      viewerPresentations: context.viewerPresentations, tabBarTop: context.tabBarTop)
+        }
+    }
+
+    @ViewBuilder private var peopleRoot: some View {
+        let term = peopleSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = term.isEmpty ? store.entries : store.entries.filter { $0.name.localizedStandardContains(term) }
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search people", text: $peopleSearch)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    if !peopleSearch.isEmpty {
+                        Button("Clear", systemImage: "xmark.circle.fill") { peopleSearch = "" }
+                            .labelStyle(.iconOnly)
+                    }
+                }
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 15))
+                Button {
+                    selectsPeople.toggle()
+                    selectedPeople.removeAll()
+                } label: {
+                    Text(selectsPeople ? "Cancel" : "Select people")
+                }
+            }.padding(.horizontal, 16)
+            if store.entries.isEmpty {
+                directoryContent.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if matches.isEmpty {
+                ContentUnavailableView("No matching people", systemImage: "person.2")
+            } else {
+                GeometryReader { geometry in
+                    let layout = LibraryCardRows(width: geometry.size.width, preferredColumns: max(3, Int(geometry.size.width / 100)))
+                    ScrollView {
+                        LazyVGrid(columns: [.init(.adaptive(minimum: layout.itemWidth), spacing: 8)], spacing: 12) {
+                            ForEach(matches) { entry in
+                                if selectsPeople {
+                                    Button {
+                                        if !selectedPeople.insert(entry.id).inserted {
+                                            selectedPeople.remove(entry.id)
+                                        }
+                                    } label: {
+                                        rowCard(entry, width: layout.itemWidth)
+                                            .overlay(alignment: .topTrailing) {
+                                                if selectedPeople.contains(entry.id) {
+                                                    Image(systemName: "checkmark.circle.fill")
+                                                        .font(.title2).symbolRenderingMode(.palette)
+                                                        .foregroundStyle(.white, Color.accentColor)
+                                                }
+                                            }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(selectedPeople.contains(entry.id) ? .isSelected : [])
+                                } else {
+                                    directoryLink(entry, width: layout.itemWidth)
+                                }
+                            }
+                        }.padding(16)
+                    }.scrollDismissesKeyboard(.interactively)
+                }
+            }
+            if selectsPeople {
+                Button { together = selectedPeople.sorted() } label: {
+                    Label("Together", systemImage: "person.2")
+                    Text(selectedPeople.count, format: .number)
+                }
+                .adaptiveGlassButton(prominent: true)
+                .disabled(selectedPeople.count < 2)
+                .padding(.bottom, 8)
+            }
+        }
+        .onChange(of: store.entries.map(\.id)) { _, ids in selectedPeople.formIntersection(ids) }
     }
 
     private var placesPage: some View {
@@ -395,33 +496,93 @@ private struct LibraryDirectoryView: View {
             let layout = LibraryCardRows(availableWidth: geometry.size.width - 32)
             let twoRows = 2 * layout.itemWidth / LibraryCollectionCardMetrics.aspectRatio
             let mapHeight = min(twoRows, geometry.size.height * (geometry.size.width > geometry.size.height ? 0.46 : 0.55))
-            VStack(spacing: 0) {
-                placesMapHeader(height: mapHeight, selection: selection)
-                placesContent(selection: selection)
+            if geometry.size.width > 760, rootAccount != nil {
+                HStack(spacing: 0) {
+                    placesMapHeader(height: geometry.size.height, selection: selection)
+                        .frame(width: geometry.size.width * 0.56)
+                    placesResults(selection: selection)
+                }
+            } else {
+                VStack(spacing: 0) {
+                    placesMapHeader(height: mapHeight, selection: selection)
+                    placesResults(selection: selection)
+                }
             }
         }
+        .onChange(of: placesMapSource?.revision.scope) { _, _ in mapSelection = nil }
         .toolbar(.hidden, for: .navigationBar)
-        .nativeEdgeBackAction(active: selection != nil && (context.tabSelectionState?.canActivateContent(in: .library) ?? true),
+        .nativeEdgeBackAction(active: (selection != nil || mapSelection != nil) && (context.tabSelectionState?.canActivateContent(in: .library) ?? true),
                               animatesContent: false, action: dismissPlace)
     }
 
+    @ViewBuilder private func placesResults(selection: LibraryDirectoryEntry?) -> some View {
+        if let mapSelection {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(L10n.string(mapSelection.title)).font(.headline)
+                    Spacer()
+                    Button("Show places", action: dismissPlace)
+                }.padding(.horizontal, 16).frame(minHeight: 44)
+                LibraryTimelineViewport { clearance in
+                    LibraryTimelineLane(store: mapSelection.timeline, name: L10n.string(mapSelection.title), active: true,
+                                        media: media, assetDetails: assetDetails,
+                                        tabSelectionState: context.tabSelectionState, viewerPresentations: context.viewerPresentations,
+                                        tabBarTop: context.tabBarTop, clearance: clearance)
+                } header: { EmptyView() }
+                    .id(mapSelection.id)
+            }
+        } else {
+            placesContent(selection: selection)
+        }
+    }
+
+    private func selectMapArea(_ area: LibraryMapArea, viewport: Bool) {
+        guard let source = placesMapSource, media.scope == source.scope else { return }
+        let store = source.store, scope = source.scope
+        let reader = LibrarySelectionTimelineReader(loadAssets: { try await store.libraryMapAssets(in: area, scope: scope) })
+        mapSelection = SelectedMapTimeline(title: viewport ? "Visible area" : "Selected location",
+                                           timeline: PhotosTimelineStore(reader: reader))
+    }
+
+    private struct SelectedMapTimeline {
+        let id = UUID()
+        let title: String
+        let timeline: PhotosTimelineStore
+    }
+
     private func placesMapHeader(height: CGFloat, selection: LibraryDirectoryEntry?) -> some View {
-        let backAction: (() -> Void)? = selection == nil ? nil : { dismissPlace() }
-        return LibraryPlacesMap(source: placesMapSource, place: selection?.place)
+        let onArea: ((LibraryMapArea, Bool) -> Void)? = placesMapSource == nil ? nil : { area, viewport in
+            selectMapArea(area, viewport: viewport)
+        }
+        return LibraryPlacesMap(source: placesMapSource, place: selection?.place, onArea: onArea)
             .ignoresSafeArea(.container, edges: [.top, .horizontal])
             .frame(height: height)
             .overlay(alignment: .top) {
-                LibraryPageHeader(title: selection.map { title(for: $0) } ?? directory.rawValue,
-                                  backLabel: selection == nil ? "Back to Library" : "Back to Places", backAction: backAction)
-                {
-                    EmptyView()
-                }
-                .background {
-                    TimelineMemoryGradientBackdrop(visible: true, extended: true, reduceMotion: reduceMotion)
-                        .ignoresSafeArea(.container, edges: [.top, .horizontal])
-                        .allowsHitTesting(false)
-                }
+                placesToolbar(selection)
+                    .background {
+                        TimelineMemoryGradientBackdrop(visible: true, extended: true, reduceMotion: reduceMotion)
+                            .ignoresSafeArea(.container, edges: [.top, .horizontal])
+                            .allowsHitTesting(false)
+                    }
             }
+    }
+
+    @ViewBuilder private func placesToolbar(_ selection: LibraryDirectoryEntry?) -> some View {
+        if selection == nil, let rootAccount {
+            HStack {
+                Text("Map").font(.title2.bold())
+                Spacer()
+                Button(action: rootAccount) { AccountAvatarView(size: 32) }
+                    .accessibilityLabel("Account")
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+        } else {
+            let backAction: (() -> Void)? = selection == nil ? nil : { dismissPlace() }
+            let label = selection.map { title(for: $0) } ?? directory.rawValue
+            LibraryPageHeader(title: label, backLabel: selection == nil ? "Back to Library" : "Back to Places",
+                              backAction: backAction) { EmptyView() }
+        }
     }
 
     private func placesContent(selection: LibraryDirectoryEntry?) -> some View {
@@ -440,6 +601,7 @@ private struct LibraryDirectoryView: View {
     }
 
     private func dismissPlace() {
+        mapSelection = nil
         store.dismissSelectedPlace()
     }
 
@@ -649,5 +811,62 @@ private struct LibraryDirectoryPortrait: View {
         case let .partner(partner): media.partnerProfileRequest(partner, pixels: pixels)
         case .place: nil
         }
+    }
+}
+
+/// 按月求同一账号下多个人物的资产交集。每个人沿用单人时间线的可见范围，拒绝空条件回退到整个图库。
+nonisolated struct PeopleTogetherReader: TimelineReading {
+    let source: any TimelineReading
+    let ids: [String]
+
+    private var queries: [TimelineQuery] {
+        Set(ids).sorted().map { id in
+            var query = TimelineQuery(includesStacks: true, includesPartners: false)
+            query.personID = id
+            query.visibility = nil
+            return query
+        }
+    }
+
+    func bucketSummaries(query _: TimelineQuery) async throws -> [TimelineBucketSummary] {
+        var overlap: [TimelineBucketSummary] = []
+        guard Set(ids).count > 1 else { return [] }
+        for (index, person) in queries.enumerated() {
+            try Task.checkCancellation()
+            let buckets = try await source.bucketSummaries(query: person)
+            if index == 0 {
+                overlap = buckets
+            } else {
+                let months = Set(buckets.map(\.id))
+                overlap.removeAll { !months.contains($0.id) }
+            }
+            if overlap.isEmpty {
+                break
+            }
+        }
+        return overlap
+    }
+
+    func assets(in bucketID: TimelineBucketID, query _: TimelineQuery) async throws -> [TimelineAssetSummary] {
+        var overlap: [TimelineAssetSummary] = []
+        guard Set(ids).count > 1 else { return [] }
+        for (index, person) in queries.enumerated() {
+            try Task.checkCancellation()
+            let assets = try await source.assets(in: bucketID, query: person)
+            if index == 0 {
+                overlap = assets
+            } else {
+                let members = Set(assets.map(\.id))
+                overlap.removeAll { !members.contains($0.id) }
+            }
+            if overlap.isEmpty {
+                break
+            }
+        }
+        return overlap
+    }
+
+    func memories() async throws -> [TimelineMemorySummary] {
+        []
     }
 }

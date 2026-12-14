@@ -2,7 +2,6 @@ import AVFoundation
 import CoreLocation
 import Foundation
 import Photos
-import Synchronization
 
 nonisolated protocol MediaPhotosWriting: Sendable {
     func authorize() async throws
@@ -19,7 +18,7 @@ actor MediaPhotosWriter: MediaPhotosWriting {
         guard let asset = readableAsset(receipt), asset.mediaType == .image,
               let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo }) else { return nil }
         let request = PhotoResourceRead<Data>()
-        let data = Mutex(Data())
+        let data = LockedState(Data())
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = false
         return try await withTaskCancellationHandler {
@@ -94,7 +93,7 @@ actor MediaPhotosWriter: MediaPhotosWriting {
     }
 
     func validateLivePhoto(still: URL, motion: URL) async throws {
-        let finished = Mutex(false)
+        let finished = LockedState(false)
         let valid: Bool = await withCheckedContinuation { continuation in
             PHLivePhoto.request(withResourceFileURLs: [still, motion], placeholderImage: nil, targetSize: .zero, contentMode: .aspectFit) { photo, info in
                 guard info[PHLivePhotoInfoIsDegradedKey] as? Bool != true else { return }
@@ -185,7 +184,7 @@ final nonisolated class PhotoResourceRead<Value: Sendable>: Sendable {
         var continuation: CheckedContinuation<Value?, Never>?
     }
 
-    private let state = Mutex(State())
+    private let state = LockedState(State())
 
     func begin(_ continuation: CheckedContinuation<Value?, Never>) {
         let cancelled = state.withLock {

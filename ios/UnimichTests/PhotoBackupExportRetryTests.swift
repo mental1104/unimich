@@ -1,6 +1,7 @@
 import Foundation
 import Photos
 import Testing
+import UIKit
 @testable import Unimich
 
 /// 只替换导出端口，不调用Photos、文件或网络；重试必须保留同一源及本次云读取许可。
@@ -48,6 +49,26 @@ import Testing
             #expect(failure.reason == .network)
         }
         #expect(base.sources.count == 2 && base.cloudChoices == [true, true])
+    }
+
+    @Test func backgroundDrainDuringBackoffDefersFurtherCloudReads() async throws {
+        let window = PhotoBackupBackgroundWindow(requestTime: { _ in .init(rawValue: 1) }, endTime: { _ in })
+        defer { window.finish() }
+        let source = syntheticSource()
+        let base = SyntheticRetryExporter(errors: [photosError(.networkError)])
+        let retry = PhotoSyncRetry(delays: [0], keepWaiting: false, status: { _ in
+            let acquired = window.begin(allowed: true, expire: {})
+            #expect(acquired)
+        })
+        let exporter = PhotoSyncRetryingExporter(base: base, retry: retry, uploadWindow: window)
+        // 一个槽位正在上传时，另一槽位的 iCloud 读取进入退避，系统此时只给在途上传收尾时间。
+        await #expect(throws: PhotoBackupBackgroundWindow.Deferred.self) {
+            try await window.sending {
+                try await exporter.export(source, allowCloud: true)
+            }
+        }
+        #expect(window.isDraining)
+        #expect(base.sources == [source] && base.cloudChoices == [true])
     }
 
     @Test(.timeLimit(.minutes(1))) func cancellationDuringBackoffRetiresImmediately() async throws {
