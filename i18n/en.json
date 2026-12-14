@@ -241,7 +241,7 @@
   },
   "portrait_sort": {
     "title": "Composition sorting",
-    "default": "Composition · Default",
+    "default": "Composition · Random",
     "anchor": "Reference",
     "guides": "Guides",
     "near": "Closest first",
@@ -1735,6 +1735,9 @@
   "expired": "Expired",
   "expires_date": "Expires {date}",
   "explore": "Explore",
+  "explore_all_photos": "All photos",
+  "explore_browse": "Browse photos",
+  "explore_themes_unavailable": "Themes are unavailable. You can still browse all photos.",
   "explore_latest": "Latest",
   "explorer": "Explorer",
   "export": "Export",

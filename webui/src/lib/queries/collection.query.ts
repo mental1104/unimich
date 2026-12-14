@@ -38,7 +38,8 @@ export async function pendingScope(
   clip: boolean,
   ratings?: (number | null)[],
 ): Promise<{ rules: SearchTerms[]; excludedIds: string[] }> {
-  const presets = (await readSearchPresets(signal)).filter((preset) => preset.countsAsOrganized !== false);
+  const saved = await readSearchPresets(signal);
+  const presets = saved.filter((preset) => preset.countsAsOrganized !== false);
   const { rules, excludedIds } = await resolveRules(presets, signal, language, clip);
   return { rules: [...rules, ...ratingRules(ratings)], excludedIds };
 }
@@ -69,16 +70,15 @@ function ratingRules(ratings?: (number | null)[]) {
   return rules;
 }
 
-export async function exploreCoverIds(
-  albumIds: string[] | undefined,
+export async function exploreCovers(
+  seed: number,
   signal: AbortSignal,
-): Promise<Record<string, string[]>> {
-  // 探索的主题与最新入库均不应用个人时间线排除，封面和打开后的集合保持一致。
-  const response = await fetch(`${getBaseUrl()}/fork/search/collection`, {
+): Promise<{ themes: Record<string, { ids: string[]; total: number }>; themesUnavailable?: boolean }> {
+  const response = await fetch(`${getBaseUrl()}/fork/search/explore`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'coverIds', page: 1, albumIds }),
+    body: JSON.stringify({ mode: 'covers', seed }),
     signal,
   });
   if (!response.ok) throw new Error(`Explore covers failed: ${response.status}`);
@@ -100,6 +100,35 @@ export async function latestPhotos(
   return response.json();
 }
 
+export type ExploreScope = { theme: string; seed: number; anchor?: string };
+
+// 每次进入专题固定种子和初始封面。用服务端扫描游标翻页，页面请求失败时保留原游标重试。
+function explorePager({ theme, seed, anchor }: ExploreScope) {
+  let after: string | undefined;
+  const cursors = new Set<string>();
+  return async (page: number, signal: AbortSignal) => {
+    const response = await fetch(`${getBaseUrl()}/fork/search/explore`, {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'page', theme, seed, anchor, after }),
+      signal,
+    });
+    if (!response.ok) throw new Error(`Explore failed: ${response.status}`);
+    const result: { items: AssetResponseDto[]; total: number; hasNext: boolean; next?: string } = await response.json();
+    if (result.hasNext) {
+      if (!result.next || cursors.has(result.next)) throw new Error('Invalid explore cursor');
+      cursors.add(result.next);
+      after = result.next;
+    }
+    return {
+      albums: { items: [] },
+      assets: { ...result, nextPage: result.hasNext ? String(page + 1) : null },
+    };
+  };
+}
+
 export function collectionLoader(
   albumIds: string[] | undefined,
   language: string,
@@ -108,7 +137,9 @@ export function collectionLoader(
   shuffleSeed?: number,
   latest = false,
   oldest = false,
+  explore?: ExploreScope,
 ) {
+  const explorePage = explore && explorePager(explore);
   let scope: Scope | undefined;
   async function request(page: number, signal: AbortSignal, mode?: 'page' | 'count') {
     scope ??= albumIds ? { albumIds } : await pendingScope(signal, language, clip, ratings);
@@ -132,6 +163,7 @@ export function collectionLoader(
 
   return {
     async page(page: number, signal: AbortSignal) {
+      if (explorePage) return explorePage(page, signal);
       if (latest) {
         const result = await latestPhotos('latestPhotos', signal);
         return { albums: { items: [] }, assets: { ...result, nextPage: null } };

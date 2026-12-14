@@ -62,13 +62,23 @@ TypeScript SDK 沿用 mise.toml 的锁定 oazapfts 7.5.0 命令，以默认兼�
 
 Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api/fork/search/unified` 的请求体顶层附加 `forkAlbumBrowse` 对象。可选字段包括 `media`（IMAGE 或 VIDEO）、`favorites`（true 仅查询当前用户拥有且已收藏的资产）、`ratings`（0 至 5 的不重复逗号分隔数字，0 表示未评级）。平铺及结构化搜索都在分页前与原条件取交集。省略时保留原语义。此 Fork 扩展不写入已保存规则，不改静态规范和 SDK。普通相簿继续使用原时间线参数，点赞接口保留。
 
+## 探索专题与随机分页
+
+`POST /api/fork/search/explore` 是 Web 使用的只读 Fork 扩展，要求 `asset.read`，不允许共享链接。仅查询当前账号拥有且在线、有效、未删除的时间线图片。个人相簿排除设置不影响探索。每次请求都校验可见范围，响应使用 `private, no-store`。不改官方静态规范、SDK 或原有集合接口。
+
+三种请求都需要 `seed`（0 到 4294967295 的整数）。不接收相簿、用户、向量或自定义检索条件。
+
+- `mode: "covers"` 返回 `{themes, themesUnavailable}`。主题名映射到 `{ids, total}`，每个非空主题最多 32 个轮播 ID，数量按完整匹配范围计算。智能搜索不可用时只给出全部照片，并设置 `themesUnavailable: true`。
+- `mode: "page"` 需要 `theme`，允许 `all`、`night`、`portrait`、`mountains`、`snow`、`water`、`plants`、`animals`、`architecture`、`food`。按种子哈希和资产 ID 排序。可选 `anchor` 为首张封面 UUID，仅当前集合中的照片可置首。返回 `{items, total, hasNext, next?}`。每页最多 100 张，续页保留相同的 `theme`、`seed` 和 `anchor`，将 `next` 作为 `after` 传回。顺序固定，底层成员随图库变化。
+- `mode: "ids"` 仅允许 `theme: "portrait"`，返回完整的 `{ids, total}`，供 Web 按需分批读取构图点位。智能搜索不可用时专题翻页和排序返回 503，`all` 仍可用。
+
 ## Go 扩展接口的待整理分页
 
 `POST /api/fork/search/collection` 使用当前登录用户的权限。此扩展未收录在上述静态规范中。省略 `mode` 时沿用原响应，首页包含总数。指定 `albumIds` 时支持原模式、`themeCovers` 和 `coverIds`。
 
-探索页以 `page: 1` 和 `mode` 单独请求本人时间线最新入库的照片，按 `createdAt` 及 ID 降序，最多 200 张。 `latestCover` 只返回首张，`latestCovers` 最多返回前四张，`latestPhotos` 返回整批。三者的 `total` 都是截取后的总数，`hasNext` 为 false，不能与相册、待整理筛选或随机种子混用。
+旧版探索页以 `page: 1` 和 `mode` 单独请求本人时间线最新入库的照片，按 `createdAt` 及 ID 降序，最多 200 张。 `latestCover` 只返回首张，`latestCovers` 最多返回前四张，`latestPhotos` 返回整批。三者的 `total` 都是截取后的总数，`hasNext` 为 false，不能与相册、待整理筛选或随机种子混用。
 
-探索页轮换用 `mode: "coverIds"` 和 `page: 1`，只返回 ID。传入 1 至 8 个 `albumIds` 时，按相簿 ID 返回各自最多 200 张可见照片的 ID 数组，校验相簿成员身份，排除已删除、归档和锁定照片。省略相簿时按 `latest` 返回最新入库的最多 200 张照片 ID。探索封面和详情均不应用个人相簿排除设置。浏览器自行打乱顺序，不修改相簿。
+旧版探索页轮换用 `mode: "coverIds"` 和 `page: 1`，只返回 ID。传入 1 至 8 个 `albumIds` 时，按相簿 ID 返回各自最多 200 张可见照片的 ID 数组，校验相簿成员身份，排除已删除、归档和锁定照片。省略相簿时按 `latest` 返回最新入库的最多 200 张照片 ID。探索封面和详情均不应用个人相簿排除设置。浏览器自行打乱顺序，不修改相簿。
 
 旧版探索页用 `mode: "themeCovers"`、`page: 1`、1 至 8 个 `albumIds` 和等长的目标宽高比数组 `coverRatios`（0.25 至 4）请求主题封面。按相册访问权限、照片可见性、评级、比例与分辨率选图，返回相册 ID 到资产 ID 的映射，无候选的相册省略。不会写回相册封面。
 

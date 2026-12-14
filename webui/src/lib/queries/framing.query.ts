@@ -43,13 +43,6 @@ export function readFramingPage(topic: Topic, mode: FramingMode, offset: number,
     signal,
   );
 }
-export const getFramingCoverQuery = (owner: string, topic: Topic) =>
-  queryOptions({
-    queryKey: [framingKey, owner, topic, 'cover'],
-    queryFn: ({ signal }) => readFramingPage(topic, 'featured', 0, signal, 1),
-    retry: false,
-    gcTime: 0,
-  });
 export function saveCorrection(entry: FramingEntry, fields: Correction, signal: AbortSignal) {
   return request<FramingEntry>('/' + encodeURIComponent(entry.id), signal, { ...fields, version: entry.version });
 }

@@ -2,23 +2,14 @@ import type { FramingEntry } from '#lib/queries/framing.query.ts';
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
-import { AssetVisibility } from '@immich/sdk';
 
-test.beforeEach(async ({ api, context, data }) => {
+test.beforeEach(async ({ api, context }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
   await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [] }));
   await context.route('**/api/fork/album-categories', (r) =>
     r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [] } }),
   );
-  data.addAlbums([
-    factory.album({
-      albumName: '人像照片',
-      customGroupName: '内容主题',
-      description: '2026-11-22 按画面主题自动归类。本次快照不会自动更新。',
-      assetCount: 5,
-    }),
-  ]);
 });
 
 test('portrait sorting orders the entire theme, isolates missing points, and keeps its rule through review and comparison', async ({
@@ -32,7 +23,6 @@ test('portrait sorting orders the entire theme, isolates missing points, and kee
       width: 1000,
       height: 1000,
       originalFileName: 'Portrait-' + i + '.jpg',
-      visibility: i === 4 ? AssetVisibility.Archive : AssetVisibility.Timeline,
       exifInfo: { fNumber: 2.8, exposureTime: '1/500', iso: 200, focalLength: 35 + i },
     }),
   );
@@ -57,11 +47,15 @@ test('portrait sorting orders the entire theme, isolates missing points, and kee
     };
   });
   const batches: string[][] = [];
-  await context.route('**/api/fork/search/collection', (r) => {
-    const { page } = r.request().postDataJSON();
-    return r.fulfill({
-      json: { items: page === 1 ? assets.slice(0, 2) : assets.slice(1), hasNext: page === 1, total: 5 },
-    });
+  const seeds: number[] = [];
+  await context.route('**/api/fork/search/explore', (r) => {
+    const { mode, theme, seed } = r.request().postDataJSON();
+    expect(theme).toBe('portrait');
+    expect(seed).toEqual(expect.any(Number));
+    seeds.push(seed);
+    if (mode === 'ids') return r.fulfill({ json: { ids: assets.map((a) => a.id), total: assets.length } });
+    expect(mode).toBe('page');
+    return r.fulfill({ json: { items: assets, total: assets.length, hasNext: false } });
   });
   await context.route('**/api/fork/framing/**', (r) => {
     const req = r.request();
@@ -88,7 +82,8 @@ test('portrait sorting orders the entire theme, isolates missing points, and kee
   expect(batches).toHaveLength(0);
   await rule.selectOption('thirdsLine');
   await expect(cards).toHaveCount(3);
-  expect(batches).toEqual([assets.slice(0, 4).map((a) => a.id)]);
+  expect(batches).toEqual([assets.map((a) => a.id)]);
+  expect(seeds).toEqual([seeds[0], seeds[0]]);
   await expect(cards.first()).toHaveAttribute('data-portrait', assets[2].id);
   await expect(page.locator('main details img')).toHaveCount(2);
   await page.getByRole('button', { name: 'portrait_sort.guides' }).click();
@@ -140,7 +135,14 @@ test('portrait sorting orders the entire theme, isolates missing points, and kee
 test('failed portrait batch retries without losing the original theme', async ({ page, data, context, logger }) => {
   const photo = factory.asset({ ownerId: data.user.id });
   data.addAssets([photo]);
-  await context.route('**/api/fork/search/collection', (r) => r.fulfill({ json: { items: [photo], hasNext: false } }));
+  await context.route('**/api/fork/search/explore', (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().mode === 'ids'
+          ? { ids: [photo.id], total: 1 }
+          : { items: [photo], total: 1, hasNext: false },
+    }),
+  );
   let calls = 0;
   await context.route('**/api/fork/framing/batch', (r) =>
     ++calls === 1 ? r.fulfill({ status: 503 }) : r.fulfill({ json: { items: [] } }),
@@ -153,4 +155,57 @@ test('failed portrait batch retries without losing the original theme', async ({
   expect(logger.error).toHaveBeenCalledWith(/503/);
   await rule.selectOption('default');
   await expect(page.locator('[data-thumbnail-focus-container][data-asset="' + photo.id + '"]')).toBeVisible();
+});
+
+test('portrait ranking includes the best match outside the first two hundred and paginates rendered results', async ({
+  context,
+  page,
+  data,
+  app,
+}) => {
+  const photos = Array.from({ length: 207 }, () => factory.asset({ ownerId: data.user.id }));
+  data.addAssets(photos);
+  const ids = photos.map(({ id }) => id);
+  const batches: string[][] = [];
+  await context.route('**/api/fork/search/explore', (r) => {
+    const { mode, theme, after } = r.request().postDataJSON();
+    expect(theme).toBe('portrait');
+    if (mode === 'ids') return r.fulfill({ json: { ids, total: ids.length } });
+    expect(mode).toBe('page');
+    const start = after ? ids.indexOf(after) + 1 : 0;
+    const items = photos.slice(start, start + 100);
+    const hasNext = start + items.length < ids.length;
+    return r.fulfill({ json: { items, total: ids.length, next: hasNext ? items.at(-1)?.id : undefined, hasNext } });
+  });
+  await context.route('**/api/fork/framing/batch', (route) => {
+    const batch: string[] = route.request().postDataJSON().ids;
+    batches.push(batch);
+    const items = batch.toReversed().map((id) => ({
+      id,
+      version: 'current',
+      portrait: 0.1,
+      snow: 0,
+      analysis: {
+        width: 1000,
+        height: 1000,
+        points: [{ kind: 'person', x: id === ids.at(-1) ? 0.5 : 0.25, y: 0.5, confidence: 0.9 }],
+      },
+    }));
+    return route.fulfill({ json: { items } });
+  });
+  await page.goto(Route.explore('人像照片'));
+  await expect(app.timeline.thumbnail(photos[0])).toBeVisible();
+  expect(batches).toHaveLength(0);
+  await page.getByRole('combobox', { name: 'portrait_sort.title' }).selectOption('center');
+  const cards = page.getByTestId('portrait-results').locator('[data-portrait]');
+  await expect(cards.first()).toHaveAttribute('data-portrait', ids.at(-1)!);
+  expect(batches).toHaveLength(2);
+  expect(batches).toEqual(expect.arrayContaining([ids.slice(0, 200), ids.slice(200)]));
+  const initial = await cards.count();
+  expect(initial).toBeLessThan(ids.length);
+  await page.getByRole('button', { name: 'load_more' }).click();
+  expect(await cards.count()).toBeGreaterThan(initial);
+  await page.getByTestId('portrait-direction').click();
+  await expect(cards.first()).toHaveAttribute('data-portrait', ids[0]);
+  expect(batches).toHaveLength(2);
 });

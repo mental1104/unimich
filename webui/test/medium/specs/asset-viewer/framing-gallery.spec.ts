@@ -5,8 +5,13 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import type { BrowserContext } from '@playwright/test';
 
-test.beforeEach(({ api }) => {
+test.beforeEach(async ({ api, context }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
+  await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [] }));
+  await context.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [] } }),
+  );
 });
 
 async function gallery(context: BrowserContext, data: MockData, rejectFirst = false) {
@@ -35,7 +40,15 @@ async function gallery(context: BrowserContext, data: MockData, rejectFirst = fa
   }));
   const requests: string[] = [];
   const writes: Correction[] = [];
-  await context.route('**/api/fork/search/collection', (route) => route.fulfill({ json: { latest: [assets[0].id] } }));
+  await context.route('**/api/fork/search/explore', (route) => {
+    const { mode } = route.request().postDataJSON();
+    if (mode === 'covers') {
+      const cover = { ids: assets.map((asset) => asset.id), total: assets.length };
+      return route.fulfill({ json: { themes: { all: cover, snow: cover, portrait: cover } } });
+    }
+    expect(mode).toBe('page');
+    return route.fulfill({ json: { items: assets, total: assets.length, hasNext: false } });
+  });
   await context.route('**/api/fork/framing**', async (route) => {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
@@ -47,8 +60,6 @@ async function gallery(context: BrowserContext, data: MockData, rejectFirst = fa
       requests.push([topic, mode, offset, limit].join('/'));
       const list = items.filter((item) => item.snowLabel !== 'no' || topic !== 'snow');
       // 模拟两页之间排序变化，第二页含上页最后一张。
-      if (limit === 1)
-        return route.fulfill({ json: { items: [topic === 'snow' ? items[0] : items[1]], nextOffset: null } });
       if (mode === 'all')
         return route.fulfill({
           json: offset === 0 ? { items: list.slice(0, 2), nextOffset: 2 } : { items: list.slice(1), nextOffset: null },
@@ -68,7 +79,7 @@ async function gallery(context: BrowserContext, data: MockData, rejectFirst = fa
   return { assets, requests, writes };
 }
 
-test('Photo review opens from primary navigation and switches composition modes with deduplicated pagination', async ({
+test('Photo review keeps its three activities while Explore themes open composition review with deduplicated pagination', async ({
   page,
   context,
   data,
@@ -76,7 +87,7 @@ test('Photo review opens from primary navigation and switches composition modes 
   const { assets, requests } = await gallery(context, data);
   await page.goto(Route.explore());
   const main = page.getByRole('main');
-  await expect(main.getByRole('link', { name: 'explore_latest', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'explore_all_photos', exact: true })).toBeVisible();
   expect(requests).toHaveLength(0);
   const home = page
     .getByRole('navigation', { name: 'primary' })
@@ -85,17 +96,17 @@ test('Photo review opens from primary navigation and switches composition modes 
   await home.click();
   await expect(page).toHaveURL(Route.photography());
   await expect(home).toHaveAttribute('aria-current', 'page');
-  const snow = main.locator('a[href="' + Route.photography('snow') + '"]');
-  const portrait = main.locator('a[href="' + Route.photography('portrait') + '"]');
-  await expect(snow).toContainText('framing.snow');
-  await expect(portrait).toContainText('framing.portrait');
-  await expect(snow.locator('img')).toHaveAttribute('src', new RegExp(assets[0].id));
-  await expect(portrait.locator('img')).toHaveAttribute('src', new RegExp(assets[1].id));
-  expect(requests).toEqual(expect.arrayContaining(['snow/featured/0/1', 'portrait/featured/0/1']));
-  await expect(snow).toBeVisible();
-  await expect(portrait).toBeVisible();
-  await snow.click();
-  await expect(page).toHaveURL(Route.photography('snow'));
+  for (const topic of ['subjects', 'lighting', 'scenes']) {
+    await expect(main.getByTestId('review-' + topic)).toHaveAttribute('href', Route.photography(topic));
+  }
+  await expect(main.getByRole('link')).toHaveCount(3);
+  expect(requests).toHaveLength(0);
+
+  await page.goto(Route.explore('雪山'));
+  const reviewLink = main.getByRole('link', { name: 'composition_review.title', exact: true });
+  await expect(reviewLink).toHaveAttribute('href', Route.explore('雪山') + '&review=1');
+  await reviewLink.click();
+  await expect(page).toHaveURL(Route.explore('雪山') + '&review=1');
   const cards = main.getByRole('button', { name: /^composition_review\.title \d+$/ });
   await expect(cards).toHaveCount(3);
   await main.getByRole('button', { name: 'framing.all', exact: true }).click();
@@ -109,9 +120,9 @@ test('Photo review opens from primary navigation and switches composition modes 
   await expect(cards).toHaveCount(1);
   await expect(cards.first().locator('img')).toHaveAttribute('src', new RegExp(assets[2].id));
   expect(requests.slice(-4)).toEqual(['snow/featured/0/48', 'snow/all/0/48', 'snow/all/2/48', 'snow/review/0/48']);
-  await main.locator('a[href="' + Route.photography() + '"]').click();
-  await expect(page).toHaveURL(Route.photography());
-  await expect(portrait).toBeVisible();
+  await main.locator('a[href="' + Route.explore('雪山') + '"]').click();
+  await expect(page).toHaveURL(Route.explore('雪山'));
+  await expect(reviewLink).toBeVisible();
 });
 
 test('snow review preserves the old label on conflict then refreshes the gallery on success', async ({
@@ -123,7 +134,7 @@ test('snow review preserves the old label on conflict then refreshes the gallery
 }) => {
   const { requests, writes, assets } = await gallery(context, data, true);
   await page.goto(Route.explore('snow'));
-  await expect(page).toHaveURL(Route.photography('snow'));
+  await expect(page).toHaveURL(Route.explore('雪山') + '&review=1');
   const first = page.getByRole('button', { name: 'composition_review.title 1', exact: true });
   await first.click();
   const review = page.getByTestId('composition-review');
@@ -151,7 +162,7 @@ test('portrait blind comparison reveals settings after a choice and opens the co
 }) => {
   const { writes, requests, assets } = await gallery(context, data);
   await page.goto(Route.explore('portrait'));
-  await expect(page).toHaveURL(Route.photography('portrait'));
+  await expect(page).toHaveURL(Route.explore('人像照片') + '&review=1');
   const main = page.getByRole('main');
   await main.getByRole('button', { name: 'framing.pair', exact: true }).click();
   const start = main.getByRole('button', { name: /^framing\.start/ });
@@ -184,4 +195,39 @@ test('portrait blind comparison reveals settings after a choice and opens the co
   await expect(main.getByRole('button', { name: 'framing.pair', exact: true })).toBeVisible();
   expect(requests).toEqual(['portrait/featured/0/48']);
   expect(writes).toHaveLength(0);
+});
+
+test('legacy photography links open the matching composition review and return to its theme', async ({
+  page,
+  context,
+  data,
+}) => {
+  await gallery(context, data);
+  const main = page.getByRole('main');
+  for (const [legacy, theme] of [
+    ['snow', '雪山'],
+    ['portrait', '人像照片'],
+  ]) {
+    await page.goto(Route.photography(legacy));
+    await expect(page).toHaveURL(Route.explore(theme) + '&review=1');
+    await expect(main.getByRole('button', { name: 'framing.pair', exact: true })).toBeVisible();
+    await main.locator('a[href="' + Route.explore(theme) + '"]').click();
+    await expect(page).toHaveURL(Route.explore(theme));
+    await expect(main.getByRole('link', { name: 'composition_review.title', exact: true })).toBeVisible();
+  }
+});
+
+test('legacy Explore themes preserve their selected photo across redirect', async ({ page, context, data, app }) => {
+  const { assets } = await gallery(context, data);
+  const photo = assets[0];
+  for (const [legacy, theme] of [
+    ['latest', 'all'],
+    ['山川与雪山', '山川'],
+  ]) {
+    await page.goto(Route.explore(legacy, photo.id));
+    await expect(page).toHaveURL(Route.explore(theme, photo.id));
+    await app.viewer.waitForAsset(photo);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(Route.explore(theme));
+  }
 });

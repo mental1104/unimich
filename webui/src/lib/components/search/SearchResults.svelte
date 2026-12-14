@@ -16,6 +16,7 @@
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { AssetAction, QueryParameter } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { offlinePlaces } from '#lib/managers/offline-places.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
@@ -28,6 +29,7 @@
     collectionLoader,
     withTimelineVisibility,
     type AlbumSearchScope,
+    type ExploreScope,
     type SearchTerms,
   } from '#lib/queries/collection.query.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
@@ -91,6 +93,7 @@
   type Props = {
     scope?: AlbumSearchScope;
     collection?: {
+      explore?: ExploreScope;
       latest?: boolean;
       albumIds?: string[];
       oldest?: boolean;
@@ -138,7 +141,7 @@
   let isLoading = $state(true);
   let scrollTop = $state<number>();
 
-  const pending = $derived(collection && !collection.albumIds && !collection.latest);
+  const pending = $derived(collection && !collection.albumIds && !collection.latest && !collection.explore);
   let loadCollection: ReturnType<typeof collectionLoader> | undefined;
   let total = $state<number>();
   let countFailed = $state(false);
@@ -410,6 +413,7 @@
           collection.shuffleSeed,
           collection.latest,
           collection.oldest,
+          collection.explore,
         )
       : undefined;
     await loadNextPage(true);
@@ -482,7 +486,7 @@
           return true;
         }),
       );
-      if (order && order !== 'random' && (unified || searchDto.queryAssetId)) {
+      if (!collection?.explore && order && order !== 'random' && (unified || searchDto.queryAssetId)) {
         const direction = order === 'oldest' ? 1 : -1;
         allSearchResultAssets.sort((a, b) => direction * (Date.parse(a.fileCreatedAt) - Date.parse(b.fileCreatedAt)));
       }
@@ -508,7 +512,13 @@
           }, 750);
         }
       } else nextPage = 'nextPage' in assets ? Number(assets.nextPage) || 0 : 0;
-      if (members && nextPage && before === allSearchResultAssets.length && !pollTimer && semanticStatus !== 'failed') {
+      if (
+        (members || collection?.explore) &&
+        nextPage &&
+        before === allSearchResultAssets.length &&
+        !pollTimer &&
+        semanticStatus !== 'failed'
+      ) {
         pollTimer = setTimeout(() => handlePromiseError(loadNextPage()), 0);
       }
     } catch (error) {
@@ -526,6 +536,15 @@
       if (requestGeneration === generation) isLoading = false;
     }
   };
+
+  // 大图连续翻片时，底层网格未必滚动到页尾。提前补下一页，关闭大图后沿用已加载的顺序。
+  $effect(() => {
+    if (!collection?.explore || !assetViewerManager.isViewing || !nextPage || isLoading || collectionFailed) return;
+    const id = assetViewerManager.asset?.id;
+    if (id && searchResultAssets.slice(-6).some((item) => item.id === id)) {
+      untrack(() => handlePromiseError(loadNextPage()));
+    }
+  });
 
   function getHumanReadableDate(dateString: string) {
     if (dateString.includes('T') && !dateString.endsWith('T00:00:00.000Z') && !dateString.endsWith('T23:59:59.999Z'))

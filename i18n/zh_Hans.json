@@ -241,7 +241,7 @@
   },
   "portrait_sort": {
     "title": "构图排序",
-    "default": "构图排序 · 默认",
+    "default": "构图排序 · 随机",
     "anchor": "参考点",
     "guides": "辅助线",
     "near": "最接近优先",
@@ -1728,6 +1728,9 @@
   "expired": "已过期",
   "expires_date": "将于 {date} 过期",
   "explore": "探索",
+  "explore_all_photos": "全部照片",
+  "explore_browse": "浏览照片",
+  "explore_themes_unavailable": "专题暂时不可用，仍可浏览全部照片。",
   "explore_latest": "最新",
   "explorer": "探索",
   "export": "导出",

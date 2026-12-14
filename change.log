@@ -1,3 +1,10 @@
+2026-12-15｜探索全库随机浏览与人像、雪山构图复盘入口
+- 基于 dev 3b33c1422 开发，交付时保留 c963411ec 的时间线优化和后续人物页改动。沿用官方 v3.4.2，未同步上游。server/internal 下的 application/explore、postgres/search_explore、httpapi/search_explore 与 domain/search 新增只读 POST /api/fork/search/explore，要求 asset.read，拒绝共享链接。限定本人在线有效时间线图片。保留原集合接口、官方协议及 SDK，无迁移、原片、相簿或索引任务修改。
+- 复用智能搜索的固定文本向量与全库已有图片向量，用原八个快照补充样本。雪山与山川互斥。按账号、模型及向量版本复用判断，翻页重验可见性。封面抽取和总数分离，每轮哈希随机并按游标续页，专题不可用时全部照片仍可浏览。webui 的 explore、photography 路由、SearchResults、collection/portrait/framing 查询、三种语言和回归用例同步更新。人像、雪山各保留一张探索卡，卡内切换构图复盘，旧链接重定向。复盘首页保留主体、光影、同场景。人像排序分批读取完整专题，复盘仍要求有效光圈和快门。详见 openapi/README.md 与 server/docs/fork-framing.md。
+- Mac mini 通过 Go HTTP 定向 race、Linux vet、隔离 PostgreSQL 17 与 pgvector 测试，覆盖权限、超 200 项随机翻页、空专题、山川与雪山分离及增量更新。Web 3.4.2 生产构建、tsc、Svelte 组件检查、改动源码 ESLint 与 Prettier、68 项 Vitest 通过。Chromium 模拟接口在本地和已部署静态资源各通过 44 项。已登录 Safari 网页应用核对十张卡片的总数与只读全库统计一致，雪山往返、人像双向三分线排序和两类复盘列表可用。未逐张核验自动分类准确率，未完整遍历真实图库或验证原生客户端。
+- 12 月 14 日 NAS 部署 linux/amd64 API explore-global-1214-r2 与 Web 入口 cbce1892e64d，校验 1506 个文件、健康、匿名请求 401 和回退包。后续 person-web-1214-r2 保留探索实现，核对 1165 个服务端构建输入摘要。若分类或分页回归，在当前 dev 反向应用本轮提交并重新构建部署，避免覆盖后续人物改动。原交付留有 explore-global-1214/previous.yml 和 web-explore-global-20261214/previous.tar.gz，配套旧版为 timeline-fast-1214-r2。
+- 随后用人物页更新后的 NAS 入口 627b57bf92b2 复测，Chromium 模拟接口 48 项通过。清理 Mac 本轮隔离副本与 Web 传输包约 619 MiB，保留共享缓存、交付摘要及测试记录。
+
 2026-12-15｜合并人物候选列表沿用保存顺序
 - 基于 dev 89c576861、官方 v3.4.2，未同步上游。MergeFaceSelector 默认候选读取账号排列并携带已有 Web 排序头，按相似度排序仍使用 closestPersonId；请求序号防止迟到结果覆盖当前模式。保留原候选范围、搜索和合并操作。无 API、SDK、数据库或原生客户端修改。
 - people-preferences.spec.ts 验证默认保存顺序、切换相似度及恢复。本机和 NAS 静态资源浏览器模拟接口测试各 5 项通过，构建、tsc 和组件 ESLint 通过。未用真实账号合并人物。NAS 入口校验与健康检查通过。异常时恢复 web-person-merge-20261215 的 previous.tar.gz。

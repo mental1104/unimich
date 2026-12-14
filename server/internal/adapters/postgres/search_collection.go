@@ -197,6 +197,9 @@ ORDER BY t.album,coalesce(x.rating,3)<3,
  p.width::bigint*p.height DESC,p.id`
 
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	if q.Explore != nil {
+		return s.searchExplore(ctx, user, q.Explore)
+	}
 	if q.Mode == "suggestions" {
 		page, err := s.pendingSuggestions(ctx, user, q)
 		return page, 0, err

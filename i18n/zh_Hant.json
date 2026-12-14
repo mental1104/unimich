@@ -241,7 +241,7 @@
   },
   "portrait_sort": {
     "title": "構圖排序",
-    "default": "構圖排序 · 預設",
+    "default": "構圖排序 · 隨機",
     "anchor": "參考點",
     "guides": "輔助線",
     "near": "最接近優先",
@@ -1697,6 +1697,9 @@
   "expired": "已過期",
   "expires_date": "失效於 {date}",
   "explore": "探索",
+  "explore_all_photos": "全部照片",
+  "explore_browse": "瀏覽照片",
+  "explore_themes_unavailable": "主題暫時無法使用，仍可瀏覽全部照片。",
   "explore_latest": "最新",
   "explorer": "總覽",
   "export": "匯出",

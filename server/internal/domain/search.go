@@ -52,6 +52,9 @@ type MetadataSearch struct {
 
 // SearchPage 保存本页真实资产，HasNext 来自数据库多取一项；Total 不能冒充全库总数。
 type SearchPage struct {
+	ExploreThemes   map[string]ExploreTheme
+	ExploreIDs      []string
+	ExploreNext     string
 	Suggestions     []PendingSuggestion
 	AlbumDays       []PendingAlbumDay
 	AlbumsTruncated bool
@@ -121,8 +124,24 @@ type StructuredSearch struct {
 	Seed                            string
 }
 
-// CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
+// ExploreQuery 只传入专题和本轮随机顺序，资产范围由当前账号决定。
+type ExploreQuery struct {
+	Mode, Theme, Anchor, After string
+	Seed                       uint32
+	// 仅允许服务端提供当前模型及固定专题向量。
+	Model   string
+	Vectors []string
+}
+
+// ExploreTheme 的总量来自全部命中项，IDs 只提供封面轮换候选。
+type ExploreTheme struct {
+	Total int      `json:"total"`
+	IDs   []string `json:"ids"`
+}
+
+// CollectionSearch 的探索、相簿并集和待整理是互斥范围。动态搜索只提供排除项，不能扩大读取权限。
 type CollectionSearch struct {
+	Explore               *ExploreQuery
 	SuggestionAfter       *PendingCursor
 	Oldest                bool
 	Exclusions            *CollectionSearch

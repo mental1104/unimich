@@ -2,33 +2,56 @@
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { getExploreThemesQuery } from '#lib/queries/album.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { exploreCoverIds } from '#lib/queries/collection.query.ts';
+  import { exploreCovers } from '#lib/queries/collection.query.ts';
   import { Route } from '#lib/route.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { Icon } from '@immich/ui';
-  import { mdiApps, mdiArrowLeft } from '@mdi/js';
+  import { mdiApps, mdiArrowLeft, mdiGrid } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { throttle } from 'lodash-es';
+  import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
+  import FramingGallery from '../../../photography/FramingGallery.svelte';
   import type { PageData } from './$types';
   import ExploreThemeCover from './ExploreThemeCover.svelte';
   import PortraitGallery from './PortraitGallery.svelte';
 
   let { data }: { data: PageData } = $props();
-  const query = createQuery(getExploreThemesQuery, () => queryClient);
-
+  function randomSeed() {
+    return crypto.getRandomValues(new Uint32Array(1))[0];
+  }
+  const layout = [
+    { id: 'all', name: 'all', shape: 'hero' },
+    { id: 'night', name: '城市夜色', shape: 'tile' },
+    { id: 'portrait', name: '人像照片', shape: 'tile' },
+    { id: 'mountains', name: '山川', shape: 'portrait' },
+    { id: 'snow', name: '雪山', shape: 'tile' },
+    { id: 'plants', name: '花草植物', shape: 'tile' },
+    { id: 'water', name: '江河湖海', shape: 'wide' },
+    { id: 'animals', name: '动物与飞鸟', shape: 'tile' },
+    { id: 'architecture', name: '建筑与古迹', shape: 'tile' },
+    { id: 'food', name: '美食与餐桌', shape: 'tile' },
+  ] as const;
   const selected = $derived(page.url.searchParams.get('theme'));
+  const theme = $derived(layout.find((item) => item.name === selected));
+  const topic = $derived(theme?.id === 'snow' || theme?.id === 'portrait' ? theme.id : undefined);
+  const review = $derived(topic && page.url.searchParams.get('review') === '1');
+  // 只在进入专题时确定顺序。大图切换、关闭和复盘切换均不改变首张或种子。
+  const explore = $derived(
+    theme && { theme: theme.id, seed: randomSeed(), anchor: untrack(() => page.params.assetId) },
+  );
+  const homeSeed = randomSeed();
   const cover = createQuery(
     () => ({
-      queryKey: ['explore-latest-ids', authManager.user.id],
+      queryKey: ['explore-covers', authManager.user.id, homeSeed],
       enabled: !selected,
-      queryFn: ({ signal }) => exploreCoverIds(undefined, signal),
+      queryFn: ({ signal }) => exploreCovers(homeSeed, signal),
       refetchOnMount: 'always' as const,
       refetchOnWindowFocus: 'always' as const,
-      refetchInterval: 30_000,
+      refetchInterval: 120_000,
+      gcTime: 0,
     }),
     () => queryClient,
   );
@@ -49,114 +72,93 @@
       for (const unsubscribe of off) unsubscribe();
     };
   });
-  const latest = $derived(selected === 'latest');
-  const theme = $derived(query.data?.find((item) => item.albumName === selected));
-  // 三列布局中，横幅占两列，山川主题占两行。封面只用于探索，不写回相册。
-  const layout = [
-    { name: '城市夜色', shape: 'tile' },
-    { name: '人像照片', shape: 'tile' },
-    { name: '山川与雪山', shape: 'portrait' },
-    { name: '江河湖海', shape: 'wide' },
-    { name: '花草植物', shape: 'tile' },
-    { name: '动物与飞鸟', shape: 'tile' },
-    { name: '建筑与古迹', shape: 'wide' },
-    { name: '美食与餐桌', shape: 'tile' },
-  ];
-  const snapshots = $derived(
-    layout.flatMap(({ name, shape }) => {
-      const album = query.data?.find((item) => item.albumName === name);
-      return album ? { ...album, shape } : [];
+  const themes = $derived(
+    layout.flatMap((item) => {
+      const result = cover.data?.themes[item.id];
+      return result?.total
+        ? { ...item, ...result, title: item.id === 'all' ? $t('explore_all_photos') : item.name }
+        : [];
     }),
   );
-  const covers = createQuery(
-    () => {
-      const ids = snapshots.map((album) => album.id);
-      return {
-        queryKey: ['explore-cover-ids', authManager.user.id, ids],
-        enabled: !selected && ids.length > 0,
-        staleTime: Infinity,
-        queryFn: ({ signal }) => exploreCoverIds(ids, signal),
-      };
-    },
-    () => queryClient,
-  );
-  const themes = $derived.by(() => {
-    const newest = cover.data?.latest?.[0];
-    return newest
-      ? [
-          {
-            id: 'latest',
-            shape: 'hero',
-            albumName: $t('explore_latest'),
-            albumThumbnailAssetId: newest,
-            assetCount: cover.data?.latest.length,
-          },
-          ...snapshots,
-        ]
-      : snapshots;
-  });
 </script>
 
-<UserPageLayout title={latest ? $t('explore_latest') : (theme?.albumName ?? data.meta.title)}>
+<UserPageLayout title={theme?.id === 'all' ? $t('explore_all_photos') : (theme?.name ?? data.meta.title)} truncateTitle>
   {#snippet buttons()}
     {#if selected}
-      <a href={Route.explore()} class="flex items-center gap-2 rounded-full px-4 py-2 text-primary hover:bg-subtle">
-        <Icon icon={mdiArrowLeft} size="20" />{$t('explore')}
-      </a>
+      <div class="flex shrink-0 items-center gap-1 text-sm text-primary">
+        <a
+          href={Route.explore()}
+          aria-label={$t('explore')}
+          class="flex items-center gap-1 rounded-full px-3 py-2 hover:bg-subtle"
+        >
+          <Icon icon={mdiArrowLeft} size="20" /><span class="hidden sm:inline">{$t('explore')}</span>
+        </a>
+        {#if topic && theme}
+          <a
+            href={Route.explore(theme.name) + (review ? '' : '&review=1')}
+            class="flex items-center gap-2 rounded-full bg-subtle px-3 py-2 hover:bg-primary/15"
+          >
+            <Icon icon={review ? mdiApps : mdiGrid} size="18" />{review
+              ? $t('explore_browse')
+              : $t('composition_review.title')}
+          </a>
+        {/if}
+      </div>
     {/if}
   {/snippet}
-  {#if latest}
-    <SearchResults embedded collection={{ latest: true }} searchTerms={{}} />
-  {:else if query.isPending || (!selected && cover.isPending)}
-    <div class="m-4 grid grid-cols-2 gap-4 lg:grid-cols-3" aria-busy="true">
-      {#each Array.from({ length: 9 }) as _, i (i)}<div
-          class="aspect-5/4 animate-pulse rounded-2xl bg-subtle"
-        ></div>{/each}
-    </div>
-  {:else if query.isError}
-    <div role="alert" class="p-6">
-      {$t('error_loading_albums')}
-      <button type="button" class="ms-3 text-primary" onclick={() => query.refetch()}>{$t('retry')}</button>
-    </div>
-  {:else if theme}
-    {#key theme.id}
-      {#if theme.albumName === '人像照片'}
-        <PortraitGallery albumId={theme.id} />
+  {#if theme && explore}
+    {#key theme.id + authManager.user.id}
+      {#if review && topic}
+        <FramingGallery {topic} />
+      {:else if theme.id === 'portrait'}
+        <PortraitGallery {explore} />
       {:else}
-        <SearchResults embedded collection={{ albumIds: [theme.id] }} searchTerms={{}} />
+        <SearchResults embedded collection={{ explore }} searchTerms={{}} />
       {/if}
     {/key}
+  {:else if !selected && cover.isPending}
+    <div class="m-4 grid grid-cols-2 gap-4 lg:grid-cols-3" aria-busy="true">
+      {#each layout as item (item.id)}<div class="aspect-5/4 animate-pulse rounded-2xl bg-subtle"></div>{/each}
+    </div>
   {:else if !selected && cover.isError && themes.length === 0}
     <div role="alert" class="p-6">
       {$t('loading_search_results_failed')}
+      <a href={Route.explore('all')} class="ms-3 text-primary">{$t('explore_all_photos')}</a>
       <button type="button" class="ms-3 text-primary" onclick={() => cover.refetch()}>{$t('retry')}</button>
     </div>
   {:else if selected || themes.length === 0}
     <p class="py-20 text-center text-subtle">{$t('nothing_here_yet')}</p>
   {:else}
     <div class="explore-frame">
+      {#if cover.data?.themesUnavailable || cover.isError}
+        <div role="alert" class="mb-4 rounded-xl bg-subtle p-4 text-sm">
+          {$t('explore_themes_unavailable')}
+          <button
+            type="button"
+            disabled={cover.isFetching}
+            class="ms-2 font-medium text-primary"
+            onclick={() => cover.refetch()}>{$t('retry')}</button
+          >
+        </div>
+      {/if}
       <div class="mosaic">
         {#each themes as item, position (item.id)}
-          {const ids = $derived(item.id === 'latest' ? cover.data?.latest : covers.data?.[item.id])}
-          {const pool = $derived(
-            ids?.length ? ids : covers.isError && item.albumThumbnailAssetId ? [item.albumThumbnailAssetId] : [],
-          )}
           <div class="group relative isolate overflow-hidden rounded-2xl bg-neutral-800 text-white {item.shape}">
-            {#if pool.length}
-              <ExploreThemeCover albumId={item.id} name={item.albumName} ids={pool} {position} />
+            {#if item.ids.length}
+              <ExploreThemeCover albumId={item.id} name={item.title} ids={item.ids} {position} />
             {/if}
             <div class="caption pointer-events-none absolute inset-0 flex flex-col justify-end p-4 md:p-6">
-              <h2 class="font-semibold tracking-wide">{item.albumName}</h2>
+              <h2 class="font-semibold tracking-wide">{item.title}</h2>
               <p class="mt-1 text-xs text-white/80 md:text-sm">
-                {$t('collection_count', { values: { count: item.assetCount } })}
+                {$t('collection_count', { values: { count: item.total } })}
               </p>
             </div>
             <a
-              href={Route.explore(item.id === 'latest' ? 'latest' : item.albumName)}
-              aria-label={item.albumName + ' · ' + $t('view_all')}
+              href={Route.explore(item.name)}
+              aria-label={item.title + ' · ' + $t('view_all')}
               title={$t('view_all')}
-              class="absolute rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white {pool.length >
-              0
+              class="absolute rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white {item
+                .ids.length > 0
                 ? 'inset-e-2 top-2 md:inset-e-4 md:top-4'
                 : 'inset-0 p-2 md:p-4'}"
             >
@@ -184,6 +186,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: 36cqw;
+    grid-auto-flow: dense;
     gap: clamp(8px, 1.2cqw, 18px);
   }
   .hero,
@@ -221,9 +224,6 @@
     }
     .wide {
       grid-column: span 1;
-    }
-    .tile:last-child {
-      grid-column: span 2;
     }
   }
 </style>

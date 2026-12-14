@@ -11,7 +11,7 @@
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { FramingEntry } from '#lib/queries/framing.query.ts';
-  import { portraitPair, readPortraitAlbum } from '#lib/queries/portrait.query.ts';
+  import { portraitPair, readPortraitTheme } from '#lib/queries/portrait.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize, type AssetResponseDto } from '@immich/sdk';
@@ -22,12 +22,16 @@
   import { page } from '$app/state';
   import PortraitTile from './PortraitTile.svelte';
 
-  let { albumId }: { albumId: string } = $props();
+  let { explore }: { explore: { theme: string; seed: number; anchor?: string } } = $props();
+  const chunkSize = 80;
+  let visible = $state(chunkSize);
+  let missingVisible = $state(chunkSize);
+  let progress = $state<{ done: number; total: number }>();
   let rule = $state<PortraitRule | 'default'>('default');
   let anchor = $state<PortraitAnchor>('auto');
   let farthest = $state(false);
   let grid = $state(false);
-  let photos = $state.raw<Awaited<ReturnType<typeof readPortraitAlbum>>>();
+  let photos = $state.raw<Awaited<ReturnType<typeof readPortraitTheme>>>();
   let failed = $state(false);
   let request: AbortController | undefined;
   let selected = $state('');
@@ -56,11 +60,18 @@
     request?.abort();
     const { signal } = (request = new AbortController());
     failed = false;
+    progress = undefined;
     try {
-      const data = await readPortraitAlbum(albumId, authManager.user.id, signal);
+      const data = await readPortraitTheme(explore.seed, signal, (done, total) => {
+        progress = { done, total };
+      });
       if (!signal.aborted) photos = data;
     } catch {
-      if (!signal.aborted) failed = true;
+      if (!signal.aborted) {
+        // 一路失败时中止另一批请求，避免后台继续读取或覆盖重试进度。
+        request.abort();
+        failed = true;
+      }
     }
   }
   function resetPair() {
@@ -72,6 +83,7 @@
   }
   function resetScroll() {
     // 向前或向后浏览仍从新顺序的第一张开始。
+    visible = missingVisible = chunkSize;
     toolbar.parentElement?.scrollTo({ top: 0 });
   }
   function sort(value: PortraitRule | 'default') {
@@ -182,14 +194,26 @@
   {/if}
 </div>
 {#if rule === 'default' || page.params.assetId}
-  <SearchResults embedded collection={{ albumIds: [albumId] }} searchTerms={{}} />
+  <SearchResults embedded collection={{ explore }} searchTerms={{}} />
 {:else if failed}
   <p role="alert" class="p-4">
     {$t('loading_search_results_failed')}
     <button type="button" class="text-primary" onclick={load}>{$t('retry')}</button>
   </p>
 {:else if !photos}
-  <p role="status" class="p-4">{$t('portrait_sort.loading')}</p>
+  <div class="flex flex-wrap items-center gap-3 p-4">
+    <span role="status">{$t('portrait_sort.loading')}</span>
+    {#if progress && progress.total > 0}
+      <progress
+        data-testid="portrait-progress"
+        aria-label={$t('portrait_sort.loading')}
+        value={progress.done}
+        max={progress.total}
+      ></progress>
+      <span class="text-sm tabular-nums">{progress.done} / {progress.total}</span>
+    {/if}
+    <button type="button" class="px-2 py-1 text-primary" onclick={() => sort('default')}>{$t('cancel')}</button>
+  </div>
 {:else}
   <div class="px-2 pb-10">
     <p aria-live="polite" class="mb-3 text-sm text-slate-600 dark:text-slate-300">
@@ -202,7 +226,7 @@
     </p>
     {#if compareFailed}<p role="alert">{$t('loading_search_results_failed')}</p>{/if}
     <div class="portraits" data-testid="portrait-results">
-      {#each measured as { entry, measure } (entry.id)}
+      {#each measured.slice(0, visible) as { entry, measure } (entry.id)}
         {#if measure}
           <PortraitTile
             {entry}
@@ -216,6 +240,11 @@
         {/if}
       {/each}
     </div>
+    {#if visible < measured.length}
+      <button type="button" class="mx-auto block p-4 text-primary" onclick={() => (visible += chunkSize)}
+        >{$t('load_more')}</button
+      >
+    {/if}
     {#if missing}
       <details class="mt-4 pb-8" open={measured.length === 0}>
         <summary class="cursor-pointer py-2 font-medium"
@@ -223,7 +252,7 @@
         >
         <p class="mb-3 text-sm text-slate-600 dark:text-slate-300">{$t('portrait_sort.explain')}</p>
         <div class="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
-          {#each skipped as { entry } (entry.id)}
+          {#each skipped.slice(0, missingVisible) as { entry } (entry.id)}
             <button
               type="button"
               disabled={picking}
@@ -238,7 +267,7 @@
               />
             </button>
           {/each}
-          {#each photos.unavailable as id (id)}
+          {#each photos.unavailable.slice(0, Math.max(0, missingVisible - skipped.length)) as id (id)}
             <a href={Route.explore('人像照片', id)} class="overflow-hidden rounded-lg bg-black/10">
               <img
                 alt={$t('open')}
@@ -249,6 +278,11 @@
             </a>
           {/each}
         </div>
+        {#if missingVisible < missing}
+          <button type="button" class="mx-auto block p-4 text-primary" onclick={() => (missingVisible += chunkSize)}
+            >{$t('load_more')}</button
+          >
+        {/if}
       </details>
     {/if}
   </div>

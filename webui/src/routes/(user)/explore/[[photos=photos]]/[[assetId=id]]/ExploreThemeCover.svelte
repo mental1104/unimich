@@ -10,7 +10,7 @@
   let frame: HTMLAnchorElement;
   let visible = $state(false);
   let reduced = $state(true);
-  const latest = $derived(albumId === 'latest');
+  const hero = $derived(albumId === 'all');
   const key = $derived(`immich.explore.seen.${authManager.user.id}.${albumId}`);
   const cycle = $derived.by(() => {
     let history: string[] = [];
@@ -20,7 +20,7 @@
     } catch {
       /* 禁用浏览器存储时仍保留本页的轮换进度。 */
     }
-    const deck = coverCycle(ids, history, latest ? ids[0] : undefined);
+    const deck = coverCycle(ids, history, hero ? ids[0] : undefined);
     return { deck, first: deck.draw(), second: ids.length > 1 ? deck.draw() : undefined };
   });
   let current = $derived(cycle.first);
@@ -79,7 +79,7 @@
   });
   $effect(() => {
     if (!visible || reduced || ids.length < 2) return;
-    const interval = latest ? 6500 : 14_000;
+    const interval = hero ? 6500 : 14_000;
     const tick = () => {
       if (!document.hidden && !frame.matches(':hover,:focus-within') && next && ready === next) {
         current = next;
@@ -90,14 +90,14 @@
       }
       timer = setTimeout(tick, interval);
     };
-    let timer = setTimeout(tick, latest ? interval : 4200 + position * 1400);
+    let timer = setTimeout(tick, hero ? interval : 4200 + position * 1400);
     return () => clearTimeout(timer);
   });
 </script>
 
 <a
   bind:this={frame}
-  href={Route.explore(latest ? 'latest' : name, current)}
+  href={Route.explore(hero ? 'all' : name, current)}
   aria-label={name}
   class="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
 >
