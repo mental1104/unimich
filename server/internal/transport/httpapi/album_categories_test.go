@@ -47,3 +47,58 @@ func TestTimelineExclusionWrite(t *testing.T) {
 		}
 	}
 }
+
+type headingRecorder struct {
+	ports.AlbumCategoryStore
+	user, group, heading string
+	keys                 []string
+}
+
+func (s *headingRecorder) SetAlbumHeading(_ context.Context, user, group string, keys []string, heading string) (bool, error) {
+	s.user, s.group, s.keys, s.heading = user, group, keys, heading
+	return group != "stale", nil
+}
+
+func TestAlbumHeadingWrite(t *testing.T) {
+	const id = "ed2ac309-bb72-46d5-b572-b7bd09a4ebcc"
+	actor := domain.Actor{User: domain.User{ID: "owner"}}
+	store := &headingRecorder{}
+	s := Server{categories: application.NewAlbumCategories(store)}
+	call := func(payload string) error {
+		r := httptest.NewRequest(http.MethodPut, "/api/fork/album-categories/heading", strings.NewReader(payload))
+		w := httptest.NewRecorder()
+		err := s.categoryHeading(w, r, actor)
+		if err == nil && w.Code != http.StatusNoContent {
+			t.Fatal(w.Code)
+		}
+		return err
+	}
+	base := fmt.Sprintf(`{"groupName":" Trips ","keys":[%q,"smart:%s"]`, strings.ToUpper(id), id)
+	for _, heading := range []string{"City", "", strings.Repeat("旅", 60)} {
+		store.user = ""
+		if err := call(base + fmt.Sprintf(`,"heading":" %s "}`, heading)); err != nil || store.user != "owner" || store.group != "Trips" || store.heading != heading || len(store.keys) != 2 || store.keys[0] != id || store.keys[1] != "smart:"+id {
+			t.Fatalf("%+v %v", store, err)
+		}
+	}
+	store.user = ""
+	valid := base + `,"heading":"Title"}`
+	for _, bad := range []string{
+		base + "}", base + `,"heading":null}`, base + `,"heading":123}`, base + `,"heading":"a\nline"}`, base + `,"heading":"\u0000"}`,
+		base + `,"heading":"` + strings.Repeat("旅", 61) + `"}`, strings.Replace(valid, "Trips", " ", 1),
+		strings.Replace(valid, "smart:", "", 1), strings.Replace(valid, "smart:", "wrong:", 1),
+		`{"groupName":"Trips","keys":[],"heading":"City"}`,
+		`{"groupName":"Trips","keys":["` + strings.Repeat(id+`","`, 1000) + id + `"],"heading":"City"}`,
+	} {
+		if err := call(bad); err == nil || store.user != "" {
+			t.Fatalf("accepted invalid request (%d bytes)", len(bad))
+		}
+	}
+	actor.SharedLink = &domain.SharedLink{}
+	if err := call(valid); err == nil || store.user != "" {
+		t.Fatal("accepted shared link")
+	}
+	actor.SharedLink = nil
+	if f, ok := call(strings.Replace(valid, "Trips", "stale", 1)).(*domain.Fault); !ok || f.Kind != domain.Missing {
+		t.Fatal("unavailable album should return 404")
+	}
+}

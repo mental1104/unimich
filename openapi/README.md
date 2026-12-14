@@ -88,6 +88,14 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 写入仅支持 Linux 上同一导入根和挂载内、最多 64 MiB、有完整内容索引和已发布日期回执的独立外部图片。拒绝复合文件、旁车、版本和备份引用、关联相簿、自动共享命中、过期预览及目标已占用等情况。文件移动与数据库提交跨系统。遇到 409 或中断，先核对资产当前路径、文件和摘要。若有 `fork-pending-correction:<assetId>` 恢复记录，需由管理员核对原路径、目标路径、索引与日期回执后恢复一致性。禁止未经核对直接重试、反向移动或清除记录。回退程序不会撤销已经确认的文件变更。
 
+### Web 分组内的小标题
+
+`GET /api/fork/album-categories` 可返回 `headings`，由普通相簿 UUID 或 `smart:<UUID>` 对应当前用户的小标题。没有有效标题时省略该字段。只有选中具体分组时，Web 才在封面和列表中显示小标题。未设置的相簿直接排列在前面。没有额外的目录层级或默认标题。
+
+用 `PUT /api/fork/album-categories/heading` 发送 `{"groupName":"<组存储名>","keys":["<相簿键>"],"heading":"<小标题>"}`，要求 `album.update` 权限。使用分组存储名，保留用户界面上的显示别名。一次提交 1 到 1,000 个不重复的键。标题去掉两端空白后最多 60 个 UTF-16 码元，显式空串表示清除。成功返回 204。任一成员已移出该组或不再可见时，整批返回 404，不写入更改。
+
+此偏好只对本人可见。移出原组或改动组存储名后隐藏旧标题，回到原组且没有另设新标题时可再次显示。不会改动相簿名称、规则、照片、共享权限或分区归属。该扩展不改动官方 SDK。
+
 ### Web 相簿时间线排除
 
 登录账号通过 `GET /api/fork/album-categories` 读取可选的 `timelineExclusions` 字符串数组。普通相簿键为 UUID，智能相簿键为 `smart:<UUID>`。用 `PUT /api/fork/album-categories/timeline-exclusion` 发送 `{"key":"<相簿键>","enabled":true}`，成功返回 204，取消时发送 false。开启时要求有普通相簿访问权或拥有智能规则，其他账号的偏好和相簿内容不变。

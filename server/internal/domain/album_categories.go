@@ -15,6 +15,7 @@ type AlbumCategoryGroup struct {
 // AlbumCategoryState 是原两个数组的公开形状，虚拟默认大组不持久化。
 type AlbumCategoryState struct {
 	TimelineExclusions []string             `json:"timelineExclusions,omitempty"`
+	Headings           map[string]string    `json:"headings,omitempty"`
 	Labels             map[string]string    `json:"labels,omitempty"`
 	Categories         []AlbumCategory      `json:"categories"`
 	Groups             []AlbumCategoryGroup `json:"groups"`

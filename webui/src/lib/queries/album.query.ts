@@ -1,5 +1,6 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import { albumCategoriesQueryKey } from '#lib/queries/album-category.query.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { Route } from '#lib/route.ts';
 import { exploreThemes, isExploreTheme } from '#lib/utils/explore-themes.ts';
@@ -99,7 +100,17 @@ export const getAlbumMapMarkersQuery = (id: string) =>
     queryFn: ({ signal }) => getAlbumMapMarkers({ ...authManager.params, id }, { signal }),
   });
 
-export const invalidateAlbums = () => queryClient.invalidateQueries({ queryKey: albumsQueryKey });
+export const invalidateAlbums = async () => {
+  const before = queryClient.getQueryData<AlbumResponseDto[]>(albumsQueryKey);
+  await queryClient.invalidateQueries({ queryKey: albumsQueryKey });
+  const after = queryClient.getQueryData<AlbumResponseDto[]>(albumsQueryKey);
+  if (!before || !after || before === after) return;
+  // 个人小标题只在原分组内生效。单张编辑和批量移动后都要重新核对归属。
+  const groups = new Map(before.map((album) => [album.id, album.customGroupName]));
+  if (after.some((album) => groups.has(album.id) && groups.get(album.id) !== album.customGroupName)) {
+    await queryClient.invalidateQueries({ queryKey: albumCategoriesQueryKey });
+  }
+};
 
 export const invalidateAlbum = (id: string) =>
   queryClient.invalidateQueries({ queryKey: getAlbumInfoQuery(id).queryKey });

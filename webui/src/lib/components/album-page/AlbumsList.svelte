@@ -19,7 +19,7 @@
     locale,
     type AlbumViewSettings,
   } from '#lib/stores/preferences.store.ts';
-  import { albumMatcher, categoryFor, mixedEntries } from '#lib/utils/album-directory.ts';
+  import { albumMatcher, albumSections, categoryFor, mixedEntries } from '#lib/utils/album-directory.ts';
   import {
     getSelectedAlbumGroupOption,
     sortAlbums,
@@ -29,7 +29,8 @@
   } from '#lib/utils/album-utils.ts';
   import { moveCard } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
-  import { Button } from '@immich/ui';
+  import { Button, Icon } from '@immich/ui';
+  import { mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { groupBy } from 'lodash-es';
   import { onMount, type Snippet } from 'svelte';
@@ -52,6 +53,7 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
+    onEditHeading?: (heading: string) => void;
     customAlbumIds?: string[];
     smartAlbums?: SmartAlbum[];
     folders?: SearchPresetFolder[];
@@ -83,6 +85,7 @@
     directory,
     categoryId = null,
     groupName = null,
+    onEditHeading,
     customAlbumIds,
     smartAlbums = [],
     folders = [],
@@ -237,9 +240,11 @@
     custom ? [...new Set([...($customAlbumOrders[authManager.user.id] ?? []), ...custom])] : [],
   );
   function reorder(source: string, target: string) {
+    const section = sections.find(({ albums }) => albums.some((album) => album.id === source));
+    if (!section) return;
     $customAlbumOrders[authManager.user.id] = moveCard(
       savedOrder,
-      entries.map((a) => a.id),
+      section.albums.map((a) => a.id),
       source,
       target,
     );
@@ -264,6 +269,7 @@
       metrics.data?.values,
     ),
   );
+  const sections = $derived(albumSections(entries, groupName ? directory?.headings : undefined));
   // TODO get rid of this
   $effect(() => {
     albumGroupIds = groupedAlbums.map(({ id }) => id);
@@ -284,6 +290,22 @@
     await Promise.allSettled(albumsToRemove.map((album) => handleDeleteAlbum(album, { prompt: false, notify: false })));
   };
 </script>
+
+{#snippet sectionHeading(heading: string)}
+  <div class="group mt-5 -mb-1 flex items-center gap-2">
+    <h3 class="text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">{heading}</h3>
+    {#if onEditHeading && !selectionMode}
+      <button
+        type="button"
+        aria-label={$t('album_heading_edit')}
+        title={$t('album_heading_edit')}
+        class="shrink-0 rounded-full p-1.5 text-gray-500 hover:bg-subtle hover:text-immich-primary focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 dark:text-gray-300 dark:hover:text-immich-dark-primary"
+        onclick={() => onEditHeading?.(heading)}><Icon icon={mdiPencilOutline} size="16" /></button
+      >
+    {/if}
+    <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
+  </div>
+{/snippet}
 
 {#snippet smartCard(entry: SmartAlbum)}
   <svelte:boundary>
@@ -311,7 +333,9 @@
       class="mt-2 text-sm text-immich-primary dark:text-immich-dark-primary"
       onclick={() => metrics.refetch()}>{$t('errors.something_went_wrong')} · {$t('retry')}</button
     >{/if}
-  {#if onMove && entries.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
+  {#if onMove && sections.some((s) => s.albums.length > 1)}<p class="mt-2 text-sm text-subtle">
+      {$t('drag_to_reorder')}
+    </p>{/if}
   {#if flat}
     {#key JSON.stringify([filteredAlbums.map((a) => a.id), ratings, shuffleSeed, oldest])}
       <SearchResults
@@ -324,21 +348,24 @@
   {:else if userSettings.view === AlbumViewMode.Cover}
     <!-- Album Cards -->
     {#if albumGroupOption === AlbumGroupBy.None}
-      <AlbumCardGroup
-        {onMove}
-        {exclusions}
-        {groupDrag}
-        albums={entries}
-        {smartCard}
-        {showOwner}
-        showDateRange
-        showItemCount
-        {selectionMode}
-        {selectedAlbumIds}
-        {onAlbumSelect}
-        {compact}
-        {coversOnly}
-      />
+      {#each sections as section (section.heading)}
+        {#if section.heading}{@render sectionHeading(section.heading)}{/if}
+        <AlbumCardGroup
+          {onMove}
+          {exclusions}
+          {groupDrag}
+          albums={section.albums}
+          {smartCard}
+          {showOwner}
+          showDateRange
+          showItemCount
+          {selectionMode}
+          {selectedAlbumIds}
+          {onAlbumSelect}
+          {compact}
+          {coversOnly}
+        />
+      {/each}
     {:else}
       {#each groupedAlbums as albumGroup (albumGroup.id)}
         <AlbumCardGroup
@@ -363,7 +390,8 @@
       {onMove}
       {exclusions}
       {groupDrag}
-      {entries}
+      {sections}
+      {sectionHeading}
       {smartCard}
       {groupedAlbums}
       {albumGroupOption}

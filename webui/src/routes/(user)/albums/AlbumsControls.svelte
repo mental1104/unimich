@@ -47,6 +47,7 @@
     onSelectAll: () => void;
     onSetSelectionMode: (enabled: boolean) => void;
     onClearSelection: () => void;
+    onSetHeading?: () => void;
   }
 
   let {
@@ -66,6 +67,7 @@
     onSelectAll,
     onSetSelectionMode,
     onClearSelection,
+    onSetHeading,
   }: Props = $props();
 
   const flipOrdering = (ordering: string) => {
@@ -196,6 +198,10 @@
   >
     <Text class="hidden md:block">{$t('set_custom_group_count', { values: { count: selectedAlbumIds.length } })}</Text>
   </Button>
+{/if}
+
+{#if selectionMode && onSetHeading}
+  <Button size="small" variant="ghost" onclick={onSetHeading}>{$t('album_heading_set')}</Button>
 {/if}
 
 {#if ownedSelectedAlbums.length > 0}

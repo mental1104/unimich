@@ -137,3 +137,16 @@ export function mixedEntries(
   });
   return result;
 }
+
+// 未标注的相簿直接排在前面。其余小标题按首张卡片出现的先后排列，段内沿用当前排序。
+export function albumSections(entries: DirectoryAlbum[], headings?: Record<string, string>) {
+  if (!headings) return [{ heading: '', albums: entries }];
+  const parts = new Map<string, DirectoryAlbum[]>([['', []]]);
+  for (const entry of entries) {
+    const heading = headings[entry.id]?.trim() ?? '';
+    const albums = parts.get(heading);
+    if (albums) albums.push(entry);
+    else parts.set(heading, [entry]);
+  }
+  return [...parts].filter(([, albums]) => albums.length > 0).map(([heading, albums]) => ({ heading, albums }));
+}

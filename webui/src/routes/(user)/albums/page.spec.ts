@@ -275,7 +275,9 @@ test('finds smart albums in All and keeps rule IDs out of ordinary album operati
 }) => {
   data.addAlbums(factory.album({ albumName: 'Regular' }));
   const id = '44444444-4444-4444-8444-444444444444';
-  smartAlbums = [{ id, name: 'Steam', conditions: { city: 'Kyoto' }, coverAssetId: id }];
+  const cover = factory.asset();
+  data.addAssets(cover);
+  smartAlbums = [{ id, name: 'Steam', conditions: { city: 'Kyoto' }, coverAssetId: cover.id }];
   await render(Page, load);
   await settle();
   const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });
@@ -300,7 +302,9 @@ test('moves an existing rule into a regular group and shares its category and se
   directory = { categories: [{ id: 'games', name: 'Games' }], groups: [{ groupName: 'Steam', categoryId: 'games' }] };
   data.addAlbums(factory.album({ albumName: 'Regular', customGroupName: 'Steam' }));
   const id = crypto.randomUUID();
-  smartAlbums = [{ id, name: 'Smart', coverAssetId: id, conditions: { city: 'Kyoto' } }];
+  const cover = factory.asset();
+  data.addAssets(cover);
+  smartAlbums = [{ id, name: 'Smart', coverAssetId: cover.id, conditions: { city: 'Kyoto' } }];
   await render(Page, load);
   await settle();
   const toolbar = page.getByRole('group', { name: 'album_management_toolbar' });

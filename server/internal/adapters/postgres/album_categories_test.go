@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/ports"
+	"maps"
 	"os"
 	"testing"
 
@@ -68,9 +69,9 @@ func TestAlbumGroupNamespace(t *testing.T) {
 	defer pool.Close()
 	_, e = pool.Exec(ctx, `
  CREATE TABLE public."user"(id text PRIMARY KEY);
- CREATE TABLE public.album(id int,"deletedAt" timestamp,"customGroupName" text);
- CREATE TABLE public.album_user("albumId" int,"userId" text);
- CREATE TABLE public.fork_search_preset("userId" text,"folderId" int);
+ CREATE TABLE public.album(id uuid,"deletedAt" timestamp,"customGroupName" text);
+ CREATE TABLE public.album_user("albumId" uuid,"userId" text);
+ CREATE TABLE public.fork_search_preset(id uuid, "userId" text,"folderId" int);
  CREATE TABLE public.fork_search_preset_folder(id int,"userId" text,name text);
  CREATE TABLE public.fork_album_category(id text,"userId" text,name text);
  CREATE TABLE public.fork_album_group_category("userId" text,"groupName" text,"categoryId" text,PRIMARY KEY("userId","groupName"));
@@ -102,4 +103,62 @@ func TestAlbumGroupNamespace(t *testing.T) {
 	if e != nil || len(state.Groups) != 0 || len(state.Labels) != 0 {
 		t.Fatalf("%+v %v", state, e)
 	}
+
+	t.Run("headings", func(t *testing.T) {
+		const regular = "01000000-0000-4000-8000-000000000001"
+		const smart = "smart:02000000-0000-4000-8000-000000000002"
+		const group = "Winter (2)"
+		exec := func(q string) {
+			t.Helper()
+			if _, e := pool.Exec(ctx, q); e != nil {
+				t.Fatal(e)
+			}
+		}
+		exec(`INSERT INTO public.album VALUES('01000000-0000-4000-8000-000000000001',NULL,'Winter (2)');
+  INSERT INTO public.album_user SELECT id,'owner' FROM public.album;
+  INSERT INTO public.album_user SELECT id,'other' FROM public.album;
+  INSERT INTO public.fork_search_preset VALUES ('02000000-0000-4000-8000-000000000002','owner',2);
+  INSERT INTO public.user_metadata VALUES('owner','fork-timeline:example','true');`)
+		set := func(user, scope, title string, want bool, keys ...string) {
+			t.Helper()
+			if ok, err := s.SetAlbumHeading(ctx, user, scope, keys, title); err != nil || ok != want {
+				t.Fatalf("%v %v", ok, err)
+			}
+		}
+		check := func(user string, want map[string]string) {
+			t.Helper()
+			state, err := s.AlbumCategoryState(ctx, user)
+			if err != nil || !maps.Equal(state.Headings, want) {
+				t.Fatalf("%+v %v", state, err)
+			}
+			if user == "owner" && (len(state.TimelineExclusions) != 1 || state.TimelineExclusions[0] != "example") {
+				t.Fatal(state)
+			}
+		}
+		check("owner", nil)
+		set("owner", "Winter", "City", false, regular, smart)
+		set("owner", group, "City", true, regular, smart)
+		check("owner", map[string]string{regular: "City", smart: "City"})
+		check("other", nil)
+		set("other", group, "Private", false, regular, smart)
+		check("other", nil)
+		set("other", group, "Private", true, regular)
+		set("owner", group, "New", true, smart)
+		check("owner", map[string]string{regular: "City", smart: "New"})
+		set("owner", group, "", true, regular)
+		set("owner", group, "", true, regular)
+		check("owner", map[string]string{smart: "New"})
+		check("other", map[string]string{regular: "Private"})
+		exec(`UPDATE public.album SET "customGroupName"='Winter'`)
+		set("owner", group, "", false, regular, smart)
+		check("owner", map[string]string{smart: "New"})
+		check("other", nil)
+		exec(`UPDATE public.fork_search_preset SET "folderId"=1`)
+		check("owner", nil)
+		set("owner", "Winter", "New", true, regular, smart)
+		exec(`DELETE FROM public.album_user WHERE "userId"='owner'; DELETE FROM public.fork_search_preset`)
+		check("owner", nil)
+		exec(`UPDATE public.album SET "deletedAt"=now()`)
+		set("other", "Winter", "Title", false, regular)
+	})
 }

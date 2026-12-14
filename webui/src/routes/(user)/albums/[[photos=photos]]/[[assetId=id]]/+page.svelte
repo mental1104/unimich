@@ -10,6 +10,7 @@
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import AlbumCategoryModal from '#lib/modals/AlbumCategoryModal.svelte';
+  import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
@@ -306,6 +307,40 @@
     ),
   );
 
+  // 整段改名包含搜索和共享筛选暂时隐藏的同组相簿。批量设置只处理明确选中的相簿。
+  const headingKeys = $derived(
+    new Set(
+      groupName
+        ? [...allAlbums, ...smartAlbums]
+            .filter((album) => album.customGroupName?.trim() === groupName)
+            .map((album) => album.id)
+        : [],
+    ),
+  );
+  const canSetHeading = $derived(
+    !!groupName &&
+      !!directory.data &&
+      !directory.isError &&
+      selectedAlbumIds.length > 0 &&
+      selectedAlbumIds.every((id) => headingKeys.has(id)),
+  );
+  async function editHeading(section?: string) {
+    if (!groupName || !directory.data || directory.isError) return;
+    const headings = directory.data.headings ?? {};
+    const keys = section ? [...headingKeys].filter((id) => headings[id] === section) : [...selectedAlbumIds];
+    if (keys.length === 0 || keys.some((key) => !headingKeys.has(key))) return;
+    const choices = [...new Set([...headingKeys].map((key) => headings[key]).filter(Boolean))];
+    const saved = await modalManager.show(AlbumHeadingModal, {
+      groupName,
+      label: groupLabel(directory.data, groupName),
+      keys,
+      headings,
+      choices,
+      editing: !!section,
+    });
+    if (saved && !section) selectedAlbumIds = [];
+  }
+
   const toggleAlbumSelection = (albumId: string) => {
     selectedAlbumIds = selectedAlbumIds.includes(albumId)
       ? selectedAlbumIds.filter((id) => id !== albumId)
@@ -382,6 +417,7 @@
         {onReset}
         onSelectAll={selectAllAlbums}
         onSetSelectionMode={setSelectionMode}
+        onSetHeading={canSetHeading ? () => editHeading() : undefined}
         onClearSelection={() => (selectedAlbumIds = [])}
       />
       {#if flat && hasRegular && !selectionMode}<AlbumPhotoLayout {layout} />{/if}
@@ -533,6 +569,7 @@
             bind:selectableAlbumIds
             {searchQuery}
             directory={directory.data}
+            onEditHeading={editHeading}
             {categoryId}
             {groupName}
             compact

@@ -8,12 +8,13 @@ import (
 	"strings"
 )
 
-// albumCategoryRoutes 注册六个真实个人目录入口；共享成员可维护自己的目录，不修改相簿实体。
+// albumCategoryRoutes 注册个人目录入口；共享成员可维护自己的目录，不修改相簿实体。
 func (s *Server) albumCategoryRoutes(r chi.Router) {
 	p := "/api/fork/album-categories"
 	s.route(r, "GET", p, "album.read", false, s.categoryState)
 	s.route(r, "POST", p, "album.create", false, s.categoryCreate)
 	s.route(r, "PUT", p+"/timeline-exclusion", "album.update", false, s.categoryExclusion)
+	s.route(r, "PUT", p+"/heading", "album.update", false, s.categoryHeading)
 	s.route(r, "PUT", p+"/group", "album.update", false, s.categoryAssign)
 	s.route(r, "PATCH", p+"/{id}", "album.update", false, s.categoryRename)
 	s.route(r, "DELETE", p+"/{id}", "album.delete", false, s.categoryDelete)
@@ -130,6 +131,43 @@ func (s *Server) categoryExclusion(w http.ResponseWriter, r *http.Request, actor
 		return invalidBody()
 	}
 	if err := s.categories.SetTimelineExclusion(r.Context(), actor, strings.ToLower(input.Key), *input.Enabled); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// 标题必须显式传入，避免漏字段时意外清除已有标题。
+func (s *Server) categoryHeading(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	var input struct {
+		Group   json.RawMessage `json:"groupName"`
+		Keys    []string        `json:"keys"`
+		Heading json.RawMessage `json:"heading"`
+	}
+	if err := decode(r, &input); err != nil {
+		return err
+	}
+	group, err := presetText(input.Group, 1, int(^uint(0)>>1), true)
+	if err != nil || strings.ContainsRune(group, 0) || actor.SharedLink != nil || len(input.Keys) == 0 || len(input.Keys) > 1000 {
+		return invalidBody()
+	}
+	heading, err := presetText(input.Heading, 0, 60, true)
+	if err != nil || strings.ContainsAny(heading, "\x00\r\n") {
+		return invalidBody()
+	}
+	seen := make(map[string]bool, len(input.Keys))
+	for i, k := range input.Keys {
+		if !collectionID.MatchString(strings.TrimPrefix(k, "smart:")) {
+			return invalidBody()
+		}
+		key := strings.ToLower(k)
+		if seen[key] {
+			return invalidBody()
+		}
+		seen[key] = true
+		input.Keys[i] = key
+	}
+	if err = s.categories.SetAlbumHeading(r.Context(), actor, group, input.Keys, heading); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

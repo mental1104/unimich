@@ -1,3 +1,11 @@
+2026-12-14｜Web 相册分组内的个人小标题
+- 来源 dev 0ec8c45a4，在本轮工作区构建。对照官方 v3.4.2 的 AlbumsList，未同步上游。保留 Fork 的分区、分组、智能相簿和自定义排序。相册路由、AlbumsControls、AlbumHeadingModal、AlbumsList、AlbumsTable、album-directory、相册查询和中英文文案支持在具体分组内多选普通与智能相簿设置小标题，也可编辑或移除整段标题。
+- 封面和列表按同名标题合并，段内沿用当前排序，手动排序限定在段内。未设置的相簿排在前面，无占位标题。全部清除后恢复原布局，不增加导航层级，不改变平铺、相簿归属或照片。小标题只对本人可见，离开原组或修改组存储名后隐藏旧标题。
+- Go 各层 album_categories.go 复用 user_metadata，GET /api/fork/album-categories 增加可选 headings，PUT /api/fork/album-categories/heading 按账号和当前组一次校验并保存全批。详见 openapi/README.md。没有数据库迁移，官方 API、SDK、worker 和原生客户端未改。
+- Mac mini 内置 SSD 复用构建缓存。Go HTTP 定向 6 项、go vet、隔离 PostgreSQL 17.11 的空组可见性、分组隔离与小标题读写检查通过。Web 3.4.2 的 ESLint、tsc、Svelte 检查、Vitest 25 项和生产构建通过。Chromium 156.0.8078.4 模拟接口测试本地 30 项通过，含临时中文宽窄屏检查。NAS 页面首轮 29 项通过，已有混排最早日期断言出现一次不符，单测重跑 5 次及完整 30 项复测通过，原因未复现。未用真实账号写入，Safari、iOS 和其他客户端未验证。
+- Apple Container 构建 linux/amd64，NAS 导入并运行 unimich-api:album-headings-1214-r1，配置摘要 28d89489420b 与构建一致。Web 部署核对 1482 个文件，线上入口摘要 bf2c851ce523。服务健康，未登录目录读取和小标题写入均返回 401。核验后已自动回收本机镜像及约 441 MiB 传输包，清理本轮约 73 MiB 测试产物和 85 MiB 临时构建与验证文件，保留摘要、验证记录及回退资料。
+- 如目录显示或权限异常，恢复 NAS 的 web-album-headings-20261214/previous.tar.gz 和 album-headings-1214/api-r1.previous，重新部署 pending-groups-1214-r1 并核验入口和服务健康。保留个人标题记录，旧版忽略该偏好。
+
 2026-12-14｜历史照片白平衡补提完成及 iPad 安装复核
 - 续接 dev ae24ea051，在 b101e83a0 复核，沿用官方 v3.4.2，未同步上游。沿用 Fork 的 Worker 元数据提取、单张详情权限和账号缓存。本次补充运行记录，未改 API、数据库结构或客户端代码。
 - 暂停后按原片版本续读余下 70367 张。142574 张在线未删除照片逐张比对一致，读取错误、漏写和冲突均为 0。92203 条新增记录全部按资产及更新标识复核。模式 92203 张，色温 82026 张，微调 45446 张，三项齐全 43474 张，另有 50371 张未读到可用字段。按线上 Worker 的完整参数重读 26 张，结果一致。

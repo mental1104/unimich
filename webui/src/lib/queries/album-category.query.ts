@@ -6,6 +6,7 @@ import { SvelteSet } from 'svelte/reactivity';
 /** 个人目录只包含可选父节点与原分组名称的对应关系；缺少映射表示默认。 */
 export interface AlbumCategoryState {
   timelineExclusions?: string[];
+  headings?: Record<string, string>;
   labels?: Record<string, string>;
   categories: { id: string; name: string }[];
   groups: { groupName: string; categoryId: string }[];
@@ -30,6 +31,7 @@ export const getAlbumCategoriesQuery = () =>
 
 /** 大组管理的单次写命令，不修改官方API和手机SDK。 */
 export type AlbumCategoryCommand =
+  | { method: 'PUT'; groupName: string; keys: string[]; heading: string }
   | { method: 'PUT'; key: string; enabled: boolean }
   | { method: 'POST'; name: string }
   | { method: 'PATCH'; id: string; name: string }
@@ -38,19 +40,22 @@ export type AlbumCategoryCommand =
 
 /** @param command 当前用户目录的一次操作。@returns 写入完成；失败拒绝且不更新缓存。 */
 export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise<void> {
+  const { method, ...body } = command;
   const suffix =
     command.method === 'PUT'
       ? 'key' in command
         ? '/timeline-exclusion'
-        : '/group'
+        : 'heading' in command
+          ? '/heading'
+          : '/group'
       : 'id' in command
         ? `/${command.id}`
         : '';
   const response = await fetch(`${getBaseUrl()}/fork/album-categories${suffix}`, {
-    method: command.method,
+    method,
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: command.method === 'DELETE' ? undefined : JSON.stringify(command),
+    body: command.method === 'DELETE' ? undefined : JSON.stringify('heading' in command ? body : command),
   });
   if (!response.ok) throw new Error(`Album category update failed: ${response.status}`);
 }

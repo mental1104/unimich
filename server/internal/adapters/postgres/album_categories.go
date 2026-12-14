@@ -11,7 +11,18 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 )
 
-// AlbumCategoryState 在 ctx 下读取 userID 的两份原投影，不宣称跨查询事务快照。
+// 读写均按当前账号可见的分组存储名检查。改名、移出原组、删除或失去权限后不展示旧标题。
+const albumHeadingMembers = `WITH members AS (
+ SELECT a.id::text AS k, trim(a."customGroupName") AS grp
+ FROM album a JOIN album_user u ON u."albumId"=a.id
+ WHERE u."userId"=$1 AND a."deletedAt" IS NULL
+ UNION ALL
+ SELECT 'smart:'||p.id::text,trim(f.name)
+ FROM fork_search_preset p JOIN fork_search_preset_folder f ON f.id=p."folderId" AND f."userId"=p."userId"
+ WHERE p."userId"=$1
+)`
+
+// AlbumCategoryState 在 ctx 下读取 userID 的个人目录，不宣称跨查询事务快照。
 func (s *MediaStore) AlbumCategoryState(ctx context.Context, userID string) (domain.AlbumCategoryState, error) {
 	state := domain.AlbumCategoryState{Categories: []domain.AlbumCategory{}, Groups: []domain.AlbumCategoryGroup{}}
 	categories, e := s.q.AlbumCategories(ctx, userID)
@@ -40,11 +51,13 @@ func (s *MediaStore) AlbumCategoryState(ctx context.Context, userID string) (dom
 			state.Labels[r.StorageKey] = r.Label
 		}
 	}
-	rowsEx, err := s.pool.Query(ctx, `SELECT substr(key,length('fork-timeline:')+1) FROM user_metadata WHERE "userId"=$1 AND key LIKE 'fork-timeline:%' ORDER BY key`, userID)
-	if err != nil {
-		return state, err
-	}
-	state.TimelineExclusions, err = pgx.CollectRows(rowsEx, pgx.RowTo[string])
+	err = s.pool.QueryRow(ctx, albumHeadingMembers+`
+ SELECT ARRAY(SELECT substr(key,length('fork-timeline:')+1) FROM user_metadata
+              WHERE "userId"=$1 AND key LIKE 'fork-timeline:%' ORDER BY key),
+ (SELECT jsonb_object_agg(m.k,u.value->>'heading')
+  FROM user_metadata u JOIN members m ON u.key='fork-album-heading:'||m.k AND u.value->>'groupName'=m.grp
+  WHERE u."userId"=$1 AND u.key LIKE 'fork-album-heading:%' AND m.grp<>'' AND u.value->>'heading'<>'')`,
+		userID).Scan(&state.TimelineExclusions, &state.Headings)
 	return state, err
 }
 
@@ -184,4 +197,23 @@ func (s *MediaStore) SetTimelineExclusion(ctx context.Context, user, key string,
  OR EXISTS(SELECT 1 FROM fork_search_preset p WHERE p."userId"=$1 AND 'smart:'||p.id::text=$2)
  ON CONFLICT ("userId",key) DO UPDATE SET value=excluded.value`, user, key)
 	return res.RowsAffected() > 0, err
+}
+
+// 一个语句内核对全批归属并写入，只覆盖选中的个人记录。清除不存在的标题也可成功。
+func (s *MediaStore) SetAlbumHeading(ctx context.Context, user, group string, keys []string, heading string) (bool, error) {
+	const validation = albumHeadingMembers + `, selected AS (
+  SELECT 'fork-album-heading:'||k AS key FROM members WHERE grp=$2 AND grp<>'' AND k=ANY($3::text[])
+ ), valid AS (SELECT count(*)=cardinality($3::text[]) AND count(*)>0 AS ok FROM selected)`
+	var ok bool
+	err := s.pool.QueryRow(ctx, validation+`,
+ cleared AS (
+  DELETE FROM user_metadata WHERE "userId"=$1 AND $4::text='' AND (SELECT ok FROM valid)
+   AND key IN (SELECT key FROM selected)
+ ), saved AS (
+  INSERT INTO user_metadata("userId",key,value)
+  SELECT $1,key,jsonb_build_object('groupName',$2::text,'heading',$4::text) FROM selected
+  WHERE $4<>'' AND (SELECT ok FROM valid) ORDER BY key
+  ON CONFLICT ("userId",key) DO UPDATE SET value=excluded.value
+ ) SELECT ok FROM valid`, user, group, keys, heading).Scan(&ok)
+	return ok, err
 }

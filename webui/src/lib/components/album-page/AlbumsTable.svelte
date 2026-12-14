@@ -2,6 +2,7 @@
   import AlbumTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
   import AlbumTableRow from '#lib/components/album-page/AlbumsTableRow.svelte';
   import { AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
+  import type { albumSections } from '#lib/utils/album-directory.ts';
   import {
     isAlbumGroupCollapsed,
     sortOptionsMetadata,
@@ -21,7 +22,8 @@
     groupDrag?: boolean;
     onMove?: MoveCard;
     smartCard?: Snippet<[SmartAlbum]>;
-    entries: (AlbumGroup['albums'][number] | SmartAlbum)[];
+    sections: ReturnType<typeof albumSections>;
+    sectionHeading: Snippet<[string]>;
     groupedAlbums: AlbumGroup[];
     albumGroupOption?: string;
     selectionMode?: boolean;
@@ -34,7 +36,8 @@
     exclusions,
     groupDrag = false,
     smartCard,
-    entries,
+    sections,
+    sectionHeading,
     groupedAlbums,
     albumGroupOption = AlbumGroupBy.None,
     selectionMode = false,
@@ -54,28 +57,36 @@
     </tr>
   </thead>
   {#if albumGroupOption === AlbumGroupBy.None}
-    <tbody
-      use:cardReorder={onMove}
-      class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg"
-    >
-      {#each entries as album (album.id)}
-        {#if 'preset' in album}<tr
-            draggable={onMove || groupDrag ? true : undefined}
-            data-group-album-id={groupDrag ? album.id : undefined}
-            data-order-id={onMove ? album.id : undefined}
-            class="block w-full"><td class="block w-full">{@render smartCard?.(album)}</td></tr
-          >{:else}
-          <AlbumTableRow
-            {exclusions}
-            {groupDrag}
-            reorderable={!!onMove}
-            {album}
-            {selectionMode}
-            {selectedAlbumIds}
-            {onAlbumSelect}
-          />{/if}
-      {/each}
-    </tbody>
+    {#each sections as section (section.heading)}
+      {#if section.heading}
+        <tbody class="block w-full"
+          ><tr class="block"><th class="block pb-2" scope="rowgroup">{@render sectionHeading(section.heading)}</th></tr
+          ></tbody
+        >
+      {/if}
+      <tbody
+        use:cardReorder={onMove}
+        class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg"
+      >
+        {#each section.albums as album (album.id)}
+          {#if 'preset' in album}<tr
+              draggable={onMove || groupDrag ? true : undefined}
+              data-group-album-id={groupDrag ? album.id : undefined}
+              data-order-id={onMove ? album.id : undefined}
+              class="block w-full"><td class="block w-full">{@render smartCard?.(album)}</td></tr
+            >{:else}
+            <AlbumTableRow
+              {exclusions}
+              {groupDrag}
+              reorderable={!!onMove}
+              {album}
+              {selectionMode}
+              {selectedAlbumIds}
+              {onAlbumSelect}
+            />{/if}
+        {/each}
+      </tbody>
+    {/each}
   {:else}
     {#each groupedAlbums as albumGroup (albumGroup.id)}
       {const isCollapsed = $derived(isAlbumGroupCollapsed($albumViewSettings, albumGroup.id))}

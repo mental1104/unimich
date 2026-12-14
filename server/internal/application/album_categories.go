@@ -72,3 +72,12 @@ func (s *AlbumCategories) SetTimelineExclusion(ctx context.Context, actor domain
 	}
 	return err
 }
+
+// SetAlbumHeading 只修改个人排列，成员不存在、不可见或已移出时均拒绝整批。
+func (s *AlbumCategories) SetAlbumHeading(ctx context.Context, actor domain.Actor, group string, keys []string, heading string) error {
+	ok, err := s.store.SetAlbumHeading(ctx, actor.User.ID, group, keys, heading)
+	if err == nil && !ok {
+		return fault(domain.Missing, "Album group or member not found")
+	}
+	return err
+}
