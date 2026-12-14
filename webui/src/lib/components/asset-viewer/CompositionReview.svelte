@@ -6,7 +6,7 @@
   import { matchesAspect, samplePreview, validHistogram, type PhotoExif } from '#lib/utils/photo-review.ts';
   import { AssetMediaSize, getFaces, type AssetFaceResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
-  import { mdiClose, mdiCrop, mdiCrosshairs, mdiGrid, mdiRestore } from '@mdi/js';
+  import { mdiClose, mdiCrop, mdiCrosshairs, mdiGrid, mdiInformationOutline, mdiRestore } from '@mdi/js';
   import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import PortraitReadout from './PortraitReadout.svelte';
@@ -44,9 +44,21 @@
     message?: string;
     feedback?: Snippet;
     busy?: boolean;
+    ondetails?: () => void;
     onclose: () => void;
   }
-  let { asset, analysis, ranked, manual, onpoint, onclose, message, feedback, busy = false }: Props = $props();
+  let {
+    asset,
+    analysis,
+    ranked,
+    manual,
+    onpoint,
+    onclose,
+    ondetails,
+    message,
+    feedback,
+    busy = false,
+  }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let width = $state(0);
@@ -327,6 +339,11 @@
     <Icon icon={mdiGrid} size="22" />
     <h2>{$t('composition_review.title')}</h2>
     <span>{asset.originalFileName}</span>
+    {#if ondetails}
+      <button type="button" data-testid="composition-details" onclick={ondetails}>
+        <Icon icon={mdiInformationOutline} size="20" />{$t('info')}
+      </button>
+    {/if}
     <button type="button" aria-label={$t('close')} onclick={onclose}><Icon icon={mdiClose} size="22" /></button>
   </header>
   <div class="review">

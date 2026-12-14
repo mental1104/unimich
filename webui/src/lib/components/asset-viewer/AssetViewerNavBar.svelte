@@ -111,7 +111,7 @@
 </script>
 
 {#if reviewId && reviewId === asset.id && canReview}
-  <FramingDialog id={reviewId} onclose={() => (reviewId = '')} />
+  <FramingDialog id={reviewId} onclose={() => (reviewId = '')} ondetails={() => (reviewId = '')} />
 {/if}
 
 <CommandPaletteDefaultProvider name={$t('assets')} actions={withoutIcons([Close, Cast, ...Object.values(Actions)])} />

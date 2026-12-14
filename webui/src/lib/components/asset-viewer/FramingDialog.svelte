@@ -5,6 +5,7 @@
     type PortraitAnchor,
     type PortraitRule,
   } from '#lib/components/asset-viewer/portrait-ranking.ts';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import {
@@ -17,23 +18,30 @@
     type Label,
     type Topic,
   } from '#lib/queries/framing.query.ts';
+  import { Route } from '#lib/route.ts';
+  import { handlePromiseError } from '#lib/utils.ts';
   import { AssetTypeEnum, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiCheck, mdiClose, mdiHelp, mdiRestore, mdiStarOutline } from '@mdi/js';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { SvelteURL } from 'svelte/reactivity';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
 
   let {
     id,
     topic,
     ranking,
     onclose,
+    ondetails,
     onchange,
   }: {
     id: string;
     topic?: Topic;
     ranking?: { rule: PortraitRule; anchor: PortraitAnchor };
     onclose: () => void;
+    ondetails?: () => void;
     onchange?: (entry: FramingEntry) => void;
   } = $props();
   let asset = $state.raw<AssetResponseDto>();
@@ -42,6 +50,21 @@
   let retry = $state(0);
   let busy = $state(false);
   let message = $state('');
+  const canOpenDetails = $derived(!!ondetails || page.url.pathname.startsWith(Route.explore()));
+  function openDetails() {
+    if (!asset?.hasMetadata) return;
+    if (!assetViewerManager.isShowDetailPanel) assetViewerManager.toggleDetailPanel();
+    if (ondetails) {
+      ondetails();
+      return;
+    }
+    // 在同一探索主题打开标准查看器，关闭大图后恢复原来的构图排序和位置。
+    const url = new SvelteURL(Route.explore(undefined, id), page.url.href);
+    url.search = page.url.search;
+    url.searchParams.delete('review');
+    onclose();
+    handlePromiseError(goto(url, { reset: false }));
+  }
   const chosen = $derived(topic ?? (entry && entry.snow > entry.portrait ? 'snow' : 'portrait'));
   const ranked = $derived(
     ranking && entry
@@ -111,6 +134,7 @@
     {message}
     {busy}
     {onclose}
+    ondetails={canOpenDetails && asset.hasMetadata ? openDetails : undefined}
     onpoint={(manual) => void update({ topic: chosen, manual })}
   >
     {#snippet feedback()}
