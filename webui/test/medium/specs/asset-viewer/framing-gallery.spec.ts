@@ -89,17 +89,18 @@ test('Photo review keeps its three activities while Explore themes open composit
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'explore_all_photos', exact: true })).toBeVisible();
   expect(requests).toHaveLength(0);
-  const home = page
-    .getByRole('navigation', { name: 'primary' })
-    .getByRole('link', { name: 'photography.title', exact: true });
+  const nav = page.getByRole('navigation', { name: 'primary' });
+  await expect(nav.getByRole('link', { name: 'photography.title', exact: true })).toHaveCount(0);
+  const home = main.locator('a[href="' + Route.photography() + '"]');
   await expect(home).toHaveAttribute('href', Route.photography());
   await home.click();
   await expect(page).toHaveURL(Route.photography());
-  await expect(home).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'explore', exact: true })).toHaveAttribute('aria-current', 'page');
   for (const topic of ['subjects', 'lighting', 'scenes']) {
     await expect(main.getByTestId('review-' + topic)).toHaveAttribute('href', Route.photography(topic));
   }
-  await expect(main.getByRole('link')).toHaveCount(3);
+  await expect(main.getByRole('link')).toHaveCount(4);
+  await expect(main.getByRole('link', { name: 'explore', exact: true })).toHaveAttribute('href', Route.explore());
   expect(requests).toHaveLength(0);
 
   await page.goto(Route.explore('雪山'));

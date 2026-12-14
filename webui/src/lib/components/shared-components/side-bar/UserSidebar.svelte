@@ -15,8 +15,6 @@
   import {
     mdiAccount,
     mdiAccountOutline,
-    mdiCamera,
-    mdiCameraOutline,
     mdiCards,
     mdiCardsOutline,
     mdiCompass,
@@ -56,13 +54,12 @@
 <Sidebar ariaLabel={$t('primary')}>
   <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
 
-  <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiCompassOutline} activeIcon={mdiCompass} />
-
   <NavbarItem
-    title={$t('photography.title')}
-    href={Route.photography()}
-    icon={mdiCameraOutline}
-    activeIcon={mdiCamera}
+    title={$t('explore')}
+    href={Route.explore()}
+    icon={mdiCompassOutline}
+    activeIcon={mdiCompass}
+    active={page.url.pathname.startsWith(Route.explore()) || page.url.pathname.startsWith(Route.photography())}
   />
 
   <SidebarGroupHeader

@@ -7,7 +7,7 @@
   import { Route } from '#lib/route.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { Icon } from '@immich/ui';
-  import { mdiApps, mdiArrowLeft, mdiGrid } from '@mdi/js';
+  import { mdiApps, mdiArrowLeft, mdiCameraOutline, mdiGrid } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { throttle } from 'lodash-es';
   import { untrack } from 'svelte';
@@ -106,6 +106,20 @@
       </div>
     {/if}
   {/snippet}
+  {#if !selected}
+    <a
+      href={Route.photography()}
+      class="mx-auto mb-4 flex max-w-[1500px] items-center gap-4 rounded-2xl bg-subtle p-5 text-primary hover:bg-primary/10"
+    >
+      <Icon icon={mdiCameraOutline} size="30" />
+      <div>
+        <h2 class="text-lg font-semibold">{$t('photography.title')}</h2>
+        <p class="mt-1 text-sm text-subtle">
+          {$t('photography.subjects')} · {$t('photography.lighting')} · {$t('photography.scenes')}
+        </p>
+      </div>
+    </a>
+  {/if}
   {#if theme && explore}
     {#key theme.id + authManager.user.id}
       {#if review && topic}

@@ -68,7 +68,7 @@ test('explore opens dynamic themes, splits mountains from snow and keeps persona
     await expect(main.getByRole('link', { name, exact: true })).toHaveCount(1);
   }
   await expect(main.getByTestId('review-subjects')).toHaveCount(0);
-  await expect(main.locator('a[href^="' + Route.photography() + '"]')).toHaveCount(0);
+  await expect(main.locator('a[href="' + Route.photography() + '"]')).toHaveCount(1);
   await expect(main.getByText('composition_review.title', { exact: true })).toHaveCount(0);
   await expect(main.getByText('media_categories')).toHaveCount(0);
   await expect(main.getByText('resolution')).toHaveCount(0);

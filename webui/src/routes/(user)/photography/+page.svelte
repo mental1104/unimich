@@ -16,11 +16,12 @@
 
 <UserPageLayout title={review ? $t(`photography.${review}`) : $t('photography.title')}>
   {#snippet buttons()}
-    {#if review}
-      <a href={Route.photography()} class="flex items-center gap-2 rounded-full px-3 py-2 text-primary hover:bg-subtle">
-        <Icon icon={mdiArrowLeft} size="20" />{$t('photography.title')}
-      </a>
-    {/if}
+    <a
+      href={review ? Route.photography() : Route.explore()}
+      class="flex items-center gap-2 rounded-full px-3 py-2 text-primary hover:bg-subtle"
+    >
+      <Icon icon={mdiArrowLeft} size="20" />{review ? $t('photography.title') : $t('explore')}
+    </a>
   {/snippet}
   {#if review}
     <ReviewNav active={review} />
