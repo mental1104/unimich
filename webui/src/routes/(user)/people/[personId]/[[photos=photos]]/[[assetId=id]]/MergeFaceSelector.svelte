@@ -1,5 +1,6 @@
 <script lang="ts">
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
+  import { getOrderedPeople, loadPeopleOrder } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getAllPeople, getPerson, mergePeople, type PersonResponseDto } from '@immich/sdk';
@@ -29,8 +30,14 @@
   let hasSelection = $derived(selectedPeople.length > 0);
   let peopleToNotShow = $derived([...selectedPeople, person]);
 
+  let searchRevision = 0;
   const handleSearch = async (sortFaces: boolean = false) => {
-    const data = await getAllPeople({ withHidden: false, closestPersonId: sortFaces ? person.id : undefined });
+    const revision = ++searchRevision;
+    if (!sortFaces) await loadPeopleOrder();
+    const data = sortFaces
+      ? await getAllPeople({ withHidden: false, closestPersonId: person.id })
+      : await getOrderedPeople({ withHidden: false });
+    if (revision !== searchRevision) return;
     people = data.people;
   };
 

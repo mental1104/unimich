@@ -124,3 +124,36 @@ test('person media filter constrains the grid and shuffle and survives reload', 
   await media.selectOption('all');
   await expect.poll(() => requests.at(-1)?.get('assetType')).toBeNull();
 });
+
+test('merge candidates use saved order and similarity remains explicit', async ({ page, api, data }) => {
+  const person = factory.person({ name: 'Current' });
+  const a = factory.person({ name: 'Alpha' });
+  const b = factory.person({ name: 'Beta' });
+  data.addPeople([person, a, b]);
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 0 } }),
+  });
+  await page.route('**/api/fork/browse-preferences/people?*', (r) =>
+    r.fulfill({ json: { order: [b.id, a.id].join(',') } }),
+  );
+  await page.route('**/api/people?*', (r) => {
+    const url = new URL(r.request().url());
+    const similar = url.searchParams.has('closestPersonId');
+    const saved = r.request().headers()['x-unimich-people-order'] === 'saved';
+    return r.fulfill({
+      json: { people: similar || !saved ? [a, b] : [b, a], hasNextPage: false, total: 2, hidden: 0 },
+    });
+  });
+  await page.goto(Route.viewPerson(person) + '?action=merge');
+  const list = page.locator('#merge-face-selector');
+  const candidates = list.locator('.grid-col-2 button');
+  await expect(candidates).toHaveCount(2);
+  await expect(candidates.first()).toContainText('Beta');
+  await page.getByRole('button', { name: 'sort_people_by_similarity', exact: true }).click();
+  await expect(candidates.first()).toContainText('Alpha');
+  await page.getByRole('button', { name: 'sort_people_by_similarity', exact: true }).click();
+  await expect(candidates.first()).toContainText('Beta');
+  expect(api.mergePeople).not.toHaveBeenCalled();
+});

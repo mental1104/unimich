@@ -1,3 +1,7 @@
+2026-12-15｜合并人物候选列表沿用保存顺序
+- 基于 dev 89c576861、官方 v3.4.2，未同步上游。MergeFaceSelector 默认候选读取账号排列并携带已有 Web 排序头，按相似度排序仍使用 closestPersonId；请求序号防止迟到结果覆盖当前模式。保留原候选范围、搜索和合并操作。无 API、SDK、数据库或原生客户端修改。
+- people-preferences.spec.ts 验证默认保存顺序、切换相似度及恢复。本机和 NAS 静态资源浏览器模拟接口测试各 5 项通过，构建、tsc 和组件 ESLint 通过。未用真实账号合并人物。NAS 入口校验与健康检查通过。异常时恢复 web-person-merge-20261215 的 previous.tar.gz。
+
 2026-12-15｜Web 人物详情媒体筛选与时间线视频排除
 - 基于 dev 835c44655、官方 v3.4.2，未同步上游。人物详情 +page.svelte 增加全部、照片、视频选择，使用既有 assetType 查询和当前 URL，刷新保留，选头像临时限照片。随机模式按类型过滤时省略未过滤的总数。
 - collection.query.ts 去掉人物排除规则中的图片限制，原账号设置同时排除已关联该人物的照片和视频，保留收藏、相簿和人物详情入口。更新中英文菜单、openapi/README.md 和 people-preferences.spec.ts。无服务端、SDK、数据库、原片或原生客户端修改。
