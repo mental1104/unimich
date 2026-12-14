@@ -127,19 +127,13 @@
     <ActionButton action={Actions.StopMotionPhoto} />
     <ActionButton action={Actions.Copy} />
     <ActionButton action={Actions.SharedLinkDownload} />
-    {#if !review.focus.subject && (review.focus.region || review.focus.points.length > 0)}
+    {#if !review.focus.subject && (review.focus.boxes.length > 0 || review.focus.points.length > 0)}
       <IconButton
         data-testid="viewer-focus-toggle"
         icon={review.showFocus ? mdiCrosshairsGps : mdiCrosshairs}
         aria-pressed={review.showFocus}
-        aria-label={$t(review.focus.points.length > 0 ? 'photo_review.show_points' : 'photo_review.show_focus')}
-        title={$t(
-          review.showFocus
-            ? 'photo_review.hide_focus'
-            : review.focus.points.length > 0
-              ? 'photo_review.show_points'
-              : 'photo_review.show_focus',
-        )}
+        aria-label={$t(review.focusLabel)}
+        title={$t(review.showFocus ? 'photo_review.hide_focus' : review.focusLabel)}
         color={review.showFocus ? 'primary' : 'secondary'}
         shape="round"
         variant={review.showFocus ? 'filled' : 'ghost'}

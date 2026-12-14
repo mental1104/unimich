@@ -10,19 +10,22 @@ type values map[string]string
 type profile struct{ makeName, model, layout string }
 
 var (
-	nikon = profile{makeName: "Nikon"}
-	apple = profile{makeName: "Apple"}
-	canon = profile{makeName: "Canon"}
-	sony  = profile{makeName: "Sony"}
-	a7IV  = profile{makeName: "Sony", model: "ILCE-7M4"}
-	a7V   = profile{makeName: "Sony", model: "ILCE-7M5"}
-	z5II  = profile{"Nikon", "NIKON Z5_2", "0402"}
+	nikon     = profile{makeName: "Nikon"}
+	apple     = profile{makeName: "Apple"}
+	canon     = profile{makeName: "Canon"}
+	eos200DII = profile{makeName: "Canon", model: "CANON EOS 200D II"}
+	eosM6II   = profile{makeName: "Canon", model: "CANON EOS M6 MARK II"}
+	sony      = profile{makeName: "Sony"}
+	a7IV      = profile{makeName: "Sony", model: "ILCE-7M4"}
+	a7V       = profile{makeName: "Sony", model: "ILCE-7M5"}
+	z5II      = profile{"Nikon", "NIKON Z5_2", "0402"}
 )
 
 // 这里仅保留需特殊分派的机型，避免原样复制任意设备描述。
 var models = map[profile]int32{
 	{makeName: z5II.makeName, model: z5II.model}: CurrentVersion,
 	a7IV: 2, a7V: 2,
+	eos200DII: 2, eosM6II: 2,
 }
 
 func knownMake(s string) string {
@@ -129,6 +132,8 @@ var (
 	metering = labels{
 		"average": "average", "center-weighted average": "center_weighted_average",
 		"spot": "spot", "multi-spot": "multi_spot", "multi-segment": "multi_segment", "partial": "partial",
+		// 佳能扁平输出中的 Evaluative 对应同一原片标准 EXIF 的 Multi-segment。
+		"evaluative": "multi_segment",
 	}
 	focusResults = labels{"focus": "focus", "out of focus": "out_of_focus"}
 	focusModes   = labels{
@@ -168,8 +173,14 @@ var (
 	focusField = field[string]{
 		nikon: focusModes.from("Nikon:FocusMode"), canon: focusModes.from("Canon:FocusMode"), sony: focusModes.from("Sony:FocusMode"),
 	}
-	areaField       = field[string]{z5II: afAreas.from("Nikon:AFAreaMode"), sony: extractFunc[string](sonyAreaMode)}
-	acquiredField   = field[sourced[bool]]{z5II: fromTag("Nikon:FocusResult", func(v string) *bool { return new(v == "focus") })}
+	areaField = field[string]{
+		z5II: afAreas.from("Nikon:AFAreaMode"), sony: extractFunc[string](sonyAreaMode),
+		canon: canonAreas.from("Canon:AFAreaMode"),
+	}
+	acquiredField = field[sourced[bool]]{
+		z5II:      fromTag("Nikon:FocusResult", func(v string) *bool { return new(v == "focus") }),
+		eos200DII: extractFunc[sourced[bool]](canonAcquired), eosM6II: extractFunc[sourced[bool]](canonAcquired),
+	}
 	stableField     = field[sourced[bool]]{apple: fromTag("Apple:AFStable", func(v string) *bool { return new(v == "1") })}
 	confidenceField = field[int32]{apple: extractFunc[int32](func(t values) *int32 {
 		if v, e := strconv.ParseInt(t["Apple:AFConfidence"], 10, 32); e == nil && v >= 0 {
@@ -181,10 +192,14 @@ var (
 		nikon: extractFunc[float64](func(t values) *float64 { return distance(t["Nikon:FocusDistance"]) }),
 		sony:  extractFunc[float64](sonyFocusDistance),
 	}
-	rangeField  = field[distanceRange]{apple: extractFunc[distanceRange](focusRange)}
+	rangeField = field[distanceRange]{
+		apple:     extractFunc[distanceRange](focusRange),
+		eos200DII: extractFunc[distanceRange](canonRange), eosM6II: extractFunc[distanceRange](canonRange),
+	}
 	regionField = field[[]Region]{
 		z5II: extractFunc[[]Region](nikonRegions),
 		a7IV: extractFunc[[]Region](sonyRegions), a7V: extractFunc[[]Region](sonyRegions),
+		eos200DII: extractFunc[[]Region](canonRegions), eosM6II: extractFunc[[]Region](canonRegions),
 	}
 	subjectField = field[Region]{{}: extractFunc[Region](subjectRegion)}
 )

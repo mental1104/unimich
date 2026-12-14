@@ -37,13 +37,28 @@ export class PhotoReviewSession {
     const key = photoReviewKey(asset);
     const frame = exif && !asset.isEdited && this.frame?.key === key ? this.frame : undefined;
     const regions = Array.isArray(exif?.capture?.regions) ? exif.capture.regions : [];
-    const target = regions.find((r) => r.kind === 'af_box') ?? regions.find((r) => r.kind === 'subject');
-    const subject = target?.kind === 'subject';
+    // 相机可以同时记录多个对焦框。只有缺少相机框时才单独展示主体区域。
+    const targets = regions.filter((r) => r.kind === 'af_box');
+    const subject = targets.length === 0 && regions.find((r) => r.kind === 'subject');
+    if (subject) targets.push(subject);
     const codes = regions.filter((r) => r.kind === 'af_point' && r.pointCode).map((r) => r.pointCode);
-    const region = frame && target ? projectRegion(target, exif?.orientation, frame) : undefined;
-    const points = exif && frame && !target && codes.length > 0 ? estimateFocusPoints(exif, frame) : [];
-    return { frame, target, subject, codes, region, points };
+    const boxes = frame
+      ? targets.map((r) => projectRegion(r, exif?.orientation, frame)).filter((r) => r !== undefined)
+      : [];
+    const hasTarget = targets.length > 0;
+    const points = exif && frame && !hasTarget && codes.length > 0 ? estimateFocusPoints(exif, frame) : [];
+    return { frame, hasTarget, subject: !!subject, codes, boxes, points };
   });
+
+  readonly focusLabel = $derived(
+    this.focus.subject
+      ? 'photo_review.show_subject'
+      : this.focus.points.length > 0
+        ? 'photo_review.show_points'
+        : this.focus.boxes.length > 1
+          ? 'photo_review.show_boxes'
+          : 'photo_review.show_focus',
+  );
 
   resetDetails() {
     this.reference = undefined;

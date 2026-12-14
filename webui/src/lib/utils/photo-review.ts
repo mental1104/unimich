@@ -219,15 +219,40 @@ export function projectRegion(
   };
 }
 
-// 缩放目标是完整容器。照片在其中居中显示，宽高比不同时须先扣掉留白。
-export function focusZoom(container: Size, photo: Size, region: Pick<FocusRegion, 'x' | 'y'>) {
+// 单个对焦框或估算点沿用两倍放大。多框按整组的可见边界居中，给四周留出余量。
+// 缩放目标是完整容器，照片在其中居中显示，宽高比不同时须先扣掉留白。
+export function focusZoom(container: Size, photo: Size, targets: FocusRegion[] | FocusPoint[]) {
+  if (targets.length === 0) return;
   const scale = Math.min(container.width / photo.width, container.height / photo.height);
+  let { x, y } = targets[0];
+  let zoom = 2;
+  if (targets.length > 1) {
+    let left = 1;
+    let right = 0;
+    let top = 1;
+    let bottom = 0;
+    for (const box of targets) {
+      if (!('width' in box)) return;
+      left = Math.min(left, box.x - box.width / 2);
+      right = Math.max(right, box.x + box.width / 2);
+      top = Math.min(top, box.y - box.height / 2);
+      bottom = Math.max(bottom, box.y + box.height / 2);
+    }
+    x = (left + right) / 2;
+    y = (top + bottom) / 2;
+    zoom = Math.min(
+      zoom,
+      (0.9 * container.width) / ((right - left) * photo.width * scale),
+      (0.9 * container.height) / ((bottom - top) * photo.height * scale),
+    );
+    if (zoom <= 1) return;
+  }
   const offset = (length: number, size: number, center: number) =>
-    Math.min(0, Math.max(-length, -length / 2 + (1 - 2 * center) * size * scale));
+    Math.min(0, Math.max((1 - zoom) * length, ((1 - zoom) * length) / 2 + (0.5 - center) * zoom * size * scale));
   return {
-    currentZoom: 2,
-    currentPositionX: offset(container.width, photo.width, region.x),
-    currentPositionY: offset(container.height, photo.height, region.y),
+    currentZoom: zoom,
+    currentPositionX: offset(container.width, photo.width, x),
+    currentPositionY: offset(container.height, photo.height, y),
   };
 }
 

@@ -46,8 +46,15 @@
     }
   }
 
-  const { frame, target, subject, codes, region, points } = $derived(review.focus);
-  const zoomTarget = $derived(region ?? (points.length === 1 ? points[0] : undefined));
+  const { frame, hasTarget, subject, codes, boxes, points } = $derived(review.focus);
+  const zoomTarget = $derived(
+    frame &&
+      focusZoom(
+        { width: frame.containerWidth, height: frame.containerHeight },
+        frame,
+        boxes.length > 0 ? boxes : points,
+      ),
+  );
   const showRegion = $derived(subject ? review.showSubject : review.showFocus);
   function setRegion(value: boolean) {
     if (subject) review.showSubject = value;
@@ -55,16 +62,13 @@
   }
   const zoomed = $derived(assetViewerManager.zoom > 1);
   function zoom() {
-    if (!frame || !zoomTarget) return;
+    if (!zoomTarget) return;
     if (zoomed) {
       assetViewerManager.resetZoomState();
       return;
     }
     setRegion(true);
-    assetViewerManager.emit(
-      'ZoomToRegion',
-      focusZoom({ width: frame.containerWidth, height: frame.containerHeight }, frame, zoomTarget),
-    );
+    assetViewerManager.emit('ZoomToRegion', zoomTarget);
     review.focusZoomState = assetViewerManager.zoomState;
   }
 
@@ -178,16 +182,21 @@
         </div>
       </div>
     {/if}
-    {#if asset.isEdited && (target || codes.length || histogram)}
+    {#if asset.isEdited && (hasTarget || codes.length || histogram)}
       <p class="py-2 text-xs text-gray-600 dark:text-gray-400">{$t('photo_review.edited')}</p>
     {/if}
-    {#if focus || status || target || codes.length}
+    {#if focus || status || hasTarget || codes.length}
       <section class="space-y-1.5 py-3">
         <div class="flex flex-wrap items-center justify-between gap-1">
           <h3 class="inline-flex items-center gap-1.5 text-sm font-semibold">
-            <Icon icon={mdiCrosshairs} size="17" />{$t(subject ? 'photo_review.subject' : 'photo_review.focus')}
+            <Icon icon={mdiCrosshairs} size="17" />
+            {#if boxes.length > 1}
+              {$t('photo_review.boxes', { values: { count: boxes.length } })}
+            {:else}
+              {$t(subject ? 'photo_review.subject' : 'photo_review.focus')}
+            {/if}
           </h3>
-          {#if region || points.length}
+          {#if boxes.length || points.length}
             <button
               type="button"
               role="switch"
@@ -196,13 +205,7 @@
               data-testid="review-focus"
               onclick={() => setRegion(!showRegion)}
             >
-              {$t(
-                subject
-                  ? 'photo_review.show_subject'
-                  : points.length > 0
-                    ? 'photo_review.show_points'
-                    : 'photo_review.show_focus',
-              )}
+              {$t(review.focusLabel)}
               <span
                 class={[
                   'inline-flex h-5 w-9 items-center rounded-full p-0.5',
@@ -225,10 +228,16 @@
               onclick={zoom}
             >
               <Icon icon={mdiMagnifyPlusOutline} size="16" />{$t(
-                zoomed ? 'photo_review.reset' : subject ? 'photo_review.zoom_subject' : 'photo_review.zoom_focus',
+                zoomed
+                  ? 'photo_review.reset'
+                  : subject
+                    ? 'photo_review.zoom_subject'
+                    : boxes.length > 1
+                      ? 'photo_review.zoom_boxes'
+                      : 'photo_review.zoom_focus',
               )}
             </button>
-          {:else if target && !asset.isEdited}
+          {:else if hasTarget && boxes.length === 0 && !asset.isEdited}
             <span class="text-xs text-gray-600 dark:text-gray-400">{$t('photo_review.mismatch')}</span>
           {/if}
         </div>

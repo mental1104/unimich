@@ -47,8 +47,8 @@ var whitelist = [...]tag{
 	{"Nikon:FocusDistance", distanceText}, {"Nikon:AutoISO", flag}, {"Nikon:ShootingMode", shootingAuto},
 	{"Nikon:VibrationReduction", stabilization.keep}, {"Nikon:PictureControlName", pictureProfiles.keep},
 	{"Apple:AFStable", flag}, {"Apple:AFConfidence", numeric}, {"Apple:FocusDistanceRange", distanceText},
-	{"Canon:ImageStabilization", stabilization.keep}, {"Canon:PictureStyle", pictureProfiles.keep},
-	{"Canon:FocusMode", focusModes.keep},
+	{"Canon:ImageStabilization", canonStabilization}, {"Canon:PictureStyle", pictureProfiles.keep},
+	{"Canon:FocusMode", canonFocusMode},
 	{"Sony:WhiteBalance", wbLabel}, {"Sony:ColorTemperature", kelvin},
 	{"Sony:WBShiftAB_GM_Precise", numeric}, {"Sony:WBShiftAB_GM", numeric},
 	{"Sony:ISOSetting", sonyISOSetting}, {"Sony:ImageStabilization", stabilization.keep},
@@ -56,6 +56,12 @@ var whitelist = [...]tag{
 	{"Sony:AFAreaMode", sonyAreas.keep}, {"Sony:AFAreaModeSetting", sonyAreas.keep},
 	{"Sony:FocusLocation", numeric}, {"Sony:FocusLocation2", numeric},
 	{"Sony:FocusFrameSize", sonyFrameSize}, {"Composite:FocusDistance2", distanceText},
+	{"Canon:AFAreaMode", canonAreas.keep}, {"Canon:FocusDistanceLower", distanceText}, {"Canon:FocusDistanceUpper", distanceText},
+	{"Canon:AFImageWidth", numeric}, {"Canon:AFImageHeight", numeric},
+	{"Canon:NumAFPoints", numeric}, {"Canon:ValidAFPoints", numeric},
+	{"Canon:AFAreaWidths", canonVector}, {"Canon:AFAreaHeights", canonVector},
+	{"Canon:AFAreaXPositions", canonVector}, {"Canon:AFAreaYPositions", canonVector},
+	{"Canon:AFPointsInFocus", canonIndices},
 }
 
 var tagIDs = func() map[string]byte {
@@ -87,11 +93,15 @@ func numberText(v any) string {
 }
 
 // ExifTool 的多值数字可为带空格文本或数组。只支持有限的一层数组。
-func text(v any) string {
+func text(name string, v any) string {
+	limit := 4
+	if canonList(name) {
+		limit = maxCanonPoints
+	}
 	var parts []string
 	switch list := v.(type) {
 	case []any:
-		if len(list) > 4 {
+		if len(list) > limit {
 			return ""
 		}
 		for _, p := range list {
@@ -102,14 +112,14 @@ func text(v any) string {
 			parts = append(parts, s)
 		}
 	case []int:
-		if len(list) > 4 {
+		if len(list) > limit {
 			return ""
 		}
 		for _, p := range list {
 			parts = append(parts, strconv.Itoa(p))
 		}
 	case []float64:
-		if len(list) > 4 {
+		if len(list) > limit {
 			return ""
 		}
 		for _, p := range list {
@@ -186,7 +196,7 @@ func pointCodes(s string) string {
 }
 
 func clean(t tag, s string) string {
-	if s == "" || len(s) > maxPointsSize || (t.name != "Nikon:AFPointsUsed" && len(s) > 96) || strings.ContainsAny(s, "\r\n\x00") {
+	if s == "" || len(s) > maxPointsSize || (len(s) > 96 && t.name != "Nikon:AFPointsUsed" && !canonList(t.name)) || strings.ContainsAny(s, "\r\n\x00") {
 		return ""
 	}
 	return t.clean(strings.TrimSpace(s))
@@ -266,11 +276,16 @@ func Snapshot(tags map[string]any) ([]byte, error) {
 	var ranks [len(whitelist) + 1]int
 	put := func(k string, v any, makeName string) {
 		name, rank := qualified(k, makeName)
+		// 去掉 MakerNotes 的佳能 JPEG 只剩标准 EXIF 的 Auto/Manual。
+		if k == "WhiteBalance" && makeName == canon.makeName && tags["CanonModelID"] == nil &&
+			tags["WBShiftAB"] == nil && tags["WBShiftGM"] == nil && (v == "Auto" || v == "Manual") {
+			name = "ExifIFD:WhiteBalance"
+		}
 		id := tagIDs[name]
 		if id == 0 || vals[id] != "" && rank >= ranks[id] {
 			return
 		}
-		if s := clean(whitelist[id-1], text(v)); s != "" {
+		if s := clean(whitelist[id-1], text(name, v)); s != "" {
 			vals[id] = s
 			ranks[id] = rank
 		}

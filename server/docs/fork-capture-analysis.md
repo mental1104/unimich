@@ -6,6 +6,17 @@
 
 每次领取在 PostgreSQL 内使用 SKIP LOCKED 和三分钟租约。任务状态同步到 `fork_asset_task_status`，每张照片每个节点一行。普通失败最多执行三次，退避 30 秒和 5 分钟。任务终态释放二进制快照。写回先锁当前原片，核对摘要、外部路径、修改时间、代次和本次租约，再在同一事务内更新任务和结果。换片后详情查询也会排除旧版本。所有拍摄结果存入专用列，区域表按用途和序号存多行，直方图使用固定长度校验和总和校验。业务筛选须复用已有的资产与 EXIF 读权限。
 
+## Canon EOS 原片
+
+Canon EOS 200D II 和 Canon EOS M6 Mark II 的机型版本为 2。两款机型沿用同一组 Go 字段提取器和现有区域表。只对具备完整机型、有效索引与参考画幅的记录绘制矩形。EOS 7D Mark II 暂时沿用通用字段，尚无可信的区域样片。
+
+- 读取 [Canon AFInfo 的坐标约定](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Canon.pm#L7243-L7249) 和 [区域数组及点位定义](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Canon.pm#L7346-L7394)。以 AFImageWidth、AFImageHeight 的中心为原点，横向加 X、纵向减 Y 得到未旋转画幅上的中心。裁切后的 JPEG 使用自身参考画幅，查看器只应用一次 EXIF 方向。
+- NumAFPoints 表示四个坐标和尺寸数组的长度，ValidAFPoints 表示可用点数。AFPointsInFocus 使用从零开始的索引，数字 0 必须保留。AFPointsSelected 可能覆盖所有候选区域，不能据此推断合焦。缺失记录不推断失焦。
+- 每个有效合焦框各写一条 `af_box`，按列表顺序分配从 1 开始的 ordinal。矩形须将 point_code 留空，这一列仅用于缺少坐标的 `af_point`。Web 默认同时显示所有合焦框，多框放大按整组范围计算。
+- FocusDistanceLower、FocusDistanceUpper 独立记录有限、正数的近限和远限。远限为 inf 时只展示近限。保留 Live View 的对焦模式分类，兼容防抖开关和 Evaluative 测光写法。
+
+同一文件的不同版本可能拥有不同的元数据。补提按资产版本执行，统计原文件覆盖率时须明确去重口径。切换 Worker 后按机型分别执行下方的 outdated 补提，先确认旧 Worker 已停止消费。只更新 `capture-analysis`，不需要重建图像和直方图。
+
 ## Sony 原片
 
 通用提取版本保持为 1，SONY 的 ILCE-7M5 和 ILCE-7M4 单独登记为版本 2。增量任务的目标版本是下限，结果的 `extractor_version` 取该机型的实际版本。ILCE-7M5 已用 ARW 和同次拍摄的 JPEG 比对。ILCE-7M4 的区域解析使用相同字段约定，目前只有合成用例，缺少保留这些厂商标签的真机样片。
@@ -45,6 +56,8 @@ SELECT pixel_source,color_space,algorithm_version,count(*) FROM fork_asset_histo
 ```sh
 psql -X -v stage=capture-analysis -v scope=failed -f db/maintenance/capture-backfill.sql
 psql -X -v stage=capture-analysis -v maker='NIKON CORPORATION' -v camera='NIKON Z5_2' -v scope=outdated -v version=1 -f db/maintenance/capture-backfill.sql
+psql -X -v stage=capture-analysis -v maker=Canon -v camera='Canon EOS 200D II' -v scope=outdated -v version=2 -f db/maintenance/capture-backfill.sql
+psql -X -v stage=capture-analysis -v maker=Canon -v camera='Canon EOS M6 Mark II' -v scope=outdated -v version=2 -f db/maintenance/capture-backfill.sql
 ```
 
 要回退，先运行 `psql -X -f db/maintenance/capture-analysis-rollback.sql`，等待在途结束后回切原 worker 和 API。保留派生表、任务账本及已有白平衡记录，旧版本可以继续使用原先的接口。无需删除照片、清空队列或重建索引。

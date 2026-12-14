@@ -119,15 +119,40 @@ describe('photo review', () => {
   });
   it('includes letterboxing and constrains zoom to the viewport', () => {
     const region = projectRegion(box, '8', portrait)!;
-    expect(focusZoom({ width: 1000, height: 800 }, portrait, region)).toEqual({
+    expect(focusZoom({ width: 1000, height: 800 }, portrait, [region])).toEqual({
       currentPositionX: -180,
       currentPositionY: -800,
       currentZoom: 2,
     });
-    expect(focusZoom(landscape, landscape, projectRegion(box, '1', landscape)!)).toMatchObject({
+    expect(focusZoom(landscape, landscape, [projectRegion(box, '1', landscape)!])).toMatchObject({
       currentPositionX: 0,
       currentPositionY: 0,
     });
+  });
+  it('fits the outside edges of every box and does not zoom to the first one', () => {
+    const first = projectRegion({ ...box, centerX: 80, centerY: 100, width: 40 }, '1', landscape)!;
+    const last = { ...first, x: 0.7 };
+    const group = [first, { ...first, x: 0.3 }, last];
+    const position = focusZoom(landscape, landscape, group)!;
+    expect(position.currentZoom).toBeCloseTo(1.5);
+    expect(position.currentPositionX).toBeCloseTo(-140);
+    expect(position.currentPositionY).toBeCloseTo(-100);
+    expect(focusZoom(landscape, landscape, group.toReversed())).toEqual(position);
+    expect(
+      focusZoom(landscape, landscape, [
+        { ...first, x: 0.05 },
+        { ...last, x: 0.95 },
+      ]),
+    ).toBeUndefined();
+  });
+  it('uses the visible photo size when fitting multiple boxes in a letterboxed frame', () => {
+    const top = projectRegion({ ...box, centerX: 80, centerY: 100, width: 40 }, '6', portrait)!;
+    const bottom = { ...top, y: 0.8 };
+    const position = focusZoom({ width: 1000, height: 800 }, portrait, [top, bottom])!;
+    expect(position.currentZoom).toBeCloseTo(0.9 / 0.7);
+    expect(position.currentPositionX).toBeCloseTo((1 - position.currentZoom) * 500);
+    expect(position.currentPositionY).toBeCloseTo((1 - position.currentZoom) * 400);
+    expect(focusZoom(landscape, landscape, estimateFocusPoints(nikon, fx))).toBeUndefined();
   });
   it('keeps zero compensation and fine tuning, and fills partial capture data from older white balance', () => {
     const settings = photoSettings(

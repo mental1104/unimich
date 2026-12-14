@@ -182,6 +182,139 @@ test('focus boxes are visible without details and the toggle lasts until closing
   await expect(region).toBeVisible();
 });
 
+test('Canon focus boxes rotate together and zoom to the entire group with details open', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const photo = factory.asset({
+    width: 800,
+    height: 1200,
+    exifInfo: {
+      make: 'Canon',
+      model: 'Canon EOS 200D II',
+      orientation: '6',
+      exifImageWidth: 1200,
+      exifImageHeight: 800,
+    },
+  });
+  const regions = [
+    [300, 300],
+    [480, 420],
+    [900, 500],
+  ].map(([centerX, centerY], i) => ({ ...box, centerX, centerY, source: 'Canon:AFPointsInFocus', ordinal: i + 1 }));
+  const canon = {
+    focusMode: 'one_shot',
+    afAreaMode: 'face_tracking',
+    focusNearM: 1.25,
+    regions: [...regions, { ...box, kind: 'subject' }, { ...box, centerX: -1 }],
+  };
+  data.addAssets(photo);
+  api.on({ getAssetInfo: () => ({ json: { ...photo, exifInfo: { ...photo.exifInfo, capture: canon } } }) });
+  await page.goto(Route.viewAsset({ id: photo.id }));
+  await app.viewer.waitForAsset(photo);
+  const boxes = page.getByTestId('review-region');
+  const toggle = page.getByTestId('viewer-focus-toggle');
+  const zoom = page.getByTestId('review-zoom');
+  const panel = page.getByTestId('photo-review');
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(boxes).toHaveCount(3);
+  await expect(boxes.first()).toHaveAttribute('style', /left: 62.5%/);
+  await expect(boxes.first()).toHaveAttribute('style', /top: 25%/);
+  await expect(boxes.last()).toHaveAttribute('style', /left: 37.5%/);
+  await expect(boxes.last()).toHaveAttribute('style', /top: 75%/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(boxes).toHaveCount(0);
+  await app.viewer.openDetailPanel();
+  await expect(panel).toContainText('ONE-SHOT · photo_review.face_tracking');
+  await expect(panel).toContainText('photo_review.boxes');
+  await expect(panel).not.toContainText('photo_review.mismatch');
+  await panel.getByText('photo_review.more').click();
+  await expect(panel).toContainText('1.25 m');
+  await expect(panel).not.toContainText('photo_review.far');
+  await page.getByTestId('review-focus').click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(boxes).toHaveCount(3);
+  await expect(zoom).toHaveText('photo_review.zoom_boxes');
+  const before = (await boxes.first().boundingBox())!;
+  await zoom.click();
+  await expect(app.viewer.image('original')).toBeVisible();
+  await expect(zoom).toHaveText('photo_review.reset');
+  await expect(async () => {
+    const frame = (await page.getByTestId('viewer-content').boundingBox())!;
+    const first = (await boxes.first().boundingBox())!;
+    const last = (await boxes.last().boundingBox())!;
+    expect(first.width).toBeGreaterThan(before.width * 1.4);
+    expect(first.y).toBeGreaterThan(frame.y);
+    expect(last.y + last.height).toBeLessThan(frame.y + frame.height);
+    expect(Math.abs((first.y + last.y + last.height) / 2 - frame.y - frame.height / 2)).toBeLessThan(2);
+  }).toPass({ timeout: 2500 });
+  await app.viewer.infoButton.click();
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(boxes).toHaveCount(3);
+});
+
+test('Canon shows dense focus boxes and clears them for edited or hidden metadata', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const options = {
+    width: 1200,
+    height: 800,
+    exifInfo: {
+      make: 'Canon',
+      model: 'Canon EOS M6 Mark II',
+      orientation: '1',
+      exifImageWidth: 1200,
+      exifImageHeight: 800,
+    },
+  };
+  const photo = factory.asset({ ...options, fileCreatedAt: '2025-02-03T00:00:00Z' });
+  const edited = factory.asset({ ...options, fileCreatedAt: '2025-02-02T00:00:00Z', isEdited: true });
+  const hidden = factory.asset({ ...options, fileCreatedAt: '2025-02-01T00:00:00Z', hasMetadata: false });
+  data.addAssets([photo, edited, hidden]);
+  const regions = Array.from({ length: 60 }, (_, i) => ({
+    ...box,
+    source: 'Canon:AFPointsInFocus',
+    ordinal: i + 1,
+    centerX: 60 + (i % 10) * 120,
+    centerY: 100 + Math.floor(i / 10) * 120,
+  }));
+  const canon = { focusMode: 'ai_focus', afAreaMode: 'auto', regions };
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture: canon } } };
+    },
+  });
+  await page.goto(Route.viewAsset({ id: photo.id }));
+  await app.viewer.waitForAsset(photo);
+  const boxes = page.getByTestId('review-region');
+  const toggle = page.getByTestId('viewer-focus-toggle');
+  const panel = page.getByTestId('photo-review');
+  await expect(boxes).toHaveCount(60);
+  await expect(boxes.first()).toHaveCSS('border-top-width', '1px');
+  await expect(boxes.last()).toBeVisible();
+  await app.viewer.openDetailPanel();
+  await expect(panel).toContainText('AI-FOCUS · photo_review.auto');
+  await expect(panel).not.toContainText('photo_review.mismatch');
+  await expect(page.getByTestId('review-zoom')).toHaveCount(0);
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(edited);
+  await expect(panel).toContainText('photo_review.edited');
+  await expect(boxes).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(hidden);
+  await expect(boxes).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+});
+
 test('Sony eye tracking shows the AF box without inferring focus confirmation', async ({ page, app, data, api }) => {
   const photo = factory.asset({
     width: 1200,

@@ -122,17 +122,17 @@
   const overlay = $derived.by(() => {
     if (!canReview || !review || review.focus.frame?.key !== reviewKey) return;
     const focus = review.focus;
-    const region = (focus.subject ? review.showSubject : review.showFocus) ? focus.region : undefined;
+    const boxes = (focus.subject ? review.showSubject : review.showFocus) ? focus.boxes : [];
     const points = review.showFocus && focus.points.length > 0 ? focus.points : undefined;
     const mask = review.mask?.key === reviewKey && !isHighlighting ? review.mask : undefined;
     const label = [
-      region?.subject ? $t('photo_review.subject') : undefined,
+      boxes.length > 0 && focus.subject ? $t('photo_review.subject') : undefined,
       points ? (points.length === 1 ? points[0].code + ' · ' : '') + $t('photo_review.estimated_points') : undefined,
       mask?.label,
     ]
       .filter(Boolean)
       .join(' · ');
-    return { region, points, mask: mask?.image, label };
+    return { boxes, points, mask: mask?.image, label };
   });
   let maskCanvas = $state<HTMLCanvasElement>();
   $effect(() => {
@@ -335,22 +335,25 @@
           {/each}
         </div>
       {/if}
-      {#if overlay?.region}
-        {const box = $derived(overlay.region)}
-        <div class="absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div
-            data-testid="review-region"
-            class={[
-              'absolute -translate-1/2 border-2 shadow-[0_0_0_1px_#0009,inset_0_0_0_1px_#0006]',
-              box.subject ? 'border-dashed border-white' : 'border-[#67ffdc]',
-              box.round && 'rounded-full',
-            ]}
-            style:left={box.x * 100 + '%'}
-            style:top={box.y * 100 + '%'}
-            style:width={box.width ? box.width * 100 + '%' : '12px'}
-            style:height={box.height ? box.height * 100 + '%' : '12px'}
-            style:border-width={2 / assetViewerManager.zoom + 'px'}
-          ></div>
+      {#if overlay?.boxes.length}
+        {const multiple = $derived(overlay.boxes.length > 1)}
+        <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {#each overlay.boxes as box (box)}
+            <div
+              data-testid="review-region"
+              class={[
+                'absolute -translate-1/2',
+                multiple ? 'shadow-[0_0_0_1px_#0006]' : 'shadow-[0_0_0_1px_#0009,inset_0_0_0_1px_#0006]',
+                box.subject ? 'border-dashed border-white' : 'border-[#67ffdc]',
+                box.round && 'rounded-full',
+              ]}
+              style:left={box.x * 100 + '%'}
+              style:top={box.y * 100 + '%'}
+              style:width={box.width ? box.width * 100 + '%' : '12px'}
+              style:height={box.height ? box.height * 100 + '%' : '12px'}
+              style:border-width={(multiple ? 1 : 2) / assetViewerManager.zoom + 'px'}
+            ></div>
+          {/each}
         </div>
       {/if}
       <div
