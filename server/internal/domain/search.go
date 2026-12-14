@@ -52,11 +52,14 @@ type MetadataSearch struct {
 
 // SearchPage 保存本页真实资产，HasNext 来自数据库多取一项；Total 不能冒充全库总数。
 type SearchPage struct {
-	ThemeCovers map[string]string
-	CoverIDs    map[string][]string
-	Offset      int64
-	Items       []AssetDetail
-	HasNext     bool
+	Suggestions     []PendingSuggestion
+	AlbumDays       []PendingAlbumDay
+	AlbumsTruncated bool
+	ThemeCovers     map[string]string
+	CoverIDs        map[string][]string
+	Offset          int64
+	Items           []AssetDetail
+	HasNext         bool
 }
 
 // SearchOperator 是结构化协议允许的操作名；SQL 层必须以固定分支转换，不能直接拼入请求值。
@@ -120,6 +123,7 @@ type StructuredSearch struct {
 
 // CollectionSearch 的相簿并集和待整理是两个互斥范围。动态搜索只提供排除项，不能扩大读取权限。
 type CollectionSearch struct {
+	SuggestionAfter       *PendingCursor
 	Oldest                bool
 	Exclusions            *CollectionSearch
 	CoverRatios           []float64
@@ -130,4 +134,34 @@ type CollectionSearch struct {
 	AlbumIDs, ExcludedIDs []string
 	Legacy                []MetadataSearch
 	Structured            []StructuredSearch
+}
+
+// PendingCursor 仅表示待整理建议上一页最后一张的精确时间和 ID，分页时仍重新计算权限与排除条件。
+type PendingCursor struct {
+	TakenAt time.Time
+	ID      string
+}
+
+// PendingSuggestion 只包含本人时间线分组需要的字段，不加载缩略图、人员或关联资产。
+type PendingSuggestion struct {
+	ID               string    `json:"id"`
+	OriginalPath     string    `json:"originalPath"`
+	OriginalFileName string    `json:"originalFileName"`
+	Type             string    `json:"type"`
+	FileCreatedAt    time.Time `json:"fileCreatedAt"`
+	Make             *string   `json:"make,omitempty"`
+	Model            *string   `json:"model,omitempty"`
+	City             *string   `json:"city,omitempty"`
+	Latitude         *float64  `json:"latitude,omitempty"`
+	Longitude        *float64  `json:"longitude,omitempty"`
+}
+
+// PendingAlbumDay 按 UTC 日拆分私有普通相簿，避免把相隔数月的两次拍摄连成同一段。
+type PendingAlbumDay struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Start     time.Time `json:"start"`
+	End       time.Time `json:"end"`
+	Latitude  *float64  `json:"latitude,omitempty"`
+	Longitude *float64  `json:"longitude,omitempty"`
 }

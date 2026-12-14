@@ -1,6 +1,7 @@
 import { MediaType } from '#lib/constants.ts';
 import { savedSearchSidebarManager } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
 import SearchPresetModal from '#lib/modals/SearchPresetModal.svelte';
 import { queryClient } from '#lib/queries/client.ts';
 import { searchCatalogQueryKey } from '#lib/queries/search-preset.query.ts';
@@ -77,6 +78,44 @@ test('saves all effective criteria into the chosen sidebar folder', async ({ set
   expect(savedSearchSidebarManager.expanded).toBe(true);
   expect(savedSearchSidebarManager.folders.has('trips')).toBe(true);
   await expect.element(page.getByRole('button', { name: 'search_preset_apply' })).not.toBeInTheDocument();
+});
+
+test('keeps matching items to organize without changing the search criteria', async ({ settle }) => {
+  searchManager.filter.mediaType = MediaType.Video;
+  await render(SearchPresetModal, { onClose: vi.fn() });
+  await page.getByRole('textbox').fill('Browse videos');
+  const toggle = page.getByRole('switch', { name: 'saved_searches_organized' });
+  await expect.element(toggle).toBeChecked();
+  await toggle.click();
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  await settle();
+  expect(writes).toEqual([
+    {
+      method: 'POST',
+      name: 'Browse videos',
+      folderId: null,
+      conditions: { mediaType: 'video' },
+      countsAsOrganized: false,
+    },
+  ]);
+});
+
+test('prefills a suggested album without writing until confirmed', async ({ settle }) => {
+  await render(SavedSearchEditor, {
+    initialName: 'City trip',
+    countsAsOrganized: false,
+    conditions: { city: 'Kyoto' },
+    folders: [],
+    onClose: vi.fn(),
+  });
+  await expect.element(page.getByRole('textbox').first()).toHaveValue('City trip');
+  await expect.element(page.getByRole('switch', { name: 'saved_searches_organized' })).not.toBeChecked();
+  expect(writes).toEqual([]);
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  await settle();
+  expect(writes).toEqual([
+    { method: 'POST', name: 'City trip', folderId: null, conditions: { city: 'Kyoto' }, countsAsOrganized: false },
+  ]);
 });
 
 test('cancel preserves the search without writing', async () => {

@@ -13,6 +13,7 @@ export interface SearchPreset {
   id: string;
   name: string;
   conditions: SearchPresetConditions;
+  countsAsOrganized?: boolean;
   folderId?: string | null;
   sharedAlbumId?: string;
   coverAssetId?: string | null;
@@ -37,6 +38,7 @@ export type SearchPresetCommand =
       id?: string;
       name: string;
       conditions: SearchPresetConditions;
+      countsAsOrganized?: boolean;
       folderId?: string | null;
     }
   | { method: 'DELETE'; id: string };

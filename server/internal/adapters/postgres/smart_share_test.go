@@ -38,10 +38,10 @@ func TestSmartShareDatabase(t *testing.T) {
  CREATE TABLE user_metadata("userId" uuid,key text,value jsonb,primary key("userId",key));
  CREATE TABLE fork_search_preset_folder(id uuid,"userId" uuid,name text);
  CREATE TABLE fork_search_preset(id uuid primary key,"userId" uuid,name text,conditions jsonb,"folderId" uuid,"sortOrder" int default 0,unique("userId",name));
+ CREATE TABLE partner("sharedById" uuid,"sharedWithId" uuid,"inTimeline" boolean);
  CREATE TABLE asset(id uuid primary key,"ownerId" uuid,"fileCreatedAt" timestamptz,visibility text,"deletedAt" timestamptz);
  CREATE TABLE asset_exif("assetId" uuid,latitude float8,longitude float8);
  CREATE TABLE album_asset("albumId" uuid,"assetId" uuid,primary key("albumId","assetId"));
- CREATE TABLE partner("sharedById" uuid,"sharedWithId" uuid,"inTimeline" boolean);
  CREATE TABLE shared_link("albumId" uuid);`)
 	const owner = "11000000-0000-4000-8000-000000000001"
 	const editor = "22000000-0000-4000-8000-000000000001"
@@ -106,6 +106,51 @@ func TestSmartShareDatabase(t *testing.T) {
 			t.Fatalf("expected %d got %d: %v", n, count, e)
 		}
 	}
+	check(1)
+	t.Run("organization", func(t *testing.T) {
+		// 同一条规则的整理偏好与共享成员独立，旧客户端未提供开关时保留原值。
+		before, err := store.SearchPresets(ctx, owner, true)
+		if err != nil || len(before) != 1 || before[0].CountsAsOrganized != nil || before[0].SharedAlbumID != album {
+			t.Fatal(before, err)
+		}
+		input := domain.SearchPresetInput{Name: before[0].Name, Conditions: before[0].Conditions, SessionEdit: true}
+		for _, value := range []*bool{new(false), nil, new(true)} {
+			input.CountsAsOrganized = value
+			updated, err := store.UpdateSearchPreset(ctx, owner, rule, input)
+			kept := value == nil || !*value
+			if err != nil || (updated.CountsAsOrganized != nil && !*updated.CountsAsOrganized) != kept {
+				t.Fatal(updated, err)
+			}
+			for _, catalog := range []bool{false, true} {
+				rows, err := store.SearchPresets(ctx, owner, catalog)
+				if err != nil || len(rows) != 1 || (rows[0].CountsAsOrganized != nil && !*rows[0].CountsAsOrganized) != kept ||
+					string(rows[0].Conditions) != string(input.Conditions) || (catalog && rows[0].SharedAlbumID != album) {
+					t.Fatal(rows, err)
+				}
+			}
+		}
+		input.Name = "Browse"
+		input.CountsAsOrganized = new(false)
+		created, err := store.CreateSearchPreset(ctx, owner, input)
+		if err != nil || created.CountsAsOrganized == nil || *created.CountsAsOrganized {
+			t.Fatal(created, err)
+		}
+		input.CountsAsOrganized = new(true)
+		if _, err := store.UpdateSearchPreset(ctx, editor, created.ID, input); !errors.Is(err, ports.ErrNotFound) {
+			t.Fatal("foreign preference update", err)
+		}
+		var n int
+		for _, want := range []int{1, 0} {
+			if want == 0 {
+				if ok, err := store.DeleteSearchPreset(ctx, owner, created.ID); err != nil || !ok {
+					t.Fatal(ok, err)
+				}
+			}
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_metadata WHERE "userId"=$1 AND key LIKE 'fork-keep-pending:%'`, owner).Scan(&n); err != nil || n != want {
+				t.Fatalf("organization exceptions %d want %d: %v", n, want, err)
+			}
+		}
+	})
 	check(1)
 	exec(`INSERT INTO asset_exif VALUES(md5('2')::uuid,30,118); INSERT INTO album_asset SELECT id,md5('3')::uuid FROM album`)
 	if err = store.refreshShares(ctx); err != nil {

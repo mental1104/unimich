@@ -1,0 +1,390 @@
+//go:build linux
+
+package postgres
+
+import (
+	"bytes"
+	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/adapters/storage"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/transport/httpapi"
+)
+
+func TestPendingCorrectionTarget(t *testing.T) {
+	const game = `{"directory":{"path":"/library/game","recursive":true},"fileName":{"operator":"startsWith","values":["12345_"]}}`
+	const photo = "20261208160739_1.jpg"
+	for _, test := range []struct{ rule, from, action, want string }{
+		{game, "/library/inbox/12345_" + photo, "directory", "/library/game/12345_" + photo},
+		{game, "/library/game/sub/" + photo, "prefix", "/library/game/sub/12345_" + photo},
+		{game, "/library/gameplay/" + photo, "prefix", ""},
+		{game, "/library/inbox/" + photo, "prefix", ""},
+		{game, "/library/inbox/" + photo, "directory", ""},
+		{game, "/library/game/foreign.jpg", "prefix", ""},
+		{game, "/library/game/12345_" + photo, "prefix", ""},
+		{game, "/library/game/sub/12345_" + photo, "directory", ""},
+		{`{"directory":{"path":"/library/mail/../game"}}`, "/library/a.jpg", "directory", ""},
+		{`{"directory":{"path":"/**/game"}}`, "/library/a.jpg", "directory", ""},
+		{`{"directory":{"path":"/library/game"},"rating":5}`, "/library/a.jpg", "directory", ""},
+	} {
+		if got := correctionTarget([]byte(test.rule), test.from, test.action); got != test.want {
+			t.Errorf("target for %s %s = %q, want %q", test.from, test.action, got, test.want)
+		}
+	}
+}
+
+// 只接受本机一次性空库。用户行锁固定在 public."user"，不能在共享库中用临时表替代。
+func TestPendingCorrectionDatabase(t *testing.T) {
+	dsn := os.Getenv("UNIMICH_PENDING_CORRECTION_TEST_URL")
+	if dsn == "" {
+		t.Skip("requires dedicated Linux PostgreSQL")
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil || cfg.ConnConfig.Host != "127.0.0.1" || cfg.ConnConfig.Database != "unimich_pending_correction" {
+		t.Fatal("isolated correction database required")
+	}
+	ctx := t.Context()
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var isolated bool
+	if err = pool.QueryRow(ctx, `SELECT current_database()='unimich_pending_correction' AND to_regclass('public.asset') IS NULL AND to_regclass('public.user') IS NULL`).Scan(&isolated); err != nil || !isolated {
+		t.Fatal("empty test database required")
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, e := pool.Exec(ctx, sql, args...); e != nil {
+			t.Fatal(e)
+		}
+	}
+	exec(`CREATE EXTENSION unaccent;
+ CREATE FUNCTION f_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT unaccent($1)$$;
+ CREATE TABLE "user"(id uuid primary key);
+ CREATE TABLE user_metadata("userId" uuid,key varchar,value jsonb NOT NULL,primary key("userId",key));
+ CREATE TABLE library(id uuid primary key,"ownerId" uuid,"importPaths" text[],"exclusionPatterns" text[] DEFAULT '{}',"deletedAt" timestamptz);
+ CREATE TABLE fork_search_preset(id uuid primary key,"userId" uuid,conditions jsonb);
+ CREATE TYPE asset_checksum_algorithm_enum AS ENUM ('sha1','sha1-path');
+ CREATE TYPE asset_visibility_enum AS ENUM ('timeline','archive','hidden','locked');
+ CREATE TABLE asset(id uuid primary key, "ownerId" uuid NOT NULL, "libraryId" uuid, "updateId" uuid default gen_random_uuid(),
+ "originalPath" varchar NOT NULL,"originalFileName" varchar NOT NULL, "contentChecksum" bytea, checksum bytea NOT NULL, "backupMetadata" bytea,
+ "checksumAlgorithm" asset_checksum_algorithm_enum NOT NULL DEFAULT 'sha1-path',
+ visibility asset_visibility_enum NOT NULL DEFAULT 'timeline',type varchar NOT NULL DEFAULT 'IMAGE',status text DEFAULT 'active',
+ "deletedAt" timestamptz, "isExternal" bool DEFAULT true, "isOffline" bool DEFAULT false, "isEdited" bool DEFAULT false,
+ is_raw bool GENERATED ALWAYS AS (lower(right("originalFileName",4)) IN ('.nef','.dng')) STORED, "backupChecksum" bytea, "backupSourceId" uuid, "backupOriginalPath" varchar, "stackId" uuid, "livePhotoVideoId" uuid);
+ CREATE TABLE asset_exif("assetId" uuid primary key);
+ CREATE TABLE asset_metadata("assetId" uuid REFERENCES asset(id) ON DELETE CASCADE,key varchar NOT NULL,value jsonb NOT NULL,
+ "updateId" uuid NOT NULL DEFAULT gen_random_uuid(),"updatedAt" timestamptz NOT NULL DEFAULT now(),PRIMARY KEY("assetId",key));
+ CREATE TABLE fork_asset_version("assetId" uuid);
+ CREATE TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea,path varchar,signature text);
+ CREATE TABLE fork_iphone_image_fingerprint("assetId" uuid PRIMARY KEY REFERENCES asset(id) ON DELETE CASCADE,
+ "fileChecksum" bytea NOT NULL,"imageFingerprint" text NOT NULL,signature text NOT NULL,format text NOT NULL);
+ CREATE TABLE fork_content_index("assetId" uuid REFERENCES asset(id) ON DELETE CASCADE,"fingerprintVersion" integer,
+ status text NOT NULL,signature text,kind text,format text,fingerprint text,"fileSHA1" bytea,"fileSHA256" bytea,
+ "checkedAt" timestamptz,"errorCode" text,PRIMARY KEY("assetId","fingerprintVersion"));
+ CREATE TABLE fork_content_catalog("fingerprintVersion" integer PRIMARY KEY,ready boolean,generation bigint,"verifiedAt" timestamptz);
+ INSERT INTO fork_content_catalog VALUES(1,true,7,now());
+ CREATE FUNCTION refresh_asset_version() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN NEW."updateId"=gen_random_uuid(); RETURN NEW; END; $$;
+ CREATE TRIGGER refresh_asset_version BEFORE UPDATE ON asset FOR EACH ROW EXECUTE FUNCTION refresh_asset_version();
+ CREATE FUNCTION fork_content_inventory_generation() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN
+  IF (OLD."originalPath",OLD.checksum,OLD."contentChecksum") IS DISTINCT FROM (NEW."originalPath",NEW.checksum,NEW."contentChecksum") THEN
+    UPDATE fork_content_index SET status='changed' WHERE "assetId"=NEW.id;
+    UPDATE fork_content_catalog SET generation=generation+1 WHERE "fingerprintVersion"=1;
+  END IF;
+  RETURN NULL;
+ END; $$;
+ CREATE CONSTRAINT TRIGGER fork_content_inventory_generation AFTER UPDATE ON asset DEFERRABLE INITIALLY DEFERRED
+ FOR EACH ROW EXECUTE FUNCTION fork_content_inventory_generation();
+ CREATE TABLE album_asset("assetId" uuid);
+ CREATE TABLE asset_file("assetId" uuid,type varchar);`)
+	const owner = "01000000-0000-4000-8000-000000000001"
+	const other = "02000000-0000-4000-8000-000000000002"
+	const library = "03000000-0000-4000-8000-000000000003"
+	const preset = "04000000-0000-4000-8000-000000000004"
+	const asset = "05000000-0000-4000-8000-000000000005"
+	const anchor = "06000000-0000-4000-8000-000000000006"
+	const sibling = "07000000-0000-4000-8000-000000000007"
+	const screenshot = "20261208160739_1.jpg"
+	const prefix = "12345_"
+	root := t.TempDir()
+	inbox := filepath.Join(root, "inbox")
+	target := filepath.Join(root, "game_test")
+	for _, dir := range []string{inbox, target} {
+		if err = os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rule, _ := json.Marshal(map[string]any{"directory": map[string]any{"path": target, "recursive": true}, "fileName": map[string]any{"operator": "startsWith", "values": []string{prefix}}})
+	exec(`INSERT INTO "user" VALUES($1),($2)`, owner, other)
+	exec(`INSERT INTO library(id,"ownerId","importPaths") VALUES($1,$2,$3)`, library, owner, []string{root})
+	exec(`INSERT INTO fork_search_preset VALUES($1,$2,$3),($4,$2,$3)`, preset, owner, rule, sibling)
+	body := []byte("synthetic image")
+	digest := sha1.Sum(body)
+	full := sha256.Sum256(body)
+	prior := sha1.Sum([]byte("synthetic image before timeline publication"))
+	signature := func(path string) string {
+		t.Helper()
+		sig, e := (&storage.ContentFiles{}).InventorySignature(ctx, domain.ContentInventorySource{Path: path})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return sig
+	}
+	receipt := func(id, path string) []byte {
+		t.Helper()
+		sig, e := (&storage.WorkerTimelineFiles{}).WorkerTimelineSignature(ctx, path)
+		if e != nil {
+			t.Fatal(e)
+		}
+		previous := hex.EncodeToString(prior[:])
+		raw, e := json.Marshal(map[string]any{
+			"version": 1, "phase": "embedded", "publishedSignature": sig,
+			"date": map[string]any{"instant": "2026-12-08T16:07:39Z", "source": "filename", "timeZone": "UTC", "estimated": true, "originalCaptureTimeRecovered": false},
+			"plan": map[string]any{
+				"stage":          filepath.Join(filepath.Dir(path), ".immich-timeline-"+id+".jpg"),
+				"backup":         filepath.Join(root, "backup", id, previous+".jpg"),
+				"beforeChecksum": previous, "afterChecksum": hex.EncodeToString(digest[:]),
+				"signature": "pre-publication", "afterSize": len(body), "image": "fixture",
+			},
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return raw
+	}
+	catalog := func() (int64, bool) {
+		t.Helper()
+		var generation int64
+		var ready bool
+		if e := pool.QueryRow(ctx, `SELECT generation,ready FROM fork_content_catalog WHERE "fingerprintVersion"=1`).Scan(&generation, &ready); e != nil {
+			t.Fatal(e)
+		}
+		return generation, ready
+	}
+	seedIndex := func(id, path string) {
+		t.Helper()
+		exec(`INSERT INTO fork_content_index("assetId","fingerprintVersion",status,signature,kind,format,fingerprint,"fileSHA1","fileSHA256","checkedAt")
+		SELECT id,1,'ready',jsonb_build_object('path',"originalPath",'updateId',"updateId",'file',$2::text,'filesystem','fixture')::text,
+		'whole-file','binary',encode($4::bytea,'hex'),$3,$4,now() FROM asset WHERE id=$1
+		ON CONFLICT ("assetId","fingerprintVersion") DO UPDATE SET status='ready',signature=excluded.signature`, id, signature(path), digest[:], full[:])
+	}
+	write := func(path string) {
+		t.Helper()
+		if err := os.WriteFile(path, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(id, path string) {
+		t.Helper()
+		write(path)
+		sum := sha1.Sum([]byte("path:" + path))
+		exec(`INSERT INTO asset(id,"ownerId","libraryId","originalPath","originalFileName","contentChecksum",checksum) VALUES($1,$2,$3,$4,$5,$6,$7)`, id, owner, library, path, filepath.Base(path), digest[:], sum[:])
+		exec(`INSERT INTO asset_metadata("assetId",key,value) VALUES($1,'fork.timeline-date-freeze',$2)`, id, receipt(id, path))
+		seedIndex(id, path)
+	}
+	add(anchor, filepath.Join(target, prefix+"reference.jpg"))
+	store := MediaStore{pool: pool, smartFilter: func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) }}
+	check := func(path string, match bool) {
+		t.Helper()
+		sum := sha1.Sum([]byte("path:" + path))
+		var ok bool
+		err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset WHERE id=$1 AND "ownerId"=$2 AND "libraryId"=$3 AND "originalPath"=$4 AND "originalFileName"=$5 AND "contentChecksum"=$6 AND checksum=$7) AND NOT EXISTS(SELECT FROM user_metadata WHERE key LIKE 'fork-pending-correction:%') AND (SELECT conditions=$8 FROM fork_search_preset WHERE id=$9)`, asset, owner, library, path, filepath.Base(path), digest[:], sum[:], rule, preset).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("unexpected asset, journal or rule state: %v", err)
+		}
+		if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, body) {
+			t.Fatalf("file differs: %v", err)
+		}
+		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM fork_content_index i JOIN asset a ON i."assetId"=a.id
+		WHERE a.id=$1 AND i."fingerprintVersion"=1 AND i.status='ready' AND i.kind='whole-file' AND i.format='binary'
+		AND i."fileSHA1"=$2 AND i."fileSHA256"=$3 AND i.fingerprint=encode($3::bytea,'hex')
+		AND i.signature::jsonb->>'path'=a."originalPath" AND i.signature::jsonb->>'updateId'=a."updateId"::text
+		AND i.signature::jsonb->>'file'=$4 AND i.signature::jsonb->>'filesystem'='fixture')`, asset, digest[:], full[:], signature(path)).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("fingerprint evidence not valid for current file: %v", err)
+		}
+		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value=$2)`, asset, receipt(asset, path)).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("timeline receipt not valid for current file: %v", err)
+		}
+		checksum, sig := prior[:], "stale"
+		if match {
+			checksum = digest[:]
+			sig, err = (storage.WorkerIphoneReferenceServiceFiles{}).WorkerIphoneReferenceSignature(ctx, path)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM fork_iphone_image_fingerprint WHERE "assetId"=$1 AND "fileChecksum"=$2 AND signature=$3 AND "imageFingerprint"='fixture' AND format='jpeg')`, asset, checksum, sig).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("unexpected iPhone fingerprint for matching checksum=%v: %v", match, err)
+		}
+	}
+	for _, action := range []string{"directory", "prefix"} {
+		from, to := filepath.Join(inbox, prefix+screenshot), filepath.Join(target, prefix+screenshot)
+		if action == "prefix" {
+			from = filepath.Join(target, screenshot)
+		}
+		add(asset, from)
+		match := action == "directory"
+		checksum, sig := prior[:], "stale"
+		if match {
+			checksum, sig = digest[:], signature(from)
+		}
+		exec(`INSERT INTO fork_iphone_image_fingerprint VALUES($1,$2,'fixture',$3,'jpeg')`, asset, checksum, sig)
+		request := domain.PendingCorrection{AssetID: asset, Action: action}
+		reject := func(user string, c domain.PendingCorrection) {
+			t.Helper()
+			plan, e := store.CorrectPending(ctx, user, preset, c)
+			if !errors.Is(e, errPendingCorrection) || plan != (domain.PendingPlan{}) {
+				t.Fatalf("unsafe correction: %+v, %v", plan, e)
+			}
+		}
+		preview := func() domain.PendingPlan {
+			t.Helper()
+			plan, e := store.CorrectPending(ctx, owner, preset, request)
+			if e != nil || plan.From != from || plan.To != to || len(plan.Proof) != 64 || plan.Applied {
+				t.Fatalf("%s preview: %+v %v", action, plan, e)
+			}
+			check(from, match)
+			if _, err := os.Stat(to); !os.IsNotExist(err) {
+				t.Fatalf("preview created destination: %v", err)
+			}
+			return plan
+		}
+		reject(other, request)
+		valid := receipt(asset, from)
+		exec(`DELETE FROM asset_metadata WHERE "assetId"=$1`, asset)
+		reject(owner, request)
+		exec(`INSERT INTO asset_metadata("assetId",key,value) VALUES($1,'fork.timeline-date-freeze',$2)`, asset, valid)
+		for _, invalid := range []struct{ field, value string }{
+			{"{version}", "2"},
+			{"{phase}", `"prepared"`},
+			{"{phase}", `"locked"`},
+			{"{plan,afterChecksum}", `"` + hex.EncodeToString(prior[:]) + `"`},
+			{"{plan,stage}", `"/elsewhere/.immich-timeline-a123.jpg"`},
+		} {
+			exec(`UPDATE asset_metadata SET value=jsonb_set($2::jsonb,$3::text::text[],$4::jsonb) WHERE "assetId"=$1`, asset, valid, invalid.field, invalid.value)
+			reject(owner, request)
+		}
+		exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId"=$1`, asset, valid)
+		exec(`UPDATE asset SET status='trashed' WHERE id=$1`, asset)
+		seedIndex(asset, from)
+		reject(owner, request)
+		exec(`UPDATE asset SET status='active' WHERE id=$1`, asset)
+		exec(`UPDATE asset SET checksum='bad' WHERE id=$1`, asset)
+		seedIndex(asset, from)
+		reject(owner, request)
+		sum := sha1.Sum([]byte("path:" + from))
+		exec(`UPDATE asset SET checksum=$2 WHERE id=$1`, asset, sum[:])
+		seedIndex(asset, from)
+		exec(`INSERT INTO fork_iphone_source_snapshot VALUES ($1,$2,$3,'fixture')`, asset, digest[:], from)
+		reject(owner, request)
+		exec(`DELETE FROM fork_iphone_source_snapshot`)
+		exec(`UPDATE fork_content_index SET status='changed' WHERE "assetId"=$1`, asset)
+		reject(owner, request)
+		seedIndex(asset, from)
+		exec(`INSERT INTO fork_asset_version VALUES($1)`, asset)
+		reject(owner, request)
+		exec(`DELETE FROM fork_asset_version`)
+		exec(`UPDATE library SET "ownerId"=$1`, other)
+		reject(owner, request)
+		exec(`UPDATE library SET "ownerId"=$1`, owner)
+		plan := preview()
+		old := request
+		old.Confirm = plan.Proof
+		exec(`UPDATE asset SET "updateId"=gen_random_uuid() WHERE id=$1`, asset)
+		reject(owner, old)
+		seedIndex(asset, from)
+		exec(`INSERT INTO asset_file VALUES($1,'sidecar')`, asset)
+		reject(owner, request)
+		exec(`DELETE FROM asset_file`)
+		exec(`UPDATE library SET "exclusionPatterns"=ARRAY['**/game_test/**']`)
+		reject(owner, request)
+		exec(`UPDATE library SET "exclusionPatterns"='{}'`)
+		exec(`INSERT INTO user_metadata VALUES ($1,$2,'{}')`, owner, sharePrefix+preset)
+		reject(owner, request)
+		exec(`DELETE FROM user_metadata`)
+		write(to)
+		reject(owner, request)
+		if err = os.Remove(to); err != nil {
+			t.Fatal(err)
+		}
+		exec(`UPDATE fork_content_catalog SET ready=$1`, action == "directory")
+		before, wasReady := catalog()
+		plan = preview()
+		apply := request
+		apply.Confirm = plan.Proof
+		exec(`UPDATE fork_content_index SET "fileSHA256"=$2 WHERE "assetId"=$1`, asset, make([]byte, 32))
+		reject(owner, request)
+		reject(owner, apply)
+		exec(`UPDATE fork_content_index SET "fileSHA256"=$2 WHERE "assetId"=$1`, asset, full[:])
+		exec(`INSERT INTO user_metadata VALUES($1,$2,'{}')`, owner, sharePrefix+sibling)
+		reject(owner, apply)
+		check(from, match)
+		exec(`DELETE FROM user_metadata`)
+		applied, e := store.CorrectPending(ctx, owner, preset, apply)
+		plan.Applied = true
+		if e != nil || applied != plan {
+			t.Fatalf("apply %s: %+v %v", action, applied, e)
+		}
+		reject(owner, apply)
+		check(to, match)
+		if generation, ready := catalog(); generation != before+1 || ready != wasReady {
+			t.Fatalf("unexpected catalog generation or readiness: %d %v", generation, ready)
+		}
+		if _, e = os.Stat(from); !os.IsNotExist(e) {
+			t.Fatalf("old source still present: %v", e)
+		}
+		if err = os.Remove(to); err != nil {
+			t.Fatal(err)
+		}
+		exec(`DELETE FROM asset WHERE id=$1`, asset)
+	}
+
+	// 文件系统写入成功后再拒绝 SQL 提交，保留恢复依据且绝不报告成功。
+	from := filepath.Join(target, screenshot)
+	add(asset, from)
+	originalReceipt := receipt(asset, from)
+	exec(`CREATE FUNCTION reject_correction() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'commit rejected'; END; $$;
+ CREATE CONSTRAINT TRIGGER reject_correction AFTER UPDATE ON asset DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_correction()`)
+	c := domain.PendingCorrection{AssetID: asset, Action: "prefix"}
+	plan, e := store.CorrectPending(ctx, owner, preset, c)
+	if e != nil {
+		t.Fatal(e)
+	}
+	c.Confirm = plan.Proof
+	before, wasReady := catalog()
+	applied, e := store.CorrectPending(ctx, owner, preset, c)
+	if !errors.Is(e, errPendingRecovery) || applied.Applied {
+		t.Fatalf("failed commit must require recovery: %+v %v", applied, e)
+	}
+	var original string
+	var journal []byte
+	e = pool.QueryRow(ctx, `SELECT a."originalPath",m.value FROM asset a JOIN user_metadata m ON m."userId"=a."ownerId" WHERE a.id=$1 AND m.key=$2`, asset, "fork-pending-correction:"+asset).Scan(&original, &journal)
+	var record pendingFile
+	if e != nil || original != from || json.Unmarshal(journal, &record) != nil || record.PendingPlan != plan || record.Library != library || !bytes.Equal(record.Checksum, digest[:]) {
+		t.Fatalf("missing rollback evidence: %v", e)
+	}
+	if data, e := os.ReadFile(plan.To); e != nil || !bytes.Equal(data, body) {
+		t.Fatalf("missing destination after commit rejection: %v", e)
+	}
+	if generation, ready := catalog(); generation != before || ready != wasReady {
+		t.Fatalf("catalog changes survived rollback: %d %v", generation, ready)
+	}
+	var unchanged bool
+	if e = pool.QueryRow(ctx, `SELECT value=$2 FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze'`, asset, originalReceipt).Scan(&unchanged); e != nil || !unchanged {
+		t.Fatalf("timeline change survived rollback: %v", e)
+	}
+}

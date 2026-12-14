@@ -173,7 +173,10 @@ func statisticFilterIssues(raw json.RawMessage, path []any, root bool) []domain.
 			if scalar.kind == domain.SearchTexts {
 				scalar.kind = domain.SearchText
 			}
-			if oneOf(op, "in", "notIn", "any", "all", "none") {
+			if field == "forkGeo" && op == "within" {
+				// 统计与搜索共用纬度、经度、半径三元组，数值范围交给 parseGeoCircle 校验。
+				issues = append(issues, statisticListIssues(operand, scalar, at, 3, 3, false)...)
+			} else if oneOf(op, "in", "notIn", "any", "all", "none") {
 				issues = append(issues, statisticListIssues(operand, scalar, at, 1, 0, false)...)
 			} else {
 				issues = append(issues, statisticScalarIssues(operand, scalar, at, spec.nullable && oneOf(op, "eq", "ne"), oneOf(op, "like", "notLike", "startsWith", "endsWith", "matches"))...)

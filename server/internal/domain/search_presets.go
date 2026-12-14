@@ -7,6 +7,7 @@ type SearchPreset struct {
 	CreatedAt, UpdatedAt string
 	ID, Name             string
 	SharedAlbumID        string
+	CountsAsOrganized    *bool
 	Conditions           json.RawMessage
 	CoverAssetID         *string
 	FolderID             *string
@@ -14,11 +15,12 @@ type SearchPreset struct {
 
 // SearchPresetInput 保留 folderId 缺失与显式 null 的区别；PATCH 的名称和条件仍为必填。
 type SearchPresetInput struct {
-	Name        string
-	Conditions  json.RawMessage
-	FolderID    *string
-	SetFolder   bool
-	SessionEdit bool
+	Name              string
+	Conditions        json.RawMessage
+	CountsAsOrganized *bool
+	FolderID          *string
+	SetFolder         bool
+	SessionEdit       bool
 }
 
 // SearchPresetFolder 是当前用户一级目录的公开投影。

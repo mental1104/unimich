@@ -15,7 +15,7 @@
     combineSearchConditions,
     getSearchConditionAtoms,
   } from '#lib/utils/search-presets.ts';
-  import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
+  import { Button, Field, Input, Modal, ModalBody, Switch } from '@immich/ui';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
@@ -29,6 +29,7 @@
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
   let name = $state('');
   let folderId = $state('');
+  let organized = $state(true);
   let busy = $state(false);
 
   async function save() {
@@ -37,7 +38,15 @@
     try {
       await executeMutation(
         searchPresetMutation,
-        [{ method: 'POST', name: name.trim(), folderId: folderId || null, conditions: combineSearchConditions(atoms) }],
+        [
+          {
+            method: 'POST',
+            name: name.trim(),
+            folderId: folderId || null,
+            conditions: combineSearchConditions(atoms),
+            countsAsOrganized: organized ? undefined : false,
+          },
+        ],
         {
           onSuccess: () => {
             savedSearchSidebarManager.expanded = true;
@@ -88,6 +97,9 @@
             >{/each}
         </select>
       </label>
+      <Field label={$t('saved_searches_organized')} description={$t('saved_searches_organized_hint')} disabled={busy}>
+        <Switch bind:checked={organized} />
+      </Field>
       {#if catalog.isError}
         <div role="alert" class="flex items-center gap-2 text-sm">
           <span>{$t('errors.something_went_wrong')}</span>

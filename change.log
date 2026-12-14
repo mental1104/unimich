@@ -1,3 +1,11 @@
+2026-12-14｜Web 待整理智能分组、相簿补漏和单张文件修正
+- 来源 dev 749d67eb3，参考官方 v3.4.2 的搜索筛选与相簿成员机制，未同步上游。保留 Fork 的相簿排序、共享、星级、待整理分页和独立计数。webui 的 pending 路由、PendingSuggestions、PendingReview、PendingRepair、pending.query、pending-groups 和中英文文案增加按需分组。既有相簿参考按私有相簿和 UTC 日汇总。按时间与可用定位生成拍摄事件，目录、设备或文件名前缀生成来源草稿。目录线索和游戏画面对照独立展示，画面相似度仅供核对，每张需预览后另行确认。
+- SearchPresetModal、SavedSearchEditor、collection.query 和服务端 search_presets 通过可选 countsAsOrganized 控制是否从待整理排除，来源草稿默认关闭，事件和已有规则默认开启，旧请求编辑时保留设置。沿用 user_metadata。Go search_collection、search_suggestions、prefix_suggestion 和 pending_correction 提供游标候选、同目录多前缀画面对比与单张修正。search_statistics_validation 修复 forkGeo.within 三元组统计。详见 openapi/README.md。无数据库迁移，未改官方 SDK、worker 和原生客户端。
+- 限管理员本人会话及同库同挂载的独立外部图片，核验双摘要、规则与关联关系，拒绝冲突和自动共享。保留资产 ID，使用不覆盖移动，更新路径校验值、内容索引、日期回执及匹配的图片指纹。文件与数据库之间不能原子提交，失败且状态未明时保留 fork-pending-correction 恢复记录，需逐项核对，禁止盲目重试。未对真实图库执行移动、改名或修改规则。
+- Mac mini 内置 SSD 复用缓存。Go 定向 HTTP 16 项、Linux amd64 go vet、隔离 PostgreSQL 17.11 和 pgvector 0.8.1 查询及共享 12 项、合成文件与修正 8 项通过，含并发冲突、跨挂载、旁车、目录监听签名、判重代数、过期预览与提交失败。Web 3.4.2 的 ESLint、tsc、Svelte 检查、Vitest 31 项及 Vite 构建通过。Chromium 156.0.8078.4 本地及 NAS 静态页面各通过 30 项 Playwright 检查，含模拟数据的中文窄屏。生产仅作只读聚合核对。真实账号端到端、实际文件改动与监听回放、Safari 和移动端未验证。分批分析可能拆开跨批次事件。
+- NAS API pending-groups-1214-r1 与本机导出配置摘要 5110f42e 一致。Web 1479 个文件校验通过，重启后入口 ac631afd 与构建一致，健康及 ping 正常，集合、画面对比和单张修正接口匿名请求均返回 401。已清理本次 Mac 测试及临时构建文件、传输包合计约 717 MiB 和无本机引用的该标签镜像，保留缓存及核验记录。
+- 分组、共享范围或文件校验异常时停止确认，恢复 web-pending-groups-20261214/previous.tar.gz 和 pending-groups-1214/api-r1.previous 对应的 album-sort-1214-r1 配置，重建 API 并回退本提交。保留用户偏好和恢复记录。已成功确认的文件更改需单独核对，切换镜像不会还原原路径。
+
 2026-12-14｜Web 相簿列表排序入口和普通、智能相簿混排
 - 来源 dev 54643d208 的隔离副本，参考官方 v3.4.2 album-utils.ts，未同步上游。AlbumsControls、Dropdown 常显排序标签。AlbumsList、album-directory、album-sort.query 在卡片和列表共用名称、创建、修改、数量、最新和最早照片排序，保留自定义拖放、方向偏好与平铺照片独立排序。缺失值双向置后。当前范围有多个相簿时按需查询智能规则，最多并发 4，缓存 30 秒，排名规则需遍历游标页，失败可重试。
 - Go domain、postgres、httpapi 的 search_presets.go 和 Web search-preset.query 为 Fork 目录增加可选 createdAt、updatedAt。沿用 user_metadata，创建、编辑和删除与规则事务一致，历史创建日期不推测。无数据库迁移，官方 API、SDK 和移动端不变。

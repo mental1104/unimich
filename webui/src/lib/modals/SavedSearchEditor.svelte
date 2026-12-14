@@ -24,7 +24,7 @@
   } from '#lib/utils/search-presets.ts';
   import { createSearchRule, type SearchRuleField } from '#lib/utils/search-rule-editor.ts';
   import { captureBoundary, readDates, reversedDates, type Circle } from '#lib/utils/travel-filter.ts';
-  import { Button, Field, Input, Modal, ModalBody } from '@immich/ui';
+  import { Button, Field, Input, Modal, ModalBody, Switch } from '@immich/ui';
   import { mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { DateTime } from 'luxon';
@@ -37,6 +37,8 @@
   /** 模态编辑器持有独立草稿；取消、保存失败均不修改搜索栏。folderId空值表示未分组。 */
   type Props = {
     preset?: SearchPreset;
+    initialName?: string;
+    countsAsOrganized?: boolean;
     conditions?: SearchPresetConditions;
     folders: SearchPresetFolder[];
     folderId?: string | null;
@@ -46,6 +48,8 @@
   };
   const {
     preset,
+    initialName = '',
+    countsAsOrganized = true,
     conditions = {},
     folders,
     groupNames = [],
@@ -54,7 +58,9 @@
     onClose,
   }: Props = $props();
   const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
-  let name = $state(preset?.name ?? '');
+  let name = $state(preset?.name ?? initialName);
+  const savedOrganized = preset?.countsAsOrganized !== false;
+  let organized = $state(preset ? savedOrganized : countsAsOrganized);
   const otherGroups = $derived(groupNames.filter((name) => name && folders.every((f) => f.name.trim() !== name)));
   let folder = $state(
     preset?.folderId ??
@@ -272,6 +278,7 @@
             id: preset?.id,
             name: name.trim(),
             conditions,
+            countsAsOrganized: organized === savedOrganized ? undefined : organized,
             folderId: target || null,
           },
         ],
@@ -320,6 +327,9 @@
           </select>
         </label>
       </div>
+      <Field label={$t('saved_searches_organized')} description={$t('saved_searches_organized_hint')} disabled={busy}>
+        <Switch bind:checked={organized} />
+      </Field>
       <section class="rounded-xl border p-4" aria-label={$t('saved_searches_match_all')}>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-sm font-semibold">{$t(sections.length > 1 ? 'rule_groups' : 'saved_searches_match_all')}</p>

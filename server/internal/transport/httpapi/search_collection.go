@@ -5,6 +5,8 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 	"net/http"
 	"regexp"
+	"strings"
+	"time"
 )
 
 var collectionID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -19,6 +21,7 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		ShuffleSeed  *uint32                      `json:"shuffleSeed"`
 		AlbumRatings *string                      `json:"albumRatings"`
 		Mode         string                       `json:"mode"`
+		Cursor       *string                      `json:"cursor"`
 		Page         int64                        `json:"page"`
 		AlbumIDs     []string                     `json:"albumIds"`
 		ExcludedIDs  []string                     `json:"excludedIds"`
@@ -31,6 +34,9 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		return invalidBody()
 	}
 	if input.CoverRatios != nil && input.Mode != "themeCovers" {
+		return invalidBody()
+	}
+	if input.Cursor != nil && input.Mode != "suggestions" {
 		return invalidBody()
 	}
 	coverIDs := input.Mode == "coverIds"
@@ -52,6 +58,13 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		if input.Page != 1 || input.AlbumIDs != nil || input.Rules != nil || input.ExcludedIDs != nil {
 			return invalidBody()
 		}
+	} else if input.Mode == "suggestions" {
+		if input.AlbumIDs != nil || (input.Cursor == nil) != (input.Page == 1) {
+			return invalidBody()
+		}
+		if err := s.identity.Authorize(actor, "album.read", false); err != nil {
+			return err
+		}
 	} else if input.Mode != "" && (input.AlbumIDs != nil || (input.Mode != "page" && input.Mode != "count") || (input.Mode == "count" && input.Page != 1)) {
 		return invalidBody()
 	}
@@ -66,6 +79,14 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 		}
 	}
 	q := domain.CollectionSearch{Oldest: input.Oldest, CoverRatios: input.CoverRatios, ShuffleSeed: input.ShuffleSeed, Mode: input.Mode, Page: input.Page, AlbumIDs: input.AlbumIDs, ExcludedIDs: input.ExcludedIDs}
+	if input.Cursor != nil {
+		stamp, id, ok := strings.Cut(*input.Cursor, ",")
+		taken, err := time.Parse(time.RFC3339Nano, stamp)
+		if !ok || err != nil || !collectionID.MatchString(id) {
+			return invalidBody()
+		}
+		q.SuggestionAfter = &domain.PendingCursor{TakenAt: taken, ID: id}
+	}
 	if input.AlbumRatings != nil {
 		if input.AlbumIDs == nil || actor.SharedLink != nil {
 			return invalidBody()
@@ -104,6 +125,18 @@ func (s *Server) searchCollection(w http.ResponseWriter, r *http.Request, actor 
 	}
 	if input.Mode == "count" {
 		writeJSON(w, http.StatusOK, map[string]int64{"total": total})
+		return nil
+	}
+	if input.Mode == "suggestions" {
+		response := map[string]any{
+			"items": result.Suggestions, "albums": result.AlbumDays,
+			"albumsTruncated": result.AlbumsTruncated, "hasNext": result.HasNext,
+		}
+		if result.HasNext && len(result.Suggestions) > 0 {
+			last := result.Suggestions[len(result.Suggestions)-1]
+			response["nextCursor"] = last.FileCreatedAt.UTC().Format(time.RFC3339Nano) + "," + last.ID
+		}
+		writeJSON(w, http.StatusOK, response)
 		return nil
 	}
 	items := make([]any, 0, len(result.Items))

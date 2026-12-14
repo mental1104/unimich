@@ -9,9 +9,10 @@ import (
 
 // presetResponse 是旧列表/创建/更新公开形状，不夹带目录位置。
 type presetResponse struct {
-	ID         string          `json:"id"`
-	Name       string          `json:"name"`
-	Conditions json.RawMessage `json:"conditions"`
+	ID                string          `json:"id"`
+	Name              string          `json:"name"`
+	Conditions        json.RawMessage `json:"conditions"`
+	CountsAsOrganized *bool           `json:"countsAsOrganized,omitempty"`
 }
 
 // presetCatalogResponse 为目录增加显式可空 folderId 与 coverAssetId，旧接口不受影响。
@@ -26,7 +27,7 @@ type presetCatalogResponse struct {
 
 // presetDTO 将 value 转为原公开规则，不输出 owner/sortOrder。
 func presetDTO(value domain.SearchPreset) presetResponse {
-	return presetResponse{ID: value.ID, Name: value.Name, Conditions: value.Conditions}
+	return presetResponse{ID: value.ID, Name: value.Name, Conditions: value.Conditions, CountsAsOrganized: value.CountsAsOrganized}
 }
 
 // searchPresetRoutes 注册已保存搜索的 Fork 入口，分享身份默认拒绝，使用原 userPreference scope。
@@ -41,6 +42,7 @@ func (s *Server) searchPresetRoutes(r chi.Router) {
 	s.route(r, "PATCH", base+"/folders/{id}", "userPreference.update", false, s.presetFolderUpdate)
 	s.route(r, "DELETE", base+"/folders/{id}", "userPreference.update", false, s.presetFolderDelete)
 	s.route(r, "POST", base+"/{id}/share", "album.share", false, s.presetShare)
+	s.route(r, "POST", base+"/{id}/correct-pending", "asset.update", false, s.correctPending)
 	s.route(r, "PATCH", base+"/{id}/cover", "userPreference.update", false, s.presetCover)
 	s.route(r, "PATCH", base+"/{id}/position", "userPreference.update", false, s.presetMove)
 	s.route(r, "PATCH", base+"/{id}", "userPreference.update", false, s.presetUpdate)
@@ -100,6 +102,11 @@ func presetInput(r *http.Request) (domain.SearchPresetInput, error) {
 		return domain.SearchPresetInput{}, e
 	}
 	result := domain.SearchPresetInput{Name: name, Conditions: conditions}
+	if raw, ok := object["countsAsOrganized"]; ok {
+		if err := json.Unmarshal(raw, &result.CountsAsOrganized); err != nil || result.CountsAsOrganized == nil {
+			return domain.SearchPresetInput{}, invalidBody()
+		}
+	}
 	if raw, ok := object["folderId"]; ok {
 		result.SetFolder = true
 		result.FolderID, e = presetUUID(raw, true)

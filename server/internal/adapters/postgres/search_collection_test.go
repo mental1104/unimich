@@ -25,6 +25,7 @@ func TestCollectionMembership(t *testing.T) {
 	_, err = conn.Exec(ctx, `
  CREATE TEMP TABLE asset(id uuid PRIMARY KEY,"ownerId" uuid,visibility text default 'timeline',type text default 'IMAGE',"deletedAt" timestamptz,"isFavorite" boolean default false);
  CREATE TEMP TABLE asset_exif("assetId" uuid PRIMARY KEY,city text);
+ CREATE TEMP TABLE user_metadata("userId" uuid,key text,value jsonb);
  CREATE TEMP TABLE album(id uuid,"deletedAt" timestamptz);
  CREATE TEMP TABLE album_asset("albumId" uuid,"assetId" uuid);
  CREATE TEMP TABLE album_user("albumId" uuid,"userId" uuid);
@@ -63,6 +64,29 @@ func TestCollectionMembership(t *testing.T) {
 	check(domain.CollectionSearch{}, "1,2,3,4,5")
 	check(domain.CollectionSearch{Legacy: []domain.MetadataSearch{{Terms: []domain.SearchTerm{{Field: "isFavorite", Flag: true}}}}, Structured: []domain.StructuredSearch{{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{{Field: "city", Operator: "eq", Value: domain.SearchValue{Kind: domain.SearchText, Text: "test"}}}}}}, ExcludedIDs: []string{id("5")}}, "1,2")
 	check(domain.CollectionSearch{AlbumIDs: []string{id("1"), id("2"), id("3")}}, "6,7")
+	// 只有共享副本的照片可以重新出现，另有普通相簿的照片仍隐藏，其他账号的选择无效。
+	_, err = conn.Exec(ctx, `
+ INSERT INTO album_asset VALUES(md5('1')::uuid,md5('1')::uuid);
+ INSERT INTO user_metadata VALUES
+ (md5('owner')::uuid,'fork-smart-share:rule',jsonb_build_object('albumId',md5('1')::uuid)),
+ (md5('foreign')::uuid,'fork-keep-pending:rule','true');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(domain.CollectionSearch{}, "2,3,4,5")
+	if _, err = conn.Exec(ctx, `INSERT INTO user_metadata VALUES(md5('owner')::uuid,'fork-keep-pending:rule','true')`); err != nil {
+		t.Fatal(err)
+	}
+	check(domain.CollectionSearch{}, "1,2,3,4,5")
+	check(domain.CollectionSearch{AlbumIDs: []string{id("1")}}, "1,6")
+	sql, args, err := collectionCount(id("owner"), domain.CollectionSearch{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var total int
+	if err = conn.QueryRow(ctx, sql, args...).Scan(&total); err != nil || total != 5 {
+		t.Fatalf("pending total %d: %v", total, err)
+	}
 }
 
 func TestCollectionPrefixGrouping(t *testing.T) {
@@ -79,6 +103,7 @@ func TestCollectionPrefixGrouping(t *testing.T) {
 	_, err = conn.Exec(ctx, `
  CREATE TEMP TABLE asset(id int PRIMARY KEY,"ownerId" text,visibility text default 'timeline',type text default 'IMAGE',"deletedAt" timestamptz,"originalPath" text,"originalFileName" text);
  CREATE TEMP TABLE asset_exif("assetId" int PRIMARY KEY,make text);
+ CREATE TEMP TABLE user_metadata("userId" text,key text,value jsonb);
  CREATE TEMP TABLE album(id int,"deletedAt" timestamptz);
  CREATE TEMP TABLE album_asset("albumId" int,"assetId" int);
  CREATE TEMP TABLE tag_asset("assetId" int,"tagId" int);
@@ -440,6 +465,7 @@ func TestPendingTimedRules(t *testing.T) {
  SET jit=on;
  CREATE TEMP TABLE asset(id int PRIMARY KEY,"ownerId" text,visibility text default 'timeline',type text default 'IMAGE',"deletedAt" timestamptz,"fileCreatedAt" timestamptz);
  CREATE TEMP TABLE asset_exif("assetId" int PRIMARY KEY,latitude float8,longitude float8);
+ CREATE TEMP TABLE user_metadata("userId" text,key text,value jsonb);
  CREATE TEMP TABLE album(id int,"deletedAt" timestamptz);
  CREATE TEMP TABLE album_asset("albumId" int,"assetId" int);
  INSERT INTO asset(id,"ownerId","fileCreatedAt") SELECT i,'u',to_timestamp(i) FROM generate_series(1,6) i;

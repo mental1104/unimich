@@ -11,6 +11,9 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 )
 
+// 仅保存关闭“视为已整理”的例外。与匹配条件分开，兼容旧客户端读写和共享编译。
+const keepPendingPrefix = "fork-keep-pending:"
+
 // searchPresetModel 将 row 转为边界条件 JSON 与归属，不暴露内部 userId/sortOrder。
 func searchPresetModel(row sqlcgen.ForkSearchPreset) domain.SearchPreset {
 	return domain.SearchPreset{ID: row.ID, Name: row.Name, Conditions: row.Conditions, FolderID: row.FolderId}
@@ -43,7 +46,26 @@ func (s *MediaStore) SearchPresets(ctx context.Context, userID string, byPositio
 	for _, cover := range covers {
 		byID[cover.ID] = cover.AssetID
 	}
+	kept, e := s.pool.Query(ctx, `SELECT key FROM user_metadata WHERE "userId"=$1 AND key LIKE $2`, userID, keepPendingPrefix+"%")
+	if e != nil {
+		return nil, e
+	}
+	defer kept.Close()
+	keys := map[string]bool{}
+	for kept.Next() {
+		var key string
+		if e = kept.Scan(&key); e != nil {
+			return nil, e
+		}
+		keys[key] = true
+	}
+	if e = kept.Err(); e != nil {
+		return nil, e
+	}
 	for i := range result {
+		if keys[keepPendingPrefix+result[i].ID] {
+			result[i].CountsAsOrganized = new(false)
+		}
 		if id, ok := byID[result[i].ID]; ok {
 			result[i].CoverAssetID = &id
 		}
@@ -90,6 +112,27 @@ func (s *MediaStore) SearchPresetFolderExists(ctx context.Context, userID, id st
 	return s.q.SearchPresetFolderExists(ctx, sqlcgen.SearchPresetFolderExistsParams{UserId: userID, ID: id})
 }
 
+// 旧客户端 PATCH 不带开关时沿用原值，显式开启后移除例外。
+func savePresetOrganization(ctx context.Context, tx pgx.Tx, userID string, preset *domain.SearchPreset, organized *bool) error {
+	key := keepPendingPrefix + preset.ID
+	if organized == nil {
+		var kept bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key=$2)`, userID, key).Scan(&kept); err != nil {
+			return err
+		}
+		if kept {
+			preset.CountsAsOrganized = new(false)
+		}
+		return nil
+	}
+	q := sqlcgen.New(tx)
+	if *organized {
+		return q.DeleteUserMetadata(ctx, sqlcgen.DeleteUserMetadataParams{UserId: userID, Key: key})
+	}
+	preset.CountsAsOrganized = new(false)
+	return q.PutUserMetadata(ctx, sqlcgen.PutUserMetadataParams{UserId: userID, Key: key, Value: []byte("true")})
+}
+
 const presetDatePrefix = "fork-search-dates:"
 
 // 历史规则没有创建时间，编辑时只补充修改时间。
@@ -114,10 +157,16 @@ func (s *MediaStore) CreateSearchPreset(ctx context.Context, userID string, inpu
 	if e != nil {
 		return domain.SearchPreset{}, e
 	}
+	preset := searchPresetModel(r)
+	if input.CountsAsOrganized != nil && !*input.CountsAsOrganized {
+		if e = savePresetOrganization(ctx, tx, userID, &preset, input.CountsAsOrganized); e != nil {
+			return domain.SearchPreset{}, e
+		}
+	}
 	if e = recordPresetDate(ctx, tx, userID, r.ID, true); e != nil {
 		return domain.SearchPreset{}, e
 	}
-	return searchPresetModel(r), tx.Commit(ctx)
+	return preset, tx.Commit(ctx)
 }
 
 // UpdateSearchPreset 在 ctx 下更新 userID/id；input 未提供 folderId 时保持旧归属。
@@ -134,10 +183,14 @@ func (s *MediaStore) UpdateSearchPreset(ctx context.Context, userID, id string, 
 	if _, e = s.applyShare(ctx, tx, userID, id, r.Name, r.Conditions, false, input.SessionEdit); e != nil {
 		return domain.SearchPreset{}, e
 	}
+	preset := searchPresetModel(r)
+	if e = savePresetOrganization(ctx, tx, userID, &preset, input.CountsAsOrganized); e != nil {
+		return domain.SearchPreset{}, e
+	}
 	if e = recordPresetDate(ctx, tx, userID, id, false); e != nil {
 		return domain.SearchPreset{}, e
 	}
-	return searchPresetModel(r), tx.Commit(ctx)
+	return preset, tx.Commit(ctx)
 }
 
 // DeleteSearchPreset 在 ctx 下删除 userID/id，返回实际影响一行与否。
@@ -169,6 +222,9 @@ func (s *MediaStore) DeleteSearchPreset(ctx context.Context, userID, id string) 
 			return false, e
 		}
 		if e = q.ClearSearchPresetCover(ctx, sqlcgen.ClearSearchPresetCoverParams{UserId: userID, Column2: id}); e != nil {
+			return false, e
+		}
+		if e = q.DeleteUserMetadata(ctx, sqlcgen.DeleteUserMetadataParams{UserId: userID, Key: keepPendingPrefix + id}); e != nil {
 			return false, e
 		}
 	}

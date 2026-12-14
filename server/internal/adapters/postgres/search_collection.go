@@ -15,7 +15,15 @@ func collectionBase(user string, q domain.CollectionSearch) searchSQL {
 		b.conditions = append(b.conditions, `asset.visibility IN ('timeline','archive')`, `EXISTS (SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" AND a."deletedAt" IS NULL JOIN album_user au ON au."albumId"=a.id WHERE aa."assetId"=asset.id AND au."userId"=`+viewer+` AND a.id=ANY(`+b.bind(q.AlbumIDs)+`::uuid[]))`)
 		return b
 	}
-	b.conditions = append(b.conditions, `asset.visibility='timeline'`, `asset."ownerId"=`+viewer, `NOT EXISTS (SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" WHERE aa."assetId"=asset.id AND a."deletedAt" IS NULL)`)
+	// 仅跳过本账号关闭整理的智能相簿共享副本。子查询与资产无关，普通相簿仍独立排除。
+	b.conditions = append(b.conditions, `asset.visibility='timeline'`, `asset."ownerId"=`+viewer, `NOT EXISTS (
+ SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId"
+ WHERE aa."assetId"=asset.id AND a."deletedAt" IS NULL
+ AND a.id::text NOT IN (
+  SELECT m.value->>'albumId' FROM user_metadata m JOIN user_metadata k ON k."userId"=m."userId"
+  AND k.key='`+keepPendingPrefix+`'||substr(m.key,length('`+sharePrefix+`')+1)
+  WHERE m."userId"=`+viewer+` AND m.key LIKE '`+sharePrefix+`%' AND m.value->>'albumId' IS NOT NULL
+ ))`)
 	if len(q.ExcludedIDs) > 0 {
 		b.conditions = append(b.conditions, "asset.id <> ALL("+b.bind(q.ExcludedIDs)+"::uuid[])")
 	}
@@ -104,6 +112,9 @@ func addCollectionRules(b *searchSQL, q domain.CollectionSearch) error {
 
 func collectionConditions(user string, q domain.CollectionSearch) (searchSQL, error) {
 	b := collectionBase(user, q)
+	if after := q.SuggestionAfter; after != nil {
+		b.conditions = append(b.conditions, `(asset."fileCreatedAt", asset.id) < (`+b.bind(after.TakenAt)+`::timestamptz, `+b.bind(after.ID)+`::uuid)`)
+	}
 	if q.AlbumIDs != nil {
 		b.filterRatings(q.AlbumRatings)
 		return b, nil
@@ -186,6 +197,10 @@ ORDER BY t.album,coalesce(x.rating,3)<3,
  p.width::bigint*p.height DESC,p.id`
 
 func (s *MediaStore) SearchCollection(ctx context.Context, user string, q domain.CollectionSearch) (domain.SearchPage, int64, error) {
+	if q.Mode == "suggestions" {
+		page, err := s.pendingSuggestions(ctx, user, q)
+		return page, 0, err
+	}
 	if q.Mode == "coverIds" && len(q.AlbumIDs) > 0 {
 		rows, err := s.pool.Query(ctx, themeCoverIDsSQL, user, q.AlbumIDs)
 		if err != nil {

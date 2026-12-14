@@ -1,6 +1,7 @@
 import { MediaType } from '#lib/constants.ts';
 import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+import { pendingScope, timelineExclusions } from '#lib/queries/collection.query.ts';
 import type { SearchPresetCatalog } from '#lib/queries/search-preset.query.ts';
 import { Route } from '#lib/route.ts';
 import { test } from '#test/unit/fixtures.ts';
@@ -12,6 +13,7 @@ import { load } from './[[photos=photos]]/[[assetId=id]]/+page.ts';
 let catalog: SearchPresetCatalog;
 let writes: { method: string; path: string; body: unknown }[];
 let failRead: boolean;
+let excluded: string[];
 const folderId = '44444444-4444-4444-8444-444444444444';
 const ruleId = '55555555-5555-4555-8555-555555555555';
 
@@ -23,6 +25,7 @@ beforeEach(async () => {
   tree.folders.clear();
   writes = [];
   failRead = false;
+  excluded = [];
   catalog = {
     folders: [{ id: folderId, name: 'Travel' }],
     presets: [
@@ -44,7 +47,8 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
-    if (path === '/api/fork/album-categories') return Response.json({ categories: [], groups: [] });
+    if (path === '/api/fork/album-categories')
+      return Response.json({ categories: [], groups: [], timelineExclusions: excluded });
     if (!path.startsWith('/api/fork/search-presets')) return original(input, init);
     if (request.method === 'GET')
       return failRead
@@ -156,6 +160,43 @@ test('toggles the rule tree without navigating away from photos', async ({ rende
     .toBeVisible();
   expect(router.url.href).toBe(url);
   expect(writes).toEqual([]);
+});
+
+test('organization switch persists across edits and only affects To organize', async ({ render, settle, router }) => {
+  await router.goto(Route.savedSearches({ ruleId }));
+  await render(Page, load);
+  await settle();
+  const signal = new AbortController().signal;
+  const pending = () => pendingScope(signal, 'en', true);
+  const before = await pending();
+  expect(before.rules).toHaveLength(2);
+  const edit = page.getByRole('button', { name: 'edit', exact: true });
+  const toggle = page.getByRole('dialog').getByRole('switch', { name: 'saved_searches_organized' });
+  const save = page.getByRole('dialog').getByRole('button', { name: 'save', exact: true });
+  await edit.click();
+  await expect.element(toggle).toBeChecked();
+  await toggle.click();
+  await save.click();
+  await settle();
+  expect(writes[0]).toMatchObject({ method: 'PATCH', body: { countsAsOrganized: false } });
+  const after = await pending();
+  expect(after.rules).toEqual(before.rules.slice(1));
+  excluded = ['smart:' + ruleId];
+  expect(await timelineExclusions(signal)).toMatchObject({ rules: [before.rules[0]] });
+  await edit.click();
+  await expect.element(toggle).not.toBeChecked();
+  await toggle.click();
+  await save.click();
+  await settle();
+  expect(writes[1]).toMatchObject({ method: 'PATCH', body: { countsAsOrganized: true } });
+  expect(await pending()).toEqual(before);
+});
+
+test('skips disabled ranked presets before issuing any search', async () => {
+  catalog.presets = [
+    { id: ruleId, name: 'Lookalikes', conditions: { queryAssetId: ruleId }, countsAsOrganized: false },
+  ];
+  expect(await pendingScope(new AbortController().signal, 'en', true)).toEqual({ rules: [], excludedIds: [] });
 });
 
 /** 编辑规则归属时条件完整保留；只有编辑弹框展示条件和删除操作。 */

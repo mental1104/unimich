@@ -1,0 +1,302 @@
+//go:build linux
+
+package postgres
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"path"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/mental1104/immich/server/internal/adapters/globmatch"
+	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
+	"github.com/mental1104/immich/server/internal/adapters/storage"
+	"github.com/mental1104/immich/server/internal/domain"
+)
+
+var (
+	timelineStage        = regexp.MustCompile(`(?i)\.immich-timeline-[a-f0-9-]+\.[a-z0-9]+$`)
+	gamePrefix           = regexp.MustCompile(`^[0-9]{3,10}_$`)
+	gameCapture          = regexp.MustCompile(`^[0-9]{14}_[0-9]+\.[a-zA-Z]+$`)
+	errPendingCorrection = &domain.Fault{Kind: domain.Conflict, Message: "Source, destination or rule not eligible for correction"}
+	errPendingRecovery   = &domain.Fault{Kind: domain.Conflict, Message: "Pending file correction requires recovery"}
+)
+
+type pendingFile struct {
+	domain.PendingPlan
+	Checksum, SHA256 []byte
+	Stage            string
+	Library          string
+}
+
+func correctionTarget(raw []byte, from, action string) string {
+	var rule struct {
+		Directory struct {
+			Path      string
+			Recursive bool
+		}
+		FileName *struct {
+			Operator string
+			Values   []string
+		}
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&rule) != nil {
+		return ""
+	}
+	dir := rule.Directory.Path
+	if dir == "/" || !path.IsAbs(dir) || dir != path.Clean(dir) || strings.Contains(dir, "*") || !path.IsAbs(from) || path.Clean(from) != from {
+		return ""
+	}
+	inDirectory := path.Dir(from) == dir || (rule.Directory.Recursive && strings.HasPrefix(from, dir+"/"))
+	name := path.Base(from)
+	match := rule.FileName == nil
+	if f := rule.FileName; f != nil {
+		for _, v := range f.Values {
+			if v == "" {
+				return ""
+			}
+			a, b := strings.ToLower(name), strings.ToLower(v)
+			switch f.Operator {
+			case "startsWith":
+				match = match || strings.HasPrefix(a, b)
+			case "endsWith":
+				match = match || strings.HasSuffix(a, b)
+			case "contains":
+				match = match || strings.Contains(a, b)
+			default:
+				return ""
+			}
+		}
+		if action == "prefix" && inDirectory && !match && f.Operator == "startsWith" && len(f.Values) == 1 && gamePrefix.MatchString(f.Values[0]) && gameCapture.MatchString(name) {
+			return path.Join(path.Dir(from), f.Values[0]+name)
+		}
+	}
+	if action == "directory" && !inDirectory && match {
+		return path.Join(dir, name)
+	}
+	return ""
+}
+
+// 两次都从当前账号的既有规则推导目标。拒绝受管上传、复合资源、编辑/备份版本及共享目标。
+func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c domain.PendingCorrection) (pendingFile, error) {
+	var f pendingFile
+	var raw, previous []byte
+	var version string
+	var roots, excludes []string
+	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",m.value#>>'{plan,stage}'
+ FROM asset a JOIN library l ON l.id=a."libraryId" AND l."ownerId"=a."ownerId"
+ JOIN fork_search_preset p ON p."userId"=a."ownerId" AND p.id=$2
+ JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='ready'
+ AND i.signature::jsonb->>'path'=a."originalPath" AND i."fileSHA1"=a."contentChecksum" AND octet_length(i."fileSHA256")=32
+ JOIN asset_metadata m ON m."assetId"=a.id AND m.key='fork.timeline-date-freeze'
+ AND m.value->>'version'='1' AND m.value->>'phase'='embedded'
+ AND m.value#>>'{plan,afterChecksum}'=encode(a."contentChecksum",'hex')
+ WHERE a."ownerId"=$1 AND a.id=$3 AND a.status='active' AND a."deletedAt" IS NULL AND l."deletedAt" IS NULL
+ AND a.visibility='timeline' AND a.type='IMAGE' AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
+ AND a."checksumAlgorithm"='sha1-path' AND octet_length(a."contentChecksum")=20 AND a."backupMetadata" IS NULL
+ AND NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)
+ AND a."originalFileName"=regexp_replace(a."originalPath",'^.*/','')
+ AND a."backupChecksum" IS NULL AND a."backupSourceId" IS NULL AND a."backupOriginalPath" IS NULL
+ AND a."stackId" IS NULL AND a."livePhotoVideoId" IS NULL
+ AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id OR x."backupSourceId"=a.id)
+ AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
+ AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
+ AND NOT EXISTS(SELECT FROM album_asset WHERE "assetId"=a.id)
+ AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
+ FOR UPDATE OF a,i,m FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.Stage)
+	if err != nil {
+		return f, err
+	}
+	expected := sha1.Sum([]byte("path:" + f.From))
+	if !bytes.Equal(expected[:], previous) || path.Dir(f.Stage) != path.Dir(f.From) || !timelineStage.MatchString(f.Stage) {
+		return f, errPendingCorrection
+	}
+	f.To = correctionTarget(raw, f.From, c.Action)
+	inside := false
+	for _, root := range roots {
+		root = path.Clean(root)
+		if root != "/" && path.IsAbs(root) && strings.HasPrefix(f.From, root+"/") && strings.HasPrefix(f.To, root+"/") {
+			inside = true
+		}
+	}
+	if !inside {
+		return f, errPendingCorrection
+	}
+	if len(excludes) > 0 {
+		matcher, err := globmatch.NewWorkerLibraryMatcher()
+		if err != nil {
+			return f, err
+		}
+		if excluded, err := matcher.MatchWorkerLibrary(ctx, f.To, excludes, true); err != nil || excluded {
+			return f, errPendingCorrection
+		}
+	}
+	// 目标目录必须是同一库已收录的真实目录，不能凭个人搜索规则写入任意路径。
+	var safe bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset WHERE "libraryId"=$1 AND "ownerId"=$2 AND "deletedAt" IS NULL
+ AND "isExternal" AND NOT "isOffline" AND id<>$3 AND "originalPath"=$4||'/'||"originalFileName")
+ AND NOT EXISTS(SELECT FROM asset WHERE (id<>$3 AND "originalPath"=$5) OR "originalPath"=$6 OR "backupOriginalPath" IN ($5,$6))`, f.Library, user, c.AssetID, path.Dir(f.To), f.From, f.To).Scan(&safe)
+	if err != nil || !safe {
+		return f, errPendingCorrection
+	}
+	digest := sha256.Sum256([]byte(strings.Join([]string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage}, "\x00")))
+	f.Proof = hex.EncodeToString(digest[:])
+	return f, nil
+}
+
+// 对变更后的真实行复用服务端相簿匹配器，禁止误入其他自动共享规则。
+func (s *MediaStore) checkCorrectionRules(ctx context.Context, tx pgx.Tx, user, preset, id string) error {
+	rows, err := tx.Query(ctx, `SELECT p.id::text,p.conditions FROM fork_search_preset p WHERE p."userId"=$1 AND (p.id=$2 OR EXISTS(
+ SELECT FROM user_metadata m WHERE m."userId"=p."userId" AND m.key='fork-smart-share:'||p.id::text))`, user, preset)
+	if err != nil {
+		return err
+	}
+	rules, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		ID  string
+		Raw []byte
+	}])
+	if err != nil || len(rules) == 0 || s.smartFilter == nil {
+		return errPendingCorrection
+	}
+	for _, r := range rules {
+		q, err := s.smartFilter(r.Raw)
+		if err != nil {
+			return err
+		}
+		b := searchSQL{args: []any{id}}
+		expr, err := b.structuredBranch(q.Filter)
+		if err != nil {
+			return err
+		}
+		var branches []string
+		for _, branch := range q.Or {
+			part, e := b.structuredBranch(branch)
+			if e != nil {
+				return e
+			}
+			branches = append(branches, part)
+		}
+		if len(branches) > 0 {
+			expr += " AND (" + strings.Join(branches, " OR ") + ")"
+		}
+		var matches bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id WHERE asset.id=$1 AND `+expr+")", b.args...).Scan(&matches)
+		if err != nil || matches != (r.ID == preset) {
+			return errPendingCorrection
+		}
+	}
+	return nil
+}
+
+// 预览不写库。确认先持久化复原资料，锁内重新核对、更新路径身份并在最后执行不覆盖移动。
+// 若 COMMIT 回执丢失，绝不猜测提交状态反向移动。未完成记录保留给运维核对。
+func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c domain.PendingCorrection) (domain.PendingPlan, error) {
+	var f pendingFile
+	var empty domain.PendingPlan
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		f, err = readPendingFile(ctx, tx, user, preset, c)
+		return err
+	})
+	digests := storage.PendingDigests{SHA1: f.Checksum, SHA256: f.SHA256}
+	if err != nil || storage.CheckPendingFile(ctx, f.From, f.To, digests) != nil {
+		return empty, errPendingCorrection
+	}
+	if c.Confirm == "" {
+		return f.PendingPlan, nil
+	}
+	if c.Confirm != f.Proof || ctx.Err() != nil {
+		return empty, errPendingCorrection
+	}
+	key := "fork-pending-correction:" + c.AssetID
+	journal, _ := json.Marshal(f)
+	tag, err := s.pool.Exec(ctx, `INSERT INTO user_metadata("userId",key,value) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING`, user, key, journal)
+	if err != nil || tag.RowsAffected() != 1 {
+		return empty, errPendingRecovery
+	}
+	// 用户已确认且恢复记录已持久化，避免客户端退出中断文件发布后的数据库提交。
+	ctx, finish := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer finish()
+	moved := false
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout='2s'; SELECT pg_advisory_xact_lock(851)`); err != nil {
+			return err
+		}
+		if _, err := sqlcgen.New(tx).LockSearchPresetOwner(ctx, user); err != nil {
+			return err
+		}
+		fresh, err := readPendingFile(ctx, tx, user, preset, c)
+		if err != nil || fresh.Proof != f.Proof {
+			return errPendingCorrection
+		}
+		sum := sha1.Sum([]byte("path:" + f.To))
+		tag, err := tx.Exec(ctx, `UPDATE asset SET "originalPath"=$2,"originalFileName"=$3,checksum=$4 WHERE id=$1 AND "originalPath"=$5`, c.AssetID, f.To, path.Base(f.To), sum[:], f.From)
+		if err != nil || tag.RowsAffected() != 1 {
+			return errPendingCorrection
+		}
+		if err = s.checkCorrectionRules(ctx, tx, user, preset, c.AssetID); err != nil {
+			return err
+		}
+		tag, err = tx.Exec(ctx, `DELETE FROM user_metadata WHERE "userId"=$1 AND key=$2 AND value=$3::jsonb`, user, key, journal)
+		if err != nil || tag.RowsAffected() != 1 {
+			return errPendingCorrection
+		}
+		// 先让原有延迟触发器递增代数、使旧证据失效。移动后只恢复复核过的这一行。
+		if _, err = tx.Exec(ctx, "SET CONSTRAINTS fork_content_inventory_generation IMMEDIATE"); err != nil {
+			return err
+		}
+		if err = storage.MovePendingFile(ctx, f.From, f.To, digests); err != nil {
+			return err
+		}
+		moved = true
+		return refreshPendingEvidence(ctx, tx, c.AssetID, f)
+	})
+	if err != nil {
+		if moved {
+			return empty, errPendingRecovery
+		}
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		if _, e := s.pool.Exec(cleanup, `DELETE FROM user_metadata WHERE "userId"=$1 AND key=$2 AND value=$3::jsonb`, user, key, journal); e != nil {
+			return empty, errPendingRecovery
+		}
+		return empty, errPendingCorrection
+	}
+	f.Applied = true
+	return f.PendingPlan, nil
+}
+
+// 文件改名会改变 ctime。用相同原片的双摘要更新索引和已完成的日期写入回执，
+// 让上传判重与目录监听仍能验证同一文件。保留写入前证据及备份，绝不改动未发布的计划。
+func refreshPendingEvidence(ctx context.Context, tx pgx.Tx, id string, f pendingFile) error {
+	evidence, signature, err := (&storage.ContentFiles{}).Inspect(ctx, f.To)
+	if err != nil || !bytes.Equal(evidence.FileSHA1, f.Checksum) || !bytes.Equal(evidence.FileSHA256, f.SHA256) {
+		return errPendingRecovery
+	}
+	tag, err := tx.Exec(ctx, `UPDATE fork_content_index i SET status='ready',
+ signature=(i.signature::jsonb || jsonb_build_object('path',$2::text,'file',$3::text,'updateId',a."updateId"::text))::text,"checkedAt"=now()
+ FROM asset a WHERE a.id=$1 AND i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='changed'
+ AND i.signature::jsonb->>'path'=$4 AND i."fileSHA1"=$5 AND i."fileSHA256"=$6 AND a."originalPath"=$2`, id, f.To, signature, f.From, f.Checksum, f.SHA256)
+	if err != nil || tag.RowsAffected() != 1 {
+		return errPendingRecovery
+	}
+	stage := path.Join(path.Dir(f.To), path.Base(f.Stage))
+	tag, err = tx.Exec(ctx, `UPDATE asset_metadata SET value=jsonb_set(jsonb_set(value,'{publishedSignature}',to_jsonb($2::text)),'{plan,stage}',to_jsonb($3::text))
+ WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'phase'='embedded' AND value#>>'{plan,stage}'=$4`, id, signature, stage, f.Stage)
+	if err != nil || tag.RowsAffected() != 1 {
+		return errPendingRecovery
+	}
+	_, err = tx.Exec(ctx, `UPDATE fork_iphone_image_fingerprint SET signature=$2 WHERE "assetId"=$1 AND "fileChecksum"=$3`, id, signature, f.Checksum)
+	return err
+}

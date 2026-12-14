@@ -32,13 +32,14 @@ export function withTimelineVisibility<T extends MetadataSearchDto | SmartSearch
 type Scope = { albumIds: string[] } | { rules: SearchTerms[]; excludedIds: string[] };
 
 // 普通规则交给数据库整组排除。动态排名必须读到最后一页，不能用封面或第一页代表整条规则。
-async function pendingScope(
+export async function pendingScope(
   signal: AbortSignal,
   language: string,
   clip: boolean,
   ratings?: (number | null)[],
-): Promise<Scope> {
-  const { rules, excludedIds } = await resolveRules(await readSearchPresets(signal), signal, language, clip);
+): Promise<{ rules: SearchTerms[]; excludedIds: string[] }> {
+  const presets = (await readSearchPresets(signal)).filter((preset) => preset.countsAsOrganized !== false);
+  const { rules, excludedIds } = await resolveRules(presets, signal, language, clip);
   return { rules: [...rules, ...ratingRules(ratings)], excludedIds };
 }
 

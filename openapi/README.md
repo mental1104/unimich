@@ -78,6 +78,16 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 登录后的相册详情使用两个时间线接口的可选查询参数 `albumRatings`，平铺视图在上述集合请求中与 `albumIds` 一起传同名字符串。用英文逗号分隔不同星级，`0` 代表未评级。例如 `5,4,3,0` 包含 3–5 星及未评级。省略时不限制星级。匿名分享链接不支持此筛选。
 
+### 待整理智能分组和单张文件修正
+
+智能相簿创建与编辑请求可在顶层传布尔字段 `countsAsOrganized`。新建省略时默认开启，编辑省略时保留原值。目录及列表响应省略该字段表示开启。关闭仅改变本人的待整理排除范围，普通相簿成员关系仍然生效。Web 从来源组创建的草稿默认关闭，拍摄事件草稿默认开启。
+
+- `POST /api/fork/search/collection` 在原待整理条件上使用 `mode: "suggestions"`，要求 `asset.read` 和 `album.read`。首页传 `page: 1`，续页递增页码并将上次的 `nextCursor` 原样放入 `cursor`。每页最多 5,000 项，按拍摄时间和 ID 倒序。响应含 `items`、`hasNext`、`albums`、`albumsTruncated`。首页附带本人私有普通相簿按 UTC 日期聚合的时间、位置参考，最多 10,000 组。Web 每批最多分析 50,000 项。续批会重新分组，跨批事件可能分开。
+- `POST /api/fork/search/suggest-prefixes` 要求本人登录会话和 `asset.read`。传 `presetId` 和 1 至 200 个 `assetIds`。当同一目录有至少两组有效参考图时，返回候选图片的 `id`、`presetId`、余弦相似度 `score` 和领先第二名的差值 `margin`。多前缀合并为同一本相簿的参考图。分值仅供人工核对。
+- `POST /api/fork/search-presets/{id}/correct-pending` 只接受拥有照片及外部图库的管理员登录会话，要求 `asset.update`。传单个 `assetId` 和 `action`。`directory` 保留原文件名并移至规则指定目录。`prefix` 仅在目录已经匹配且规则有唯一数字编号时，为时间戳截图补上编号。首次预览返回 `from`、`to`、`proof` 和 `applied: false`。逐张核对后将该次 `proof` 作为 `confirm` 再次发送，成功返回 `applied: true`。服务端从当前规则推导路径，不接受自定义目标路径。
+
+写入仅支持 Linux 上同一导入根和挂载内、最多 64 MiB、有完整内容索引和已发布日期回执的独立外部图片。拒绝复合文件、旁车、版本和备份引用、关联相簿、自动共享命中、过期预览及目标已占用等情况。文件移动与数据库提交跨系统。遇到 409 或中断，先核对资产当前路径、文件和摘要。若有 `fork-pending-correction:<assetId>` 恢复记录，需由管理员核对原路径、目标路径、索引与日期回执后恢复一致性。禁止未经核对直接重试、反向移动或清除记录。回退程序不会撤销已经确认的文件变更。
+
 ### Web 相簿时间线排除
 
 登录账号通过 `GET /api/fork/album-categories` 读取可选的 `timelineExclusions` 字符串数组。普通相簿键为 UUID，智能相簿键为 `smart:<UUID>`。用 `PUT /api/fork/album-categories/timeline-exclusion` 发送 `{"key":"<相簿键>","enabled":true}`，成功返回 204，取消时发送 false。开启时要求有普通相簿访问权或拥有智能规则，其他账号的偏好和相簿内容不变。
