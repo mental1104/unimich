@@ -143,37 +143,66 @@ function imageOrientation(orientation: string | null | undefined) {
 
 export type FocusPoint = { code: string; x: number; y: number };
 
-// ExifTool Nikon.pm 的 afPoints299 以 G12 为中心。0402 也用于其他点阵，必须核对机型和画幅。
-// 用同机型单点 AF 坐标的相邻峰间距估算位置。不同裁幅只显示编号，不生成像素框。
+// AFInfo2 版本在多个机型间复用，不能单凭版本、点号或宽高比判断点阵。
+function nikonGrid({ make, model, exifImageWidth: w, exifImageHeight: h, capture }: PhotoExif) {
+  if (make && !/^nikon(?: corporation)?$/i.test(make.trim())) return;
+  const mode = capture?.afAreaMode;
+  // Z5 II 的 299 点以 G12 为中心。间距来自同机型单点 AF 坐标的相邻峰值。
+  if (
+    model === 'NIKON Z5_2' &&
+    (mode === 'auto' || mode === 'tracking_3d') &&
+    ((w === 6048 && h === 4032) || (w === 6064 && h === 4040))
+  ) {
+    return {
+      source: 'Nikon:AFInfo2/0402',
+      rows: 13,
+      columns: 23,
+      width: 6048,
+      height: 4032,
+      cx: 3023,
+      cy: 2016,
+      dx: 261,
+      dy: 284,
+    };
+  }
+  // ExifTool Nikon.pm 的 afPoints81 以 E5 为中心。按 FocusPointsLrC 的两份 FX 标定分别验证 81 个点。
+  // https://github.com/FocusPointsLrC/Focus-Points/tree/a7e3858023a98be05d77a34a2a73b176214ca152/focuspoints.lrplugin/focus_points/nikon
+  // 同版本 NikonDuplicates.lua 将 Z 6_2 映射到 Z 6。裁切或尺寸不符时保留编号。
+  if (mode !== 'auto' && mode !== 'auto_people' && mode !== 'auto_animal') return;
+  const grid = { source: 'Nikon:AFInfo2/0301', rows: 9, columns: 9 };
+  if (model === 'NIKON Z 6_2' && w === 6048 && h === 4024) {
+    return { ...grid, width: w, height: h, cx: 3024, cy: 2012, dx: 536, dy: 356 };
+  }
+  if (model === 'NIKON Z 5' && w === 6016 && h === 4016) {
+    return { ...grid, width: w, height: h, cx: 3008, cy: 2008, dx: 532, dy: 354 };
+  }
+}
+
+// 只标记通过整组校验的估算中心，不能据此推算对焦框或断言已合焦。
 export function estimateFocusPoints(exif: PhotoExif, frame: Size): FocusPoint[] {
-  const { model, capture, exifImageWidth: w, exifImageHeight: h } = exif;
-  const regions = capture?.regions;
+  const grid = nikonGrid(exif);
+  const regions = exif.capture?.regions;
   const o = imageOrientation(exif.orientation);
   if (
-    model !== 'NIKON Z5_2' ||
-    (capture?.afAreaMode !== 'auto' && capture?.afAreaMode !== 'tracking_3d') ||
+    !grid ||
     !Array.isArray(regions) ||
     regions.length === 0 ||
-    regions.length > 299 ||
-    !((w === 6048 && h === 4032) || (w === 6064 && h === 4040)) ||
-    !matchesAspect(o > 4 ? { width: h, height: w } : { width: w, height: h }, frame)
+    regions.length > grid.rows * grid.columns ||
+    !matchesAspect(o > 4 ? { width: grid.height, height: grid.width } : grid, frame)
   )
     return [];
   const points: FocusPoint[] = [];
   const seen = new Set<string>();
   for (const { kind, source, pointCode: code } of regions) {
-    if (
-      kind !== 'af_point' ||
-      source !== 'Nikon:AFInfo2/0402' ||
-      !code ||
-      !/^[A-M](?:[1-9]|1\d|2[0-3])$/.test(code) ||
-      seen.has(code)
-    )
+    if (kind !== 'af_point' || source !== grid.source || !code || !/^[A-Z][1-9]\d?$/.test(code) || seen.has(code))
       return [];
     seen.add(code);
-    const column = Number(code.slice(1)) - 12;
-    const row = 'ABCDEFGHIJKLM'.indexOf(code[0]) - 6;
-    const center = orientedCenter((3023 + 261 * column) / 6048, (2016 + 284 * row) / 4032, o);
+    const column = Number(code.slice(1)) - 1;
+    const row = code.codePointAt(0)! - 'A'.codePointAt(0)!;
+    if (column >= grid.columns || row >= grid.rows) return [];
+    const x = grid.cx + grid.dx * (column - (grid.columns - 1) / 2);
+    const y = grid.cy + grid.dy * (row - (grid.rows - 1) / 2);
+    const center = orientedCenter(x / grid.width, y / grid.height, o);
     if (!center) return [];
     points.push({ code, x: center[0], y: center[1] });
   }

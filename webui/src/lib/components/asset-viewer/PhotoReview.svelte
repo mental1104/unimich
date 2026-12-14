@@ -5,7 +5,7 @@
   import { comparisonRows, focusZoom, photoSettings, validHistogram, type PhotoExif } from '#lib/utils/photo-review.ts';
   import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
-  import { mdiCrosshairs, mdiMagnifyPlusOutline, mdiPinOffOutline, mdiPinOutline } from '@mdi/js';
+  import { mdiCrosshairs, mdiMagnifyPlusOutline, mdiPinOffOutline, mdiPinOutline, mdiRuler } from '@mdi/js';
   import { t, type Translations } from 'svelte-i18n';
   import ReviewHistogram from './ReviewHistogram.svelte';
   import type { PhotoReviewSession } from './photo-review.svelte.ts';
@@ -77,14 +77,10 @@
       ? value.toLocaleString($locale, { maximumFractionDigits: 3 }) + ' m'
       : undefined;
   const describe = (code?: string) => (code ? $t(('photo_review.' + code) as Translations) : undefined);
+  // 标准 EXIF 可能只记录主体距离，不能据此推断对焦位置或合焦状态。
+  const distance = $derived(meters(capture?.focusDistanceM));
   const focus = $derived(
-    [
-      capture?.focusMode?.replaceAll('_', '-').toUpperCase(),
-      describe(capture?.afAreaMode),
-      meters(capture?.focusDistanceM),
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    [capture?.focusMode?.replaceAll('_', '-').toUpperCase(), describe(capture?.afAreaMode)].filter(Boolean).join(' · '),
   );
   const status = $derived(
     [
@@ -217,7 +213,9 @@
             </button>
           {/if}
         </div>
-        {#if focus}<p>{focus}</p>{/if}
+        {#if focus || distance}
+          <p>{[focus, distance && $t('photo_review.distance') + ' ' + distance].filter(Boolean).join(' · ')}</p>
+        {/if}
         <div class="flex flex-wrap items-center justify-between gap-1">
           {#if status}<span class="text-xs text-gray-600 dark:text-gray-400">{status}</span>{/if}
           {#if zoomTarget}
@@ -261,6 +259,13 @@
             </p>
           {/if}
         {/if}
+      </section>
+    {:else if distance}
+      <section class="flex items-center justify-between gap-2 py-3">
+        <h3 class="inline-flex items-center gap-1.5 text-sm font-semibold">
+          <Icon icon={mdiRuler} size="17" />{$t('photo_review.distance')}
+        </h3>
+        <span class="tabular-nums">{distance}</span>
       </section>
     {/if}
     {#if histogram}

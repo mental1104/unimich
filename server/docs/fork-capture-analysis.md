@@ -6,9 +6,26 @@
 
 每次领取在 PostgreSQL 内使用 SKIP LOCKED 和三分钟租约。任务状态同步到 `fork_asset_task_status`，每张照片每个节点一行。普通失败最多执行三次，退避 30 秒和 5 分钟。任务终态释放二进制快照。写回先锁当前原片，核对摘要、外部路径、修改时间、代次和本次租约，再在同一事务内更新任务和结果。换片后详情查询也会排除旧版本。所有拍摄结果存入专用列，区域表按用途和序号存多行，直方图使用固定长度校验和总和校验。业务筛选须复用已有的资产与 EXIF 读权限。
 
+## 通用字段与手机、无人机和运动相机
+
+未登记机型同样执行标准字段提取。按实际标签选择厂商规则，型号名不代表该文件保留了拍摄信息。直方图属于独立的图像任务。即使电邮、聊天或编辑软件导出的图片只留下型号，也可以计算直方图。
+
+- 按 [ExifTool 的 EXIF 定义](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Exif.pm) 优先读 `SubjectArea`。缺失或无效时，`SubjectLocation` 仅接受两项坐标且必须落在原始 EXIF 画幅内。两者都标记为 `subject`。不从导出文件尺寸、人脸框、拍摄距离或裁切后的预览猜测原始坐标。
+- 厂商距离优先。有限、正值的标准 `SubjectDistance` 可回退到既有 `focus_distance_m` 列，Web 用中性的“距离”展示。标准字段描述拍摄主体距离，不能据此推断已经合焦。该列没有单独的来源列，做跨厂商分析时应视为相机报告的距离。粗略远近分类、0、无穷大和未知值均不换算为米。
+- Apple 保留色温、稳定状态、置信度和距离范围。DJI 读取 `XMP-drone-dji:WhiteBalanceCCT`。Insta360 和其他设备按标准白平衡、测光、补偿等字段回退。没有明示单位的深度值、镜头档位、原始白平衡系数和未知编号均不折算成位置或色温。
+- 无分组的 Auto / Manual 在没有厂商白平衡相关标签时按标准 EXIF 记录来源。短期快照只在白名单末尾追加字段，旧快照可继续读取。通用版本仍为 1。需对已有同版本资产补读新增标准字段时，先核对厂商、型号和范围，再使用定向 `all`。
+
+## Nikon Z 原片
+
+Z 6II（`NIKON Z 6_2`）和 Z 5（`NIKON Z 5`）登记为版本 3。两者使用 `AFInfo2Version=0301`，Z5 II 保持原有 0402 布局和版本。按 [Nikon AFInfo2 定义](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Nikon.pm) 和机型共同选择区域提取器。
+
+- 有坐标时写入未旋转参考宽高、中心和矩形大小，Web 默认显示绿色框。0301 不依据矩形或点号判定合焦状态。自动区域的人物、动物模式分别记录为 `auto_people`、`auto_animal`。
+- 明确无坐标时，0301 只接受 `FocusPointSchema=81-point` 的 A1 至 I9。0402 使用 A1 至 M23。点号按顺序存储，重复或越界即整组放弃。库内不写估算像素。
+- Web 按 [Z 6II 与 Z 6 的机型映射](https://github.com/FocusPointsLrC/Focus-Points/blob/a7e3858023a98be05d77a34a2a73b176214ca152/focuspoints.lrplugin/NikonDuplicates.lua) 和 [机型标定表](https://github.com/FocusPointsLrC/Focus-Points/tree/a7e3858023a98be05d77a34a2a73b176214ca152/focuspoints.lrplugin/focus_points/nikon) 分别核验两组 81 个中心。Z 6II 在 6048 × 4024 画幅以 E5 为中心，横纵间隔为 536、356 像素。Z 5 在 6016 × 4016 画幅为 532、354 像素。只有匹配布局、自动区域模式和画幅时才叠加黄色估算点，方向只变换一次。裁切或来源不明时保留编号。
+
 ## Canon EOS 原片
 
-Canon EOS 200D II 和 Canon EOS M6 Mark II 的机型版本为 2。两款机型沿用同一组 Go 字段提取器和现有区域表。只对具备完整机型、有效索引与参考画幅的记录绘制矩形。EOS 7D Mark II 暂时沿用通用字段，尚无可信的区域样片。
+Canon EOS 200D II 和 Canon EOS M6 Mark II 的机型版本为 2，EOS 7D Mark II 为 3。三款机型沿用同一组 Go 字段提取器和现有区域表。只对具备完整机型、有效索引与参考画幅的记录绘制矩形。7D Mark II 仅在 NumAFPoints、ValidAFPoints 均为 65 时启用合焦、矩形和镜头距离范围，避免在丢失 AFInfo 的转存版本上显示不可靠的距离。Single-point AF 复用单点模式。
 
 - 读取 [Canon AFInfo 的坐标约定](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Canon.pm#L7243-L7249) 和 [区域数组及点位定义](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Canon.pm#L7346-L7394)。以 AFImageWidth、AFImageHeight 的中心为原点，横向加 X、纵向减 Y 得到未旋转画幅上的中心。裁切后的 JPEG 使用自身参考画幅，查看器只应用一次 EXIF 方向。
 - NumAFPoints 表示四个坐标和尺寸数组的长度，ValidAFPoints 表示可用点数。AFPointsInFocus 使用从零开始的索引，数字 0 必须保留。AFPointsSelected 可能覆盖所有候选区域，不能据此推断合焦。缺失记录不推断失焦。
@@ -56,6 +73,10 @@ SELECT pixel_source,color_space,algorithm_version,count(*) FROM fork_asset_histo
 ```sh
 psql -X -v stage=capture-analysis -v scope=failed -f db/maintenance/capture-backfill.sql
 psql -X -v stage=capture-analysis -v maker='NIKON CORPORATION' -v camera='NIKON Z5_2' -v scope=outdated -v version=1 -f db/maintenance/capture-backfill.sql
+psql -X -v stage=capture-analysis -v maker='NIKON CORPORATION' -v camera='NIKON Z 6_2' -v scope=outdated -v version=3 -f db/maintenance/capture-backfill.sql
+psql -X -v stage=capture-analysis -v maker='NIKON CORPORATION' -v camera='NIKON Z 5' -v scope=outdated -v version=3 -f db/maintenance/capture-backfill.sql
+psql -X -v stage=capture-analysis -v maker=Canon -v camera='Canon EOS 7D Mark II' -v scope=outdated -v version=3 -f db/maintenance/capture-backfill.sql
+psql -X -v stage=capture-analysis -v maker=SONY -v camera='ILCE-7M4' -v scope=outdated -v version=2 -f db/maintenance/capture-backfill.sql
 psql -X -v stage=capture-analysis -v maker=Canon -v camera='Canon EOS 200D II' -v scope=outdated -v version=2 -f db/maintenance/capture-backfill.sql
 psql -X -v stage=capture-analysis -v maker=Canon -v camera='Canon EOS M6 Mark II' -v scope=outdated -v version=2 -f db/maintenance/capture-backfill.sql
 ```

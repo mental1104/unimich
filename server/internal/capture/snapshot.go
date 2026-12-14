@@ -62,6 +62,8 @@ var whitelist = [...]tag{
 	{"Canon:AFAreaWidths", canonVector}, {"Canon:AFAreaHeights", canonVector},
 	{"Canon:AFAreaXPositions", canonVector}, {"Canon:AFAreaYPositions", canonVector},
 	{"Canon:AFPointsInFocus", canonIndices},
+	{"Nikon:FocusPointSchema", labels{"81-point": "81-point"}.keep},
+	{"ExifIFD:SubjectDistance", distanceText}, {"ExifIFD:SubjectLocation", numeric},
 }
 
 var tagIDs = func() map[string]byte {
@@ -221,7 +223,8 @@ func qualified(k, makeName string) (string, int) {
 	switch k {
 	case "IFD0:Make", "IFD0:Model":
 		return strings.TrimPrefix(k, "IFD0:"), priority
-	case "IFD0:ExposureCompensation", "IFD0:MeteringMode", "IFD0:SubjectArea", "IFD0:ExifImageWidth", "IFD0:ExifImageHeight":
+	case "IFD0:ExposureCompensation", "IFD0:MeteringMode", "IFD0:SubjectArea", "IFD0:SubjectLocation",
+		"IFD0:SubjectDistance", "IFD0:ExifImageWidth", "IFD0:ExifImageHeight":
 		return "ExifIFD:" + strings.TrimPrefix(k, "IFD0:"), 1000 + priority
 	}
 	if strings.Contains(k, ":") {
@@ -266,6 +269,19 @@ func qualified(k, makeName string) (string, int) {
 	return makeName + ":" + k, 2000
 }
 
+// 去掉 MakerNotes 后的无组输出只剩标准 EXIF Auto/Manual，不能单凭机身名标成厂商白平衡。
+func hasMakerBalance(tags map[string]any, makeName string) bool {
+	switch makeName {
+	case canon.makeName:
+		return tags["CanonModelID"] != nil || tags["WBShiftAB"] != nil || tags["WBShiftGM"] != nil
+	case nikon.makeName:
+		return tags["AFInfo2Version"] != nil || tags["WhiteBalanceFineTune"] != nil || tags["ColorTemperatureAuto"] != nil
+	case sony.makeName:
+		return tags["SonyModelID"] != nil || tags["WBShiftAB_GM_Precise"] != nil || tags["WBShiftAB_GM"] != nil
+	}
+	return false
+}
+
 // Snapshot 从一次原片读取中筛选短期标签。仅在原片已成功读取后调用。
 // 缺少拍摄标签也是有效的读取结果。排序与 Go map 的遍历顺序无关。
 func Snapshot(tags map[string]any) ([]byte, error) {
@@ -276,9 +292,7 @@ func Snapshot(tags map[string]any) ([]byte, error) {
 	var ranks [len(whitelist) + 1]int
 	put := func(k string, v any, makeName string) {
 		name, rank := qualified(k, makeName)
-		// 去掉 MakerNotes 的佳能 JPEG 只剩标准 EXIF 的 Auto/Manual。
-		if k == "WhiteBalance" && makeName == canon.makeName && tags["CanonModelID"] == nil &&
-			tags["WBShiftAB"] == nil && tags["WBShiftGM"] == nil && (v == "Auto" || v == "Manual") {
+		if k == "WhiteBalance" && (v == "Auto" || v == "Manual") && !hasMakerBalance(tags, makeName) {
 			name = "ExifIFD:WhiteBalance"
 		}
 		id := tagIDs[name]

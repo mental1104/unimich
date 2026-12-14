@@ -39,37 +39,55 @@ func rect(kind, source string, width, height string, data []string) *Region {
 }
 
 func subjectRegion(t values) *Region {
-	const key = "ExifIFD:SubjectArea"
-	return rect("subject", key, t["ExifIFD:ExifImageWidth"], t["ExifIFD:ExifImageHeight"], strings.Fields(t[key]))
+	w, h := t["ExifIFD:ExifImageWidth"], t["ExifIFD:ExifImageHeight"]
+	const area = "ExifIFD:SubjectArea"
+	if r := rect("subject", area, w, h, strings.Fields(t[area])); r != nil {
+		return r
+	}
+	// SubjectLocation 只表示主体中心，不能作为合焦框。
+	const location = "ExifIFD:SubjectLocation"
+	if xy := strings.Fields(t[location]); len(xy) == 2 {
+		return rect("subject", location, w, h, xy)
+	}
+	return nil
 }
 
-// 仅用于已校验的 0402 布局。保留点阵编号，不据此推断绝对坐标或合焦结果。
-func nikonRegions(t values) *[]Region {
-	const source = "Nikon:AFInfo2/0402"
-	switch t["Nikon:AFCoordinatesAvailable"] {
-	case "1":
-		box := rect("af_box", source, t["Nikon:AFImageWidth"], t["Nikon:AFImageHeight"], []string{
-			t["Nikon:AFAreaXPosition"], t["Nikon:AFAreaYPosition"], t["Nikon:AFAreaWidth"], t["Nikon:AFAreaHeight"],
-		})
-		if box != nil {
-			return &[]Region{*box}
+// 实测框和点号互斥。0301 只有明确采用 81 点布局时才允许按 A1..I9 解读。
+// 0402 的 Z5 II 使用 A1..M23。此处只保留编号，不推算坐标或合焦结果。
+func nikonRegions(layout string, rows, columns int) extractFunc[[]Region] {
+	source := "Nikon:AFInfo2/" + layout
+	return func(t values) *[]Region {
+		// 0402 在手动对焦时也能记录辅助区域和独立的 FocusResult，保留原有读法。
+		if layout == "0301" && focusModes[t["Nikon:FocusMode"]] == "mf" {
+			return nil
 		}
-	case "0":
-		if points := t["Nikon:AFPointsUsed"]; points != "" {
+		switch t["Nikon:AFCoordinatesAvailable"] {
+		case "1":
+			box := rect("af_box", source, t["Nikon:AFImageWidth"], t["Nikon:AFImageHeight"], []string{
+				t["Nikon:AFAreaXPosition"], t["Nikon:AFAreaYPosition"], t["Nikon:AFAreaWidth"], t["Nikon:AFAreaHeight"],
+			})
+			if box != nil {
+				return &[]Region{*box}
+			}
+		case "0":
+			points := t["Nikon:AFPointsUsed"]
+			if points == "" || (layout == "0301" && t["Nikon:FocusPointSchema"] != "81-point") {
+				return nil
+			}
 			var regions []Region
-			// Z5 II 的 299 个点按 A1..M23 编号。仅限制编号范围，不推断像素间距。
-			var seen [13][23]bool
+			seen := make([]bool, rows*columns)
 			for i, code := range strings.Split(points, ",") {
+				// 快照已校验每个点号由一位大写字母和一至三位数字组成。
 				row := int(code[0] - 'A')
 				col, err := strconv.Atoi(code[1:])
-				if err != nil || row >= len(seen) || col < 1 || col > len(seen[0]) || code[1] == '0' || seen[row][col-1] {
+				if err != nil || row >= rows || col < 1 || col > columns || code[1] == '0' || seen[row*columns+col-1] {
 					return nil
 				}
-				seen[row][col-1] = true
+				seen[row*columns+col-1] = true
 				regions = append(regions, Region{Kind: "af_point", Ordinal: int32(i + 1), Source: source, PointCode: &code})
 			}
 			return &regions
 		}
+		return nil
 	}
-	return nil
 }

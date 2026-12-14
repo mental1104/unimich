@@ -7,10 +7,20 @@ import (
 
 const (
 	canonInFocus   = "Canon:AFPointsInFocus"
-	maxCanonPoints = 143 // 已验证的两款 EOS 机身的 AFInfo 数组容量
+	maxCanonPoints = 143 // 已验证的 EOS 机身中最大的 AFInfo 数组容量
 )
 
-var canonAreas = labels{"face + tracking": "face_tracking", "auto": "auto"}
+var canonAreas = labels{"face + tracking": "face_tracking", "auto": "auto", "single-point af": "single"}
+
+// 7D II 的部分转存副本丢失了 AFInfo，仍会解出错位的镜头距离。仅接受已核验的 65 点布局。
+func canon65[T any](read extractFunc[T]) extractFunc[T] {
+	return func(t values) *T {
+		if t["Canon:NumAFPoints"] != "65" || t["Canon:ValidAFPoints"] != "65" {
+			return nil
+		}
+		return read(t)
+	}
+}
 
 func canonFocusMode(s string) string {
 	return focusModes.keep(strings.TrimSuffix(strings.ToLower(s), " (live view)"))

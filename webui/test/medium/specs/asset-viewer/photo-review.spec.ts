@@ -182,6 +182,54 @@ test('focus boxes are visible without details and the toggle lasts until closing
   await expect(region).toBeVisible();
 });
 
+test('Canon 7D II single-point AF and a standalone subject distance use separate labels', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const canon = factory.asset({
+    width: 1200,
+    height: 800,
+    fileCreatedAt: '2025-02-02T00:00:00Z',
+    exifInfo: { make: 'Canon', model: 'Canon EOS 7D Mark II', orientation: '1' },
+  });
+  const distance = factory.asset({ fileCreatedAt: '2025-02-01T00:00:00Z', exifInfo: {} });
+  data.addAssets([canon, distance]);
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      const capture =
+        asset.id === canon.id
+          ? {
+              focusMode: 'one_shot',
+              afAreaMode: 'single',
+              focusDistanceM: 4.5,
+              focusAcquired: true,
+              regions: [{ ...box, source: 'Canon:AFPointsInFocus', ordinal: 1 }],
+            }
+          : { focusDistanceM: 1.25 };
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture } } };
+    },
+  });
+  await page.goto(Route.viewAsset({ id: canon.id }));
+  await app.viewer.waitForAsset(canon);
+  const panel = page.getByTestId('photo-review');
+  const region = page.getByTestId('review-region');
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(region).toBeVisible();
+  await app.viewer.openDetailPanel();
+  await expect(panel).toContainText('ONE-SHOT · photo_review.single · photo_review.distance 4.5 m');
+  await expect(panel).toContainText('photo_review.captured');
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(distance);
+  await expect(panel.getByRole('heading', { name: 'photo_review.distance' })).toBeVisible();
+  await expect(panel.getByText('1.25 m', { exact: true })).toBeVisible();
+  await expect(panel).not.toContainText(/photo_review\.(focus|captured|missed)/);
+  await expect(page.getByTestId('viewer-focus-toggle')).toHaveCount(0);
+  await expect(region).toHaveCount(0);
+});
+
 test('Canon focus boxes rotate together and zoom to the entire group with details open', async ({
   page,
   app,
@@ -351,6 +399,103 @@ test('Sony eye tracking shows the AF box without inferring focus confirmation', 
   await expect(panel).not.toContainText('photo_review.missed');
   await expect(panel.locator('dl[aria-label="white_balance"] dd')).toHaveText(['white_balance_auto', 'A-B 0 / G-M 0']);
   await expect(region).toBeVisible();
+});
+
+test('Nikon 0301 projects FX points directly, keeps real boxes separate and withholds unsafe overlays', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const z6 = {
+    width: 4024,
+    height: 6048,
+    exifInfo: {
+      make: 'NIKON CORPORATION',
+      model: 'NIKON Z 6_2',
+      orientation: '8',
+      exifImageWidth: 6048,
+      exifImageHeight: 4024,
+    },
+  };
+  const portrait = factory.asset({ ...z6, fileCreatedAt: '2025-01-05T00:00:00Z' });
+  const area = factory.asset({ ...z6, fileCreatedAt: '2025-01-04T00:00:00Z' });
+  const z5 = factory.asset({
+    width: 6016,
+    height: 4016,
+    fileCreatedAt: '2025-01-03T00:00:00Z',
+    exifInfo: { ...z6.exifInfo, model: 'NIKON Z 5', orientation: '1', exifImageWidth: 6016, exifImageHeight: 4016 },
+  });
+  const crop = factory.asset({
+    width: 2012,
+    height: 3024,
+    fileCreatedAt: '2025-01-02T00:00:00Z',
+    exifInfo: { ...z6.exifInfo, exifImageWidth: 3024, exifImageHeight: 2012 },
+  });
+  const hidden = factory.asset({ ...z6, fileCreatedAt: '2025-01-01T00:00:00Z', hasMetadata: false });
+  data.addAssets([portrait, area, z5, crop, hidden]);
+  const source = 'Nikon:AFInfo2/0301';
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      const capture =
+        asset.id === area.id
+          ? {
+              afAreaMode: 'auto_people',
+              regions: [{ ...box, source, referenceWidth: 6048, referenceHeight: 4024, centerX: 3024, centerY: 2012 }],
+            }
+          : {
+              afAreaMode: asset.id === z5.id ? 'auto_animal' : 'auto',
+              regions: (asset.id === z5.id ? ['E5'] : ['A1', 'E5', 'I9']).map((pointCode) => ({
+                kind: 'af_point',
+                source,
+                pointCode,
+              })),
+            };
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture } } };
+    },
+  });
+  const points = page.getByTestId('review-point');
+  const region = page.getByTestId('review-region');
+  const panel = page.getByTestId('photo-review');
+  const toggle = page.getByTestId('viewer-focus-toggle');
+  await page.goto(Route.viewAsset({ id: portrait.id }));
+  await app.viewer.waitForAsset(portrait);
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(points).toHaveCount(3);
+  await expect(points.first()).toBeVisible();
+  await expect(points.first()).toHaveAttribute('style', /left: 14\.61/);
+  await expect(points.first()).toHaveAttribute('style', /top: 85\.44/);
+  await expect(region).toHaveCount(0);
+  await app.viewer.openDetailPanel();
+  await expect(panel).toContainText('photo_review.point_hint');
+  await expect(page.getByTestId('review-zoom')).toHaveCount(0);
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(area);
+  await expect(panel).toContainText('photo_review.auto_people');
+  await expect(region).toBeVisible();
+  await expect(points).toHaveCount(0);
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(z5);
+  await expect(panel).toContainText('photo_review.auto_animal');
+  await expect(points).toHaveAttribute('style', /left: 50%/);
+  await expect(region).toHaveCount(0);
+  await toggle.click();
+  await expect(points).toHaveCount(0);
+  await page.getByTestId('review-zoom').click();
+  await expect(points).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(crop);
+  await expect(panel).toContainText('photo_review.codes_only');
+  await expect(panel).toContainText('I9');
+  await expect(points).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(hidden);
+  await expect(panel).toHaveCount(0);
+  await expect(points).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
 });
 
 test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo', async ({ page, app, data, api }) => {

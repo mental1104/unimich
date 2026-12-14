@@ -107,6 +107,61 @@ describe('photo review', () => {
       expect(estimateFocusPoints({ ...nikon, ...change }, fx)).toEqual([]);
     }
   });
+  const nikon81 = {
+    make: 'NIKON CORPORATION',
+    model: 'NIKON Z 6_2',
+    exifImageWidth: 6048,
+    exifImageHeight: 4024,
+    orientation: '1',
+    capture: {
+      afAreaMode: 'auto',
+      regions: ['A1', 'E5', 'I9'].map((pointCode) => ({
+        kind: 'af_point' as const,
+        source: 'Nikon:AFInfo2/0301',
+        pointCode,
+      })),
+    },
+  };
+  it.each([
+    ['NIKON Z 6_2', 6048, 4024, 588],
+    ['NIKON Z 5', 6016, 4016, 592],
+  ] as const)('uses the 81-point FX calibration for %s and rotates from the sensor frame', (model, w, h, y) => {
+    const photo = { ...nikon81, model, exifImageWidth: w, exifImageHeight: h };
+    const [first, center, last] = estimateFocusPoints(photo, fx);
+    expect(first).toEqual({ code: 'A1', x: 880 / w, y: y / h });
+    expect(center).toEqual({ code: 'E5', x: 0.5, y: 0.5 });
+    expect(last).toEqual({ code: 'I9', x: (w - 880) / w, y: (h - y) / h });
+    const rotated = estimateFocusPoints({ ...photo, orientation: '6' }, { width: 960, height: 1440 });
+    expect(rotated[0]).toEqual({ code: 'A1', x: 1 - first.y, y: first.x });
+    expect(estimateFocusPoints({ ...photo, orientation: '2' }, fx)[0]).toEqual({ ...first, x: 1 - first.x });
+    const regions = [...'ABCDEFGHI'].flatMap((row) =>
+      Array.from({ length: 9 }, (_, i) => ({ ...photo.capture.regions[0], pointCode: row + (i + 1) })),
+    );
+    expect(estimateFocusPoints({ ...photo, capture: { afAreaMode: 'auto_people', regions } }, fx)).toHaveLength(81);
+  });
+  it('does not mix Nikon 0301 and 0402, or extrapolate from invalid 81-point layouts', () => {
+    const { capture } = nikon81;
+    const [point] = capture.regions;
+    for (const change of [
+      { model: 'NIKON Z 7_2' },
+      { model: 'NIKON Z 5' },
+      { make: 'Canon' },
+      { exifImageWidth: 4032, exifImageHeight: 2680 },
+      { orientation: '9' },
+      { capture: { ...capture, afAreaMode: 'tracking_3d' } },
+      { capture: { ...capture, afAreaMode: 'wide_s' } },
+      { capture: { ...capture, regions: [point, point] } },
+      ...[
+        { source: 'Nikon:AFInfo2/0402' },
+        { pointCode: 'J5' },
+        { pointCode: 'A10' },
+        { pointCode: 'E05' },
+        { pointCode: 'E0' },
+      ].map((value) => ({ capture: { ...capture, regions: [point, { ...point, ...value }] } })),
+    ]) {
+      expect(estimateFocusPoints({ ...nikon81, ...change }, fx)).toEqual([]);
+    }
+  });
   it('retains the subject distinction for a center and a circular area', () => {
     const subject = { ...box, kind: 'subject' as const, height: undefined, width: undefined };
     expect(projectRegion(subject, '1', landscape)).toMatchObject({ round: true, width: 0, height: 0, subject: true });

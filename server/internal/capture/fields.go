@@ -15,16 +15,22 @@ var (
 	canon     = profile{makeName: "Canon"}
 	eos200DII = profile{makeName: "Canon", model: "CANON EOS 200D II"}
 	eosM6II   = profile{makeName: "Canon", model: "CANON EOS M6 MARK II"}
+	eos7DII   = profile{makeName: "Canon", model: "CANON EOS 7D MARK II"}
 	sony      = profile{makeName: "Sony"}
 	a7IV      = profile{makeName: "Sony", model: "ILCE-7M4"}
 	a7V       = profile{makeName: "Sony", model: "ILCE-7M5"}
 	z5II      = profile{"Nikon", "NIKON Z5_2", "0402"}
+	z5        = profile{"Nikon", "NIKON Z 5", "0301"}
+	z6II      = profile{"Nikon", "NIKON Z 6_2", "0301"}
 )
 
 // 这里仅保留需特殊分派的机型，避免原样复制任意设备描述。
 var models = map[profile]int32{
 	{makeName: z5II.makeName, model: z5II.model}: CurrentVersion,
-	a7IV: 2, a7V: 2,
+	{makeName: z5.makeName, model: z5.model}:     3,
+	{makeName: z6II.makeName, model: z6II.model}: 3,
+	eos7DII: 3,
+	a7IV:    2, a7V: 2,
 	eos200DII: 2, eosM6II: 2,
 }
 
@@ -141,6 +147,7 @@ var (
 		"one-shot af": "one_shot", "ai servo af": "ai_servo", "ai focus af": "ai_focus", "manual focus": "mf",
 	}
 	afAreas = labels{
+		"auto (people)": "auto_people", "auto (animal)": "auto_animal",
 		"auto": "auto", "pinpoint": "pinpoint", "single": "single", "wide (s)": "wide_s", "wide (l)": "wide_l",
 		"wide (c1/c2)": "wide_custom", "dynamic area (s)": "dynamic_area_s", "dynamic area (m)": "dynamic_area_m",
 		"dynamic area (l)": "dynamic_area_l", "3d-tracking": "tracking_3d",
@@ -174,10 +181,12 @@ var (
 		nikon: focusModes.from("Nikon:FocusMode"), canon: focusModes.from("Canon:FocusMode"), sony: focusModes.from("Sony:FocusMode"),
 	}
 	areaField = field[string]{
+		z5: afAreas.from("Nikon:AFAreaMode"), z6II: afAreas.from("Nikon:AFAreaMode"),
 		z5II: afAreas.from("Nikon:AFAreaMode"), sony: extractFunc[string](sonyAreaMode),
 		canon: canonAreas.from("Canon:AFAreaMode"),
 	}
 	acquiredField = field[sourced[bool]]{
+		eos7DII:   canon65(canonAcquired),
 		z5II:      fromTag("Nikon:FocusResult", func(v string) *bool { return new(v == "focus") }),
 		eos200DII: extractFunc[sourced[bool]](canonAcquired), eosM6II: extractFunc[sourced[bool]](canonAcquired),
 	}
@@ -189,16 +198,20 @@ var (
 		return nil
 	})}
 	distanceField = field[float64]{
+		{}:    extractFunc[float64](subjectDistance),
 		nikon: extractFunc[float64](func(t values) *float64 { return distance(t["Nikon:FocusDistance"]) }),
 		sony:  extractFunc[float64](sonyFocusDistance),
 	}
 	rangeField = field[distanceRange]{
+		eos7DII:   canon65(canonRange),
 		apple:     extractFunc[distanceRange](focusRange),
 		eos200DII: extractFunc[distanceRange](canonRange), eosM6II: extractFunc[distanceRange](canonRange),
 	}
 	regionField = field[[]Region]{
-		z5II: extractFunc[[]Region](nikonRegions),
-		a7IV: extractFunc[[]Region](sonyRegions), a7V: extractFunc[[]Region](sonyRegions),
+		z5II: nikonRegions("0402", 13, 23),
+		z5:   nikonRegions("0301", 9, 9), z6II: nikonRegions("0301", 9, 9),
+		eos7DII: canon65(canonRegions),
+		a7IV:    extractFunc[[]Region](sonyRegions), a7V: extractFunc[[]Region](sonyRegions),
 		eos200DII: extractFunc[[]Region](canonRegions), eosM6II: extractFunc[[]Region](canonRegions),
 	}
 	subjectField = field[Region]{{}: extractFunc[Region](subjectRegion)}
@@ -243,6 +256,15 @@ func distance(s string) *float64 {
 }
 
 type distanceRange struct{ near, far *float64 }
+
+// 标准 EXIF 的拍摄主体距离只在没有厂商距离时采用。0 和无穷远均无有限读数。
+func subjectDistance(t values) *float64 {
+	d := distance(t["ExifIFD:SubjectDistance"])
+	if d == nil || *d <= 0 || *d >= math.MaxUint32 {
+		return nil
+	}
+	return d
+}
 
 func focusRange(t values) *distanceRange {
 	p := strings.Fields(t["Apple:FocusDistanceRange"])

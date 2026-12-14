@@ -146,7 +146,7 @@ func TestCanonMissingAndInvalidAF(t *testing.T) {
 	r = parsed(t, map[string]any{"Make": "Canon", "WhiteBalance": "Manual"})
 	equal(t, r.WBSource, "ExifIFD:WhiteBalance")
 	if Version("canon", "canon eos 200d ii") != 2 || Version("Canon", "Canon EOS M6 Mark II") != 2 ||
-		Version("Canon", "Canon EOS 7D Mark II") != CurrentVersion || Version("other", eosM6II.model) != CurrentVersion {
+		Version("Canon", "Canon EOS 7D Mark II") != 3 || Version("other", eosM6II.model) != CurrentVersion {
 		t.Fatal("Canon extractor version not scoped to verified models")
 	}
 }
