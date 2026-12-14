@@ -111,12 +111,29 @@ export function mixedEntries(
   settings: AlbumViewSettings,
   locale: string,
   custom?: string[],
+  metrics?: ReadonlyMap<string, number>,
 ) {
   const result = [...regular, ...smart];
   if (custom) return orderCards(result, custom);
-  if (smart.length > 0 && settings.sortBy === AlbumSortBy.Title) {
-    const sign = stringToSortOrder(settings.sortOrder) === SortOrder.Desc ? -1 : 1;
-    result.sort((a, b) => sign * a.albumName.localeCompare(b.albumName, locale));
-  }
+  if (smart.length === 0) return result;
+  const sign = stringToSortOrder(settings.sortOrder) === SortOrder.Desc ? -1 : 1;
+  if (settings.sortBy === AlbumSortBy.Title)
+    return result.sort((a, b) => sign * a.albumName.localeCompare(b.albumName, locale));
+  const value = (entry: DirectoryAlbum) => {
+    const album = 'preset' in entry ? entry.preset : entry;
+    if (settings.sortBy === AlbumSortBy.DateCreated) return Date.parse(album.createdAt ?? '');
+    if (settings.sortBy === AlbumSortBy.DateModified) return Date.parse(album.updatedAt ?? '');
+    if ('preset' in entry) return metrics?.get(entry.id) ?? NaN;
+    if (settings.sortBy === AlbumSortBy.ItemCount) return entry.assetCount;
+    return Date.parse((settings.sortBy === AlbumSortBy.OldestPhoto ? entry.startDate : entry.endDate) ?? '');
+  };
+  const values = new Map(result.map((entry) => [entry, value(entry)]));
+  result.sort((a, b) => {
+    const x = values.get(a) ?? NaN,
+      y = values.get(b) ?? NaN;
+    return Number.isFinite(x) && Number.isFinite(y)
+      ? sign * (x - y)
+      : Number(Number.isFinite(y)) - Number(Number.isFinite(x));
+  });
   return result;
 }

@@ -16,6 +16,8 @@ type presetResponse struct {
 
 // presetCatalogResponse 为目录增加显式可空 folderId 与 coverAssetId，旧接口不受影响。
 type presetCatalogResponse struct {
+	CreatedAt     string `json:"createdAt,omitempty"`
+	UpdatedAt     string `json:"updatedAt,omitempty"`
 	SharedAlbumID string `json:"sharedAlbumId,omitempty"`
 	presetResponse
 	FolderID     *string `json:"folderId"`
@@ -71,7 +73,7 @@ func (s *Server) presetCatalog(w http.ResponseWriter, r *http.Request, actor dom
 	}
 	presets := make([]presetCatalogResponse, 0, len(rows))
 	for _, row := range rows {
-		presets = append(presets, presetCatalogResponse{SharedAlbumID: row.SharedAlbumID, presetResponse: presetDTO(row), FolderID: row.FolderID, CoverAssetID: row.CoverAssetID})
+		presets = append(presets, presetCatalogResponse{CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, SharedAlbumID: row.SharedAlbumID, presetResponse: presetDTO(row), FolderID: row.FolderID, CoverAssetID: row.CoverAssetID})
 	}
 	writeJSON(w, 200, struct {
 		Presets []presetCatalogResponse     `json:"presets"`

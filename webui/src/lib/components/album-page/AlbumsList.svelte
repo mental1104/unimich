@@ -5,6 +5,8 @@
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
+  import { getAlbumSortQuery } from '#lib/queries/album-sort.query.ts';
+  import { queryClient } from '#lib/queries/client.ts';
   import type { SearchPresetFolder } from '#lib/queries/search-preset.query.ts';
   import { handleDeleteAlbum, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
@@ -28,6 +30,7 @@
   import { moveCard } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button } from '@immich/ui';
+  import { createQuery } from '@tanstack/svelte-query';
   import { groupBy } from 'lodash-es';
   import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -241,10 +244,25 @@
       target,
     );
   }
+  const metrics = createQuery(
+    () =>
+      getAlbumSortQuery(
+        flat || filteredAlbums.length + filteredSmart.length < 2 ? [] : filteredSmart,
+        userSettings.sortBy,
+      ),
+    () => queryClient,
+  );
   const groupDrag = $derived(categoryId !== null && !selectionMode && !flat);
   const onMove = $derived(custom && !selectionMode && !flat ? reorder : undefined);
   const entries = $derived(
-    mixedEntries(groupedAlbums[0]?.albums ?? [], filteredSmart, userSettings, $locale, custom ? savedOrder : undefined),
+    mixedEntries(
+      groupedAlbums[0]?.albums ?? [],
+      filteredSmart,
+      userSettings,
+      $locale,
+      custom ? savedOrder : undefined,
+      metrics.data?.values,
+    ),
   );
   // TODO get rid of this
   $effect(() => {
@@ -287,6 +305,12 @@
   </svelte:boundary>
 {/snippet}
 {#if filteredAlbums.length > 0 || (!flat && filteredSmart.length > 0)}
+  {#if metrics.isFetching}<p class="mt-2 text-sm text-subtle" role="status">{$t('loading')}</p>
+  {:else if metrics.isError || metrics.data?.failed}<button
+      type="button"
+      class="mt-2 text-sm text-immich-primary dark:text-immich-dark-primary"
+      onclick={() => metrics.refetch()}>{$t('errors.something_went_wrong')} · {$t('retry')}</button
+    >{/if}
   {#if onMove && entries.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
   {#if flat}
     {#key JSON.stringify([filteredAlbums.map((a) => a.id), ratings, shuffleSeed, oldest])}

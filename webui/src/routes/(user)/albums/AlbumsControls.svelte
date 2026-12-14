@@ -269,6 +269,8 @@
 {:else}
   <Dropdown
     title={$t('sort_albums_by')}
+    triggerLabel={$t('media_ai_catalog.sort')}
+    hideTextOnSmallScreen={false}
     options={[...sortOptionsMetadata, custom]}
     selectedOption={selectedSortOption}
     onSelect={handleChangeSortBy}

@@ -1,3 +1,9 @@
+2026-12-14｜Web 相簿列表排序入口和普通、智能相簿混排
+- 来源 dev 54643d208 的隔离副本，参考官方 v3.4.2 album-utils.ts，未同步上游。AlbumsControls、Dropdown 常显排序标签。AlbumsList、album-directory、album-sort.query 在卡片和列表共用名称、创建、修改、数量、最新和最早照片排序，保留自定义拖放、方向偏好与平铺照片独立排序。缺失值双向置后。当前范围有多个相簿时按需查询智能规则，最多并发 4，缓存 30 秒，排名规则需遍历游标页，失败可重试。
+- Go domain、postgres、httpapi 的 search_presets.go 和 Web search-preset.query 为 Fork 目录增加可选 createdAt、updatedAt。沿用 user_metadata，创建、编辑和删除与规则事务一致，历史创建日期不推测。无数据库迁移，官方 API、SDK 和移动端不变。
+- Mac mini 内置 SSD 复用依赖。Go HTTP 定向测试、go vet、PostgreSQL 17.11 隔离 TestSmartShareDatabase（smart_share_test.go）、ESLint、tsc、Svelte 检查和 Vite 构建通过。Web 3.4.2 Chromium 156.0.8078.4 本地和 NAS 部署静态页面各通过 50 项 Playwright 测试，含 custom-order.spec.ts 混排和升降序。使用模拟账号及接口，真实图库排序耗时、Safari 和原生客户端未验证。
+- NAS API linux/amd64 album-sort-1214-r1 摘要一致，目录未认证 401。Web 1479 个文件校验通过，切换时重启 API，恢复 healthy，入口摘要 4f3cd7d7。若排序或兼容性异常，恢复 web-album-sort-20261214/previous.tar.gz 和 album-sort-1214/api-r1.previous 对应的 pending-1214-r1 配置并重建 API，回退本提交，保留日期记录。清理本次临时构建副本及 Web 传输包约 488 MiB。
+
 2026-12-14｜待整理首屏与总数 SQL 优化
 - 来源 dev a522377fc，参考官方 v3.4.2 search.repository.ts 普通相簿排除逻辑，未同步上游。保留 Fork 智能规则和独立计数。server/internal/adapters/postgres/search.go、search_collection.go、search_structured.go 让待整理分页按时间索引逐行判断，按拍摄时段短路 GPS 等计算，复用路径和文件名规范化结果，仅对带规则的待整理查询用只读事务局部关闭 JIT。API、授权、数据库结构、SDK 与客户端无变更。
 - search_collection_test.go 覆盖时间边界、缺定位、分页计数及池连接 JIT 恢复。Mac mini 隔离 PostgreSQL 17.11 通过 10 项，HTTP 通过 6 项。NAS 当前图库 249 条规则按 Web 默认请求只读串行回放，未清缓存，EXPLAIN ANALYZE 规划加执行，两版关 JIT 首屏 LIMIT 101 从约 572–594 ms 降至 61–62 ms（新版三次），总数从 15 s 超时降到 2.39 s。首批及全量有序 ID 摘要分别一致，计数与全量 45576 项一致。总数仍需遍历候选，未验证登录后客户端端到端耗时、冷缓存或并发负载。

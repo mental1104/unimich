@@ -8,6 +8,8 @@ import { queryOptions } from '@tanstack/svelte-query';
 
 /** 当前账号登记项；内置登记项不存储在用户表中。 */
 export interface SearchPreset {
+  createdAt?: string;
+  updatedAt?: string;
   id: string;
   name: string;
   conditions: SearchPresetConditions;

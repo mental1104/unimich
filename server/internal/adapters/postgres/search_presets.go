@@ -49,6 +49,27 @@ func (s *MediaStore) SearchPresets(ctx context.Context, userID string, byPositio
 		}
 	}
 	if byPosition {
+		dates, err := s.pool.Query(ctx, `SELECT key, coalesce(value->>'createdAt',''),coalesce(value->>'updatedAt','') FROM user_metadata WHERE "userId"=$1 AND key LIKE $2`, userID, presetDatePrefix+"%")
+		if err != nil {
+			return nil, err
+		}
+		defer dates.Close()
+		byKey := make(map[string]*domain.SearchPreset, len(result))
+		for i := range result {
+			byKey[presetDatePrefix+result[i].ID] = &result[i]
+		}
+		for dates.Next() {
+			var key, created, updated string
+			if err := dates.Scan(&key, &created, &updated); err != nil {
+				return nil, err
+			}
+			if p := byKey[key]; p != nil {
+				p.CreatedAt, p.UpdatedAt = created, updated
+			}
+		}
+		if err := dates.Err(); err != nil {
+			return nil, err
+		}
 		return result, s.shareCatalog(ctx, userID, result)
 	}
 	return result, nil
@@ -69,13 +90,34 @@ func (s *MediaStore) SearchPresetFolderExists(ctx context.Context, userID, id st
 	return s.q.SearchPresetFolderExists(ctx, sqlcgen.SearchPresetFolderExistsParams{UserId: userID, ID: id})
 }
 
+const presetDatePrefix = "fork-search-dates:"
+
+// 历史规则没有创建时间，编辑时只补充修改时间。
+func recordPresetDate(ctx context.Context, tx pgx.Tx, userID, id string, create bool) error {
+	_, err := tx.Exec(ctx, `INSERT INTO user_metadata AS m ("userId",key,value)
+VALUES ($1,$2,jsonb_build_object('updatedAt',now()) || CASE WHEN $3 THEN jsonb_build_object('createdAt',now()) ELSE '{}'::jsonb END)
+ON CONFLICT ("userId",key) DO UPDATE SET value=m.value || EXCLUDED.value`, userID, presetDatePrefix+id, create)
+	return err
+}
+
 // CreateSearchPreset 在 ctx 下保存 userID/input，原 DO NOTHING 的无行结果表示重名。
 func (s *MediaStore) CreateSearchPreset(ctx context.Context, userID string, input domain.SearchPresetInput) (domain.SearchPreset, error) {
-	r, e := s.q.CreateSearchPreset(ctx, sqlcgen.CreateSearchPresetParams{UserId: userID, Name: input.Name, Conditions: input.Conditions, FolderId: input.FolderID})
+	tx, e := s.pool.Begin(ctx)
+	if e != nil {
+		return domain.SearchPreset{}, e
+	}
+	defer tx.Rollback(ctx)
+	r, e := s.q.WithTx(tx).CreateSearchPreset(ctx, sqlcgen.CreateSearchPresetParams{UserId: userID, Name: input.Name, Conditions: input.Conditions, FolderId: input.FolderID})
 	if errors.Is(e, pgx.ErrNoRows) {
 		e = ports.ErrSearchPresetConflict
 	}
-	return searchPresetModel(r), e
+	if e != nil {
+		return domain.SearchPreset{}, e
+	}
+	if e = recordPresetDate(ctx, tx, userID, r.ID, true); e != nil {
+		return domain.SearchPreset{}, e
+	}
+	return searchPresetModel(r), tx.Commit(ctx)
 }
 
 // UpdateSearchPreset 在 ctx 下更新 userID/id；input 未提供 folderId 时保持旧归属。
@@ -90,6 +132,9 @@ func (s *MediaStore) UpdateSearchPreset(ctx context.Context, userID, id string, 
 		return domain.SearchPreset{}, searchPresetError(e)
 	}
 	if _, e = s.applyShare(ctx, tx, userID, id, r.Name, r.Conditions, false, input.SessionEdit); e != nil {
+		return domain.SearchPreset{}, e
+	}
+	if e = recordPresetDate(ctx, tx, userID, id, false); e != nil {
 		return domain.SearchPreset{}, e
 	}
 	return searchPresetModel(r), tx.Commit(ctx)
@@ -120,7 +165,7 @@ func (s *MediaStore) DeleteSearchPreset(ctx context.Context, userID, id string) 
 		if active {
 			return false, &domain.Fault{Kind: domain.Conflict, Message: "Remove album shares before deleting the rule"}
 		}
-		if _, e = tx.Exec(ctx, `DELETE FROM user_metadata WHERE "userId"=$1 AND key=$2`, userID, sharePrefix+id); e != nil {
+		if _, e = tx.Exec(ctx, `DELETE FROM user_metadata WHERE "userId"=$1 AND key IN ($2,$3)`, userID, sharePrefix+id, presetDatePrefix+id); e != nil {
 			return false, e
 		}
 		if e = q.ClearSearchPresetCover(ctx, sqlcgen.ClearSearchPresetCoverParams{UserId: userID, Column2: id}); e != nil {

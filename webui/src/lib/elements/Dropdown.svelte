@@ -23,6 +23,7 @@
     selectedOption?: any;
     showMenu?: boolean;
     controlable?: boolean;
+    triggerLabel?: string;
     hideTextOnSmallScreen?: boolean;
     title?: string | undefined;
     position?: 'bottom-left' | 'bottom-right';
@@ -38,6 +39,7 @@
     selectedOption = $bindable(options[0]),
     showMenu = $bindable(false),
     controlable = false,
+    triggerLabel,
     hideTextOnSmallScreen = true,
     title = undefined,
     onSelect,
@@ -97,6 +99,7 @@
 <div use:clickOutside={{ onOutclick: handleClickOutside, onEscape: handleClickOutside }} class="relative">
   <!-- BUTTON TITLE -->
   <Button onclick={() => (showMenu = true)} fullWidth {title} variant="ghost" color="secondary" size="small">
+    {#if triggerLabel}<span aria-hidden="true" class="font-semibold">{triggerLabel}</span>{/if}
     {#if renderedSelectedOption?.icon}
       <Icon icon={renderedSelectedOption.icon} />
     {/if}

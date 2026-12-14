@@ -37,10 +37,11 @@ func TestSmartShareDatabase(t *testing.T) {
  CREATE TABLE album_user("albumId" uuid,"userId" uuid,role text,primary key("albumId","userId"));
  CREATE TABLE user_metadata("userId" uuid,key text,value jsonb,primary key("userId",key));
  CREATE TABLE fork_search_preset_folder(id uuid,"userId" uuid,name text);
- CREATE TABLE fork_search_preset(id uuid primary key,"userId" uuid,name text,conditions jsonb,"folderId" uuid,"sortOrder" int default 0);
+ CREATE TABLE fork_search_preset(id uuid primary key,"userId" uuid,name text,conditions jsonb,"folderId" uuid,"sortOrder" int default 0,unique("userId",name));
  CREATE TABLE asset(id uuid primary key,"ownerId" uuid,"fileCreatedAt" timestamptz,visibility text,"deletedAt" timestamptz);
  CREATE TABLE asset_exif("assetId" uuid,latitude float8,longitude float8);
  CREATE TABLE album_asset("albumId" uuid,"assetId" uuid,primary key("albumId","assetId"));
+ CREATE TABLE partner("sharedById" uuid,"sharedWithId" uuid,"inTimeline" boolean);
  CREATE TABLE shared_link("albumId" uuid);`)
 	const owner = "11000000-0000-4000-8000-000000000001"
 	const editor = "22000000-0000-4000-8000-000000000001"
@@ -51,6 +52,45 @@ func TestSmartShareDatabase(t *testing.T) {
 	exec(`INSERT INTO asset_exif SELECT md5(i::text)::uuid,30,118 FROM generate_series(1,5)i WHERE i!=2`)
 	store := NewWorkerMediaStore(pool, config.IphoneBackup{})
 	store.smartFilter = func(raw []byte) (domain.StructuredSearch, error) { return httpapi.SmartShareFilter(raw) }
+	input := domain.SearchPresetInput{Name: "New", Conditions: []byte(`{"isFavorite":true}`)}
+	created, e := store.CreateSearchPreset(ctx, owner, input)
+	if e != nil {
+		t.Fatal(e)
+	}
+	readDates := func() domain.SearchPreset {
+		t.Helper()
+		rows, e := store.SearchPresets(ctx, owner, true)
+		if e != nil || len(rows) != 2 {
+			t.Fatalf("dates %v %v", rows, e)
+		}
+		var found domain.SearchPreset
+		for _, p := range rows {
+			if p.ID == created.ID {
+				found = p
+			} else if p.CreatedAt != "" || p.UpdatedAt != "" {
+				t.Fatal("fabricated historical dates")
+			}
+		}
+		if found.CreatedAt == "" || found.UpdatedAt == "" {
+			t.Fatal("missing dates")
+		}
+		return found
+	}
+	before := readDates()
+	input.Name = "Edited"
+	if _, e = store.UpdateSearchPreset(ctx, owner, created.ID, input); e != nil {
+		t.Fatal(e)
+	}
+	if after := readDates(); after.CreatedAt != before.CreatedAt || after.UpdatedAt == before.UpdatedAt {
+		t.Fatal("incorrect edit dates")
+	}
+	if ok, e := store.DeleteSearchPreset(ctx, owner, created.ID); e != nil || !ok {
+		t.Fatal(e)
+	}
+	var remains bool
+	if e := pool.QueryRow(ctx, `SELECT EXISTS (SELECT FROM user_metadata WHERE key=$1)`, presetDatePrefix+created.ID).Scan(&remains); e != nil || remains {
+		t.Fatal("date cleanup", e)
+	}
 	if _, err = store.SharePreset(ctx, editor, rule); !errors.Is(err, ports.ErrNotFound) {
 		t.Fatal(err)
 	}

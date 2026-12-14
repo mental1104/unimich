@@ -63,3 +63,68 @@ test('custom order moves albums in both directions and survives reload and filte
   await page.getByRole('button', { name: 'sort_custom', exact: true }).click();
   await expect.poll(ids).toEqual([y, x, z, w]);
 });
+
+test('sorts regular and smart albums together and keeps missing dates last', async ({ page, context, api, data }) => {
+  const date = '2025-01-01T00:00:00Z';
+  const newer = '2026-01-01T00:00:00Z';
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    searchAssetStatistics: () => ({ json: { total: 8 } }),
+    searchAssets: ({ body }) => {
+      const result = data.searchAssets({});
+      const order = (body as { forkAlbumBrowse?: { order?: string } }).forkAlbumBrowse?.order;
+      result.assets.items = [factory.asset({ fileCreatedAt: order === 'oldest' ? '2024-01-01T00:00:00Z' : newer })];
+      return { json: result };
+    },
+  });
+  data.addAlbums([
+    factory.album({
+      albumName: 'Bravo',
+      assetCount: 4,
+      startDate: date,
+      endDate: date,
+      createdAt: date,
+      updatedAt: date,
+    }),
+  ]);
+  const preset = {
+    id: crypto.randomUUID(),
+    name: 'Alpha',
+    conditions: { make: 'Camera' },
+    updatedAt: newer,
+    coverAssetId: crypto.randomUUID(),
+  };
+  await context.route('**/api/fork/album-categories', (r) => r.fulfill({ json: { categories: [], groups: [] } }));
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  await page.goto(Route.albums());
+  const cards = page.locator('[data-testid="album-card"],[data-testid="smart-album-card"]');
+  await expect(cards).toHaveCount(2);
+  const sort = page.getByRole('button').filter({ hasText: 'media_ai_catalog.sort' });
+  await expect(sort).toContainText('media_ai_catalog.sort');
+  if (await page.getByRole('button', { name: 'sort_custom', exact: true }).isVisible()) {
+    await sort.click();
+    await page.getByRole('button', { name: 'sort_recent', exact: true }).click();
+  }
+  await expect(cards.first()).toContainText('Alpha');
+  for (const [key, first] of [
+    ['items', 'Alpha'],
+    ['items', 'Bravo'],
+    ['modified', 'Alpha'],
+    ['created', 'Bravo'],
+    ['created', 'Bravo'],
+    ['title', 'Alpha'],
+    ['oldest', 'Bravo'],
+    ['oldest', 'Alpha'],
+    ['recent', 'Alpha'],
+  ]) {
+    await sort.click();
+    await page
+      .getByRole('button', { name: 'sort_' + key, exact: true })
+      .last()
+      .click();
+    await expect(cards.first()).toContainText(first);
+  }
+  expect(api.searchAssetStatistics).toHaveBeenCalledWith({ body: { visibility: 'timeline', make: 'Camera' } });
+});
