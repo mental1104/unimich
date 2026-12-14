@@ -39,7 +39,7 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
+  import { AssetTypeEnum, AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
   import {
     ActionButton,
     CommandPaletteDefaultProvider,
@@ -98,19 +98,31 @@
       void goto(url, { replace: true, reset: false });
     }
   }
+  const media = $derived(page.url.searchParams.get('media'));
+  const mediaType = $derived(
+    media === 'video' ? AssetTypeEnum.Video : media === 'photo' ? AssetTypeEnum.Image : undefined,
+  );
+  function selectMedia(value: string) {
+    const url = new URL(page.url.href);
+    if (value === 'all') url.searchParams.delete('media');
+    else url.searchParams.set('media', value);
+    url.searchParams.delete('at');
+    return goto(url, { replace: true, reset: false });
+  }
+  let viewMode: PersonPageViewMode = $state(PersonPageViewMode.VIEW_ASSETS);
   const sorting = $derived(photoOrder(preferences));
   const numberOfAssets = $derived(
     sorting.value === 'random' ? data.statistics.assets : (timelineManager?.assetCount ?? data.statistics.assets),
   );
   const options = $derived({
     ...sorting.timeline,
+    assetType: viewMode === PersonPageViewMode.SELECT_PERSON ? AssetTypeEnum.Image : mediaType,
     ratings: encodeRatings(ratings),
     visibility: AssetVisibility.Timeline,
     personId: data.person.id,
     withPartners: true,
   });
 
-  let viewMode: PersonPageViewMode = $state(PersonPageViewMode.VIEW_ASSETS);
   let isEditingName = $state(false);
   let previousRoute = $state<string>(Route.explore());
   let personMerge1: PersonResponseDto | undefined = $state();
@@ -476,9 +488,11 @@
                       {new Intl.ListFormat($locale).format(altNames)}
                     </p>
                   {/if}
-                  <p class="text-sm text-gray-500 dark:text-gray-400">
-                    {$t('assets_count', { values: { count: numberOfAssets } })}
-                  </p>
+                  {#if sorting.value !== 'random' || !mediaType}
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      {$t('assets_count', { values: { count: numberOfAssets } })}
+                    </p>
+                  {/if}
                   {#if person.birthDate}
                     <p class="text-sm text-gray-500 dark:text-gray-400">
                       {$t('person_birthdate', {
@@ -589,6 +603,16 @@
     {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
       <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(previousRoute)}>
         {#snippet trailing()}
+          <select
+            aria-label={$t('media_type')}
+            class="h-10 shrink-0 rounded-full bg-gray-100 px-3 text-sm dark:bg-gray-800"
+            value={mediaType ? media : 'all'}
+            onchange={(event) => selectMedia(event.currentTarget.value)}
+          >
+            <option value="all">{$t('all')}</option>
+            <option value="photo">{$t('photos')}</option>
+            <option value="video">{$t('videos')}</option>
+          </select>
           <RatingFilter {ratings} onchange={selectRatings} />
           <PhotoOrder value={sorting.value} onchange={sorting.select} />
           <ActionButton action={Access} />

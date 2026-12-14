@@ -1,3 +1,8 @@
+2026-12-15｜Web 人物详情媒体筛选与时间线视频排除
+- 基于 dev 835c44655、官方 v3.4.2，未同步上游。人物详情 +page.svelte 增加全部、照片、视频选择，使用既有 assetType 查询和当前 URL，刷新保留，选头像临时限照片。随机模式按类型过滤时省略未过滤的总数。
+- collection.query.ts 去掉人物排除规则中的图片限制，原账号设置同时排除已关联该人物的照片和视频，保留收藏、相簿和人物详情入口。更新中英文菜单、openapi/README.md 和 people-preferences.spec.ts。无服务端、SDK、数据库、原片或原生客户端修改。
+- Web 3.4.2 保留线上探索页版本，生产构建、tsc、涉及文件 ESLint 通过。Chromium 使用模拟接口在本地和 NAS 静态资源各通过 29 项，含视频时间线、筛选切换、刷新、随机与右键头像。NAS Web 校验 1509 文件，入口 36ee8946b144，服务健康。未用真实图库写入验收，未识别人物的视频无法命中。异常时恢复 web-person-media-20261215 的 previous.tar.gz，保留账号偏好。
+
 2026-12-14｜Web 人物卡片顺序、时间线排除与大图右键头像
 - 基于 dev c963411ec、官方 v3.4.2，未同步上游。WebUI 人物卡片和详情菜单可隐藏或恢复此人出现的照片，复用现有时间线图片及人物任一匹配规则，作用于主时间线和随机浏览，保留收藏、视频、人物页和相簿入口。AssetViewer 右键复用现有头像操作，保留缩略图与多选限制。
 - server/internal 的 browse_snapshot、people 与 webui 的 people-preferences、人物路由、时间线查询复用账号偏好，首次导入本地顺序，串行提交完整排列，单条 PostgreSQL upsert 原子写入，Web 目录按权限过滤后先排序再分页。openapi/README.md 记录 Fork 范围和自选请求头。无数据库迁移、官方 SDK 或原生客户端修改。

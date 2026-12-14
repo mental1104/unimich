@@ -5,7 +5,6 @@ import { readSearchPresets, type SearchPreset } from '#lib/queries/search-preset
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import { lang } from '#lib/stores/preferences.store.ts';
 import {
-  AssetTypeEnum,
   AssetVisibility,
   getBaseUrl,
   searchAssets,
@@ -253,7 +252,7 @@ export async function timelineExclusions(signal: AbortSignal, includePeople = fa
   const { loadPersonExclusions } = await import('./people-preferences.ts');
   const [scope, ids] = await Promise.all([albumExclusions(signal), loadPersonExclusions(signal)]);
   if (ids.length === 0) return scope;
-  const rule: SearchTerms = { filter: { personIds: { any: ids }, type: { eq: AssetTypeEnum.Image } } };
+  const rule: SearchTerms = { filter: { personIds: { any: ids } } };
   return {
     albumIds: scope?.albumIds ?? [],
     rules: [...(scope && 'rules' in scope ? scope.rules : []), rule],

@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import { AssetTypeEnum } from '@immich/sdk';
 
 test('successive drags persist the complete last order without browser storage', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
@@ -28,7 +29,7 @@ test('successive drags persist the complete last order without browser storage',
   await expect.poll(ids).toEqual([c, a, b]);
 });
 
-test('the person timeline exclusion applies only to images and can be restored', async ({ page, api, data }) => {
+test('the person timeline exclusion covers photos and videos and can be restored', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
   const person = factory.person({ name: 'A' });
   data.addPeople(person);
@@ -54,9 +55,12 @@ test('the person timeline exclusion applies only to images and can be restored',
   await change('exclude_person_timeline');
   await expect.poll(() => values[person.id]).toBe('true');
   await page.goto(Route.photos());
-  await expect
-    .poll(() => scopes[0])
-    .toMatchObject({ rules: [{ filter: { personIds: { any: [person.id] }, type: { eq: 'IMAGE' } } }] });
+  const rules = [{ filter: { personIds: { any: [person.id] } } }];
+  await expect.poll(() => scopes[0]).toMatchObject({ rules });
+  await expect.poll(() => (scopes[0] as { rules: unknown[] }).rules).toEqual(rules);
+  await page.goto(Route.videos());
+  await expect.poll(() => scopes.at(-1)).toMatchObject({ rules });
+  await expect.poll(() => scopes.length).toBeGreaterThan(1);
   await change('restore_person_timeline');
   await expect.poll(() => values[person.id]).toBe('false');
   expect(api.updatePerson).not.toHaveBeenCalled();
@@ -82,4 +86,41 @@ test('right click in full photo preview sets the current portrait', async ({ pag
     .click({ timeout: 4000 });
   await expect(page.getByText('feature_photo_updated', { exact: true })).toBeVisible();
   expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: person.id }, body: { featureFaceAssetId: photo.id } });
+});
+
+test('person media filter constrains the grid and shuffle and survives reload', async ({ page, api, data, app }) => {
+  const person = factory.person({ name: 'Ari' });
+  const photo = factory.asset({ ownerId: data.user.id });
+  const video = factory.asset({ ownerId: data.user.id, type: AssetTypeEnum.Video });
+  data.addPeople(person).addAssets([photo, video]);
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 2 } }),
+  });
+  await page.goto(Route.viewPerson(person));
+  const media = page.getByRole('combobox', { name: 'media_type' });
+  await expect(media).toHaveValue('all');
+  await expect(app.timeline.thumbnail(photo)).toBeVisible();
+  await expect(app.timeline.thumbnail(video)).toBeVisible();
+  await media.selectOption('photo');
+  await expect(app.timeline.thumbnail(video)).toHaveCount(0);
+  await expect(app.timeline.thumbnail(photo)).toBeVisible();
+  await media.selectOption('video');
+  await expect(app.timeline.thumbnail(video)).toBeVisible();
+  await expect(app.timeline.thumbnail(photo)).toHaveCount(0);
+  await page.reload();
+  await expect(media).toHaveValue('video');
+  await expect(app.timeline.thumbnail(video)).toBeVisible();
+  expect(api.getTimeBuckets.calls.at(-1)?.params).toMatchObject({ personId: person.id, assetType: 'VIDEO' });
+  const requests: URLSearchParams[] = [];
+  await page.route('**/api/fork/timeline/bucket?*', (r) => {
+    requests.push(new URL(r.request().url()).searchParams);
+    return r.fulfill({ json: { id: [] } });
+  });
+  await page.getByRole('combobox', { name: 'display_order' }).selectOption('random');
+  await expect.poll(() => requests.at(-1)?.get('assetType')).toBe('VIDEO');
+  expect(requests.at(-1)?.get('personId')).toBe(person.id);
+  await media.selectOption('all');
+  await expect.poll(() => requests.at(-1)?.get('assetType')).toBeNull();
 });
