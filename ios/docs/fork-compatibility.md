@@ -1,3 +1,7 @@
+## 2026-12-15：旧工作区核对与相簿共享存储
+
+旧 Remmich 工作区的更名、图库状态和备份恢复已由 dev 后续提交整合或替代，本轮保留较新行为。补回相簿同步和自动化对会话现有 libraryIndexStore 的注入，继续与时间线、备份共用 SQLite actor；补回隔离账号库的队列恢复及取消回写测试。安装身份、HTTP/SDK、数据库格式及官方客户端不变。离线契约与 Xcode 27.2 定向构建通过；iPhone 18 Pro / iOS 27.2 模拟器 53 项账号隔离和相簿同步测试通过（参数化展开 125 次，零失败/零跳过）。新包在 iPhone 18 Pro 与 iPad Pro 13-inch (M5) / iOS 27.2 模拟器安装、启动并保存合成图库状态截图；截图仅证明新包运行，真实照片备份、相簿写入及真机仍未验证。
+
 ## 2026-12-14 原生图库导航、智能相簿浏览与上传队列
 
 - 基于 dev b5106ff4c 与官方 v3.4.2，未同步上游。保留 Unimich 原生 Swift 客户端和签名身份，未改服务端、Web、SDK 接口或数据库结构。Unimich.xcodeproj 与本地 ImmichAPI 包的最低部署版本降到 17.0。AdaptiveGlass 和 AdaptiveScroll 在 iOS 26 起使用原生玻璃，旧系统保留材质按钮和手势。旧版 PhotoKit 缺少的导入日期留空，编辑过的资产缺少调整时间时以修改时间核对，不推测缺失的视频投影信息。AssetViewerCaptureReview 沿用领域层的对焦和直方图展示值，移除视图对 ImmichAPI 的直接导入。

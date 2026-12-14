@@ -3,6 +3,30 @@ import Testing
 @testable import Unimich
 
 struct AccountSessionIsolationTests {
+    /// 会话注入的隔离索引库必须同时恢复备份队列；不得另开默认账号库而丢失任务或同意设置。
+    @Test @MainActor func sessionBackupRestoresAndUpdatesTheInjectedAccountStore() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = SQLiteLibraryIndexStore(databaseURL: root.appending(path: "catalog.sqlite"))
+        let scope = MediaAccountScope(session: .fixture)
+        try await store.prepare(scope: scope)
+        let source = PhotoBackupSource(localID: "shared-store-source", modifiedAt: Date(timeIntervalSince1970: 10), kind: .photo)
+        var journal = PhotoBackupJournal(namespace: scope.cacheNamespace)
+        try journal.applyLibraryScan(.plan([.init(source: source, capturedAt: nil)]), allowCloud: false)
+        try await store.savePhotoBackups(journal, scope: scope)
+        let controller = AppSessionController(transfers: nil, libraryIndexStore: store, networkMonitoringEnabled: false)
+        controller.media.management.configure(session: .fixture, endpoint: nil)
+        let backup = controller.media.photoBackups
+        await backup.load(using: controller.media.management)
+        #expect(backup.jobs.count == 1 && backup.jobs.first?.source == source)
+        var job = try #require(journal.jobs.first)
+        job.cancel()
+        try await store.savePhotoBackupJob(job, scope: scope)
+        await backup.load(using: controller.media.management)
+        #expect(backup.jobs.first?.stage == .cancelled)
+        #expect(try await store.loadPhotoBackups(scope: scope).jobs.first?.stage == .cancelled)
+    }
+
     /// 命名空间是已有图片/SQLite/队列缓存的持久键，优化热路径必须保持旧键并隔离不同来源。
     @Test func namespaceEncodingPreservesExistingCacheKeys() {
         let original = MediaAccountScope(session: .fixture)

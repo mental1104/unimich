@@ -1,3 +1,9 @@
+2026-12-15｜清理旧工作区并补齐相簿共享存储注入
+- 来源主工作区旧分支 codex/fix-native-backup-pending-convergence（3ccd985c3），归并至 dev e6061aaeb；沿用官方 v3.4.2，未同步上游。核对原 1351 条状态：658 个旧路径已在远端删除，682 个现存文件内容可在远端历史找到，其余 11 个逐项核对。保留 dev 后续图库状态、毫秒版本比较、增量备份与中断 Live Photo 核验实现，不以旧工作区覆盖新代码或较新的验收记录。
+- MediaLibraryController 的 photoBackupAlbumSync 与 photoBackupAlbumAutomation 补回会话 libraryIndexStore 注入，沿用现有 SQLite actor 串行写入机制；AccountSessionIsolationTests 补回隔离账号库中备份任务恢复及取消回写断言。保留当前工程命名、安装身份、数据和全部 Fork 功能；无 API、SDK、服务端、数据库迁移或官方客户端变更。
+- 清理前保存工作区现存修改、二进制差异、逐文件取舍及完整 Git bundle，bundle 验证通过。远端 codex/feature-content-media-gates 已为 dev 祖先，删除该临时分支；清理本地旧临时分支，保留 main/dev。其他 worktree 的未提交任务原位保留。
+- 验证：离线契约检查及 git diff --check 通过；Xcode 27.2 定向构建通过，iPhone 18 Pro / iOS 27.2 模拟器账号隔离及相簿同步 53 项测试（参数化展开 125 次）全部通过，零失败/零跳过。新包已在 iPhone 18 Pro 与 iPad Pro 13-inch (M5) / iOS 27.2 模拟器原位安装、启动并保存合成图库状态截图；不代表真实图库备份、相簿写入或真机验收。此次新会话没有可复用的模拟器产物，保留其他任务的设备缓存，共享依赖缓存，新产物约 2.6 GiB 保留增量复用，旧工作区及 Git 回退资料约 372 MiB。回退可单独撤销两处依赖注入及回归测试；无需恢复旧工程路径或数据迁移，完整旧工作区保存在仓库外交付备份，不整包覆盖后续开发。
+
 2026-12-15｜摄影复盘首页入口整合到探索
 - 基于 dev e6061aaeb 与官方 v3.4.2，未同步上游。探索首页顶部增加摄影复盘入口，移除 UserSidebar 独立入口，摄影复盘路由期间探索导航保持选中。复盘首页新增返回探索，主体、光影和同场景页面沿用原功能。涉及 explore/photography 页面、UserSidebar、两组回归用例及 fork-framing.md。无 API、SDK、数据库或原生客户端变化。
 - Web 3.4.2 生产构建、tsc、改动组件 ESLint 与格式检查通过，本地及 NAS 静态资源 Chromium 模拟接口测试各 12 项通过。全项目 svelte-check 有一处未修改的人物详情页 PersonPageViewMode 类型比较错误。未进行真机或真实账号交互验收。

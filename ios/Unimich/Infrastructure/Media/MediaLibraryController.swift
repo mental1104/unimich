@@ -237,8 +237,8 @@ final class MediaLibraryController {
     @ObservationIgnored private let libraryIndexStore: SQLiteLibraryIndexStore
     let photoBackups: PhotoBackupController
     /// 页面和自动驱动持有同一组织Controller，避免关闭页面后丢失前台自动化或另造成员队列。
-    @ObservationIgnored lazy var photoBackupAlbumSync = PhotoBackupAlbumSyncController(matching: localMediaMatches)
-    @ObservationIgnored lazy var photoBackupAlbumAutomation = PhotoBackupAlbumAutomation(sync: photoBackupAlbumSync, backup: photoBackups, matching: localMediaMatches)
+    @ObservationIgnored lazy var photoBackupAlbumSync = PhotoBackupAlbumSyncController(matching: localMediaMatches, store: libraryIndexStore)
+    @ObservationIgnored lazy var photoBackupAlbumAutomation = PhotoBackupAlbumAutomation(sync: photoBackupAlbumSync, backup: photoBackups, matching: localMediaMatches, store: libraryIndexStore)
     let exports: MediaExportController
     @ObservationIgnored private var exportRequestIDs: [String: [String]] = [:]
     @ObservationIgnored private var exportManifestLoad: Task<[String: [String]], Never>?
