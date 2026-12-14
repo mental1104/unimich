@@ -1,3 +1,10 @@
+2026-12-14｜首页最新和最旧时间线查询优化
+- 基于 dev 3b33c1422 和官方 v3.4.2，未同步上游。server/internal/adapters/postgres/timeline.go 将权限、评级、堆叠和月份范围先用于候选，复用待整理的路径与文件名归一化机制核对智能排除。月明细改用 UTC 起点与下月起点的半开范围。search_collection.go 将普通相册排除改为有权限的非空成员 ID 子查询，避免逐照片反复扫描整个集合，保留 NULL 及权限语义。
+- 月统计和月明细仅在带智能规则时使用只读事务与 SET LOCAL jit=off，结束后回滚并恢复连接设置。保留原月计数、排序、照片集合及 JSON 平行数组。不改 API、SDK、客户端、原片和数据库结构，无全局参数修改。构建冻结来源，保护其他会话的随机堆叠、探索和摄影界面改动，未将其打包。
+- Mac mini 的应用与 HTTP 测试、Linux amd64 构建及 vet 通过。隔离 PostgreSQL 17 测试覆盖普通和智能排除、无 EXIF、归档删除、堆叠、相册权限、空成员、最新最旧、拍摄与入库时间及三个时区的月边界，并确认连接 JIT 状态不泄漏。原有集合和随机分页回归通过。真实库同一只读快照比对月统计和三个不同年月的双向明细，7 项结果一致。所有动态筛选组合未穷举。
+- NAS 部署 timeline-fast-1214-r1 后发现小月份仍有约一秒编译成本，将月明细加入局部设置后发布 r2，API 健康。实际登录 Safari Web App 切换两种顺序产生的请求中，月统计由原 5221 ms 降至 1169–1474 ms，月明细为 190–505 ms。接口耗时不含网络和完整缩略图渲染，未独立完成图像渲染验收，未验证原生客户端。低并发热缓存样本，未做冷缓存、并发负载、P95 或受控 CPU/RSS/I/O 前后对照。月统计仍需全库计算，保留约一秒等待。
+- 回退前核对最新部署，timeline-fast-1214 与 timeline-fast-1214-r2 留有 previous.yml、next.yml 及 NAS 镜像，必要时回切 portrait-sort-1214-r1 并按原 compose 重建 API。无需回滚数据库或修改 Web。存在后续发布时在最新代码上单独撤销本轮变更并重建。未实测回退。
+
 2026-12-14｜探索的人像照片支持按构图远近排序并联动复盘
 - 基于 dev 2e6fde0cf，沿用官方 v3.4.2，未同步上游。webui 的探索人像专题保留默认集合和单一入口，PortraitGallery、PortraitTile、portrait.query.ts 和 portrait-ranking.ts 按完整专题去重后比较七种构图、六类参考点及偏差方向，缺失项单列。眼线上三分规则固定选双眼。联动 FramingDialog、CompositionReview 和双图盲选，共用几何、方向提示和单轴裁切预览。只校正贴边检测框的微小浮点溢出，补充三语词条。详见 server/docs/fork-framing.md。
 - server/internal 的 framing 新增只读 POST /api/fork/framing/batch 和测试，沿用本人可见性、光圈快门门槛及预览版本。每批最多 200 项，批量核对权限后读同一快照，保留人工点位和原有复盘分档。更新 openapi/README.md，官方协议与 SDK、数据库、模型、索引任务和原片均不变。

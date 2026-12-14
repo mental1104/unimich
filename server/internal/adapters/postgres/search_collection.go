@@ -329,7 +329,8 @@ func (b *searchSQL) excludeAlbums(viewer string, q *domain.CollectionSearch) err
 		return nil
 	}
 	if len(q.AlbumIDs) > 0 {
-		b.conditions = append(b.conditions, `NOT EXISTS(SELECT 1 FROM album_asset m JOIN album a ON a.id=m."albumId" AND a."deletedAt" IS NULL JOIN album_user u ON u."albumId"=a.id WHERE m."assetId"=asset.id AND u."userId"=`+b.bind(viewer)+`::uuid AND a.id=ANY(`+b.bind(q.AlbumIDs)+`::uuid[]))`)
+		// 先求有权排除的成员 ID，避免低估行数后对每张候选反复扫描整个相册成员集合。
+		b.conditions = append(b.conditions, `asset.id NOT IN(SELECT m."assetId" FROM album_asset m JOIN album a ON a.id=m."albumId" AND a."deletedAt" IS NULL JOIN album_user u ON u."albumId"=a.id WHERE m."assetId" IS NOT NULL AND u."userId"=`+b.bind(viewer)+`::uuid AND a.id=ANY(`+b.bind(q.AlbumIDs)+`::uuid[]))`)
 	}
 	if len(q.ExcludedIDs) > 0 {
 		b.conditions = append(b.conditions, "asset.id<>ALL("+b.bind(q.ExcludedIDs)+"::uuid[])")

@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"github.com/jackc/pgx/v5"
 	"github.com/mental1104/immich/server/internal/domain"
 	"math"
 	"strings"
@@ -111,17 +112,66 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	return b, from, `date_trunc('month',` + column + ` AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
 }
 
-// TimelineBuckets 在 ctx 下返回 actor/query 的真实月计数；排序值只从固定 asc/desc 分支选择。
-func (s *MediaStore) TimelineBuckets(ctx context.Context, actor domain.Actor, q domain.TimelineQuery) ([]domain.TimelineBucketCount, error) {
+func timelineFilteredFrom(b *searchSQL, from, viewer string, exclusions *domain.CollectionSearch) (string, error) {
+	var rules domain.CollectionSearch
+	if exclusions != nil {
+		rules.Legacy, rules.Structured = exclusions.Legacy, exclusions.Structured
+		basic := *exclusions
+		basic.Legacy, basic.Structured = nil, nil
+		exclusions = &basic
+	}
+	if err := b.excludeAlbums(viewer, exclusions); err != nil {
+		return "", err
+	}
+	if len(rules.Legacy)+len(rules.Structured) > 0 {
+		// 基础权限与堆叠先筛选，复杂规则复用每行的路径和文件名归一化结果。
+		from = ` FROM (SELECT asset.*` + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` OFFSET 0) asset LEFT JOIN asset_exif ON asset_exif."assetId"=asset.id`
+		b.conditions = nil
+		b.pendingBase = 1
+		if err := addCollectionRules(b, rules); err != nil {
+			return "", err
+		}
+		if len(b.conditions) == 0 {
+			b.conditions = []string{"true"}
+		}
+	}
+	return collectionFrom(from, b, false), nil
+}
+
+func timelineCountSQL(actor domain.Actor, q domain.TimelineQuery) (string, []any, error) {
 	b, from, bucket := timelineSQL(actor, q, false)
-	if err := b.excludeAlbums(actor.User.ID, q.Exclusions); err != nil {
-		return nil, err
+	from, err := timelineFilteredFrom(b, from, actor.User.ID, q.Exclusions)
+	if err != nil {
+		return "", nil, err
 	}
 	order := "DESC"
 	if q.Order == "asc" {
 		order = "ASC"
 	}
-	rows, e := s.pool.Query(ctx, `SELECT (`+bucket+` AT TIME ZONE 'UTC')::date::text,count(*)::bigint`+from+` WHERE `+strings.Join(b.conditions, " AND ")+` GROUP BY 1 ORDER BY 1 `+order, b.args...)
+	return `SELECT (` + bucket + ` AT TIME ZONE 'UTC')::date::text,count(*)::bigint` + from + ` GROUP BY 1 ORDER BY 1 ` + order, b.args, nil
+}
+
+// TimelineBuckets 在 ctx 下返回 actor/query 的真实月计数；排序值只从固定 asc/desc 分支选择。
+func (s *MediaStore) TimelineBuckets(ctx context.Context, actor domain.Actor, q domain.TimelineQuery) ([]domain.TimelineBucketCount, error) {
+	statement, args, e := timelineCountSQL(actor, q)
+	if e != nil {
+		return nil, e
+	}
+	var rows pgx.Rows
+	if q.Exclusions != nil && len(q.Exclusions.Legacy)+len(q.Exclusions.Structured) > 0 {
+		// 小型月计数不摊销复杂规则的编译成本。仅本次只读事务关闭 JIT，归还连接时恢复。
+		tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback(ctx)
+		if _, err = tx.Exec(ctx, "SET LOCAL jit=off"); err != nil {
+			return nil, err
+		}
+		rows, e = tx.Query(ctx, statement, args...)
+	} else {
+		rows, e = s.pool.Query(ctx, statement, args...)
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -139,10 +189,30 @@ func (s *MediaStore) TimelineBuckets(ctx context.Context, actor domain.Actor, q 
 
 // TimelineBucket 在 ctx 下返回 actor/query/bucket 的原 PostgreSQL 平行数组；不重编码日期、ratio 或空数组。
 func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q domain.TimelineQuery, bucket string) ([]byte, error) {
-	b, from, truncated := timelineSQL(actor, q, true)
-	if err := b.excludeAlbums(actor.User.ID, q.Exclusions); err != nil {
-		return nil, err
+	statement, args, e := timelineBucketSQL(actor, q, bucket)
+	if e != nil {
+		return nil, e
 	}
+	var raw string
+	if q.Exclusions != nil && len(q.Exclusions.Legacy)+len(q.Exclusions.Structured) > 0 {
+		// 月明细也只读较小范围，避免为每个小月份重复编译完整的智能规则。
+		tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback(ctx)
+		if _, err = tx.Exec(ctx, "SET LOCAL jit=off"); err != nil {
+			return nil, err
+		}
+		e = tx.QueryRow(ctx, statement, args...).Scan(&raw)
+		return []byte(raw), e
+	}
+	e = s.pool.QueryRow(ctx, statement, args...).Scan(&raw)
+	return []byte(raw), e
+}
+
+func timelineBucketSQL(actor domain.Actor, q domain.TimelineQuery, bucket string) (string, []any, error) {
+	b, from, _ := timelineSQL(actor, q, true)
 	if strings.HasPrefix(bucket, "+") || strings.HasPrefix(bucket, "-") {
 		bucket = bucket[1:]
 	}
@@ -156,7 +226,7 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 			b.conditions = append(b.conditions, `asset."createdAt">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."createdAt"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
 		} else {
 			// 月桶标识是UTC墙上日期，不能让数据库会话时区把午夜移到前一天或后一天。
-			b.conditions = append(b.conditions, truncated+`=(`+target+`::timestamp AT TIME ZONE 'UTC')`)
+			b.conditions = append(b.conditions, `asset."localDateTime">=(`+target+`::timestamp AT TIME ZONE 'UTC')`, `asset."localDateTime"<((`+target+`::timestamp + interval '1 month') AT TIME ZONE 'UTC')`)
 		}
 	}
 	viewer := b.bind(actor.User.ID) + "::uuid"
@@ -212,8 +282,18 @@ func (s *MediaStore) TimelineBucket(ctx context.Context, actor domain.Actor, q d
 	if q.Random {
 		ordering = b.shuffleOrder(q.Shuffle) + " LIMIT 60"
 	}
-	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` WHERE ` + strings.Join(b.conditions, " AND ") + ` ORDER BY ` + ordering + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
-	var raw string
-	e := s.pool.QueryRow(ctx, statement, b.args...).Scan(&raw)
-	return []byte(raw), e
+	if q.Random {
+		if err := b.excludeAlbums(actor.User.ID, q.Exclusions); err != nil {
+			return "", nil, err
+		}
+		from += " WHERE " + strings.Join(b.conditions, " AND ")
+	} else {
+		var err error
+		from, err = timelineFilteredFrom(b, from, actor.User.ID, q.Exclusions)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	statement := `WITH cte AS (SELECT ` + strings.Join(columns, ",") + from + ` ORDER BY ` + ordering + `),agg AS (SELECT ` + strings.Join(aggregates, ",") + ` FROM cte) SELECT to_json(agg)::text FROM agg`
+	return statement, b.args, nil
 }
