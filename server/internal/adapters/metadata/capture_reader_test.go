@@ -36,6 +36,7 @@ while IFS= read -r arg; do
                 error.jpg) extra=',"ExifTool:Error":"hidden text"' ;;
                 foreign.jpg) path=other ;;
                 sidecar.jpg) kind=XMP ;;
+                extended.webp) kind='Extended WEBP'; extra=',"File:FileTypeExtension":"webp"' ;;
                 stderr.jpg) head -c 1000000 /dev/zero >&2 ;;
                 changed.jpg) echo changed >> "$path" ;;
                 swapped.jpg) cp -p "$path" "$path.tmp" && mv "$path.tmp" "$path" ;;
@@ -79,6 +80,7 @@ func TestCaptureReaderProtocol(t *testing.T) {
 	read(good)
 	first := r.cmd
 	read(captureSource(t, "stderr.jpg"))
+	read(captureSource(t, "extended.webp"))
 	if r.cmd != first {
 		t.Fatal("process was not reused")
 	}

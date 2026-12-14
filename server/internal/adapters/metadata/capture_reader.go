@@ -41,7 +41,7 @@ type CaptureReader struct {
 
 // NewCaptureReader 仅准备白名单，直到第一次读取才启动 ExifTool。
 func NewCaptureReader(binary string) *CaptureReader {
-	args := "-json\n-G1:4\n-a\n-fast\n-ignoreMinorErrors\n-api\nLargeFileSupport=1\n-FileType\n-Error\n"
+	args := "-json\n-G1:4\n-a\n-fast\n-ignoreMinorErrors\n-api\nLargeFileSupport=1\n-FileType\n-FileTypeExtension\n-Error\n"
 	return &CaptureReader{
 		binary: binary,
 		args:   args + "-" + strings.Join(capture.TagNames(), "\n-") + "\n",
@@ -181,7 +181,13 @@ func (r *CaptureReader) exchange(path string) ([]byte, error) {
 	}
 	row := rows[0]
 	format, _ := row["File:FileType"].(string)
-	if row["SourceFile"] != path || domain.MediaType("."+format) != "IMAGE" {
+	// ExifTool 的格式名可能是 Extended WEBP。优先用它根据内容给出的标准扩展名，
+	// 不能仅凭文件名把损坏文件、视频或旁车判为可读取的照片。
+	ext, _ := row["File:FileTypeExtension"].(string)
+	if ext == "" {
+		ext = format
+	}
+	if row["SourceFile"] != path || format == "" || domain.MediaType("."+ext) != "IMAGE" {
 		return nil, errCaptureSource
 	}
 	return capture.Snapshot(row)

@@ -102,6 +102,9 @@ func TestCaptureQueue(t *testing.T) {
 	claim(false)
 	exec("UPDATE fork_capture_control SET concurrency=1,reconcile=true")
 	first := claim(true)
+	if get("SELECT priority::text FROM fork_capture_queue") != "true" {
+		t.Fatal("expired lease would wait behind cold backfill")
+	}
 	claim(false)
 	if _, err := store.CaptureSource(ctx, *first); err != nil {
 		t.Fatal(err)

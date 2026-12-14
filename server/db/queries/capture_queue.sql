@@ -19,7 +19,8 @@ WITH candidate AS (
                   AND cfg.concurrency>sqlc.arg(slot)::int)
     ORDER BY q.priority DESC,q.ready_at,q.asset_id LIMIT 1 FOR UPDATE OF q SKIP LOCKED
 )
-UPDATE fork_capture_queue t SET state='running',attempts=t.attempts+1,ready_at=now()+interval '3 minutes'
+-- 已领取项在租约过期或退避结束后优先恢复，不排在整批历史照片之后。
+UPDATE fork_capture_queue t SET state='running',priority=true,attempts=t.attempts+1,ready_at=now()+interval '3 minutes'
 FROM candidate WHERE t.stage=sqlc.arg(stage)::text AND t.asset_id=candidate.asset_id
 RETURNING t.stage,t.asset_id,t.source_revision,t.target_version,t.generation,t.attempts,t.snapshot;
 
