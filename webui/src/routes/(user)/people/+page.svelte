@@ -9,6 +9,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PeopleFilterModal from '#lib/modals/PeopleFilterModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
+  import { getOrderedPeople as getAllPeople, savePeopleOrder } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { getPeopleUserActions } from '#lib/services/person-user.service.ts';
   import { handleUpdatePersonName } from '#lib/services/person.service.ts';
@@ -21,7 +22,6 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import {
-    getAllPeople,
     getClusterGroupUsers,
     getPerson,
     searchPerson,
@@ -112,9 +112,9 @@
                 });
               }),
             ).then((pages) => {
-              if (scope !== data) return resolve();
+              if (scope !== data || nextPage !== startingPage) return resolve();
               for (const page of pages) {
-                people = people.concat(page.people);
+                people = [...new Map([...people, ...page.people].map((p) => [p.id, p])).values()];
               }
               currentPage = startingPage + pagesToLoad - 1;
               nextPage = pages.at(-1)?.hasNextPage ? startingPage + pagesToLoad : null;
@@ -137,14 +137,15 @@
 
     try {
       const scope = data;
+      const requested = nextPage;
       const { people: newPeople, hasNextPage } = await getAllPeople({
         withHidden: true,
         ratings: encodeRatings(ratings),
         page: nextPage,
         ...data.filter,
       });
-      if (scope !== data) return;
-      people = people.concat(newPeople);
+      if (scope !== data || requested !== nextPage) return;
+      people = [...new Map([...people, ...newPeople].map((p) => [p.id, p])).values()];
       if (nextPage !== null) {
         currentPage = nextPage;
       }
@@ -240,11 +241,13 @@
   const order = $derived($customPeopleOrders[authManager.user.id] ?? []);
   const visiblePeople = $derived(order.length > 0 ? orderCards(filteredPeople, order) : filteredPeople);
   const movePerson = (source: string, target: string) => {
-    $customPeopleOrders[authManager.user.id] = moveCard(
-      order,
-      visiblePeople.map(({ id }) => id),
-      source,
-      target,
+    savePeopleOrder(
+      moveCard(
+        order,
+        visiblePeople.map(({ id }) => id),
+        source,
+        target,
+      ),
     );
   };
   let countVisiblePeople = $derived(data.people.total - (data.filter.isHidden ? 0 : data.people.hidden));

@@ -387,7 +387,10 @@ export class TimelineManager extends VirtualScrollManager {
       (!nativeOptions.visibility || nativeOptions.visibility === AssetVisibility.Timeline)
     ) {
       const { timelineExclusions } = await import('#lib/queries/collection.query.ts');
-      this.exclusions = await timelineExclusions(signal);
+      this.exclusions = await timelineExclusions(
+        signal,
+        this.#options.sceneStacks !== undefined && !!nativeOptions.withPartners,
+      );
     }
     this.#mapOrder = undefined;
     if (nativeOptions.shuffleSeed !== undefined) {

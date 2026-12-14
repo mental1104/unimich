@@ -140,6 +140,11 @@ Web 搜索和智能相簿编辑器使用同一套宽高条件。已保存条件 
 
 `GET /api/fork/browse-preferences/{scope}?userId={当前账号 UUID}` 返回该账号在指定对象上保存的 JSON 对象，未保存时返回 `{}`。普通相簿使用 `album:<UUID>`，智能相簿使用 `album:smart:<UUID>`，人物使用 `person:<UUID>`。读取和修改分别需要 `userPreference.read` 和 `userPreference.update` 权限。服务端核对当前登录账号，快照不授予对象访问权。
 
+Web 人物目录还使用两个账号级范围。
+
+- `people` 的 `order` 是英文逗号分隔的唯一人物组 UUID 列表。一次 PATCH 替换整个顺序。仅 Web 人物目录在 `GET /api/people` 携带 `X-Unimich-People-Order: saved` 时按已保存的顺序排列有权限的匹配项，再分页。未排序的项沿用默认顺序，相似人脸查询不使用此顺序。
+- `people-timeline` 以人物组 UUID 为字段名，字符串 `"true"` 表示在 Web 主时间线排除此人的照片，`"false"` 表示恢复。Web 把这些 ID 组成已有时间线排除规则中的图片条件，不修改资产可见性或访问权限。
+
 向同一地址发送 `PATCH`，例如 `{"sort":"random","ratings":"5,4,0"}`。成功返回 204。字段按对象合并，不影响其他字段或其他对象。仅在导入旧浏览器偏好时追加 `&initial=true`，已有快照保持不变。
 
 | 字段 | 取值 | 适用范围 |

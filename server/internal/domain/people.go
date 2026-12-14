@@ -49,6 +49,7 @@ type PersonPatch struct {
 
 // PeopleQuery 保留分页、可见性、共享和相似排序；ClosestFaceID 对应旧 closestAssetId 的实际 face-search 语义。
 type PeopleQuery struct {
+	WebOrder                                                       bool
 	Ratings                                                        []int32
 	Page                                                           int64
 	Size                                                           int32

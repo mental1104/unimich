@@ -1,3 +1,9 @@
+2026-12-14｜Web 人物卡片顺序、时间线排除与大图右键头像
+- 基于 dev c963411ec、官方 v3.4.2，未同步上游。WebUI 人物卡片和详情菜单可隐藏或恢复此人出现的照片，复用现有时间线图片及人物任一匹配规则，作用于主时间线和随机浏览，保留收藏、视频、人物页和相簿入口。AssetViewer 右键复用现有头像操作，保留缩略图与多选限制。
+- server/internal 的 browse_snapshot、people 与 webui 的 people-preferences、人物路由、时间线查询复用账号偏好，首次导入本地顺序，串行提交完整排列，单条 PostgreSQL upsert 原子写入，Web 目录按权限过滤后先排序再分页。openapi/README.md 记录 Fork 范围和自选请求头。无数据库迁移、官方 SDK 或原生客户端修改。
+- Go 人物、快照与排除规则测试及 PostgreSQL 适配层 vet 通过。隔离 PostgreSQL 17 合成数据验证旧偏好导入保护、跨页顺序和默认读取。Web 3.4.2 叠加 NAS 已部署的 explore-global-1214-r2 源码验证，生产构建、tsc 与涉及文件 ESLint 通过。本机和线上静态资源的 Chromium 模拟接口回归各 24 项通过。全量 svelte-check 在原始 c963411ec 和交付版均有 photos、videos 的 page.spec.ts 两处既有 PageComponent 类型错误。
+- NAS unimich-api:person-web-1214-r2 健康，未登录偏好接口 401，Web 校验 1509 个文件，入口 d0fce5480e05。未修改真实账号做写入验收，未验证原生客户端或超大人物库。若顺序或过滤异常，恢复 Web 备份 web-person-web-20261214 和之前 API explore-global-1214-r2，保留偏好行与原片。
+
 2026-12-14｜首页最新和最旧时间线查询优化
 - 基于 dev 3b33c1422 和官方 v3.4.2，未同步上游。server/internal/adapters/postgres/timeline.go 将权限、评级、堆叠和月份范围先用于候选，复用待整理的路径与文件名归一化机制核对智能排除。月明细改用 UTC 起点与下月起点的半开范围。search_collection.go 将普通相册排除改为有权限的非空成员 ID 子查询，避免逐照片反复扫描整个集合，保留 NULL 及权限语义。
 - 月统计和月明细仅在带智能规则时使用只读事务与 SET LOCAL jit=off，结束后回滚并恢复连接设置。保留原月计数、排序、照片集合及 JSON 平行数组。不改 API、SDK、客户端、原片和数据库结构，无全局参数修改。构建冻结来源，保护其他会话的随机堆叠、探索和摄影界面改动，未将其打包。

@@ -1,14 +1,19 @@
 import { QueryParameter } from '#lib/constants.ts';
+import {
+  getOrderedPeople as getAllPeople,
+  loadPeopleOrder,
+  loadPersonExclusions,
+} from '#lib/queries/people-preferences.ts';
 import type { PeopleFilter } from '#lib/types.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { browsePreferences } from '#lib/utils/browse-preferences.ts';
 import { encodeRatings } from '#lib/utils/browse-ratings.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import { getAllPeople } from '@immich/sdk';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
+  await Promise.all([loadPeopleOrder(), loadPersonExclusions()]);
 
   const getBoolean = (key: QueryParameter) => {
     const value = url.searchParams.get(key);

@@ -1,0 +1,106 @@
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { queryClient } from '#lib/queries/client.ts';
+import { customPeopleOrders } from '#lib/stores/preferences.store.ts';
+import { getAllPeople, getBaseUrl } from '@immich/sdk';
+import { toastManager } from '@immich/ui';
+import { t } from 'svelte-i18n';
+import { SvelteMap } from 'svelte/reactivity';
+import { get } from 'svelte/store';
+
+type Values = Record<string, string>;
+const pending = new Map<string, Promise<void>>();
+const exclusions = new SvelteMap<string, Values>();
+const saving = new Set<string>();
+const revisions = new Map<string, number>();
+
+function endpoint(user: string, scope: 'people' | 'people-timeline') {
+  return `${getBaseUrl()}/fork/browse-preferences/${scope}?userId=${encodeURIComponent(user)}`;
+}
+async function read(url: string, signal?: AbortSignal): Promise<Values | undefined> {
+  try {
+    const timeout = AbortSignal.timeout(4000);
+    const response = await fetch(url, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!response.ok) return;
+    const values = await response.json();
+    if (values && typeof values === 'object' && !Array.isArray(values)) return values;
+  } catch {
+    // 暂时无法连接时沿用当前账号已加载的偏好。
+  }
+}
+async function write(url: string, patch: Values) {
+  const body = JSON.stringify(patch);
+  const response = await fetch(url, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: body.length < 60_000,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('People preferences update failed');
+}
+function failed() {
+  toastManager.danger(get(t)('errors.unable_to_save_settings'));
+}
+function displayOrder(user: string, ids: string[]) {
+  customPeopleOrders.update((orders) => ({ ...orders, [user]: ids }));
+}
+export async function loadPeopleOrder() {
+  const user = authManager.user.id;
+  await pending.get(user);
+  const url = endpoint(user, 'people');
+  const local = get(customPeopleOrders)[user];
+  const values = await read(url);
+  if (!values || local !== get(customPeopleOrders)[user]) return;
+  if (values.order) displayOrder(user, values.order.split(','));
+  else if (local?.length) await write(url + '&initial=true', { order: local.join(',') }).catch(failed);
+}
+export function savePeopleOrder(ids: string[]) {
+  const user = authManager.user.id;
+  displayOrder(user, ids);
+  // 每次提交完整顺序，连续拖动按发生顺序写入。
+  const request = (pending.get(user) ?? Promise.resolve())
+    .then(() => write(endpoint(user, 'people'), { order: ids.join(',') }))
+    .catch(failed)
+    .finally(() => {
+      if (pending.get(user) === request) pending.delete(user);
+    });
+  pending.set(user, request);
+}
+export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0]) {
+  return getAllPeople(params, { headers: { 'X-Unimich-People-Order': 'saved' } });
+}
+
+export async function loadPersonExclusions(signal?: AbortSignal) {
+  if (!authManager.authenticated || authManager.isSharedLink) return [];
+  const user = authManager.user.id;
+  const revision = revisions.get(user);
+  const values = await read(endpoint(user, 'people-timeline'), signal);
+  if (values && revisions.get(user) === revision) exclusions.set(user, values);
+  const current = exclusions.get(user) ?? {};
+  return Object.keys(current).filter((id) => current[id] === 'true');
+}
+export function isPersonExcluded(id: string) {
+  return authManager.authenticated && exclusions.get(authManager.user.id)?.[id] === 'true';
+}
+export async function togglePersonTimeline(id: string) {
+  const user = authManager.user.id;
+  const key = user + '.' + id;
+  if (saving.has(key)) return;
+  saving.add(key);
+  const patch = { [id]: String(!isPersonExcluded(id)) };
+  try {
+    await write(endpoint(user, 'people-timeline'), patch);
+    revisions.set(user, (revisions.get(user) ?? 0) + 1);
+    exclusions.set(user, { ...exclusions.get(user), ...patch });
+    queryClient.removeQueries({ queryKey: ['search', 'random-photos'], type: 'inactive' });
+  } catch {
+    failed();
+  } finally {
+    saving.delete(key);
+  }
+}

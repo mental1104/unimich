@@ -1892,6 +1892,8 @@
   "hide_named_person": "Hide person {name}",
   "hide_password": "Hide password",
   "hide_people_names": "Hide names",
+  "exclude_person_timeline": "Hide this person's photos from timeline",
+  "restore_person_timeline": "Restore this person's photos to timeline",
   "hide_person": "Hide person",
   "hide_schema": "Hide schema",
   "hide_text_recognition": "Hide text recognition",

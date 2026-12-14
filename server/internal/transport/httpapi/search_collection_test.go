@@ -243,3 +243,11 @@ func TestTimelineRandomCursor(t *testing.T) {
 		t.Fatal(q, e)
 	}
 }
+
+func TestWebPeopleTimelineExclusion(t *testing.T) {
+	const body = `{"rules":[{"filter":{"personIds":{"any":["ed2ac309-bb72-46d5-b572-b7bd09a4ebcc","ed2ac309-bb72-46d5-b572-b7bd09a4ebcd"]},"type":{"eq":"IMAGE"}}}]}`
+	q, err := parseTimelineExclusions([]byte(body))
+	if err != nil || len(q.Structured) != 1 || len(q.Structured[0].Filter.Conditions) != 2 {
+		t.Fatalf("person image rule: %+v %v", q, err)
+	}
+}

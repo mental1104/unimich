@@ -387,6 +387,7 @@ func (s *Server) peopleList(w http.ResponseWriter, r *http.Request, actor domain
 			q.Size = int32(n)
 		}
 	}
+	q.WebOrder = actor.SharedLink == nil && r.Header.Get("X-Unimich-People-Order") == "saved" && q.ClosestPersonID == nil && q.ClosestFaceID == nil
 	page, e := s.people.List(r.Context(), actor, q)
 	if e != nil {
 		return e

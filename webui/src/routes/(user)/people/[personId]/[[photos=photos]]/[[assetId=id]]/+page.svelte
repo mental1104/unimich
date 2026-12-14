@@ -353,7 +353,15 @@
     await updateAssetCount();
   };
 
-  const { Edit, Favorite, Unfavorite, HidePerson, ShowPerson, Access } = $derived(getPersonActions($t, person));
+  const {
+    Timeline: TimelineAction,
+    Edit,
+    Favorite,
+    Unfavorite,
+    HidePerson,
+    ShowPerson,
+    Access,
+  } = $derived(getPersonActions($t, person));
   const SelectFeaturePhoto: ActionItem = {
     title: $t('select_featured_photo'),
     icon: mdiAccountBoxOutline,
@@ -383,7 +391,9 @@
 />
 <CommandPaletteDefaultProvider
   name={$t('person')}
-  actions={personActionsEnabled ? [SelectFeaturePhoto, Edit, HidePerson, ShowPerson, Merge, Favorite, Unfavorite] : []}
+  actions={personActionsEnabled
+    ? [SelectFeaturePhoto, Edit, TimelineAction, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]
+    : []}
 />
 
 <main
@@ -583,7 +593,7 @@
           <PhotoOrder value={sorting.value} onchange={sorting.select} />
           <ActionButton action={Access} />
           <ContextMenuButton
-            items={[SelectFeaturePhoto, Edit, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}
+            items={[SelectFeaturePhoto, Edit, TimelineAction, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}
             aria-label={$t('open')}
           />
         {/snippet}

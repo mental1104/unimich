@@ -2,6 +2,7 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import PersonEditAccessModal from '#lib/modals/PersonEditAccessModal.svelte';
 import PersonEditModal from '#lib/modals/PersonEditModal.svelte';
+import { isPersonExcluded, togglePersonTimeline } from '#lib/queries/people-preferences.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import {
@@ -48,6 +49,11 @@ export const getPersonActions = ($t: MessageFormatter, person: PersonResponseDto
     shortcuts: { key: 'f' },
   };
 
+  const Timeline: ActionItem = {
+    title: $t(isPersonExcluded(person.id) ? 'restore_person_timeline' : 'exclude_person_timeline'),
+    icon: isPersonExcluded(person.id) ? mdiEyeOutline : mdiEyeOffOutline,
+    onAction: () => togglePersonTimeline(person.id),
+  };
   const HidePerson: ActionItem = {
     title: $t('hide_person'),
     icon: mdiEyeOffOutline,
@@ -70,7 +76,7 @@ export const getPersonActions = ($t: MessageFormatter, person: PersonResponseDto
     onAction: () => modalManager.show(PersonEditAccessModal, { person }),
   };
 
-  return { Edit, Favorite, Unfavorite, HidePerson, ShowPerson, Access };
+  return { Timeline, Edit, Favorite, Unfavorite, HidePerson, ShowPerson, Access };
 };
 
 export const getPersonAssetActions = ($t: MessageFormatter, person: PersonResponseDto, asset: AssetResponseDto) => {

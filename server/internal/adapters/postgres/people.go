@@ -7,6 +7,7 @@ import (
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
+	"strings"
 )
 
 // PersonAccess 在 ctx 下计算 viewer 对 owner/group 的原方向权限；不存在不等于全局管理员可见。
@@ -76,9 +77,23 @@ func (s *MediaStore) People(ctx context.Context, viewerID string, query domain.P
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
-	page, e := q.ListPersonIDs(ctx, sqlcgen.ListPersonIDsParams{Ratings: query.Ratings, ViewerID: viewerID, Hidden: query.Hidden, Favorite: query.Favorite, Name: query.Name, SharedBy: query.SharedByID, SharedWith: query.SharedWithID, WithHidden: query.WithHidden, ClosestPerson: query.ClosestPersonID, ClosestFace: query.ClosestFaceID, Take: query.Size + 1, Skip: (int64(query.Page) - 1) * int64(query.Size)})
+	// 仅 Web 人物目录请求使用账号顺序。在同一只读快照里先排列授权 ID，再取本页详情。
+	take, skip := query.Size+1, (query.Page-1)*int64(query.Size)
+	var saved string
+	if query.WebOrder {
+		if e := tx.QueryRow(ctx, `SELECT coalesce((SELECT value->>'order' FROM user_metadata WHERE "userId"=$1 AND key='fork-browse:people'),'')`, viewerID).Scan(&saved); e != nil {
+			return result, e
+		}
+		if saved != "" {
+			take, skip = 2147483647, 0
+		}
+	}
+	page, e := q.ListPersonIDs(ctx, sqlcgen.ListPersonIDsParams{Ratings: query.Ratings, ViewerID: viewerID, Hidden: query.Hidden, Favorite: query.Favorite, Name: query.Name, SharedBy: query.SharedByID, SharedWith: query.SharedWithID, WithHidden: query.WithHidden, ClosestPerson: query.ClosestPersonID, ClosestFace: query.ClosestFaceID, Take: take, Skip: skip})
 	if e != nil {
 		return result, e
+	}
+	if saved != "" {
+		page.Ids = orderedPersonPage(page.Ids, saved, query.Page, query.Size)
 	}
 	result.Total = page.Total
 	result.Hidden = page.HiddenCount
@@ -130,4 +145,28 @@ func (s *MediaStore) DeletePersonVersions(ctx context.Context, ownerID string, g
 // DeleteEmptyPersonGroups 在 ctx 下仅清理 groups 内已无人物版本的组；不对无关账号执行全局 sweep。
 func (s *MediaStore) DeleteEmptyPersonGroups(ctx context.Context, groups []string) error {
 	return s.q.DeleteEmptyPersonGroups(ctx, groups)
+}
+
+func orderedPersonPage(ids []string, saved string, page int64, size int32) []string {
+	if size <= 0 || page < 1 || page-1 > int64(len(ids))/int64(size) {
+		return nil
+	}
+	allowed := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		allowed[id] = true
+	}
+	ordered := make([]string, 0, len(ids))
+	for _, id := range strings.Split(saved, ",") {
+		if allowed[id] {
+			ordered = append(ordered, id)
+			delete(allowed, id)
+		}
+	}
+	for _, id := range ids {
+		if allowed[id] {
+			ordered = append(ordered, id)
+		}
+	}
+	start := int((page - 1) * int64(size))
+	return ordered[start:min(len(ordered), start+int(size)+1)]
 }

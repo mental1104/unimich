@@ -18,10 +18,11 @@
 
   let { hideNames, ratings, person, onMergePeople }: Props = $props();
 
-  const { Edit, HidePerson, Favorite, Unfavorite, Access } = $derived(getPersonActions($t, person));
+  const { Timeline, Edit, HidePerson, Favorite, Unfavorite, Access } = $derived(getPersonActions($t, person));
 
   const items = $derived([
     Edit,
+    Timeline,
     HidePerson,
     {
       icon: mdiAccountMultipleCheckOutline,

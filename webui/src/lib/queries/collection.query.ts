@@ -5,6 +5,7 @@ import { readSearchPresets, type SearchPreset } from '#lib/queries/search-preset
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import { lang } from '#lib/stores/preferences.store.ts';
 import {
+  AssetTypeEnum,
   AssetVisibility,
   getBaseUrl,
   searchAssets,
@@ -247,7 +248,19 @@ export async function albumMemberIds(terms: SearchTerms, signal: AbortSignal, la
   return ids;
 }
 
-export async function timelineExclusions(signal: AbortSignal) {
+export async function timelineExclusions(signal: AbortSignal, includePeople = false) {
+  if (!includePeople) return albumExclusions(signal);
+  const { loadPersonExclusions } = await import('./people-preferences.ts');
+  const [scope, ids] = await Promise.all([albumExclusions(signal), loadPersonExclusions(signal)]);
+  if (ids.length === 0) return scope;
+  const rule: SearchTerms = { filter: { personIds: { any: ids }, type: { eq: AssetTypeEnum.Image } } };
+  return {
+    albumIds: scope?.albumIds ?? [],
+    rules: [...(scope && 'rules' in scope ? scope.rules : []), rule],
+    excludedIds: scope && 'excludedIds' in scope ? scope.excludedIds : [],
+  };
+}
+async function albumExclusions(signal: AbortSignal) {
   const { timelineExclusions: keys = [] } = await readAlbumCategories(signal);
   if (keys.length === 0) return;
   const albumIds = keys.filter((key) => !key.startsWith('smart:'));

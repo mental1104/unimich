@@ -66,7 +66,7 @@ export const getRandomPhotosQuery = (
     queryFn: async ({ signal, pageParam }) => {
       const seed = pageParam?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
       const { timelineExclusions } = await import('./collection.query.ts');
-      const forkExclusions = await timelineExclusions(signal);
+      const forkExclusions = await timelineExclusions(signal, !filter?.favorites);
       const extra = { forkShuffle: { seed, after: pageParam?.after }, ...(forkExclusions && { forkExclusions }) };
       const items = await searchRandom(
         {

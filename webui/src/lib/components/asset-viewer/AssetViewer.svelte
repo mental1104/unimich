@@ -18,6 +18,7 @@
   import { getStackPhotoDetails } from '#lib/queries/asset.query.ts';
   import { versionLabel } from '#lib/queries/photo-versions.svelte.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
+  import { getPersonAssetActions } from '#lib/services/person.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { alwaysLoadOriginalVideo } from '#lib/stores/preferences.store.ts';
@@ -42,7 +43,7 @@
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
-  import { CommandPaletteDefaultProvider, toastManager } from '@immich/ui';
+  import { CommandPaletteDefaultProvider, menuManager, toastManager } from '@immich/ui';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { SwipeCustomEvent } from 'svelte-gestures';
@@ -490,6 +491,44 @@
   });
 
   /** 根据当前资源与查看状态选择组件；JPG 回退仅影响已核实的 X5 导出规格。 */
+  function portraitContext(node: HTMLElement) {
+    const handler = (event: MouseEvent) => {
+      if (
+        !person ||
+        !authManager.authenticated ||
+        sharedLink ||
+        previewStackedAsset ||
+        assetViewerManager.isShowEditor ||
+        assetViewerManager.isFaceEditMode ||
+        viewerKind !== 'PhotoViewer' ||
+        asset.type !== AssetTypeEnum.Image ||
+        asset.isOffline ||
+        asset.isTrashed ||
+        asset.visibility === 'locked'
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      const anchor = document.createElement('span');
+      anchor.className = 'pointer-events-none fixed size-0';
+      anchor.style.left = event.clientX + 'px';
+      anchor.style.top = event.clientY + 'px';
+      document.body.append(anchor);
+      void menuManager
+        .show({
+          target: anchor,
+          items: [getPersonAssetActions($t, person, asset).SetFeaturedPhoto],
+          'aria-label': $t('actions'),
+        })
+        .finally(() => anchor.remove());
+    };
+    node.addEventListener('contextmenu', handler, { capture: true });
+    return {
+      destroy() {
+        node.removeEventListener('contextmenu', handler, { capture: true });
+      },
+    };
+  }
   const viewerKind = $derived.by(() => {
     if (previewStackedAsset) {
       return previewStackedAsset.type === AssetTypeEnum.Image ? 'PhotoViewer' : 'StackVideoViewer';
@@ -666,7 +705,11 @@
   {/if}
 
   <!-- Asset Viewer -->
-  <div data-testid="viewer-content" class="relative z-[-1] col-span-4 col-start-1 row-span-full row-start-1">
+  <div
+    use:portraitContext
+    data-testid="viewer-content"
+    class="relative z-[-1] col-span-4 col-start-1 row-span-full row-start-1"
+  >
     {#if viewerKind === 'StackVideoViewer'}
       <VideoViewer
         asset={previewStackedAsset!}
