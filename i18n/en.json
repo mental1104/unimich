@@ -13,6 +13,7 @@
     "show_subject": "Show subject area",
     "show_focus": "Show focus box",
     "show_points": "Show focus points",
+    "hide_focus": "Hide focus markers",
     "estimated_points": "Estimated focus points",
     "point_hint": "Yellow circles show approximate positions on the camera’s AF grid. The actual focus area may differ.",
     "codes_only": "Only point codes are available. They cannot be placed reliably on this image.",

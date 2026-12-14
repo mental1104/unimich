@@ -8,7 +8,6 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
-  import { getStackPhotoDetails } from '#lib/queries/asset.query.ts';
   import { Route } from '#lib/route.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -16,7 +15,7 @@
   import { getDimensions } from '#lib/utils/asset-utils.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import { getCameraName } from '#lib/utils/camera-utils.ts';
-  import { sameSource, type PhotoExif } from '#lib/utils/photo-review.ts';
+  import type { PhotoExif } from '#lib/utils/photo-review.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, getAssetInfo, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, Text } from '@immich/ui';
@@ -34,36 +33,13 @@
   interface Props {
     asset: AssetResponseDto;
     review: PhotoReviewSession;
-    stacked: boolean;
+    photoExif?: PhotoExif;
     currentAlbum?: AlbumResponseDto | null;
   }
 
-  let { asset, review, stacked, currentAlbum = null }: Props = $props();
+  let { asset, review, photoExif, currentAlbum = null }: Props = $props();
 
   let isOwner = $derived(authManager.authenticated && authManager.user.id === asset.ownerId);
-  // 评分等更新事件和组内版本只有基础 EXIF。仅为同一原片保留已有详情。
-  const needsDetails = $derived(
-    stacked &&
-      authManager.authenticated &&
-      !authManager.isSharedLink &&
-      asset.hasMetadata &&
-      !!asset.checksum &&
-      assetViewerManager.asset?.id !== asset.id,
-  );
-  const stackedDetails = createQuery(() => ({
-    ...getStackPhotoDetails(authManager.authenticated ? authManager.user.id : '', asset.id, asset.checksum),
-    enabled: needsDetails,
-  }));
-  const photoExif = $derived.by((): PhotoExif | undefined => {
-    if (!asset.hasMetadata) return;
-    const detail = needsDetails
-      ? stackedDetails.data
-      : isOwner && !authManager.isSharedLink
-        ? assetViewerManager.asset
-        : undefined;
-    if (sameSource(asset, detail)) return { ...detail?.exifInfo, ...asset.exifInfo };
-    return asset.exifInfo;
-  });
   let previousId: string | undefined = $state();
   let previousRoute = $derived(currentAlbum?.id ? Route.viewAlbum(currentAlbum) : Route.photos());
 

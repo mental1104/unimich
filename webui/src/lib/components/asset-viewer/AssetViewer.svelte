@@ -15,6 +15,7 @@
   import { EditToolType, editManager } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+  import { getStackPhotoDetails } from '#lib/queries/asset.query.ts';
   import { versionLabel } from '#lib/queries/photo-versions.svelte.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
@@ -28,6 +29,7 @@
   import { InvocationTracker } from '#lib/utils/invocationTracker.ts';
   import { takeMediaReviewDraft } from '#lib/utils/media-review-draft.ts';
   import { navigate } from '#lib/utils/navigation.ts';
+  import { sameSource, type PhotoExif } from '#lib/utils/photo-review.ts';
   import { SlideshowHistory } from '#lib/utils/slideshow-history.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
@@ -41,6 +43,7 @@
     type StackResponseDto,
   } from '@immich/sdk';
   import { CommandPaletteDefaultProvider, toastManager } from '@immich/ui';
+  import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
@@ -119,13 +122,46 @@
   const visibleStackAssets = $derived(stack?.assets.filter(({ id }) => !stackAssetIds || stackAssetIds.has(id)) ?? []);
 
   const asset = $derived(previewStackedAsset ?? cursor.current);
-  let review = $state.raw(new PhotoReviewSession());
+  const sharedLink = getSharedLink();
+  const canReadMetadata = $derived(
+    asset.hasMetadata && (!authManager.isSharedLink || sharedLink?.showMetadata !== false),
+  );
+  // 评分等更新事件和组内版本只有基础 EXIF。仅为同一原片保留已有详情。
+  const needsDetails = $derived(
+    asset.type === AssetTypeEnum.Image &&
+      visibleStackAssets.some((item) => item.id === asset.id) &&
+      (!previewStackedAsset || assetViewerManager.isShowDetailPanel) &&
+      $slideshowState === SlideshowState.None &&
+      authManager.authenticated &&
+      !authManager.isSharedLink &&
+      asset.hasMetadata &&
+      !!asset.checksum &&
+      assetViewerManager.asset?.id !== asset.id,
+  );
+  const stackedDetails = createQuery(() => ({
+    ...getStackPhotoDetails(authManager.authenticated ? authManager.user.id : '', asset.id, asset.checksum),
+    enabled: needsDetails,
+  }));
+  const photoExif = $derived.by((): PhotoExif | undefined => {
+    if (!canReadMetadata) return;
+    const detail = needsDetails
+      ? stackedDetails.data
+      : authManager.authenticated && authManager.user.id === asset.ownerId && !authManager.isSharedLink
+        ? assetViewerManager.asset
+        : undefined;
+    if (sameSource(asset, detail)) return { ...detail?.exifInfo, ...asset.exifInfo };
+    return asset.exifInfo;
+  });
+  const review = new PhotoReviewSession(
+    () => asset,
+    () => photoExif,
+  );
   $effect(() => {
     // 只在用户收起侧栏时结束本轮对比，切图或遇到缺失元数据的照片不中断。
     if (!assetViewerManager.isShowDetailPanel) {
       untrack(() => {
         if (review.focusZoomState === assetViewerManager.zoomState) assetViewerManager.resetZoomState();
-        review = new PhotoReviewSession();
+        review.resetDetails();
       });
     }
   });
@@ -143,7 +179,6 @@
   });
   const nextAsset = $derived(cursor.nextAsset);
   const previousAsset = $derived(cursor.previousAsset);
-  let sharedLink = getSharedLink();
   let fullscreenElement = $state<Element>();
 
   let isPlayingOriginalVideo = $state($alwaysLoadOriginalVideo);
@@ -505,8 +540,7 @@
   );
   const { Tag, TagPeople } = $derived(getAssetActions($t, asset));
   const showDetailPanel = $derived(
-    asset.hasMetadata &&
-      (!authManager.isSharedLink || sharedLink?.showMetadata !== false) &&
+    canReadMetadata &&
       $slideshowState === SlideshowState.None &&
       assetViewerManager.isShowDetailPanel &&
       !assetViewerManager.isShowEditor,
@@ -597,6 +631,7 @@
     <div class="col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
       <AssetViewerNavBar
         {asset}
+        {review}
         {album}
         {person}
         {stack}
@@ -718,12 +753,7 @@
       translate="yes"
     >
       {#if showDetailPanel}
-        <DetailPanel
-          {asset}
-          currentAlbum={album}
-          {review}
-          stacked={visibleStackAssets.some((item) => item.id === asset.id)}
-        />
+        <DetailPanel {asset} currentAlbum={album} {review} {photoExif} />
       {:else if assetViewerManager.isShowEditor}
         <EditorPanel {asset} onClose={closeEditor} />
       {/if}

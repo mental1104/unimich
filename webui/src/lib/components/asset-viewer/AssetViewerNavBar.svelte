@@ -26,11 +26,21 @@
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider, Tooltip, type ActionItem } from '@immich/ui';
-  import { mdiArrowLeft, mdiArrowRight, mdiDotsVertical, mdiRobotOutline, mdiVideoOutline } from '@mdi/js';
+  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Tooltip, type ActionItem } from '@immich/ui';
+  import {
+    mdiArrowLeft,
+    mdiArrowRight,
+    mdiCrosshairs,
+    mdiCrosshairsGps,
+    mdiDotsVertical,
+    mdiRobotOutline,
+    mdiVideoOutline,
+  } from '@mdi/js';
   import { t } from 'svelte-i18n';
+  import type { PhotoReviewSession } from './photo-review.svelte.ts';
 
   interface Props {
+    review: PhotoReviewSession;
     asset: AssetResponseDto;
     album?: AlbumResponseDto;
     person?: PersonResponseDto | null;
@@ -46,6 +56,7 @@
   }
 
   let {
+    review,
     asset,
     album,
     person = null,
@@ -116,6 +127,25 @@
     <ActionButton action={Actions.StopMotionPhoto} />
     <ActionButton action={Actions.Copy} />
     <ActionButton action={Actions.SharedLinkDownload} />
+    {#if !review.focus.subject && (review.focus.region || review.focus.points.length > 0)}
+      <IconButton
+        data-testid="viewer-focus-toggle"
+        icon={review.showFocus ? mdiCrosshairsGps : mdiCrosshairs}
+        aria-pressed={review.showFocus}
+        aria-label={$t(review.focus.points.length > 0 ? 'photo_review.show_points' : 'photo_review.show_focus')}
+        title={$t(
+          review.showFocus
+            ? 'photo_review.hide_focus'
+            : review.focus.points.length > 0
+              ? 'photo_review.show_points'
+              : 'photo_review.show_focus',
+        )}
+        color={review.showFocus ? 'primary' : 'secondary'}
+        shape="round"
+        variant={review.showFocus ? 'filled' : 'ghost'}
+        onclick={() => (review.showFocus = !review.showFocus)}
+      />
+    {/if}
     <ActionButton action={Actions.Info} />
     {#if onTogglePhotoAi}
       <ActionButton action={{ title: $t('photo_ai'), icon: mdiRobotOutline, onAction: onTogglePhotoAi }} />

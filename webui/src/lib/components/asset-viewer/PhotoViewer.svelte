@@ -24,7 +24,7 @@
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import type { AssetCursor } from './AssetViewer.svelte';
-  import type { PhotoReviewSession } from './photo-review.svelte.ts';
+  import { photoReviewKey, type PhotoReviewSession } from './photo-review.svelte.ts';
 
   type Props = {
     cursor: AssetCursor;
@@ -45,7 +45,7 @@
 
   let visibleImageReady: boolean = $state(false);
 
-  const reviewKey = $derived(`${asset.id}:${asset.checksum}:${asset.thumbhash}`);
+  const reviewKey = $derived(photoReviewKey(asset));
   let previousSource: string | undefined;
   $effect.pre(() => {
     // 替换原片可能保留旧缩略图。新图就绪前不可把新坐标投影到上一张。
@@ -94,8 +94,7 @@
       !assetViewerManager.isFaceEditMode &&
       !assetViewerManager.isEditFacesPanelOpen &&
       !ocrManager.showOverlay &&
-      $slideshowState === SlideshowState.None &&
-      assetViewerManager.isShowDetailPanel,
+      $slideshowState === SlideshowState.None,
   );
   $effect(() => {
     const session = review;
@@ -120,11 +119,21 @@
       };
     }
   });
-  const overlay = $derived(
-    canReview && !isHighlighting && review?.frame?.key === reviewKey && review.overlay?.key === reviewKey
-      ? review.overlay
-      : undefined,
-  );
+  const overlay = $derived.by(() => {
+    if (!canReview || !review || review.focus.frame?.key !== reviewKey) return;
+    const focus = review.focus;
+    const region = (focus.subject ? review.showSubject : review.showFocus) ? focus.region : undefined;
+    const points = review.showFocus && focus.points.length > 0 ? focus.points : undefined;
+    const mask = review.mask?.key === reviewKey && !isHighlighting ? review.mask : undefined;
+    const label = [
+      region?.subject ? $t('photo_review.subject') : undefined,
+      points ? (points.length === 1 ? points[0].code + ' · ' : '') + $t('photo_review.estimated_points') : undefined,
+      mask?.label,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return { region, points, mask: mask?.image, label };
+  });
   let maskCanvas = $state<HTMLCanvasElement>();
   $effect(() => {
     if (maskCanvas && overlay?.mask) maskCanvas.getContext('2d')?.putImageData(overlay.mask, 0, 0);

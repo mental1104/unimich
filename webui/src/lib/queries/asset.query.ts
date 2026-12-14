@@ -1,7 +1,7 @@
 import { getAssetInfo } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
-// 版本条返回摘要，仅在用户查看详情时补取当前文件。查询随面板失效，避免在不同访问上下文复用。
+// 版本条只返回摘要。查看当前版本时补取其对焦信息，翻片后不保留旧文件详情。
 export const getStackPhotoDetails = (userId: string, id: string, checksum: string) =>
   queryOptions({
     queryKey: ['stack-photo-details', userId, id, checksum],

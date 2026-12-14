@@ -102,6 +102,8 @@ test('camera coordinates, preview sampling and pinned exposure follow the displa
   await app.viewer.waitForAsset(points);
   await expect(page.getByTestId('review-rgb')).toHaveAttribute('aria-pressed', 'true');
   await expect(region).toHaveCount(0);
+  await expect(page.getByTestId('viewer-focus-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('review-point')).toHaveCount(0);
   await expect(page.getByTestId('review-focus')).toHaveCount(0);
   await page.getByTestId('review-codes').click();
   await expect(panel).toContainText('C3');
@@ -113,7 +115,71 @@ test('camera coordinates, preview sampling and pinned exposure follow the displa
   await expect(panel).toContainText('photo_review.edited');
   await page.getByTestId('review-luma').click();
   await expect(region).toHaveCount(0);
+  await expect(page.getByTestId('viewer-focus-toggle')).toHaveCount(0);
   await expect(page.getByTestId('review-band-5')).toHaveCount(0);
+});
+
+test('focus boxes are visible without details and the toggle lasts until closing the viewer', async ({
+  page,
+  app,
+  data,
+  api,
+}) => {
+  const first = factory.asset({ fileCreatedAt: '2024-03-03T00:00:00Z', width: 1200, height: 800 });
+  const second = factory.asset({ fileCreatedAt: '2024-03-02T00:00:00Z', width: 1200, height: 800 });
+  data.addAssets([first, second]);
+  api.on({
+    getAssetInfo: ({ params }) => {
+      const asset = data.getAsset(params.id)!;
+      return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture, histogram } } };
+    },
+  });
+  const toggle = page.getByTestId('viewer-focus-toggle');
+  const region = page.getByTestId('review-region');
+  const focus = page.getByTestId('review-focus');
+  const mask = page.getByTestId('review-mask');
+  await page.goto(Route.photos());
+  await app.timeline.thumbnail(first).click();
+  await app.viewer.waitForAsset(first);
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(region).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await app.viewer.infoButton.click();
+  await expect(focus).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('review-band-5').click();
+  await expect(mask).toBeVisible();
+  await app.viewer.infoButton.click();
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(mask).toHaveCount(0);
+  await expect(region).toBeVisible();
+
+  await toggle.click();
+  await expect(region).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await app.viewer.nextButton.click();
+  await app.viewer.waitForAsset(second);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(region).toHaveCount(0);
+  await app.viewer.infoButton.click();
+  await expect(focus).toHaveAttribute('aria-checked', 'false');
+  await focus.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(region).toBeVisible();
+  await toggle.click();
+  await expect(focus).toHaveAttribute('aria-checked', 'false');
+  await app.viewer.infoButton.click();
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(region).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  await app.viewer.backButton.click();
+  await expect(app.viewer.root).toHaveCount(0);
+  await app.timeline.thumbnail(second).click();
+  await app.viewer.waitForAsset(second);
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(region).toBeVisible();
 });
 
 test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo', async ({ page, app, data, api }) => {
@@ -143,21 +209,33 @@ test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo
 
   await page.goto(Route.viewAsset({ id: single.id }));
   await app.viewer.waitForAsset(single);
-  await app.viewer.openDetailPanel();
   const panel = page.getByTestId('photo-review');
   const points = page.getByTestId('review-point');
   const focus = page.getByTestId('review-focus');
   const zoom = page.getByTestId('review-zoom');
+  const toggle = page.getByTestId('viewer-focus-toggle');
+  // 侧栏开合会改变图片的水平偏移，待同一布局下的圆心与图片位置对齐后再检查。
+  const expectFocusPosition = () =>
+    expect(async () => {
+      const marker = (await points.boundingBox())!;
+      const image = (await app.viewer.image('preview').boundingBox())!;
+      expect((marker.x + marker.width / 2 - image.x) / image.width).toBeCloseTo(0.5, 2);
+      expect((marker.y + marker.height / 2 - image.y) / image.height).toBeCloseTo(0.543, 2);
+    }).toPass({ timeout: 2500 });
+  await expect(app.viewer.detailPanel).toHaveCount(0);
+  await expect(points).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expectFocusPosition();
+  await app.viewer.openDetailPanel();
   await expect(points).toBeVisible();
   await expect(page.getByTestId('review-region')).toHaveCount(0);
   await expect(panel.getByText('G11')).toBeVisible();
-  const marker = (await points.boundingBox())!;
-  const image = (await app.viewer.image('preview').boundingBox())!;
-  expect((marker.x + marker.width / 2 - image.x) / image.width).toBeCloseTo(0.5, 2);
-  expect((marker.y + marker.height / 2 - image.y) / image.height).toBeCloseTo(0.543, 2);
+  await expectFocusPosition();
   await focus.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(points).toHaveCount(0);
-  await focus.click();
+  await toggle.click();
+  await expect(focus).toHaveAttribute('aria-checked', 'true');
   await expect(points).toBeVisible();
   await zoom.click();
   await expect(app.viewer.image('original')).toBeVisible();
@@ -175,6 +253,7 @@ test('Nikon Z5 II point IDs follow portrait rotation, zoom and the current photo
   await app.viewer.waitForAsset(edited);
   await expect(panel.getByText('G11')).toBeVisible();
   await expect(points).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
 });
 
 test('a version fetch distinguishes a phone subject from a camera AF box', async ({ page, app, data, api }) => {
@@ -198,10 +277,13 @@ test('a version fetch distinguishes a phone subject from a camera AF box', async
   await app.viewer.stackThumbnail(second).click();
   await expect(page.getByTestId('photo-review')).toContainText('photo_review.stable');
   await expect(region).toHaveCount(0);
+  await expect(page.getByTestId('viewer-focus-toggle')).toHaveCount(0);
   await page.getByTestId('review-focus').click();
   await expect(region).toHaveCSS('border-top-style', 'dashed');
   await page.keyboard.press('i');
+  await expect(app.viewer.detailPanel).toHaveCount(0);
   await expect(region).toHaveCount(0);
+  await expect(page.getByTestId('viewer-focus-toggle')).toHaveCount(0);
 });
 
 test('closing details clears the review session and focus zoom, preserving manual zoom', async ({
@@ -230,7 +312,8 @@ test('closing details clears the review session and focus zoom, preserving manua
   await app.viewer.infoButton.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('review-luma')).toHaveAttribute('aria-pressed', 'true');
-  await expect(focus).toHaveAttribute('aria-checked', 'true');
+  await expect(focus).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('viewer-focus-toggle')).toHaveAttribute('aria-pressed', 'false');
   await expect(zoom).toHaveText('photo_review.zoom_focus');
   await page.keyboard.press('z');
   await expect(zoom).toHaveText('photo_review.reset');

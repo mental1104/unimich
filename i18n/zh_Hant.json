@@ -13,6 +13,7 @@
     "show_subject": "顯示主體區域",
     "show_focus": "顯示對焦框",
     "show_points": "顯示對焦點",
+    "hide_focus": "隱藏對焦標記",
     "estimated_points": "對焦點估算位置",
     "point_hint": "黃色圓圈依機身點陣估算，實際合焦範圍可能不同。",
     "codes_only": "機身只記錄了編號，無法在目前畫面可靠定位。",

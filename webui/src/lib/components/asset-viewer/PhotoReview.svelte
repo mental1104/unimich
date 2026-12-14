@@ -2,15 +2,7 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import {
-    comparisonRows,
-    estimateFocusPoints,
-    focusZoom,
-    photoSettings,
-    projectRegion,
-    validHistogram,
-    type PhotoExif,
-  } from '#lib/utils/photo-review.ts';
+  import { comparisonRows, focusZoom, photoSettings, validHistogram, type PhotoExif } from '#lib/utils/photo-review.ts';
   import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiCrosshairs, mdiMagnifyPlusOutline, mdiPinOffOutline, mdiPinOutline } from '@mdi/js';
@@ -54,42 +46,9 @@
     }
   }
 
-  const key = $derived(`${asset.id}:${asset.checksum}:${asset.thumbhash}`);
-  const frame = $derived(review.frame?.key === key && !asset.isEdited && photo ? review.frame : undefined);
-  const regions = $derived(Array.isArray(capture?.regions) ? capture.regions : []);
-  const target = $derived(regions.find((r) => r.kind === 'af_box') ?? regions.find((r) => r.kind === 'subject'));
-  const subject = $derived(target?.kind === 'subject');
-  const codes = $derived(regions.filter((r) => r.kind === 'af_point' && r.pointCode).map((r) => r.pointCode));
-  const region = $derived(frame && target ? projectRegion(target, exif.orientation, frame) : undefined);
-  const points = $derived(frame && !target && codes.length > 0 ? estimateFocusPoints(exif, frame) : []);
+  const { frame, target, subject, codes, region, points } = $derived(review.focus);
   const zoomTarget = $derived(region ?? (points.length === 1 ? points[0] : undefined));
-  const estimatedLabel = $derived(
-    points.length === 1
-      ? points[0].code + ' · ' + $t('photo_review.estimated_points')
-      : $t('photo_review.estimated_points'),
-  );
   const showRegion = $derived(subject ? review.showSubject : review.showFocus);
-  let mask = $state.raw<ImageData>();
-  let maskLabel = $state<string>();
-  $effect(() => {
-    if (!frame) return;
-    review.overlay = {
-      key,
-      region: showRegion ? region : undefined,
-      points: showRegion && points.length > 0 ? points : undefined,
-      mask,
-      label: [
-        region && showRegion && subject ? $t('photo_review.subject') : undefined,
-        showRegion && points.length > 0 ? estimatedLabel : undefined,
-        maskLabel,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    };
-    return () => {
-      review.overlay = undefined;
-    };
-  });
   function setRegion(value: boolean) {
     if (subject) review.showSubject = value;
     else review.showFocus = value;
@@ -302,8 +261,7 @@
         {frame}
         {review}
         onMask={(image, label) => {
-          mask = image;
-          maskLabel = label;
+          review.mask = image && frame ? { key: frame.key, image, label } : undefined;
         }}
       />
     {/if}
