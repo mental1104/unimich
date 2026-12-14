@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { reviewTopics } from '#lib/components/asset-viewer/photography.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -16,10 +15,6 @@
   import { page } from '$app/state';
   import type { PageData } from './$types';
   import ExploreThemeCover from './ExploreThemeCover.svelte';
-  import FramingCovers from './FramingCovers.svelte';
-  import FramingGallery from './FramingGallery.svelte';
-  import ReviewGallery from './ReviewGallery.svelte';
-  import ReviewNav from './ReviewNav.svelte';
 
   let { data }: { data: PageData } = $props();
   const query = createQuery(getExploreThemesQuery, () => queryClient);
@@ -53,9 +48,7 @@
       for (const unsubscribe of off) unsubscribe();
     };
   });
-  const review = $derived(reviewTopics.find((name) => name === selected));
   const latest = $derived(selected === 'latest');
-  const topic = $derived(selected === 'snow' || selected === 'portrait' ? selected : undefined);
   const theme = $derived(query.data?.find((item) => item.albumName === selected));
   // 三列布局中，横幅占两列，山川主题占两行。封面只用于探索，不写回相册。
   const layout = [
@@ -103,15 +96,7 @@
   });
 </script>
 
-<UserPageLayout
-  title={review
-    ? $t('photography.title')
-    : topic
-      ? $t(`framing.${topic}`)
-      : latest
-        ? $t('explore_latest')
-        : (theme?.albumName ?? data.meta.title)}
->
+<UserPageLayout title={latest ? $t('explore_latest') : (theme?.albumName ?? data.meta.title)}>
   {#snippet buttons()}
     {#if selected}
       <a href={Route.explore()} class="flex items-center gap-2 rounded-full px-4 py-2 text-primary hover:bg-subtle">
@@ -119,14 +104,7 @@
       </a>
     {/if}
   {/snippet}
-  {#if !selected || review}
-    <ReviewNav active={review} />
-  {/if}
-  {#if review}
-    {#key review + authManager.user.id}<ReviewGallery topic={review} />{/key}
-  {:else if topic}
-    {#key topic + authManager.user.id}<FramingGallery {topic} />{/key}
-  {:else if latest}
+  {#if latest}
     <SearchResults embedded collection={{ latest: true }} searchTerms={{}} />
   {:else if query.isPending || (!selected && cover.isPending)}
     <div class="m-4 grid grid-cols-2 gap-4 lg:grid-cols-3" aria-busy="true">
@@ -149,7 +127,6 @@
       <button type="button" class="ms-3 text-primary" onclick={() => cover.refetch()}>{$t('retry')}</button>
     </div>
   {:else if selected || themes.length === 0}
-    {#if !selected}<div class="mx-4 grid auto-rows-[clamp(160px,20vw,350px)]"><FramingCovers /></div>{/if}
     <p class="py-20 text-center text-subtle">{$t('nothing_here_yet')}</p>
   {:else}
     <div class="explore-frame">
@@ -185,7 +162,6 @@
               </span>
             </a>
           </div>
-          {#if position === 0}<FramingCovers />{/if}
         {/each}
       </div>
     </div>

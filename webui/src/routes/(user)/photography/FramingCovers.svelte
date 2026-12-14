@@ -22,13 +22,13 @@
 </script>
 
 {#if covers.snow || covers.portrait}
-  <div class="topic-covers">
+  <div class="mx-auto mt-4 grid max-w-[1500px] grid-cols-2 gap-2 px-2 md:gap-4 md:px-4">
     {#each framingTopics as topic (topic)}
       {const entry = $derived(covers[topic])}
       {#if entry}
         <a
-          class="group relative isolate block overflow-hidden rounded-2xl bg-neutral-800 text-white"
-          href={Route.explore(topic)}
+          class="group relative isolate block aspect-4/5 max-h-[430px] w-full overflow-hidden rounded-2xl bg-neutral-800 text-white sm:aspect-video"
+          href={Route.photography(topic)}
         >
           <img
             alt=""
@@ -48,21 +48,3 @@
     {/each}
   </div>
 {/if}
-
-<style>
-  .topic-covers {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: clamp(8px, 1.2cqw, 18px);
-  }
-  @container (min-width: 760px) {
-    .topic-covers {
-      grid-column: span 1;
-      grid-row: span 2;
-      grid-auto-flow: row;
-      grid-auto-rows: 1fr;
-    }
-  }
-</style>

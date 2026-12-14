@@ -4,7 +4,6 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetVisibility } from '@immich/sdk';
 
 test.beforeEach(async ({ api, context }) => {
-  await context.route('**/api/fork/framing?*', (r) => r.fulfill({ json: { items: [], nextOffset: null } }));
   await context.route('**/api/fork/search/collection', (r) =>
     r.fulfill({ json: { items: [], total: 0, hasNext: false } }),
   );
@@ -66,6 +65,12 @@ test('explore opens only curated snapshots, returns from the viewer and keeps pe
   const main = page.getByRole('main');
   const cards = main.locator('a[href*="/explore/photos/"]');
   await expect(cards).toHaveCount(9);
+  for (const name of ['人像照片', '山川与雪山']) {
+    await expect(main.getByRole('link', { name, exact: true })).toHaveCount(1);
+  }
+  await expect(main.getByTestId('review-subjects')).toHaveCount(0);
+  await expect(main.locator('a[href^="' + Route.photography() + '"]')).toHaveCount(0);
+  await expect(main.getByText('composition_review.title', { exact: true })).toHaveCount(0);
   await expect(main.getByText('media_categories')).toHaveCount(0);
   await expect(main.getByText('resolution')).toHaveCount(0);
   expect(requests).toHaveLength(0);

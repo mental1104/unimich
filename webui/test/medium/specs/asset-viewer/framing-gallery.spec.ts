@@ -68,7 +68,7 @@ async function gallery(context: BrowserContext, data: MockData, rejectFirst = fa
   return { assets, requests, writes };
 }
 
-test('Explore links to both composition themes and switches modes with deduplicated pagination', async ({
+test('Photo review opens from primary navigation and switches composition modes with deduplicated pagination', async ({
   page,
   context,
   data,
@@ -76,8 +76,17 @@ test('Explore links to both composition themes and switches modes with deduplica
   const { assets, requests } = await gallery(context, data);
   await page.goto(Route.explore());
   const main = page.getByRole('main');
-  const snow = main.locator('a[href="' + Route.explore('snow') + '"]');
-  const portrait = main.locator('a[href="' + Route.explore('portrait') + '"]');
+  await expect(main.getByRole('link', { name: 'explore_latest', exact: true })).toBeVisible();
+  expect(requests).toHaveLength(0);
+  const home = page
+    .getByRole('navigation', { name: 'primary' })
+    .getByRole('link', { name: 'photography.title', exact: true });
+  await expect(home).toHaveAttribute('href', Route.photography());
+  await home.click();
+  await expect(page).toHaveURL(Route.photography());
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  const snow = main.locator('a[href="' + Route.photography('snow') + '"]');
+  const portrait = main.locator('a[href="' + Route.photography('portrait') + '"]');
   await expect(snow).toContainText('framing.snow');
   await expect(portrait).toContainText('framing.portrait');
   await expect(snow.locator('img')).toHaveAttribute('src', new RegExp(assets[0].id));
@@ -86,7 +95,7 @@ test('Explore links to both composition themes and switches modes with deduplica
   await expect(snow).toBeVisible();
   await expect(portrait).toBeVisible();
   await snow.click();
-  await expect(page).toHaveURL('/explore?theme=snow');
+  await expect(page).toHaveURL(Route.photography('snow'));
   const cards = main.getByRole('button', { name: /^composition_review\.title \d+$/ });
   await expect(cards).toHaveCount(3);
   await main.getByRole('button', { name: 'framing.all', exact: true }).click();
@@ -100,6 +109,9 @@ test('Explore links to both composition themes and switches modes with deduplica
   await expect(cards).toHaveCount(1);
   await expect(cards.first().locator('img')).toHaveAttribute('src', new RegExp(assets[2].id));
   expect(requests.slice(-4)).toEqual(['snow/featured/0/48', 'snow/all/0/48', 'snow/all/2/48', 'snow/review/0/48']);
+  await main.locator('a[href="' + Route.photography() + '"]').click();
+  await expect(page).toHaveURL(Route.photography());
+  await expect(portrait).toBeVisible();
 });
 
 test('snow review preserves the old label on conflict then refreshes the gallery on success', async ({
@@ -110,7 +122,8 @@ test('snow review preserves the old label on conflict then refreshes the gallery
   api,
 }) => {
   const { requests, writes, assets } = await gallery(context, data, true);
-  await page.goto('/explore?theme=snow');
+  await page.goto(Route.explore('snow'));
+  await expect(page).toHaveURL(Route.photography('snow'));
   const first = page.getByRole('button', { name: 'composition_review.title 1', exact: true });
   await first.click();
   const review = page.getByTestId('composition-review');
@@ -137,7 +150,8 @@ test('portrait blind comparison reveals settings after a choice and opens the co
   data,
 }) => {
   const { writes, requests, assets } = await gallery(context, data);
-  await page.goto('/explore?theme=portrait');
+  await page.goto(Route.explore('portrait'));
+  await expect(page).toHaveURL(Route.photography('portrait'));
   const main = page.getByRole('main');
   await main.getByRole('button', { name: 'framing.pair', exact: true }).click();
   const start = main.getByRole('button', { name: /^framing\.start/ });

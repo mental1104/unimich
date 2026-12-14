@@ -4,7 +4,7 @@
   import { getNaturalSize, scaleToFit, type Point } from '#lib/utils/container-utils.ts';
   import { AssetMediaSize } from '@immich/sdk';
   import { t } from 'svelte-i18n';
-  import { containsPoint, hasHeat, measure, normalized } from './photography.ts';
+  import { containsPoint, hasHeat, measure, normalized, objectAt } from './photography.ts';
 
   let {
     entry,
@@ -24,9 +24,9 @@
     ready: boolean;
   } = $props();
   const review = $derived(entry.review);
-  const layers = ['original', 'heat', 'outline', 'bands'] as const;
+  const layers = ['markers', 'original', 'heat', 'outline', 'bands'] as const;
   type Layer = (typeof layers)[number];
-  let layer = $state<Layer>(lighting ? 'bands' : 'original');
+  let layer = $state<Layer>(lighting ? 'bands' : 'markers');
   const noHeat = $derived(!review.heat || !hasHeat(review));
   const noOutline = $derived(review.objects.every((obj) => !(obj.outline && obj.outline.length >= 3)));
   let failed = $state(false);
@@ -39,11 +39,17 @@
   const percent = (n: number) => n * 100 + '%';
   const heatId = $props.id();
 
+  function choose(point: Point) {
+    if (layer === 'original') layer = 'markers';
+    onpick(point);
+  }
+
   function move(event: KeyboardEvent) {
     const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
     const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
     if (!dx && !dy) return;
     event.preventDefault();
+    if (layer === 'original') layer = 'markers';
     const from = cursor ?? choice.points.at(-1) ?? { x: 0.5, y: 0.5 };
     cursor = normalized({ x: from.x + dx / 100, y: from.y + dy / 100 });
   }
@@ -51,13 +57,20 @@
   function pick(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
     if (!ready || busy) return;
     if (event.detail === 0) {
-      onpick(cursor ?? { x: 0.5, y: 0.5 });
+      choose(cursor ?? { x: 0.5, y: 0.5 });
       return;
     }
     cursor = undefined;
+    // 点击标记时只选中它本身，避免生成一个与原落点相差几个像素的新点。
+    const marker =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>('[data-candidate], [data-selected]')
+        : null;
+    if (marker?.dataset.candidate !== undefined) return choose(review.objects[Number(marker.dataset.candidate)]);
+    if (marker?.dataset.selected !== undefined) return choose(choice.points[Number(marker.dataset.selected)]);
     const bounds = event.currentTarget.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    onpick(
+    choose(
       normalized({ x: (event.clientX - bounds.left) / bounds.width, y: (event.clientY - bounds.top) / bounds.height }),
     );
   }
@@ -69,9 +82,12 @@
       <button
         type="button"
         data-testid={'review-layer-' + option}
-        class="rounded-full px-3 py-2 text-xs hover:bg-white/10 aria-pressed:bg-white/15 aria-pressed:text-sky-200 md:text-sm"
+        class="rounded-full p-2 text-xs hover:bg-white/10 aria-pressed:bg-white/15 aria-pressed:text-sky-200 sm:px-3 md:text-sm"
         aria-pressed={layer === option}
-        onclick={() => (layer = option)}>{$t(`photography.${option}`)}</button
+        onclick={() => {
+          cursor = undefined;
+          layer = option;
+        }}>{$t(`photography.${option}`)}</button
       >
     {/each}
   </div>
@@ -148,7 +164,9 @@
           </svg>
           {#each review.objects as obj, index (index)}
             {#if !containsPoint(choice.points, obj)}
-              <span class="marker" style:left={percent(obj.x)} style:top={percent(obj.y)}>{index + 1}</span>
+              <span class="marker" data-candidate={index} style:left={percent(obj.x)} style:top={percent(obj.y)}
+                >{index + 1}</span
+              >
             {/if}
           {/each}
         {:else if layer === 'bands'}
@@ -162,11 +180,11 @@
             {/each}
           </span>
         {/if}
-        {#if edited || layer === 'heat' || layer === 'outline'}
+        {#if layer !== 'original' && (edited || layer !== 'bands')}
           {#each choice.points as point, i (i)}
-            {const object = $derived(review.objects.findIndex((obj) => containsPoint([point], obj)))}
-            <span class="marker selected" style:left={percent(point.x)} style:top={percent(point.y)}
-              >{layer === 'outline' && object >= 0 ? object + 1 : i + 1}</span
+            {const object = $derived(objectAt(review, point))}
+            <span class="marker selected" data-selected={i} style:left={percent(point.x)} style:top={percent(point.y)}
+              >{object >= 0 ? object + 1 : '•'}</span
             >
           {/each}
         {/if}
@@ -219,8 +237,13 @@
   .selected {
     color: #082f49;
     background: #65deff;
+    border-color: #fff;
+    box-shadow:
+      0 0 0 4px #22b8ec4d,
+      0 1px 5px #0009;
   }
   .cursor {
+    pointer-events: none;
     width: 30px;
     height: 30px;
     background: transparent;

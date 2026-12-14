@@ -67,7 +67,22 @@
 
   async function show(entry: SubjectEntry) {
     if (closeViewer) return;
-    const viewer = modalManager.open(PhotoReviewModal, { entry, owner, lighting: topic === 'lighting' });
+    // 盲选揭晓后的单张复盘只属于这一对，不能跳入未揭晓的其他组。
+    const browse = scenes
+      ? undefined
+      : {
+          get entries() {
+            return tiles;
+          },
+          get more() {
+            return list.hasNextPage;
+          },
+          async load() {
+            const result = await list.fetchNextPage();
+            return !result.isError;
+          },
+        };
+    const viewer = modalManager.open(PhotoReviewModal, { entry, owner, lighting: topic === 'lighting', browse });
     closeViewer = () => void viewer.close(false);
     const refresh = await viewer.onClose;
     closeViewer = undefined;

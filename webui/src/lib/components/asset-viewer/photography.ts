@@ -29,7 +29,10 @@ export function normalized({ x, y }: Point): Point {
 
 export function containsPoint(points: Point[], point: Point) {
   const { x, y } = normalized(point);
-  return points.some((p) => p.x === x && p.y === y);
+  return points.some((p) => {
+    const other = normalized(p);
+    return other.x === x && other.y === y;
+  });
 }
 
 export function suggested({ role, picks, objects, spots }: SubjectEntry['review']): SubjectChoice {
@@ -53,7 +56,7 @@ export function togglePoint(choice: SubjectChoice, point: Point): SubjectChoice 
   const next = normalized(point);
   if (choice.role !== 'group') return { role: 'single', points: [next] };
   if (containsPoint(choice.points, next))
-    return { role: 'group', points: choice.points.filter((p) => p.x !== next.x || p.y !== next.y) };
+    return { role: 'group', points: choice.points.filter((p) => !containsPoint([p], next)) };
   if (choice.points.length === 8) return choice;
   return { role: 'group', points: [...choice.points, next] };
 }
@@ -72,4 +75,29 @@ export function measure(value: number) {
 
 export function bandValues({ bands }: SubjectEntry['review']) {
   return bands.map((band) => measure(band)).join(' · ');
+}
+
+// 位置按画面九宫格描述。手选点只匹配同一候选，不借用附近物体的明度数据。
+export function region({ x, y }: Point) {
+  return Math.min(2, Math.floor(y * 3)) * 3 + Math.min(2, Math.floor(x * 3));
+}
+
+export function objectAt(review: SubjectEntry['review'], point: Point) {
+  return review.objects.findIndex((object) => containsPoint([point], object));
+}
+
+export function subjectLight(delta: number | null) {
+  if (delta === null) return 'only';
+  if (delta >= 10) return 'bright';
+  return delta <= -10 ? 'dark' : 'close';
+}
+
+export function selectionHelp({ role, points }: SubjectChoice) {
+  if (role === 'group') {
+    if (points.length === 0) return 'choose_two';
+    if (points.length === 1) return 'one_more';
+    if (points.length === 8) return 'max_group';
+  }
+  if (role === 'single' && points.length === 0) return 'choose_one';
+  return `${role}_help` as const;
 }

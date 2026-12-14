@@ -9,6 +9,7 @@ import {
   mdiAccountOutline,
   mdiArchiveArrowDownOutline,
   mdiBookshelf,
+  mdiCameraOutline,
   mdiCog,
   mdiCompare,
   mdiCrosshairsGps,
@@ -88,7 +89,12 @@ export const getPagesProvider = ($t: MessageFormatter) => {
       onAction: () => goto(Route.explore()),
       $if: () => authManager.authenticated,
     },
-
+    {
+      title: $t('photography.title'),
+      icon: mdiCameraOutline,
+      onAction: () => goto(Route.photography()),
+      $if: () => authManager.authenticated,
+    },
     {
       title: $t('map'),
       icon: mdiMapOutline,

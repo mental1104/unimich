@@ -10,6 +10,15 @@ describe('Route', () => {
     });
   });
 
+  describe(Route.photography.name, () => {
+    it('opens the photography page independently of Explore and links to a review topic', () => {
+      expect(Route.photography()).toBe('/photography');
+      expect(Route.photography('')).toBe('/photography');
+      expect(Route.photography('subjects')).toBe('/photography?theme=subjects');
+      expect(Route.explore()).toBe('/explore');
+    });
+  });
+
   describe(Route.search.name, () => {
     it('omits the query when the search terms are empty', () => {
       expect(Route.search({})).toBe('/search');

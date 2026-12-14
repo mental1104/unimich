@@ -59,6 +59,7 @@ export const Route = {
   // explore
   explore: (theme?: string, assetId?: string) =>
     '/explore' + (assetId ? '/photos/' + assetId : '') + asQueryString({ theme }),
+  photography: (theme?: string) => '/photography' + asQueryString({ theme }),
   places: () => '/places',
 
   // folders

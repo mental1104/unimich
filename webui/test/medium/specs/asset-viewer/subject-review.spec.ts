@@ -9,7 +9,7 @@ test.beforeEach(({ api }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
 });
 
-async function setupReview(context: BrowserContext, data: MockData, conflict = false) {
+async function setupReview(context: BrowserContext, data: MockData, conflict = false, paginate = false) {
   const assets = [35, 85, 50].map((focalLength) =>
     factory.asset({
       width: 1200,
@@ -51,7 +51,9 @@ async function setupReview(context: BrowserContext, data: MockData, conflict = f
       const matches = items.filter(
         (e) => filter === 'all' || filter === e.review.light || filter === (e.choice?.role ?? e.review.role),
       );
-      return route.fulfill({ json: { items: matches, nextOffset: null } });
+      if (paginate && !Number(searchParams.get('offset')))
+        return route.fulfill({ json: { items: matches.slice(0, 1), nextOffset: 1 } });
+      return route.fulfill({ json: { items: paginate ? matches.slice(1) : matches, nextOffset: null } });
     }
     const item = items.find((e) => pathname.endsWith('/' + e.id));
     if (!item) return route.fulfill({ status: 404 });
@@ -75,15 +77,16 @@ async function setupReview(context: BrowserContext, data: MockData, conflict = f
   return writes;
 }
 
-test('review from Explore shows layers and only saves explicit versioned points or a reset', async ({
+test('review from the photography home shows layers and only saves explicit versioned points or a reset', async ({
   page,
   context,
   data,
   api,
 }) => {
   const writes = await setupReview(context, data);
-  await page.goto(Route.explore());
+  await page.goto(Route.photography());
   await page.getByTestId('review-subjects').click();
+  await expect(page).toHaveURL(Route.photography('subjects'));
   await expect(page.getByTestId('review-tile')).toHaveCount(3);
   await page.getByTestId('review-filter-single').click();
   await page.getByTestId('review-tile').first().click();
@@ -100,7 +103,7 @@ test('review from Explore shows layers and only saves explicit versioned points 
   await photo.click();
   expect(writes).toHaveLength(0);
   await page.getByTestId('review-save').click();
-  await expect(page.getByTestId('review-save')).toBeDisabled();
+  await expect(page.getByTestId('review-save')).toHaveCount(0);
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).toEqual({
     version: 'v0',
@@ -129,6 +132,7 @@ test('lighting on narrow screens shows bands and blocks a stale correction', asy
   const writes = await setupReview(context, data, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/explore?theme=lighting');
+  await expect(page).toHaveURL(Route.photography('lighting'));
   await page.getByTestId('review-filter-dark').click();
   await expect(page.getByTestId('review-tile')).toHaveCount(1);
   await page.getByTestId('review-tile').click();
@@ -163,5 +167,51 @@ test('a scene across two pages can be compared blindly and reviewed without subm
   await expect(page.getByTestId('framing-results')).toContainText('85 mm');
   await page.getByTestId('framing-review-B').click();
   await expect(page.getByTestId('review-point')).toBeEnabled();
+  await expect(page.getByTestId('review-next')).toHaveCount(0);
   expect(writes).toHaveLength(0);
+});
+
+test('reviews the next page without leaving the photo and never writes while browsing', async ({
+  page,
+  context,
+  data,
+}) => {
+  const writes = await setupReview(context, data, false, true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(Route.photography('subjects'));
+  await page.getByTestId('review-tile').first().click();
+  const summary = page.getByTestId('review-insight');
+  await expect(summary).toContainText('photography.area_bright');
+  await expect(page.getByTestId('review-previous')).toBeDisabled();
+  await expect(page.getByTestId('review-point').locator('[data-selected]')).toBeVisible();
+  await page.getByTestId('review-point').locator('[data-selected]').click();
+  await expect(page.getByTestId('review-next')).toBeEnabled();
+  await expect(page.getByTestId('review-bands')).toBeHidden();
+  await page.getByTestId('review-data').locator('summary').first().click();
+  await expect(page.getByTestId('review-bands')).toContainText('73');
+  await page.getByTestId('review-next').click();
+  await expect(summary).toContainText('photography.area_dark');
+  await expect(page.getByTestId('review-bands')).toBeHidden();
+  await page.getByTestId('review-mode-group').click();
+  await expect(page.getByTestId('review-dialog')).toContainText('photography.one_more');
+  await expect(page.getByTestId('review-next')).toHaveCount(0);
+  await page.getByTestId('review-reset').click();
+  await page.getByTestId('review-previous').click();
+  await expect(summary).toContainText('photography.area_bright');
+  await page.getByTestId('review-point').click();
+  await expect(summary).toContainText('photography.manual_note');
+  await expect(summary).not.toContainText('photography.area_bright');
+  expect(writes).toHaveLength(0);
+  await page.getByTestId('review-reset').click();
+  await page.getByTestId('review-next').click();
+  await expect(summary).toContainText('photography.area_dark');
+  await page.getByTestId('review-save').click();
+  await expect.poll(() => writes[0]?.version).toBe('v1');
+  await page.getByTestId('review-mode-overall').click();
+  await page.getByTestId('review-reset').click();
+  await expect(summary).toContainText('photography.area_dark');
+  expect(writes).toHaveLength(1);
+  await page.getByTestId('review-next').click();
+  await expect(page.getByTestId('review-next')).toBeDisabled();
+  await expect(summary).toContainText('photography.area_bright');
 });

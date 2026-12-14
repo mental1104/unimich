@@ -7,7 +7,11 @@ import {
   containsPoint,
   hasHeat,
   normalized,
+  objectAt,
+  region,
   reviewTiles,
+  selectionHelp,
+  subjectLight,
   suggested,
   switchRole,
   togglePoint,
@@ -113,6 +117,30 @@ describe('scene review', () => {
   });
 });
 
+describe('plain language review', () => {
+  it('describes thirds, including points on the right and bottom edges', () => {
+    expect([0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x) => region({ x, y })))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+  it('uses only the matched object and distinguishes an unknown light measurement', () => {
+    expect(objectAt(review, { x: 0.12501, y: 0.35 })).toBe(0);
+    expect(objectAt(review, { x: 0.13, y: 0.35 })).toBe(-1);
+    expect([null, -10, -9.9, 0, 9.9, 10].map((delta) => subjectLight(delta))).toEqual([
+      'only',
+      'dark',
+      'close',
+      'close',
+      'close',
+      'bright',
+    ]);
+  });
+  it('explains why a group cannot be saved', () => {
+    expect(selectionHelp({ role: 'single', points: [] })).toBe('choose_one');
+    expect(selectionHelp({ role: 'group', points: [] })).toBe('choose_two');
+    expect(selectionHelp({ role: 'group', points: [object] })).toBe('one_more');
+    expect(selectionHelp({ role: 'group', points: review.objects })).toBe('group_help');
+  });
+});
+
 describe('review preview', () => {
   async function mount(lighting = false) {
     const onpick = vi.fn();
@@ -129,6 +157,17 @@ describe('review preview', () => {
     await expect.element(point).toBeEnabled();
     return { point, onpick };
   }
+  it('marks the suggested object, selects the exact candidate from its label and leaves the original clean', async () => {
+    const { point, onpick } = await mount();
+    const selected = point.element().querySelector<HTMLElement>('[data-selected="0"]')!;
+    expect(selected.textContent).toBe('1');
+    await page.getByTestId('review-layer-outline').click();
+    const candidate = point.element().querySelector<HTMLElement>('[data-candidate="1"]')!;
+    candidate.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 3, clientY: 4 }));
+    expect(onpick).toHaveBeenCalledExactlyOnceWith(review.objects[1]);
+    await page.getByTestId('review-layer-original').click();
+    expect(point.element().querySelector('[data-selected]')).toBeNull();
+  });
   it('shows a missing heat layer distinctly, then draws an outline', async () => {
     const { point } = await mount();
     await page.getByTestId('review-layer-heat').click();
