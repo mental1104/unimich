@@ -1,3 +1,10 @@
+2026-12-14｜Web 相册分组内的小标题拖动排序
+- 来源 dev ef9a8ae53，参照官方 v3.4.2 的 AlbumsList 和 AlbumsTable，未同步上游。保留 Fork 的分区、分组、个人小标题、普通与智能相簿混排及段内自定义顺序。相册路由、AlbumsList、album-heading-order、album-directory、album-category.query 和中英文文案支持在封面与列表中拖动整段小标题，无需修改相簿排序方式。支持鼠标、触屏、边缘滚动、Esc 取消及 Alt 方向键。筛选保留已排序的隐藏项位置，未标注相簿仍直接排在前面，少于两个可见标题时不显示手柄。
+- Go 各层 album_categories.go 通过 user_metadata 按账号和分组分别保存顺序。扩展 GET /api/fork/album-categories 的可选 headingOrders，新增 PUT /api/fork/album-categories/heading-order，校验当前组可见标题，使用原目录写锁。整段改名沿用原位置，合并保留目标位置，新标题接在已排序项后面。详见 openapi/README.md。未迁移数据库，未改变相簿成员、共享、照片、官方 API、SDK、worker 或原生客户端。
+- 在 Mac mini 内置 SSD 复用缓存，隔离并行会话改动。核对 1142 个 Go 源文件，7 项 HTTP 定向测试、Linux amd64 五包 go vet、隔离 PostgreSQL 17.11 的 text 和 UUID 用户目录读写测试通过。Web 3.4.2 通过格式、ESLint、tsc、Svelte 检查、25 项 Vitest 和生产构建。Chromium 156.0.8078.4 模拟接口本地 33 项通过。NAS 首轮 32 项通过，最后一次页面刷新遇到并行发布重启。服务恢复后重新验证 33 项通过，含跨视图、刷新、失败重试、筛选和临时中文长列表触屏检查。未在真实账号写排序，Safari、触屏真机和原生客户端未验证。
+- Apple Container 构建 linux/amd64，NAS 首次部署 unimich-api:heading-sort-1214-r1，配置摘要 c76d7ec1f05a 与构建一致。Web 1482 个文件校验通过，入口摘要 cb0bbf1bec3b。并行发布的 cap-1214-r1 保留相同的五个排序接口源文件。服务健康，未登录目录查询与顺序写入均返回 401。核验后自动回收本地镜像和约 441 MiB 传输包，清理本轮约 116 MiB 服务端测试和源码核验文件、约 361 MiB 隔离 Web 构建与临时文件，保留共享缓存、核验记录和回退资料。
+- 如目录次序、权限或拖动异常，优先在最新版本单独撤销本次改动，保留并行发布。仅当没有后续部署时使用 web-heading-sort-20261214/previous.tar.gz 和 heading-sort-1214/api-r1.previous，重建原服务 album-headings-1214-r1 后核对入口与服务健康。保留个人顺序，旧版忽略这些记录。
+
 2026-12-14｜Web 相册分组内的个人小标题
 - 来源 dev 0ec8c45a4，在本轮工作区构建。对照官方 v3.4.2 的 AlbumsList，未同步上游。保留 Fork 的分区、分组、智能相簿和自定义排序。相册路由、AlbumsControls、AlbumHeadingModal、AlbumsList、AlbumsTable、album-directory、相册查询和中英文文案支持在具体分组内多选普通与智能相簿设置小标题，也可编辑或移除整段标题。
 - 封面和列表按同名标题合并，段内沿用当前排序，手动排序限定在段内。未设置的相簿排在前面，无占位标题。全部清除后恢复原布局，不增加导航层级，不改变平铺、相簿归属或照片。小标题只对本人可见，离开原组或修改组存储名后隐藏旧标题。

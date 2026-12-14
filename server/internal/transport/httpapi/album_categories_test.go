@@ -102,3 +102,48 @@ func TestAlbumHeadingWrite(t *testing.T) {
 		t.Fatal("unavailable album should return 404")
 	}
 }
+
+func (s *headingRecorder) SetAlbumHeadingOrder(_ context.Context, user, group string, titles []string) (bool, error) {
+	s.user, s.group, s.keys = user, group, titles
+	return group != "stale", nil
+}
+
+func TestAlbumHeadingOrder(t *testing.T) {
+	actor := domain.Actor{User: domain.User{ID: "owner"}}
+	store := &headingRecorder{}
+	s := Server{categories: application.NewAlbumCategories(store)}
+	call := func(payload string) error {
+		r := httptest.NewRequest(http.MethodPut, "/api/fork/album-categories/heading-order", strings.NewReader(payload))
+		w := httptest.NewRecorder()
+		err := s.categoryHeadingOrder(w, r, actor)
+		if err == nil && w.Code != http.StatusNoContent {
+			t.Fatal(w.Code)
+		}
+		return err
+	}
+	valid := `{"groupName":" Trips ","headings":[" Hill "," Lake "]}`
+	if err := call(valid); err != nil || store.user != "owner" || store.group != "Trips" || len(store.keys) != 2 || store.keys[0] != "Hill" || store.keys[1] != "Lake" {
+		t.Fatalf("%+v %v", store, err)
+	}
+	store.user = ""
+	for _, bad := range []string{
+		`{}`, `{"groupName":"Trips"}`, `{"groupName":"Trips","headings":["Hill"]}`,
+		strings.Replace(valid, " Trips ", " ", 1), strings.Replace(valid, " Trips ", "x\u0000", 1),
+		strings.Replace(valid, " Lake ", "Hill", 1), strings.Replace(valid, " Lake ", " ", 1),
+		strings.Replace(valid, " Lake ", `a\nb`, 1), strings.Replace(valid, `" Lake "`, "null", 1),
+		strings.Replace(valid, " Lake ", strings.Repeat("😎", 31), 1),
+		`{"groupName":"Trips","headings":["` + strings.Repeat(`Hill","`, 1000) + `Lake"]}`,
+	} {
+		if err := call(bad); err == nil || store.user != "" {
+			t.Fatalf("accepted invalid payload of length %d", len(bad))
+		}
+	}
+	actor.SharedLink = &domain.SharedLink{}
+	if err := call(valid); err == nil || store.user != "" {
+		t.Fatal("accepted shared link")
+	}
+	actor.SharedLink = nil
+	if f, ok := call(strings.Replace(valid, "Trips", "stale", 1)).(*domain.Fault); !ok || f.Kind != domain.Missing {
+		t.Fatal("invalid order should return 404")
+	}
+}

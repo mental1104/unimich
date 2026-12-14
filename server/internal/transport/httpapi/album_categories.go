@@ -15,6 +15,7 @@ func (s *Server) albumCategoryRoutes(r chi.Router) {
 	s.route(r, "POST", p, "album.create", false, s.categoryCreate)
 	s.route(r, "PUT", p+"/timeline-exclusion", "album.update", false, s.categoryExclusion)
 	s.route(r, "PUT", p+"/heading", "album.update", false, s.categoryHeading)
+	s.route(r, "PUT", p+"/heading-order", "album.update", false, s.categoryHeadingOrder)
 	s.route(r, "PUT", p+"/group", "album.update", false, s.categoryAssign)
 	s.route(r, "PATCH", p+"/{id}", "album.update", false, s.categoryRename)
 	s.route(r, "DELETE", p+"/{id}", "album.delete", false, s.categoryDelete)
@@ -168,6 +169,36 @@ func (s *Server) categoryHeading(w http.ResponseWriter, r *http.Request, actor d
 		input.Keys[i] = key
 	}
 	if err = s.categories.SetAlbumHeading(r.Context(), actor, group, input.Keys, heading); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// 小标题在各存储分组内按完整文本标识，不接受未标注区或重复标题。
+func (s *Server) categoryHeadingOrder(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	var input struct {
+		Group    json.RawMessage   `json:"groupName"`
+		Headings []json.RawMessage `json:"headings"`
+	}
+	if err := decode(r, &input); err != nil {
+		return err
+	}
+	group, err := presetText(input.Group, 1, int(^uint(0)>>1), true)
+	if err != nil || strings.ContainsRune(group, 0) || actor.SharedLink != nil || len(input.Headings) < 2 || len(input.Headings) > 1000 {
+		return invalidBody()
+	}
+	order := make([]string, len(input.Headings))
+	seen := make(map[string]bool, len(order))
+	for i, raw := range input.Headings {
+		heading, e := presetText(raw, 1, 60, true)
+		if e != nil || strings.ContainsAny(heading, "\x00\r\n") || seen[heading] {
+			return invalidBody()
+		}
+		seen[heading] = true
+		order[i] = heading
+	}
+	if err = s.categories.SetAlbumHeadingOrder(r.Context(), actor, group, order); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

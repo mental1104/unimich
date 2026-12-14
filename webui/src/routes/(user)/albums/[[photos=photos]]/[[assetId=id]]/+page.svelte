@@ -507,7 +507,7 @@
           {/each}
         {/if}
       </nav>
-      <div class="min-w-0 p-3 md:p-4">
+      <div class="min-w-0 p-3 md:p-4" data-heading-list={groupName}>
         <p class="mb-2 text-sm text-immich-fg/70 dark:text-immich-dark-fg/70">
           {categoryName}{groupName === null ? '' : ` / ${groupLabel(directory.data, groupName) || $t('ungrouped')}`}
         </p>
@@ -570,6 +570,7 @@
             {searchQuery}
             directory={directory.data}
             onEditHeading={editHeading}
+            headingKeys={directory.isError ? undefined : headingKeys}
             {categoryId}
             {groupName}
             compact

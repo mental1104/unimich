@@ -3107,6 +3107,8 @@
   "search_preset_apply": "Use conditions",
   "album_management_toolbar": "Album management toolbar",
   "album_heading_set": "Set a heading",
+  "album_heading_reorder": "Drag to move this section, or press Alt + ↑ / ↓",
+  "album_heading_order_failed": "Could not save the heading order. Please try again.",
   "album_heading_edit": "Edit heading",
   "album_heading_clear": "Remove heading",
   "album_heading_name": "Heading",

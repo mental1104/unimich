@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { headingReorder } from '#lib/actions/album-heading-order.ts';
   import AlbumCardGroup from '#lib/components/album-page/AlbumCardGroup.svelte';
   import AlbumsTable from '#lib/components/album-page/AlbumsTable.svelte';
   import SavedSearchCard from '#lib/components/search/SavedSearchCard.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import type { AlbumCategoryState } from '#lib/queries/album-category.query.ts';
+  import { albumCategoryMutation, type AlbumCategoryState } from '#lib/queries/album-category.query.ts';
   import { getAlbumSortQuery } from '#lib/queries/album-sort.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import type { SearchPresetFolder } from '#lib/queries/search-preset.query.ts';
   import { handleDeleteAlbum, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import {
@@ -30,10 +31,10 @@
   import { moveCard } from '#lib/utils/card-order.ts';
   import type { AlbumResponseDto } from '@immich/sdk';
   import { Button, Icon } from '@immich/ui';
-  import { mdiPencilOutline } from '@mdi/js';
+  import { mdiDragVertical, mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { groupBy } from 'lodash-es';
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -53,6 +54,7 @@
     categoryId?: string | null;
     /** 当前原分组名；null表示全部，空字符串表示未分组。 */
     groupName?: string | null;
+    headingKeys?: ReadonlySet<string>;
     onEditHeading?: (heading: string) => void;
     customAlbumIds?: string[];
     smartAlbums?: SmartAlbum[];
@@ -85,6 +87,7 @@
     directory,
     categoryId = null,
     groupName = null,
+    headingKeys,
     onEditHeading,
     customAlbumIds,
     smartAlbums = [],
@@ -269,7 +272,46 @@
       metrics.data?.values,
     ),
   );
-  const sections = $derived(albumSections(entries, groupName ? directory?.headings : undefined));
+  const headingOrder = $derived(
+    groupName && directory?.headingOrders && Object.hasOwn(directory.headingOrders, groupName)
+      ? directory.headingOrders[groupName]
+      : [],
+  );
+  const sections = $derived(albumSections(entries, groupName ? directory?.headings : undefined, headingOrder));
+  const visibleHeadings = $derived(sections.map((section) => section.heading).filter(Boolean));
+  const canMoveHeading = $derived(groupName && headingKeys && !selectionMode && visibleHeadings.length > 1);
+  let savingHeadings = $state(false);
+  async function moveHeading(source: string, target: string) {
+    if (!canMoveHeading || !groupName || !directory?.headings || !headingKeys || savingHeadings || source === target)
+      return;
+    const all = new Set(
+      [...headingKeys].map((key) => directory.headings?.[key]).filter((name): name is string => !!name),
+    );
+    if (!all.has(source) || !all.has(target)) return;
+    // 先还原完整顺序，再仅替换可见的小标题，避免搜索时挪动隐藏项。
+    const base = [...new Set([...headingOrder.filter((name) => all.has(name)), ...visibleHeadings, ...all])];
+    const headings = moveCard(base, visibleHeadings, source, target);
+    if (headings === base) return;
+    savingHeadings = true;
+    const focused = document.activeElement;
+    try {
+      await executeMutation(
+        () => ({ ...albumCategoryMutation(), meta: { error: { toast: 'album_heading_order_failed' } } }),
+        [{ method: 'PUT', groupName, headings }],
+      );
+    } finally {
+      savingHeadings = false;
+      await tick();
+      if (
+        focused instanceof HTMLButtonElement &&
+        focused.dataset.headingHandle === source &&
+        document.activeElement === document.body &&
+        focused.isConnected
+      ) {
+        focused.focus({ preventScroll: true });
+      }
+    }
+  }
   // TODO get rid of this
   $effect(() => {
     albumGroupIds = groupedAlbums.map(({ id }) => id);
@@ -293,13 +335,27 @@
 
 {#snippet sectionHeading(heading: string)}
   <div class="group mt-5 -mb-1 flex items-center gap-2">
-    <h3 class="text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">{heading}</h3>
+    <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
+      {#if canMoveHeading}
+        <button
+          type="button"
+          use:headingReorder={moveHeading}
+          data-heading-handle={heading}
+          class="flex min-h-9 max-w-full touch-none items-center gap-1 rounded-md pe-2 text-start select-none hover:bg-subtle hover:text-immich-primary focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing enabled:cursor-grab disabled:cursor-wait dark:hover:text-immich-dark-primary"
+          disabled={savingHeadings}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          title={$t('album_heading_reorder')}
+          ><span class="shrink-0 text-gray-500 dark:text-gray-300"><Icon icon={mdiDragVertical} size="20" /></span
+          >{heading}</button
+        >
+      {:else}{heading}{/if}
+    </h3>
     {#if onEditHeading && !selectionMode}
       <button
         type="button"
         aria-label={$t('album_heading_edit')}
         title={$t('album_heading_edit')}
-        class="shrink-0 rounded-full p-1.5 text-gray-500 hover:bg-subtle hover:text-immich-primary focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 dark:text-gray-300 dark:hover:text-immich-dark-primary"
+        class="shrink-0 rounded-full p-1.5 text-gray-500 hover:bg-subtle hover:text-immich-primary focus-visible:opacity-100 dark:text-gray-300 dark:hover:text-immich-dark-primary [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
         onclick={() => onEditHeading?.(heading)}><Icon icon={mdiPencilOutline} size="16" /></button
       >
     {/if}

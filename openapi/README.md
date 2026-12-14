@@ -96,6 +96,10 @@ Web 可在 `POST /api/search/metadata`、`POST /api/search/smart` 和 `POST /api
 
 此偏好只对本人可见。移出原组或改动组存储名后隐藏旧标题，回到原组且没有另设新标题时可再次显示。不会改动相簿名称、规则、照片、共享权限或分区归属。该扩展不改动官方 SDK。
 
+小标题顺序按账号和分组独立保存。目录可返回 `headingOrders`，把分组存储名映射到该组已排序且仍可见的标题数组。调用 `PUT /api/fork/album-categories/heading-order`，请求体为 `{"groupName":"<组存储名>","headings":["<标题一>","<标题二>"]}`。要求 `album.update`，每次提交 2 到 1,000 个各不相同的有效标题。空标题、重复项或格式错误返回 400，标题已不可用或不属于该组返回 404，整批成功返回 204。仅调整个人目录顺序，不移动相簿。
+
+未保存顺序时沿用首个相簿的出现顺序。已保存顺序时新标题接在后面，筛选时拖动保留已排序的隐藏项所在位置。整段改名沿用原位置，合并到已有标题时沿用目标位置。未标注的相簿始终在前，不能作为拖动的起点或终点。
+
 ### Web 相簿时间线排除
 
 登录账号通过 `GET /api/fork/album-categories` 读取可选的 `timelineExclusions` 字符串数组。普通相簿键为 UUID，智能相簿键为 `smart:<UUID>`。用 `PUT /api/fork/album-categories/timeline-exclusion` 发送 `{"key":"<相簿键>","enabled":true}`，成功返回 204，取消时发送 false。开启时要求有普通相簿访问权或拥有智能规则，其他账号的偏好和相簿内容不变。

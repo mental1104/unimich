@@ -6,6 +6,7 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 	"maps"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -160,5 +161,73 @@ func TestAlbumGroupNamespace(t *testing.T) {
 		check("owner", nil)
 		exec(`UPDATE public.album SET "deletedAt"=now()`)
 		set("other", "Winter", "Title", false, regular)
+	})
+
+	t.Run("heading order", func(t *testing.T) {
+		const group = "Winter (2)"
+		const a = "10000000-0000-4000-8000-000000000001"
+		const b = "10000000-0000-4000-8000-000000000002"
+		const c = "10000000-0000-4000-8000-000000000003"
+		const d = "smart:10000000-0000-4000-8000-000000000004"
+		exec := func(query string) {
+			t.Helper()
+			if _, err := pool.Exec(ctx, query); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec(`INSERT INTO album VALUES
+ ('10000000-0000-4000-8000-000000000001',NULL,'Winter (2)'),
+ ('10000000-0000-4000-8000-000000000002',NULL,'Winter (2)'),
+ ('10000000-0000-4000-8000-000000000003',NULL,'Winter (2)');
+ INSERT INTO album_user SELECT a.id,u.id FROM album a CROSS JOIN "user" u WHERE a."deletedAt" IS NULL;
+ INSERT INTO fork_search_preset VALUES('10000000-0000-4000-8000-000000000004','owner',2)`)
+		set := func(title string, keys ...string) {
+			t.Helper()
+			if ok, err := s.SetAlbumHeading(ctx, "owner", group, keys, title); err != nil || !ok {
+				t.Fatalf("set %v %v", ok, err)
+			}
+		}
+		reorder := func(user, grp string, want bool, titles ...string) {
+			t.Helper()
+			if ok, err := s.SetAlbumHeadingOrder(ctx, user, grp, titles); err != nil || ok != want {
+				t.Fatalf("reorder %v %v %v", titles, ok, err)
+			}
+		}
+		check := func(user string, want ...string) map[string]string {
+			t.Helper()
+			state, err := s.AlbumCategoryState(ctx, user)
+			if err != nil || !slices.Equal(state.HeadingOrders[group], want) || (len(want) == 0 && len(state.HeadingOrders) != 0) {
+				t.Fatalf("order %+v want %v, %v", state, want, err)
+			}
+			return state.Headings
+		}
+		set("City", a, b)
+		set("Lake", c)
+		set("Hill", d)
+		before := check("owner")
+		reorder("owner", group, true, "Lake", "Hill", "City")
+		reorder("owner", group, true, "City", "Lake")
+		reorder("owner", group, false, "City", "Missing")
+		reorder("owner", group, false, "City", "City")
+		reorder("owner", "Winter", false, "Lake", "City")
+		reorder("other", group, false, "Lake", "City")
+		check("other")
+		if got := check("owner", "City", "Hill", "Lake"); !maps.Equal(got, before) {
+			t.Fatalf("headings changed %+v", got)
+		}
+		set("Town", a, b)
+		check("owner", "Town", "Hill", "Lake")
+		set("Town", a, b)
+		set("Park", a)
+		check("owner", "Town", "Hill", "Lake")
+		reorder("owner", group, true, "Park", "Hill")
+		check("owner", "Town", "Park", "Lake", "Hill")
+		set("Lake", b)
+		check("owner", "Park", "Lake", "Hill")
+		exec(`UPDATE fork_search_preset SET "folderId"=1 WHERE id='10000000-0000-4000-8000-000000000004'`)
+		reorder("owner", group, false, "Hill", "Park")
+		check("owner", "Park", "Lake")
+		set("", a, b, c)
+		check("owner")
 	})
 }

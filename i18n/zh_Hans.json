@@ -3083,6 +3083,8 @@
   "search_preset_apply": "使用条件",
   "album_management_toolbar": "相簿管理工具栏",
   "album_heading_set": "设置小标题",
+  "album_heading_reorder": "拖动调整小标题顺序，也可按 Alt + ↑ / ↓",
+  "album_heading_order_failed": "未能保存小标题顺序，请重试。",
   "album_heading_edit": "编辑小标题",
   "album_heading_clear": "移除小标题",
   "album_heading_name": "小标题",

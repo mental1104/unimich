@@ -138,10 +138,11 @@ export function mixedEntries(
   return result;
 }
 
-// 未标注的相簿直接排在前面。其余小标题按首张卡片出现的先后排列，段内沿用当前排序。
-export function albumSections(entries: DirectoryAlbum[], headings?: Record<string, string>) {
+// 未标注相簿固定在前，已排序的小标题优先，其余按首次出现的顺序追加。
+export function albumSections(entries: DirectoryAlbum[], headings?: Record<string, string>, order: string[] = []) {
   if (!headings) return [{ heading: '', albums: entries }];
   const parts = new Map<string, DirectoryAlbum[]>([['', []]]);
+  for (const name of order) parts.set(name, []);
   for (const entry of entries) {
     const heading = headings[entry.id]?.trim() ?? '';
     const albums = parts.get(heading);

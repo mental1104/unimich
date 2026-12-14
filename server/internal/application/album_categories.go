@@ -81,3 +81,11 @@ func (s *AlbumCategories) SetAlbumHeading(ctx context.Context, actor domain.Acto
 	}
 	return err
 }
+
+func (s *AlbumCategories) SetAlbumHeadingOrder(ctx context.Context, actor domain.Actor, group string, headings []string) error {
+	ok, err := s.store.SetAlbumHeadingOrder(ctx, actor.User.ID, group, headings)
+	if err == nil && !ok {
+		return fault(domain.Missing, "Album group or heading not found")
+	}
+	return err
+}

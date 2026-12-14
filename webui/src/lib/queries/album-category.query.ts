@@ -3,10 +3,11 @@ import { getBaseUrl } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 import { SvelteSet } from 'svelte/reactivity';
 
-/** 个人目录只包含可选父节点与原分组名称的对应关系；缺少映射表示默认。 */
+/** 个人目录偏好。未映射的分组归入默认分区。 */
 export interface AlbumCategoryState {
   timelineExclusions?: string[];
   headings?: Record<string, string>;
+  headingOrders?: Record<string, string[]>;
   labels?: Record<string, string>;
   categories: { id: string; name: string }[];
   groups: { groupName: string; categoryId: string }[];
@@ -31,6 +32,7 @@ export const getAlbumCategoriesQuery = () =>
 
 /** 大组管理的单次写命令，不修改官方API和手机SDK。 */
 export type AlbumCategoryCommand =
+  | { method: 'PUT'; groupName: string; headings: string[] }
   | { method: 'PUT'; groupName: string; keys: string[]; heading: string }
   | { method: 'PUT'; key: string; enabled: boolean }
   | { method: 'POST'; name: string }
@@ -45,9 +47,11 @@ export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise
     command.method === 'PUT'
       ? 'key' in command
         ? '/timeline-exclusion'
-        : 'heading' in command
-          ? '/heading'
-          : '/group'
+        : 'headings' in command
+          ? '/heading-order'
+          : 'heading' in command
+            ? '/heading'
+            : '/group'
       : 'id' in command
         ? `/${command.id}`
         : '';
@@ -55,7 +59,10 @@ export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise
     method,
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: command.method === 'DELETE' ? undefined : JSON.stringify('heading' in command ? body : command),
+    body:
+      command.method === 'DELETE'
+        ? undefined
+        : JSON.stringify('heading' in command || 'headings' in command ? body : command),
   });
   if (!response.ok) throw new Error(`Album category update failed: ${response.status}`);
 }
@@ -64,6 +71,13 @@ export async function writeAlbumCategory(command: AlbumCategoryCommand): Promise
 export const albumCategoryMutation = () =>
   asMutation(writeAlbumCategory, {
     onSuccess: async (_, [command]) => {
+      if ('headings' in command) {
+        queryClient.setQueryData<AlbumCategoryState>(
+          albumCategoriesQueryKey,
+          (state) =>
+            state && { ...state, headingOrders: { ...state.headingOrders, [command.groupName]: command.headings } },
+        );
+      }
       if ('key' in command) {
         queryClient.removeQueries({ queryKey: ['search', 'random-photos'], type: 'inactive' });
         queryClient.setQueryData<AlbumCategoryState>(albumCategoriesQueryKey, (state) => {

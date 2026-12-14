@@ -1332,6 +1332,8 @@
   "album_all_categories": "全部分區",
   "album_target_category": "目標分區",
   "album_heading_set": "設定小標題",
+  "album_heading_reorder": "拖曳調整小標題順序，也可按 Alt + ↑ / ↓",
+  "album_heading_order_failed": "無法儲存小標題順序，請再試一次。",
   "album_heading_edit": "編輯小標題",
   "album_heading_clear": "移除小標題",
   "album_heading_name": "小標題",

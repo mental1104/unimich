@@ -20,6 +20,8 @@ type AlbumCategoryStore interface {
 	SetTimelineExclusion(ctx context.Context, userID, key string, enabled bool) (bool, error)
 	// SetAlbumHeading 原子更新具体分组内可见相簿的个人标题，空标题表示清除。
 	SetAlbumHeading(ctx context.Context, userID, group string, keys []string, heading string) (bool, error)
+	// SetAlbumHeadingOrder 只调整本人当前分组内已有标题的相对位置。
+	SetAlbumHeadingOrder(ctx context.Context, userID, group string, headings []string) (bool, error)
 	// AssignAlbumCategory 在事务内检查 userID 对 groupName 可见，并锁自有 categoryID；nil 恢复默认。
 	AssignAlbumCategory(ctx context.Context, userID, groupName string, categoryID *string, displayName *string) (bool, error)
 }

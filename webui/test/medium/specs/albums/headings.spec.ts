@@ -7,6 +7,7 @@ const [first, second, third, smartId] = Array.from({ length: 4 }, () => crypto.r
 const smart = 'smart:' + smartId;
 const folder = { id: crypto.randomUUID(), name: 'Region' };
 const endpoint = '**/api/fork/album-categories/heading';
+const orderEndpoint = '**/api/fork/album-categories/heading-order';
 
 test.beforeEach(async ({ api, context, data }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
@@ -30,14 +31,33 @@ test.beforeEach(async ({ api, context, data }) => {
   );
 });
 
-async function openGroup(page: Page, context: BrowserContext, headings: Record<string, string> = {}) {
+async function openGroup(
+  page: Page,
+  context: BrowserContext,
+  headings: Record<string, string> = {},
+  headingOrders: Record<string, string[]> = {},
+) {
   type Change = { groupName: string; keys: string[]; heading: string };
+  type Order = { groupName: string; headings: string[] };
   const changes: Change[] = [];
+  const orders: Order[] = [];
   await context.route('**/api/fork/album-categories', (route) =>
     route.fulfill({
-      json: { categories: [], groups: [], ...(Object.keys(headings).length > 0 && { headings }) },
+      json: {
+        categories: [],
+        groups: [],
+        ...(Object.keys(headings).length > 0 && { headings }),
+        ...(Object.keys(headingOrders).length > 0 && { headingOrders }),
+      },
     }),
   );
+  await context.route(orderEndpoint, (route) => {
+    expect(route.request().method()).toBe('PUT');
+    const order: Order = route.request().postDataJSON();
+    orders.push(order);
+    headingOrders[order.groupName] = order.headings;
+    return route.fulfill({ status: 204 });
+  });
   await context.route(endpoint, (route) => {
     expect(route.request().method()).toBe('PUT');
     const { groupName, keys, heading }: Change = route.request().postDataJSON();
@@ -56,9 +76,13 @@ async function openGroup(page: Page, context: BrowserContext, headings: Record<s
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const card = (name: string) => main.getByRole('link', { name, exact: true });
   const dialog = page.getByRole('dialog');
+  const handles = main.locator('[data-heading-handle]');
   await expect(card('Walks')).toBeVisible();
   return {
     changes,
+    orders,
+    handles,
+    order: () => handles.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.headingHandle)),
     nav,
     button,
     card,
@@ -179,4 +203,96 @@ test('preserves the custom order inside headings and does not drag an album into
   expect(changes).toEqual([]);
   await button('sort_custom').click();
   await button('sort_recent').click();
+});
+
+test('drags whole headings in covers and list while keeping unlabelled albums first', async ({
+  page,
+  context,
+  api,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const { changes, orders, handles, order, button, nav, card } = await openGroup(
+    page,
+    context,
+    { [first]: 'North', [smart]: 'North', [second]: 'South' },
+    { Region: ['North', 'South'] },
+  );
+  const ids = () =>
+    page
+      .locator('main [data-group-album-id]')
+      .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.groupAlbumId ?? ''));
+  await expect.poll(order).toEqual(['North', 'South']);
+  await expect(page.locator('main [data-order-id]')).toHaveCount(0);
+  const before = await ids();
+  expect(before).toEqual([third, expect.any(String), expect.any(String), second]);
+  expect(before.slice(1, 3).sort()).toEqual([first, smart].sort());
+  await handles.first().dragTo(handles.last());
+  const reversed = [third, second, ...before.slice(1, 3)];
+  await expect.poll(order).toEqual(['South', 'North']);
+  await expect.poll(ids).toEqual(reversed);
+  await page.reload();
+  await expect.poll(order).toEqual(['South', 'North']);
+  await button('list').click();
+  await expect(page.getByRole('row').filter({ hasText: 'Garden' })).toBeVisible();
+  await expect.poll(ids).toEqual(reversed);
+  await handles.last().dragTo(handles.first());
+  await expect.poll(order).toEqual(['North', 'South']);
+  await expect.poll(ids).toEqual(before);
+  await button('covers').click();
+  await nav.getByRole('button', { name: /Elsewhere/ }).click();
+  await expect(card('Other trip')).toBeVisible();
+  await expect(handles).toHaveCount(0);
+  await nav.getByRole('button', { name: /album_all_groups/ }).click();
+  await expect(card('Garden')).toBeVisible();
+  await expect(handles).toHaveCount(0);
+  expect(orders).toEqual([
+    { groupName: folder.name, headings: ['South', 'North'] },
+    { groupName: folder.name, headings: ['North', 'South'] },
+  ]);
+  expect(changes).toEqual([]);
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+});
+
+test('keyboard reorder can retry a failed first save without losing the original order', async ({
+  page,
+  context,
+  logger,
+}) => {
+  const { handles, order, orders } = await openGroup(page, context, { [first]: 'North', [second]: 'South' });
+  await expect(handles).toHaveCount(2);
+  const initial = await order();
+  await context.route(orderEndpoint, (r) => r.fulfill({ status: 409, json: {} }), { times: 1 });
+  const rejection = page.waitForResponse(
+    (response) => response.url().endsWith('/album-categories/heading-order') && response.status() === 409,
+  );
+  await handles.first().press('Alt+ArrowDown');
+  await rejection;
+  await expect.poll(order).toEqual(initial);
+  expect(logger.error).toHaveBeenCalledWith(/409/);
+  await handles.last().press('Alt+ArrowUp');
+  await expect.poll(() => orders).toEqual([{ groupName: folder.name, headings: [...initial].reverse() }]);
+  await expect.poll(order).toEqual([...initial].reverse());
+});
+
+test('a filtered move preserves the slot of a hidden heading and a single heading has no handle', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const { handles, order, orders } = await openGroup(
+    page,
+    context,
+    { [first]: 'North', [second]: 'South', [third]: 'West', [smart]: 'North' },
+    { Region: ['North', 'South', 'West'] },
+  );
+  const search = page.getByPlaceholder('search_albums_and_groups');
+  await search.fill('Museum');
+  await expect(handles).toHaveCount(0);
+  await search.fill('k'); // Walks、Lake，不匹配分组及默认分区。
+  await expect.poll(order).toEqual(['North', 'West']);
+  await handles.first().dragTo(handles.last());
+  await expect.poll(order).toEqual(['West', 'North']);
+  await search.fill('');
+  await expect.poll(order).toEqual(['West', 'South', 'North']);
+  expect(orders).toEqual([{ groupName: folder.name, headings: ['West', 'South', 'North'] }]);
 });
