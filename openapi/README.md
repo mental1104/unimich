@@ -231,4 +231,28 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 
 ### 摄影富化进度
 
-`GET /api/admin/fork/photography-progress` 为仅管理员可读的 Fork 扩展，要求 `queue.read`，禁止缓存。返回雪山和人像候选并集的 `total`、`completed`、`deferred`、`failed`，以及 `batchSize`、`batchDone`、`phase`、`device`、`generatedAt`。无有效快照时 `available=false`。不返回具体资产或账号信息，不改变官方 SDK。
+`GET /api/admin/fork/photography-progress` 为仅管理员可读的 Fork 扩展，要求 `queue.read`，禁止缓存。返回当前可分析的本人时间线照片的 `total`、`completed`、`deferred`、`failed`，以及 `batchSize`、`batchDone`、`phase`、`device`、`generatedAt`。无有效快照时 `available=false`。不返回具体资产或账号信息，不改变官方 SDK。
+
+### 主体与光影复盘
+
+沿用摄影专题的本人时间线权限、版本核验、缓存策略和分页范围。只返回当前版本已分析的照片。旧快照或未发布时列表为空，未分析、无权或详情缺失时单张返回 404。以下扩展不改官方 SDK。
+
+| 请求 | 权限 | 语义 |
+| --- | --- | --- |
+| `GET /api/fork/framing/subjects?filter=all&offset=0&limit=36` | `asset.read` | 参数默认值如左。返回 `{items,nextOffset}`，空页也要继续使用非空的 `nextOffset`。 |
+| `GET /api/fork/framing/subjects/{id}` | `asset.read` | 返回带热图和可用物体轮廓的单张详情。 |
+| `PUT /api/fork/framing/subjects/{id}` | `asset.read` 和 `asset.update` | 必须提交 `{version,choice}`，明确传 `choice:null` 撤销。图像版本变化返回 409，成功返回更新后的单张详情。 |
+
+列表按拍摄时间降序、ID 升序。每次选择一个 `filter`，可用 `all`、主体角色 `single/group/overall/uncertain`、光影 `bright/dark/balanced/layered` 或同场景 `scenes`。角色筛选优先采用人工选择。光影保持自动结果。同场景只取有分组的照片，先按 `scene` 降序再按上述顺序排列。分组可能跨页，客户端应合并相同标识的相邻项，只在至少两张不同照片仍可见时比较。修改角色或更新快照后从首页刷新。
+
+单张和列表项均含 `id, version, review, choice` 和可选的同场景标识 `scene`。自动分析 `review` 包含以下数据，所有坐标均以显示预览的左上角为原点，范围为 [0,1]。
+
+| 字段 | 说明 |
+| --- | --- |
+| `role, light, truncated` | 自动角色、光影分类和候选截断标记。 |
+| `a50, vertical, bands` | 覆盖一半显著性能量的面积百分比（无能量时为 100）、8×8 网格中竖向边缘明显的格数、上中下三段的 L* 中位数。 |
+| `spots, picks` | 最多五个热点 `{x,y,mass}`，`mass` 为能量百分比。自动主体对应 `objects` 的从零起算的下标，只有热点时下标可为空。 |
+| `objects` | 最多八项。每项含 COCO 类别编号 `classId`、置信度 `score`、重心 `x,y`、面积百分比 `area`、相对全图的能量密度倍数 `density` 与相邻背景的 L* 差值 `delta`（可为 null）。详情可附最多 32 点的 `outline` 近似外轮廓。 |
+| `heat` | 仅详情返回，64×64 灰度 PNG 的 Base64 字符串，无 data URL 前缀。 |
+
+人工选择 `choice` 为 null 或 `{role,points}`。单体 `single` 标一个点，群体 `group` 标 2 至 8 个点，整体 `overall` 和待定 `uncertain` 传空数组。每个点为 `{x,y}`。选择独立保存在 `feedback.sqlite`，仅适用于同一用户、照片和图像版本，不覆盖自动结果或原有专题纠错。列表只读快照摘要。单张还读取同目录下 `reviews/<摘要前两位>/<SHA-256>.json`，校验摘要、30 KiB 上限和分析格式。替换或回退快照时须保留对应详情文件。

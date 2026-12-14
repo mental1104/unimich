@@ -195,7 +195,7 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 		}
 		defer func() { in.Close(); model.Wait() }()
 	}
-	lines := bufio.NewReaderSize(resp, 32768)
+	lines := bufio.NewReaderSize(resp, 65536)
 	if photoMode {
 		if e := handshake(in, lines); e != nil {
 			return e
@@ -290,7 +290,10 @@ func analyze(ctx context.Context, bin string, targets []*asset, bodyOnly bool) e
 		}
 		var points []detection
 		if photoMode {
-			points, ok = applyPhoto(a, line)
+			points, ok, e = acceptPhoto(a, line, reviewRoot())
+			if e != nil {
+				return e
+			}
 		} else {
 			points, ok = applyVision(a, line, bodyOnly, peaksOnly)
 		}

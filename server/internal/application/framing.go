@@ -41,35 +41,45 @@ func (s *Framing) List(ctx context.Context, actor domain.Actor, q ports.FramingQ
 	if err != nil {
 		return page, fault(domain.Unavailable, "Framing index unavailable")
 	}
+	page.Items, page.NextOffset, err = visibleFraming(ctx, s.assets, actor.User.ID, rows, q.Offset, q.Limit,
+		func(i int) (string, string) { return rows[i].ID, rows[i].Version })
+	return page, err
+}
+
+// 两类快照共用同一套可见性、版本和翻页约束。每批最多检查三页外加一条候选。
+func visibleFraming[T any](ctx context.Context, assets ports.FramingAssets, owner string, rows []T, offset, limit int, key func(int) (string, string)) ([]T, *int, error) {
+	items := make([]T, 0, limit)
 	if len(rows) == 0 {
-		return page, nil
+		return items, nil, nil
 	}
 	ids := make([]string, 0, len(rows))
-	for _, r := range rows {
-		if domain.ValidSceneUUID(r.ID) {
-			ids = append(ids, r.ID)
+	for i := range rows {
+		id, _ := key(i)
+		if domain.ValidSceneUUID(id) {
+			ids = append(ids, id)
 		}
 	}
-	current, err := s.assets.FramingVersions(ctx, actor.User.ID, ids)
+	current, err := assets.FramingVersions(ctx, owner, ids)
 	if err != nil {
-		return page, err
+		return items, nil, err
 	}
 	for i, r := range rows {
-		if r.Version == "" || current[r.ID] != r.Version {
+		id, version := key(i)
+		if version == "" || current[id] != version {
 			continue
 		}
-		if len(page.Items) == q.Limit {
-			if next := q.Offset + i; next <= framingMaxOffset {
-				page.NextOffset = &next
+		if len(items) == limit {
+			if next := offset + i; next <= framingMaxOffset {
+				return items, &next, nil
 			}
-			return page, nil
+			return items, nil, nil
 		}
-		page.Items = append(page.Items, r)
+		items = append(items, r)
 	}
-	if next := q.Offset + len(rows); len(rows) > take && next <= framingMaxOffset {
-		page.NextOffset = &next
+	if next := offset + len(rows); len(rows) > limit*3 && next <= framingMaxOffset {
+		return items, &next, nil
 	}
-	return page, nil
+	return items, nil, nil
 }
 
 // Photo 允许对尚未分析的照片作标记。反馈按当前版本写入，旧快照和旧标签都不继承。

@@ -12,6 +12,7 @@ type FramingAssets interface {
 
 type FramingIndex interface {
 	PhotographyProgress(context.Context) PhotographyProgress
+	PhotoReviewIndex
 	Candidates(ctx context.Context, owner string, query FramingQuery, take int) ([]FramingEntry, error)
 	Read(ctx context.Context, owner, id, version string) (FramingEntry, error)
 	Save(ctx context.Context, owner, id, version string, correction FramingCorrection) error

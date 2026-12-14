@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"context"
-	"encoding/gob"
 	"flag"
 	"fmt"
 	"log"
@@ -18,7 +17,7 @@ func save(st state) error {
 	if e != nil {
 		return e
 	}
-	e = gob.NewEncoder(f).Encode(st)
+	e = writeCheckpoint(f, st)
 	if err := f.Close(); e == nil {
 		e = err
 	}
@@ -74,7 +73,7 @@ func main() {
 	owner := strings.TrimSpace(string(data))
 	var prev state
 	if f, e := os.Open("state.gob"); e == nil {
-		err = gob.NewDecoder(f).Decode(&prev)
+		err = readCheckpoint(f, &prev)
 		f.Close()
 		if err != nil {
 			log.Fatal(err)
@@ -100,6 +99,9 @@ func main() {
 	var queue []*asset
 	if photoMode {
 		queue = photoQueue(result.Rows, time.Now().Unix())
+		if *publish {
+			*limit = reviewBatchLimit(result.Rows, *limit)
+		}
 	} else {
 		queue = candidates(result.Rows)
 	}

@@ -77,7 +77,7 @@ func build(ctx context.Context, path string, st state, ids []string) error {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err = db.ExecContext(ctx, schema); err != nil {
+	if _, err = db.ExecContext(ctx, schema+";"+reviewSchema); err != nil {
 		return err
 	}
 	tx, err := db.BeginTx(ctx, nil)
@@ -90,8 +90,19 @@ func build(ctx context.Context, path string, st state, ids []string) error {
 		return err
 	}
 	defer insert.Close()
+	scenes := groupScenes(st.Rows)
+	reviews, err := tx.PrepareContext(ctx, "INSERT INTO reviews VALUES(?,?,?,?,?,?,?,?,?)")
+	if err != nil {
+		return err
+	}
+	defer reviews.Close()
 	for _, id := range ids {
 		a := st.Rows[id]
+		if r := a.Review; r != nil {
+			if _, e := reviews.ExecContext(ctx, id, st.Owner, a.Version, a.Stamp, r.Role, r.Light, scenes[id], r.Summary, r.Detail); e != nil {
+				return e
+			}
+		}
 		snow, portrait, raw, e := project(a)
 		if e != nil {
 			return e
@@ -100,7 +111,7 @@ func build(ctx context.Context, path string, st state, ids []string) error {
 			return e
 		}
 	}
-	if _, err = tx.ExecContext(ctx, indexes); err != nil {
+	if _, err = tx.ExecContext(ctx, indexes+";"+reviewIndexes); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
@@ -167,7 +178,7 @@ func snapshot(ctx context.Context, st state, keep, publish bool) error {
 	start := time.Now()
 	ids := keys(st.Rows)
 	hash := sha256.New()
-	fmt.Fprintf(hash, "v1 %s\n", st.Owner)
+	fmt.Fprintf(hash, "v2 %s\n", st.Owner)
 	analyzed, exhausted := 0, 0
 	for _, id := range ids {
 		a := st.Rows[id]
@@ -179,6 +190,9 @@ func snapshot(ctx context.Context, st state, keep, publish bool) error {
 		}
 		if a.Attempts >= 3 {
 			exhausted++
+		}
+		if r := a.Review; r != nil {
+			fmt.Fprintln(hash, r.Detail, r.Signature, r.Aspect)
 		}
 		fmt.Fprintln(hash, id, a.Version, a.Snow, a.Portrait, a.snowConfirmed, a.Stamp, a.Analysis)
 	}

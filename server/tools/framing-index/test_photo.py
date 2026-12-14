@@ -50,6 +50,16 @@ class PhotoTest(unittest.TestCase):
         self.assertEqual((w, h), (340, 11200))
         self.assertEqual(frame.shape, (2800, 85, 3))
 
+    def test_extra_long_preview_keeps_geometry_and_fits_worker(self):
+        for shape in ((160, 40000), (40000, 160)):
+            with self.subTest(shape=shape):
+                data = io.BytesIO()
+                photo.Image.new("RGB", shape).save(data, format="JPEG")
+                frame, w, h = photo.decode(data.getvalue())
+                self.assertEqual((w, h), shape)
+                self.assertEqual(max(frame.shape[:2]), 4096)
+                self.assertLessEqual(abs(min(frame.shape[:2]) - 4096 / 250), 1)
+
     def test_other_formats_rejected(self):
         data = io.BytesIO()
         photo.Image.new("RGB", (30, 20)).save(data, format="PNG")

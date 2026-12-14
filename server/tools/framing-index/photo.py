@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import importlib.util
 import io
 import json
 import struct
@@ -19,7 +20,12 @@ WEIGHTS = {
     "seg": "cb1e689c548b3fa019691c9c1762f38a76276981ce75d31f6c5aae396dbff78b",
     "cocoA": "af40e15afafee316c858d54897b9d12d37f7074661ae9cbff2a6b8971cf5c45e",
 }
-RECIPE = hashlib.sha256(Path(__file__).read_bytes()).digest()
+# -I 模式不搜索当前目录。调度端及辅助机校验整个推理配方。
+review_path = Path(__file__).with_name("review.py")
+spec = importlib.util.spec_from_file_location("review", review_path)
+review = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(review)
+RECIPE = hashlib.sha256(Path(__file__).read_bytes() + review_path.read_bytes()).digest()
 cv2.setNumThreads(1)
 
 
@@ -220,27 +226,33 @@ def attention(im, s):
     ].squeeze()
     m = 1 / (1 + np.exp(-np.clip(y, -50, 50)))
 
-    return hotspot(cv2.resize(m, (128, 128), interpolation=cv2.INTER_AREA))
+    return cv2.resize(m, (128, 128), interpolation=cv2.INTER_AREA)
 
 
-def people(im, models):
+def fingerprint(im):
+    # 相近时间内比较亮度梯度和分区色彩，避免纯靠连拍时间合并。
+    gray = cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)
+    small = cv2.resize(gray, (9, 8), interpolation=cv2.INTER_AREA)
+    if int(np.ptp(small)) < 20:
+        return ""
+    bits = np.packbits(small[:, 1:] > small[:, :-1])
+    cells = cv2.resize(im, (3, 3), interpolation=cv2.INTER_AREA)
+    return (bits.tobytes() + cells.tobytes()).hex()
+
+
+def letterbox(im):
     h, w = im.shape[:2]
     r = 640 / max(h, w)
     W, H = max(1, round(w * r)), max(1, round(h * r))
     X, Y = (640 - W) // 2, (640 - H) // 2
     pad = np.full((640, 640, 3), 114, np.uint8)
     pad[Y : Y + H, X : X + W] = cv2.resize(im, (W, H))
-    del im
-    blob = cv2.dnn.blobFromImage(pad, 1 / 255, swapRB=False)
-    del pad
+    return pad, (X, Y, W, H)
 
-    def infer(s):
-        out = s.run(None, {s.get_inputs()[0].name: blob})
-        return out
 
-    p = boxes(infer(models["pose"])[0])
-    det, proto = infer(models["seg"])
-    assert det.shape == (1, 116, 8400)
+def people(layout, pose, det, proto):
+    X, Y, W, H = layout
+    p = boxes(pose)
     a = boxes(det)
     pts = []
     if (
@@ -332,7 +344,7 @@ def decode(j):
     # 长条预览在 JPEG 解码器内降采样。坐标仍归一化到原展示版尺寸。
     with Image.open(io.BytesIO(j)) as info:
         w, h = info.size
-        if info.format != "JPEG" or w * h > 80000000 or max(w, h) > 32768:
+        if info.format != "JPEG" or w * h > 80000000 or max(w, h) > 65500:
             raise ValueError("invalid preview")
         if w * h > 6000000 or max(w, h) > 4096:
             for divisor in (2, 4, 8):
@@ -340,8 +352,12 @@ def decode(j):
                 if sw * sh <= 3000000 and max(sw, sh) <= 4096:
                     break
             info.draft("RGB", (max(1, w // divisor), max(1, h // divisor)))
-            if info.width * info.height > 3000000 or max(info.size) > 4096:
+            # 超长图经过 1/8 JPEG 降采样后，长边仍可能超过 4096。
+            # 先确认实际解码像素预算，再等比缩小，不拉伸或裁掉两端。
+            if info.width * info.height > 3000000 or max(info.size) > 8192:
                 raise ValueError("unsupported JPEG reduction")
+            if max(info.size) > 4096:
+                info.thumbnail((4096, 4096), Image.Resampling.LANCZOS)
             return np.asarray(info.convert("RGB")), w, h
     im = cv2.imdecode(
         np.frombuffer(j, np.uint8), cv2.IMREAD_COLOR_RGB | cv2.IMREAD_IGNORE_ORIENTATION
@@ -355,7 +371,8 @@ def analyze(j, flags, models):
     im, w, h = decode(j)
     pts = []
     with Image.fromarray(im) as rgb:
-        point = attention(rgb, models["cocoA"])
+        heat = attention(rgb, models["cocoA"])
+    point = hotspot(heat)
     if (
         point
         and np.ptp(
@@ -369,9 +386,26 @@ def analyze(j, flags, models):
         )
     if flags & 1 and (mountain := peak(im)):
         pts.append(mountain)
+    pad, layout = letterbox(im)
+    del im
+    x, y, width, height = layout
+    signature = fingerprint(pad[y : y + height, x : x + width])
+    blob = cv2.dnn.blobFromImage(pad, 1 / 255, swapRB=False)
+
+    def infer(session):
+        return session.run(None, {session.get_inputs()[0].name: blob})
+
+    det, proto = infer(models["seg"])
+    result = review.analyze(pad, layout, heat, det, proto)
     if flags & 2:
-        pts.extend(people(im, models))
-    return {"width": w, "height": h, "points": pts}
+        pts.extend(people(layout, infer(models["pose"])[0], det, proto))
+    return {
+        "width": w,
+        "height": h,
+        "points": pts,
+        "review": result,
+        "signature": signature,
+    }
 
 
 def read_exact(src, n):

@@ -1,7 +1,8 @@
 import type { CompositionAnalysis } from '#lib/components/asset-viewer/composition-geometry.ts';
+import { asMutation, queryClient } from '#lib/queries/client.ts';
 import type { Point } from '#lib/utils/container-utils.ts';
-import { getAssetInfo, getBaseUrl } from '@immich/sdk';
-import { queryOptions } from '@tanstack/svelte-query';
+import { AssetTypeEnum, AssetVisibility, getAssetInfo, getBaseUrl } from '@immich/sdk';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
 
 export const framingKey = 'framing';
 export const framingTopics = ['snow', 'portrait'] as const;
@@ -22,14 +23,18 @@ export type FramingEntry = {
 export type Correction = { topic: Topic; label?: Label | 'reset'; manual?: Point | null };
 export type FramePage = { items: FramingEntry[]; nextOffset: number | null };
 
-async function request<T>(path: string, signal: AbortSignal, body?: Correction & { version: string }): Promise<T> {
+async function request<T>(
+  path: string,
+  signal: AbortSignal,
+  body?: (Correction | { choice: SubjectChoice | null }) & { version: string },
+): Promise<T> {
   const response = await fetch(getBaseUrl() + '/fork/framing' + path, {
     credentials: 'include',
     cache: 'no-store',
     signal,
     ...(body && { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
-  if (!response.ok) throw new Error('Framing request failed: ' + response.status);
+  if (!response.ok) throw new FramingError(response.status);
   return response.json();
 }
 export function readFramingPage(topic: Topic, mode: FramingMode, offset: number, signal: AbortSignal, limit = 48) {
@@ -62,3 +67,126 @@ export function mergeFramingPage(items: FramingEntry[], page: FramePage) {
   for (const item of page.items) map.set(item.id, item);
   return [...map.values()];
 }
+
+export class FramingError extends Error {
+  constructor(readonly status: number) {
+    super('Framing request failed: ' + status);
+  }
+}
+
+export const subjectRoles = ['single', 'group', 'overall', 'uncertain'] as const;
+export const lightTypes = ['bright', 'dark', 'layered', 'balanced'] as const;
+export type SubjectRole = (typeof subjectRoles)[number];
+export type LightType = (typeof lightTypes)[number];
+export type SubjectFilter = SubjectRole | LightType | 'scenes' | 'all';
+export type SubjectChoice = { role: SubjectRole; points: Point[] };
+export type ReviewObject = Point & {
+  classId: number;
+  score: number;
+  area: number;
+  density: number;
+  delta: number | null;
+  outline?: Point[];
+};
+export type SubjectEntry = {
+  id: string;
+  version: string;
+  scene?: string;
+  choice?: SubjectChoice | null;
+  review: {
+    role: SubjectRole;
+    light: LightType;
+    a50: number;
+    vertical: number;
+    bands: number[];
+    spots: (Point & { mass: number })[];
+    objects: ReviewObject[];
+    picks: number[];
+    heat?: string;
+    truncated: boolean;
+  };
+};
+
+const subjectKey = (owner: string) => [framingKey, owner, 'subjects'];
+type SubjectPage = { items: SubjectEntry[]; nextOffset: number | null };
+
+export const getSubjectsQuery = (owner: string, filter: SubjectFilter) =>
+  infiniteQueryOptions({
+    queryKey: [...subjectKey(owner), 'list', filter],
+    gcTime: 0,
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      request<SubjectPage>(
+        '/subjects?' + new URLSearchParams({ filter, offset: String(pageParam), limit: '36' }),
+        signal,
+      ),
+    getNextPageParam: (last) => last.nextOffset ?? undefined,
+  });
+
+async function readSubject({ id, version }: SubjectEntry, signal: AbortSignal, choice?: SubjectChoice | null) {
+  const value = await request<SubjectEntry>(
+    '/subjects/' + encodeURIComponent(id),
+    signal,
+    choice === undefined ? undefined : { version, choice },
+  );
+  if (value.id !== id || !value.version || value.version !== version) throw new FramingError(409);
+  return value;
+}
+
+export const getSubjectQuery = (owner: string, entry: SubjectEntry) =>
+  queryOptions({
+    queryKey: [...subjectKey(owner), 'detail', entry.id, entry.version],
+    queryFn: ({ signal }) => readSubject(entry, signal),
+    gcTime: 0,
+  });
+
+export const saveSubjectMutation = () =>
+  asMutation(
+    async ({
+      entry,
+      choice,
+      signal,
+    }: {
+      owner: string;
+      entry: SubjectEntry;
+      choice: SubjectChoice | null;
+      signal: AbortSignal;
+    }) => readSubject(entry, signal, choice),
+    {
+      meta: { error: { toast: false } },
+      gcTime: 0,
+      onSuccess: (value, [{ owner, signal }]) => {
+        if (!signal.aborted) queryClient.setQueryData(getSubjectQuery(owner, value).queryKey, value);
+      },
+    },
+  );
+
+export type ScenePair = [SubjectEntry, SubjectEntry];
+export const getScenePairQuery = (owner: string, pair?: ScenePair) =>
+  queryOptions({
+    queryKey: [...subjectKey(owner), 'pair', pair?.map(({ id, version }) => [id, version])],
+    enabled: !!pair,
+    gcTime: 0,
+    queryFn: ({ signal }) => {
+      if (!pair || pair[0].id === pair[1].id || !pair[0].scene || pair[0].scene !== pair[1].scene)
+        throw new FramingError(409);
+      return Promise.all(
+        pair.map(async (item) => {
+          const [asset, entry] = await Promise.all([
+            getAssetInfo({ id: item.id }, { signal }),
+            readSubject(item, signal),
+          ]);
+          if (
+            asset.id !== item.id ||
+            asset.ownerId !== owner ||
+            asset.type !== AssetTypeEnum.Image ||
+            asset.visibility !== AssetVisibility.Timeline ||
+            asset.isTrashed ||
+            entry.scene !== item.scene
+          )
+            throw new FramingError(409);
+          return { asset, entry };
+        }),
+      );
+    },
+  });

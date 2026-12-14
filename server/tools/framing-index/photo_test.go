@@ -10,7 +10,7 @@ import (
 func TestPhotoTasks(t *testing.T) {
 	old := &asset{ID: "old", Snow: .4, Priority: true, Analysis: exampleAnalysis}
 	fresh := &asset{ID: "new", Portrait: .5}
-	rows := map[string]*asset{"old": old, "new": fresh, "excluded": {}}
+	rows := map[string]*asset{"old": old, "new": fresh}
 	q := photoQueue(rows, 12)
 	if len(q) != 2 || q[0] != fresh || photoFlags(old) != 1 || photoFlags(fresh) != 2 {
 		t.Fatal("new frames should precede replacement work")
@@ -23,6 +23,10 @@ func TestPhotoTasks(t *testing.T) {
 	if _, ok := applyPhoto(old, []byte(`{"width":800,"height":600,"points":[]}`)); !ok || strings.Contains(old.Analysis, "eye") || old.Attempts != 0 {
 		t.Fatal("replace entire legacy result")
 	}
+	if len(photoQueue(rows, 30)) != 1 {
+		t.Fatal("incomplete review not requeued")
+	}
+	old.Review = &reviewRecord{}
 	if len(photoQueue(rows, 30)) != 0 {
 		t.Fatal("success requeued")
 	}
@@ -85,6 +89,12 @@ func TestPhotoRecovery(t *testing.T) {
 	}
 	if _, ok := applyPhoto(pending, []byte(`{"width":800,"height":12000,"points":[]}`)); !ok {
 		t.Fatal("reduced preview must retain original geometry")
+	}
+	if _, ok := applyPhoto(pending, []byte(`{"width":320,"height":40000,"points":[]}`)); !ok {
+		t.Fatal("long preview geometry rejected")
+	}
+	if _, ok := applyPhoto(pending, []byte(`{"width":120,"height":65501,"points":[]}`)); ok {
+		t.Fatal("impossible JPEG accepted")
 	}
 	if _, ok := applyPhoto(pending, []byte(`{"width":13000,"height":12000,"points":[]}`)); ok {
 		t.Fatal("oversized preview accepted")

@@ -75,6 +75,7 @@ type asset struct {
 	Scores                         [4]float64
 	Snow, Portrait                 float64
 	Analysis                       string
+	Review                         *reviewRecord
 	PhotoKey, PhotoAttemptKey      string
 	faces                          string
 	RidgeRevision                  int
@@ -115,8 +116,8 @@ func catalog(ctx context.Context, owner string) (map[string]*asset, error) {
  join album_user au on au."albumId"=b.id AND au.role='owner' AND au."userId"='` + owner + `'
  join album_asset m on m."albumId"=b.id where b."deletedAt" is null and b."albumName" in ('山川与雪山','人像照片') and b.description like '2026-11-22%快照不会自动更新。' group by 1)
  SELECT a.id,md5(encode(a.checksum,'hex')||':'||a."isEdited"::text||':'||f."updateId"::text),extract(epoch from a."fileCreatedAt")::bigint,
- substring(f.path from 14),coalesce(faces.fraction,0),s.xmin::text,coalesce(seeds.snow,false),coalesce(seeds.portrait,false),coalesce(ex."fNumber">0 OR ex."exposureTime" is not null,false),coalesce(faces.boxes,'')
- FROM asset a JOIN smart_search s ON s."assetId"=a.id JOIN asset_file f ON f."assetId"=a.id AND f.type='preview' AND f."isEdited"=a."isEdited"
+ substring(f.path from 14),coalesce(faces.fraction,0),coalesce(s.xmin::text,''),coalesce(seeds.snow,false),coalesce(seeds.portrait,false),coalesce(ex."fNumber">0 OR ex."exposureTime" is not null,false),coalesce(faces.boxes,'')
+ FROM asset a LEFT JOIN smart_search s ON s."assetId"=a.id JOIN asset_file f ON f."assetId"=a.id AND f.type='preview' AND f."isEdited"=a."isEdited"
  LEFT JOIN asset_exif ex on ex."assetId"=a.id LEFT JOIN faces on faces."assetId"=a.id LEFT JOIN seeds on seeds."assetId"=a.id
  WHERE a."ownerId"='` + owner + `' AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline" AND f.path LIKE '/data/thumbs/%'`
 	rows := map[string]*asset{}

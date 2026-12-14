@@ -6,16 +6,18 @@
   import { AssetMediaSize, type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiCheckCircle, mdiClose, mdiCompare, mdiGrid, mdiLightbulbOutline, mdiRefresh } from '@mdi/js';
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { comparePair } from './framing-pair.ts';
 
   type Props = {
     assets: AssetResponseDto[];
+    differences?: Snippet;
+    onnext?: () => void;
     onclose: () => void;
     onreview: (id: string) => void;
   };
-  let { assets, onclose, onreview }: Props = $props();
+  let { assets, onclose, onreview, differences, onnext }: Props = $props();
   let dialog: HTMLDialogElement;
   const sides = ['A', 'B'];
   const valid = $derived(assets.length === 2 && assets[0].id !== assets[1].id);
@@ -97,6 +99,9 @@
     <Icon icon={mdiCompare} size="23" />
     <h2>{$t('framing_pair.title')}</h2>
     <span class="shortcuts">{$t('framing_pair.keyboard')}</span>
+    {#if onnext}<button type="button" class="next" data-testid="review-next-pair" onclick={onnext}
+        >{$t('photography.next_pair')}</button
+      >{/if}
     <button type="button" aria-label={$t('close')} onclick={onclose}><Icon icon={mdiClose} size="22" /></button>
   </header>
   {#if !valid}
@@ -176,6 +181,7 @@
       </div>
       {#if comparison}
         <section aria-live="polite" data-testid="framing-results">
+          {@render differences?.()}
           {#if comparison.rows.length > 0}
             <table>
               <caption>{$t(comparison.changed ? 'framing_pair.different' : 'framing_pair.same')}</caption>
@@ -253,6 +259,13 @@
   header button {
     margin-inline-start: auto;
     width: 44px;
+  }
+  header .next {
+    width: auto;
+    color: #8bd7ff;
+  }
+  .next + button {
+    margin-inline-start: 0;
   }
   .shortcuts {
     margin-inline-start: 10px;

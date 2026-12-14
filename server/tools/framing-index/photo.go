@@ -19,8 +19,11 @@ import (
 //go:embed photo.py
 var photoSource []byte
 
+//go:embed review.py
+var reviewSource []byte
+
 var (
-	recipe                        = sha256.Sum256(photoSource)
+	recipe                        = sha256.Sum256(append(photoSource, reviewSource...))
 	recipeHex                     = hex.EncodeToString(recipe[:])
 	photoMode, localNAS, delegate bool
 	wireOut                       *os.File
@@ -64,11 +67,8 @@ func photoQueue(rows map[string]*asset, now int64) []*asset {
 	retry := map[string]bool{}
 	done, waiting, failed := 0, 0, 0
 	for _, a := range rows {
-		if photoFlags(a) == 0 && a.Analysis == "" && !a.Priority {
-			continue
-		}
 		key := photoKey(a)
-		if a.PhotoKey == key && a.Analysis != "" {
+		if a.PhotoKey == key && a.Analysis != "" && a.Review != nil {
 			done++
 			continue
 		}
@@ -92,17 +92,21 @@ func photoQueue(rows map[string]*asset, now int64) []*asset {
 	}
 	sort.Slice(queue, func(i, j int) bool {
 		x, y := queue[i], queue[j]
-		if (x.Analysis == "") != (y.Analysis == "") {
-			return x.Analysis == ""
+		// 优先补全近期拍摄的同一场景，避免旧人像结果把同组中的一部分推到队尾。
+		if (x.Review == nil) != (y.Review == nil) {
+			return x.Review == nil
 		}
 		if retry[x.ID] != retry[y.ID] {
 			return retry[x.ID]
 		}
-		if x.Priority != y.Priority {
-			return x.Priority
-		}
 		if x.Stamp != y.Stamp {
 			return x.Stamp > y.Stamp
+		}
+		if (x.Analysis == "") != (y.Analysis == "") {
+			return x.Analysis == ""
+		}
+		if x.Priority != y.Priority {
+			return x.Priority
 		}
 		return x.ID < y.ID
 	})
@@ -141,7 +145,7 @@ nextBox:
 
 func applyPhoto(a *asset, line []byte) ([]detection, bool) {
 	r, ok := readResult(line)
-	if !ok || r.Width > 32768 || r.Height > 32768 || r.Width*r.Height > 80000000 {
+	if !ok || r.Width > 65500 || r.Height > 65500 || r.Width*r.Height > 80000000 {
 		return nil, false
 	}
 	flags := photoFlags(a)

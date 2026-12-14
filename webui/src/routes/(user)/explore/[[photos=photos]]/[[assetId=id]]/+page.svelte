@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reviewTopics } from '#lib/components/asset-viewer/photography.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -17,6 +18,8 @@
   import ExploreThemeCover from './ExploreThemeCover.svelte';
   import FramingCovers from './FramingCovers.svelte';
   import FramingGallery from './FramingGallery.svelte';
+  import ReviewGallery from './ReviewGallery.svelte';
+  import ReviewNav from './ReviewNav.svelte';
 
   let { data }: { data: PageData } = $props();
   const query = createQuery(getExploreThemesQuery, () => queryClient);
@@ -50,6 +53,7 @@
       for (const unsubscribe of off) unsubscribe();
     };
   });
+  const review = $derived(reviewTopics.find((name) => name === selected));
   const latest = $derived(selected === 'latest');
   const topic = $derived(selected === 'snow' || selected === 'portrait' ? selected : undefined);
   const theme = $derived(query.data?.find((item) => item.albumName === selected));
@@ -100,7 +104,13 @@
 </script>
 
 <UserPageLayout
-  title={topic ? $t(`framing.${topic}`) : latest ? $t('explore_latest') : (theme?.albumName ?? data.meta.title)}
+  title={review
+    ? $t('photography.title')
+    : topic
+      ? $t(`framing.${topic}`)
+      : latest
+        ? $t('explore_latest')
+        : (theme?.albumName ?? data.meta.title)}
 >
   {#snippet buttons()}
     {#if selected}
@@ -109,7 +119,12 @@
       </a>
     {/if}
   {/snippet}
-  {#if topic}
+  {#if !selected || review}
+    <ReviewNav active={review} />
+  {/if}
+  {#if review}
+    {#key review + authManager.user.id}<ReviewGallery topic={review} />{/key}
+  {:else if topic}
     {#key topic + authManager.user.id}<FramingGallery {topic} />{/key}
   {:else if latest}
     <SearchResults embedded collection={{ latest: true }} searchTerms={{}} />

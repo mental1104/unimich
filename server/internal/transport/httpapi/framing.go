@@ -16,6 +16,9 @@ func (s *Server) framingRoutes(r chi.Router) {
 	}
 	const path = "/api/fork/framing"
 	s.route(r, "GET", "/api/admin/fork/photography-progress", "queue.read", true, s.photographyProgress)
+	s.route(r, "GET", path+"/subjects", "asset.read", false, s.photoReviews)
+	s.route(r, "GET", path+"/subjects/{id}", "asset.read", false, s.photoReview)
+	s.route(r, "PUT", path+"/subjects/{id}", "asset.update", false, s.photoReview)
 	s.route(r, "GET", path, "asset.read", false, s.framingList)
 	s.route(r, "GET", path+"/{id}", "asset.read", false, s.framingPhoto)
 	s.route(r, "PUT", path+"/{id}", "asset.update", false, s.framingPhoto)

@@ -53,7 +53,7 @@ func summarize(rows map[string]*asset) {
 				if seed && !(i == 0 && a.SeedSnow || i == 1 && a.SeedPortrait) {
 					continue
 				}
-				if a.Scores == [4]float64{} {
+				if a.Revision != "" && a.Scores == [4]float64{} {
 					continue
 				}
 				p = append(p, a.Scores[i*2])
@@ -99,6 +99,7 @@ func syncCatalog(ctx context.Context, owner string, previous state) (state, erro
 		b := previous.Rows[a.ID]
 		if previous.Owner == owner && b != nil && b.Version == a.Version {
 			a.Analysis = b.Analysis
+			a.Review = b.Review
 			a.PhotoKey, a.PhotoAttemptKey = b.PhotoKey, b.PhotoAttemptKey
 			a.RidgeRevision = b.RidgeRevision
 			a.BodyRevision, a.BodyAttempts, a.BodyNext = b.BodyRevision, b.BodyAttempts, b.BodyNext
@@ -124,7 +125,9 @@ func syncCatalog(ctx context.Context, owner string, previous state) (state, erro
 	}
 	for id, a := range rows {
 		if a.Scores == [4]float64{} {
-			delete(rows, id)
+			if !photoMode {
+				delete(rows, id)
+			}
 		} else {
 			rank(a)
 		}

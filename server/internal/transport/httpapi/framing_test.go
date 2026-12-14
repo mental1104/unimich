@@ -27,6 +27,8 @@ type framingFixture struct {
 	saves       []ports.FramingCorrection
 	batches     int
 	query       ports.FramingQuery
+	reviewQuery ports.ReviewQuery
+	choices     []*ports.ReviewChoice
 }
 
 func (f *framingFixture) APIKeyByHash(context.Context, []byte) (domain.APIKey, error) {
@@ -67,9 +69,8 @@ func (f *framingFixture) Save(_ context.Context, owner, id, version string, c po
 	return nil
 }
 
-func TestFramingHTTP(t *testing.T) {
-	const path = "/api/fork/framing"
-	const single = "/" + framingA
+func framingTestServer(t *testing.T, path string) (*framingFixture, *Server, func(string, string, string, int) string) {
+	t.Helper()
 	f := &framingFixture{}
 	s := Server{framing: application.NewFraming(f, f), identity: application.NewIdentity(f, nil, nil, nil)}
 	router := chi.NewRouter()
@@ -94,6 +95,13 @@ func TestFramingHTTP(t *testing.T) {
 		}
 		return w.Body.String()
 	}
+	return f, &s, call
+}
+
+func TestFramingHTTP(t *testing.T) {
+	const path = "/api/fork/framing"
+	const single = "/" + framingA
+	f, s, call := framingTestServer(t, path)
 	call("GET", "?topic=snow", "", 401)
 	call("GET", single, "", 401)
 	call("PUT", single, `{"topic":"snow","label":"yes"}`, 401)
