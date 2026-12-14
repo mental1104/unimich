@@ -3,6 +3,7 @@ package ports
 import (
 	"context"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/histogram"
 	"iter"
 	"time"
 )
@@ -97,6 +98,7 @@ type WorkerThumbnailImageInfo struct {
 
 // WorkerThumbnailPixels 拥有一次解码的任务临时raw文件；Release必须在所有读取完成后调用，重复安全。
 type WorkerThumbnailPixels struct {
+	Histogram               *histogram.Result
 	Path                    string
 	Width, Height, Channels int
 	Premultiplied           bool
@@ -111,6 +113,7 @@ type WorkerThumbnailExtract struct {
 
 // WorkerThumbnailDecodeOptions 是原真实decodeImage参数；Orientation仅在内嵌图缺EXIF方向时传入。
 type WorkerThumbnailDecodeOptions struct {
+	HistogramSource      string
 	Colorspace           string
 	ProcessInvalidImages bool
 	Orientation          *string

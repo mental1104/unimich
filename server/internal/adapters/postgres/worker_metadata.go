@@ -44,6 +44,7 @@ func (s *IdentityStore) WorkerMetadataAsset(ctx context.Context, id string) (*po
 	if e = json.Unmarshal(files, &out.Files); e != nil {
 		return nil, e
 	}
+	out.CaptureRevision = row.CaptureRevision
 	out.Faces, e = workerMetadataJSON(row.Faces)
 	return out, e
 }
@@ -115,6 +116,16 @@ func (s *IdentityStore) SaveWorkerMetadataLegacyCompletion(ctx context.Context, 
 }
 
 // CompleteWorkerMetadataTask 在ctx下更新已有metadata账本，完成后才允许原AssetMetadataExtracted事件派发。
-func (s *IdentityStore) CompleteWorkerMetadataTask(ctx context.Context, id string, now time.Time) error {
-	return workerStoreFailure(s.queries.CompleteWorkerMetadataTask(ctx, sqlcgen.CompleteWorkerMetadataTaskParams{ID: id, Now: now}))
+func (s *IdentityStore) CompleteWorkerMetadataTask(ctx context.Context, id string, now time.Time, revision string, snapshot []byte) error {
+	args := sqlcgen.CompleteWorkerMetadataTaskParams{ID: id, Now: now}
+	if revision == "" {
+		return workerStoreFailure(s.queries.CompleteWorkerMetadataTask(ctx, args))
+	}
+	return workerStoreFailure(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := sqlcgen.New(tx).CompleteWorkerMetadataTask(ctx, args); err != nil {
+			return err
+		}
+		enqueueCaptureAfterMetadata(ctx, tx, id, revision, snapshot)
+		return nil
+	}))
 }

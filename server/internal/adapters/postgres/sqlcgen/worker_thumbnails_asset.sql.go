@@ -64,6 +64,7 @@ func (q *Queries) UpsertWorkerThumbnailFiles(ctx context.Context, files []byte) 
 const workerThumbnailAssetSnapshot = `-- name: WorkerThumbnailAssetSnapshot :one
 SELECT jsonb_build_object(
  'ID',a.id,'OwnerID',a."ownerId",'Type',a.type,'Visibility',a.visibility,'OriginalPath',a."originalPath",'OriginalFileName',a."originalFileName",
+ 'CaptureRevision',fork_capture_revision(a)::text,
  'BackupChecksum',encode(a."backupChecksum",'base64'),'Thumbhash',encode(a.thumbhash,'base64'),
  'Files',COALESCE((SELECT jsonb_agg(jsonb_build_object('ID',f.id,'AssetID',f."assetId",'Type',f.type,'Path',f.path,'IsEdited',f."isEdited",'IsProgressive',f."isProgressive",'IsTransparent',f."isTransparent"))FROM asset_file f WHERE f."assetId"=a.id AND f.type IN('thumbnail','preview','fullsize')),'[]'::jsonb),
  'Edits',COALESCE((SELECT jsonb_agg(jsonb_build_object('action',ed.action,'parameters',ed.parameters))FROM asset_edit ed WHERE ed."assetId"=a.id),'[]'::jsonb),

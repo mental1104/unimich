@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"github.com/mental1104/immich/server/internal/capture"
 	"github.com/mental1104/immich/server/internal/ports"
 	"github.com/mental1104/immich/server/internal/whitebalance"
 	"path/filepath"
@@ -124,6 +125,8 @@ func (s *WorkerMetadataReader) ReadWorkerMetadata(ctx context.Context, asset por
 	if asset.Type == "IMAGE" && len(media.Errors) == 0 && media.Tags["FileType"] != nil {
 		out.WhiteBalance = whitebalance.Parse(media.Tags)
 		out.WhiteBalanceRead = true
+		// 旁路只接收原片白名单字段。生成失败时仍排队，从对应原片重新读取。
+		out.CaptureSnapshot, _ = capture.Snapshot(media.Tags)
 	}
 	sidecarHasDate := false
 	for _, key := range dateKeys {

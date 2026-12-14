@@ -374,7 +374,7 @@ func (q *Queries) SkipWorkerMetadataTask(ctx context.Context, arg SkipWorkerMeta
 
 const workerMetadataAsset = `-- name: WorkerMetadataAsset :one
 SELECT a.id,a."ownerId",u."clusterGroupId",a.type,a."originalPath",a."originalFileName",a."fileCreatedAt",a."localDateTime",a."fileModifiedAt",a.width,a.height,a."isEdited",a."isExternal",a.is_raw AS "isRaw",a."libraryId",a."livePhotoVideoId",a."backupChecksum",a."backupMetadata",
- encode(coalesce(a."backupChecksum",a."contentChecksum",a.checksum),'hex')::text AS wb_source,
+ encode(coalesce(a."backupChecksum",a."contentChecksum",a.checksum),'hex')::text AS wb_source, fork_capture_revision(a)::text AS capture_revision,
  coalesce((SELECT jsonb_agg(jsonb_build_object('type',f.type,'path',f.path,'isEdited',f."isEdited"))FROM asset_file f WHERE f."assetId"=a.id AND f.type='sidecar'),'[]'::jsonb)AS files,coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.id,'sourceType',f."sourceType"))FROM asset_face f WHERE f."assetId"=a.id AND f."deletedAt" IS NULL AND f."isVisible"=true),'[]'::jsonb)AS faces FROM asset a JOIN "user" u ON u.id=a."ownerId" WHERE a.id=$1::uuid
 `
 
@@ -398,6 +398,7 @@ type WorkerMetadataAssetRow struct {
 	BackupChecksum   []byte
 	BackupMetadata   []byte
 	WbSource         string
+	CaptureRevision  string
 	Files            interface{}
 	Faces            interface{}
 }
@@ -426,6 +427,7 @@ func (q *Queries) WorkerMetadataAsset(ctx context.Context, id string) (WorkerMet
 		&i.BackupChecksum,
 		&i.BackupMetadata,
 		&i.WbSource,
+		&i.CaptureRevision,
 		&i.Files,
 		&i.Faces,
 	)

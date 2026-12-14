@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
+import {assertWorkerImageProtocol} from './worker-image-protocol.mjs';
 
 /** build 验证公开上下文及静态ELF程序，使用仓库维护的Dockerfile构建并输出镜像ID/大小收据。
  * tag只能是本地产品标签，context须在仓库外；Docker失败保留现场，不修改来源上下文。
@@ -25,6 +26,7 @@ function build(tag, context) {
     'restic-proxy-runtime', 'geodata', 'identity', 'certs', 'notices', 'build-versions', 'geotz', 'plugins']) {
     assert(fs.statSync(path.join(context, name)).isDirectory(), 'Missing worker runtime layer: ' + name);
   }
+  assertWorkerImageProtocol(path.join(context, 'profile-image-runtime/usr/local/bin/unimich-profile-image'));
   let revision = process.env.UNIMICH_SOURCE_REVISION || 'unknown';
   // 源码归档可以没有Git；本地检出在业务层记录实际HEAD，不把版本写入工具层。
   if (revision === 'unknown') {

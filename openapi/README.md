@@ -195,3 +195,18 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 | `fineTune` | string | 厂商白平衡微调，如 `+1 / -2` 或 `A-B -3 / G-M -4`。保留零值和厂商轴定义。 |
 
 列表和同步响应无需包含该字段。Web 读取详情接口的可选扩展，保留官方 OpenAPI 和生成的 SDK。
+
+### 单张照片的拍摄参数和直方图
+
+`GET /api/assets/{id}` 的 `exifInfo` 还可以返回 `capture` 和 `histogram`。两者独立生成，遵循单张详情的 EXIF 权限。关闭元数据的分享、列表和同步不额外传输这些字段。未提取到的值省略，布尔值 false 和数值 0 都有含义。客户端应继续兼容先返回旧白平衡、稍后才有分析结果的情况。
+
+| 对象 | 属性 | 语义 |
+| --- | --- | --- |
+| `capture` | `wbMode`, `wbVariant`, `temperatureK`, `wbShiftLayout`, `wbShift1`, `wbShift2`, `wbFineTuneRaw`, `wbSource` | 模式码、厂商细分模式、开尔文值、微调轴布局与值、显示文案及来源 |
+| `capture` | `compensationEv`, `compensationSource`, `meteringMode`, `autoIso`, `stabilizationMode`, `pictureProfile` | 曝光补偿和来源、测光、自动感光度、防抖和照片风格 |
+| `capture` | `focusMode`, `afAreaMode`, `focusAcquired`, `focusResultSource`, `afStable`, `afStableSource`, `afConfidence`, `focusDistanceM`, `focusNearM`, `focusFarM` | 合焦和自动对焦稳定性是两种独立信号，距离与范围单位为米 |
+| `capture.regions[]` | `kind`, `ordinal`, `source`, `pointCode`, `referenceWidth`, `referenceHeight`, `centerX`, `centerY`, `width`, `height`, `diameter` | `af_box` 为参考画幅中的原始对焦框，`af_point` 只有点编号，`subject` 表示 EXIF 主体区域。显示前须处理方向和裁剪 |
+| `histogram` | `pixelSource`, `colorSpace`, `algorithmVersion`, `width`, `height`, `pixelCount` | 取样来源为解码原图 original、机内嵌入图 embedded 或历史预览 preview。统计尺寸以本对象为准，完全透明的像素不计入分母 |
+| `histogram` | `lumaBins`, `redBins`, `greenBins`, `blueBins`, `luma0Ratio`, `luma255Ratio` | 每个数组按 0 至 255 依次给出计数。亮度两端的比例为 0 至 1，比较时应使用相同来源、色彩空间和算法版本，不宜用于推断 RAW 传感器饱和度 |
+
+可选扩展沿用白平衡的兼容方式，不改官方 SDK。运维与补提见[拍摄分析](../server/docs/fork-capture-analysis.md)。

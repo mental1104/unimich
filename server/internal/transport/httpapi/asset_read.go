@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/go-chi/chi/v5"
 	"github.com/mental1104/immich/server/internal/application"
+	"github.com/mental1104/immich/server/internal/capture"
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/whitebalance"
 	"io"
@@ -16,6 +17,9 @@ import (
 
 // exifResponse 显式保留原 EXIF 响应的 null 和数据库 JSON 日期文本，不暴露内部列。
 type exifResponse struct {
+	Capture   *capture.Result        `json:"capture,omitempty"`
+	Histogram *domain.AssetHistogram `json:"histogram,omitempty"`
+
 	WhiteBalance   *whitebalance.Info `json:"whiteBalance,omitempty"`
 	Make           *string            `json:"make"`
 	Model          *string            `json:"model"`

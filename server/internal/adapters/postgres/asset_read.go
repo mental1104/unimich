@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/mental1104/immich/server/internal/adapters/postgres/sqlcgen"
@@ -62,11 +61,9 @@ func (s *MediaStore) AssetDetail(ctx context.Context, id, viewerID string, tasks
 	}
 	if e == nil {
 		result.EXIF = assetEXIFModel(exif)
-		if len(detail.WhiteBalance) > 0 {
-			if err := json.Unmarshal(detail.WhiteBalance, &result.EXIF.WhiteBalance); err != nil {
-				result.EXIF.WhiteBalance = nil
-			}
-		}
+	}
+	if e = attachCaptureDetail(&result, detail); e != nil {
+		return result, e
 	}
 	tags, e := s.q.StackTags(ctx, id)
 	if e != nil {

@@ -271,7 +271,11 @@ func (s *WorkerMetadata) extract(ctx context.Context, asset ports.WorkerMetadata
 	if e := s.deps.Store.SaveWorkerMetadataLegacyCompletion(ctx, asset.ID, s.deps.Clock().Truncate(time.Millisecond)); e != nil {
 		return "", e
 	}
-	if e := s.deps.Store.CompleteWorkerMetadataTask(ctx, asset.ID, s.deps.Clock().Truncate(time.Millisecond)); e != nil {
+	revision := ""
+	if asset.Type == "IMAGE" {
+		revision = asset.CaptureRevision
+	}
+	if e := s.deps.Store.CompleteWorkerMetadataTask(ctx, asset.ID, s.deps.Clock().Truncate(time.Millisecond), revision, result.CaptureSnapshot); e != nil {
 		return "", e
 	}
 	if s.deps.Events == nil {

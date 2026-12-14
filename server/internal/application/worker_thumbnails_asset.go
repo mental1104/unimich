@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/histogram"
 	"github.com/mental1104/immich/server/internal/ports"
 	"math"
 	"path/filepath"
@@ -27,11 +28,14 @@ type WorkerAssetThumbnails struct {
 	files          ports.WorkerThumbnailOriginalFiles
 	jobs           ports.AssetFileJobs
 	processInvalid bool
+	// OnHistogram 只在组装时设置。调用方独立提交，不能因统计失败回滚已生成的预览。
+	OnHistogram func(context.Context, ports.WorkerThumbnailAssetData, *histogram.Result)
 }
 
 // NewWorkerAssetThumbnails 固定依赖与原invalid-images环境值，调用方拥有数据库、工具、队列生命周期。
 func NewWorkerAssetThumbnails(store ports.WorkerThumbnailAssetStore, config ports.WorkerThumbnailImageConfig, videoConfig ports.WorkerThumbnailVideoConfig, renderer ports.WorkerThumbnailRenderer, video ports.WorkerThumbnailVideoRenderer, paths ports.WorkerMediaPaths, folders ports.WorkerThumbnailFolders, files ports.WorkerThumbnailOriginalFiles, jobs ports.AssetFileJobs, processInvalid bool) *WorkerAssetThumbnails {
-	return &WorkerAssetThumbnails{store, config, videoConfig, renderer, video, paths, folders, files, jobs, processInvalid}
+	return &WorkerAssetThumbnails{store: store, config: config, videoConfig: videoConfig, renderer: renderer,
+		video: video, paths: paths, folders: folders, files: files, jobs: jobs, processInvalid: processInvalid}
 }
 
 // WorkerThumbnailTonemap 只读取原ThumbnailConfig需要的ffmpeg设置，仍通过共享withCache:true读取。
@@ -119,6 +123,7 @@ func (s *WorkerAssetThumbnails) HandleWorkerJob(ctx context.Context, job ports.Q
 type workerThumbnailGenerated struct {
 	files         []ports.WorkerThumbnailFile
 	hash          []byte
+	histogram     *histogram.Result
 	width, height float64
 }
 
@@ -225,7 +230,14 @@ func (s *WorkerAssetThumbnails) extract(ctx context.Context, asset ports.WorkerT
 	if decoded.convert {
 		size = 0
 	}
-	decoded.pixels, err = s.renderer.DecodeWorkerThumbnail(ctx, input, ports.WorkerThumbnailDecodeOptions{Colorspace: decoded.colorspace, ProcessInvalidImages: s.processInvalid, Orientation: orientation, Size: size})
+	options := ports.WorkerThumbnailDecodeOptions{Colorspace: decoded.colorspace, ProcessInvalidImages: s.processInvalid, Orientation: orientation, Size: size}
+	if s.OnHistogram != nil && !edited && asset.Type == "IMAGE" && asset.CaptureRevision != "" {
+		options.HistogramSource = histogram.Original
+		if decoded.extracted != nil {
+			options.HistogramSource = histogram.Embedded
+		}
+	}
+	decoded.pixels, err = s.renderer.DecodeWorkerThumbnail(ctx, input, options)
 	if err != nil {
 		return decoded, err
 	}
@@ -270,6 +282,7 @@ func (s *WorkerAssetThumbnails) renderImage(ctx context.Context, asset ports.Wor
 		return generated, err
 	}
 	defer func() { err = errors.Join(err, decoded.close()) }()
+	generated.histogram = decoded.pixels.Histogram
 	preview := s.imageFile(asset, "preview", image.Preview, edited, decoded.transparent)
 	thumbnail := s.imageFile(asset, "thumbnail", image.Thumbnail, edited, decoded.transparent)
 	if err = s.folders.EnsureWorkerFolders(ctx, preview.Path); err != nil {
@@ -568,6 +581,9 @@ func (s *WorkerAssetThumbnails) generate(ctx context.Context, asset ports.Worker
 		if err = s.store.SaveWorkerThumbnailHash(ctx, asset.ID, generated.hash); err != nil {
 			return "", err
 		}
+	}
+	if generated.histogram != nil && s.OnHistogram != nil {
+		s.OnHistogram(ctx, asset, generated.histogram)
 	}
 	return domain.WorkerJobSuccess, nil
 }

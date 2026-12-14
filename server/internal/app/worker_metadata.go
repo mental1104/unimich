@@ -33,12 +33,13 @@ type metadataWorkerOptions struct {
 // metadataWorker 组合两个元数据业务主体与六路真实事件；只拥有 closers 内的文件句柄和生产者。
 // timeline/references 属于完整角色，必须在本对象停止并排空后关闭；构造本身不扫描或启动消费者。
 type metadataWorker struct {
-	single    *application.WorkerMetadata
-	all       *application.WorkerMetadataQueue
-	events    *application.WorkerMetadataEvents
-	closers   []io.Closer
-	closeOnce sync.Once
-	closeErr  error
+	captureFiles *storage.MediaFiles
+	single       *application.WorkerMetadata
+	all          *application.WorkerMetadataQueue
+	events       *application.WorkerMetadataEvents
+	closers      []io.Closer
+	closeOnce    sync.Once
+	closeErr     error
 }
 
 // newMetadataWorker 按 cfg 共享媒体根/Redis/数据库，借用 policy、bus、timeline、references、uuid 和 clock。
@@ -66,6 +67,7 @@ func newMetadataWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Poo
 	if err != nil {
 		return nil, err
 	}
+	w.captureFiles = files
 	w.closers = append(w.closers, files)
 	contentReader, err := useWorkerContentReader(ctx, pool, files, cfg.MediaLocation)
 	if err != nil {

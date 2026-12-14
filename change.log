@@ -1,3 +1,10 @@
+2026-12-14｜拍摄分析旁路与全库补提
+- 来源 dev ef9a8ae53，合入时对齐 3ea41bcce。参照官方 v3.4.2 元数据完成事件，未同步上游。保留 Go worker、现有元数据与缩略图主流程、旧白平衡兼容读写和 EXIF 权限。
+- server/internal/capture 按机型和布局为各字段注册 Go 提取器。capture-analysis 在元数据完成后接收原片白名单快照，capture-histogram 复用缩小前像素。历史通过原片、手机恢复或内容版本提取拍摄参数，未编辑预览生成四通道统计。直方图标注来源、色彩空间、尺寸和版本。新增详情字段见 openapi/README.md，未改客户端和官方 SDK。
+- server/db/maintenance/capture-analysis.sql 显式新建拍摄参数、区域、直方图及队列与控制表。按资产版本校验、租约领取和退避重试，写回现有任务账本。Mac mini 内置 SSD 复用 Go 缓存和 amd64 运行层，新增原生图像工具协议校验。隔离 PostgreSQL 17 的建表、5001 条分批、幂等、过期租约、失败恢复、区域事务与透明像素测试通过。sqlc、Go 构建与相关单测、vet、真实 ExifTool 13.59、Linux amd64 图像工具对照通过。
+- NAS 部署前备份结构和镜像引用。初次领取遇到建表角色与应用角色不同，已补必要权限并纳入安装脚本。只读抽测 70 张原片与预览全部成功，白平衡无差异，另抽 21 张增量和历史解析对照一致。cap-1214-r1 API 和 worker 健康，试跑 200 张通过后，对 142574 张在线未删除照片启动两项任务。并行日期修复沿用本次实现，worker 重启后两队列继续推进。500 条详情实际查询四通道完整，未做登录客户端验收。全库仍在后台运行，暂不能确认最终覆盖率。历史预览的统计不能表示 RAW 传感器曝光。
+- 运维说明见 server/docs/fork-capture-analysis.md。回退先执行 capture-analysis-rollback.sql 暂停消费并停对账，再回切兼容的 worker 和 API，保留派生结果和旧白平衡。交付目录 20261214-capture 保存核验摘要、结构备份和回退依据。仅回收本次临时测试容器、重复产物和已核对导入的本机镜像，保留共享缓存。
+
 2026-12-14｜Web 相册分组内的小标题拖动排序
 - 来源 dev ef9a8ae53，参照官方 v3.4.2 的 AlbumsList 和 AlbumsTable，未同步上游。保留 Fork 的分区、分组、个人小标题、普通与智能相簿混排及段内自定义顺序。相册路由、AlbumsList、album-heading-order、album-directory、album-category.query 和中英文文案支持在封面与列表中拖动整段小标题，无需修改相簿排序方式。支持鼠标、触屏、边缘滚动、Esc 取消及 Alt 方向键。筛选保留已排序的隐藏项位置，未标注相簿仍直接排在前面，少于两个可见标题时不显示手柄。
 - Go 各层 album_categories.go 通过 user_metadata 按账号和分组分别保存顺序。扩展 GET /api/fork/album-categories 的可选 headingOrders，新增 PUT /api/fork/album-categories/heading-order，校验当前组可见标题，使用原目录写锁。整段改名沿用原位置，合并保留目标位置，新标题接在已排序项后面。详见 openapi/README.md。未迁移数据库，未改变相簿成员、共享、照片、官方 API、SDK、worker 或原生客户端。

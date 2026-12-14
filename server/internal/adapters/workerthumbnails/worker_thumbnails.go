@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/histogram"
 	"github.com/mental1104/immich/server/internal/ports"
 	"io"
 	"log/slog"
@@ -77,7 +78,7 @@ func (s *Renderer) temporaryFile() (string, func() error, error) {
 }
 
 // native 在ctx下执行固定图片操作，输入/输出只通过本次打开FD借用；返回固定JSON，不经过shell。
-// output为空仅允许inspect，其他输出覆盖语义与原Sharp一致；取消等进程退出后关闭全部FD。
+// inspect 和 histogram 仅输出 JSON，其他输出覆盖语义与原 Sharp 一致；取消等进程退出后关闭全部 FD。
 func (s *Renderer) native(ctx context.Context, operation, input, output string, options ...string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -88,6 +89,11 @@ func (s *Renderer) native(ctx context.Context, operation, input, output string, 
 	}
 	defer source.Close()
 	files := []*os.File{source}
+	// 可选的额外统计通过私有环境变量启用，旧工具忽略它，保持原解码命令与输出兼容。
+	measure := operation == "decode-histogram"
+	if measure {
+		operation = "decode"
+	}
 	args := []string{"worker-thumbnails", operation, "/proc/self/fd/3"}
 	if output != "" {
 		target, err := os.OpenFile(output, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
@@ -102,6 +108,9 @@ func (s *Renderer) native(ctx context.Context, operation, input, output string, 
 	command := exec.CommandContext(ctx, s.binary, args...)
 	command.ExtraFiles = files
 	command.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "VIPS_CONCURRENCY=1", "LD_LIBRARY_PATH=/usr/local/lib:/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu", "FONTCONFIG_PATH=/etc/fonts", "MAGICK_CONFIGURE_PATH=/etc/ImageMagick"}
+	if measure {
+		command.Env = append(command.Env, "UNIMICH_THUMBNAIL_HISTOGRAM=1")
+	}
 	var stdout, stderr imageDiagnostics
 	command.Stdout = &stdout
 	command.Stderr = &stderr
@@ -210,7 +219,11 @@ func (s *Renderer) DecodeWorkerThumbnail(ctx context.Context, path string, optio
 			orientation = strconv.Itoa(int(value))
 		}
 	}
-	raw, err := s.native(ctx, "decode", path, output, options.Colorspace, boolOption(options.ProcessInvalidImages), orientation, strconv.Itoa(options.Size))
+	operation := "decode"
+	if options.HistogramSource != "" {
+		operation = "decode-histogram"
+	}
+	raw, err := s.native(ctx, operation, path, output, options.Colorspace, boolOption(options.ProcessInvalidImages), orientation, strconv.Itoa(options.Size))
 	if err != nil && ctx.Err() == nil && jpegSource(path) && !options.ProcessInvalidImages {
 		originalErr := err
 		raw, err = s.recoverJPEG(ctx, path, output, options.Colorspace, orientation, options.Size)
@@ -227,12 +240,31 @@ func (s *Renderer) DecodeWorkerThumbnail(ctx context.Context, path string, optio
 	var result struct {
 		Width, Height, Channels int
 		Premultiplied           bool
+		Histogram               json.RawMessage
 	}
 	if err = json.Unmarshal(raw, &result); err != nil {
 		_ = release()
 		return ports.WorkerThumbnailPixels{}, err
 	}
-	return ports.WorkerThumbnailPixels{Path: output, Width: result.Width, Height: result.Height, Channels: result.Channels, Premultiplied: result.Premultiplied, Release: release}, nil
+	pixels := ports.WorkerThumbnailPixels{Path: output, Width: result.Width, Height: result.Height, Channels: result.Channels, Premultiplied: result.Premultiplied, Release: release}
+	if options.HistogramSource != "" && len(result.Histogram) > 0 {
+		measured, cause := histogram.Decode(result.Histogram, options.HistogramSource, options.Colorspace)
+		if cause != nil {
+			slog.Warn("Ignoring invalid thumbnail histogram")
+		} else {
+			pixels.Histogram = measured
+		}
+	}
+	return pixels, nil
+}
+
+// PreviewHistogram 只读已有未编辑预览，统一按 sRGB 统计，不回写缓存或重新读取原片。
+func (s *Renderer) PreviewHistogram(ctx context.Context, path string) (*histogram.Result, error) {
+	raw, err := s.native(ctx, "histogram", path, "")
+	if err != nil {
+		return nil, err
+	}
+	return histogram.Decode(raw, histogram.Preview, "srgb")
 }
 
 // RenderWorkerThumbnail 在ctx下读取已解码像素，实际应用编辑/线性缩放/ICC/编码，path由原StorageCore派生。

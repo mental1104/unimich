@@ -806,6 +806,69 @@ type ForkAlbumGroupCategory struct {
 	CategoryId string
 }
 
+type ForkAssetCapture struct {
+	AssetID            string
+	SourceRevision     string
+	ExtractorVersion   int32
+	ExtractedAt        time.Time
+	WbMode             *string
+	WbVariant          *string
+	TemperatureK       *int16
+	WbShiftLayout      *string
+	WbShift1           pgtype.Numeric
+	WbShift2           pgtype.Numeric
+	WbFineTuneRaw      *string
+	WbSource           *string
+	CompensationEv     pgtype.Numeric
+	CompensationSource *string
+	MeteringMode       *string
+	AutoIso            *bool
+	StabilizationMode  *string
+	PictureProfile     *string
+	FocusMode          *string
+	AfAreaMode         *string
+	FocusAcquired      *bool
+	FocusResultSource  *string
+	AfStable           *bool
+	AfStableSource     *string
+	AfConfidence       *int32
+	FocusDistanceM     pgtype.Numeric
+	FocusNearM         pgtype.Numeric
+	FocusFarM          pgtype.Numeric
+}
+
+type ForkAssetCaptureRegion struct {
+	AssetID         string
+	Kind            string
+	Ordinal         int32
+	Source          string
+	PointCode       *string
+	ReferenceWidth  *int32
+	ReferenceHeight *int32
+	CenterX         *int32
+	CenterY         *int32
+	Width           *int32
+	Height          *int32
+	Diameter        *int32
+}
+
+type ForkAssetHistogram struct {
+	AssetID          string
+	SourceRevision   string
+	PixelSource      string
+	ColorSpace       string
+	AlgorithmVersion int32
+	Width            int32
+	Height           int32
+	PixelCount       int64
+	LumaBins         []int32
+	RedBins          []int32
+	GreenBins        []int32
+	BlueBins         []int32
+	Luma0Ratio       *float64
+	Luma255Ratio     *float64
+}
+
 type ForkAssetTaskStatus struct {
 	AssetId      string
 	TaskName     string
@@ -832,6 +895,26 @@ type ForkAssetVersion struct {
 	FileSize   int64
 	Recovery   []byte
 	CreatedAt  time.Time
+}
+
+type ForkCaptureControl struct {
+	Stage       string
+	Concurrency int32
+	Reconcile   bool
+}
+
+type ForkCaptureQueue struct {
+	Stage          string
+	AssetID        string
+	SourceRevision string
+	TargetVersion  int32
+	Generation     int32
+	Attempts       int32
+	Snapshot       []byte
+	Priority       bool
+	State          string
+	ReadyAt        time.Time
+	Failure        *string
 }
 
 type ForkContentCatalog struct {

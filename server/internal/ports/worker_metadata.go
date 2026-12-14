@@ -135,6 +135,7 @@ type WorkerMetadataReadAsset struct {
 // WorkerMetadataReadResult 是原getExifTags合并后的标签和可选主流/包；缺少probe时Format保持nil。
 type WorkerMetadataReadResult struct {
 	WhiteBalance     *whitebalance.Info `json:"-"`
+	CaptureSnapshot  []byte             `json:"-"`
 	WhiteBalanceRead bool               `json:"-"`
 	Parsed           WorkerMetadataParsedTags
 	Audio            *WorkerMetadataAudioStream
@@ -150,6 +151,7 @@ type WorkerMetadataReader interface {
 
 // WorkerMetadataAsset 是单资产提取所需的原数据库快照；BackupChecksum存在即走引用原片恢复，不改数据库原片路径。
 type WorkerMetadataAsset struct {
+	CaptureRevision    string `json:"-"`
 	WhiteBalanceSource string `json:"-"`
 	NoMediaStreams     bool   `json:"-"`
 	// ContentVersion 仅为本任务恢复路径标识，文件时间仍用逻辑资产时间，不写入数据库。
@@ -207,7 +209,7 @@ type WorkerMetadataWriteStore interface {
 	ReplaceWorkerMetadataTags(context.Context, string, []string) error
 	SkipWorkerMetadataTask(context.Context, string, time.Time) error
 	SaveWorkerMetadataLegacyCompletion(context.Context, string, time.Time) error
-	CompleteWorkerMetadataTask(context.Context, string, time.Time) error
+	CompleteWorkerMetadataTask(context.Context, string, time.Time, string, []byte) error
 }
 
 // WorkerMetadataFiles 对选中原片只读stat、恢复专属临时文件；返回cleanup只允许回收本次恢复文件。

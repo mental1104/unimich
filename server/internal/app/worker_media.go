@@ -25,16 +25,17 @@ type workerMediaTools struct {
 // mediaWorker 为缩略图、编辑、视频、派生迁移和模板共享图像/视频原语及媒体根。
 // 默认禁用的三个队列仍绑定完整主体供静态清单核对，不能由构造器自动启用。
 type mediaWorker struct {
-	queue      *application.WorkerThumbnailsQueueAll
-	asset      *application.WorkerAssetThumbnails
-	person     *application.WorkerPersonThumbnail
-	video      *application.WorkerVideo
-	migration  *application.WorkerFileMigration
-	template   *application.WorkerStorageTemplate
-	interfaces ports.WorkerVideoInterfaces
-	releases   []func() error
-	closeOnce  sync.Once
-	closeErr   error
+	captureRenderer *workerthumbnails.Renderer
+	queue           *application.WorkerThumbnailsQueueAll
+	asset           *application.WorkerAssetThumbnails
+	person          *application.WorkerPersonThumbnail
+	video           *application.WorkerVideo
+	migration       *application.WorkerFileMigration
+	template        *application.WorkerStorageTemplate
+	interfaces      ports.WorkerVideoInterfaces
+	releases        []func() error
+	closeOnce       sync.Once
+	closeErr        error
 }
 
 // newMediaWorker 借用共享pool/policy/清理生产端，构造真实固定工具适配并探测一次原硬件接口。
@@ -85,6 +86,8 @@ func newMediaWorker(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, 
 	w.releases = append(w.releases, thumbJobs.Close)
 	w.queue = application.NewWorkerThumbnailsQueueAll(store, policy, thumbJobs, clock)
 	w.asset = application.NewWorkerAssetThumbnails(store, policy, policy, renderer, video, paths, storage.WorkerFileMigrationFiles{}, files, cleanup, tools.ProcessInvalid)
+	w.captureRenderer = renderer
+	w.asset.OnHistogram = enqueueHistogram(store)
 	w.person = application.NewWorkerPersonThumbnail(store, policy, renderer, paths, storage.WorkerFileMigrationFiles{}, tools.ProcessInvalid)
 	w.interfaces, err = (storage.WorkerVideoDevices{}).ProbeWorkerVideoInterfaces(ctx)
 	if err != nil {

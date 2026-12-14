@@ -13,6 +13,8 @@
 #include <string>
 #include <string_view>
 
+#include "worker_histogram.hpp"
+
 namespace {
 
 /// 原服务仅允许的 ICC 颜色配置，不接受任意 profile 文件路径。
@@ -169,12 +171,15 @@ struct VipsMemoryDeleter {
 /// 落实 Sharp raw().toBuffer() 的 uchar 与元数据断开边界，不能直接串联全部延迟图像操作。
 /// @param image 已完成当前 Sharp 阶段的图像，借用到本函数返回。
 /// @return 自持有像素副本的新图像，原缓冲区通过 RAII 释放，无借用悬空。
-[[nodiscard]] vips::VImage RawBoundary(const vips::VImage& image) {
+[[nodiscard]] vips::VImage RawBoundary(const vips::VImage& image, worker_thumbnails::Histogram* histogram = nullptr) {
   const auto pixels = image.cast(VIPS_FORMAT_UCHAR);
   std::size_t length = 0;
   const std::unique_ptr<void, VipsMemoryDeleter> bytes(pixels.write_to_memory(&length));
   if (!bytes) {
     throw std::runtime_error("Unable to materialize image pixels");
+  }
+  if (histogram != nullptr) {
+    histogram->Measure(bytes.get(), length, pixels.width(), pixels.height(), pixels.bands());
   }
   VipsImage* const raw = vips_image_new_from_memory_copy(bytes.get(), length, pixels.width(),
       pixels.height(), pixels.bands(), VIPS_FORMAT_UCHAR);

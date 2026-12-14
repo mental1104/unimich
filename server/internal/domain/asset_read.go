@@ -3,6 +3,8 @@ package domain
 import (
 	"time"
 
+	"github.com/mental1104/immich/server/internal/capture"
+	"github.com/mental1104/immich/server/internal/histogram"
 	"github.com/mental1104/immich/server/internal/whitebalance"
 )
 
@@ -26,12 +28,21 @@ type AssetDetail struct {
 // AssetEXIF 是详情公开的 EXIF 子集，空字段保留 null，不含原恢复资料或隐藏的路径。
 type AssetEXIF struct {
 	WhiteBalance                                                                                      *whitebalance.Info
+	Capture                                                                                           *capture.Result
+	Histogram                                                                                         *AssetHistogram
 	Make, Model, Orientation, LensModel, ExposureTime, TimeZone, City, State, Country, ProjectionType *string
 	Width, Height, ISO, Rating                                                                        *int32
 	Size                                                                                              *int64
 	FNumber, FocalLength, Latitude, Longitude                                                         *float64
 	OriginalAt, ModifiedAt                                                                            *string
 	Description                                                                                       string
+}
+
+// AssetHistogram 的端点比例与通道数组来自相同统计版本。
+type AssetHistogram struct {
+	histogram.Result
+	Luma0Ratio   float64 `json:"luma0Ratio"`
+	Luma255Ratio float64 `json:"luma255Ratio"`
 }
 
 // AssetPerson 保存当前浏览者自己的命名人物版本，其他用户的人物名称不可泄露。

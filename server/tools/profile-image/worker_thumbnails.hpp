@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <optional>
@@ -14,7 +15,7 @@
 namespace {
 namespace worker_thumbnails {
 /// 固定渲染操作；原始像素只保存于任务自有中间文件，不承担资产身份或数据库逻辑。
-enum class Operation { Decode, Render, HashPixels, Inspect };
+enum class Operation { Decode, Render, HashPixels, Inspect, PreviewHistogram };
 /// 原第一个crop与非crop仿射矩阵的独立投影，保留原裁剪后再仿射的顺序。
 struct Crop { int x; int y; int width; int height; };
 /// 原Sharp调用传入的[a,b,c,d]四系数；平移由libvips默认边界处理，不接受外部变换名。
@@ -61,10 +62,11 @@ struct Command {
   return result;
 }
 /// 将固定CLI协议转换为具名命令；不读取环境或把任意字符串当作libvips操作。
-/// @param values 不含原程序名和worker-thumbnails前缀，从decode/render/hash-pixels/inspect开始。
+/// @param values 不含原程序名和worker-thumbnails前缀，从decode/render/hash-pixels/inspect/histogram开始。
 /// @return 完整请求；不匹配协议抛invalid_argument。
 [[nodiscard]] Command Parse(std::span<const std::string_view> values) {
   if(values.size()==2&&values[0]=="inspect")return {Operation::Inspect,std::filesystem::path(values[1]),{}};
+  if(values.size()==2&&values[0]=="histogram")return {Operation::PreviewHistogram,std::filesystem::path(values[1]),{}};
   if(values.size()<3)throw std::invalid_argument("Invalid worker image arguments");
   Command result{Operation::Decode,std::filesystem::path(values[1]),std::filesystem::path(values[2])};
   if(values[0]=="hash-pixels"){result.operation=Operation::HashPixels;result.edits=ParseEdits(values.subspan(3));return result;}
@@ -114,7 +116,16 @@ void WriteField(std::ostream& stream,std::uint32_t value){const std::array<char,
 void SaveRaw(const RawPixels& pixels,const std::filesystem::path& output){std::size_t length=0;const std::unique_ptr<void,VipsMemoryDeleter> bytes(pixels.image.write_to_memory(&length));std::ofstream stream(output,std::ios::binary|std::ios::trunc);if(!stream||!bytes)throw std::runtime_error("Unable to write worker pixels");stream.write("UMICRAW1",8);WriteField(stream,static_cast<std::uint32_t>(pixels.image.width()));WriteField(stream,static_cast<std::uint32_t>(pixels.image.height()));WriteField(stream,static_cast<std::uint32_t>(pixels.image.bands()));WriteField(stream,pixels.premultiplied?1U:0U);stream.write(static_cast<const char*>(bytes.get()),static_cast<std::streamsize>(length));if(!stream)throw std::runtime_error("Unable to write worker pixels");}
 /// 输出固定JSON元数据，原始路径、异常和任意元数据不会进入协议正文。
 /// @param pixels 已完成本次处理的raw像素，尺寸/通道来自真实解码器。
-void PrintInfo(const RawPixels& pixels){std::cout<<"{\"width\":"<<pixels.image.width()<<",\"height\":"<<pixels.image.height()<<",\"channels\":"<<pixels.image.bands()<<",\"premultiplied\":"<<(pixels.premultiplied?"true":"false")<<"}\n";}
+void PrintInfo(const RawPixels& pixels, const Histogram* histogram = nullptr) {
+  std::cout << "{\"width\":" << pixels.image.width() << ",\"height\":" << pixels.image.height()
+            << ",\"channels\":" << pixels.image.bands()
+            << ",\"premultiplied\":" << (pixels.premultiplied ? "true" : "false");
+  if (histogram != nullptr && histogram->HasPixels()) {
+    std::cout << ",\"histogram\":";
+    histogram->Write(std::cout);
+  }
+  std::cout << "}\n";
+}
 /// 在线性光下按原fit=inside缩小并保留alpha标志，outside继续复用已验证头像原语。
 /// @param input 当前裁剪/仿射后的图像；size为正整数，inside=false保持原outside语义。
 /// @return 断开的uchar raw像素及Sharp原标志。
@@ -145,7 +156,30 @@ void PrintInfo(const RawPixels& pixels){std::cout<<"{\"width\":"<<pixels.image.w
 }
 /// 解码、方向及可选preview缩放，复用同一ICC/raw顺序，输出可供多个编码操作共享的真实像素。
 /// @param request 已解析Decode请求，输出只属于当前Go任务。
-void Decode(const Command& request){auto decoded=Open(request.input,request.process_invalid);if(request.orientation&&*request.orientation>=1&&*request.orientation<=8)decoded.set(VIPS_META_ORIENTATION,*request.orientation);const auto pipeline=EnsureColour(decoded,PipelineColour(request.colour));const auto rotation=vips_image_get_orientation(decoded.get_image())>1?pipeline.copy_memory():pipeline;const auto oriented=rotation.autorot();RawPixels pixels{RawBoundary(ApplyProfile(oriented,request.colour)),false};if(request.size!=0)pixels=Transform(pixels,{},request.size,false);SaveRaw(pixels,request.output);PrintInfo(pixels);}
+void Decode(const Command& request) {
+  auto decoded = Open(request.input, request.process_invalid);
+  if (request.orientation && *request.orientation >= 1 && *request.orientation <= 8) {
+    decoded.set(VIPS_META_ORIENTATION, *request.orientation);
+  }
+  const auto pipeline = EnsureColour(decoded, PipelineColour(request.colour));
+  const auto rotation = vips_image_get_orientation(decoded.get_image()) > 1 ? pipeline.copy_memory() : pipeline;
+  const auto oriented = rotation.autorot();
+  // 统计发生在颜色变换之后、任何预览缩放之前。历史补提仅读取已有预览，不再生成衍生文件。
+  const bool previewOnly = request.operation == Operation::PreviewHistogram;
+  const char* const flag = std::getenv("UNIMICH_THUMBNAIL_HISTOGRAM");
+  Histogram histogram;
+  auto* const measure = previewOnly || (flag != nullptr && std::string_view(flag) == "1") ? &histogram : nullptr;
+  RawPixels pixels{RawBoundary(ApplyProfile(oriented, request.colour), measure), false};
+  if (previewOnly) {
+    if (histogram.HasPixels()) histogram.Write(std::cout);
+    else std::cout << "null";
+    std::cout << '\n';
+    return;
+  }
+  if (request.size != 0) pixels = Transform(pixels, {}, request.size, false);
+  SaveRaw(pixels, request.output);
+  PrintInfo(pixels, measure);
+}
 /// 将原raw像素编辑/缩放后按配置编码，JXL的tier允许preview/fullsize使用原0而thumbnail使用4。
 /// @param request 已解析Render请求，输入raw文件和输出由Go保持所有权。
 void Render(const Command& request){const auto pixels=Transform(LoadRaw(request.input),request.edits,request.size,false);const auto tagged=ApplyProfile(EnsureColour(RawInput(pixels),PipelineColour(request.colour)),request.colour);const Request encode{request.input,request.output,request.colour,request.format,request.size,request.quality,request.progressive};if(request.format!=Format::Jxl||request.tier==4)Encode(tagged,encode);else{const double q=request.quality;const double distance=q>=30?0.1+(100-q)*0.09:53.0/3000*q*q-23.0/20*q+25;tagged.jxlsave(request.output.c_str(),vips::VImage::option()->set("keep",VIPS_FOREIGN_KEEP_ICC)->set("distance",distance)->set("tier",request.tier)->set("effort",7)->set("lossless",false));}PrintInfo(pixels);}
@@ -154,6 +188,6 @@ void Render(const Command& request){const auto pixels=Transform(LoadRaw(request.
 void HashPixels(const Command& request){const auto pixels=Transform(LoadRaw(request.input),request.edits,100,true);auto image=EnsureColour(RawInput(pixels),VIPS_INTERPRETATION_sRGB);if(!image.has_alpha())image=image.bandjoin(255);image=image.cast(VIPS_FORMAT_UCHAR);std::size_t length=0;const std::unique_ptr<void,VipsMemoryDeleter> bytes(image.write_to_memory(&length));std::ofstream output(request.output,std::ios::binary|std::ios::trunc);if(!output||!bytes)throw std::runtime_error("Unable to write worker hash pixels");output.write(static_cast<const char*>(bytes.get()),static_cast<std::streamsize>(length));if(!output)throw std::runtime_error("Unable to write worker hash pixels");PrintInfo({image,false});}
 /// worker-thumbnails独立命令入口，共享程序生命周期由main持有，不改变原头像参数协议。
 /// @param argc/argv 只读借用，从操作名开始；返回0表示同步保存完成，错误向main传播。
-int Run(int argc,char* const argv[]){std::vector<std::string_view> values;for(int i=0;i<argc;++i)values.emplace_back(argv[i]);const auto request=Parse(values);switch(request.operation){case Operation::Decode:Decode(request);break;case Operation::Render:Render(request);break;case Operation::HashPixels:HashPixels(request);break;case Operation::Inspect:{const auto image=Open(request.input,true);std::cout<<"{\"width\":"<<image.width()<<",\"height\":"<<image.height()<<",\"isTransparent\":"<<(image.has_alpha()?"true":"false")<<"}\n";break;}}return 0;}
+int Run(int argc,char* const argv[]){std::vector<std::string_view> values;for(int i=0;i<argc;++i)values.emplace_back(argv[i]);const auto request=Parse(values);switch(request.operation){case Operation::PreviewHistogram:case Operation::Decode:Decode(request);break;case Operation::Render:Render(request);break;case Operation::HashPixels:HashPixels(request);break;case Operation::Inspect:{const auto image=Open(request.input,true);std::cout<<"{\"width\":"<<image.width()<<",\"height\":"<<image.height()<<",\"isTransparent\":"<<(image.has_alpha()?"true":"false")<<"}\n";break;}}return 0;}
 } // namespace worker_thumbnails
 } // namespace

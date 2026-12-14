@@ -27,6 +27,7 @@ type WorkerThumbnailVideo struct {
 
 // WorkerThumbnailAsset 固定本次业务快照，不过滤soft delete，BackupChecksum区分NULL与非NULL空bytea。
 type WorkerThumbnailAssetData struct {
+	CaptureRevision                                               string
 	ID, OwnerID, Type, Visibility, OriginalPath, OriginalFileName string
 	BackupChecksum, Thumbhash                                     []byte
 	Files                                                         []WorkerThumbnailFile

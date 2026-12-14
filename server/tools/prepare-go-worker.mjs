@@ -1,4 +1,5 @@
 import {prepareExiv2} from './prepare-exiv2.mjs';
+import {assertWorkerImageProtocol} from './worker-image-protocol.mjs';
 /** 从公开工具上下文与不可变worker镜像准备Go运行层，不读取运行容器或图库。
  * 参数为镜像sha256、工具目录、原生像素工具、排序工具、全新外部输出目录，全部路径须绝对。
  */
@@ -10,8 +11,7 @@ import {createHash,randomBytes} from 'node:crypto';
 const [source,tools,native,unicode,output]=process.argv.slice(2);
 assert.match(source||'',/^sha256:[a-f0-9]{64}$/);for(const v of [tools,native,unicode,output])assert(path.isAbsolute(v||''));assert(!fs.existsSync(output),'Fresh output required');
 const root=path.resolve(import.meta.dirname,'../..');assert(!output.startsWith(root+'/'),'External output required');
-// worker的中间像素协议必须匹配当前Go适配器；旧头像/早期worker工件不具备此帧标识，禁止混装。
-assert(fs.readFileSync(native).includes(Buffer.from('UMICRAW1')),'Current worker raw-pixel protocol required; rebuild native image tool');
+assertWorkerImageProtocol(native);
 assert.equal(JSON.parse(execFileSync('docker',['image','inspect',source]))[0].Id,source);
 fs.mkdirSync(output,{recursive:true,mode:0o700});fs.chmodSync(output,0o700);
 const layers=['postgres-runtime','compression-runtime','profile-image-runtime','panorama-runtime','search-unicode-runtime','photo-edit-metadata-runtime','photo-edit-image-runtime','restic-runtime','restic-proxy-runtime','identity','certs','notices','build-versions'];

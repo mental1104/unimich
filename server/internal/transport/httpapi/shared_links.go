@@ -39,6 +39,11 @@ func sanitizedAsset(dto assetResponse) sanitizedSharedAsset {
 // assetViewDTO 将 row 按 actor 分享策略映射；普通用户继续使用原详情 DTO，匿名不返回 owner/任务/人物。
 func assetViewDTO(row domain.AssetDetail, actor domain.Actor) any {
 	dto := assetDTO(row, actor)
+	// 只有允许查看 EXIF 的单张照片详情返回拍摄参数和直方图，避免扩大列表及同步响应。
+	if row.Type == "IMAGE" && dto.EXIF != nil && (actor.SharedLink == nil || actor.SharedLink.ShowMetadata) {
+		dto.EXIF.Capture = row.EXIF.Capture
+		dto.EXIF.Histogram = row.EXIF.Histogram
+	}
 	if actor.SharedLink == nil {
 		return dto
 	}

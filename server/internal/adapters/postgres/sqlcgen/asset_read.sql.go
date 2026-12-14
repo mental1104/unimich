@@ -414,18 +414,58 @@ func (q *Queries) MediaReadableOwner(ctx context.Context, arg MediaReadableOwner
 }
 
 const photoDetailWithBalance = `-- name: PhotoDetailWithBalance :one
-SELECT a.id, a."ownerId", a.type, a."originalPath", a."fileCreatedAt", a."fileModifiedAt", a."isFavorite", a.duration, a.checksum, a."livePhotoVideoId", a."updatedAt", a."createdAt", a."originalFileName", a.thumbhash, a."isOffline", a."libraryId", a."isExternal", a."deletedAt", a."localDateTime", a."stackId", a."duplicateId", a.status, a."updateId", a.visibility, a.width, a.height, a."isEdited", a."checksumAlgorithm", a.is_raw, a."contentChecksum", a."clientChecksum", a."backupMetadata", a."backupOriginalPath", a."backupChecksum", a."backupSourceId",w.value AS white_balance
+SELECT a.id, a."ownerId", a.type, a."originalPath", a."fileCreatedAt", a."fileModifiedAt", a."isFavorite", a.duration, a.checksum, a."livePhotoVideoId", a."updatedAt", a."createdAt", a."originalFileName", a.thumbhash, a."isOffline", a."libraryId", a."isExternal", a."deletedAt", a."localDateTime", a."stackId", a."duplicateId", a.status, a."updateId", a.visibility, a.width, a.height, a."isEdited", a."checksumAlgorithm", a.is_raw, a."contentChecksum", a."clientChecksum", a."backupMetadata", a."backupOriginalPath", a."backupChecksum", a."backupSourceId", w.value AS white_balance,
+    CASE WHEN c.source_revision = fork_capture_revision(a)::text THEN
+      nullif(json_strip_nulls(json_build_object(
+        'wbMode',c.wb_mode,'wbVariant',c.wb_variant,'temperatureK',c.temperature_k,
+        'wbShiftLayout',c.wb_shift_layout,'wbShift1',c.wb_shift_1,'wbShift2',c.wb_shift_2,
+        'wbFineTuneRaw',c.wb_fine_tune_raw,'wbSource',c.wb_source,
+        'compensationEv',c.compensation_ev,'compensationSource',c.compensation_source,
+        'meteringMode',c.metering_mode,'autoIso',c.auto_iso,
+        'stabilizationMode',c.stabilization_mode,'pictureProfile',c.picture_profile,
+        'focusMode',c.focus_mode,'afAreaMode',c.af_area_mode,
+        'focusAcquired',c.focus_acquired,'focusResultSource',c.focus_result_source,
+        'afStable',c.af_stable,'afStableSource',c.af_stable_source,'afConfidence',c.af_confidence,
+        'focusDistanceM',c.focus_distance_m,'focusNearM',c.focus_near_m,'focusFarM',c.focus_far_m,
+        'regions',(SELECT json_agg(json_build_object(
+            'kind',r.kind,'ordinal',r.ordinal,'source',r.source,'pointCode',r.point_code,
+            'referenceWidth',r.reference_width,'referenceHeight',r.reference_height,
+            'centerX',r.center_x,'centerY',r.center_y,'width',r.width,'height',r.height,'diameter',r.diameter
+        ) ORDER BY r.kind,r.ordinal) FROM fork_asset_capture_region r WHERE r.asset_id=c.asset_id)
+      ))::text, '{}')
+    END::json AS capture,
+    h.pixel_source, h.color_space, h.algorithm_version, h.pixel_count,
+    h.width AS histogram_width, h.height AS histogram_height,
+    h.luma_bins, h.red_bins, h.green_bins, h.blue_bins, h.luma0_ratio, h.luma255_ratio
 FROM public.asset a
-LEFT JOIN public.asset_metadata w ON w."assetId"=a.id AND w.key='fork.white-balance' AND a.type='IMAGE'
+LEFT JOIN fork_asset_capture c ON c.asset_id=a.id AND a.type='IMAGE'
+LEFT JOIN public.asset_metadata w ON w."assetId"=a.id AND w.key='fork.white-balance'
+    AND a.type='IMAGE' AND c.asset_id IS NULL
+LEFT JOIN fork_asset_histogram h ON h.asset_id=a.id AND a.type='IMAGE'
+    AND h.source_revision=fork_capture_revision(a)::text
 WHERE a.id=$1
 `
 
 type PhotoDetailWithBalanceRow struct {
-	Asset        Asset
-	WhiteBalance []byte
+	Asset            Asset
+	WhiteBalance     []byte
+	Capture          []byte
+	PixelSource      *string
+	ColorSpace       *string
+	AlgorithmVersion *int32
+	PixelCount       *int64
+	HistogramWidth   *int32
+	HistogramHeight  *int32
+	LumaBins         []int32
+	RedBins          []int32
+	GreenBins        []int32
+	BlueBins         []int32
+	Luma0Ratio       *float64
+	Luma255Ratio     *float64
 }
 
-// 单张详情才读取白平衡。保留批量检索、同步和内部读取原有投影。
+// 仅单张照片详情读取拍摄参数。主行和区域取自同一快照，在查询投影中组装可选响应。
+// 旧白平衡仅在尚无结构化结果时兜底，原片变更或成功提取为空时不再复活旧值。
 func (q *Queries) PhotoDetailWithBalance(ctx context.Context, id string) (PhotoDetailWithBalanceRow, error) {
 	row := q.db.QueryRow(ctx, photoDetailWithBalance, id)
 	var i PhotoDetailWithBalanceRow
@@ -466,6 +506,19 @@ func (q *Queries) PhotoDetailWithBalance(ctx context.Context, id string) (PhotoD
 		&i.Asset.BackupChecksum,
 		&i.Asset.BackupSourceId,
 		&i.WhiteBalance,
+		&i.Capture,
+		&i.PixelSource,
+		&i.ColorSpace,
+		&i.AlgorithmVersion,
+		&i.PixelCount,
+		&i.HistogramWidth,
+		&i.HistogramHeight,
+		&i.LumaBins,
+		&i.RedBins,
+		&i.GreenBins,
+		&i.BlueBins,
+		&i.Luma0Ratio,
+		&i.Luma255Ratio,
 	)
 	return i, err
 }
