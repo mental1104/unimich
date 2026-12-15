@@ -1,3 +1,8 @@
+2026-12-15 | Web 实况图详情自动预览一次
+- 来源 dev b0440723c，沿用官方 v3.4.2，未同步上游。AssetViewer.svelte 在照片上静音播放一次关联视频，结束、播放失败或放大时回到静态照片，切走后再次打开可重新预览。遵循自动播放偏好，保留手动播放、普通视频循环和幻灯片行为。未改 API、SDK、数据库或原生端。
+- Mac mini 隔离构建 Web 3.4.2，ESLint、tsc、svelte-check 通过。photo-viewer.spec.ts 在本地生产构建和 NAS 已部署页面各通过 6 项 Chromium 测试，使用模拟接口与合成视频，覆盖单次播放、失败、偏好、切换返回及照片缩放。真实图库、Safari、原生客户端未验证。
+- NAS 1494 个文件摘要通过，服务重启后入口 b476f96fc665 与构建一致且健康。清理本轮隔离副本和包约 250 MiB，保留共享依赖。预览或查看器回归时恢复 web-live-once-20261215/previous.tar.gz 并重启服务。
+
 2026-12-15 | 摄影探索人像构图工作台与变焦筛选
 - 基于 dev e3570c81b，沿用官方 v3.4.2，未同步上游。PortraitBoard、PortraitZoom、GearDashboard、ExampleStage、EvidencePhoto 和 PortraitDistances 增加深色样片区、图库分类封面、十张以内胶卷、构图线开关、放大复盘和标准查看器入口。居中按中线显示偏移，保留肩髋、点景与原有复盘条件。相关照片用独立标签页保留查询，包含镜头、机身、焦距、景别与位置。
 - Go photography_research、photography_fields、portrait_study 与 Web 查询类型扩展既有 Fork 查询，按需取封面、分布、边缘、九宫格、黄金分割与热力图。支持实际焦距闭区间及按登记画幅估算的等效焦距。沿用访问范围和版本检查，无官方 API、SDK、数据库迁移、原生端或模型变化。同步中英文文案及 fork-framing.md。

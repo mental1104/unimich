@@ -21,9 +21,9 @@
   import { getPersonAssetActions } from '#lib/services/person.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
-  import { alwaysLoadOriginalVideo } from '#lib/stores/preferences.store.ts';
+  import { alwaysLoadOriginalVideo, autoPlayVideo } from '#lib/stores/preferences.store.ts';
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
-  import { getSharedLink, handlePromiseError } from '#lib/utils.ts';
+  import { getAssetPlaybackUrl, getSharedLink, handlePromiseError } from '#lib/utils.ts';
   import type { OnUndoDelete } from '#lib/utils/actions.ts';
   import { navigateToAsset } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -129,6 +129,37 @@
   const visibleStackAssets = $derived(stack?.assets.filter(({ id }) => !stackAssetIds || stackAssetIds.has(id)) ?? []);
 
   const asset = $derived(previewStackedAsset ?? cursor.current);
+  // 仅随当前照片切换重置，刷新详情、悬停叠放缩略图或退出编辑均不重播。
+  const currentId = $derived(cursor.current.id);
+  let motionPreview = $state<string>();
+  $effect.pre(() => {
+    const id = currentId;
+    untrack(() => {
+      assetViewerManager.isPlayingMotionPhoto = false;
+      motionPreview =
+        $autoPlayVideo && $slideshowState === SlideshowState.None && !assetViewerManager.isShowEditor ? id : undefined;
+    });
+  });
+
+  function playPreview(video: HTMLVideoElement, id: string) {
+    let active = true;
+    const finish = () => {
+      if (active && motionPreview === id) motionPreview = undefined;
+    };
+    video.addEventListener('ended', finish);
+    video.addEventListener('error', finish);
+    void video.play().catch(finish);
+    return {
+      destroy() {
+        video.removeEventListener('ended', finish);
+        video.removeEventListener('error', finish);
+        finish();
+        active = false;
+        video.pause();
+      },
+    };
+  }
+
   const sharedLink = getSharedLink();
   const canReadMetadata = $derived(
     asset.hasMetadata && (!authManager.isSharedLink || sharedLink?.showMetadata !== false),
@@ -281,6 +312,7 @@
 
   onDestroy(() => {
     activityManager.reset();
+    assetViewerManager.isPlayingMotionPhoto = false;
     assetViewerManager.resetPanelState();
     syncAssetViewerOpenClass(false);
     preloadManager.destroy();
@@ -752,6 +784,18 @@
       <CropArea {asset} />
     {:else if viewerKind === 'PhotoViewer'}
       <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {onSwipe} {review} />
+      {#if motionPreview === asset.id && asset.livePhotoVideoId && !previewStackedAsset && !assetViewerManager.isShowEditor && assetViewerManager.zoom <= 1 && $slideshowState === SlideshowState.None}
+        {#key asset.id}
+          <video
+            use:playPreview={asset.id}
+            class="pointer-events-none absolute inset-0 size-full bg-black object-contain opacity-0"
+            src={getAssetPlaybackUrl({ id: asset.livePhotoVideoId, cacheKey: asset.thumbhash })}
+            muted
+            playsinline
+            onplaying={(event) => event.currentTarget.classList.remove('opacity-0')}
+          ></video>
+        {/key}
+      {/if}
     {:else if viewerKind === 'VideoViewer'}
       <VideoViewer
         {asset}

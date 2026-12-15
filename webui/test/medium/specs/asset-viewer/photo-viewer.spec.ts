@@ -2,6 +2,7 @@ import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 const zoomIn = async (page: Page) => {
   const { width, height } = page.viewportSize()!;
@@ -17,6 +18,69 @@ test.describe('photo viewer', () => {
       if (location.protocol.startsWith('http')) localStorage.setItem('immich.scene-stacks', 'false');
     });
   });
+  test('plays a muted live photo once and returns to the still', async ({ page, data, api, app }) => {
+    const asset = factory.asset({ livePhotoVideoId: factory.asset().id });
+    data.addAssets(asset);
+    api.on({
+      playAssetVideo: () => ({ body: readFileSync('test/medium/fixtures/panorama.mp4'), contentType: 'video/mp4' }),
+    });
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    const video = page.getByTestId('viewer-content').locator('video');
+    await expect(video).toHaveCSS('opacity', '1');
+    await expect(video).toHaveJSProperty('muted', true);
+    await expect(video).toHaveJSProperty('loop', false);
+    await expect(video).toHaveCount(0);
+    await expect(app.viewer.image('preview')).toBeVisible();
+    expect(api.playAssetVideo.calls).toHaveLength(1);
+  });
+
+  test('keeps the still when live playback fails', async ({ page, data, api, app, logger }) => {
+    const asset = factory.asset({ livePhotoVideoId: factory.asset().id });
+    data.addAssets(asset);
+    api.on({ playAssetVideo: () => ({ status: 404 }) });
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await expect.poll(() => api.playAssetVideo.calls.length).toBe(1);
+    await expect(page.getByTestId('viewer-content').locator('video')).toHaveCount(0);
+    expect(logger.error).toHaveBeenCalledWith(/404/);
+    await expect(app.viewer.image('preview')).toBeVisible();
+  });
+
+  test('respects the autoplay preference for live photos', async ({ page, data, api, app }) => {
+    const asset = factory.asset({ livePhotoVideoId: factory.asset().id });
+    data.addAssets(asset);
+    await page.addInitScript((id) => {
+      if (location.pathname.endsWith(id)) localStorage.setItem('auto-play-video', 'false');
+    }, asset.id);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+    expect(api.playAssetVideo.calls).toHaveLength(0);
+    await page.evaluate(() => localStorage.removeItem('auto-play-video'));
+  });
+
+  test('stops on navigation and previews again on return', async ({ page, data, api, app }) => {
+    const live = factory.asset({
+      livePhotoVideoId: factory.asset().id,
+      fileCreatedAt: '2025-04-02T12:00:00.000Z',
+      localDateTime: '2025-04-02T12:00:00.000Z',
+    });
+    const still = factory.asset({
+      fileCreatedAt: '2025-04-01T12:00:00.000Z',
+      localDateTime: '2025-04-01T12:00:00.000Z',
+    });
+    data.addAssets([live, still]);
+    api.on({
+      playAssetVideo: () => ({ body: readFileSync('test/medium/fixtures/panorama.mp4'), contentType: 'video/mp4' }),
+    });
+    await page.goto(Route.viewAsset({ id: live.id }));
+    const video = page.getByTestId('viewer-content').locator('video');
+    await expect(video).toHaveCSS('opacity', '1');
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(still);
+    await expect(video).toHaveCount(0);
+    await app.viewer.previousButton.click();
+    await expect(video).toHaveCSS('opacity', '1');
+  });
+
   test('loads the original when zoomed and right-click targets the image', async ({ page, data, api, app }) => {
     const asset = factory.asset();
     data.addAssets(asset);
