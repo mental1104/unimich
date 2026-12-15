@@ -26,7 +26,7 @@ func exploreInput(r *http.Request) (*domain.ExploreQuery, error) {
 	}
 	q.Seed = *seed
 	switch q.Mode {
-	case "covers":
+	case "covers", "topics":
 		if len(input) != 2 {
 			return nil, invalidBody()
 		}
@@ -36,7 +36,7 @@ func exploreInput(r *http.Request) (*domain.ExploreQuery, error) {
 		}
 	case "page":
 		if json.Unmarshal(input["theme"], &q.Theme) != nil ||
-			!oneOf(q.Theme, "all", "night", "portrait", "mountains", "snow", "water", "plants", "animals", "architecture", "food") {
+			!validExploreTheme(q.Theme, "all", "night", "portrait", "mountains", "snow", "water", "plants", "animals", "architecture", "food") {
 			return nil, invalidBody()
 		}
 		delete(input, "mode")
@@ -62,13 +62,19 @@ func exploreInput(r *http.Request) (*domain.ExploreQuery, error) {
 	return q, nil
 }
 
+func validExploreTheme(theme string, legacy ...string) bool {
+	_, ok := domain.SemanticTopic(theme)
+	return ok || oneOf(theme, legacy...)
+}
+
 func (s *Server) searchForkExplore(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
 	w.Header().Set("Cache-Control", "private, no-store")
 	q, err := exploreInput(r)
 	if err != nil {
 		return err
 	}
-	if actor.SharedLink == nil && q.Theme != "all" {
+	_, semantic := domain.SemanticTopic(q.Theme)
+	if actor.SharedLink == nil && q.Theme != "all" && q.Mode != "topics" && !semantic {
 		if s.smartSearch != nil {
 			q.Model, q.Vectors, err = s.smartSearch.ExploreVectors(r.Context())
 		}
@@ -88,7 +94,7 @@ func (s *Server) searchForkExplore(w http.ResponseWriter, r *http.Request, actor
 		return err
 	}
 	switch q.Mode {
-	case "covers":
+	case "covers", "topics":
 		themes := make(map[string]domain.ExploreTheme, len(page.ExploreThemes))
 		for name, theme := range page.ExploreThemes {
 			if theme.IDs == nil {

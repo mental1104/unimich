@@ -135,6 +135,8 @@ type ExploreQuery struct {
 
 // ExploreTheme 的总量来自全部命中项，IDs 只提供封面轮换候选。
 type ExploreTheme struct {
+	ZH    string   `json:"zh,omitempty"`
+	EN    string   `json:"en,omitempty"`
 	Total int      `json:"total"`
 	IDs   []string `json:"ids"`
 }

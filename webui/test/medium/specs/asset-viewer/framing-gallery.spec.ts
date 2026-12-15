@@ -62,6 +62,7 @@ async function gallery(context: BrowserContext, data: MockData, rejectFirst = fa
   const writes: Correction[] = [];
   await context.route('**/api/fork/search/explore', (route) => {
     const { mode } = route.request().postDataJSON();
+    if (mode === 'topics') return route.fulfill({ json: { themes: {} } });
     if (mode === 'covers') {
       const cover = { ids: assets.map((asset) => asset.id), total: assets.length };
       return route.fulfill({ json: { themes: { all: cover, snow: cover, portrait: cover } } });
@@ -268,4 +269,37 @@ test('legacy Explore themes preserve their selected photo across redirect', asyn
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(Route.explore(theme));
   }
+});
+
+test('semantic topics shuffle independently and open the shared explore gallery', async ({ page, context, data }) => {
+  const { assets } = await gallery(context, data);
+  const seeds: number[] = [];
+  const pages: string[] = [];
+  await context.route('**/api/fork/search/explore', (route) => {
+    const input = route.request().postDataJSON();
+    if (input.mode === 'topics') {
+      seeds.push(input.seed);
+      return route.fulfill({
+        json: {
+          themes: { 'semantic:dog': { zh: '狗', en: 'dog', total: assets.length, ids: assets.map((a) => a.id) } },
+        },
+      });
+    }
+    pages.push(input.theme);
+    return route.fulfill({ json: { items: assets, total: assets.length, hasNext: false } });
+  });
+  await page.goto(Route.explore());
+  const block = page.getByTestId('explore-topics');
+  const card = block.getByRole('link', { name: 'dog' });
+  await expect(card).toHaveAttribute('href', Route.explore('semantic:dog'));
+  await expect(block).toContainText(String(assets.length));
+  await block.getByRole('button').click();
+  await expect.poll(() => new Set(seeds).size).toBe(2);
+  await card.click();
+  await expect(page).toHaveURL(Route.explore('semantic:dog'));
+  await expect.poll(() => pages).toEqual(['semantic:dog']);
+  await expect(page.getByRole('main').getByText('dog', { exact: true }).first()).toBeVisible();
+  await page.goBack();
+  await expect(card).toBeVisible();
+  await expect.poll(() => new Set(seeds).size).toBeGreaterThan(2);
 });

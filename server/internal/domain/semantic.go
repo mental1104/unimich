@@ -81,3 +81,16 @@ type SemanticProgress struct {
 	Retries   int  `json:"retries"`
 	Paused    bool `json:"paused"`
 }
+
+// 词条 ID 与旧摄影专题分开，避免雪山、美食等同名主题改变旧链接的含义。
+func SemanticTopic(theme string) (Concept, bool) {
+	id, ok := strings.CutPrefix(theme, "semantic:")
+	if ok {
+		for _, c := range Concepts {
+			if c.ID == id && c.Formal < 1 {
+				return c, true
+			}
+		}
+	}
+	return Concept{}, false
+}

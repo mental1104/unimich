@@ -74,11 +74,22 @@ export async function exploreCovers(
   seed: number,
   signal: AbortSignal,
 ): Promise<{ themes: Record<string, { ids: string[]; total: number }>; themesUnavailable?: boolean }> {
+  return readExploreCovers('covers', seed, signal);
+}
+
+export async function exploreTopics(
+  seed: number,
+  signal: AbortSignal,
+): Promise<{ themes: Record<string, { ids: string[]; total: number; zh: string; en: string }> }> {
+  return readExploreCovers('topics', seed, signal);
+}
+
+async function readExploreCovers(mode: 'topics' | 'covers', seed: number, signal: AbortSignal) {
   const response = await fetch(`${getBaseUrl()}/fork/search/explore`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'covers', seed }),
+    body: JSON.stringify({ mode, seed }),
     signal,
   });
   if (!response.ok) throw new Error(`Explore covers failed: ${response.status}`);

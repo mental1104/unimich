@@ -227,8 +227,16 @@ func (s *MediaStore) searchExplore(ctx context.Context, owner string, q *domain.
 	if q.Mode == "covers" && q.Theme == "all" {
 		return s.exploreCovers(ctx, owner, q.Seed, &exploreCatalog{})
 	}
+	if q.Mode == "topics" {
+		return s.semanticCovers(ctx, owner, q.Seed)
+	}
 	var ids []string
-	if q.Theme != "all" {
+	if c, ok := domain.SemanticTopic(q.Theme); ok {
+		err := s.pool.QueryRow(ctx, "select coalesce(array_agg(id::text),'{}') from ("+semanticPhotos+") hits", owner, []string{c.ID}, domain.SemanticModel).Scan(&ids)
+		if err != nil || len(ids) == 0 {
+			return result, 0, err
+		}
+	} else if q.Theme != "all" {
 		catalog, err := s.exploreCatalogFor(ctx, owner, q)
 		if err != nil {
 			return result, 0, err
@@ -288,6 +296,44 @@ func (s *MediaStore) exploreCovers(ctx context.Context, owner string, seed uint3
 			if mask&(1<<i) != 0 {
 				add(name, id)
 			}
+		}
+	}
+	return domain.SearchPage{ExploreThemes: themes}, 0, rows.Err()
+}
+
+// 封面与详情只读正式命中及本人确认。反馈覆盖自动结果，不扩展到字面或候选。
+const semanticPhotos = `SELECT m.term,a.id FROM fork_semantic_match m
+ JOIN fork_semantic_recipe r ON r.id=m.term AND r.epoch=m.epoch
+ JOIN fork_semantic_state st ON st.asset=m.asset AND st.model=$3
+ JOIN asset a ON a.id=m.asset AND st.image=a.checksum
+ WHERE ` + exploreVisible + ` AND m.formal AND m.term=ANY($2::text[])
+ AND NOT EXISTS (SELECT FROM fork_semantic_feedback f WHERE f.owner=$1 AND f.asset=m.asset AND f.term=m.term)
+ UNION ALL SELECT f.term,a.id FROM fork_semantic_feedback f JOIN asset a ON a.id=f.asset
+ WHERE ` + exploreVisible + ` AND f.owner=$1 AND f.confirmed AND f.term=ANY($2::text[])`
+
+func (s *MediaStore) semanticCovers(ctx context.Context, owner string, seed uint32) (domain.SearchPage, int64, error) {
+	var terms []string
+	for _, c := range domain.Concepts {
+		if c.Formal < 1 {
+			terms = append(terms, c.ID)
+		}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT term,count(*),(array_agg(id::text ORDER BY hashtextextended(id::text,$4),id))[1:8] FROM (`+semanticPhotos+`) hits GROUP BY term`, owner, terms, domain.SemanticModel, int64(seed))
+	if err != nil {
+		return domain.SearchPage{}, 0, err
+	}
+	defer rows.Close()
+	themes := map[string]domain.ExploreTheme{}
+	for rows.Next() {
+		var id string
+		var t domain.ExploreTheme
+		if err = rows.Scan(&id, &t.Total, &t.IDs); err != nil {
+			return domain.SearchPage{}, 0, err
+		}
+		key := "semantic:" + id
+		if c, ok := domain.SemanticTopic(key); ok {
+			t.ZH, t.EN = c.ZH, c.EN
+			themes[key] = t
 		}
 	}
 	return domain.SearchPage{ExploreThemes: themes}, 0, rows.Err()

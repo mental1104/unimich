@@ -65,6 +65,7 @@ test('explore uses persisted photography research, drills buckets and restores t
     });
   });
   await context.route('**/api/fork/framing**', (route) => route.fulfill({ json: { items: [], nextOffset: null } }));
+  await context.route('**/api/fork/search/explore', (route) => route.fulfill({ json: { themes: {} } }));
   await page.goto(Route.explore());
   await expect(page.getByTestId('explore-photography')).toHaveAttribute('href', Route.photography());
   await expect(page.getByTestId('research-photos')).toHaveCount(0);

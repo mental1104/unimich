@@ -1,3 +1,8 @@
+2026-12-15 | Web 探索在摄影研究下方展示随机照片主题
+- 来源 dev 5f8680fac，沿用官方 v3.4.2，未同步上游。Fork search_explore、domain 与 Web explore、collection.query、三语文案扩展 POST /api/fork/search/explore 的 topics 模式和 semantic:ID 专题。仅查本人有效时间线照片，按正式识别和个人反馈筛选，忽略候选、字面匹配、过期结果及空主题。每次进入和换一批重排并随机取封面，复用 SearchResults、原有随机游标与查看器。旧专题、官方 API、数据库结构、Worker、原生端不变。
+- HTTP race 与 Linux amd64 vet 通过，隔离 PostgreSQL 17 测试权限、反馈、空集和游标通过，旧向量分支因无 vector 扩展跳过。Web 定向 ESLint、tsc、Svelte（忽略 state_referenced_locally）、Vite 和 Chromium 11 项通过。NAS API topics-1215-api-r1 健康，Web cd1f2946cd52，匿名 401。真实图库只读 SQL 验证两次种子下 18 个主题首图均不同。登录 Safari Web App 3.4.2 验证 18 项、换一批、日照金山详情 10 项、返回重排。未验证原生端或全部主题逐页遍历。
+- 异常时用 NAS /volume2/docker/immich/topics-1215/previous.yml 和 web-topics-20261215/previous.tar.gz 恢复 API 和 Web，保留数据库。
+
 2026-12-15 | iPhone 与 iPad 地图四视角
 - 从 dev 8e4eb8c75 开发，官方基线 v3.4.2，无上游同步。延续 Fork 原生 Swift 客户端，地图沿用现有 MapLibre 底图和本地已接受代际，不修改 API、Go、Web、数据库结构、官方客户端、账号偏好或备份。
 - LibraryDirectoryView / LibraryPlacesMap 接入照片、数量、热力与城市切换，沿用当前区域与地点列表。照片和数量共用屏幕聚合，点标记按成员 ID 限定目录。SQLiteLibraryIndexStore 读取本人时间线非回收站照片与视频，保留同点成员；选区检索继续使用边界框，精确分组不把边界框当成成员集合。

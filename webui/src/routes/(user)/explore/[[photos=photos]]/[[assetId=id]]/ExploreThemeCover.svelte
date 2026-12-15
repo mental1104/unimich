@@ -97,7 +97,7 @@
 
 <a
   bind:this={frame}
-  href={Route.explore(hero ? 'all' : name, current)}
+  href={albumId.startsWith('semantic:') ? Route.explore(albumId) : Route.explore(hero ? 'all' : name, current)}
   aria-label={name}
   class="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
 >

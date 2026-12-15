@@ -101,6 +101,33 @@ INSERT INTO album_asset SELECT b.id,a.id FROM album b JOIN asset a
 		return got
 	}
 	all := pages(0, "", nil, 257)
+	t.Run("semantic topics", func(t *testing.T) {
+		exec(t, fmt.Sprintf(`alter table asset add column checksum bytea default 'x';
+ create temp table fork_semantic_recipe(id text,epoch int);
+ create temp table fork_semantic_state(asset uuid,image bytea,model text);
+ create temp table fork_semantic_match(term text,asset uuid,epoch int,formal boolean);
+ create temp table fork_semantic_feedback(owner uuid,asset uuid,term text,confirmed boolean);
+ insert into fork_semantic_recipe values('dog',2),('portrait',1);
+ insert into fork_semantic_state select id,checksum,'%s' from asset;
+ insert into fork_semantic_match select 'dog',id,2,n<>256 from asset;
+ insert into fork_semantic_match select 'portrait',id,1,true from asset;
+ update fork_semantic_match set epoch=1 where asset='%s';
+ update fork_semantic_state set image='stale' where asset='%s';
+ insert into fork_semantic_feedback values('%s','%s','dog',false),('%s','%s','dog',true);`, domain.SemanticModel, id(254), id(255), owner, id(257), owner, id(256)))
+		home, _, err := s.semanticCovers(ctx, owner, 12)
+		dogs := home.ExploreThemes["semantic:dog"]
+		if err != nil || len(home.ExploreThemes) != 1 || dogs.Total != 254 || len(dogs.IDs) != 8 || dogs.ZH != "狗" {
+			t.Fatal(err, home)
+		}
+		other, _, err := s.semanticCovers(ctx, id(501), 12)
+		if err != nil || other.ExploreThemes["semantic:dog"].Total != 1 {
+			t.Fatal(err, other)
+		}
+		empty, n, err := s.searchExplore(ctx, owner, &domain.ExploreQuery{Mode: "page", Theme: "semantic:cat"})
+		if err != nil || n != 0 || len(empty.Items) != 0 {
+			t.Fatal("empty theme", err, n)
+		}
+	})
 	if !slices.Equal(all, pages(0, "", nil, 257)) || slices.Equal(all, pages(4294967295, "", nil, 257)) {
 		t.Fatal("unexpected seed behavior")
 	}

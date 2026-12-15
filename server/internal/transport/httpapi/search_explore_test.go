@@ -81,6 +81,10 @@ func TestForkExploreHTTP(t *testing.T) {
 		t.Fatal(raw, f.query)
 	}
 	call(ids, 503)
+	call(`{"mode":"topics","seed":1}`, 200)
+	call(`{"mode":"page","theme":"semantic:dog","seed":1}`, 200)
+	call(`{"mode":"page","theme":"semantic:portrait","seed":1}`, 400)
+	call(`{"mode":"topics","owner":"user","seed":1}`, 400)
 	call(`{"mode":"page","theme":"snow","seed":1}`, 503)
 	call(`{"mode":"page","theme":"all","seed":1}`, 200)
 	f.query, f.owner = nil, ""
