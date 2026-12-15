@@ -43,7 +43,7 @@ func (s *MediaStore) SemanticFeedback(ctx context.Context, owner, id, term strin
 
 // 每个词内部合并字面与正式标签，不同词取交集。候选单独查询，反馈只对当前账号生效。
 func (s *MediaStore) SemanticIDs(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest, after string, offset, limit int64, latest bool) ([]string, error) {
-	b, e := unifiedBase(user, elevated, q)
+	b, e := s.unifiedBase(ctx, user, elevated, q)
 	if e != nil {
 		return nil, e
 	}

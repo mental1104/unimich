@@ -4,7 +4,8 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { getResearchQuery, type ResearchFilter, type ResearchSample } from '#lib/queries/photography.query.ts';
-  import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+  import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { AssetMediaSize, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -30,8 +31,13 @@
       ...getResearchQuery(owner, {
         x: p.field,
         y: 'shot',
-        filters: [...filters, ...extra],
-        selection: scene ? [{ field: 'scene', bucket: scene }] : [{ field: p.field, bucket: p.bucket }],
+        // 样片不需要全组分布，先按索引缩小候选，再复核图库权限。
+        filters: [
+          ...filters,
+          ...extra,
+          scene ? { field: 'scene', bucket: scene } : { field: p.field, bucket: p.bucket },
+        ],
+        selection: [],
         offset: 0,
         limit: 24,
         sort: 'random',
@@ -128,6 +134,13 @@
   );
   const shared = (p: ResearchSample) => people.data?.includes(p.id) ?? false;
   const alternatives = $derived(scene ? [...pool].sort((a, b) => Number(shared(b)) - Number(shared(a))) : pool);
+  $effect(() => {
+    const next = samples[index + 1];
+    if (!next) return;
+    const preview = new Image();
+    preview.fetchPriority = 'low';
+    preview.src = getAssetMediaUrl({ id: next.id, cacheKey: next.version, size: AssetMediaSize.Preview });
+  });
   const candidate = $derived(scene && people.isFetching ? undefined : alternatives[second]);
   const otherInfo = createQuery(
     () => info(candidate),

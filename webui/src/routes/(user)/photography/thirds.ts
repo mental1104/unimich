@@ -1,19 +1,9 @@
+import { positions } from '#lib/utils/portrait-positions.ts';
 import { intersections, thirdLines, type Stats } from './visual.ts';
 
 export const cohorts = ['total', 'favorites', 'high'] as const;
 export type Cohort = (typeof cohorts)[number];
 export type Pick = { field: string; bucket: string };
-export const positions = [
-  'topLeft',
-  'topCenter',
-  'topRight',
-  'middleLeft',
-  'center',
-  'middleRight',
-  'bottomLeft',
-  'bottomCenter',
-  'bottomRight',
-];
 
 export function frame(stats: Stats, metric: Cohort) {
   function group(field: string, keys: string[]) {
@@ -40,3 +30,5 @@ export function difference(all: Frame, other: Frame) {
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   return sorted.length > 0 && Math.abs(sorted[0].delta) >= 0.01 ? sorted[0] : undefined;
 }
+
+export { positions } from '#lib/utils/portrait-positions.ts';

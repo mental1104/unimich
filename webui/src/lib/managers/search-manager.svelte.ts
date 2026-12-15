@@ -88,6 +88,8 @@ class SearchManager {
       filter.mediaCategory ||
       filter.anyOf?.length ||
       filter.geo ||
+      filter.forkShot?.length ||
+      filter.forkPlacement?.length ||
       filter.pixelSizes?.length ||
       filter.resolution ||
       filter.orientation ||
@@ -203,6 +205,8 @@ class SearchManager {
     if (source.mediaType !== MediaType.All) target.mediaType = source.mediaType;
     target.isPanorama ||= source.isPanorama;
     target.mediaCategory = source.mediaCategory || target.mediaCategory;
+    target.forkShot = source.forkShot ?? target.forkShot;
+    target.forkPlacement = source.forkPlacement ?? target.forkPlacement;
     target.pixelSizes = source.pixelSizes ?? target.pixelSizes;
     target.resolution = source.resolution || target.resolution;
     target.orientation = source.orientation || target.orientation;
@@ -344,6 +348,8 @@ class SearchManager {
         }
         return searchQuery[flag];
       })?.id,
+      forkShot: (structured as { forkShot?: { in: string[] } } | undefined)?.forkShot?.in,
+      forkPlacement: (structured as { forkPlacement?: { in: string[] } } | undefined)?.forkPlacement?.in,
       pixelSizes: (structured as { forkPixelSize?: { in: string[] } } | undefined)?.forkPixelSize?.in,
       resolution: searchQuery.resolution,
       orientation: searchQuery.orientation,
@@ -375,6 +381,8 @@ class SearchManager {
     // Fork 设备分类只使用结构化分支，避免旧版平铺接口忽略未知字段。
     if (filter.anyOf?.length) Object.assign(exifFilter, { forkGroups: { any: filter.anyOf } });
     if (filter.geo) Object.assign(exifFilter, { forkGeo: { within: filter.geo } });
+    if (filter.forkShot?.length) Object.assign(exifFilter, { forkShot: { in: [...filter.forkShot] } });
+    if (filter.forkPlacement?.length) Object.assign(exifFilter, { forkPlacement: { in: [...filter.forkPlacement] } });
     if (filter.pixelSizes?.length) Object.assign(exifFilter, { forkPixelSize: { in: [...filter.pixelSizes] } });
     const flag = mediaCategories.find(({ id }) => id === filter.mediaCategory)?.flag;
     if (flag === 'forkIphoneScreenshot' || flag === 'forkIpadScreenshot')

@@ -12,6 +12,15 @@ for (const width of [1440, 640]) {
     await page.getByRole('combobox', { name: 'search_your_photos' }).click();
     const panel = page.getByTestId('search-filter-panel');
     await page.getByRole('button', { name: 'search_panel_more', exact: true }).click();
+    await panel.getByRole('button', { name: 'photoStudy.portrait', exact: true }).click();
+    const layout = panel.getByRole('button', { name: 'photoStudy.layout_bottomCenter', exact: true });
+    const waist = panel.getByRole('button', { name: 'gear.shot_waist', exact: true });
+    await layout.click();
+    await waist.click();
+    await expect(layout).toHaveAttribute('aria-pressed', 'true');
+    await expect(waist).toHaveAttribute('aria-pressed', 'true');
+    await layout.click();
+    await waist.click();
     for (const name of ['media', 'image', 'video', 'favorites', 'rating'])
       await expect(panel.getByRole('button', { name, exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'resolution', exact: true }).click();

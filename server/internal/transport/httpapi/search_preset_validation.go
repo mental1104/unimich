@@ -193,6 +193,11 @@ func presetConditions(raw json.RawMessage) (json.RawMessage, error) {
 			if _, e := parseGeoCircle(value); e != nil {
 				return nil, e
 			}
+		case "forkShot", "forkPlacement":
+			spec, _ := structuredField(key)
+			if _, e := parseSearchValue(value, spec, "in"); e != nil {
+				return nil, e
+			}
 		case "pixelSizes":
 			if !validPixelSizes(value) {
 				return nil, invalidBody()

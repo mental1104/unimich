@@ -42,6 +42,12 @@ func structuredField(field string) (searchFilterSpec, bool) {
 	case "forkGeo":
 		spec.kind = domain.SearchNumber
 		spec.operators = []string{"within"}
+	case "forkPlacement":
+		spec.operators = []string{"in"}
+		spec.choices = []string{"topLeft", "topCenter", "topRight", "middleLeft", "center", "middleRight", "bottomLeft", "bottomCenter", "bottomRight", "transition"}
+	case "forkShot":
+		spec.operators = []string{"in"}
+		spec.choices = []string{"full", "waist", "close", "environment", "figure", "multiple"}
 	case "forkPixelSize":
 		spec.operators = []string{"in"}
 	case "resolution":
@@ -93,6 +99,9 @@ func parseSearchBranch(raw json.RawMessage, allowOr bool) (domain.SearchBranch, 
 			}
 			result.Conditions = append(result.Conditions, groups)
 			continue
+		}
+		if !allowOr && (field == "forkPlacement" || field == "forkShot") {
+			return result, invalidBody()
 		}
 		spec, ok := structuredField(field)
 		if !ok {

@@ -63,7 +63,7 @@ func (s *MediaStore) SearchLegacyRandom(ctx context.Context, viewer string, elev
 
 // SearchStructuredRandom 在 ctx 下保留 q 的 OR 相册范围和结构化删除语义，再按推荐评级抽样。
 func (s *MediaStore) SearchStructuredRandom(ctx context.Context, viewer string, q domain.StructuredSearch) ([]domain.AssetDetail, error) {
-	b, e := structuredSearchConditions(viewer, q)
+	b, e := s.portraitConditions(ctx, viewer, q)
 	if e != nil {
 		return nil, e
 	}

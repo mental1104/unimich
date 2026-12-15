@@ -31,6 +31,8 @@ export interface SearchPresetConditions {
   isPanorama?: true;
   mediaCategory?: MediaCategory;
   geo?: Circle;
+  forkShot?: string[];
+  forkPlacement?: string[];
   pixelSizes?: string[];
   resolution?: MediaResolution;
   orientation?: SearchFilter['orientation'];
@@ -48,6 +50,13 @@ export interface SearchConditionAtom {
 }
 
 /** @param filter 当前实际生效条件，不修改。@returns 没有Set/DateTime的独立快照；未选条件保持缺省。 */
+export function portraitLabels(key: 'forkShot' | 'forkPlacement', values: string[], t: MessageFormatter) {
+  return values
+    .map((v) =>
+      t(((key === 'forkShot' ? 'gear.shot_' : 'photoStudy.layout_') + v) as import('svelte-i18n').Translations),
+    )
+    .join(' · ');
+}
 export function captureSearchConditions(filter: SearchFilter): SearchPresetConditions {
   return {
     query: filter.query.trim() ? { value: filter.query.trim(), type: QueryType.SMART } : undefined,
@@ -69,6 +78,8 @@ export function captureSearchConditions(filter: SearchFilter): SearchPresetCondi
     mediaCategory: filter.mediaCategory,
     anyOf: filter.anyOf,
     geo: filter.geo ? [...filter.geo] : undefined,
+    forkShot: filter.forkShot?.length ? [...filter.forkShot] : undefined,
+    forkPlacement: filter.forkPlacement?.length ? [...filter.forkPlacement] : undefined,
     pixelSizes: filter.pixelSizes?.length ? [...filter.pixelSizes] : undefined,
     resolution: filter.resolution,
     orientation: filter.orientation,
@@ -107,6 +118,8 @@ export function getSearchConditionAtoms(
     mediaCategory: t('media_categories'),
     anyOf: t('rule_groups'),
     geo: t('geo_circle'),
+    forkShot: t('photoStudy.shot'),
+    forkPlacement: t('photography_research.fields.placement'),
     pixelSizes: t('pixel_size'),
     resolution: t('resolution'),
     orientation: t('orientation'),
@@ -147,6 +160,11 @@ export function getSearchConditionAtoms(
       }
       case 'geo': {
         detail = circleLabel(conditions.geo!);
+        break;
+      }
+      case 'forkShot':
+      case 'forkPlacement': {
+        detail = portraitLabels(key, conditions[key]!, t);
         break;
       }
       case 'pixelSizes': {
@@ -213,6 +231,8 @@ export function applySearchConditions(target: SearchFilter, conditions: SearchPr
   if (conditions.mediaType !== undefined) target.mediaType = conditions.mediaType;
   if (conditions.isPanorama !== undefined) target.isPanorama = conditions.isPanorama;
   if (conditions.mediaCategory !== undefined) target.mediaCategory = conditions.mediaCategory;
+  if (conditions.forkShot) target.forkShot = [...conditions.forkShot];
+  if (conditions.forkPlacement) target.forkPlacement = [...conditions.forkPlacement];
   if (conditions.pixelSizes) target.pixelSizes = [...conditions.pixelSizes];
   if (conditions.resolution !== undefined) target.resolution = conditions.resolution;
   if (conditions.orientation !== undefined) target.orientation = conditions.orientation;

@@ -31,7 +31,7 @@ func (s *MediaStore) SmartSearchLegacy(ctx context.Context, userID string, eleva
 
 // SmartSearchStructured 保留已授权 query 的所有分支范围，默认只装配 EXIF，不加载旧形状 stack 或人物。
 func (s *MediaStore) SmartSearchStructured(ctx context.Context, userID string, query domain.StructuredSearch, embedding string) (domain.SearchPage, error) {
-	b, e := structuredSearchConditions(userID, query)
+	b, e := s.portraitConditions(ctx, userID, query)
 	if e != nil {
 		return domain.SearchPage{}, e
 	}

@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
   import type { ResearchFilter } from '#lib/queries/photography.query.ts';
+  import { Route } from '#lib/route.ts';
+  import type { SearchExifCondition } from '#lib/types.ts';
   import { t, type Translations } from 'svelte-i18n';
   import ThirdMap from './ThirdMap.svelte';
   import ThirdSamples from './ThirdSamples.svelte';
@@ -8,18 +11,33 @@
   import type { Stats } from './visual.ts';
 
   let {
+    edges = [],
     owner,
     stats,
     filters,
     open,
     refresh,
   }: {
+    edges?: number[];
     owner: string;
     stats: Stats;
     filters: ResearchFilter[];
     open: (filter: ResearchFilter) => void;
     refresh: () => void;
   } = $props();
+  function searchLayout(bucket: string) {
+    const shot = filters.find((f) => f.field === 'shot')?.bucket;
+    const band = Number(filters.find((f) => f.field === 'focal')?.bucket);
+    const exifConditions: SearchExifCondition[] = [];
+    if (edges[band] !== undefined) {
+      exifConditions.push({ field: 'focalLength', operator: edges[band] === 0 ? 'gt' : 'gte', value: edges[band] });
+      if (edges[band + 1] !== undefined)
+        exifConditions.push({ field: 'focalLength', operator: 'lt', value: edges[band + 1] });
+    }
+    return Route.search(
+      getSearchPresetQuery({ forkPlacement: [bucket], forkShot: shot ? [shot] : undefined, exifConditions }),
+    );
+  }
   const frames = $derived(cohorts.map((m) => frame(stats, m)));
   const all = $derived(frames[0]);
   let expanded = $state(false);
@@ -199,6 +217,11 @@
             onclick={() => open({ field: choice.field, bucket: choice.bucket })}
             >{$t('photography_research.photos')} →</button
           >
+          {#if choice.field === 'placement'}<a
+              class="py-1 text-primary"
+              data-testid="portrait-search"
+              href={searchLayout(choice.bucket)}>{$t('photoStudy.searchAll')} ↗</a
+            >{/if}
         </div>
       </div>
     {/if}

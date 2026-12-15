@@ -11,7 +11,7 @@ import (
 // SearchStructured 在 ctx 下执行 query 的筛选树与 userID 的资源范围，使用固定 SQL 片段及绑定值。
 // 新形状不补旧版 deletedAt 默认值；相簿限制在分支中生效，不能把一条共享关系扩展为全局查询许可。
 func (s *MediaStore) SearchStructured(ctx context.Context, userID string, query domain.StructuredSearch) (domain.SearchPage, error) {
-	b, e := structuredSearchConditions(userID, query)
+	b, e := s.portraitConditions(ctx, userID, query)
 	if e != nil {
 		return domain.SearchPage{}, e
 	}

@@ -114,3 +114,34 @@ func TestOutlineBatch(t *testing.T) {
 	}
 	read()
 }
+
+func TestPortraitInputs(t *testing.T) {
+	root := t.TempDir()
+	publishReview(t, root, "v1")
+	db, err := sql.Open("sqlite3", filepath.Join(root, "current.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`INSERT OR REPLACE INTO photos VALUES('a','owner','v1',0,.4,'{}',0),('skip','owner','v1',0,.1,'{}',0)`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewFramingIndex(root)
+	reader, err := s.OpenResearch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	data, err := reader.(ports.PortraitInputs).PortraitSources(t.Context())
+	if err != nil || data["owner"]["a"].Digest == "" || data["owner"]["skip"].ID != "" {
+		t.Fatal(err, data)
+	}
+	if err := s.PublishPortraits(&ports.PortraitSnapshot{Revision: "v", Owners: data}); err != nil {
+		t.Fatal(err)
+	}
+	next, err := s.LoadPortraits()
+	if err != nil || next.Revision != "v" || next.Owners["owner"]["a"].Version != "v1" {
+		t.Fatal(err)
+	}
+}

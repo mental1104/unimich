@@ -74,6 +74,27 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 	if len(rows) != 5 {
 		t.Fatalf("visible=%d", len(rows))
 	}
+	store.Portraits = func(user string) (map[string]ports.PortraitFeature, error) {
+		if user != owner {
+			t.Fatal("wrong owner")
+		}
+		return map[string]ports.PortraitFeature{
+			rows[0].ID: {FramingKey: ports.FramingKey{Version: rows[0].Version}, Placement: "center", Shot: "full"},
+			rows[1].ID: {FramingKey: ports.FramingKey{Version: "stale"}, Placement: "center", Shot: "full"},
+			rows[2].ID: {FramingKey: ports.FramingKey{Version: rows[2].Version}, Placement: "center", Shot: "waist"},
+		}, nil
+	}
+	cond, err := store.portraitConditions(t.Context(), owner, domain.StructuredSearch{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{
+		{Field: "forkPlacement", Operator: "in", Value: domain.SearchValue{Texts: []string{"center"}}},
+		{Field: "forkShot", Operator: "in", Value: domain.SearchValue{Texts: []string{"full"}}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matched := cond.args[len(cond.args)-1].([]string)
+	if len(matched) != 1 || matched[0] != rows[0].ID {
+		t.Fatal(matched)
+	}
 	if rows[0].Values["brightness"] != 0.5 || rows[0].Values["black"] != 50.0 || rows[0].Values["ev"] != 0.0 {
 		t.Fatal(rows[0])
 	}

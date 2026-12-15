@@ -465,14 +465,16 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
           ...(q.x === 'iso' && !fav ? [{ id: assets[1].id, x: 100, version: 'v' }] : []),
           {
             id: assets[
-              fav === 'yes' || q.selection[0]?.field === 'scene' || q.filters.some((f) => f.field === 'rating') ? 1 : 0
+              fav === 'yes' || q.filters.some((f) => f.field === 'scene') || q.filters.some((f) => f.field === 'rating')
+                ? 1
+                : 0
             ].id,
             scene: 'one',
             version: 'v',
             x: ['placement', 'thirdLeft', 'thirdRight', 'thirdTop', 'thirdBottom'].includes(q.x)
-              ? q.selection[0]?.field === 'scene'
+              ? q.filters.some((f) => f.field === 'scene')
                 ? 'bottomRight'
-                : q.selection[0]?.bucket
+                : (q.filters.find((f) => f.field === q.x)?.bucket ?? q.selection[0]?.bucket)
               : q.x === 'subjectDelta'
                 ? -23
                 : 5.33,
@@ -506,6 +508,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
       { field: 'topic', bucket: 'portrait' },
       { field: 'shot', bucket: 'waist' },
       { field: 'focal', bucket: '2' },
+      { field: 'placement', bucket: 'bottomCenter' },
     ]);
   await expect(page.getByTestId('sample-focal')).toHaveText('40 mm');
   await page.getByTestId('shot-full').click();
@@ -515,6 +518,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     .toEqual([
       { field: 'topic', bucket: 'portrait' },
       { field: 'shot', bucket: 'full' },
+      { field: 'placement', bucket: 'bottomCenter' },
     ]);
   await page.goto(Route.photography('analysis'));
   const chart = page.getByTestId('distribution');
@@ -549,6 +553,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(page.getByTestId('third-space')).toContainText('66.7%');
   await expect(page.getByTestId('third-map').getByRole('button')).toHaveCount(9);
   await expect(page.getByTestId('place-bottomCenter')).toHaveAttribute('title', /60 \/ 100/);
+  await expect(page.getByTestId('portrait-search')).toHaveAttribute('href', /forkPlacement/);
   await page.getByTestId('scene-review').click();
   await expect(page.getByTestId('third-guides')).toHaveCount(2);
   await expect(page.getByTestId('third-guides').locator('circle')).toHaveCount(0);
@@ -562,7 +567,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await page.getByRole('button', { name: 'photoStudy.habit' }).click();
   for (const key of ['bottomRight', 'transition', 'bottomCenter']) {
     await page.getByTestId('place-' + key).click();
-    await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'placement', bucket: key }]);
+    await expect.poll(() => queries.at(-1)?.filters).toContainEqual({ field: 'placement', bucket: key });
   }
   await expect(page.getByTestId('third-guides')).toHaveCount(1);
   await page.getByTestId('report-group').click();
@@ -571,7 +576,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await page.getByRole('button', { name: /photoStudy.precise/ }).click();
   await expect(page.getByTestId('third-margin')).toHaveCount(2);
   await page.getByTestId('third-lines').getByRole('button').last().click();
-  await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'thirdBottom', bucket: 'far' }]);
+  await expect.poll(() => queries.at(-1)?.filters).toContainEqual({ field: 'thirdBottom', bucket: 'far' });
   await expect(page.getByTestId('third-gap')).toHaveCount(1);
   await page.getByTestId('report-group').click();
   await expect(page.getByTestId('research-photos').getByTestId('third-guides')).toHaveCount(1);

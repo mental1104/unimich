@@ -83,6 +83,8 @@ export type SearchFilter = {
   mediaCategory?: MediaCategory;
   anyOf?: import('#lib/utils/search-presets.ts').SearchPresetConditions[];
   geo?: import('#lib/utils/travel-filter.ts').Circle;
+  forkShot?: string[];
+  forkPlacement?: string[];
   pixelSizes?: string[];
   resolution?: MetadataSearchDto['resolution'];
   /** 构图方向；缺省时不按方向过滤。 */

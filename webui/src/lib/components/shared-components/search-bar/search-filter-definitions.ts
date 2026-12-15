@@ -29,6 +29,7 @@ import SearchFileNameSection from './SearchFileNameSection.svelte';
 import SearchLocationSection from './SearchLocationSection.svelte';
 import SearchMediaCategorySection from './SearchMediaCategorySection.svelte';
 import SearchPeopleFilter from './SearchPeopleFilter.svelte';
+import SearchPortraitSection from './SearchPortraitSection.svelte';
 import SearchResolutionSection from './SearchResolutionSection.svelte';
 import SearchTagsFilter from './SearchTagsFilter.svelte';
 
@@ -193,6 +194,15 @@ export function getSearchFilterDefinitions(
       icon: mdiAspectRatio,
       fields: ['resolution'],
       editor: { kind: 'custom', component: SearchResolutionSection },
+    },
+    {
+      id: 'portrait',
+      title: t('photoStudy.portrait'),
+      description: t('photoStudy.searchHint'),
+      group: 'content',
+      icon: mdiImageSizeSelectLarge,
+      fields: ['forkPlacement', 'forkShot'],
+      editor: { kind: 'custom', component: SearchPortraitSection },
     },
     {
       id: 'orientation',

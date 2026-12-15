@@ -16,6 +16,8 @@
     "resume": "恢复或重试"
   },
   "photoStudy": {
+    "searchHint": "可多选主体位置与景别，搭配拍摄参数筛选焦距。仅限本人时间线中已分析的人像。",
+    "searchAll": "全库搜索此构图",
     "layout_transition": "过渡",
     "layout_bottomRight": "右下",
     "layout_bottomCenter": "居中偏下",

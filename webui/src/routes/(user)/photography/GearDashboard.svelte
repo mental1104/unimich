@@ -245,7 +245,14 @@
         <span class="text-xs opacity-65">{$t('photoStudy.estimated')}</span>
       </div>
       {#key prefix + model}
-        <ThirdChart {owner} stats={scoped} {filters} {open} refresh={() => void report.refetch()} />
+        <ThirdChart
+          edges={focalField?.edges}
+          {owner}
+          stats={scoped}
+          {filters}
+          {open}
+          refresh={() => void report.refetch()}
+        />
       {/key}
     {:else}
       {#if tab === 'overview'}<div class="grid grid-cols-2 gap-4 rounded-2xl bg-subtle p-4 md:grid-cols-4">

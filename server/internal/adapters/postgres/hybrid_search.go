@@ -32,7 +32,7 @@ func (s *HybridRanker) HybridSearchLegacy(ctx context.Context, userID string, el
 
 // HybridSearchStructured 在 ctx 下复用已授权 q 的原分支范围，不增加旧回收站默认过滤或候选数量截断。
 func (s *HybridRanker) HybridSearchStructured(ctx context.Context, userID string, q domain.StructuredSearch, embedding string, plan domain.HybridSearchPlan) (domain.SearchPage, error) {
-	b, e := structuredSearchConditions(userID, q)
+	b, e := s.media.portraitConditions(ctx, userID, q)
 	if e != nil {
 		return domain.SearchPage{}, e
 	}

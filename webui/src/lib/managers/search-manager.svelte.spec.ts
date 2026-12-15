@@ -258,3 +258,21 @@ it('retains paired rule groups when refining a saved album and restoring the que
   expect(searchManager.structuredQuery.filter).not.toHaveProperty('forkGroups');
   searchManager.reset();
 });
+
+test('combines portrait cells and shot size with an EXIF range and restores them', () => {
+  const query = getSearchPresetQuery({
+    forkShot: ['waist'],
+    forkPlacement: ['bottomCenter', 'center'],
+    exifConditions: [{ field: 'focalLength', operator: 'gte', value: 70 }],
+  });
+  expect(query.filter).toMatchObject({
+    forkShot: { in: ['waist'] },
+    forkPlacement: { in: ['bottomCenter', 'center'] },
+    focalLength: { gte: 70 },
+  });
+  searchManager.setQuery(query);
+  expect(searchManager.filter.forkPlacement).toEqual(['bottomCenter', 'center']);
+  expect(searchManager.filter.forkShot).toEqual(['waist']);
+  searchManager.reset();
+  expect(searchManager.filter.forkPlacement).toBeUndefined();
+});

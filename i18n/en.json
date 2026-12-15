@@ -16,6 +16,8 @@
     "resume": "Resume or retry"
   },
   "photoStudy": {
+    "searchHint": "Select positions and shot sizes. Add focal length under camera settings. Only analyzed portraits on your timeline are included.",
+    "searchAll": "Search this composition across cameras",
     "layout_transition": "Between zones",
     "layout_bottomRight": "Lower right",
     "layout_bottomCenter": "Lower center",

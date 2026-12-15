@@ -24,7 +24,7 @@ func (s *MediaStore) SearchLegacyCount(ctx context.Context, userID string, eleva
 
 // SearchStructuredCount 在 ctx 下按已授权的新筛选树计数，保留 OR 相册分支各自的资源边界。
 func (s *MediaStore) SearchStructuredCount(ctx context.Context, userID string, q domain.StructuredSearch) (int64, error) {
-	b, e := structuredSearchConditions(userID, q)
+	b, e := s.portraitConditions(ctx, userID, q)
 	if e != nil {
 		return 0, e
 	}

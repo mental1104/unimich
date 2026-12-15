@@ -71,6 +71,11 @@ func compilePresetFilter(raw json.RawMessage, shared bool) (domain.StructuredSea
 			} else {
 				put(field, "any", v)
 			}
+		case "forkShot", "forkPlacement":
+			if shared {
+				return empty, invalidBody()
+			}
+			put(field, "in", v)
 		case "pixelSizes":
 			put("forkPixelSize", "in", v)
 		case "mediaCategory":

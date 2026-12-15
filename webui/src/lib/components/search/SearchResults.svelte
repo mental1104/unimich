@@ -51,6 +51,7 @@
   import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
+  import { portraitLabels } from '#lib/utils/search-presets.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { circleLabel, type Circle } from '#lib/utils/travel-filter.ts';
   import {
@@ -628,6 +629,8 @@
           return Object.entries(conditions).map(
             ([op, v]) => $t('date') + ' ' + operators[op] + ' ' + getHumanReadableDate(String(v)),
           );
+        if (field === 'forkShot' || field === 'forkPlacement')
+          return portraitLabels(field, (conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkPixelSize')
           return $t('pixel_size') + ' · ' + pixelSizeLabel((conditions as unknown as { in: string[] }).in, $t);
         if (field === 'forkIphoneScreenshot') return $t('iphone_screenshots');

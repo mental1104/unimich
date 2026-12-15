@@ -84,22 +84,42 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			enriched = true
 		}
 	}
-	select {
-	case researchSlot <- struct{}{}:
-		defer func() { <-researchSlot }()
-	default:
-		return out, fault(domain.Unavailable, "Photography query busy")
+	// 画像索引覆盖主构图样片。任意交叉字段仍需走通用报表逻辑。
+	revision := ""
+	if r, ok := index.(interface{ ResearchRevision() string }); ok {
+		revision = r.ResearchRevision()
+	}
+	scope := allowed.scope()
+	var portraits map[string]ports.PortraitFeature
+	indexed := s.portraits != nil && portraitQuery(q, need)
+	if indexed {
+		portraits, err = s.portraits(actor.User.ID)
+		if err != nil {
+			return out, err
+		}
+		scope.IDs = make([]string, 0, len(portraits))
+		for id, p := range portraits {
+			if portraitMatches(p, q.Filters) {
+				scope.IDs = append(scope.IDs, id)
+			}
+		}
+		if len(scope.IDs) == 0 {
+			return out, nil
+		}
+	} else {
+		select {
+		case researchSlot <- struct{}{}:
+			defer func() { <-researchSlot }()
+		default:
+			return out, fault(domain.Unavailable, "Photography query busy")
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	start := time.Now()
 	// 每批重开只读快照；若发布/人工反馈发生变化，拒绝混合代次的统计。
-	revision := ""
-	if r, ok := index.(interface{ ResearchRevision() string }); ok {
-		revision = r.ResearchRevision()
-	}
 	var reader ports.ResearchReader
-	if enriched {
+	if enriched && (!indexed || q.Evidence) {
 		var err error
 		reader, err = index.OpenResearch(ctx)
 		if err != nil {
@@ -114,7 +134,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	for id := range need {
 		requested = append(requested, id)
 	}
-	err = source.ScanResearch(ctx, actor.User.ID, allowed.scope(), requested, q.From, q.To, func(batch []ports.ResearchPhoto) error {
+	err = source.ScanResearch(ctx, actor.User.ID, scope, requested, q.From, q.To, func(batch []ports.ResearchPhoto) error {
 		scanned += len(batch)
 		if scanned > 500000 {
 			return fault(domain.Unavailable, "Research library limit exceeded")
@@ -126,7 +146,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			}
 		}
 		var extra map[string]ports.ResearchEnrichment
-		if enriched {
+		if enriched && !indexed {
 			var err error
 			extra, err = readResearchBatch(ctx, reader, actor.User.ID, keys, outlines)
 			if err != nil {
@@ -147,8 +167,30 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 				v["shutter"] = researchShutter(p.Shutter)
 			}
 			e := extra[p.ID]
-			researchEnrich(v, e)
-			if outlines {
+			if indexed {
+				f, ok := portraits[p.ID]
+				if !ok || f.Version != p.Version {
+					continue
+				}
+				v["topic"] = f.Topic
+				for i, key := range thirdFields {
+					if f.Thirds[i] != "" {
+						v[key] = f.Thirds[i]
+					}
+				}
+				if f.Placement != "" {
+					v["placement"] = f.Placement
+				}
+				if f.Shot != "" {
+					v["shot"] = f.Shot
+				}
+				if f.Scene != "" {
+					v["scene"] = f.Scene
+				}
+			} else {
+				researchEnrich(v, e)
+			}
+			if outlines && !indexed {
 				field := q.X
 				if need["coverage"] {
 					field = "coverage"
@@ -189,7 +231,9 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			}
 			if researchMatches(v, q.Selection, false) {
 				scene := ""
-				if e.Review != nil {
+				if indexed {
+					scene = portraits[p.ID].Scene
+				} else if e.Review != nil {
 					scene = e.Review.Scene
 				}
 				photos = append(photos, ports.ResearchSample{ID: p.ID, Version: p.Version, Scene: scene, X: v[q.X], Y: v[q.Y]})
@@ -302,7 +346,10 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			for i, p := range out.Photos {
 				proof := &ports.PhotoEvidence{}
 				enrichWithEvidence(map[string]any{}, extra[p.ID], proof)
-				if outlines {
+				if indexed && q.X == "placement" {
+					proof.Outlines = selectedOutlines(extra[p.ID])
+					proof.Guide = portraits[p.ID].Axis
+				} else if outlines {
 					outlineMetrics(map[string]any{}, extra[p.ID], q.X, proof)
 				}
 				out.Photos[i].Evidence = proof

@@ -1,3 +1,10 @@
+2026-12-15 | 摄影 DAG 增量生成人像构图索引并接入高级搜索
+- 构建来源 dev 8e4eb8c75，集成至 e17a5dea5，沿用官方 v3.4.2，未同步上游。Go app、application、ports、storage 新增摄影快照下游，独立后台生成 portrait-v1.json，复用未变输入，按版本原子发布。摄影样片先选候选再核对登记、版本和可见性，只取当页证据。保留通用交叉报表和原摄影模型。详见 server/docs/fork-framing.md。
+- postgres、httpapi 在现有结构化搜索增加可选 Fork 顶层条件 forkPlacement、forkShot，限制本人有效时间线人像，拒绝用于共享规则。Web SearchPortraitSection、搜索管理器和条件摘要、ThirdChart、ThirdSamples 及三语文案支持多选、焦段联动、跨登记机身搜索和下一张预加载。不改官方 SDK、数据库结构、原片或原生端。
+- Mac mini 本机 Go application、httpapi race 通过，Linux 专用文件无法在 Darwin 原生编译的存储及数据库测试改为 linux/amd64 测试包，隔离 PostgreSQL 17 research_test 和 SQLite 定向测试通过。Linux 定向 vet、API 编译、Web ESLint、Prettier、tsc、Svelte 检查（忽略 state_referenced_locally）、Vite 构建、Vitest 26 项、Chromium Playwright 19 项通过。Mac Safari Web App 3.4.2 登录验证半身、居中偏下、样片及全库搜索组合。手机真机、共享规则和高并发未验证。
+- NAS linux/amd64 unimich-api:portraitdag-1215-r1 摘要 da19a7228e47，健康且无重启，Web 入口 44e99e63cd1a，匿名摄影和语义管理请求均 401。首轮 38990 条候选约 19.6 秒，索引约 15 MiB。线上摄影 query 成功请求改前 13 次中位 4898 ms，改后 7 次中位 183 ms，范围 72–830 ms，组合搜索 metadata 单次 58 ms。仅服务端日志观察，筛选条件与缓存冷热不同，未做同样本受控压测或端到端渲染测量。应用切换期间可能短时索引未就绪。
+- 已清理隔离测试容器、172 MiB 测试及构建目录、临时镜像和传输包，BuildKit 导出残留检查为零，内置盘可用约 52 GiB。发生误筛或持续查询失败时用 NAS /volume2/docker/immich/portraitdag-1215/previous.yml 与 web-portraitdag-20261215/previous.tar.gz 成套恢复 layout-1215-r1 和旧网页，保留派生文件与个人反馈。旧版不识别新增条件。
+
 2026-12-15 | 离线语义第二轮校准与交叉验证
 - dev 8e4eb8c75，官方 v3.4.2 基线，无上游同步。Fork semantic-v1.psv 与 app/semantic.go 开放狗、桥、蓝天、月亮、银河、星空、日落、日照金山正式识别，保留原候选线。文档、银河、雪山向量提供附加条件，日落要求有效当地时段。沿用 Worker、PG、反馈、鉴权和查询入口，无 API、SDK、客户端、表结构与原片写入变更。
 - 30 词真实抽查，Mac 隔离 PG 回放 3030 条，首轮 8 词换代，收紧日照金山后仅该词再换代。app 文件级 race 两轮、domain/application/httpapi 定向 race、linux/amd64 app vet 和隔离 Linux TestSemanticOfflineDatabase 通过，含跨代组合与候选隔离。macOS 整包受既有 Linux syscall 依赖限制。未做原生真机、Web 交互或全库独立准确率评测。人像和云海仍仅候选，时区或时间单独编辑可能使日落判断滞后。详见 server/docs/fork-unified-search.md。

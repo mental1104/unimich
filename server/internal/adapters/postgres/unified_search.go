@@ -10,9 +10,9 @@ import (
 	"unicode/utf8"
 )
 
-func unifiedBase(user string, elevated bool, q domain.SmartSearchRequest) (searchSQL, error) {
+func (s *MediaStore) unifiedBase(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest) (searchSQL, error) {
 	if q.IsStructured {
-		return structuredSearchConditions(user, q.Structured)
+		return s.portraitConditions(ctx, user, q.Structured)
 	}
 	legacy := q.Legacy
 	legacy.WithEXIF = false // 返回EXIF是装配选项，不能让尚未提取EXIF的文件从统一搜索消失。
@@ -95,7 +95,7 @@ func unifiedTextUnion(matches []string) string {
 // UnifiedText 的探测上限只选择查询计划，不是结果截断：不足4097项时探测已包含全部候选，
 // 达到上限则回到完整授权范围按ID扫描。更高渠道始终排除，页内最多取size+1，不做全量COUNT/OFFSET。
 func (s *MediaStore) UnifiedText(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest, after domain.UnifiedPosition) (domain.UnifiedTextPage, error) {
-	base, e := unifiedBase(user, elevated, q)
+	base, e := s.unifiedBase(ctx, user, elevated, q)
 	if e != nil {
 		return domain.UnifiedTextPage{}, e
 	}
@@ -183,7 +183,7 @@ func (s *MediaStore) UnifiedCandidates(ctx context.Context, user string, elevate
 	if limit < 1 || limit > 1100001 {
 		return out, errors.New("search candidate capacity exceeded")
 	}
-	b, e := unifiedBase(user, elevated, q)
+	b, e := s.unifiedBase(ctx, user, elevated, q)
 	if e != nil {
 		return out, e
 	}
@@ -221,7 +221,7 @@ func (s *MediaStore) UnifiedItems(ctx context.Context, user string, elevated boo
 	if len(ids) == 0 {
 		return result, nil
 	}
-	b, e := unifiedBase(user, elevated, q)
+	b, e := s.unifiedBase(ctx, user, elevated, q)
 	if e != nil {
 		return nil, e
 	}
@@ -302,7 +302,7 @@ func (s *MediaStore) unifiedDetails(ctx context.Context, order, allowed []string
 
 // UnifiedLatestText 为展示封面读取最新文字匹配，复用同一授权与字段匹配，不创建语义搜索任务。
 func (s *MediaStore) UnifiedLatestText(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest) (*string, error) {
-	b, e := unifiedBase(user, elevated, q)
+	b, e := s.unifiedBase(ctx, user, elevated, q)
 	if e != nil {
 		return nil, e
 	}
@@ -324,7 +324,7 @@ func (s *MediaStore) UnifiedLatestText(ctx context.Context, user string, elevate
 
 // UnifiedShuffleBase 只读取已授权文字命中或参考图近邻的 ID，详情留到翻页时再读取。
 func (s *MediaStore) UnifiedShuffleBase(ctx context.Context, user string, elevated bool, q domain.SmartSearchRequest, embedding string) ([]string, error) {
-	b, e := unifiedBase(user, elevated, q)
+	b, e := s.unifiedBase(ctx, user, elevated, q)
 	if e != nil {
 		return nil, e
 	}
