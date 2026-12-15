@@ -1,3 +1,8 @@
+2026-12-15 | Web 相册侧栏直接展开默认分区的分组
+- 来源 dev b003a33e8，沿用官方 v3.4.2，无上游同步。UserSidebar 和 SavedSearchesSidebar 移除最近访问、分区列表及默认分区标题，按目录归属过滤组和搜索结果，点分组名称展开并进入该组，箭头单独折叠。删除 RecentAlbums 及访问记录写入，保留普通相簿右键编辑、智能相簿、未分组、排序和相册主页分区管理。同步调整侧栏状态、偏好、SearchPresetModal 与测试。无 API、鉴权、数据库、SDK 或原生端修改。
+- Mac mini 隔离源码构建通过，Prettier、ESLint、tsc（隔离目录指定本地 rootDirs）、Svelte 检查通过。Chromium 模拟接口 15 项单测、Playwright 1.64.1 的 22 项交互测试及中文截图通过，覆盖 1440 和 390 像素。未验证生产登录交互或原生端。
+- NAS 首次检测到启动缓存旧入口并回退，重投并重启原 immich_server，静态文件清单、/albums 入口 20f95f9b5279、健康及匿名目录 401 核验通过。清理本轮约 220 MiB 隔离构建与重复传输包。若目录异常，恢复 web-sidebar-default-20261215/previous.tar.gz 至原 Web 挂载目录并重启原服务。
+
 2026-12-15 | 按人物尺度分析三分线并在 Web 查看距离与复盘样片
 - 来源 dev 5eb3b0a02，沿用官方 v3.4.2，无上游同步。Go application/portrait_guide、portrait_index、摄影报表与样片按单人框尺度分流。远景及环境人像看人物中心，较大人物看肩髋、双眼或脸。以实测肩髋可用率变化和高度下四分位定 15% 与 24.1%，交点与轴线 5% 容差为经验值。详见 server/docs/fork-framing.md。
 - 保留 Fork 摄影 DAG、机身登记和权限检查。storage 使用 portrait-v2.json，升级派生报表版本。ports、httpapi 和 postgres 扩展既有 Fork 分组、forkPlacement、forkShot 和可选 portraitGuide，旧位置条件仍可读。Web PortraitBoard、EvidencePhoto、SearchPortraitSection、PhotoViewer 与三语文案支持焦段、站位、头身联合条件、四类复盘和可关闭的测距。无数据库迁移、官方 SDK、原片、评分或原生端改动。

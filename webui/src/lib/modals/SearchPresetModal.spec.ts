@@ -5,7 +5,9 @@ import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
 import SearchPresetModal from '#lib/modals/SearchPresetModal.svelte';
 import { queryClient } from '#lib/queries/client.ts';
 import { searchCatalogQueryKey } from '#lib/queries/search-preset.query.ts';
+import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -43,7 +45,7 @@ afterEach(async () => {
   await userEvent.keyboard('{Escape}');
   vi.restoreAllMocks();
   searchManager.reset();
-  savedSearchSidebarManager.expanded = false;
+  recentAlbumsDropdown.set(false);
   savedSearchSidebarManager.folders.clear();
 });
 
@@ -75,7 +77,7 @@ test('saves all effective criteria into the chosen sidebar folder', async ({ set
   ]);
   expect(onClose).toHaveBeenCalledOnce();
   expect(searchManager.conditionAtoms).toEqual(conditions);
-  expect(savedSearchSidebarManager.expanded).toBe(true);
+  expect(get(recentAlbumsDropdown)).toBe(true);
   expect(savedSearchSidebarManager.folders.has('trips')).toBe(true);
   await expect.element(page.getByRole('button', { name: 'search_preset_apply' })).not.toBeInTheDocument();
 });

@@ -143,11 +143,11 @@ test('sidebar offers the same group and single-album commands on the albums page
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.albums());
   const tree = page.getByTestId('album-directory');
-  if (!(await tree.isVisible())) await page.getByRole('button', { name: 'album_groups_toggle' }).click();
   const dialog = page.getByRole('dialog');
-  await tree.getByRole('link', { name: 'Away', exact: true }).click({ button: 'right' });
+  await expect(tree.getByText('Away')).toHaveCount(0);
+  await tree.getByRole('link', { name: 'Mixed', exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'rename', exact: true }).click();
-  await expect(dialog.getByRole('textbox')).toHaveValue('Away');
+  await expect(dialog.getByRole('textbox')).toHaveValue('Mixed');
   await dialog.getByRole('button', { name: 'cancel' }).click();
   const toggle = tree.getByRole('button', { name: /saved_searches_toggle_folder: Mixed/ });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
@@ -409,23 +409,23 @@ test('drops into a category, reuses its group and returns to default without mov
     expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName } });
 });
 
-test('drops from list onto sidebar groups and categories across partitions', async ({ page, api }) => {
+test('drops from list onto default sidebar group and main category', async ({ page, api, data }) => {
+  data.addAlbums(factory.album({ albumName: 'Destination', customGroupName: 'Local' }));
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.albums());
   const tree = page.getByTestId('album-directory');
-  if (!(await tree.isVisible())) await page.getByRole('button', { name: 'album_groups_toggle' }).click();
   await page.getByRole('button', { name: 'list', exact: true }).click();
   const row = (name: string) => page.getByRole('row').filter({ hasText: name });
-  await row('One').dragTo(tree.getByRole('link', { name: 'Away', exact: true }));
-  await expect(row('One')).toHaveCount(0);
-  await row('Automatic').dragTo(tree.getByRole('link', { name: 'Trips', exact: true }));
+  await row('One').dragTo(tree.getByRole('link', { name: 'Local', exact: true }));
+  await expect(row('One')).toBeVisible();
+  await row('Automatic').dragTo(page.getByRole('main').getByRole('button', { name: 'Trips', exact: true }));
   await expect(row('Automatic')).toHaveCount(0);
   await expect(row('Two')).toBeVisible();
   await page.getByRole('main').getByRole('button', { name: 'Trips', exact: true }).click();
-  await expect(row('One')).toBeVisible();
+  await expect(row('One')).toHaveCount(0);
   await expect(row('Automatic')).toBeVisible();
   expect(api.updateAlbumInfo.calls).toHaveLength(1);
-  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName: 'Away' } });
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({ params: { id: ids[0] }, body: { customGroupName: 'Local' } });
   await page.getByRole('button', { name: 'covers', exact: true }).click();
 });
 

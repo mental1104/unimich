@@ -9,6 +9,7 @@
   import { getAlbumCategoriesQuery } from '#lib/queries/album-category.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getSearchCatalogQuery, searchPresetMutation } from '#lib/queries/search-preset.query.ts';
+  import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
   import { groupPath } from '#lib/utils/album-directory.ts';
   import {
     captureSearchConditions,
@@ -49,7 +50,7 @@
         ],
         {
           onSuccess: () => {
-            savedSearchSidebarManager.expanded = true;
+            recentAlbumsDropdown.set(true);
             if (folderId) savedSearchSidebarManager.folders.add(folderId);
             onClose();
           },

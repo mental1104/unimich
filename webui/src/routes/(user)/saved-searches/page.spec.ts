@@ -21,7 +21,6 @@ const ruleId = '55555555-5555-4555-8555-555555555555';
 beforeEach(async () => {
   await page.viewport(1280, 900);
   searchManager.reset();
-  tree.expanded = false;
   tree.folders.clear();
   writes = [];
   failRead = false;
@@ -110,7 +109,6 @@ afterEach(async () => {
   await userEvent.keyboard('{Escape}');
   vi.restoreAllMocks();
   searchManager.reset();
-  tree.expanded = false;
   tree.folders.clear();
 });
 
@@ -149,12 +147,12 @@ test('toggles the rule tree without navigating away from photos', async ({ rende
   await render(Page, load);
   await settle();
   const url = router.url.href;
-  await page.getByRole('button', { name: 'album_groups_toggle', exact: true }).click();
+  await page.getByRole('button', { name: 'saved_searches_toggle_folder: Travel', exact: true }).click();
   await expect
     .element(page.getByTestId('album-directory').getByRole('link', { name: 'Kyoto favorites', exact: true }))
     .not.toBeInTheDocument();
   expect(router.url.href).toBe(url);
-  await page.getByRole('button', { name: 'album_groups_toggle', exact: true }).click();
+  await page.getByRole('button', { name: 'saved_searches_toggle_folder: Travel', exact: true }).click();
   await expect
     .element(page.getByTestId('album-directory').getByRole('link', { name: 'Kyoto favorites', exact: true }))
     .toBeVisible();

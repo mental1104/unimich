@@ -1,15 +1,13 @@
 <script lang="ts">
   import BottomInfo from '#lib/components/shared-components/side-bar/BottomInfo.svelte';
-  import RecentAlbums from '#lib/components/shared-components/side-bar/RecentAlbums.svelte';
   import SavedSearchesSidebar from '#lib/components/shared-components/side-bar/SavedSearchesSidebar.svelte';
   import SidebarGroupHeader from '#lib/components/shared-components/side-bar/SidebarGroupHeader.svelte';
   import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { savedSearchSidebarManager as tree } from '#lib/managers/saved-search-sidebar-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
-  import { recentAlbumVisits, recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
+  import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
   import { isQueueRoute } from '#lib/utils/navigation.ts';
   import { NavbarItem } from '@immich/ui';
   import {
@@ -33,15 +31,6 @@
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
-
-  $effect(() => {
-    const account = authManager.user.id;
-    const ruleId = page.url.pathname.startsWith(Route.savedSearches()) ? page.url.searchParams.get('ruleId') : null;
-    const id = ruleId ? 'smart:' + ruleId : page.params.albumId;
-    if (!id) return;
-    const visits = $recentAlbumVisits[account] ?? [];
-    if (visits[0] !== id) $recentAlbumVisits[account] = [id, ...visits.filter((item) => item !== id)].slice(0, 3);
-  });
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
@@ -69,12 +58,11 @@
     flipped
     active={page.url.pathname === Route.albums() || page.url.pathname.startsWith(Route.savedSearches())}
     toggleLabel={$t('albums_toggle')}
-    controls="recent-albums"
+    controls="sidebar-albums"
     bind:expanded={$recentAlbumsDropdown}
   />
   {#if $recentAlbumsDropdown}
-    <div id="recent-albums">
-      {#if !tree.search.trim()}<RecentAlbums />{/if}
+    <div id="sidebar-albums">
       <div class="ps-4"><SavedSearchesSidebar /></div>
     </div>
   {/if}
