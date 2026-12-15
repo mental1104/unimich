@@ -7,6 +7,7 @@ nonisolated struct AlbumReflowMetrics: Equatable {
     let columns: Int
     let coverWidth: CGFloat
     let labelHeight: CGFloat
+    var fillsFromTop = false
 
     static func overview(availableWidth: CGFloat, labelHeight: CGFloat = 58) -> Self {
         let columns = max(1, Int((availableWidth - 32 + 16) / (155 + 16)))
@@ -52,6 +53,10 @@ nonisolated struct AlbumReflowMetrics: Equatable {
     func frame(at index: Int, count: Int, list: Bool) -> CGRect {
         if list {
             return CGRect(x: 0, y: CGFloat(index) * (listHeight + 12), width: width, height: listHeight)
+        }
+        if fillsFromTop {
+            return CGRect(x: CGFloat(index % columns) * (coverWidth + 16), y: CGFloat(index / columns) * (cardHeight + 20),
+                          width: coverWidth, height: cardHeight)
         }
         // Fill each row from the bottom up while keeping List order and identities.
         let offsetFromBottom = count - 1 - index

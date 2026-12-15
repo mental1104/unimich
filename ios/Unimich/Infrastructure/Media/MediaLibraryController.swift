@@ -1667,7 +1667,7 @@ final class MediaLibraryController {
     /// descriptor是当前展示版本；普通ISO索引可能同秒碰撞，必须继续核对精确版本文件名。
     /// 返回当前版本manifest文件或nil；不匹配沿既有缓存/远端回退，禁止把旧字节注册成新身份。
     private func registeredThumbnailURL(for descriptor: MediaRequestDescriptor) -> URL? {
-        guard descriptor.derivative == .thumbnail,
+        guard descriptor.derivative == .thumbnail, !warmedThumbnailURLs.isEmpty,
               let url = warmedThumbnailURLs[Self.warmedThumbnailKey(assetID: descriptor.assetID, revision: descriptor.updatedAt)],
               url.lastPathComponent == LibraryThumbnailCache.displayThumbnailFilename(assetID: descriptor.assetID, updatedAt: descriptor.updatedAt)
         else { return nil }
@@ -2703,11 +2703,26 @@ final class MediaLibraryController {
         in plan: TimelineResidencyPlan
     ) -> [TimelineAssetSummary] {
         var seen = Set<String>()
-        // 首屏与最新一小批优先；较旧窗口复用剩余预算，不挤掉新照片。
-        return (plan.viewportAssets + Array(plan.newestAssets.prefix(48)) + plan.prefetchAssets)
-            .filter { seen.insert($0.id).inserted }
-            .prefix(144)
-            .map(\.self)
+        // 大屏可见项可能超过整个推测队列。可见请求另走高优先级通道，给屏外落点保留最多 48 项。
+        var result: [TimelineAssetSummary] = []
+        result.reserveCapacity(144)
+        func appendUnique(_ assets: ArraySlice<TimelineAssetSummary>, until limit: Int) {
+            for asset in assets {
+                guard result.count < limit else { break }
+                if seen.insert(asset.id).inserted { result.append(asset) }
+            }
+        }
+        let visible = plan.viewportAssets[...]
+        let newest = plan.newestAssets.prefix(48)
+        let firstBudget = 144 - min(48, plan.prefetchAssets.count)
+        appendUnique(visible, until: firstBudget)
+        appendUnique(newest, until: firstBudget)
+        appendUnique(plan.prefetchAssets[...], until: 144)
+        if result.count < 144 {
+            appendUnique(visible, until: 144)
+            appendUnique(newest, until: 144)
+        }
+        return result
     }
 
     private nonisolated static func elapsedMilliseconds(since start: Date) -> Int {

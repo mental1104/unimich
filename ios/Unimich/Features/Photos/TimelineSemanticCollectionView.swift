@@ -161,16 +161,21 @@ nonisolated enum TimelineThumbnailPreheatGeometry {
     static func orderedIndices(_ candidates: [Int], frames: [CGRect], viewport: CGRect, velocity: CGFloat, landing: CGRect, limit: Int = 144) -> [Int] {
         let height = max(1, viewport.height)
         let direction: CGFloat = velocity < 0 ? -1 : 1
-        func score(_ index: Int) -> CGFloat {
-            let delta = frames[index].midY - viewport.midY
+        guard limit > 0 else { return [] }
+        let center = viewport.midY
+        let destination = landing.midY
+        var seen = Set<Int>()
+        var ranked: [(index: Int, score: CGFloat)] = []
+        ranked.reserveCapacity(candidates.count)
+        for index in candidates where frames.indices.contains(index) && seen.insert(index).inserted {
+            let y = frames[index].midY
+            let delta = y - center
             let nearby = abs(delta) / height + (delta * direction < 0 ? 1 : 0)
-            let predicted = abs(frames[index].midY - landing.midY) / height + 0.5
-            return min(nearby, predicted)
+            let predicted = abs(y - destination) / height + 0.5
+            ranked.append((index, min(nearby, predicted)))
         }
-        return Set(candidates).filter { frames.indices.contains($0) }.sorted {
-            let left = score($0), right = score($1)
-            return left == right ? $0 < $1 : left < right
-        }.prefix(max(0, limit)).map(\.self)
+        ranked.sort { $0.score == $1.score ? $0.index < $1.index : $0.score < $1.score }
+        return ranked.prefix(limit).map(\.index)
     }
 }
 
@@ -495,6 +500,12 @@ final class TimelineSemanticCollectionCell: UICollectionViewCell {
     }
 
     var photoAccessibilityLabel: (() -> String)?
+    var photoActions: (() -> [UIAccessibilityCustomAction])?
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get { photoActions?() ?? super.accessibilityCustomActions }
+        set { photoActions = nil; super.accessibilityCustomActions = newValue }
+    }
 
     override var accessibilityLabel: String? {
         get { photoAccessibilityLabel?() ?? super.accessibilityLabel }
@@ -2061,14 +2072,20 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         cell.photoAccessibilityLabel = { TimelineNativePhotoView.label(for: asset) + ", " + L10n.string(syncState.title) }
         cell.accessibilityIdentifier = "asset-\(asset.id)"
         cell.accessibilityTraits = .button
-        var actions: [UIAccessibilityCustomAction] = []
-        if input.previewAsset != nil {
-            actions.append(UIAccessibilityCustomAction(name: L10n.string("Preview")) { [weak photo] _ in photo?.performPreview(); return true })
+        // 与日期标签相同，仅在辅助功能读取时创建当前照片的操作。
+        let canPreview = input.previewAsset != nil
+        let expanded = group?.expanded
+        cell.photoActions = { [weak photo] in
+            var actions: [UIAccessibilityCustomAction] = []
+            if canPreview {
+                actions.append(UIAccessibilityCustomAction(name: L10n.string("Preview")) { [weak photo] _ in photo?.performPreview(); return true })
+            }
+            if let expanded {
+                let title = L10n.string(expanded ? "Collapse scene group" : "Expand scene group")
+                actions.append(UIAccessibilityCustomAction(name: title) { [weak photo] _ in photo?.performSceneToggle(); return true })
+            }
+            return actions
         }
-        if let group {
-            actions.append(UIAccessibilityCustomAction(name: L10n.string(group.expanded ? "Collapse scene group" : "Expand scene group")) { [weak photo] _ in photo?.performSceneToggle(); return true })
-        }
-        cell.accessibilityCustomActions = actions
     }
 
     /// One UIKit adapter observes bounded visible demand; photo views receive values only.

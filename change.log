@@ -1,3 +1,10 @@
+2026-12-15 | 原生相簿分区分组小标题与图库滑动
+- 从 dev 23369e83e 开始，隔离验证 940a44989，最终构建基于 1c09083a2 加本轮 iOS 补丁，沿用官方 v3.4.2，无上游同步。ForkAlbumDirectory 读取已有 headings / headingOrders，AlbumsView 展示联动筛选、按分组排序和折叠的小标题与数量，支持搜索标题、智能相簿及未命名项，AlbumReflowLayout 分组从左上排布。无扩展时沿用普通相簿。未改服务端、鉴权、数据库与 SDK。
+- TimelineNativePhotoView、TimelineSemanticCollectionView 按需生成角标、场景按钮和辅助操作，去重后每个预取候选只计算一次分数。PhotosView 与 TimelineVisiblePhotoDates 优先匹配标准月桶并复用日期区间格式器。MediaLibraryController 在原 144 项推测队列内为屏外候选保留最多 48 项，高优先级可见请求独立。ForkAlbumDirectoryTests 与 LocalPhotoDisplayReadLeaseTests 覆盖排序、折叠前的分组、网格起点和大屏预取。
+- Mac mini 内置盘构建 Unimich 0.7.1 (5) Debug，iPhone 18 Pro 模拟器 iOS 27.2 真实目录验证折叠、展开、清除与分区菜单。合并后 iPhone 17e 模拟器 5 项 XCTest 与 46 项 Swift Testing 通过。iPhone 15 Pro 与 iPad Pro 11 英寸第 4 代（均为 27.3）复用证书和描述文件原位安装，实际启动并截图核对分区、分组与小标题。中间包 iPhone 安装后曾返回 Security，同包重试成功。最终包两台设备首次启动成功，重复启动遇到 devicectl 10004 后重试成功，未更改信任设置。未验证真机手动触控、VoiceOver、全部目录组合或官方客户端。
+- 两台实机各用真实图库约 9 万项，每版各两轮 UIKit 程序滚动，每轮往返 3 屏、8 屏。8 段最大帧间隔中位数 iPhone 57.9 → 43.6 ms、iPad 323.3 → 231.8 ms；超两个预期刷新周期分别 28/520 → 11/505、42/885 → 41/905。单次最差 iPhone 107.1 → 115.7 ms、iPad 499.7 → 285.2 ms。缓存未重置，目录、系统负载及刷新率有变化，未单测 CPU、RSS、磁盘与网络，仍可能掉帧。异常时回退本轮 Swift 修改并原位更新，不涉及数据迁移。
+- 内置盘交付目录 20261215-ux/native-sections 保留测试、截图和签名核对记录。清理隔离工作区约 3.5 GiB 和重复解压包 317 MiB，保留主构建增量缓存。
+
 2026-12-15 | 恢复 Web 标签页主导航和返回入口
 - 基于 dev 1c09083a2 与同轮时间线修复，官方 v3.4.2，无上游同步。标签页复用 UserSidebar，在标签项下按需展开树。TreeBreadcrumbs 支持根页返回同站来源，直达时回照片，子标签仍返回上级。无 API、数据库或原生端变动。
 - 与时间线同包通过 Web 3.4.2 构建与静态检查。tag-navigation.spec.ts 在 Chromium 模拟接口覆盖 1080px、390px 导航、父级和来源返回，修正测试窗口尺寸继承后分组通过。NAS 与公网入口哈希一致。Mac Web App 已验证标签返回照片和再次进入标签，未验证手机实机。单独回退可 revert 本提交并重建，全包备份见下一条。

@@ -1457,7 +1457,7 @@ struct PhotosView: View {
                 }
                 if collectionTitle == nil, libraryTimelineClearance == nil, semanticScale.isPhotoDensity, let visiblePhotoDates {
                     HStack {
-                        TimelineVisiblePhotoDateLabel(dates: visiblePhotoDates)
+                        TimelineVisiblePhotoDateLabel(dates: visiblePhotoDates).equatable()
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
@@ -1614,17 +1614,19 @@ struct PhotosView: View {
     }
 
     private func semanticBucketID(for asset: TimelineAssetSummary) -> TimelineBucketID {
-        let day = TimelineCaptureDay(capturedAt: asset.timelineLocalDate)
-        return semanticBucketID(for: day.displayDate!)
+        semanticBucketID(for: asset.timelineLocalDate)
     }
 
     private func semanticBucketID(for date: Date) -> TimelineBucketID {
         let day = TimelineCaptureDay(capturedAt: date)
+        let canonical = TimelineBucketID(rawValue: String(format: "%04d-%02d-01", day.year, day.month))
+        // 原生月桶使用 UTC 月初。按原值匹配，避免滚动时为每个经过的月份重新解析日期。
+        if store.bucketSummaries.contains(where: { $0.id == canonical }) { return canonical }
         return store.bucketSummaries.first { summary in
             guard let date = summary.id.displayDate else { return false }
             let other = TimelineCaptureDay(capturedAt: date)
             return day.year == other.year && day.month == other.month
-        }?.id ?? TimelineBucketID(rawValue: String(format: "%04d-%02d-01", day.year, day.month))
+        }?.id ?? canonical
     }
 
     private func semanticRoute(_ route: PhotosRangeRoute, coverID: String?) -> PhotosRangeRoute {

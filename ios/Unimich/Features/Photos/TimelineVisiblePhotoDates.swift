@@ -15,19 +15,21 @@ nonisolated struct TimelineVisiblePhotoDates: Equatable, Sendable {
     }
 }
 
-struct TimelineVisiblePhotoDateLabel: View {
+struct TimelineVisiblePhotoDateLabel: View, Equatable {
     let dates: TimelineVisiblePhotoDates
 
-    private var title: String {
+    // 日期范围在连续滚动时频繁变化，主线程只初始化一次区间格式器。
+    private static let formatter: DateIntervalFormatter = {
         let formatter = DateIntervalFormatter()
         formatter.locale = .autoupdatingCurrent
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
-        return formatter.string(from: dates.start, to: dates.end)
-    }
+        return formatter
+    }()
 
     var body: some View {
+        let title = Self.formatter.string(from: dates.start, to: dates.end)
         Text(title)
             .font(.subheadline.weight(.semibold))
             .lineLimit(2)
@@ -35,7 +37,6 @@ struct TimelineVisiblePhotoDateLabel: View {
             .padding(.vertical, 8)
             .background(.ultraThinMaterial, in: .capsule)
             .accessibilityIdentifier("timeline-visible-date-range")
-            .accessibilityLabel(Text(title))
             .allowsHitTesting(false)
         #if DEBUG
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in

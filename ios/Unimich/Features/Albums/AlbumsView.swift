@@ -91,6 +91,10 @@ struct AlbumsView: View {
     @State private var showsAlbumManagement = false
     @State private var forkCategory: String?
     @State private var forkGroup: String?
+    @State private var collapsedHeadings: Set<String> = []
+    #if DEBUG
+        @State private var previewHeading = ProcessInfo.processInfo.arguments.contains("-ui-album-headings")
+    #endif
     @State private var catalog = SmartAlbumCatalog()
     @State private var catalogGeneration: UUID?
     @State private var catalogUnavailable = false
@@ -198,6 +202,20 @@ struct AlbumsView: View {
         }
     }
 
+    private func directoryChip(_ title: String) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: title).lineLimit(1).truncationMode(.middle)
+            Image(systemName: "chevron.down").font(.caption.bold())
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Color.accentColor)
+        .padding(.horizontal, 13)
+        .frame(minHeight: 38)
+        .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
     @ViewBuilder private func directoryMenus(_ directory: ForkAlbumDirectory) -> some View {
         let category = directory.categories.first { $0.id == forkCategory }?.name
         let groups = directory.groups(in: forkCategory)
@@ -208,9 +226,10 @@ struct AlbumsView: View {
                 ForEach(directory.categories) { Text(verbatim: $0.name).tag(Optional($0.id)) }
             }
         } label: {
-            Label(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"), systemImage: "square.grid.2x2")
+            directoryChip(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"))
         }
         .accessibilityIdentifier("album-category-filter")
+        Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(.secondary).accessibilityHidden(true)
         Menu {
             Picker("相簿分组", selection: $forkGroup) {
                 Text("全部分组").tag(String?.none)
@@ -219,28 +238,23 @@ struct AlbumsView: View {
                 }
             }
         } label: {
-            Label(forkGroup.map { $0.isEmpty ? L10n.string("未分组") : directory.groupLabel($0) } ?? L10n.string("全部分组"),
-                  systemImage: "folder")
+            directoryChip(forkGroup.map { $0.isEmpty ? L10n.string("未分组") : directory.groupLabel($0) } ?? L10n.string("全部分组"))
         }
         .accessibilityIdentifier("album-group-filter")
     }
 
     private func albumDirectoryFilters(_ directory: ForkAlbumDirectory) -> some View {
         HStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    directoryMenus(directory)
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.leading, 14)
+            directoryMenus(directory)
+            Spacer(minLength: 0)
+            if forkGroup != nil || forkCategory != nil {
+                Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
+                    .labelStyle(.iconOnly).foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
             }
-            Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-                .padding(.trailing, 8)
         }
-        .adaptiveGlassButton()
-        .font(.subheadline)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
     }
 
     private var isSearchExpanded: Bool {
@@ -365,15 +379,17 @@ struct AlbumsView: View {
     private func albumContent(availableWidth: CGFloat, viewportHeight: CGFloat, labelHeight: CGFloat) -> some View {
         let metrics = AlbumReflowMetrics.overview(availableWidth: availableWidth, labelHeight: labelHeight)
         let directory = directory
-        let showFilters = directory != nil && (forkGroup != nil || forkCategory != nil)
+        let showFilters = directory.map { !$0.categories.isEmpty || !$0.groupNames.isEmpty } ?? false
         let clearance = headerLayout(for: metrics).contentTopClearance(windowTopInset: windowTopInset)
             + (showFilters ? headerRowHeight : 0)
         let request = reorderGeneration
         let albums = filtered(in: directory)
+        let directoryAnchor: UnitPoint = forkGroup == nil ? .bottom : .top
+        let sections = directory?.sections(albums, group: forkGroup, id: \.id) ?? [(heading: "", items: albums)]
         let openingHeight = metrics.height(count: albums.count, list: showsList)
         let openingStart = openingHeight - max(0, viewportHeight) * CGFloat(TimelineGridOrder.openingScreenCount)
         return ScrollViewReader { proxy in
-            ScrollView {
+            let grid = ScrollView {
                 VStack(spacing: 16) {
                     if catalogUnavailable {
                         Button { Task { await loadSmartAlbums() } } label: {
@@ -394,12 +410,10 @@ struct AlbumsView: View {
                             description: Text(L10n.string(query.isEmpty ? "Albums available to this account will appear here." : "Try another album name."))
                         )
                     } else {
-                        AlbumReflowLayout(progress: albumLayoutProgress, metrics: metrics) {
-                            ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
-                                let frame = metrics.frame(at: index, count: albums.count, list: showsList)
-                                albumLink(album, compact: showsList, progress: albumLayoutProgress,
-                                          metrics: metrics, clearance: clearance, proxy: proxy, generation: request,
-                                          initiallyMounted: frame.maxY > openingStart)
+                        VStack(spacing: 20) {
+                            ForEach(sections, id: \.heading) { section in
+                                albumSection(section.heading, albums: section.items, metrics: metrics, clearance: clearance,
+                                             proxy: proxy, request: request, openingStart: openingStart)
                             }
                         }
                         .albumPinch(enabled: listVisible && !voiceOverEnabled,
@@ -451,7 +465,28 @@ struct AlbumsView: View {
             .ignoresSafeArea(.container, edges: .horizontal)
             .scrollDisabled(pinchInteraction.isActive)
             .contentMargins(.top, clearance, for: .scrollIndicators)
-            .initialScrollAnchor(.bottom, align: true)
+
+            let positioned = grid.initialScrollAnchor(directoryAnchor, align: true)
+            .onChange(of: forkGroup) {
+                collapsedHeadings.removeAll()
+                cancelAlbumReflow()
+                scopeSlide.cancel(clearCache: true)
+                proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: directoryAnchor)
+            }
+            #if DEBUG
+            .onChange(of: previewHeading && directory != nil ? albums.map(\.id) : [], initial: true) {
+                guard previewHeading, let directory else { return }
+                for group in directory.groupNames where !group.isEmpty {
+                    let matches = albums.filter { directory.includes(albumID: $0.id, category: nil, group: group) }
+                    if directory.sections(matches, group: group, id: \.id).contains(where: { !$0.heading.isEmpty }) {
+                        previewHeading = false
+                        forkCategory = directory.category(for: group)
+                        forkGroup = group
+                        break
+                    }
+                }
+            }
+            #endif
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 reflowViewport.frame = frame
             }
@@ -471,11 +506,12 @@ struct AlbumsView: View {
                 // changes, so an unchanged frame is not sent again on return.
                 // Keep its measured geometry; visibility gates input while hidden.
             }
-            .onChange(of: scrollToLatestRequest) {
+
+            positioned.onChange(of: scrollToLatestRequest) {
                 guard listVisible, !albums.isEmpty else { return }
                 cancelAlbumReflow()
                 scopeSlide.cancel(clearCache: true)
-                withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: .bottom) }
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: directoryAnchor) }
             }
             .galleryScrollPhase { phase in
                 if phase == .interacting, !pinchInteraction.isActive {
@@ -489,7 +525,7 @@ struct AlbumsView: View {
                 // A scope is a new collection. Sort/mode changes continue to
                 // use their existing viewport and touched-album policies.
                 withTransaction(Transaction(animation: nil)) {
-                    proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: .bottom)
+                    proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: directoryAnchor)
                 }
                 scopeSlide.start()
             }
@@ -519,7 +555,7 @@ struct AlbumsView: View {
                     contentScope = scope
                 }
             }
-            .onChange(of: query) { _, _ in scopeSlide.cancel(clearCache: true) }
+            .onChange(of: query) { _, _ in collapsedHeadings.removeAll(); scopeSlide.cancel(clearCache: true) }
             .onChange(of: store.albums) { _, _ in scopeSlide.cancel(clearCache: true) }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                 scopeSlide.cancel(clearCache: true)
@@ -542,7 +578,7 @@ struct AlbumsView: View {
             .animation(nil, value: isSearchExpanded)
             .overlay(alignment: .top) {
                 VStack(spacing: 0) {
-                    albumHeader(metrics: metrics, directory: directory)
+                    albumHeader(metrics: metrics)
                     if showFilters, let directory {
                         albumDirectoryFilters(directory)
                             .frame(height: headerRowHeight)
@@ -556,12 +592,12 @@ struct AlbumsView: View {
     }
 
     /// metrics固定当前窗口宽度；用同一控件树切换单/双行位置，防止大字号被固定44高的分段框裁切。
-    private func albumHeader(metrics: AlbumReflowMetrics, directory: ForkAlbumDirectory?) -> some View {
+    private func albumHeader(metrics: AlbumReflowMetrics) -> some View {
         let layout = headerLayout(for: metrics)
         return AlbumOverviewHeader(layout: layout, scope: Binding(get: { scope }, set: selectAlbumScope), fontSize: scopeFontSize) {
             searchControl(width: layout.searchFrame.width)
         } options: {
-            albumOptions(metrics: metrics, directory: directory)
+            albumOptions(metrics: metrics)
         }
         .disabled(!headerInteractionsEnabled)
         .modifier(AlbumOverviewHeaderInsets(windowTopInset: windowTopInset))
@@ -623,13 +659,8 @@ struct AlbumsView: View {
     }
 
     /// 目录与排序共用入口，选择目录后在标题栏保留快捷切换和清除按钮。
-    private func albumOptions(metrics: AlbumReflowMetrics, directory: ForkAlbumDirectory?) -> some View {
-        let hasFilters = directory.map { !$0.categories.isEmpty || !$0.groupNames.isEmpty } ?? false
+    private func albumOptions(metrics: AlbumReflowMetrics) -> some View {
         return Menu {
-            if hasFilters, let directory {
-                directoryMenus(directory)
-                Divider()
-            }
             if media.management.client != nil {
                 Button("相簿管理", systemImage: "rectangle.stack") { showsAlbumManagement = true }
                 Divider()
@@ -650,7 +681,7 @@ struct AlbumsView: View {
             Divider()
             Toggle("List View", systemImage: "list.bullet", isOn: Binding(get: { showsList }, set: { updateAlbumLayout(sort: sort, direction: sortDirection, list: $0, metrics: metrics) }))
         } label: {
-            Image(systemName: hasFilters ? "line.3.horizontal.decrease" : "arrow.up.arrow.down")
+            Image(systemName: "arrow.up.arrow.down")
                 .font(.system(size: 20)).frame(width: headerControlSize, height: headerRowHeight)
         }
         .buttonStyle(.plain)
@@ -695,6 +726,42 @@ struct AlbumsView: View {
 
     /// album为真实相簿，compact/progress为原卡片向列表的布局端点/进度，metrics为当前窗口几何；proxy执行原滚动锚定。
     /// generation拒绝旧重排回调，initiallyMounted保留原首次挂载策略；返回稳定按钮，锚点只改用当前完整标题栏高度。
+    private func albumSection(_ heading: String, albums: [AlbumSummary], metrics: AlbumReflowMetrics, clearance: CGFloat,
+                              proxy: ScrollViewProxy, request: Int, openingStart: CGFloat) -> some View {
+        var layout = metrics
+        layout.fillsFromTop = forkGroup != nil
+        let collapsed = !heading.isEmpty && collapsedHeadings.contains(heading)
+        return VStack(spacing: 8) {
+            if !heading.isEmpty {
+                Button {
+                    if collapsed { collapsedHeadings.remove(heading) } else { collapsedHeadings.insert(heading) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(verbatim: heading).font(.title3.bold()).multilineTextAlignment(.leading)
+                        Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption.bold()).foregroundStyle(.secondary)
+                        Text("\(albums.count) 本").font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                        Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5).frame(minWidth: 12)
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(collapsed ? "已折叠" : "已展开")
+                .accessibilityIdentifier("album-section-" + heading)
+            }
+            if !collapsed {
+                AlbumReflowLayout(progress: albumLayoutProgress, metrics: layout) {
+                    ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
+                        let frame = layout.frame(at: index, count: albums.count, list: showsList)
+                        albumLink(album, compact: showsList, progress: albumLayoutProgress,
+                                  metrics: layout, clearance: clearance, proxy: proxy, generation: request,
+                                  initiallyMounted: forkGroup == nil && frame.maxY > openingStart)
+                    }
+                }
+            }
+        }
+    }
+
     private func albumLink(_ album: AlbumSummary, compact: Bool, progress: CGFloat, metrics: AlbumReflowMetrics, clearance: CGFloat,
                            proxy: ScrollViewProxy, generation: Int, initiallyMounted: Bool) -> some View
     {

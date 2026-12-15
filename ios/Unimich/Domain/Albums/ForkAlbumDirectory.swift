@@ -15,6 +15,8 @@ nonisolated struct ForkAlbumDirectory: Sendable {
     struct State: Decodable, Sendable {
         let categories: [Category]
         let groups: [Group]
+        var headings: [String: String]? = nil
+        var headingOrders: [String: [String]]? = nil
         var labels: [String: String]? = nil
     }
 
@@ -26,12 +28,16 @@ nonisolated struct ForkAlbumDirectory: Sendable {
     static let defaultCategory = "__default__"
     let categories: [Category]
     private var albumGroups: [String: String]
+    private let headings: [String: String]
+    private let headingOrders: [String: [String]]
     private let labels: [String: String]
     private let searchByGroup: [String: String]
     private let groupCategories: [String: String]
 
     init(state: State, albums: [Album]) {
         categories = state.categories
+        headings = (state.headings ?? [:]).mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        headingOrders = state.headingOrders ?? [:]
         labels = state.labels ?? [:]
         albumGroups = Dictionary(albums.map { ($0.id, ($0.customGroupName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) }, uniquingKeysWith: { first, _ in first })
         groupCategories = Dictionary(state.groups.map { ($0.groupName, $0.categoryId) }, uniquingKeysWith: { first, _ in first })
@@ -70,9 +76,30 @@ nonisolated struct ForkAlbumDirectory: Sendable {
         return (category == nil || category == categoryID) && (group == nil || group == name)
     }
 
+    func category(for group: String) -> String {
+        groupCategories[group] ?? Self.defaultCategory
+    }
+
+    // 与 Web albumSections 一致，未命名项在前，未指定顺序的标题按首次出现补齐。
+    func sections<Item>(_ items: [Item], group: String?, id: KeyPath<Item, String>) -> [(heading: String, items: [Item])] {
+        guard let group, !group.isEmpty, !headings.isEmpty else { return [("", items)] }
+        var order = [""]
+        var seen: Set<String> = [""]
+        for key in headingOrders[group] ?? [] where seen.insert(key).inserted { order.append(key) }
+        var buckets: [String: [Item]] = [:]
+        for item in items {
+            let key = headings[item[keyPath: id]] ?? ""
+            if seen.insert(key).inserted { order.append(key) }
+            buckets[key, default: []].append(item)
+        }
+        return order.compactMap { key in buckets[key].map { (key, $0) } }
+    }
+
     func searchText(albumID: String) -> String {
         let group = albumGroups[albumID] ?? ""
-        return searchByGroup[group] ?? "默认 \(groupLabel(group))"
+        let text = searchByGroup[group] ?? "默认 \(groupLabel(group))"
+        guard !group.isEmpty, let heading = headings[albumID], !heading.isEmpty else { return text }
+        return "\(text) \(heading)"
     }
 }
 

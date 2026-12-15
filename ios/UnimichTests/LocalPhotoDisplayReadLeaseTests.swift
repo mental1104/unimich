@@ -196,6 +196,11 @@ import Testing
         #expect(Array(scheduled.prefix(20)) == (0 ..< 20).map(String.init))
         #expect(Array(scheduled.dropFirst(20).prefix(48)) == (120 ..< 168).map(String.init))
         #expect(scheduled.count == 144 && Set(scheduled).count == scheduled.count)
+        let tablet = TimelineResidencyPlan(newestAssets: [], viewportAssets: Array(assets.prefix(150)),
+                                            prefetchAssets: Array(assets.suffix(50)))
+        let wide = MediaLibraryController.preloadAssets(in: tablet).map(\.id)
+        #expect(wide.count == 144)
+        #expect(Array(wide.suffix(48)) == (150 ..< 198).map(String.init))
     }
 
     @Test func viewportWarmRestoresAtMost128IdentitiesOfflineIn64ItemBatches() async throws {
