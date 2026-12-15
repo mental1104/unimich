@@ -1973,8 +1973,11 @@ extension LibraryMutationClient {
             var payload: [String: Any]
             if global {
                 params = ["ratings": filters.encodedRatings]
-                payload = ["size": 60, "visibility": "timeline", "withStacked": filters.stacks,
+                payload = ["size": 60, "visibility": "timeline",
                            "withDeleted": false, "forkExclusions": exclusions]
+                if let grouped = filters.randomStackParameter {
+                    payload["withStacked"] = grouped
+                }
                 if filters.media != .all {
                     payload["type"] = filters.media.rawValue
                 }

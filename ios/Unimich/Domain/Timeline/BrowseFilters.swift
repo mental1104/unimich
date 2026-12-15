@@ -15,6 +15,11 @@ nonisolated enum BrowseScope: Equatable, Sendable {
         }
     }
 
+    static func hasAlbumExclusions(_ data: Data) throws -> Bool {
+        let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return ["albumIds", "rules", "excludedIds"].contains { (fields?[$0] as? [Any])?.isEmpty == false }
+    }
+
     var synchronized: Bool {
         switch self { case .album, .person: true; default: false }
     }
@@ -60,6 +65,11 @@ nonisolated struct BrowseFilters: Equatable, Codable, Sendable {
         if case .person = scope {
             stacks = false
         }
+    }
+
+    /// 随机搜索显式传 false 会剔除所有堆叠成员。展开时省略此字段，时间线仍使用布尔值。
+    var randomStackParameter: Bool? {
+        stacks ? true : nil
     }
 
     var encodedRatings: String {

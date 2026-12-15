@@ -8,6 +8,30 @@ import UIKit
 
 @Suite("Timeline semantic zoom", .serialized)
 struct TimelineSemanticZoomTests {
+    @Test @MainActor func shortDirectoryStartsAtTopAndHomeStaysBottomAligned() throws {
+        for directory in [true, false] {
+            let controller = TimelineSemanticCollectionController()
+            controller.update(TimelineSemanticCollectionView(
+                catalog: TimelineSemanticCatalog(assets: [asset("portrait", "2026-01-01T12:00:00Z")]),
+                revision: 1, scale: .square, media: MediaLibraryController(), namespace: nil,
+                bottomClearance: 96, alignsShortGridToTop: directory, topClearance: 150,
+                runtime: TimelineSemanticRuntime(), latestRequest: 0, isActive: true,
+                selectAsset: { _, _ in }, selectGroup: { _, _ in }, scaleChanged: { _ in },
+                scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {}
+            ))
+            defer { controller.stop() }
+            controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+            controller.view.layoutIfNeeded()
+            let collection = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+            collection.layoutIfNeeded()
+            let item = try #require(collection.layoutAttributesForItem(at: IndexPath(item: 0, section: 0)))
+            #expect(directory ? item.frame.minY < 100 : item.frame.minY > 300)
+            if directory {
+                #expect(abs(collection.contentOffset.y + 150) < 1)
+            }
+        }
+    }
+
     /// 两个方向预热后反复缩放，应复用原生角标与日期材质，不能每次新建整批 UIView。
     @Test @MainActor func repeatedPinchesReuseNativeChromeAndHeaderMaterials() throws {
         let controller = TimelineSemanticCollectionController()

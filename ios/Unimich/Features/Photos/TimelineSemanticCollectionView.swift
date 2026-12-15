@@ -57,6 +57,7 @@ struct TimelineSemanticCollectionView: UIViewControllerRepresentable {
     var presenceRevision: Int = 0
     let namespace: Namespace.ID?
     let bottomClearance: CGFloat
+    var alignsShortGridToTop = false
     var topClearance: CGFloat = 0
     var pinnedHeaderTopClearance: CGFloat?
     let runtime: TimelineSemanticRuntime
@@ -853,6 +854,12 @@ private final class TimelineSemanticCollectionSurface: UICollectionView, NativeT
 final class TimelineSemanticCollectionController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate, UIGestureRecognizerDelegate {
     private static let signposter = OSSignposter(subsystem: "io.github.ender-wang.Remmich", category: "SemanticZoom")
     private var input: TimelineSemanticCollectionView?
+
+    /// 独立目录的短网格从标题下开始。同步布局、缩放预热和后台投影必须使用相同的最小高度。
+    private var projectionMinimumHeight: CGFloat {
+        input?.alignsShortGridToTop == true ? 0 : max(0, collection.bounds.height - collection.contentInset.bottom)
+    }
+
     /// Keep the installed geometry while a viewer/tab covers the grid.
     private var suspendedProjectionInput: TimelineSemanticCollectionView?
     private var viewerPresentationPending = false
@@ -1327,7 +1334,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         {
             let key = SceneGeometryKey(revision: value.revision, scene: value.effectiveScenePlan?.revision,
                                        scale: value.scale, size: lastSize,
-                                       minimumHeight: max(0, collection.bounds.height - value.bottomClearance),
+                                       minimumHeight: value.alignsShortGridToTop ? 0 : max(0, collection.bounds.height - value.bottomClearance),
                                        isPhone: traitCollection.userInterfaceIdiom == .phone,
                                        dark: traitCollection.userInterfaceStyle == .dark, owner: value.media.management.generation)
             pendingSceneInput = value
@@ -1488,7 +1495,8 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             lastOffset = collection.contentOffset.y
         }
         if (topInsetChanged || pinnedInsetChanged) && !bottomInsetChanged {
-            collection.contentOffset.y = wasAtTop && !latest ? -value.topClearance : oldOffsetY
+            let shortDirectory = value.alignsShortGridToTop && layout.height + value.topClearance + value.bottomClearance <= collection.bounds.height
+            collection.contentOffset.y = shortDirectory || (wasAtTop && !latest) ? -value.topClearance : oldOffsetY
             lastOffset = collection.contentOffset.y
             layout.invalidateLayout()
         }
@@ -1729,7 +1737,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             TimelineSceneGeometry.apply(to: original, scenes: $0, size: lastSize,
                                         isPhone: traitCollection.userInterfaceIdiom == .phone, dark: traitCollection.userInterfaceStyle == .dark)
         } ?? original
-        let complete = geometry.bottomAligned(minimumHeight: max(0, collection.bounds.height - collection.contentInset.bottom))
+        let complete = geometry.bottomAligned(minimumHeight: projectionMinimumHeight)
         // Keep the active and neighboring scales warm without retaining every
         // full-library asset layout after traversing the zoom ladder.
         if completeProjections.count >= 3,
@@ -1753,8 +1761,8 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func offset(for next: TimelineSemanticProjection, focus: Int, viewportY: CGFloat?, latest: Bool) -> CGFloat {
-        let height = max(next.height, collection.bounds.height - collection.contentInset.bottom)
-        let maximum = max(0, height - collection.bounds.height + collection.contentInset.bottom)
+        let height = max(next.height, projectionMinimumHeight)
+        let maximum = max(-collection.contentInset.top, height - collection.bounds.height + collection.contentInset.bottom)
         let target = next.scale.isAssets ? resolvedScenes?.visibleAnchor(for: focus) ?? focus : focus
         guard !latest else { return maximum }
         let focused = next.scale.isAssets
@@ -1810,7 +1818,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         scale = next.scale
         layout.installFrames(prepared?.frames ?? next.items.map(\.frame), preparedIndex: prepared?.frameIndex)
         layout.headerIndices = prepared?.headers ?? []
-        layout.height = max(next.height, collection.bounds.height - collection.contentInset.bottom)
+        layout.height = max(next.height, projectionMinimumHeight)
         let y = alignTop ? -collection.contentInset.top : offset(for: next, focus: focus, viewportY: viewportY, latest: latest)
         UIView.performWithoutAnimation {
             let applyInterval = Self.signposter.beginInterval("SnapshotApply", id: Self.signposter.makeSignpostID())
@@ -2558,7 +2566,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         transitionProjectionGeneration = generation
         let key = SceneGeometryKey(revision: input.revision, scene: input.effectiveScenePlan?.revision,
                                    scale: next, size: lastSize,
-                                   minimumHeight: max(0, collection.bounds.height - collection.contentInset.bottom),
+                                   minimumHeight: projectionMinimumHeight,
                                    isPhone: traitCollection.userInterfaceIdiom == .phone,
                                    dark: traitCollection.userInterfaceStyle == .dark, owner: input.media.management.generation)
         #if DEBUG
@@ -2573,7 +2581,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                   lastSize == key.size, self.input?.isActive == true, self.input?.media === input.media,
                   self.input?.effectiveScenePlan?.revision == key.scene, input.media.management.generation == key.owner,
                   traitCollection.userInterfaceStyle == (key.dark ? .dark : .light),
-                  max(0, collection.bounds.height - collection.contentInset.bottom) == key.minimumHeight
+                  projectionMinimumHeight == key.minimumHeight
             else {
                 cancelTracking()
                 return
@@ -3791,7 +3799,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                   completeProjections[next] == nil else { continue }
             let key = SceneGeometryKey(revision: input.revision, scene: input.effectiveScenePlan?.revision,
                                        scale: next, size: lastSize,
-                                       minimumHeight: max(0, collection.bounds.height - collection.contentInset.bottom),
+                                       minimumHeight: projectionMinimumHeight,
                                        isPhone: traitCollection.userInterfaceIdiom == .phone,
                                        dark: traitCollection.userInterfaceStyle == .dark, owner: input.media.management.generation)
             guard let prepared = try? await Self.prepareSceneGeometry(catalog: sourceCatalog, plan: input.effectiveScenePlan, key: key, matching: completeProjections[currentScale]),
@@ -3800,7 +3808,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                   self.input?.effectiveScenePlan?.revision == key.scene,
                   input.media.management.generation == key.owner,
                   traitCollection.userInterfaceStyle == (key.dark ? .dark : .light),
-                  max(0, collection.bounds.height - collection.contentInset.bottom) == key.minimumHeight else { return }
+                  projectionMinimumHeight == key.minimumHeight else { return }
             if completeProjections[next] == nil {
                 if completeProjections.count >= 3,
                    let furthest = completeProjections.keys.filter({ $0 != currentScale }).max(by: {

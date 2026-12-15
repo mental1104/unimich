@@ -3,6 +3,22 @@ import Testing
 @testable import Unimich
 
 struct BrowseFiltersTests {
+    @Test func onlyNonemptyAlbumExclusionsOfferTemporaryInclusion() throws {
+        #expect(try !BrowseScope.hasAlbumExclusions(Data(#"{"albumIds":[],"excludedIds":[],"rules":[]}"#.utf8)))
+        for key in ["albumIds", "rules", "excludedIds"] {
+            let data = try JSONSerialization.data(withJSONObject: [key: ["entry"]])
+            #expect(try BrowseScope.hasAlbumExclusions(data))
+        }
+    }
+
+    @Test func expandingRandomResultsKeepsStackMembers() {
+        var filters = BrowseFilters(.random)
+        #expect(filters.randomStackParameter == true)
+        filters.stacks = false
+        #expect(filters.randomStackParameter == nil)
+        #expect(filters.parameters(scope: .timeline, user: "owner")["withStacked"] == "false")
+    }
+
     @Test func ratingSelectionAndScopeMatchWeb() {
         var filters = BrowseFilters(.timeline)
         #expect(filters.encodedRatings == "5,4,3,0")

@@ -1322,7 +1322,7 @@ struct PhotosView: View {
                             &+ (media.galleryIsActive ? 1 : 0) &+ (media.photoBackups.nativeForegroundBackupEnabled ? 2 : 0)
                             &+ (media.activeAPIURL != nil ? 4 : 0),
                         namespace: viewerNamespace,
-                        bottomClearance: bottomClearance, topClearance: topClearance,
+                        bottomClearance: bottomClearance, alignsShortGridToTop: libraryTimelineClearance != nil, topClearance: topClearance,
                         pinnedHeaderTopClearance: pinnedHeaderTopClearance,
                         runtime: semanticRuntime,
                         latestRequest: semanticLatestRequest,
