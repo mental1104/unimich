@@ -235,7 +235,11 @@
                     panSampler?.heartbeat()
                     let now = Date()
                     if heartbeatGaps.count < 10000 {
-                        heartbeatGaps.append(now.timeIntervalSince(previous) * 1000)
+                        let gap = now.timeIntervalSince(previous) * 1000
+                        heartbeatGaps.append(gap)
+                        if gap > 80, !timing {
+                            detailEvent("heartbeatGap", duration: gap)
+                        }
                     }
                     previous = now
                 }
@@ -312,7 +316,7 @@
                         try await detailWait { detailActions != nil && detailActions?.id != previousViewer && detailOpeningDone && detailImageReady }
                         guard let actions = detailActions else { throw CancellationError() }
                         if iteration == 0, !fastReopen {
-                            captureDetailStage("browse")
+                            await captureDetailStage("browse")
                             _ = actions.drag(CGSize(width: 0, height: -24))
                             actions.cancel()
                             try await detailWait { actions.interactionSettled() && !actions.infoVisible() }
@@ -321,7 +325,7 @@
                             try await detailWait { actions.infoVisible() && actions.infoContentReady() }
                             observations["infoContentLoaded"] = true
                             try await Task.sleep(for: .milliseconds(500))
-                            captureDetailStage("info")
+                            await captureDetailStage("info")
                             observations["swipeUpShowsInfo"] = true
                             _ = actions.drag(CGSize(width: 0, height: 24))
                             actions.cancel()
@@ -1263,16 +1267,27 @@
                 .flatMap(\.windows).first { $0.isKeyWindow && !$0.isHidden }
         }
 
-        private func captureDetailStage(_ stage: String) {
+        private func captureDetailStage(_ stage: String) async {
             guard let window = window(), ["browse", "info"].contains(stage) else { return }
+            let start = Date()
             let format = UIGraphicsImageRendererFormat(); format.scale = 1
             let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
             }
-            if let data = image.pngData() {
-                let name = "remmich-viewer-" + stage + ".png"
-                try? data.write(to: URL.cachesDirectory.appendingPathComponent(name), options: .atomic)
+            detailEvent(stage + "SnapshotRender", duration: Date().timeIntervalSince(start) * 1000)
+            let name = "remmich-viewer-" + stage + ".png"
+            if await Self.saveSnapshot(image, name: name) {
                 observations[stage + "Snapshot"] = "Library/Caches/" + name
+            }
+        }
+
+        @concurrent private static func saveSnapshot(_ image: UIImage, name: String) async -> Bool {
+            guard let data = image.pngData() else { return false }
+            do {
+                try data.write(to: URL.cachesDirectory.appendingPathComponent(name), options: .atomic)
+                return true
+            } catch {
+                return false
             }
         }
 

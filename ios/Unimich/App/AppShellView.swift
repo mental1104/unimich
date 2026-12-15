@@ -113,6 +113,12 @@ struct AppShellView: View {
               viewerVisibilityChanged: setViewerPresented)
     }
 
+    private var placesMapSource: LibraryPlacesMapSource? {
+        sessionController.map {
+            LibraryPlacesMapSource(store: $0.libraryIndexStore, scope: MediaAccountScope(session: session), index: libraryIndex)
+        }
+    }
+
     @ViewBuilder private func directoryRoot(_ directory: LibraryDirectory) -> some View {
         let people = directory == .people
         let title = people ? "People" : "Map"
@@ -124,9 +130,7 @@ struct AppShellView: View {
                     } else {
                         LibraryDirectoryView(directory: directory, store: people ? libraryOpening.people : libraryOpening.places,
                                              source: source, media: media, assetDetails: assetDetails, context: rootCollectionNavigation,
-                                             placesMapSource: sessionController.map {
-                                                 LibraryPlacesMapSource(store: $0.libraryIndexStore, scope: MediaAccountScope(session: session), index: libraryIndex)
-                                             }, rootAccount: showAccount)
+                                             placesMapSource: placesMapSource, rootAccount: showAccount)
                     }
                 } else {
                     ContentUnavailableView(L10n.string(title), systemImage: directory.symbol)
@@ -431,6 +435,7 @@ struct AppShellView: View {
                     NavigationStack(path: $searchPath) {
                         if let source = browsingRepository {
                             ExploreOverview(source: source, media: media, assetDetails: assetDetails, opening: libraryOpening,
+                                            active: tabSelectionState.selection == .search, placesMapSource: placesMapSource,
                                             context: rootCollectionNavigation, showAccount: showAccount,
                                             search: { panel = .search })
                         } else {
@@ -1350,6 +1355,8 @@ private struct ExploreOverview: View {
     let media: MediaLibraryController
     let assetDetails: any AssetDetailReading
     let opening: LibraryOpeningState
+    let active: Bool
+    let placesMapSource: LibraryPlacesMapSource?
     let context: LibraryCollectionNavigation
     let showAccount: () -> Void
     let search: () -> Void
@@ -1399,6 +1406,13 @@ private struct ExploreOverview: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { topicWidth = $0 }
             }.padding()
+            if let layout = ExplorePlaceLayout(width: topicWidth, accessibility: typeSize.isAccessibilitySize) {
+                let covers = [opening.previews[.recentlyAdded]?.cover?.id, opening.previews[.recentlyTaken]?.cover?.id,
+                              showsMemories ? opening.memories.covers.first?.asset.id : nil]
+                LibraryDirectoryView(directory: .places, store: opening.places, source: source, media: media,
+                                     assetDetails: assetDetails, context: context, placesMapSource: placesMapSource,
+                                     explore: .init(layout: layout, active: active, excluded: Set(covers.compactMap(\.self))))
+            }
         }
         .navigationTitle("Explore")
         .toolbar {

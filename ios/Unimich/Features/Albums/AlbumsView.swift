@@ -198,44 +198,49 @@ struct AlbumsView: View {
         }
     }
 
-    private func albumDirectoryFilters(_ directory: ForkAlbumDirectory) -> some View {
+    @ViewBuilder private func directoryMenus(_ directory: ForkAlbumDirectory) -> some View {
         let category = directory.categories.first { $0.id == forkCategory }?.name
         let groups = directory.groups(in: forkCategory)
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Menu {
-                    Picker("Album partitions", selection: Binding(get: { forkCategory }, set: { forkCategory = $0; forkGroup = nil })) {
-                        Text("All partitions").tag(String?.none)
-                        Text("默认").tag(Optional(ForkAlbumDirectory.defaultCategory))
-                        ForEach(directory.categories) { Text(verbatim: $0.name).tag(Optional($0.id)) }
-                    }
-                } label: {
-                    Label(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"), systemImage: "square.grid.2x2")
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityIdentifier("album-category-filter")
-                Menu {
-                    Picker("相簿分组", selection: $forkGroup) {
-                        Text("全部分组").tag(String?.none)
-                        ForEach(groups, id: \.self) { name in
-                            Text(verbatim: name.isEmpty ? L10n.string("未分组") : directory.groupLabel(name)).tag(Optional(name))
-                        }
-                    }
-                } label: {
-                    Label(forkGroup.map { $0.isEmpty ? L10n.string("未分组") : directory.groupLabel($0) } ?? L10n.string("全部分组"),
-                          systemImage: "folder")
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityIdentifier("album-group-filter")
-                if forkGroup != nil || forkCategory != nil {
-                    Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
-                        .labelStyle(.iconOnly)
+        Menu {
+            Picker("Album partitions", selection: Binding(get: { forkCategory }, set: { forkCategory = $0; forkGroup = nil })) {
+                Text("All partitions").tag(String?.none)
+                Text("默认").tag(Optional(ForkAlbumDirectory.defaultCategory))
+                ForEach(directory.categories) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+            }
+        } label: {
+            Label(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"), systemImage: "square.grid.2x2")
+        }
+        .accessibilityIdentifier("album-category-filter")
+        Menu {
+            Picker("相簿分组", selection: $forkGroup) {
+                Text("全部分组").tag(String?.none)
+                ForEach(groups, id: \.self) { name in
+                    Text(verbatim: name.isEmpty ? L10n.string("未分组") : directory.groupLabel(name)).tag(Optional(name))
                 }
             }
-            .adaptiveGlassButton()
-            .font(.subheadline)
-            .padding(.horizontal, 14)
+        } label: {
+            Label(forkGroup.map { $0.isEmpty ? L10n.string("未分组") : directory.groupLabel($0) } ?? L10n.string("全部分组"),
+                  systemImage: "folder")
         }
+        .accessibilityIdentifier("album-group-filter")
+    }
+
+    private func albumDirectoryFilters(_ directory: ForkAlbumDirectory) -> some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    directoryMenus(directory)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.leading, 14)
+            }
+            Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                .padding(.trailing, 8)
+        }
+        .adaptiveGlassButton()
+        .font(.subheadline)
     }
 
     private var isSearchExpanded: Bool {
@@ -360,7 +365,7 @@ struct AlbumsView: View {
     private func albumContent(availableWidth: CGFloat, viewportHeight: CGFloat, labelHeight: CGFloat) -> some View {
         let metrics = AlbumReflowMetrics.overview(availableWidth: availableWidth, labelHeight: labelHeight)
         let directory = directory
-        let showFilters = directory.map { !$0.categories.isEmpty || !$0.groupNames.isEmpty } ?? false
+        let showFilters = directory != nil && (forkGroup != nil || forkCategory != nil)
         let clearance = headerLayout(for: metrics).contentTopClearance(windowTopInset: windowTopInset)
             + (showFilters ? headerRowHeight : 0)
         let request = reorderGeneration
@@ -537,7 +542,7 @@ struct AlbumsView: View {
             .animation(nil, value: isSearchExpanded)
             .overlay(alignment: .top) {
                 VStack(spacing: 0) {
-                    albumHeader(metrics: metrics)
+                    albumHeader(metrics: metrics, directory: directory)
                     if showFilters, let directory {
                         albumDirectoryFilters(directory)
                             .frame(height: headerRowHeight)
@@ -551,12 +556,12 @@ struct AlbumsView: View {
     }
 
     /// metrics固定当前窗口宽度；用同一控件树切换单/双行位置，防止大字号被固定44高的分段框裁切。
-    private func albumHeader(metrics: AlbumReflowMetrics) -> some View {
+    private func albumHeader(metrics: AlbumReflowMetrics, directory: ForkAlbumDirectory?) -> some View {
         let layout = headerLayout(for: metrics)
         return AlbumOverviewHeader(layout: layout, scope: Binding(get: { scope }, set: selectAlbumScope), fontSize: scopeFontSize) {
             searchControl(width: layout.searchFrame.width)
         } options: {
-            albumOptions(metrics: metrics)
+            albumOptions(metrics: metrics, directory: directory)
         }
         .disabled(!headerInteractionsEnabled)
         .modifier(AlbumOverviewHeaderInsets(windowTopInset: windowTopInset))
@@ -617,28 +622,36 @@ struct AlbumsView: View {
         .adaptiveGlassEffect(.regular.interactive(), in: .capsule)
     }
 
-    /// metrics沿用原排序/列表切换参数；只适配菜单命中区域和指针反馈，保留全部现有操作。
-    private func albumOptions(metrics: AlbumReflowMetrics) -> some View {
-        Menu {
+    /// 目录与排序共用入口，选择目录后在标题栏保留快捷切换和清除按钮。
+    private func albumOptions(metrics: AlbumReflowMetrics, directory: ForkAlbumDirectory?) -> some View {
+        let hasFilters = directory.map { !$0.categories.isEmpty || !$0.groupNames.isEmpty } ?? false
+        return Menu {
+            if hasFilters, let directory {
+                directoryMenus(directory)
+                Divider()
+            }
             if media.management.client != nil {
-                Button("创建、重命名或删除相簿") { showsAlbumManagement = true }
+                Button("相簿管理", systemImage: "rectangle.stack") { showsAlbumManagement = true }
                 Divider()
             }
             if let message = store.forkErrorMessage {
                 Text(L10n.string(message))
             }
-            Picker("Sort Albums", selection: Binding(get: { sort }, set: { updateAlbumLayout(sort: $0, direction: sortDirection, metrics: metrics) })) {
-                ForEach(AlbumSort.allCases) { Text(L10n.string($0.rawValue)).tag($0) }
+            Menu("Sort Albums", systemImage: "arrow.up.arrow.down") {
+                Picker("Sort Albums", selection: Binding(get: { sort }, set: { updateAlbumLayout(sort: $0, direction: sortDirection, metrics: metrics) })) {
+                    ForEach(AlbumSort.allCases) { Text(L10n.string($0.rawValue)).tag($0) }
+                }
+                Divider()
+                Picker("Order", selection: Binding(get: { sortDirection }, set: { updateAlbumLayout(sort: sort, direction: $0, metrics: metrics) })) {
+                    ForEach(AlbumSortDirection.allCases) { Text(L10n.string($0.rawValue)).tag($0) }
+                }
+                .pickerStyle(.inline)
             }
             Divider()
-            Picker("Order", selection: Binding(get: { sortDirection }, set: { updateAlbumLayout(sort: sort, direction: $0, metrics: metrics) })) {
-                ForEach(AlbumSortDirection.allCases) { Text(L10n.string($0.rawValue)).tag($0) }
-            }
-            .pickerStyle(.inline)
-            Divider()
-            Toggle("List View", isOn: Binding(get: { showsList }, set: { updateAlbumLayout(sort: sort, direction: sortDirection, list: $0, metrics: metrics) }))
+            Toggle("List View", systemImage: "list.bullet", isOn: Binding(get: { showsList }, set: { updateAlbumLayout(sort: sort, direction: sortDirection, list: $0, metrics: metrics) }))
         } label: {
-            Image(systemName: "arrow.up.arrow.down").font(.system(size: 20)).frame(width: headerControlSize, height: headerRowHeight)
+            Image(systemName: hasFilters ? "line.3.horizontal.decrease" : "arrow.up.arrow.down")
+                .font(.system(size: 20)).frame(width: headerControlSize, height: headerRowHeight)
         }
         .buttonStyle(.plain)
         .adaptiveGlassEffect(.regular.interactive(), in: .circle)

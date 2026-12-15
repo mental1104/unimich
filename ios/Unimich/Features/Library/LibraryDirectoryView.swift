@@ -346,7 +346,27 @@ struct LibraryDirectoryCard: View {
     }
 }
 
+nonisolated struct ExplorePlaceLayout {
+    let columns: Int
+    let itemWidth: CGFloat
+    var limit: Int {
+        columns * 2
+    }
+
+    init?(width: CGFloat, accessibility: Bool) {
+        guard width.isFinite, width >= 600 else { return nil }
+        columns = accessibility ? 2 : (width >= 960 ? 4 : 3)
+        itemWidth = (width - CGFloat(columns - 1) * 12) / CGFloat(columns)
+    }
+}
+
 struct LibraryDirectoryView: View {
+    struct Explore {
+        let layout: ExplorePlaceLayout
+        let active: Bool
+        let excluded: Set<String>
+    }
+
     @Environment(\.assetLocations) private var locations
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let directory: LibraryDirectory
@@ -357,6 +377,7 @@ struct LibraryDirectoryView: View {
     let context: LibraryCollectionNavigation
     let placesMapSource: LibraryPlacesMapSource?
     var rootAccount: (() -> Void)?
+    var explore: Explore?
     @State private var peopleSearch = ""
     @State private var selectsPeople = false
     @State private var selectedPeople = Set<String>()
@@ -366,6 +387,21 @@ struct LibraryDirectoryView: View {
     @Namespace private var cardTransition
 
     var body: some View {
+        if let explore {
+            VStack(spacing: 0) {
+                explorePlaces(explore)
+            }
+            .task(id: explore.active) {
+                if explore.active, store.entries.isEmpty {
+                    await store.loadNext(.places, source: source, openingLimit: 8 + explore.excluded.count)
+                }
+            }
+        } else {
+            directoryPage
+        }
+    }
+
+    private var directoryPage: some View {
         Group {
             if directory == .places {
                 placesPage
@@ -415,6 +451,28 @@ struct LibraryDirectoryView: View {
                                       query: LibraryDirectoryStore.placeQuery, separatesMedia: true, media: media,
                                       assetDetails: assetDetails, tabSelectionState: context.tabSelectionState,
                                       viewerPresentations: context.viewerPresentations, tabBarTop: context.tabBarTop)
+        }
+    }
+
+    @ViewBuilder private func explorePlaces(_ explore: Explore) -> some View {
+        let entries = store.entries.lazy.filter { entry in
+            guard case let .place(_, cover) = entry else { return false }
+            return !explore.excluded.contains(cover.id)
+        }.prefix(explore.layout.limit)
+        if !entries.isEmpty {
+            let columns = explore.layout.columns
+            let itemWidth = explore.layout.itemWidth
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Places").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(itemWidth), spacing: 12), count: columns), spacing: 12) {
+                    ForEach(Array(entries)) { entry in
+                        directoryLink(entry, width: itemWidth)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+            .accessibilityIdentifier("explore-places")
         }
     }
 
@@ -653,10 +711,20 @@ struct LibraryDirectoryView: View {
             let load = locations.map {
                 LibraryPlaceLabelLoad(request: .init(place: place, revision: $0.revision), cacheSyncDate: $0.cacheRun.lastSyncedAt)
             }
-            Button {
-                store.selectedPlace = entry
-            } label: {
-                rowCard(entry, width: width)
+            Group {
+                if explore != nil {
+                    NavigationLink {
+                        timeline(for: entry)
+                    } label: {
+                        rowCard(entry, width: width)
+                    }
+                } else {
+                    Button {
+                        store.selectedPlace = entry
+                    } label: {
+                        rowCard(entry, width: width)
+                    }
+                }
             }
             .buttonStyle(.plain)
             .task(id: load) {

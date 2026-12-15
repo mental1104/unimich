@@ -1577,7 +1577,8 @@ struct AssetViewerView: View {
             Spacer()
 
             VStack(spacing: 16) {
-                if showsFilmstrip {
+                // 打开动画先展示主图，输入就绪后再挂载缩略图集合，避免首帧同时创建整排单元格。
+                if showsFilmstrip, !openingBlocksInput {
                     AssetViewerFilmstrip(
                         assets: session.assets,
                         selectedAssetID: session.selectedAssetID,
