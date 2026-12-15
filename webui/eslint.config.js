@@ -49,7 +49,7 @@ export default defineConfig(
     languageOptions: {
       parser,
       parserOptions: {
-        project: ['./tsconfig.json', './test/tsconfig.json'],
+        project: ['./tsconfig.json', './test/tsconfig.json', './prototype/tsconfig.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -98,7 +98,7 @@ export default defineConfig(
       parserOptions: {
         extraFileExtensions: ['.svelte'],
         tsconfigRootDir: import.meta.dirname,
-        project: ['./tsconfig.json', './test/tsconfig.json'],
+        project: ['./tsconfig.json', './test/tsconfig.json', './prototype/tsconfig.json'],
       },
     },
 

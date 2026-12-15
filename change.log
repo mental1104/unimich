@@ -1,3 +1,8 @@
+2026-12-16 | 摄影探索离线交互原型
+- 来源 dev cdc36660e，沿用官方 v3.4.2，未同步上游。新增 webui/prototype 独立 Svelte 入口和 ESLint 项目识别，覆盖九专题、人像裁切、视觉干扰、平衡、盲选对照与风光图层。沿用 Fork 的摄影快照边界、原页面和原查看器。未改 API、SDK、数据库、模型、DAG 或原生端。样片与模拟分析数据在仓库外。
+- Mac mini 本机基线构建配模拟接口回放。原型 Vite 构建、Prettier、ESLint、svelte-check 通过。Chromium 148.0.7778.96 实际走查 42 个入口和 27 个分类，检查 960 至 2560 宽度、深浅色、胶卷、照片墙、原片返回、全屏、同步与独立缩放、盲选撤销和揭示。离线查看器无实时通知 WebSocket，图库与 Safari 未验证。未连接或部署 NAS。
+- 仅本地预览，生产入口不加载。需要停用时停止本机预览服务，若检查配置冲突则回退本次提交。
+
 2026-12-16 | Web 照片详情独立构图信息按钮
 - 来源 dev b037b74a8，沿用官方 v3.4.2，未同步上游。AssetViewerNavBar 将尺子开关移到返回键旁并显示中英文标签，PhotoViewer 与 PortraitDistances 按照片留白避开工具栏。保留 Fork 人像构图按需查询、原权限和拍摄参数条件、对焦、复盘和探索入口。未改 API、SDK、数据库或原生端。
 - Mac mini 内置盘隔离构建 Web 3.4.2，Prettier、ESLint、tsc、svelte-check、生产构建通过。photo-review 与 photography-research 在 Chromium 模拟接口通过 16 项，覆盖 390 像素宽度、独立开关和探索进入详情。提前注册竖图样本解决横图复用干扰，另检查简中截图。Safari、真实图库和原生端未验证。
