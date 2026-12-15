@@ -1,3 +1,8 @@
+2026-12-15 | Web 智能相簿默认沿用时间线人物排除
+- 来源 dev 23369e83e，沿用官方 v3.4.2，无上游同步。相册列表、智能相簿详情和范围搜索读取账号 people-timeline 偏好。people-preferences、search-manager、collection、search-preset、album-sort 使用已有 personIds.none 约束照片与视频，保留原正向人物及组合规则。封面和排序缓存按排除名单分开，过滤后临时替代封面不覆盖原选择。更新人物菜单三语及相关测试，适配默认分区侧栏。普通相簿、全局搜索、共享镜像和待整理规则不变。无 API、SDK、数据库或原生端修改。
+- Mac mini 隔离构建沿用 NAS 已部署 scenic-1215-r1 对应的 Web 和翻译补丁，保留来源差异于 20261215-smart-people/scenic.patch。本轮 Prettier、ESLint、tsc（隔离 rootDirs）、Svelte 检查、生产构建及 Chromium 31 项单测通过。Playwright 1.64.1 模拟接口最终并行 52/53 通过，目录排除等待时间线请求超时，串行复测该组 8/8 通过。NAS 静态文件清单、重启原服务后 /albums、/saved-searches、/search 入口 21d5168c68d2、健康与匿名偏好 401 核验通过。移除本轮 216 MiB 隔离目录及传输副本。
+- 生产登录和原生端未验证。未识别关联人物的资产无法隐藏，偏好读取失败时沿用本账号已加载值，首次失败无排除。异常时恢复 web-smart-people-20261215/previous.tar.gz 至 Web 挂载目录并重启 immich_server。
+
 2026-12-15 | Web 相册侧栏直接展开默认分区的分组
 - 来源 dev b003a33e8，沿用官方 v3.4.2，无上游同步。UserSidebar 和 SavedSearchesSidebar 移除最近访问、分区列表及默认分区标题，按目录归属过滤组和搜索结果，点分组名称展开并进入该组，箭头单独折叠。删除 RecentAlbums 及访问记录写入，保留普通相簿右键编辑、智能相簿、未分组、排序和相册主页分区管理。同步调整侧栏状态、偏好、SearchPresetModal 与测试。无 API、鉴权、数据库、SDK 或原生端修改。
 - Mac mini 隔离源码构建通过，Prettier、ESLint、tsc（隔离目录指定本地 rootDirs）、Svelte 检查通过。Chromium 模拟接口 15 项单测、Playwright 1.64.1 的 22 项交互测试及中文截图通过，覆盖 1440 和 390 像素。未验证生产登录交互或原生端。

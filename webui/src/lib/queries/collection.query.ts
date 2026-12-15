@@ -1,6 +1,7 @@
 import type { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
 import { getSearchPresetQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
 import { readAlbumCategories } from '#lib/queries/album-category.query.ts';
+import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { readSearchPresets, type SearchPreset } from '#lib/queries/search-preset.query.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import { lang } from '#lib/stores/preferences.store.ts';
@@ -256,7 +257,10 @@ export function albumSearch(
     };
   }
   if (!scope.preset) throw new Error('Invalid search scope');
-  const saved: SearchTerms = { ...getSearchPresetQuery(scope.preset.conditions), forkAlbumBrowse: scope.browse };
+  const saved: SearchTerms = {
+    ...getSearchPresetQuery(scope.preset.conditions, personExclusionIds()),
+    forkAlbumBrowse: scope.browse,
+  };
   const base: SearchTerms = { ...structuredTerms(saved), forkAlbumBrowse: scope.browse };
   // 后端以根条件 AND (分支1 OR 分支2) 查询。将追加条件分配到文件名分支，保留原有前缀、路径等限制。
   const { or: savedNames, ...savedFilter } = base.filter ?? {};

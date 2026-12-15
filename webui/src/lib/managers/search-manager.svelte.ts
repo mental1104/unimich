@@ -502,13 +502,16 @@ class SearchManager {
 export const searchManager = new SearchManager();
 
 /** @param conditions 已保存规则的完整条件。@returns 独立搜索请求，不污染全局搜索栏或上一次临时条件。 */
-export function getSearchPresetQuery(conditions: SearchPresetConditions): SearchQuery {
+export function getSearchPresetQuery(conditions: SearchPresetConditions, excludedPeople: string[] = []): SearchQuery {
   const manager = new SearchManager();
   manager.applyPreset(conditions);
   // 与普通搜索URL序列化保持一致，省略未定义字段，避免被字段存在性判断误识别为语义搜索。
-  const query = Object.fromEntries(
-    Object.entries(manager.query).filter(([, value]) => value !== undefined),
-  ) as SearchQuery;
+  const raw = excludedPeople.length > 0 ? manager.structuredQuery : manager.query;
+  if (raw.filter && excludedPeople.length > 0) {
+    // 独立于已保存的人物条件，合照中出现任何被排除人物也不展示。
+    raw.filter.personIds = { ...raw.filter.personIds, none: excludedPeople };
+  }
+  const query = Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== undefined)) as SearchQuery;
   // 跨层级目录智能相簿与普通相簿一样保留已归档内容，不改变照片本身的可见性。
   if (conditions.directory?.path.startsWith('/**/') && query.filter && !query.filter.visibility) {
     query.filter.visibility = { in: [AssetVisibility.Timeline, AssetVisibility.Archive] };

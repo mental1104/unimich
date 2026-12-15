@@ -1,6 +1,7 @@
 import { getAlbumInfoQuery } from '#lib/queries/album.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+import { loadPersonExclusions } from '#lib/queries/people-preferences.ts';
 import type { ResearchQuery } from '#lib/queries/photography.query.ts';
 import { getSearchCatalogQuery } from '#lib/queries/search-preset.query.ts';
 import { Route } from '#lib/route.ts';
@@ -58,7 +59,7 @@ export const load = (async ({ url }) => {
       const album = await queryClient.query({ ...getAlbumInfoQuery(id), staleTime: 60_000 });
       scope = { key, name: album.albumName || $t('album'), albumId: id };
     } else {
-      const catalog = await queryClient.query(getSearchCatalogQuery());
+      const [catalog] = await Promise.all([queryClient.query(getSearchCatalogQuery()), loadPersonExclusions()]);
       const preset = catalog.presets.find((p) => p.id === id);
       if (!preset) error(404, $t('search_scope_unavailable'));
       scope = { key, name: preset.name, preset };

@@ -276,3 +276,12 @@ test('combines portrait cells and shot size with an EXIF range and restores them
   searchManager.reset();
   expect(searchManager.filter.forkPlacement).toBeUndefined();
 });
+
+it('applies hidden people only to a smart album view, preserving positive filters and the stored rule', () => {
+  const conditions = { personIds: ['included'], city: 'Kyoto', query: { value: 'temple', type: 'smart' as const } };
+  expect(getSearchPresetQuery(conditions, ['hidden'])).toMatchObject({
+    query: 'temple',
+    filter: { city: { eq: 'Kyoto' }, personIds: { any: ['included'], none: ['hidden'] } },
+  });
+  expect(getSearchPresetQuery(conditions)).toEqual({ personIds: ['included'], city: 'Kyoto', query: 'temple' });
+});

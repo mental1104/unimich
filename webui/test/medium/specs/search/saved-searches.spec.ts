@@ -92,7 +92,6 @@ test('opens rules from the sidebar as photos and reveals conditions only in the 
   });
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.photos());
-  await page.getByRole('button', { name: '展开或收起相册分组', exact: true }).click();
   await expect(page).toHaveURL(Route.photos());
   await page.getByRole('button', { name: '展开或收起文件夹: 旅行与生活', exact: true }).click();
   await page.getByTestId('album-directory').getByRole('link', { name: '旅行中收藏的照片', exact: true }).click();
@@ -265,7 +264,6 @@ test('drags rules between ordered positions and folders without changing conditi
   });
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.photos());
-  await page.getByRole('button', { name: '展开或收起相册分组', exact: true }).click();
   await page.getByRole('button', { name: '展开或收起文件夹: 测试相机', exact: true }).click();
   const tree = page.locator('#saved-search-rule-tree');
   const links = tree.locator('a[href*="ruleId="]');
@@ -289,7 +287,6 @@ test('drags rules between ordered positions and folders without changing conditi
   await expect.poll(() => catalog.presets.find((rule) => rule.id === first)?.folderId).toBeNull();
   await expect(one).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: '展开或收起相册分组', exact: true }).click();
   await page.getByRole('button', { name: '展开或收起文件夹: 测试相机', exact: true }).click();
   await page.getByRole('button', { name: '展开或收起文件夹: 未分组' }).click();
   await expect(one).toBeVisible();
@@ -332,7 +329,6 @@ test('edits sidebar rules and renames folders in place without navigating', asyn
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(Route.photos());
   const tree = page.locator('#saved-search-rule-tree');
-  if (!(await tree.isVisible())) await page.getByRole('button', { name: '展开或收起相册分组' }).click();
   await tree.getByRole('link', { name: '旅行', exact: true }).click({ button: 'right' });
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('textbox')).toHaveValue('旅行');
@@ -391,12 +387,8 @@ test('searches one nested directory across sidebar and album page', async ({ pag
   );
   await page.goto(Route.albums());
   const tree = page.locator('#saved-search-rule-tree');
-  if (!(await tree.isVisible())) await page.getByRole('button', { name: '展开或收起相册分组' }).click();
   const search = tree.getByRole('searchbox');
-  await expect(tree.getByRole('link', { name: '旅行', exact: true })).toHaveAttribute(
-    'href',
-    Route.albumCategory(travel.id),
-  );
+  await expect(tree.getByRole('link', { name: '旅行', exact: true })).toHaveCount(0);
   await expect(tree.getByRole('link', { name: '未分组', exact: true })).toBeVisible();
   await tree.getByRole('button', { name: '展开或收起文件夹: ' + folder.name }).click();
   await expect(tree.getByRole('link', { name: '旅程存档' })).toBeVisible();
@@ -408,7 +400,7 @@ test('searches one nested directory across sidebar and album page', async ({ pag
   await search.fill('霞光');
   const main = page.getByPlaceholder('搜索相簿、描述或分组');
   await expect(main).toHaveValue('霞光');
-  await expect(tree.getByRole('link', { name: '山谷清晨' })).toBeVisible();
+  await expect(tree.getByRole('link', { name: '山谷清晨' })).toHaveCount(0);
   await expect(page.getByTestId('album-card')).toHaveCount(1);
   await expect(tree.getByRole('link', { name: folder.name })).toHaveCount(0);
   await page
@@ -787,7 +779,6 @@ test('sharing replaces linked albums with active smart rules and keeps incoming 
   await expect(page.getByTestId('album-card')).toHaveCount(1);
   await expect(page.getByTestId('album-card')).toContainText('好友分享');
   const sidebar = page.getByTestId('album-directory');
-  if (!(await sidebar.isVisible())) await page.getByRole('button', { name: '展开或收起相册分组' }).click();
   const link = sidebar.getByRole('link', { name: '旅行精选', exact: true });
   if (!(await link.isVisible())) await sidebar.getByRole('button', { name: '展开或收起文件夹: 未分组' }).click();
   await expect(link).toHaveAttribute('href', new RegExp(id));

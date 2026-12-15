@@ -8,6 +8,7 @@
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { albumsQueryKey, getAllAlbumsQuery } from '#lib/queries/album.query.ts';
   import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { personExclusionIds } from '#lib/queries/people-preferences.ts';
   import { getSearchCatalogQuery, searchPresetCoverMutation } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -90,7 +91,7 @@
   const searchTerms = $derived(
     preset && browse
       ? {
-          ...getSearchPresetQuery(preset.conditions),
+          ...getSearchPresetQuery(preset.conditions, personExclusionIds()),
           forkAlbumBrowse: { ...browse.query, order: browse.sorting.value, shuffleSeed: browse.sorting.seed },
         }
       : undefined,

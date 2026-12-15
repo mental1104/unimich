@@ -1,5 +1,6 @@
 import { getSearchPresetQuery } from '#lib/managers/search-manager.svelte.ts';
 import { withTimelineVisibility, type SearchTerms } from '#lib/queries/collection.query.ts';
+import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
 import { AlbumSortBy } from '#lib/stores/preferences.store.ts';
 import type { SmartAlbum } from '#lib/utils/album-utils.ts';
@@ -42,8 +43,10 @@ async function rankedValue(query: SearchTerms, sort: string, signal: AbortSignal
   }
 }
 
-async function metric(album: SmartAlbum, sort: string, signal: AbortSignal) {
-  const terms: SearchTerms = withTimelineVisibility({ ...getSearchPresetQuery(album.preset.conditions) });
+async function metric(album: SmartAlbum, sort: string, signal: AbortSignal, excludedPeople: string[]) {
+  const terms: SearchTerms = withTimelineVisibility({
+    ...getSearchPresetQuery(album.preset.conditions, excludedPeople),
+  });
   const ranked = unifiedTextQuery(terms) ?? (terms.queryAssetId ? terms : undefined);
   if (ranked) return rankedValue(ranked, sort, signal);
   if (sort === AlbumSortBy.ItemCount) {
@@ -64,8 +67,9 @@ export function getAlbumSortQuery(albums: SmartAlbum[], sort: string) {
   const enabled =
     albums.length > 0 &&
     ([AlbumSortBy.ItemCount, AlbumSortBy.MostRecentPhoto, AlbumSortBy.OldestPhoto] as string[]).includes(sort);
+  const excludedPeople = personExclusionIds();
   return queryOptions({
-    queryKey: ['album-sort', sort, enabled ? albums.map((a) => [a.id, a.preset.conditions]) : []],
+    queryKey: ['album-sort', sort, excludedPeople, enabled ? albums.map((a) => [a.id, a.preset.conditions]) : []],
     enabled,
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
@@ -79,7 +83,7 @@ export function getAlbumSortQuery(albums: SmartAlbum[], sort: string) {
             signal.throwIfAborted();
             const album = albums[index++];
             try {
-              values.set(album.id, await metric(album, sort, signal));
+              values.set(album.id, await metric(album, sort, signal, excludedPeople));
             } catch {
               signal.throwIfAborted();
               failed = true;

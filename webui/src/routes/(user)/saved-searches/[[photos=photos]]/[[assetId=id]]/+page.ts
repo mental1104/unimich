@@ -1,3 +1,4 @@
+import { loadPersonExclusions } from '#lib/queries/people-preferences.ts';
 import { Route } from '#lib/route.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { loadBrowsePreferences } from '#lib/utils/browse-preferences.ts';
@@ -13,6 +14,10 @@ export const load = (async ({ url }) => {
     const folderId = url.searchParams.get('folderId');
     redirect(307, folderId ? Route.albumGroups({ folderId }) : Route.albums());
   }
-  const [$t] = await Promise.all([getFormatter(), loadBrowsePreferences(`album:smart:${ruleId}`)]);
+  const [$t] = await Promise.all([
+    getFormatter(),
+    loadPersonExclusions(),
+    loadBrowsePreferences(`album:smart:${ruleId}`),
+  ]);
   return { meta: { title: $t('albums') } };
 }) satisfies PageLoad;

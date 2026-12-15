@@ -248,3 +248,59 @@ test('a folder at any depth uses the same path boundary in smart albums and time
   const buckets = await timeline;
   expect(buckets.postDataJSON().rules[0].filter.originalPath).toEqual(path);
 });
+
+test('smart albums exclude hidden people in covers, browsing and scoped search without replacing the pinned cover', async ({
+  page,
+  context,
+  api,
+  data,
+}) => {
+  const hidden = crypto.randomUUID();
+  const first = factory.asset({ ownerId: data.user.id });
+  const second = factory.asset({ ownerId: data.user.id });
+  data.addAssets([first, second]);
+  const preset = { id: crypto.randomUUID(), name: 'Kyoto', conditions: { city: 'Kyoto' }, coverAssetId: first.id };
+  let exclude = true;
+  await context.route('**/api/fork/browse-preferences/people-timeline?*', (r) =>
+    r.fulfill({ json: { [hidden]: String(exclude) } }),
+  );
+  await context.route('**/api/fork/search-presets/catalog', (r) =>
+    r.fulfill({ json: { folders: [], presets: [preset] } }),
+  );
+  const writes: string[] = [];
+  await context.route('**/api/fork/search-presets/*/cover', (r) => {
+    writes.push(r.request().method());
+    return r.fulfill({ status: 204 });
+  });
+  const filter = { city: { eq: 'Kyoto' }, personIds: { none: [hidden] } };
+  let checked = false,
+    drawn = false;
+  api.on({
+    searchAssets: ({ body }) => {
+      if (exclude) expect(body.filter).toMatchObject(filter);
+      else expect(body.filter?.personIds).toBeUndefined();
+      const result = data.searchAssets({});
+      if (body.size === 1) {
+        if (body.filter?.id?.eq === first.id) checked = true;
+        else drawn = true;
+      }
+      const items = body.filter?.id?.eq ? [] : [second];
+      return { json: { ...result, assets: { ...result.assets, items, total: items.length, count: items.length } } };
+    },
+  });
+  await page.goto(Route.albums());
+  await expect.poll(() => checked && drawn).toBe(true);
+  await page.goto(Route.savedSearches({ ruleId: preset.id }));
+  await expect.poll(() => api.searchAssets.calls.at(-1)?.body).toMatchObject({ page: 1, filter });
+  await context.route('**/api/fork/search/unified', (r) =>
+    r.fulfill({ json: { assets: { items: [] }, albums: { items: [] }, phase: 'text', semanticStatus: 'disabled' } }),
+  );
+  const request = page.waitForRequest('**/api/fork/search/unified');
+  await page.goto(Route.search({ query: 'temple' }, 'rule:' + preset.id));
+  const scopedRequest = await request;
+  expect(scopedRequest.postDataJSON()).toMatchObject({ query: 'temple', filter });
+  exclude = false;
+  await page.goto(Route.savedSearches({ ruleId: preset.id }));
+  await expect.poll(() => api.searchAssets.calls.at(-1)?.body).toMatchObject({ city: 'Kyoto', page: 1 });
+  expect(writes).toEqual([]);
+});

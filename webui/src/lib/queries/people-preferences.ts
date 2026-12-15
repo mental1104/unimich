@@ -81,7 +81,12 @@ export async function loadPersonExclusions(signal?: AbortSignal) {
   const revision = revisions.get(user);
   const values = await read(endpoint(user, 'people-timeline'), signal);
   if (values && revisions.get(user) === revision) exclusions.set(user, values);
-  const current = exclusions.get(user) ?? {};
+  return personExclusionIds();
+}
+
+export function personExclusionIds(): string[] {
+  if (!authManager.authenticated || authManager.isSharedLink) return [];
+  const current = exclusions.get(authManager.user.id) ?? {};
   return Object.keys(current).filter((id) => current[id] === 'true');
 }
 export function isPersonExcluded(id: string) {

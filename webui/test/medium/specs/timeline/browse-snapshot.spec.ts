@@ -85,6 +85,7 @@ test('smart album imports its local options once and uses the server on subseque
   let saved: Record<string, string> = {};
   await page.route('**/api/fork/browse-preferences/**', (r) => {
     const url = new URL(r.request().url());
+    if (url.pathname.endsWith('/people-timeline')) return r.fulfill({ json: {} });
     expect(url.pathname).toBe('/api/fork/browse-preferences/' + scope);
     if (r.request().method() === 'GET') return r.fulfill({ json: saved });
     expect(url.searchParams.get('initial')).toBe('true');
