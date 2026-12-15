@@ -6,6 +6,26 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import type { BrowserContext } from '@playwright/test';
 
 test.beforeEach(async ({ api, context }) => {
+  await context.route('**/api/fork/photography/**', (route) =>
+    route.fulfill({
+      json: route.request().url().endsWith('/fields')
+        ? []
+        : {
+            facets: {},
+            total: 0,
+            valid: 0,
+            missingX: 0,
+            missingY: 0,
+            cells: [],
+            photos: [],
+            matched: 0,
+            nextOffset: null,
+            elapsedMs: 1,
+            recipe: 1,
+          },
+    }),
+  );
+  await context.route('**/api/fork/photography/preference', (route) => route.fulfill({ status: 204 }));
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
   await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [] }));
@@ -91,16 +111,12 @@ test('Photo review keeps its three activities while Explore themes open composit
   expect(requests).toHaveLength(0);
   const nav = page.getByRole('navigation', { name: 'primary' });
   await expect(nav.getByRole('link', { name: 'photography.title', exact: true })).toHaveCount(0);
-  const home = main.locator('a[href="' + Route.photography() + '"]');
-  await expect(home).toHaveAttribute('href', Route.photography());
-  await home.click();
-  await expect(page).toHaveURL(Route.photography());
-  await expect(nav.getByRole('link', { name: 'explore', exact: true })).toHaveAttribute('aria-current', 'page');
-  for (const topic of ['subjects', 'lighting', 'scenes']) {
-    await expect(main.getByTestId('review-' + topic)).toHaveAttribute('href', Route.photography(topic));
-  }
-  await expect(main.getByRole('link')).toHaveCount(4);
-  await expect(main.getByRole('link', { name: 'explore', exact: true })).toHaveAttribute('href', Route.explore());
+  await expect(main.getByRole('heading', { name: 'photography_research.title' })).toBeVisible();
+  await main.getByRole('button', { name: 'photography_research.composition', exact: true }).click();
+  await expect(main.getByRole('link', { name: 'photography.subjects', exact: true })).toHaveAttribute(
+    'href',
+    Route.photography('subjects'),
+  );
   expect(requests).toHaveLength(0);
 
   await page.goto(Route.explore('雪山'));

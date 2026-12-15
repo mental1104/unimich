@@ -1,0 +1,99 @@
+import { asMutation } from '#lib/queries/client.ts';
+import type { SubjectEntry } from '#lib/queries/framing.query.ts';
+import { getBaseUrl } from '@immich/sdk';
+import { queryOptions } from '@tanstack/svelte-query';
+
+export const photographyKey = 'photography-research';
+export type ResearchField = {
+  id: string;
+  group: string;
+  unit: string;
+  source: string;
+  version: number;
+  edges?: number[];
+  unavailable?: boolean;
+};
+export type ResearchFilter = { field: string; bucket: string };
+export type ResearchSample = {
+  id: string;
+  version: string;
+  scene?: string;
+  x: number | string | null;
+  y: number | string | null;
+};
+export type ResearchQuery = {
+  from?: string;
+  to?: string;
+  x: string;
+  y?: string;
+  filters: ResearchFilter[];
+  selection: ResearchFilter[];
+  sort: string;
+  seed: string;
+  offset: number;
+  limit: number;
+};
+export type ResearchResult = {
+  facets: Record<string, Record<string, number>>;
+  total: number;
+  valid: number;
+  missingX: number;
+  missingY: number;
+  cells: { x: string; y: string; count: number }[];
+  photos: ResearchSample[];
+  matched: number;
+  nextOffset: number | null;
+  elapsedMs: number;
+  recipe: number;
+};
+export type BlindPreference = {
+  a: { id: string; version: string };
+  b: { id: string; version: string };
+  winner: string;
+};
+async function request<T>(path: string, signal: AbortSignal, body?: unknown, method = 'POST'): Promise<T> {
+  const response = await fetch(getBaseUrl() + '/fork/photography' + path, {
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+    ...(body !== undefined && { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  if (!response.ok) throw new Error('Photography request failed: ' + response.status);
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+export const getResearchFieldsQuery = (owner: string) =>
+  queryOptions({
+    queryKey: [photographyKey, owner, 'fields'],
+    queryFn: ({ signal }) => request<ResearchField[]>('/fields', signal),
+  });
+export const getResearchQuery = (owner: string, query: ResearchQuery) =>
+  queryOptions({
+    queryKey: [photographyKey, owner, 'query', query],
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => request<ResearchResult>('/query', signal, query),
+  });
+export const readResearchScene = (id: string, signal: AbortSignal) =>
+  request<{ items: SubjectEntry[] }>('/scenes/' + encodeURIComponent(id), signal);
+export const preferenceMutation = () =>
+  asMutation(
+    async ({ preference, signal }: { preference: BlindPreference; signal: AbortSignal }) =>
+      request<void>('/preference', signal, preference, 'PUT'),
+    { meta: { error: { toast: false } } },
+  );
+export function bucketLabel(field: ResearchField | undefined, bucket: string, missing: string) {
+  if (bucket === '__missing') return missing;
+  if (!field?.edges) return bucket;
+  const index = Number(bucket),
+    lower = field.edges[index],
+    upper = field.edges[index + 1];
+  const format = (value: number) =>
+    field.id === 'shutter' && value > 0 && value < 1
+      ? '1/' + Math.round(1 / value)
+      : Number(value.toFixed(3)).toString();
+  return (
+    (upper === undefined ? '≥ ' + format(lower) : format(lower) + ' – <' + format(upper)) +
+    (field.unit ? ' ' + field.unit : '')
+  );
+}

@@ -1,0 +1,321 @@
+package application
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"github.com/mental1104/immich/server/internal/domain"
+	"github.com/mental1104/immich/server/internal/ports"
+	"math"
+	"slices"
+	"strings"
+	"time"
+)
+
+// 所有摄影研究共用单槽，繁忙立即拒绝，不占满日常图库连接池。
+var researchSlot = make(chan struct{}, 1)
+
+func (s *Framing) ResearchFields() []ports.ResearchField { return slices.Clone(researchFields) }
+func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.ResearchQuery) (ports.ResearchResult, error) {
+	out := ports.ResearchResult{Cells: []ports.ResearchCell{}, Photos: []ports.ResearchSample{}, Recipe: 1, Facets: map[string]map[string]int{}}
+	if err := framingAccess(actor); err != nil {
+		return out, err
+	}
+	for _, d := range []string{q.From, q.To} {
+		if d != "" {
+			if _, err := time.Parse("2006-01-02", d); err != nil {
+				return out, fault(domain.Invalid, "Invalid research date")
+			}
+		}
+	}
+	if q.From != "" && q.To != "" && q.From > q.To {
+		return out, fault(domain.Invalid, "Invalid research date range")
+	}
+	if q.Limit < 1 || q.Limit > 100 || q.Offset < 0 || q.Offset > 10000 || len(q.Filters) > 12 || len(q.Selection) > 2 || len(q.Seed) > 64 {
+		return out, fault(domain.Invalid, "Invalid research query")
+	}
+	if _, ok := researchField(q.X); !ok {
+		return out, fault(domain.Invalid, "Unknown analysis field")
+	}
+	if q.Y != "" {
+		if _, ok := researchField(q.Y); !ok {
+			return out, fault(domain.Invalid, "Unknown cross field")
+		}
+	}
+	if q.Sort != "asc" && q.Sort != "desc" && q.Sort != "random" && q.Sort != "typical" {
+		return out, fault(domain.Invalid, "Invalid research sort")
+	}
+	need := map[string]bool{q.X: true, q.Y: true}
+	for _, f := range append(slices.Clone(q.Filters), q.Selection...) {
+		if _, ok := researchField(f.Field); !ok || len(f.Bucket) > 256 || f.Bucket == "" {
+			return out, fault(domain.Invalid, "Invalid research filter")
+		}
+		need[f.Field] = true
+	}
+	source, ok := s.assets.(ports.ResearchAssets)
+	if !ok {
+		return out, fault(domain.Unavailable, "Research source unavailable")
+	}
+	index, ok := s.index.(ports.ResearchIndex)
+	if !ok {
+		return out, fault(domain.Unavailable, "Research index unavailable")
+	}
+	enriched := false
+	for id := range need {
+		f, _ := researchField(id)
+		if f.Source == "framing" || f.Source == "review" {
+			enriched = true
+		}
+	}
+	select {
+	case researchSlot <- struct{}{}:
+		defer func() { <-researchSlot }()
+	default:
+		return out, fault(domain.Unavailable, "Photography query busy")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	start := time.Now()
+	// 每批重开只读快照；若发布/人工反馈发生变化，拒绝混合代次的统计。
+	revision := ""
+	if r, ok := index.(interface{ ResearchRevision() string }); ok {
+		revision = r.ResearchRevision()
+	}
+	var reader ports.ResearchReader
+	if enriched {
+		var err error
+		reader, err = index.OpenResearch(ctx)
+		if err != nil {
+			return out, fault(domain.Unavailable, "Photography index unavailable")
+		}
+		defer reader.Close()
+	}
+	photos := make([]ports.ResearchSample, 0, 1024)
+	counts := map[[2]string]int{}
+	scanned := 0
+	requested := make([]string, 0, len(need))
+	for id := range need {
+		requested = append(requested, id)
+	}
+	err := source.ScanResearch(ctx, actor.User.ID, requested, q.From, q.To, func(batch []ports.ResearchPhoto) error {
+		scanned += len(batch)
+		if scanned > 500000 {
+			return fault(domain.Unavailable, "Research library limit exceeded")
+		}
+		keys := []ports.FramingKey{}
+		for _, p := range batch {
+			if domain.HasCaptureExposure(p.Aperture, p.Shutter) {
+				keys = append(keys, ports.FramingKey{ID: p.ID, Version: p.Version})
+			}
+		}
+		var extra map[string]ports.ResearchEnrichment
+		if enriched {
+			var err error
+			extra, err = reader.Batch(ctx, actor.User.ID, keys)
+			if err != nil {
+				return err
+			}
+		}
+		for _, p := range batch {
+			v := p.Values
+			for _, id := range []string{"focal", "aperture", "iso", "temperature"} {
+				if n, ok := researchNumber(v[id]); !ok || n <= 0 {
+					delete(v, id)
+				}
+			}
+			if domain.HasCaptureExposure("1", p.Shutter) {
+				v["shutter"] = researchShutter(p.Shutter)
+			}
+			e := extra[p.ID]
+			researchEnrich(v, e)
+			if !researchMatches(v, q.Filters, true) {
+				continue
+			}
+			out.Total++
+			for _, id := range []string{"camera", "lens", "year", "rating", "topic"} {
+				b := researchBucket(id, v[id])
+				if out.Facets[id] == nil {
+					out.Facets[id] = map[string]int{}
+				}
+				if len(out.Facets[id]) < 512 || out.Facets[id][b] > 0 {
+					out.Facets[id][b]++
+				}
+			}
+
+			x := researchBucket(q.X, v[q.X])
+			y := ""
+			if q.Y != "" {
+				y = researchBucket(q.Y, v[q.Y])
+			}
+			if x == researchMissing {
+				out.MissingX++
+			}
+			if y == researchMissing {
+				out.MissingY++
+			}
+			if x != researchMissing && y != researchMissing {
+				out.Valid++
+			}
+			counts[[2]string{x, y}]++
+			if len(counts) > 16384 {
+				return fault(domain.Unavailable, "Too many research categories; narrow filters")
+			}
+			if researchMatches(v, q.Selection, false) {
+				scene := ""
+				if e.Review != nil {
+					scene = e.Review.Scene
+				}
+				photos = append(photos, ports.ResearchSample{ID: p.ID, Version: p.Version, Scene: scene, X: v[q.X], Y: v[q.Y]})
+			}
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		return out, err
+	}
+	if r, ok := index.(interface{ ResearchRevision() string }); enriched && ok && revision != r.ResearchRevision() {
+		return out, fault(domain.Conflict, "Photography snapshot changed; retry")
+	}
+	out.Matched = len(photos)
+	middle := 0.0
+	if q.Sort == "typical" {
+		nums := []float64{}
+		for _, p := range photos {
+			if n, ok := researchNumber(p.X); ok {
+				nums = append(nums, n)
+			}
+		}
+		slices.Sort(nums)
+		if len(nums) > 0 {
+			middle = nums[len(nums)/2]
+			if len(nums)%2 == 0 {
+				middle = (middle + nums[len(nums)/2-1]) / 2
+			}
+		}
+	}
+	categoryCounts := map[string]int{}
+	for _, p := range photos {
+		categoryCounts[researchBucket(q.X, p.X)]++
+	}
+	ranks := map[string]uint64{}
+	if q.Sort == "random" {
+		for _, p := range photos {
+			b := sha256.Sum256([]byte(q.Seed + ":" + p.ID))
+			ranks[p.ID] = binary.BigEndian.Uint64(b[:8])
+		}
+	}
+
+	slices.SortFunc(photos, func(a, b ports.ResearchSample) int {
+		if q.Sort == "random" {
+			ah, bh := ranks[a.ID], ranks[b.ID]
+			if ah < bh {
+				return -1
+			}
+			if ah > bh {
+				return 1
+			}
+		}
+		ax, bx := researchBucket(q.X, a.X), researchBucket(q.X, b.X)
+		if ax == researchMissing && bx != researchMissing {
+			return 1
+		}
+		if bx == researchMissing && ax != researchMissing {
+			return -1
+		}
+		an, aok := researchNumber(a.X)
+		bn, bok := researchNumber(b.X)
+		c := strings.Compare(ax, bx)
+		if q.Sort == "typical" && !(aok && bok) {
+			if categoryCounts[ax] > categoryCounts[bx] {
+				c = -1
+			} else if categoryCounts[ax] < categoryCounts[bx] {
+				c = 1
+			}
+		}
+		if aok && bok {
+			if q.Sort == "typical" {
+				an = math.Abs(an - middle)
+				bn = math.Abs(bn - middle)
+			}
+			c = 0
+			if an < bn {
+				c = -1
+			}
+			if an > bn {
+				c = 1
+			}
+		}
+		if q.Sort == "desc" {
+			c = -c
+		}
+		if c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	if q.Offset < len(photos) {
+		end := min(q.Offset+q.Limit, len(photos))
+		out.Photos = photos[q.Offset:end]
+		if end < len(photos) {
+			out.NextOffset = &end
+		}
+	}
+	for k, n := range counts {
+		out.Cells = append(out.Cells, ports.ResearchCell{X: k[0], Y: k[1], Count: n})
+	}
+	slices.SortFunc(out.Cells, func(a, b ports.ResearchCell) int {
+		return strings.Compare(fmt.Sprintf("%s\x00%s", a.X, a.Y), fmt.Sprintf("%s\x00%s", b.X, b.Y))
+	})
+	out.ElapsedMS = time.Since(start).Milliseconds()
+	return out, nil
+}
+func (s *Framing) Preference(ctx context.Context, actor domain.Actor, p ports.BlindPreference) error {
+	if err := framingAccess(actor); err != nil {
+		return err
+	}
+	p.A.ID = strings.ToLower(p.A.ID)
+	p.B.ID = strings.ToLower(p.B.ID)
+	p.Winner = strings.ToLower(p.Winner)
+	if !domain.ValidSceneUUID(p.A.ID) || !domain.ValidSceneUUID(p.B.ID) || p.A.ID == p.B.ID || p.A.Version == "" || p.B.Version == "" || (p.Winner != "" && p.Winner != p.A.ID && p.Winner != p.B.ID) {
+		return fault(domain.Invalid, "Invalid blind preference")
+	}
+	current, err := s.assets.FramingVersions(ctx, actor.User.ID, []string{p.A.ID, p.B.ID})
+	if err != nil {
+		return err
+	}
+	if current[p.A.ID] != p.A.Version || current[p.B.ID] != p.B.Version {
+		return fault(domain.Conflict, "Photo version changed")
+	}
+	index, ok := s.index.(ports.ResearchIndex)
+	if !ok {
+		return fault(domain.Unavailable, "Preference store unavailable")
+	}
+	return index.SavePreference(ctx, actor.User.ID, p)
+}
+func (s *Framing) ResearchScene(ctx context.Context, actor domain.Actor, id string) ([]ports.ReviewEntry, error) {
+	if err := framingAccess(actor); err != nil {
+		return nil, err
+	}
+	if !domain.ValidSceneUUID(id) {
+		return nil, fault(domain.Invalid, "Invalid photo ID")
+	}
+	id = strings.ToLower(id)
+	versions, err := s.assets.FramingVersions(ctx, actor.User.ID, []string{id})
+	if err != nil {
+		return nil, err
+	}
+	if versions[id] == "" {
+		return nil, fault(domain.Missing, "Photo not found")
+	}
+	index, ok := s.index.(ports.ResearchIndex)
+	if !ok {
+		return nil, fault(domain.Unavailable, "Scene index unavailable")
+	}
+	rows, err := index.ResearchScene(ctx, actor.User.ID, id, versions[id])
+	if err != nil {
+		return nil, err
+	}
+	visible, _, err := visibleFraming(ctx, s.assets, actor.User.ID, rows, 0, 100, func(i int) (string, string) { return rows[i].ID, rows[i].Version })
+	return visible, err
+}

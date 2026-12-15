@@ -206,6 +206,10 @@
 {:else if pair}
   <FramingPair
     assets={pair}
+    preference={{
+      a: { id: pair[0].id, version: entries?.find((p) => p.id === pair?.[0].id)?.version ?? '' },
+      b: { id: pair[1].id, version: entries?.find((p) => p.id === pair?.[1].id)?.version ?? '' },
+    }}
     onclose={resetPick}
     onreview={(id) => {
       resetPick();

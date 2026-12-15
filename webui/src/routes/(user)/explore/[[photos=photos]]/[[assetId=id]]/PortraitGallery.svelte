@@ -301,6 +301,10 @@
 {:else if pair && rule !== 'default'}
   <FramingPair
     assets={pair}
+    preference={{
+      a: { id: pair[0].id, version: photos?.entries?.find((p) => p.id === pair?.[0].id)?.version ?? '' },
+      b: { id: pair[1].id, version: photos?.entries?.find((p) => p.id === pair?.[1].id)?.version ?? '' },
+    }}
     onclose={resetPair}
     onreview={(id) => {
       resetPair();

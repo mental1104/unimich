@@ -20,7 +20,8 @@ type FramingIndex interface {
 }
 
 type FramingKey struct {
-	ID, Version string
+	ID      string `json:"id"`
+	Version string `json:"version"`
 }
 
 type FramingQuery struct {

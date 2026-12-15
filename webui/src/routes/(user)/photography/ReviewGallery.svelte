@@ -193,6 +193,7 @@
 {#if pair && comparison.data}
   <FramingPair
     assets={comparison.data.map((item) => item.asset)}
+    preference={{ a: pair[0], b: pair[1] }}
     onclose={() => (group = [])}
     onnext={group.length > 2 ? nextPair : undefined}
     onreview={(id) => {

@@ -9,7 +9,17 @@ test.beforeEach(({ api }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
 });
 
-async function setupReview(context: BrowserContext, data: MockData, conflict = false, paginate = false) {
+async function setupReview(
+  context: BrowserContext,
+  data: MockData,
+  conflict = false,
+  paginate = false,
+  preferences: unknown[] = [],
+) {
+  await context.route('**/api/fork/photography/preference', (route) => {
+    preferences.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
   const assets = [35, 85, 50].map((focalLength) =>
     factory.asset({
       width: 1200,
@@ -84,8 +94,7 @@ test('review from the photography home shows layers and only saves explicit vers
   api,
 }) => {
   const writes = await setupReview(context, data);
-  await page.goto(Route.photography());
-  await page.getByTestId('review-subjects').click();
+  await page.goto(Route.photography('subjects'));
   await expect(page).toHaveURL(Route.photography('subjects'));
   await expect(page.getByTestId('review-tile')).toHaveCount(3);
   await page.getByTestId('review-filter-single').click();
@@ -151,7 +160,8 @@ test('a scene across two pages can be compared blindly and reviewed without subm
   context,
   data,
 }) => {
-  const writes = await setupReview(context, data);
+  const preferences: unknown[] = [];
+  const writes = await setupReview(context, data, false, false, preferences);
   await page.goto('/explore?theme=scenes');
   const more = page.getByRole('button', { name: 'framing.more', exact: true });
   await expect(more).toBeVisible();
@@ -165,6 +175,13 @@ test('a scene across two pages can be compared blindly and reviewed without subm
   await page.getByTestId('framing-pick-B').click();
   await expect(page.getByTestId('review-differences')).toContainText('4.8%');
   await expect(page.getByTestId('framing-results')).toContainText('85 mm');
+  await expect(page.getByText('photography_research.preference_saved')).toBeVisible();
+  expect(preferences).toHaveLength(1);
+  await page.getByRole('button', { name: 'undo', exact: true }).click();
+  await expect(page.getByTestId('framing-results')).toHaveCount(0);
+  expect((preferences[1] as { winner: string }).winner).toBe('');
+  await page.getByTestId('framing-pick-B').click();
+  await expect(page.getByText('photography_research.preference_saved')).toBeVisible();
   await page.getByTestId('framing-review-B').click();
   await expect(page.getByTestId('review-point')).toBeEnabled();
   await expect(page.getByTestId('review-next')).toHaveCount(0);

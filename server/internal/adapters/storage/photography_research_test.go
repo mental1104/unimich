@@ -1,0 +1,79 @@
+package storage
+
+import (
+	"database/sql"
+	"github.com/mental1104/immich/server/internal/ports"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestResearchReaderUsesVersionsAndOwner(t *testing.T) {
+	root := t.TempDir()
+	publishReview(t, root, "v1")
+	s := NewFramingIndex(root)
+	reader, e := s.OpenResearch(t.Context())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer reader.Close()
+	out, e := reader.Batch(t.Context(), "owner", []ports.FramingKey{{ID: "a", Version: "v1"}, {ID: "e", Version: "v1"}, {ID: "b", Version: "old"}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if out["a"].Review == nil || out["e"].Review != nil || out["b"].Review != nil {
+		t.Fatal("owner/version leak", out)
+	}
+	out, e = reader.Batch(t.Context(), "owner", []ports.FramingKey{{ID: "c", Version: "v1"}})
+	if e != nil || out["c"].Review == nil {
+		t.Fatal("reader reuse failed", e)
+	}
+}
+func TestBlindPreferencesSurviveReopenAndUndo(t *testing.T) {
+	root := t.TempDir()
+	s := NewFramingIndex(root)
+	p := ports.BlindPreference{A: ports.FramingKey{ID: "b", Version: "v1"}, B: ports.FramingKey{ID: "a", Version: "v2"}, Winner: "a"}
+	if e := s.SavePreference(t.Context(), "owner", p); e != nil {
+		t.Fatal(e)
+	}
+	db, e := sql.Open("sqlite3", filepath.Join(root, "feedback.sqlite"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	var n int
+	count := func(want int) {
+		t.Helper()
+		if e := db.QueryRow(`SELECT count(*) FROM blind_preferences WHERE owner='owner' AND a='a' AND av='v2' AND b='b' AND bv='v1' AND winner='a'`).Scan(&n); e != nil || n != want {
+			t.Fatalf("saved=%d want=%d err=%v", n, want, e)
+		}
+	}
+	count(1)
+	p.A, p.B = p.B, p.A
+	p.Winner = ""
+	if e = NewFramingIndex(root).SavePreference(t.Context(), "other", p); e != nil {
+		t.Fatal(e)
+	}
+	count(1)
+	if e = NewFramingIndex(root).SavePreference(t.Context(), "owner", p); e != nil {
+		t.Fatal(e)
+	}
+	count(0)
+}
+
+func TestResearchDoesNotCreatePersistentFiles(t *testing.T) {
+	root := t.TempDir()
+	s := NewFramingIndex(root)
+	reader, err := s.OpenResearch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = reader.Batch(t.Context(), "owner", []ports.FramingKey{{ID: "a", Version: "v1"}}); err != nil {
+		t.Fatal(err)
+	}
+	reader.Close()
+	files, err := os.ReadDir(root)
+	if err != nil || len(files) != 0 {
+		t.Fatal("read-only statistics created persistent state", files, err)
+	}
+}

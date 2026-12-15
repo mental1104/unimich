@@ -1,24 +1,42 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { queryClient } from '#lib/queries/client.ts';
+  import { preferenceMutation, type BlindPreference } from '#lib/queries/photography.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import type { PhotoExif } from '#lib/utils/photo-review.ts';
   import { AssetMediaSize, type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiCheckCircle, mdiClose, mdiCompare, mdiGrid, mdiLightbulbOutline, mdiRefresh } from '@mdi/js';
-  import { onMount, type Snippet } from 'svelte';
+  import { createMutation } from '@tanstack/svelte-query';
+  import { onDestroy, onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { comparePair } from './framing-pair.ts';
 
   type Props = {
     assets: AssetResponseDto[];
+    preference?: Omit<BlindPreference, 'winner'>;
     differences?: Snippet;
     onnext?: () => void;
     onclose: () => void;
     onreview: (id: string) => void;
   };
-  let { assets, onclose, onreview, differences, onnext }: Props = $props();
+  let { assets, onclose, onreview, differences, onnext, preference }: Props = $props();
   let dialog: HTMLDialogElement;
+  const write = createMutation(preferenceMutation, () => queryClient);
+  const abort = new AbortController();
+  onDestroy(() => abort.abort());
+  let saved = $state(false);
+  async function persist(winner: string) {
+    if (!preference) return;
+    saved = false;
+    try {
+      await write.mutateAsync([{ preference: { ...preference, winner }, signal: abort.signal }]);
+      if (!abort.signal.aborted) saved = winner !== '';
+    } catch {
+      // Mutation state supplies the retry message; retain the current blind choice.
+    }
+  }
   const sides = ['A', 'B'];
   const valid = $derived(assets.length === 2 && assets[0].id !== assets[1].id);
   const frames = $derived(
@@ -43,6 +61,8 @@
       current = key;
       status = [];
       selection = undefined;
+      saved = false;
+      write.reset();
     }
   });
 
@@ -62,7 +82,10 @@
   );
 
   function choose(index: number) {
-    if (ready) selection = index;
+    if (ready && !write.isPending) {
+      selection = index;
+      void persist(assets[index].id);
+    }
   }
 
   onMount(() => {
@@ -92,17 +115,23 @@
   aria-label={$t('framing_pair.title')}
   oncancel={(event) => {
     event.preventDefault();
-    onclose();
+    if (!write.isPending) onclose();
   }}
 >
   <header>
     <Icon icon={mdiCompare} size="23" />
     <h2>{$t('framing_pair.title')}</h2>
     <span class="shortcuts">{$t('framing_pair.keyboard')}</span>
-    {#if onnext}<button type="button" class="next" data-testid="review-next-pair" onclick={onnext}
-        >{$t('photography.next_pair')}</button
+    {#if onnext}<button
+        type="button"
+        class="next"
+        disabled={write.isPending}
+        data-testid="review-next-pair"
+        onclick={onnext}>{$t('photography.next_pair')}</button
       >{/if}
-    <button type="button" aria-label={$t('close')} onclick={onclose}><Icon icon={mdiClose} size="22" /></button>
+    <button type="button" aria-label={$t('close')} disabled={write.isPending} onclick={onclose}
+      ><Icon icon={mdiClose} size="22" /></button
+    >
   </header>
   {#if !valid}
     <p role="alert">{$t('framing_pair.invalid')}</p>
@@ -181,6 +210,21 @@
       </div>
       {#if comparison}
         <section aria-live="polite" data-testid="framing-results">
+          {#if preference}<div class="mb-4 flex flex-wrap items-center justify-center gap-3 text-sm">
+              {#if write.isPending}<span role="status">{$t('loading')}</span>{:else if write.isError}<span role="alert"
+                  >{$t('photography_research.preference_error')}</span
+                ><button type="button" onclick={() => selection !== undefined && persist(assets[selection].id)}
+                  >{$t('retry')}</button
+                >{:else if saved}<span>{$t('photography_research.preference_saved')}</span>{/if}
+              <button
+                type="button"
+                disabled={write.isPending}
+                onclick={async () => {
+                  await persist('');
+                  if (!write.isError) selection = undefined;
+                }}>{$t('undo')}</button
+              >
+            </div>{/if}
           {@render differences?.()}
           {#if comparison.rows.length > 0}
             <table>

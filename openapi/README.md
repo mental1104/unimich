@@ -272,3 +272,7 @@ Fork 的 `/api/fork/search-presets` 保存条件可带 `anyOf`。根条件与组
 | `heat` | 仅详情返回，64×64 灰度 PNG 的 Base64 字符串，无 data URL 前缀。 |
 
 人工选择 `choice` 为 null 或 `{role,points}`。单体 `single` 标一个点，群体 `group` 标 2 至 8 个点，整体 `overall` 和待定 `uncertain` 传空数组。每个点为 `{x,y}`。选择独立保存在 `feedback.sqlite`，仅适用于同一用户、照片和图像版本，不覆盖自动结果或原有专题纠错。列表只读快照摘要。单张还读取同目录下 `reviews/<摘要前两位>/<SHA-256>.json`，校验摘要、30 KiB 上限和分析格式。替换或回退快照时须保留对应详情文件。
+
+### 摄影研究
+
+`/api/fork/photography/{fields,query,scenes/{id},preference}` 是账号隔离的 Fork 扩展，消费当前 PostgreSQL 拍摄信息和已发布摄影索引，不执行同步推理。字段、分桶、交叉统计、照片下钻和独立版本化盲选偏好的协议与边界见 [摄影研究](../server/docs/fork-photography-research.md)。既有官方端点和 SDK 结构不变。

@@ -7,6 +7,7 @@
   import { mdiArrowLeft } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
+  import PhotographyResearch from './PhotographyResearch.svelte';
   import ReviewGallery from './ReviewGallery.svelte';
   import ReviewNav from './ReviewNav.svelte';
 
@@ -27,8 +28,6 @@
     <ReviewNav active={review} />
     {#key review + authManager.user.id}<ReviewGallery topic={review} />{/key}
   {:else}
-    <div class="pt-3">
-      <ReviewNav />
-    </div>
+    {#key authManager.user.id}<PhotographyResearch />{/key}
   {/if}
 </UserPageLayout>

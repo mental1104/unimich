@@ -88,6 +88,9 @@
     onUndoDelete?: OnUndoDelete;
     onClose?: (assetId: string) => void;
     onRandom?: () => Promise<{ id: string } | undefined>;
+    onNavigate?: (order: 'previous' | 'next') => Promise<boolean>;
+    canPrevious?: boolean;
+    canNext?: boolean;
   }
 
   let {
@@ -104,6 +107,9 @@
     onUndoDelete,
     onClose,
     onRandom,
+    onNavigate,
+    canPrevious,
+    canNext,
   }: Props = $props();
 
   const {
@@ -325,8 +331,11 @@
           }
         }
       } else {
-        hasNext =
-          order === 'previous' ? await navigateToAsset(cursor.previousAsset) : await navigateToAsset(cursor.nextAsset);
+        hasNext = onNavigate
+          ? await onNavigate(order)
+          : order === 'previous'
+            ? await navigateToAsset(cursor.previousAsset)
+            : await navigateToAsset(cursor.nextAsset);
       }
 
       if ($slideshowState !== SlideshowState.PlaySlideshow) {
@@ -698,7 +707,7 @@
     </div>
   {/if}
 
-  {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && previousAsset}
+  {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && (canPrevious ?? !!previousAsset)}
     <div class="col-span-1 col-start-1 row-span-full row-start-1 my-auto justify-self-start">
       <PreviousAssetAction onPreviousAsset={() => navigateAsset('previous')} />
     </div>
@@ -776,7 +785,7 @@
     {/if}
   </div>
 
-  {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && nextAsset}
+  {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && (canNext ?? !!nextAsset)}
     <div
       class="col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end"
       style:margin-inline-end={showPhotoAiPanel ? 'var(--photo-ai-panel-width)' : undefined}

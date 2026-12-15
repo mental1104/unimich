@@ -4,6 +4,7 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 test.beforeEach(async ({ api, context }) => {
+  await context.route('**/api/fork/photography/preference', (route) => route.fulfill({ status: 204 }));
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders: [], presets: [] } }));
   await context.route('**/api/fork/search-presets', (r) => r.fulfill({ json: [] }));
