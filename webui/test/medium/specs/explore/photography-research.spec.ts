@@ -459,6 +459,21 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     const q = route.request().postDataJSON() as ResearchQuery;
     queries.push(q);
     const fav = q.filters.find((f) => f.field === 'favorite')?.bucket;
+    if (q.portraitSummary && q.filters.some((f) => f.bucket === 'full'))
+      return route.fulfill({
+        json: {
+          covers: { axisLeft: { id: assets[0].id, version: 'v' } },
+          facets: {
+            portraitLayout: { axisLeft: 60, axisCenter: 40 },
+            portraitLesson: { axisGap: 60 },
+            portraitJoint: { axisLeftOn: 40 },
+            portraitZone: { heat33: 8, grid4: 8, gold0: 8 },
+            portraitLens: { Zoom: 100 },
+            focalRange: { 73: 5, 155: 8, 200: 1 },
+          },
+          photos: [],
+        },
+      });
     return route.fulfill({
       json: {
         facets: {},
@@ -472,7 +487,7 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
         recipe: 1,
         matched: q.x === 'iso' ? 40 : 1,
         photos: [
-          ...(q.x === 'iso' && !fav ? [{ id: assets[1].id, x: 100, version: 'v' }] : []),
+          ...((q.x === 'iso' && !fav) || q.x === 'portraitLayout' ? [{ id: assets[1].id, x: 100, version: 'v' }] : []),
           {
             id: assets[
               fav === 'yes' || q.filters.some((f) => f.field === 'scene') || q.filters.some((f) => f.field === 'rating')
@@ -539,6 +554,36 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
       { field: 'shot', bucket: 'full' },
       { field: 'portraitLayout', bucket: 'axisLeft' },
     ]);
+  const film = page.getByTestId('portrait-film').getByRole('button');
+  await film.nth(1).click();
+  await page.getByTestId('evidence').click();
+  await expect(page.locator('#immich-asset-viewer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
+  await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await film.first().dblclick();
+  await expect(page.locator('#immich-asset-viewer')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'photoStudy.expand' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('zone-heat').click();
+  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitZone', bucket: 'heat33' });
+  await page.getByTestId('zone-heat').click();
+  await page.locator('summary').filter({ hasText: 'photoStudy.zoom' }).click();
+  await page.getByLabel('photoStudy.allLenses').selectOption('Zoom');
+  await page.getByLabel('photoStudy.exact').selectOption('155');
+  await expect
+    .poll(() => queries.at(-1)?.filters)
+    .toEqual(
+      expect.arrayContaining([
+        { field: 'lens', bucket: 'Zoom' },
+        { field: 'focalRange', bucket: '155:155' },
+      ]),
+    );
+  await page.getByRole('spinbutton', { name: 'photoStudy.minZoom' }).fill('105');
+  await page.getByRole('spinbutton', { name: 'photoStudy.maxZoom' }).fill('180');
+  await page.getByText('photoStudy.applyZoom').click();
+  await expect(page.locator('a[href*="photography="]').first()).toHaveAttribute('href', /105%3A180/);
   await page.getByText('photoStudy.alsoHead', { exact: false }).click();
   await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitJoint', bucket: 'axisLeftOn' });
   await page.getByText('photoStudy.reviewCases').click();

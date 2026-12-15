@@ -26,17 +26,18 @@ type ResearchFilter struct {
 	Bucket string `json:"bucket"`
 }
 type ResearchQuery struct {
-	Evidence  bool             `json:"evidence,omitempty"`
-	From      string           `json:"from,omitempty"`
-	To        string           `json:"to,omitempty"`
-	X         string           `json:"x"`
-	Y         string           `json:"y,omitempty"`
-	Filters   []ResearchFilter `json:"filters,omitempty"`
-	Selection []ResearchFilter `json:"selection,omitempty"`
-	Sort      string           `json:"sort"`
-	Seed      string           `json:"seed"`
-	Offset    int              `json:"offset"`
-	Limit     int              `json:"limit"`
+	PortraitSummary bool             `json:"portraitSummary,omitempty"`
+	Evidence        bool             `json:"evidence,omitempty"`
+	From            string           `json:"from,omitempty"`
+	To              string           `json:"to,omitempty"`
+	X               string           `json:"x"`
+	Y               string           `json:"y,omitempty"`
+	Filters         []ResearchFilter `json:"filters,omitempty"`
+	Selection       []ResearchFilter `json:"selection,omitempty"`
+	Sort            string           `json:"sort"`
+	Seed            string           `json:"seed"`
+	Offset          int              `json:"offset"`
+	Limit           int              `json:"limit"`
 }
 type ResearchField struct {
 	ID          string    `json:"id"`
@@ -74,6 +75,7 @@ type ResearchSample struct {
 	Y        any            `json:"y"`
 }
 type ResearchResult struct {
+	Covers     map[string]FramingKey     `json:"covers,omitempty"`
 	Facets     map[string]map[string]int `json:"facets"`
 	Total      int                       `json:"total"`
 	Valid      int                       `json:"valid"`

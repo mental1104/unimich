@@ -4,7 +4,8 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { getResearchQuery, type ResearchQuery, type ResearchSample } from '#lib/queries/photography.query.ts';
-  import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+  import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { AssetMediaSize, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -25,7 +26,16 @@
     }),
     () => queryClient,
   );
-  const photo = $derived(result.data?.photos[0]);
+  const studio = $derived(field.startsWith('portrait'));
+  let ratio = $state(1);
+  let selected = $state(''),
+    expanded = $state(false),
+    hidden = $state(false);
+  const photos = $derived(result.data?.photos ?? []);
+  const photo = $derived(photos.find((item) => item.id === selected) ?? photos[0]);
+  function step(n: number) {
+    if (photo) selected = photos[(photos.indexOf(photo) + n + photos.length) % photos.length].id;
+  }
   function info(item: ResearchSample | undefined) {
     const id = item?.id ?? '';
     return {
@@ -72,20 +82,53 @@
 </script>
 
 <div class="min-w-0" data-testid="samples">
-  <div class="h-[clamp(300px,45vh,540px)]">
-    {#if photo}{#key photo.id}<EvidencePhoto {owner} {field} {photo} {bucket} />{/key}
+  <div
+    style:aspect-ratio={studio && !expanded ? Math.min(1.25, ratio) : undefined}
+    class={studio
+      ? expanded
+        ? 'fixed inset-0 z-50 bg-black p-2'
+        : 'relative max-h-[clamp(330px,53dvh,760px)] min-h-[320px] w-full'
+      : 'h-[clamp(300px,45vh,540px)]'}
+  >
+    {#if photo}{#key photo.id}<EvidencePhoto
+          {owner}
+          {field}
+          {photo}
+          {bucket}
+          {hidden}
+          open={studio ? show : undefined}
+          onRatio={studio ? (value) => (ratio = value) : undefined}
+        />{/key}
     {:else}<div class="grid h-full place-items-center rounded-2xl bg-subtle text-sm">
         {#if result.isError}<button type="button" onclick={() => result.refetch()}>{$t('retry')}</button
           >{:else}{result.isPending ? $t('loading') : $t('nothing_here_yet')}{/if}
       </div>{/if}
+    {#if studio && photo}
+      <button
+        type="button"
+        class="tool top-3 right-3"
+        aria-label={$t(expanded ? 'close' : 'photoStudy.expand')}
+        aria-pressed={expanded}
+        onclick={() => (expanded = !expanded)}>{expanded ? '×' : '⛶'}</button
+      >
+      {#if photos.length > 1}
+        <button type="button" class="tool top-1/2 left-2" aria-label={$t('previous')} onclick={() => step(-1)}>‹</button
+        >
+        <button type="button" class="tool top-1/2 right-2" aria-label={$t('next')} onclick={() => step(1)}>›</button>
+      {/if}{/if}
   </div>
   {#if photo}
     {const p = $derived(photo)}
     {const detail = $derived(mainInfo.data)}
     <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-      <span>{$t('photoStudy.example')}</span><button
+      {#if studio}<span class="tabular-nums">{photos.indexOf(p) + 1} / {photos.length}</span><button
+          type="button"
+          aria-pressed={!hidden}
+          class="rounded-md p-2 aria-pressed:bg-white/10"
+          onclick={() => (hidden = !hidden)}>{$t('photoStudy.guides')}</button
+        >{:else}<span>{$t('photoStudy.example')}</span>{/if}<button
         type="button"
-        class="mr-auto py-2 text-primary"
+        class={studio ? 'mr-auto py-2 text-indigo-200' : 'mr-auto py-2 text-primary'}
         onclick={() => void show(p.id)}>{$t('photoStudy.detail')} ↗</button
       >
 
@@ -98,8 +141,47 @@
         >{/if}
 
       {#if failed}<span role="alert">{$t('error_title')}</span>{/if}
-    </div>{/if}
+    </div>
+    {#if studio}
+      <div data-testid="portrait-film" class="mt-2 flex gap-2 overflow-x-auto p-1">
+        {#each photos as item, i (item.id)}
+          <button
+            type="button"
+            class="size-16 shrink-0 overflow-hidden rounded-md opacity-65 hover:opacity-100 aria-pressed:opacity-100 aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-indigo-300 md:size-20"
+            aria-label={$t('photoStudy.example') + ' ' + (i + 1)}
+            aria-pressed={item.id === p.id}
+            onclick={() => (selected = item.id)}
+            ondblclick={() => void show(item.id)}
+          >
+            <img
+              class="size-full object-cover"
+              alt=""
+              src={getAssetMediaUrl({ id: item.id, cacheKey: item.version, size: AssetMediaSize.Thumbnail })}
+            />
+          </button>
+        {/each}
+      </div>
+    {/if}{/if}
 </div>
+<svelte:window
+  onkeydown={(e) => {
+    if (!expanded || asset) return;
+    switch (e.key) {
+      case 'Escape': {
+        expanded = false;
+        break;
+      }
+      case 'ArrowLeft': {
+        step(-1);
+        break;
+      }
+      case 'ArrowRight': {
+        step(1);
+        break;
+      }
+    }
+  }}
+/>
 {#if asset}<Portal target="body"
     ><AssetViewer
       cursor={{ current: asset }}
@@ -110,3 +192,19 @@
       onClose={close}
     /></Portal
   >{/if}
+
+<style>
+  .tool {
+    position: absolute;
+    background: #0009;
+    color: white;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    font-size: 23px;
+    line-height: 1;
+  }
+  .tool:hover {
+    background: #000;
+  }
+</style>

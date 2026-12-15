@@ -3,6 +3,7 @@ package application
 import (
 	"github.com/mental1104/immich/server/internal/ports"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -90,6 +91,21 @@ func researchMatches(v map[string]any, filters []ports.ResearchFilter, inclusive
 		if f.Field == "coverage" {
 			cells, ok := v["coverage"].(outlineCells)
 			if !ok || !validCell(f.Bucket) || !cells[int(f.Bucket[2]-'0')*10+int(f.Bucket[0]-'0')] {
+				return false
+			}
+			continue
+		}
+		if f.Field == "portraitZone" {
+			zones, _ := v[f.Field].([]string)
+			if !slices.Contains(zones, f.Bucket) {
+				return false
+			}
+			continue
+		}
+		if f.Field == "focalRange" || f.Field == "eqRange" {
+			a, b, valid := zoomBounds(f.Bucket)
+			n, ok := researchNumber(v[f.Field])
+			if !ok || !valid || n < a || n > b {
 				return false
 			}
 			continue

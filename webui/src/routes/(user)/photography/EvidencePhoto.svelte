@@ -17,8 +17,18 @@
     photo,
     field,
     hidden = false,
+    open,
+    onRatio,
     bucket,
-  }: { owner: string; photo: ResearchSample; field: string; hidden?: boolean; bucket?: string } = $props();
+  }: {
+    owner: string;
+    photo: ResearchSample;
+    field: string;
+    hidden?: boolean;
+    onRatio?: (value: number) => void;
+    open?: (id: string) => Promise<void>;
+    bucket?: string;
+  } = $props();
   const evidence = $derived(photo.evidence);
   const directional = $derived(thirdLines.includes(field));
   const spatial = $derived(
@@ -61,6 +71,11 @@
   const annotation = $derived.by(() => {
     if (evidence?.portraitGuide) {
       const g = evidence.portraitGuide;
+      if (field === 'portraitZone')
+        return $t(
+          bucket?.startsWith('gold') || bucket?.startsWith('cross') ? 'photoStudy.goldHint' : 'photoStudy.zoneHint',
+        );
+      if (g.layout === 'axisCenter') return $t('photoStudy.axisHint');
       if (g.source === 'group') return $t('photoStudy.groupHint');
       if (g.source === 'outline') return $t('photoStudy.outlineHint');
       return $t(
@@ -135,6 +150,7 @@
     }
     return field === 'hour' ? photo.x + ':00' : '';
   });
+  let down = 0;
   let preview = $state<HTMLImageElement>();
   let heat = $state(false),
     unavailable = $state(false);
@@ -176,10 +192,15 @@
       type="button"
       data-testid="evidence"
       class="relative block touch-manipulation select-none"
-      aria-label={$t('photoStudy.hold')}
+      aria-label={$t(open ? 'photoStudy.detail' : 'photoStudy.hold')}
+      onclick={(e) => {
+        if (open && (e.detail === 0 || performance.now() - down < 420)) void open(photo.id);
+      }}
       style:width={w + 'px'}
       style:height={h + 'px'}
       onpointerdown={(e) => {
+        down = performance.now();
+        if (e.target instanceof Element && e.target.closest('button') !== e.currentTarget) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         held = true;
       }}
@@ -196,7 +217,10 @@
         alt=""
         draggable="false"
         class="absolute inset-0 size-full"
-        onload={(e) => (natural = getNaturalSize(e.currentTarget as HTMLImageElement))}
+        onload={(e) => {
+          natural = getNaturalSize(e.currentTarget as HTMLImageElement);
+          if (natural.height) onRatio?.(natural.width / natural.height);
+        }}
         onerror={() => (failed = true)}
       />
       {#if heat && w && !hidden && !held && !unavailable}<canvas
@@ -204,7 +228,7 @@
           use:draw
         ></canvas>{/if}
       {#if evidence?.portraitGuide && !held && !hidden}
-        <PortraitDistances guide={evidence.portraitGuide} width={w} height={h} />
+        <PortraitDistances {bucket} guide={evidence.portraitGuide} width={w} height={h} />
       {:else if w && marked && !held && !hidden}
         <svg
           class="pointer-events-none absolute inset-0 size-full"

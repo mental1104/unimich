@@ -222,15 +222,16 @@
             >
           {/each}
         </div>
-        <select
-          class="rounded-xl bg-subtle px-3 py-2 text-sm"
-          data-testid="portrait-focal"
-          aria-label={label('focal')}
-          bind:value={focal}
-        >
-          <option value="all">{$t('photoStudy.anyFocal')}</option>
-          {#each bands as id (id)}<option value={id}>{interval(focalField, id)}</option>{/each}
-        </select>
+        {#if scoped.groups('portraitLayout').every((r) => !r.total)}
+          <select
+            class="rounded-xl bg-subtle px-3 py-2 text-sm"
+            data-testid="portrait-focal"
+            aria-label={label('focal')}
+            bind:value={focal}
+          >
+            <option value="all">{$t('photoStudy.anyFocal')}</option>
+            {#each bands as id (id)}<option value={id}>{interval(focalField, id)}</option>{/each}
+          </select>{/if}
         <span class="text-xs opacity-65">{$t('photoStudy.estimated')}</span>
       </div>
       {#key prefix + model}

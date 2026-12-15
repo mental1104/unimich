@@ -9,6 +9,7 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,7 +53,32 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	}
 	allowed := cameras(gear)
 	need := map[string]bool{q.X: true, q.Y: true}
+	if q.PortraitSummary {
+		if q.X != "portraitLayout" {
+			return out, fault(domain.Invalid, "Invalid portrait summary")
+		}
+		need["focal"] = true
+		out.Covers = map[string]ports.FramingKey{}
+	}
+	summary := portraitSummary{out.Facets, out.Covers}
+	var baseFilters []ports.ResearchFilter
+	for _, f := range q.Filters {
+		if f.Field != "lens" && f.Field != "focalRange" && f.Field != "eqRange" && f.Field != "focal" {
+			baseFilters = append(baseFilters, f)
+		}
+	}
 	for _, f := range append(slices.Clone(q.Filters), q.Selection...) {
+		if f.Field == "focalRange" || f.Field == "eqRange" {
+			if _, _, ok := zoomBounds(f.Bucket); !ok || len(f.Bucket) > 64 {
+				return out, fault(domain.Invalid, "Invalid focal range")
+			}
+			need["focal"] = true
+			continue
+		}
+		if f.Field == "portraitZone" && len(f.Bucket) > 0 && len(f.Bucket) < 20 {
+			need["portraitLayout"] = true
+			continue
+		}
 		if f.Field == "coverage" && validCell(f.Bucket) {
 			need["coverage"] = true
 			continue
@@ -169,6 +195,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 				v["shutter"] = researchShutter(p.Shutter)
 			}
 			e := extra[p.ID]
+			var guide *ports.PortraitGuide
 			if indexed {
 				f, ok := portraits[p.ID]
 				if !ok || f.Version != p.Version {
@@ -187,14 +214,32 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 				if f.Shot != "" {
 					v["shot"] = f.Shot
 				}
-				selectGuide(v, requestedGuide(f.Guide, q.Filters), q.Filters)
+				guide = requestedGuide(f.Guide, q.Filters)
 				if f.Scene != "" {
 					v["scene"] = f.Scene
 				}
 			} else {
 				researchEnrich(v, e)
 				g := portraitGuide(v, e)
-				selectGuide(v, requestedGuide(g, q.Filters), q.Filters)
+				guide = requestedGuide(g, q.Filters)
+			}
+			selectGuide(v, guide, q.Filters)
+			if need["focal"] {
+				zoomValues(v, allowed)
+			}
+			if guide != nil && need["portraitLayout"] {
+				v["portraitZone"] = portraitZones(guide)
+			}
+			if q.PortraitSummary && guide != nil && researchMatches(v, baseFilters, true) {
+				lens, _ := v["lens"].(string)
+				summary.add("portraitLens", lens, p)
+				if !slices.ContainsFunc(q.Filters, func(f ports.ResearchFilter) bool { return f.Field == "lens" && f.Bucket != lens }) {
+					for _, field := range []string{"focalRange", "eqRange"} {
+						if n, ok := researchNumber(v[field]); ok {
+							summary.add(field, strconv.FormatFloat(n, 'f', -1, 64), p)
+						}
+					}
+				}
 			}
 			if outlines && !indexed {
 				field := q.X
@@ -205,6 +250,9 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			}
 			if !researchMatches(v, q.Filters, true) {
 				continue
+			}
+			if q.PortraitSummary && guide != nil {
+				summary.collect(guide, p)
 			}
 			out.Total++
 			for _, id := range []string{"camera", "lens", "year", "rating", "topic"} {

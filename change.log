@@ -1,3 +1,9 @@
+2026-12-15 | 摄影探索人像构图工作台与变焦筛选
+- 基于 dev e3570c81b，沿用官方 v3.4.2，未同步上游。PortraitBoard、PortraitZoom、GearDashboard、ExampleStage、EvidencePhoto 和 PortraitDistances 增加深色样片区、图库分类封面、十张以内胶卷、构图线开关、放大复盘和标准查看器入口。居中按中线显示偏移，保留肩髋、点景与原有复盘条件。相关照片用独立标签页保留查询，包含镜头、机身、焦距、景别与位置。
+- Go photography_research、photography_fields、portrait_study 与 Web 查询类型扩展既有 Fork 查询，按需取封面、分布、边缘、九宫格、黄金分割与热力图。支持实际焦距闭区间及按登记画幅估算的等效焦距。沿用访问范围和版本检查，无官方 API、SDK、数据库迁移、原生端或模型变化。同步中英文文案及 fork-framing.md。
+- Mac mini 隔离构建。Go application 全包通过（隔离目录将旧测试的 docs 指向仓库 doc 清单），Web 3.4.2 生产构建、改动文件 ESLint、tsc 和 svelte-check 通过。Chromium 模拟接口 11 项通过，覆盖胶卷双击、主图详情返回、精确和范围筛选、热力图及相关照片链接。Safari 登录实测范围筛选、热力图、主图详情返回，调整横幅留黑和标注后复测首页及黄金分割样片。未写真实评分，未验证识别准确率、等效焦距精度、原生端或性能。
+- NAS linux/amd64 API portraitlab-1215-r1 配置 0129804db466，Web 最终入口 c7f3dac5042f 与外网一致，健康通过，匿名查询 401。若查询或查看器回归，恢复 /volume2/docker/immich/portraitlab-1215/previous.yml 和 web-portraitlab-20261215/previous.tar.gz 并重建原 API。已清理隔离副本、二进制和 Web 包约 369 MiB，核对并回收本轮本地镜像与导出包，已删除的 BuildKit out.tar 占用 0 个，内置盘可用约 41 GiB。保留回退资料和共享缓存。
+
 2026-12-15｜优化首页时间线月份统计与首月明细
 - 基于 dev 77541e0bf 的独立源码快照构建，提交前 dev 前进至 8c2746447，server 无差异。沿用官方 v3.4.2，未同步上游。postgres/timeline.go 对仅人物排除直接复用原查询，消除当前资产重复 EXIF 关联。首页全部星级及未评级月统计缩减扫描列，未评级排除非零评级集合，聚合 UTC 日期后再转文本。保留共享权限、堆叠、缺 EXIF、其他星级和复杂规则。无 API、SDK、迁移、原生或 Web 代码变更。更新 timeline_exclusions_test.go 和 fork-timeline-performance.md。
 - Mac mini 上 Linux arm64 独立 PostgreSQL 17 定向测试 13 项通过，linux/amd64 go vet 通过。application、httpapi 测试通过，隔离快照为原有 worker 测试将 docs 链接到 doc。NAS 只读快照按图片、未评级和人物排除核对两方向全月计数及各两个月明细一致，统计按两列值对照。Mac 内置盘构建 linux/amd64 unimich-api:tlmonth-1215-r1，NAS 校验传输包和配置摘要后仅更新 API，健康、重启 0 次，未认证月统计返回 401。

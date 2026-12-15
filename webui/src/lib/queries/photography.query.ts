@@ -33,6 +33,7 @@ export type ResearchSample = {
   y: number | string | null;
 };
 export type ResearchQuery = {
+  portraitSummary?: boolean;
   evidence?: boolean;
   from?: string;
   to?: string;
@@ -46,6 +47,7 @@ export type ResearchQuery = {
   limit: number;
 };
 export type ResearchResult = {
+  covers?: Record<string, { id: string; version: string }>;
   facets: Record<string, Record<string, number>>;
   total: number;
   valid: number;
