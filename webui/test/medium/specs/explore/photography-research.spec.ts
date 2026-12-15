@@ -414,6 +414,11 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   for (const prefix of ['portrait/all/all/', 'portrait/waist/all/', 'portrait/full/all/', 'portrait/waist/2/']) {
     for (const [key, values] of sourceRows) Object.assign(rows, { [prefix + key]: values });
   }
+  Object.assign(rows, {
+    'portrait/full/all/portraitLayout': { axisLeft: d, axisCenter: c },
+    'portrait/full/all/portraitJoint': { axisLeftOn: c },
+    'portrait/full/all/portraitLesson': { axisGap: d },
+  });
   let generating = true;
   await context.route('**/api/fork/photography/**', (route) => {
     const path = route.request().url().split('/').at(-1);
@@ -525,8 +530,13 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     .toEqual([
       { field: 'topic', bucket: 'portrait' },
       { field: 'shot', bucket: 'full' },
-      { field: 'placement', bucket: 'bottomCenter' },
+      { field: 'portraitLayout', bucket: 'axisLeft' },
     ]);
+  await page.getByText('photoStudy.alsoHead', { exact: false }).click();
+  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitJoint', bucket: 'axisLeftOn' });
+  await page.getByText('photoStudy.reviewCases').click();
+  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitLesson', bucket: 'axisGap' });
+  await expect(page.getByText('photoStudy.axisGapTip')).toBeVisible();
   await page.goto(Route.photography('analysis'));
   const chart = page.getByTestId('distribution');
   await expect(chart).toHaveCount(1);

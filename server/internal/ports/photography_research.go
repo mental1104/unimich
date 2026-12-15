@@ -53,6 +53,7 @@ type ResearchCell struct {
 	Count int    `json:"count"`
 }
 type PhotoEvidence struct {
+	Portrait *PortraitGuide   `json:"portraitGuide,omitempty"`
 	Outlines [][]FramingPoint `json:"outlines,omitempty"`
 	Guide    *OutlineGuide    `json:"guide,omitempty"`
 	Anchor   *FramingPoint    `json:"anchor,omitempty"`

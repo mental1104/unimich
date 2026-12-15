@@ -42,7 +42,7 @@ func (r *researchReader) PortraitSources(ctx context.Context) (map[string]map[st
 	return out, rows.Err()
 }
 
-const portraitFile = "portrait-v1.json"
+const portraitFile = "portrait-v2.json"
 
 func (s *FramingIndex) LoadPortraits() (*ports.PortraitSnapshot, error) {
 	if !filepath.IsAbs(s.root) {

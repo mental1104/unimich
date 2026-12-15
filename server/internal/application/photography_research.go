@@ -173,6 +173,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 					continue
 				}
 				v["topic"] = f.Topic
+				applyGuide(v, f.Guide)
 				for i, key := range thirdFields {
 					if f.Thirds[i] != "" {
 						v[key] = f.Thirds[i]
@@ -189,6 +190,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 				}
 			} else {
 				researchEnrich(v, e)
+				portraitGuide(v, e)
 			}
 			if outlines && !indexed {
 				field := q.X
@@ -346,7 +348,10 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			for i, p := range out.Photos {
 				proof := &ports.PhotoEvidence{}
 				enrichWithEvidence(map[string]any{}, extra[p.ID], proof)
-				if indexed && q.X == "placement" {
+				if indexed && guideField(q.X) {
+					proof.Portrait = portraits[p.ID].Guide
+					proof.Outlines = selectedOutlines(extra[p.ID])
+				} else if indexed && q.X == "placement" {
 					proof.Outlines = selectedOutlines(extra[p.ID])
 					proof.Guide = portraits[p.ID].Axis
 				} else if outlines {

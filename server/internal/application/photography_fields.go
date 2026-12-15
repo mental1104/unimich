@@ -39,7 +39,7 @@ var researchFields = func() []ports.ResearchField {
 	add("context", "histogram", "", nil, "histogramSource", "histogramSpace", "histogramVersion")
 	add("composition", "review", "%", []float64{0, 0.000001, 1, 3, 5, 10, 20, 30}, "outlineLine", "outlineCross")
 	add("composition", "review", "%", []float64{0, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90}, "marginLeft", "marginRight", "marginTop", "marginBottom")
-	add("composition", "review", "", nil, "placement")
+	add("composition", "review", "", nil, "placement", "portraitLayout", "portraitJoint", "portraitLesson")
 	add("composition", "review", "", nil, thirdFields[:]...)
 	return out
 }()

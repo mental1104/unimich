@@ -8,6 +8,8 @@
   import FaceEditor from '#lib/components/asset-viewer/face-editor/FaceEditor.svelte';
   import { assetViewerManager, type Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
+  import { queryClient } from '#lib/queries/client.ts';
+  import { portraitGuideQuery } from '#lib/queries/framing.query.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
@@ -20,10 +22,12 @@
   import { matchesAspect } from '#lib/utils/photo-review.ts';
   import { type SharedLinkResponseDto } from '@immich/sdk';
   import { toastManager } from '@immich/ui';
+  import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import type { AssetCursor } from './AssetViewer.svelte';
+  import PortraitDistances from './PortraitDistances.svelte';
   import { photoReviewKey, type PhotoReviewSession } from './photo-review.svelte.ts';
 
   type Props = {
@@ -95,6 +99,13 @@
       !assetViewerManager.isEditFacesPanelOpen &&
       !ocrManager.showOverlay &&
       $slideshowState === SlideshowState.None,
+  );
+  const distances = createQuery(
+    () => ({
+      ...portraitGuideQuery(asset.ownerId, asset.id, reviewKey),
+      enabled: !!review?.showThirds && canReview && !sharedLink,
+    }),
+    () => queryClient,
   );
   $effect(() => {
     const session = review;
@@ -309,6 +320,14 @@
       {/if}
     {/snippet}
     {#snippet overlays()}
+      {#if review?.showThirds && canReview && !sharedLink && visibleImageReady}
+        {#if distances.data && !distances.isFetching}
+          <PortraitDistances guide={distances.data} width={overlaySize.width} height={overlaySize.height} />
+        {:else}<span
+            class="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit rounded-xl bg-black/75 px-3 py-2 text-sm text-white"
+            >{$t(distances.isFetching ? 'loading' : 'photoStudy.noGuide')}</span
+          >{/if}
+      {/if}
       {#if overlay?.mask}
         <canvas
           bind:this={maskCanvas}

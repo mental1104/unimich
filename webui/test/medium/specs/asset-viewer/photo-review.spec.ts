@@ -138,6 +138,19 @@ test('focus boxes are visible without details and the toggle lasts until closing
       return { json: { ...asset, exifInfo: { ...asset.exifInfo, capture, histogram } } };
     },
   });
+  await page.route('**/api/fork/framing/' + first.id, (route) =>
+    route.fulfill({
+      json: {
+        id: first.id,
+        portraitGuide: {
+          body: { from: { x: 0.6, y: 0.6 }, to: { x: 0.7, y: 0.7 } },
+          point: true,
+          target: { x: 0.65, y: 0.65 },
+          reference: { x: 2 / 3, y: 2 / 3 },
+        },
+      },
+    }),
+  );
   const toggle = page.getByTestId('viewer-focus-toggle');
   const region = page.getByTestId('review-region');
   const focus = page.getByTestId('review-focus');
@@ -148,6 +161,12 @@ test('focus boxes are visible without details and the toggle lasts until closing
   await expect(app.viewer.detailPanel).toHaveCount(0);
   await expect(region).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const thirds = page.getByTestId('viewer-thirds');
+  await expect(thirds).toHaveAttribute('aria-pressed', 'false');
+  await thirds.click();
+  await expect(page.getByTestId('portrait-readout')).toContainText('1.7%');
+  await thirds.click();
+  await expect(page.getByTestId('portrait-distances')).toHaveCount(0);
 
   await app.viewer.infoButton.click();
   await expect(focus).toHaveAttribute('aria-checked', 'true');

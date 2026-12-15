@@ -60,6 +60,7 @@
   });
   const focalField = $derived(fields.data?.find((f) => f.id === 'focal'));
   const available = (scope: string) =>
+    stats.groups('portrait/' + scope + '/portraitLayout').some((r) => r.total > 0) ||
     stats.groups('portrait/' + scope + '/coverage').some((r) => r.bucket === '__valid' && r.total > 0);
   const bands = $derived((focalField?.edges ?? []).map((_, i) => String(i)).filter((id) => available(shot + '/' + id)));
 
@@ -206,8 +207,8 @@
       <p class="py-12 text-center">{$t('gear.noData')}</p>
     {:else if portrait}
       <div class="mb-4 flex flex-wrap items-center gap-3" data-testid="portrait-study">
-        <div class="flex rounded-xl bg-subtle p-1 text-sm">
-          {#each ['all', 'waist', 'full'] as id (id)}
+        <div class="flex flex-wrap rounded-xl bg-subtle p-1 text-sm">
+          {#each ['all', 'waist', 'full', 'environment', 'staffage'] as id (id)}
             <button
               type="button"
               data-testid={'shot-' + id}
@@ -217,10 +218,7 @@
               onclick={() => {
                 shot = id;
                 focal = 'all';
-              }}
-              >{$t(
-                id === 'all' ? 'photoStudy.portraits' : id === 'full' ? 'gear.shot_full' : 'gear.shot_waist',
-              )}</button
+              }}>{$t(id === 'all' ? 'photoStudy.portraits' : (('gear.shot_' + id) as Translations))}</button
             >
           {/each}
         </div>

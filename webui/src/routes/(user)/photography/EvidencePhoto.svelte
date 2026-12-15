@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PortraitDistances from '#lib/components/asset-viewer/PortraitDistances.svelte';
   import { queryClient } from '#lib/queries/client.ts';
   import { getSubjectQuery } from '#lib/queries/framing.query.ts';
   import type { ResearchSample } from '#lib/queries/photography.query.ts';
@@ -58,6 +59,18 @@
   const refY = $derived(point && point.y > 0.5 ? 2 / 3 : 1 / 3);
   const percent = (n: number) => (100 * Math.abs(n)).toFixed(1) + '%';
   const annotation = $derived.by(() => {
+    if (evidence?.portraitGuide) {
+      const g = evidence.portraitGuide;
+      return $t(
+        g.point
+          ? 'photoStudy.pointHint'
+          : g.eyes
+            ? 'photoStudy.eyeHint'
+            : g.head
+              ? 'photoStudy.faceHint'
+              : 'photoStudy.axisHint',
+      );
+    }
     if (spatial) {
       if (!paths?.length) return $t('photoStudy.unavailable');
       if (field === 'placement' && typeof photo.x === 'string')
@@ -188,7 +201,9 @@
           class="pointer-events-none absolute inset-0 size-full"
           use:draw
         ></canvas>{/if}
-      {#if w && marked && !held && !hidden}
+      {#if evidence?.portraitGuide && !held && !hidden}
+        <PortraitDistances guide={evidence.portraitGuide} width={w} height={h} />
+      {:else if w && marked && !held && !hidden}
         <svg
           class="pointer-events-none absolute inset-0 size-full"
           aria-hidden="true"
@@ -338,9 +353,8 @@
         class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-1 bg-linear-to-t from-black/85 to-transparent px-4 pt-8 pb-3 text-xs tabular-nums"
       >
         <strong>{annotation}</strong>
-        {#if marked}<span>{$t('photoStudy.hold')}</span>{:else if regions && !detail.isFetching}<span
-            >{$t('photoStudy.unavailable')}</span
-          >{/if}
+        {#if marked || evidence?.portraitGuide}<span>{$t('photoStudy.hold')}</span
+          >{:else if regions && !detail.isFetching}<span>{$t('photoStudy.unavailable')}</span>{/if}
       </div>
     {/if}
   {/if}

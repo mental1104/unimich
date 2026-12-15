@@ -5,6 +5,7 @@
   import type { SearchExifCondition } from '#lib/types.ts';
   import { t, type Translations } from 'svelte-i18n';
   import ExampleStage from './ExampleStage.svelte';
+  import PortraitBoard from './PortraitBoard.svelte';
   import ThirdMap from './ThirdMap.svelte';
   import { percentage } from './gear.ts';
   import { cohorts, difference, frame, type Cohort, type Pick } from './thirds.ts';
@@ -67,7 +68,9 @@
   }
 </script>
 
-{#if all.total}
+{#if stats.groups('portraitLayout').some((r) => r.total)}
+  <PortraitBoard {owner} {stats} {filters} {refresh} {searchLayout} />
+{:else if all.total}
   <div class="mb-4 flex flex-wrap items-center gap-2">
     {#each [false, true] as value (value)}
       <button

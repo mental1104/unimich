@@ -101,6 +101,7 @@ func buildPortraits(ctx context.Context, store ports.PortraitStore, old *ports.P
 				v := map[string]any{}
 				researchEnrich(v, e)
 				p := items[key.ID]
+				p.Guide = portraitGuide(v, e)
 				p.Topic, _ = v["topic"].(string)
 				p.Shot, _ = v["shot"].(string)
 				if p.Topic != "portrait" && p.Topic != "snow+portrait" {
@@ -130,11 +131,11 @@ func buildPortraits(ctx context.Context, store ports.PortraitStore, old *ports.P
 }
 
 func portraitQuery(q ports.ResearchQuery, need map[string]bool) bool {
-	if (q.X != "placement" && !slices.Contains(thirdFields[:], q.X)) || q.Y != "" && q.Y != "shot" {
+	if (!guideField(q.X) && q.X != "placement" && !slices.Contains(thirdFields[:], q.X)) || q.Y != "" && q.Y != "shot" {
 		return false
 	}
 	for id := range need {
-		if slices.Contains(thirdFields[:], id) {
+		if guideField(id) || slices.Contains(thirdFields[:], id) {
 			continue
 		}
 		switch id {
@@ -154,6 +155,19 @@ func portraitMatches(p ports.PortraitFeature, filters []ports.ResearchFilter) bo
 	for _, f := range filters {
 		var v string
 		switch f.Field {
+		case "portraitLayout", "portraitJoint", "portraitLesson":
+			if p.Guide != nil {
+				switch f.Field {
+				case "portraitLayout":
+					v = p.Guide.Layout
+				case "portraitJoint":
+					if p.Guide.Aligned {
+						v = p.Guide.Layout + "On"
+					}
+				case "portraitLesson":
+					v = p.Guide.Lesson
+				}
+			}
 		case "shot":
 			v = p.Shot
 		case "placement":

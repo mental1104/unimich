@@ -35,6 +35,7 @@
     mdiDotsVertical,
     mdiGrid,
     mdiRobotOutline,
+    mdiRulerSquare,
     mdiVideoOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -160,6 +161,19 @@
       />
     {/if}
     {#if canReview}
+      {#if !asset.isEdited && !asset.exifInfo?.projectionType}
+        <IconButton
+          icon={mdiRulerSquare}
+          data-testid="viewer-thirds"
+          aria-pressed={review.showThirds}
+          aria-label={$t('photoStudy.distances')}
+          title={$t('photoStudy.distances')}
+          color={review.showThirds ? 'primary' : 'secondary'}
+          shape="round"
+          variant={review.showThirds ? 'filled' : 'ghost'}
+          onclick={() => (review.showThirds = !review.showThirds)}
+        />
+      {/if}
       <IconButton
         icon={mdiGrid}
         aria-label={$t('composition_review.title')}

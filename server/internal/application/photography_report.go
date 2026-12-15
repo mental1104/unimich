@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("placement-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("portrait-v2:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -211,6 +211,7 @@ func (s *Framing) refreshReport(ctx context.Context, id string) error {
 				if changed.accepts(p) {
 					v := p.Values
 					researchEnrich(v, extra[p.ID])
+					portraitGuide(v, extra[p.ID])
 					outlineMetrics(v, extra[p.ID], "", nil)
 					v["shutter"] = researchShutter(p.Shutter)
 					for _, key := range []string{"focal", "iso"} {
@@ -279,7 +280,7 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 	var prefixes []string
 	if v["topic"] == "portrait" || v["topic"] == "snow+portrait" {
 		shots := []string{"all"}
-		if shot, ok := v["shot"].(string); ok && (shot == "waist" || shot == "full") {
+		if shot, ok := v["shot"].(string); ok && (shot == "waist" || shot == "full" || shot == "environment" || shot == "staffage") {
 			shots = append(shots, shot)
 		}
 		focal := researchBucket("focal", v["focal"])
@@ -298,6 +299,11 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 		add(key, bucket)
 		for _, prefix := range prefixes {
 			add(prefix+key, bucket)
+		}
+	}
+	for _, key := range []string{"portraitLayout", "portraitJoint", "portraitLesson"} {
+		if b, ok := v[key].(string); ok {
+			increment(key, b)
 		}
 	}
 	for _, key := range []string{"thirdLeft", "thirdRight", "thirdTop", "thirdBottom", "placement"} {

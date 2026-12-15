@@ -1,10 +1,23 @@
 <script lang="ts">
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
-  import { positions } from '#lib/utils/portrait-positions.ts';
   import { portraitLabels } from '#lib/utils/search-presets.ts';
   import { t } from 'svelte-i18n';
 
+  const scenic = (s: string) => s === 'staffage' || s === 'environment';
+  const points = $derived(
+    searchManager.filter.forkShot?.some((s) => scenic(s)) ||
+      searchManager.filter.forkPlacement?.some((v) => v.startsWith('point')),
+  );
+  const positions = $derived(
+    points
+      ? ['pointTL', 'pointTR', 'pointBL', 'pointBR', 'pointCenter', 'pointOther']
+      : ['axisLeft', 'axisCenter', 'axisRight', 'axisLeftOn', 'axisRightOn', 'axisOther'],
+  );
   function toggle(key: 'forkShot' | 'forkPlacement', value: string) {
+    if (key === 'forkShot' && !!points !== scenic(value)) {
+      searchManager.filter.forkPlacement = undefined;
+      searchManager.filter.forkShot = undefined;
+    }
     const current = searchManager.filter[key] ?? [];
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
     searchManager.filter[key] = next.length > 0 ? next : undefined;
@@ -22,10 +35,13 @@
 <div class="grid max-w-md gap-3">
   <p class="text-xs opacity-70">{$t('photoStudy.searchHint')}</p>
   <div class="grid grid-cols-3 gap-2" role="group" aria-label={$t('photoStudy.shot')}>
-    {#each ['close', 'waist', 'full'] as shot (shot)}{@render option('forkShot', shot)}{/each}
+    {#each ['close', 'waist', 'full', 'environment', 'staffage'] as shot (shot)}{@render option(
+        'forkShot',
+        shot,
+      )}{/each}
   </div>
   <div
-    class="grid grid-cols-3 gap-1 rounded-2xl bg-subtle p-1"
+    class="grid grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:grid-cols-3"
     role="group"
     aria-label={$t('photography_research.fields.placement')}
   >

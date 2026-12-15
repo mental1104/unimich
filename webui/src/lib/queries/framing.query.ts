@@ -10,7 +10,20 @@ export const framingModes = ['featured', 'all', 'review'] as const;
 export type FramingMode = (typeof framingModes)[number];
 export type Topic = (typeof framingTopics)[number];
 export type Label = 'yes' | 'no' | 'unsure' | 'example';
+export type PortraitGuide = {
+  body: { from: Point; to: Point };
+  axis?: { from: Point; to: Point };
+  target: Point;
+  reference: Point;
+  point?: boolean;
+  eyes?: boolean;
+  head?: Point;
+  layout: string;
+  lesson?: string;
+  aligned?: boolean;
+};
 export type FramingEntry = {
+  portraitGuide?: PortraitGuide;
   id: string;
   version: string;
   snow: number;
@@ -36,6 +49,17 @@ async function request<T>(
   });
   if (!response.ok) throw new FramingError(response.status);
   return response.json();
+}
+export function portraitGuideQuery(owner: string, id: string, revision: string) {
+  return queryOptions({
+    queryKey: [framingKey, owner, 'portrait-guide', id, revision],
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const entry = await request<FramingEntry>('/' + encodeURIComponent(id), signal);
+      return entry.id === id ? (entry.portraitGuide ?? null) : null;
+    },
+  });
 }
 export function readFramingPage(topic: Topic, mode: FramingMode, offset: number, signal: AbortSignal, limit = 48) {
   return request<FramePage>(

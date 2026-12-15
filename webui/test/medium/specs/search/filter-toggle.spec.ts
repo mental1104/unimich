@@ -13,13 +13,21 @@ for (const width of [1440, 640]) {
     const panel = page.getByTestId('search-filter-panel');
     await page.getByRole('button', { name: 'search_panel_more', exact: true }).click();
     await panel.getByRole('button', { name: 'photoStudy.portrait', exact: true }).click();
-    const layout = panel.getByRole('button', { name: 'photoStudy.layout_bottomCenter', exact: true });
+    const layout = panel.getByRole('button', { name: 'photoStudy.layout_axisCenter', exact: true });
     const waist = panel.getByRole('button', { name: 'gear.shot_waist', exact: true });
     await layout.click();
     await waist.click();
     await expect(layout).toHaveAttribute('aria-pressed', 'true');
     await expect(waist).toHaveAttribute('aria-pressed', 'true');
-    await layout.click();
+    const small = panel.getByRole('button', { name: 'gear.shot_staffage', exact: true });
+    await small.click();
+    await expect(waist).toHaveAttribute('aria-pressed', 'false');
+    const right = panel.getByRole('button', { name: 'photoStudy.layout_pointBR', exact: true });
+    await right.click();
+    await expect(right).toHaveAttribute('aria-pressed', 'true');
+    await waist.click();
+    await expect(small).toHaveAttribute('aria-pressed', 'false');
+    await expect(layout).toHaveAttribute('aria-pressed', 'false');
     await waist.click();
     for (const name of ['media', 'image', 'video', 'favorites', 'rating'])
       await expect(panel.getByRole('button', { name, exact: true })).toHaveCount(0);

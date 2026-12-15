@@ -168,6 +168,13 @@ func (s *Framing) Photo(ctx context.Context, actor domain.Actor, id string, c *p
 	if err != nil {
 		return zero, fault(domain.Unavailable, "Framing index unavailable")
 	}
+	if s.portraits != nil && c == nil {
+		if items, lookupErr := s.portraits(owner); lookupErr == nil {
+			if p, ok := items[id]; ok && p.Version == version {
+				entry.PortraitGuide = p.Guide
+			}
+		}
+	}
 	return entry, nil
 }
 

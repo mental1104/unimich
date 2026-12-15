@@ -18,6 +18,7 @@ export type ResearchField = {
 export type ResearchFilter = { field: string; bucket: string };
 export type ResearchSample = {
   evidence?: {
+    portraitGuide?: import('./framing.query.ts').PortraitGuide;
     outlines?: Point[][];
     guide?: { from: Point; to: Point };
     anchor?: Point;

@@ -1,3 +1,9 @@
+2026-12-15 | 按人物尺度分析三分线并在 Web 查看距离与复盘样片
+- 来源 dev 5eb3b0a02，沿用官方 v3.4.2，无上游同步。Go application/portrait_guide、portrait_index、摄影报表与样片按单人框尺度分流。远景及环境人像看人物中心，较大人物看肩髋、双眼或脸。以实测肩髋可用率变化和高度下四分位定 15% 与 24.1%，交点与轴线 5% 容差为经验值。详见 server/docs/fork-framing.md。
+- 保留 Fork 摄影 DAG、机身登记和权限检查。storage 使用 portrait-v2.json，升级派生报表版本。ports、httpapi 和 postgres 扩展既有 Fork 分组、forkPlacement、forkShot 和可选 portraitGuide，旧位置条件仍可读。Web PortraitBoard、EvidencePhoto、SearchPortraitSection、PhotoViewer 与三语文案支持焦段、站位、头身联合条件、四类复盘和可关闭的测距。无数据库迁移、官方 SDK、原片、评分或原生端改动。
+- Mac mini 上 Go application 和 httpapi race、linux/amd64 相关包 vet 及 API 构建通过。Web Prettier、ESLint、tsc、Svelte 检查、生产构建、26 项单测及 29 项模拟接口浏览器测试通过。NAS 导入 unimich-api:axis-1215-r1 后核对配置摘要 74c6a4e0617a、二进制与 Web 静态清单，容器健康，探索入口与发布文件一致，未登录机身接口 401。新索引首次发布约 70 秒，分组计数与离线回放一致。清理 52 MiB 临时上下文、构建别名及传输副本，镜像回收检查未发现未释放的导出文件。
+- 未验证登录后实际交互、原生客户端、漏检率与人工审美一致性。若索引或构图展示异常，按 web-axis-20261215/previous.tar.gz 和 /volume2/docker/immich/axis-1215/previous.yml 恢复上一版 Web 与 API，保留原快照、反馈和 v1 索引。
+
 2026-12-15 | Web 探索按分组、聚合和单张示例展示
 - dev 5f8680fac 开始，整合至 d79ca7331，沿用官方 v3.4.2，无上游同步。Web Studies、TopicStudy、ThemeSummary、GearDashboard、ThirdChart、StudyPanel、ExampleStage、PhotographyResearch 与探索和摄影路由直接显示各专题分析，取消封面轮播、换一批、翻图、并排样片与行内照片集合。人像偏好保留两张统计图，光影和主体按分类、雪山按光影、相似场景按组大小聚合。内容主题保留正式语义和原固定专题，旧单图链接仅显示该图。示例使用已有 typical 排序并限制为一张，分类示例不代表质量排名。
 - Web 搜索路由接收摄影条件、主题和复盘入口。点选在搜索中查看后，新标签页用原查询保留时间、机身、选区和收藏范围，摄影范围仍限登记机身，区别于已有全库构图搜索。主题集合、构图排序、复盘、纠错移至搜索。更新三语、测试和 server/docs/fork-unified-search.md。官方及 Fork API、SDK、鉴权、数据库、原片、原生客户端均无修改。

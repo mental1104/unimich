@@ -35,6 +35,7 @@ type FramingPage struct {
 }
 
 type FramingEntry struct {
+	PortraitGuide *PortraitGuide   `json:"portraitGuide,omitempty"`
 	ID            string           `json:"id"`
 	Version       string           `json:"version"`
 	Snow          float64          `json:"snow"`

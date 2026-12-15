@@ -17,6 +17,7 @@ export class PhotoReviewSession {
   focusZoomState?: ZoomImageWheelState;
   showFocus = $state(true);
   showSubject = $state(false);
+  showThirds = $state(false);
   rgb = $state(false);
   expanded = $state(false);
   reference = $state.raw<{ id: string; checksum: string; ownerId: string; name: string; exif: PhotoExif }>();

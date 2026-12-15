@@ -43,7 +43,11 @@ func (s *MediaStore) portraitConditions(ctx context.Context, owner string, q dom
 	}
 	ids := make([]string, 0, len(items))
 	for id, p := range items {
-		if (layouts == nil || slices.Contains(layouts, p.Placement)) && (shots == nil || slices.Contains(shots, p.Shot)) {
+		matches := layouts == nil || slices.Contains(layouts, p.Placement)
+		if g := p.Guide; g != nil {
+			matches = matches || slices.Contains(layouts, g.Layout) || g.Aligned && slices.Contains(layouts, g.Layout+"On")
+		}
+		if matches && (shots == nil || slices.Contains(shots, p.Shot)) {
 			ids = append(ids, id)
 		}
 	}
