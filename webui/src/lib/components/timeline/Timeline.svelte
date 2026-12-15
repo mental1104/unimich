@@ -99,8 +99,10 @@
 
   let assetContextMenu = $state<ReturnType<typeof TimelineAssetContextMenu>>();
 
-  timelineManager = new TimelineManager();
-  onDestroy(() => timelineManager.destroy());
+  const manager = new TimelineManager();
+  timelineManager = manager;
+  // 排序切换时新旧组件的过渡可能重叠，只销毁本实例创建的管理器。
+  onDestroy(() => manager.destroy());
   onPhotoChanges(async (changes) => {
     const favorites: string[] = [];
     for (const [id, patch] of changes) {
@@ -293,7 +295,8 @@
 
   // note: don't throttle, debounch, or otherwise do this function async - it causes flicker
   onMount(() => {
-    if (!enableRouting) {
+    // 原地切换排序没有路由导航，只有恢复定位时才需要等滚动完成。
+    if (!enableRouting || !assetViewerManager.gridScrollTarget?.at) {
       invisible = false;
     }
     scrollableElement?.focus({ preventScroll: true });
