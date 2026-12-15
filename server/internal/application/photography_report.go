@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("thirds-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("portrait-grid-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -257,7 +257,7 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 		v["position"] = researchBucket("subjectX", v["subjectX"]) + ":" + researchBucket("subjectY", v["subjectY"])
 	}
 	rating, _ := researchNumber(v["rating"])
-	increment := func(key, bucket string) {
+	add := func(key, bucket string) {
 		if y.Rows[key] == nil {
 			y.Rows[key] = map[string]ports.PhotoCounts{}
 		}
@@ -273,6 +273,32 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 			}
 		}
 		y.Rows[key][bucket] = c
+	}
+
+	// 仅对人像的三分线、轮廓与留白保留景别和焦段交叉统计，沿用查图分桶。
+	var prefixes []string
+	if v["topic"] == "portrait" || v["topic"] == "snow+portrait" {
+		shots := []string{"all"}
+		if shot, ok := v["shot"].(string); ok && (shot == "waist" || shot == "full") {
+			shots = append(shots, shot)
+		}
+		focal := researchBucket("focal", v["focal"])
+		for _, shot := range shots {
+			prefix := "portrait/" + shot + "/"
+			prefixes = append(prefixes, prefix+"all/")
+			if focal != researchMissing {
+				prefixes = append(prefixes, prefix+focal+"/")
+			}
+		}
+		for _, prefix := range prefixes {
+			add(prefix+"camera", researchBucket("camera", v["camera"]))
+		}
+	}
+	increment := func(key, bucket string) {
+		add(key, bucket)
+		for _, prefix := range prefixes {
+			add(prefix+key, bucket)
+		}
 	}
 	for i, key := range thirdFields {
 		bucket := researchBucket(key, v[key])
@@ -305,6 +331,6 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 		increment("coverage", researchMissing)
 	}
 	for _, key := range []string{"outlineLine", "outlineCross", "marginLeft", "marginRight", "marginTop", "marginBottom", "camera", "month", "lens", "focal", "iso", "shutter", "aperture", "subjectArea", "subjectX", "subjectY", "shot", "light", "subjectDelta", "thirds", "thirdsLine", "spaceTop", "bodyHeight", "ev", "hour", "position", "topic"} {
-		increment(key, researchBucket(key, v[key]))
+		add(key, researchBucket(key, v[key]))
 	}
 }

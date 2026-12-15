@@ -7,6 +7,7 @@
   import GearDashboard from './GearDashboard.svelte';
   import GearEditor from './GearEditor.svelte';
 
+  let { portrait = false }: { portrait?: boolean } = $props();
   const owner = $derived(authManager.user.id);
   const gear = createQuery(
     () => gearQuery(owner),
@@ -49,7 +50,7 @@
       ><circle cx="186" cy="69" r="3" fill="#ed9451" />
     </svg>
     <h2 class="mt-5 text-2xl font-semibold tracking-tight md:text-3xl">{$t('gear.start')}</h2>
-    <p class="mt-4 max-w-sm leading-7 opacity-75">{$t('gear.intro')}</p>
+    <p class="mt-4 max-w-sm leading-7 opacity-75">{$t(portrait ? 'photoStudy.portraitHint' : 'gear.intro')}</p>
     <button
       type="button"
       data-testid="enroll"
@@ -59,5 +60,11 @@
     <p class="mt-5 text-sm opacity-65">{$t('gear.privacy')}</p>
   </section>
 {:else}
-  {#key gear.data.revision}<GearDashboard {owner} gear={gear.data} {edit} reload={() => gear.refetch()} />{/key}
+  {#key gear.data.revision}<GearDashboard
+      {portrait}
+      {owner}
+      gear={gear.data}
+      {edit}
+      reload={() => gear.refetch()}
+    />{/key}
 {/if}

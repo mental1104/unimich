@@ -1,3 +1,8 @@
+2026-12-15 | 摄影探索聚焦人像景别、焦段与三分构图
+- 来源 dev 56f26b812，未同步上游，官方 v3.4.2 无此分析入口。保留 Fork 机身登记、摄影档案和原主题链接，原发现移至 theme=discovery。Web photography 默认显示人像构图，ThirdMap、ThirdChart、ThirdSamples 和 thirds.ts 用轮廓覆盖热图及交点替换百分比条，联动样片、留白、实际焦距、查看评分和收藏或四星以上对比。相同场景中检查不同分组的样片，前六个候选优先显示有共同可见人物的照片，其他标记主体待确认。
+- Go photography_report.go 按已登记机身、年份、人像景别和焦段追加报表分组，portrait-grid-v1 自动重新聚合。半身和全身沿用人体关键点及裁切估算，结论门槛为对照组至少 20 张、交点至少 5 张、差值至少 1 个百分点。只扩展 Fork 报表键，不改官方 API、SDK、数据库、原片或原生客户端。
+- Mac mini application/httpapi race 及 Linux amd64 vet、API 构建通过。既有清单检查临时链接 docs 到 doc，已移除。Web Prettier、ESLint、tsc、Svelte（忽略既有 state_referenced_locally）、Vite 和 Chromium 156.0.8078.4 摄影相关 15 项通过。扩展 explore/themes 7 项中 6 项旧主题卡片等断言失败，独立构建原 56f26b812 复现相同 6 项。Mac Unimich Web v3.4.2 登录核查首页、景别、焦段、标注、收藏对比与复盘无匹配状态。查图有数秒等待，景别识别、人物配对准确度、实际写入评分和原生端未验证。
+- NAS 运行 unimich-api:grid-1215-r1 linux/amd64，配置 cc617d707720。登录验证后收起重复数字并更正返回文案，Web 文件清单通过，重启 API 后实际入口 08466a3ebe72 和本地一致，健康通过、匿名 gear 401。未再次登录核对末次文案。清理临时基线、镜像、传输包、NAS 暂存和 Mac 构建上下文，BuildKit 导出残留归零，内置盘可用约 59 GiB。如构图或报表异常，恢复 /volume2/docker/immich/grid-1215/previous.yml 与 web-grid-20261215/previous.tar.gz，重建原 thirds-1215-r1 并按旧版本重新聚合。
 2026-12-15 | 摄影洞察联动三分线、交点和两侧留白
 - 基于 dev e7dbd7ea8 构建，提交前快进至 a6074c3db（仅 iOS 与日志）。未同步上游，官方 v3.4.2 无对应分析。保留 Fork 登记范围和原轮廓统计。server/internal/application/photography_* 为每条线按主体轮廓覆盖单个或两个交点、仅碰线、未触线间距 ≤5% 或 >5% 互斥分组，按画宽或画高计算。无可用轮廓单列。两边留白相差 ≤5 个百分点计相近。
 - Web photography 的 ThirdChart、ThirdGuides、StudyPanel、EvidencePhoto 等联动选线、样片、收藏比较及相关照片。Fork 字段与报表按 thirds-v1 扩展并重新聚合，原鉴权、官方 API、SDK、数据库和原片不变。不从留白推断朝向或给构图评分。

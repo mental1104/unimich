@@ -236,7 +236,7 @@ test('reviews the next page without leaving the photo and never writes while bro
 test('discovery previews a scene without committing a choice', async ({ page, context, data }) => {
   const preferences: unknown[] = [];
   await setupReview(context, data, false, false, preferences);
-  await page.goto(Route.photography());
+  await page.goto(Route.photography('discovery'));
   await page.getByRole('button', { name: 'framing.more', exact: true }).click();
   await expect(page.getByTestId('scene-preview').locator('img')).toHaveCount(2);
   await page.getByTestId('scene-preview').click();

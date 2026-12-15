@@ -10,14 +10,14 @@
   import { t } from 'svelte-i18n';
   import { featured } from './featured.ts';
 
-  const snow = createQuery(
-    () => featured(authManager.user.id, 'snow'),
+  const portrait = createQuery(
+    () => featured(authManager.user.id, 'portrait'),
     () => queryClient,
   );
   const landscapes = $derived(
-    snow.data?.items.filter((item) => item.analysis && item.analysis.width >= item.analysis.height) ?? [],
+    portrait.data?.items.filter((item) => item.analysis && item.analysis.width >= item.analysis.height) ?? [],
   );
-  const covers = $derived(landscapes.length > 0 ? landscapes : (snow.data?.items ?? []));
+  const covers = $derived(landscapes.length > 0 ? landscapes : (portrait.data?.items ?? []));
   const cover = $derived(covers[Math.floor(Date.now() / 86_400_000) % Math.max(1, covers.length)]);
 </script>
 
@@ -37,10 +37,10 @@
   <div class="absolute inset-0 -z-10 bg-linear-to-t from-black/80 via-black/15 to-transparent"></div>
   <div>
     <h2 class="text-4xl font-semibold tracking-tight sm:text-5xl">{$t('photography_research.entry')}</h2>
-    <p class="mt-4 max-w-md text-sm text-white/90 sm:text-base">{$t('photography_research.entry_hint')}</p>
+    <p class="mt-4 max-w-md text-sm text-white/90 sm:text-base">{$t('photoStudy.portraitHint')}</p>
     <span
       class="mt-7 inline-flex items-center gap-4 rounded-full bg-white px-5 py-3 text-sm font-semibold text-neutral-950"
-      >{$t('photography_research.discover')} <Icon icon={mdiArrowRight} size="18" /></span
+      >{$t('photoStudy.portrait')} <Icon icon={mdiArrowRight} size="18" /></span
     >
   </div>
 </a>

@@ -10,7 +10,9 @@
   aria-label={$t('photography.title')}
   class="mx-auto mb-5 flex max-w-[1500px] gap-5 overflow-x-auto px-2 text-sm whitespace-nowrap md:gap-8 md:px-4"
 >
-  <a href={Route.photography()} aria-current={active ? undefined : 'page'}>{$t('photography_research.discover')}</a>
+  <a href={Route.photography('discovery')} aria-current={active ? undefined : 'page'}
+    >{$t('photography_research.discover')}</a
+  >
   {#each reviewTopics as topic (topic)}
     <a
       href={Route.photography(topic)}

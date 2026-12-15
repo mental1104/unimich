@@ -101,3 +101,25 @@ func TestThirdRelationsAndSpace(t *testing.T) {
 		t.Fatal(out, err)
 	}
 }
+
+func TestPortraitGridUsesSameShotAndFocalAsDrill(t *testing.T) {
+	r := &ports.CameraReport{Years: map[string]*ports.GearYear{}}
+	var cells outlineCells
+	cells[0] = true
+	v := map[string]any{"year": "2026", "camera": "test", "shot": "full", "topic": "snow+portrait", "focal": 50.0, "favorite": "yes", "rating": 4.0, "thirdLeft": "both", "coverage": cells, "marginLeft": 10.0, "marginRight": 25.0}
+	addReport(r, v)
+	v["shot"] = "waist"
+	delete(v, "focal")
+	addReport(r, v)
+	v["topic"] = "snow"
+	addReport(r, v)
+	rows := r.Years["2026"].Rows
+	if rows["thirdLeft"]["both"].Total != 3 || rows["portrait/all/all/thirdLeft"]["both"].Total != 2 || rows["portrait/waist/all/camera"]["test"].Total != 1 || rows["portrait/waist/4/thirdLeft"]["both"].Total != 0 {
+		t.Fatal("scope leakage")
+	}
+	for _, key := range []string{"portrait/full/4/", "portrait/all/4/", "portrait/full/all/"} {
+		if rows[key+"thirdLeft"]["both"].Favorites != 1 || rows[key+"coverage"]["0:0"].High != 1 || rows[key+"thirdLeftSpace"]["both:marginRight"].Total != 1 {
+			t.Fatalf("missing %s", key)
+		}
+	}
+}

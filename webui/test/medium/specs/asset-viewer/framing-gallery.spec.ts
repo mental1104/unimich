@@ -109,10 +109,17 @@ test('Photo review keeps its three activities while Explore themes open composit
   await page.goto(Route.explore());
   const main = page.getByRole('main');
   await expect(main.getByTestId('explore-photography')).toBeVisible();
-  await expect.poll(() => requests).toEqual(['snow/featured/0/8']);
+  await expect.poll(() => requests).toEqual(['portrait/featured/0/8']);
   const nav = page.getByRole('navigation', { name: 'primary' });
   await expect(nav.getByRole('link', { name: 'photography.title', exact: true })).toHaveCount(0);
+  await context.route('**/api/fork/photography/gear', (route) =>
+    route.fulfill({ json: { revision: 'v', cameras: [] } }),
+  );
   await main.getByTestId('explore-photography').click();
+  await expect(main.getByTestId('enroll')).toBeVisible();
+  await expect(page).toHaveURL(Route.photography());
+  await expect(main.getByTestId('review-subjects')).toHaveCount(0);
+  await page.goto(Route.photography('discovery'));
   await expect(main.getByTestId('featured-photo')).toBeVisible();
   await expect(main.getByTestId('review-subjects')).toHaveAttribute('href', Route.photography('subjects'));
   await main.getByRole('button', { name: 'next', exact: true }).click();

@@ -13,10 +13,17 @@
   import { page } from '$app/state';
   import PhotographyResearch from './PhotographyResearch.svelte';
   import StudyPanel from './StudyPanel.svelte';
+  import ThirdChart from './ThirdChart.svelte';
   import { aggregate, percentage } from './gear.ts';
-  import { thirdLines, type Mode } from './visual.ts';
+  import { interval, thirdLines, type Mode } from './visual.ts';
 
-  let { gear, owner, edit, reload }: { gear: Gear; owner: string; edit: () => void; reload: () => void } = $props();
+  let {
+    portrait = false,
+    gear,
+    owner,
+    edit,
+    reload,
+  }: { portrait?: boolean; gear: Gear; owner: string; edit: () => void; reload: () => void } = $props();
   let advanced = $state(['focal', 'year', 'iso'].includes(page.url.searchParams.get('study') ?? ''));
   let drill = $state<ResearchFilter>();
   const report = createQuery(
@@ -30,12 +37,38 @@
   const data = $derived(report.data && 'reports' in report.data ? report.data : undefined);
   let model = $state(''),
     year = $state('');
+  let shot = $state('all'),
+    focal = $state('all');
+  const prefix = $derived('portrait/' + shot + '/' + focal + '/');
   const filters = $derived([
+    ...(portrait ? [{ field: 'topic', bucket: 'portrait' }] : []),
+    ...(portrait && shot !== 'all' ? [{ field: 'shot', bucket: shot }] : []),
+    ...(portrait && focal !== 'all' ? [{ field: 'focal', bucket: focal }] : []),
     ...(model ? [{ field: 'camera', bucket: model }] : []),
     ...(year ? [{ field: 'year', bucket: year }] : []),
   ]);
   const stats = $derived(aggregate(data, model, year));
   const sum = $derived(stats.sum);
+  const portraitSum = $derived.by(() => {
+    const counts = { total: 0, favorites: 0, high: 0, rated: 0 };
+    for (const row of stats.groups(prefix + 'camera')) {
+      counts.total += row.total;
+      counts.favorites += row.favorites;
+      counts.high += row.high;
+      counts.rated += row.rated;
+    }
+    return counts;
+  });
+  const scoped = $derived({
+    ...stats,
+    sum: portraitSum,
+    groups: (key: string) => stats.groups(prefix + key),
+  });
+  const focalField = $derived(fields.data?.find((f) => f.id === 'focal'));
+  const available = (scope: string) =>
+    stats.groups('portrait/' + scope + '/coverage').some((r) => r.bucket === '__valid' && r.total > 0);
+  const bands = $derived((focalField?.edges ?? []).map((_, i) => String(i)).filter((id) => available(shot + '/' + id)));
+
   const directions = ['marginLeft', 'marginRight', 'marginTop', 'marginBottom'];
   const tabs = {
     overview: ['focal', 'camera', 'lens', 'month'],
@@ -132,29 +165,37 @@
     onclick={() => {
       advanced = false;
       void report.refetch();
-    }}>← {$t('gear.back')}</button
+    }}>← {$t(portrait ? 'photoStudy.portrait' : 'gear.back')}</button
   >
   <PhotographyResearch filters={liked ? [...filters, { field: 'favorite', bucket: 'yes' }] : filters} {drill} />
 {/if}
 {#if !advanced || drill}
   <section hidden={advanced} data-study-dashboard class="mx-auto max-w-[1280px] px-2 pb-12 md:px-4">
     <header class="mb-3 flex flex-wrap items-center justify-between gap-4">
-      <h2 class="text-2xl font-semibold tracking-tight md:text-3xl">{$t('photography_research.analysis')}</h2>
+      <h2 class="text-2xl font-semibold tracking-tight md:text-3xl">
+        {$t(portrait ? 'photoStudy.portrait' : 'photography_research.analysis')}
+      </h2>
       <div class="flex max-w-full flex-wrap items-center gap-2 text-sm">
         <select
           class="max-w-full truncate rounded-xl bg-subtle px-3 py-2"
           aria-label={label('camera')}
           bind:value={model}
+          onchange={() => {
+            shot = 'all';
+            focal = 'all';
+          }}
           ><option value="">{$t('gear.all')}</option>{#each gear.cameras as camera (camera.model)}<option
               value={camera.model}>{camera.name || camera.model}</option
             >{/each}</select
         >
-        <select class="rounded-xl bg-subtle px-3 py-2" aria-label={label('year')} bind:value={year}
-          ><option value="">{$t('photography_research.allTime')}</option>{#each stats.years as y (y)}<option value={y}
-              >{y}</option
-            >{/each}</select
+        {#if !portrait}<select class="rounded-xl bg-subtle px-3 py-2" aria-label={label('year')} bind:value={year}
+            ><option value="">{$t('photography_research.allTime')}</option>{#each stats.years as y (y)}<option value={y}
+                >{y}</option
+              >{/each}</select
+          >
+        {/if}<button type="button" data-testid="manage" class="p-2 text-primary" onclick={edit}
+          >{$t('gear.manage')}</button
         >
-        <button type="button" data-testid="manage" class="p-2 text-primary" onclick={edit}>{$t('gear.manage')}</button>
       </div>
     </header>
     {#if report.isError || fields.isError}
@@ -172,6 +213,40 @@
       <button type="button" onclick={reload}>{$t('gear.conflict')} · {$t('retry')}</button>
     {:else if !sum.total}
       <p class="py-12 text-center">{$t('gear.noData')}</p>
+    {:else if portrait}
+      <div class="mb-4 flex flex-wrap items-center gap-3" data-testid="portrait-study">
+        <div class="flex rounded-xl bg-subtle p-1 text-sm">
+          {#each ['all', 'waist', 'full'] as id (id)}
+            <button
+              type="button"
+              data-testid={'shot-' + id}
+              class="rounded-lg px-4 py-2 disabled:opacity-40 aria-pressed:bg-white aria-pressed:text-primary aria-pressed:shadow-sm dark:aria-pressed:bg-neutral-800"
+              aria-pressed={shot === id}
+              disabled={id !== 'all' && !available(id + '/all')}
+              onclick={() => {
+                shot = id;
+                focal = 'all';
+              }}
+              >{$t(
+                id === 'all' ? 'photoStudy.portraits' : id === 'full' ? 'gear.shot_full' : 'gear.shot_waist',
+              )}</button
+            >
+          {/each}
+        </div>
+        <select
+          class="rounded-xl bg-subtle px-3 py-2 text-sm"
+          data-testid="portrait-focal"
+          aria-label={label('focal')}
+          bind:value={focal}
+        >
+          <option value="all">{$t('photoStudy.anyFocal')}</option>
+          {#each bands as id (id)}<option value={id}>{interval(focalField, id)}</option>{/each}
+        </select>
+        <span class="text-xs opacity-65">{$t('photoStudy.estimated')}</span>
+      </div>
+      {#key prefix + model}
+        <ThirdChart {owner} stats={scoped} {filters} {open} refresh={() => void report.refetch()} compact />
+      {/key}
     {:else}
       {#if tab === 'overview'}<div class="grid grid-cols-2 gap-4 rounded-2xl bg-subtle p-4 md:grid-cols-4">
           {#each [['total', sum.total.toLocaleString(), ''], ['days', stats.days, ''], ['favorites', percentage(sum.favorites, sum.total), sum.favorites + ' / ' + sum.total], ['high', percentage(sum.high, sum.rated), sum.high + ' / ' + sum.rated]] as metric (metric[0])}
@@ -233,27 +308,36 @@
             >{/each}
         </div>{/if}
       {#key field + tab + model + year}
-        <StudyPanel
-          selectLine={(key) => (field = key)}
-          {owner}
-          {field}
-          {filters}
-          {stats}
-          bind:mode
-          preference={tab === 'preference'}
-          label={short(field)}
-          format={name}
-          definition={fields.data.find((f) => f.id === field)}
-          {open}
-        />
+        {#if thirdLines.includes(field)}<ThirdChart
+            {owner}
+            {stats}
+            {filters}
+            {open}
+            refresh={() => void report.refetch()}
+          />{:else}<StudyPanel
+            {owner}
+            {field}
+            {filters}
+            {stats}
+            bind:mode
+            preference={tab === 'preference'}
+            label={short(field)}
+            format={name}
+            definition={fields.data.find((f) => f.id === field)}
+            {open}
+          />{/if}
       {/key}
       {#each changes as change (change.field)}<p class="mt-3 border-l-2 border-primary pl-3 text-sm/6">
           {change.text}
         </p>{/each}
     {/if}
-    <button type="button" class="mt-6 py-2 text-sm text-primary" data-testid="advanced" onclick={() => open()}
-      >{$t('gear.advanced')} →</button
-    >
+    {#if !portrait}<button
+        type="button"
+        class="mt-6 py-2 text-sm text-primary"
+        data-testid="advanced"
+        onclick={() => open()}>{$t('gear.advanced')} →</button
+      >
+    {/if}
   </section>
 {/if}
 

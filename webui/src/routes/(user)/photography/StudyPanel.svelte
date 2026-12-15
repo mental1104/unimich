@@ -3,13 +3,11 @@
   import { t, type Translations } from 'svelte-i18n';
   import DistributionChart from './DistributionChart.svelte';
   import ExampleStage from './ExampleStage.svelte';
-  import ThirdChart from './ThirdChart.svelte';
   import { percentage } from './gear.ts';
-  import { distribution, interval, modes, thirdLines, type Mode, type Stats } from './visual.ts';
+  import { distribution, interval, modes, type Mode, type Stats } from './visual.ts';
 
   let {
     owner,
-    selectLine,
     field,
     stats,
     definition,
@@ -21,7 +19,6 @@
     open,
   }: {
     owner: string;
-    selectLine: (key: string) => void;
     field: string;
     stats: Stats;
     definition?: ResearchField;
@@ -43,22 +40,15 @@
           .sort((a, b) => (b.row?.lift ?? 0) - (a.row?.lift ?? 0))[0]
       : undefined,
   );
-  const lineStudy = $derived(thirdLines.includes(field));
-  const onLine = $derived(lineStudy ? chart.bars.slice(0, 4).sort((a, b) => b.value - a.value)[0] : undefined);
-  const choice = $derived(
-    chart.bars.find((b) => b.bucket === lock) ?? preferred ?? (onLine?.value ? onLine : chart.peak),
-  );
+  const choice = $derived(chart.bars.find((b) => b.bucket === lock) ?? preferred ?? chart.peak);
   const row = $derived(choice?.value ? choice.row : undefined);
   const possible = $derived(!!row && row.favorites > 0 && row.favorites < row.total);
   const paired = $derived(compare && possible);
-  const spatial = $derived(
-    lineStudy || field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'),
-  );
+  const spatial = $derived(field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'));
   const missing = $derived(
     mode === 'favorites' ? stats.sum.favorites - chart.favorites : stats.sum.total - chart.total,
   );
   function name(key: string) {
-    if (lineStudy) return $t(('photoStudy.third_' + key) as Translations);
     if (field === 'coverage')
       return $t('photoStudy.coverCell', { values: { x: Number(key[0]) + 1, y: Number(key[2]) + 1 } });
     if (field === 'outlineLine' || field === 'outlineCross') {
@@ -75,7 +65,7 @@
     return value > 0 && value < 0.001 ? '<0.1%' : percentage(value, 1);
   }
   const insight = $derived.by(() => {
-    if (!row || lineStudy) return '';
+    if (!row) return '';
     if (field === 'coverage') return $t('photoStudy.coverTip');
     if (preference && row.total >= 20 && stats.sum.favorites >= 20 && row.favorites >= 5)
       return $t('gear.liftInsight', {
@@ -145,83 +135,70 @@
 {#if chart.max && choice}
   <div class="grid items-start gap-6" class:split={!paired}>
     <div class="min-w-0">
-      {#if lineStudy}
-        <ThirdChart
-          {stats}
-          {mode}
-          {chart}
-          {field}
-          {name}
-          {selectLine}
-          selected={choice.bucket}
-          pick={(key) => (lock = key)}
-        />
-      {:else}
-        <div class="flex min-h-16 items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-sm opacity-70">
-              {label} · {mode === 'favorites' ? chart.favorites : chart.total} / {mode === 'favorites'
-                ? stats.sum.favorites
-                : stats.sum.total}
-            </p>
-            <h3 class="mt-1 text-2xl font-semibold tracking-tight wrap-break-word">{name(choice.bucket)}</h3>
-          </div>
-          {#if field === 'aperture'}
-            <svg viewBox="0 0 80 80" class="size-20 shrink-0" aria-hidden="true">
-              <circle cx="40" cy="40" r="39" fill="#17242b" />
-              {#each [0, 45, 90, 135, 180, 225, 270, 315] as angle (angle)}
-                <path
-                  d={'M40 ' +
-                    (40 - radius) +
-                    ' L' +
-                    (40 + radius * 0.71) +
-                    ' ' +
-                    (40 - radius * 0.71) +
-                    ' L76 26 L65 14 Z'}
-                  transform={'rotate(' + angle + ' 40 40)'}
-                  fill="#5b777c"
-                  stroke="#17242b"
-                />
-              {/each}
-              <circle cx="40" cy="40" r={radius} fill="#bdeee3" style="transition:r .25s" />
-            </svg>
-          {:else if field === 'focal' || field === 'shutter'}
-            <svg viewBox="0 0 90 70" class="w-24 shrink-0 text-teal-600" aria-hidden="true">
-              {#if field === 'focal'}
-                <path
-                  d={'M10 35 L80 ' + (4 + step * 2.6) + ' V' + (66 - step * 2.6) + 'Z'}
-                  fill="currentColor"
-                  fill-opacity=".16"
-                  stroke="currentColor"
-                />
-                <path d="M9 22V48 M17 35H80" stroke="currentColor" stroke-dasharray="3 3" />
-              {:else}
-                {#each Array.from({ length: 33 }, (_, i) => i) as i (i)}<path
-                    d="M45 3V10"
-                    transform={'rotate(' + (i * 8 - 128) + ' 45 40)'}
-                    stroke="currentColor"
-                    opacity=".6"
-                  />{/each}
-                <path
-                  d="M45 40V12"
-                  transform={'rotate(' + ((256 * step) / Math.max(1, chart.bars.length - 1) - 128) + ' 45 40)'}
-                  stroke="currentColor"
-                  stroke-width="3"
-                /><circle cx="45" cy="40" r="4" fill="currentColor" />
-              {/if}
-            </svg>
-          {/if}
+      <div class="flex min-h-16 items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm opacity-70">
+            {label} · {mode === 'favorites' ? chart.favorites : chart.total} / {mode === 'favorites'
+              ? stats.sum.favorites
+              : stats.sum.total}
+          </p>
+          <h3 class="mt-1 text-2xl font-semibold tracking-tight wrap-break-word">{name(choice.bucket)}</h3>
         </div>
-        <DistributionChart
-          {chart}
-          {definition}
-          {field}
-          {mode}
-          {name}
-          selected={choice.bucket}
-          pick={(key) => (lock = key)}
-        />
-      {/if}
+        {#if field === 'aperture'}
+          <svg viewBox="0 0 80 80" class="size-20 shrink-0" aria-hidden="true">
+            <circle cx="40" cy="40" r="39" fill="#17242b" />
+            {#each [0, 45, 90, 135, 180, 225, 270, 315] as angle (angle)}
+              <path
+                d={'M40 ' +
+                  (40 - radius) +
+                  ' L' +
+                  (40 + radius * 0.71) +
+                  ' ' +
+                  (40 - radius * 0.71) +
+                  ' L76 26 L65 14 Z'}
+                transform={'rotate(' + angle + ' 40 40)'}
+                fill="#5b777c"
+                stroke="#17242b"
+              />
+            {/each}
+            <circle cx="40" cy="40" r={radius} fill="#bdeee3" style="transition:r .25s" />
+          </svg>
+        {:else if field === 'focal' || field === 'shutter'}
+          <svg viewBox="0 0 90 70" class="w-24 shrink-0 text-teal-600" aria-hidden="true">
+            {#if field === 'focal'}
+              <path
+                d={'M10 35 L80 ' + (4 + step * 2.6) + ' V' + (66 - step * 2.6) + 'Z'}
+                fill="currentColor"
+                fill-opacity=".16"
+                stroke="currentColor"
+              />
+              <path d="M9 22V48 M17 35H80" stroke="currentColor" stroke-dasharray="3 3" />
+            {:else}
+              {#each Array.from({ length: 33 }, (_, i) => i) as i (i)}<path
+                  d="M45 3V10"
+                  transform={'rotate(' + (i * 8 - 128) + ' 45 40)'}
+                  stroke="currentColor"
+                  opacity=".6"
+                />{/each}
+              <path
+                d="M45 40V12"
+                transform={'rotate(' + ((256 * step) / Math.max(1, chart.bars.length - 1) - 128) + ' 45 40)'}
+                stroke="currentColor"
+                stroke-width="3"
+              /><circle cx="45" cy="40" r="4" fill="currentColor" />
+            {/if}
+          </svg>
+        {/if}
+      </div>
+      <DistributionChart
+        {chart}
+        {definition}
+        {field}
+        {mode}
+        {name}
+        selected={choice.bucket}
+        pick={(key) => (lock = key)}
+      />
       {#if row}<div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-current/10 pt-3 text-sm tabular-nums">
           {#if mode === 'favorites'}
             <div data-testid="liked-count">
@@ -278,8 +255,7 @@
   <summary class="cursor-pointer">{$t('photography_research.method')}</summary>
   <p>
     {$t('gear.hint')}
-    {#if lineStudy}{$t('photoStudy.thirdRule')}
-    {/if}{$t(spatial ? 'photoStudy.coverRule' : 'photoStudy.method')}
+    {$t(spatial ? 'photoStudy.coverRule' : 'photoStudy.method')}
   </p>
   {#if preference}<p>{$t('gear.formula')}</p>{/if}
   {#if field === 'focal'}<p>{$t('photography_research.focal_note')}</p>{/if}

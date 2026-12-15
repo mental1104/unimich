@@ -31,6 +31,7 @@ test('explore uses persisted photography research, drills buckets and restores t
   data.addAssets(assets);
   const queries: ResearchQuery[] = [];
   await context.route('**/api/fork/photography/**', async (route) => {
+    if (route.request().url().endsWith('/gear')) return route.fulfill({ json: { revision: 'r', cameras: [] } });
     if (route.request().url().endsWith('/fields')) return route.fulfill({ json: fields });
     const q = route.request().postDataJSON() as ResearchQuery;
     queries.push(q);
@@ -71,6 +72,7 @@ test('explore uses persisted photography research, drills buckets and restores t
   await page.getByTestId('explore-photography').click();
   await expect(page).toHaveURL(Route.photography());
   await expect(page.getByTestId('review-analysis')).toBeVisible();
+  await expect(page.getByTestId('enroll')).toBeVisible();
   expect(queries).toHaveLength(0);
   await context.route('**/api/fork/photography/gear', (route) =>
     route.fulfill({ json: { revision: 'r', cameras: [{ model: 'Alpha' }] } }),
@@ -352,7 +354,10 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   api,
 }) => {
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
-  const assets = [factory.asset({ width: 1200, height: 800 }), factory.asset({ width: 1200, height: 800 })];
+  const assets = [
+    factory.asset({ width: 1200, height: 800, exifInfo: { focalLength: 40 } }),
+    factory.asset({ width: 1200, height: 800 }),
+  ];
   data.addAssets(assets);
   const c = { total: 40, rated: 10, high: 6, favorites: 10 },
     d = { ...c, total: 60, favorites: 10 };
@@ -366,7 +371,11 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     position: { '7:2': c },
     thirdLeft: { near: c, topLeft: d },
     thirdLeftSpace: { 'topLeft:marginRight': c, 'topLeft:balanced': { ...c, total: 20, favorites: 0 } },
-    thirdRight: { topRight: d },
+    thirdRight: {
+      topRight: { ...c, total: 30, favorites: 6 },
+      both: { ...c, total: 10, favorites: 2 },
+      near: { ...d, favorites: 12 },
+    },
     thirdTop: { line: d },
     thirdBottom: { far: d },
     coverage: { __valid: d, '7:2': c, '6:2': c },
@@ -392,6 +401,10 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
       },
     }),
   );
+  const sourceRows = Object.entries(rows);
+  for (const prefix of ['portrait/all/all/', 'portrait/waist/all/', 'portrait/full/all/', 'portrait/waist/2/']) {
+    for (const [key, values] of sourceRows) Object.assign(rows, { [prefix + key]: values });
+  }
   let generating = true;
   await context.route('**/api/fork/photography/**', (route) => {
     const path = route.request().url().split('/').at(-1);
@@ -445,11 +458,15 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
         photos: [
           ...(q.x === 'iso' && !fav ? [{ id: assets[1].id, x: 100, version: 'v' }] : []),
           {
-            id: assets[fav === 'yes' ? 1 : 0].id,
+            id: assets[
+              fav === 'yes' || q.selection[0]?.field === 'scene' || q.filters.some((f) => f.field === 'rating') ? 1 : 0
+            ].id,
             scene: 'one',
             version: 'v',
             x: ['thirdLeft', 'thirdRight', 'thirdTop', 'thirdBottom'].includes(q.x)
-              ? q.selection[0].bucket
+              ? q.selection[0]?.field === 'scene'
+                ? 'far'
+                : q.selection[0]?.bucket
               : q.x === 'subjectDelta'
                 ? -23
                 : 5.33,
@@ -471,6 +488,28 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
       },
     });
   });
+  await page.goto(Route.photography());
+  await expect(page.getByTestId('portrait-study')).toBeVisible();
+  await expect(page.getByTestId('review-subjects')).toHaveCount(0);
+  await expect(page.getByTestId('third-lines')).toHaveCount(0);
+  await page.getByTestId('shot-waist').click();
+  await page.getByTestId('portrait-focal').selectOption('2');
+  await expect
+    .poll(() => queries.at(-1)?.filters)
+    .toEqual([
+      { field: 'topic', bucket: 'portrait' },
+      { field: 'shot', bucket: 'waist' },
+      { field: 'focal', bucket: '2' },
+    ]);
+  await expect(page.getByTestId('sample-focal')).toHaveText('40 mm');
+  await page.getByTestId('shot-full').click();
+  await expect(page.getByTestId('portrait-focal')).toHaveValue('all');
+  await expect
+    .poll(() => queries.at(-1)?.filters)
+    .toEqual([
+      { field: 'topic', bucket: 'portrait' },
+      { field: 'shot', bucket: 'full' },
+    ]);
   await page.goto(Route.photography('analysis'));
   const chart = page.getByTestId('distribution');
   await expect(chart).toHaveCount(1);
@@ -502,6 +541,22 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await page.getByRole('button', { name: 'gear.visual', exact: true }).click();
   await expect(chart).toHaveAttribute('data-field', 'thirdLeft');
   await expect(page.getByTestId('third-space')).toContainText('66.7%');
+  await expect(page.getByTestId('third-map').getByRole('button')).toHaveCount(4);
+  await expect(page.getByTestId('third-map').getByRole('button').nth(2)).toHaveAttribute('title', /40 \/ 100/);
+  await page.getByTestId('scene-review').click();
+  await expect(page.getByTestId('third-guides')).toHaveCount(2);
+  await expect(page.getByTestId('third-gap')).toHaveCount(1);
+  await page.getByTestId('scene-review').click();
+  await page.getByRole('button', { name: 'photoStudy.taste' }).click();
+  await expect(page.getByTestId('third-map')).toHaveCount(2);
+  await expect(page.getByTestId('third-insight')).toContainText('photoStudy.less');
+  await expect(page.getByTestId('third-guides')).toHaveCount(2);
+  await page.getByRole('button', { name: 'photoStudy.stars' }).click();
+  await expect.poll(() => queries.at(-1)?.filters.some((f) => f.field === 'rating' && f.bucket === '4')).toBe(true);
+  await page.getByRole('button', { name: 'photoStudy.habit' }).click();
+  await page.getByTestId('third-map').getByRole('button').nth(2).click();
+  await expect(chart).toHaveAttribute('data-field', 'thirdRight');
+  await page.getByTestId('third-map').getByRole('button').first().click();
   await expect(page.getByTestId('third-guides')).toHaveCount(1);
   await expect(page.getByTestId('third-margin')).toHaveCount(2);
   await page.getByTestId('third-lines').getByRole('button').last().click();
