@@ -6,6 +6,21 @@ import Testing
 /// 管理写后的主相簿页必须消费前台状态，不能把旧索引响应当作封面/删除/改名已经刷新。
 @Suite("Album management foreground refresh")
 struct AlbumsManagementRefreshTests {
+    @Test @MainActor func partitionPickerDoesNotReadOrRetainAlbumSummaries() async {
+        let reader = RefreshableAlbumReader()
+        let store = AlbumsStore(reader: reader)
+        await store.loadPartitions()
+        #expect(await reader.normalReads == 0)
+        #expect(store.partitions?.isEmpty == true)
+        await store.load()
+        #expect(store.albums.count == 2)
+        await store.loadPartitions()
+        #expect(store.albums.isEmpty)
+        #expect(!store.hasLoaded)
+        #expect(await reader.normalReads == 1)
+        #expect(await reader.foregroundReads == 0)
+    }
+
     /// 初次浏览允许普通来源；写后重载改走前台列表，显示新封面/名称并移除已删除相簿。
     @Test @MainActor func foregroundReloadReplacesStaleAlbumsAndCover() async {
         let reader = RefreshableAlbumReader()

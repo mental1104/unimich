@@ -13,7 +13,7 @@ final class AlbumsStore {
     private(set) var coverRevisions: [String: Date] = [:]
 
     var isWaitingForInitialContent: Bool {
-        !hasLoaded && errorMessage == nil
+        (!hasLoaded || (isLoading && forkDirectory == nil)) && errorMessage == nil
     }
 
     private let reader: any AlbumReading
@@ -21,7 +21,8 @@ final class AlbumsStore {
     private let scope: MediaAccountScope?
     private var generation = 0
     @ObservationIgnored private var cachedRead: Task<Void, Never>?
-    @ObservationIgnored private var didShowCover = false
+    private(set) var partitions: [ForkAlbumDirectory.Category]?
+    private(set) var partitionLoadFailed = false
 
     init(reader: any AlbumReading, persistence: (any AlbumCatalogStoring)? = nil, scope: MediaAccountScope? = nil) {
         self.reader = reader
@@ -29,7 +30,7 @@ final class AlbumsStore {
         self.scope = scope
     }
 
-    func prepareOpening() async {
+    private func prepareOpening() async {
         guard !hasLoaded, let persistence, let scope else { return }
         if let cachedRead {
             await cachedRead.value
@@ -38,7 +39,7 @@ final class AlbumsStore {
         let read = Task { [weak self] in
             guard let self else { return }
             defer { cachedRead = nil }
-            guard let cached = try? await persistence.cachedAlbumOverview(scope: scope), !hasLoaded else { return }
+            guard let cached = try? await persistence.cachedAlbumOverview(scope: scope), !Task.isCancelled, !hasLoaded else { return }
             coverRevisions = cached.coverRevisions
             albums = cached.albums
             hasLoaded = true
@@ -47,31 +48,26 @@ final class AlbumsStore {
         await read.value
     }
 
-    func warmOpeningCovers(media: MediaLibraryController, viewport: CGSize, scale: CGFloat) async {
-        guard !didShowCover, let scope, media.scope == scope, hasLoaded, !albums.isEmpty,
-              viewport.width > 0, viewport.height > 0, scale > 0 else { return }
-        let metrics = AlbumReflowMetrics.overview(availableWidth: viewport.width)
-        let rows = Int(ceil(viewport.height * CGFloat(TimelineGridOrder.openingScreenCount) / (metrics.cardHeight + 20)))
-        let count = rows * metrics.columns
-        let newest = AlbumSort.mostRecentPhoto.sorted(albums, direction: .ascending).suffix(count).reversed()
-        let descriptors = newest.compactMap { album -> MediaRequestDescriptor? in
-            guard let id = album.thumbnailAssetID else { return nil }
-            return AlbumReflowMetrics.coverDescriptor(assetID: id, revision: coverRevisions[album.id] ?? album.updatedAt,
-                                                      width: metrics.coverWidth, scale: scale)
+    func loadPartitions() async {
+        generation &+= 1
+        let request = generation
+        cachedRead?.cancel()
+        albums = []
+        coverRevisions = [:]
+        forkDirectory = nil
+        forkErrorMessage = nil
+        errorMessage = nil
+        hasLoaded = false
+        isLoading = false
+        partitionLoadFailed = false
+        do {
+            let directory = try await reader.forkAlbumDirectory(partitionsOnly: true)
+            guard request == generation, !Task.isCancelled else { return }
+            partitions = directory?.categories ?? []
+        } catch {
+            guard request == generation, !Task.isCancelled else { return }
+            partitionLoadFailed = true
         }
-        if let persistence,
-           let records = try? await persistence.albumCoverThumbnails(scope: scope, assetIDs: descriptors.map(\.assetID)),
-           !records.isEmpty, !Task.isCancelled, media.scope == scope
-        {
-            let thumbnails = LibraryThumbnailCache.projectIndexedThumbnails(records: records, scope: scope)
-            media.registerWarmedThumbnails(thumbnails, replacing: false)
-        }
-        guard !Task.isCancelled, media.scope == scope else { return }
-        await media.prefetchManagedThumbnails(descriptors)
-    }
-
-    func openingCoverVisible() {
-        didShowCover = true
     }
 
     /// fresh为true表示写入后明确重载；必须调用前台能力，缺失/失败时保留旧展示并显示错误，不伪造刷新。
@@ -88,7 +84,7 @@ final class AlbumsStore {
         async let cached: Void = prepareOpening()
         do {
             guard !Task.isCancelled, request == generation else { return }
-            async let directory = reader.forkAlbumDirectory()
+            async let directory = reader.forkAlbumDirectory(partitionsOnly: false)
             let values: [AlbumSummary]
             if fresh {
                 guard let foreground = reader as? any ManagementAlbumReading else { throw TimelineReadError.routeUnavailable }

@@ -324,7 +324,6 @@ struct AppShellView: View {
                                        tabSelectionState: tabSelectionState, tabBarTop: $tabBarTop,
                                        navigationPath: $albumsPath,
                                        windowTopInset: 0,
-                                       showsLoadingOverlay: primaryContentLoadingChanged == nil,
                                        openingLayoutMeasured: { overviewState.hasMeasuredOpeningLayout = true },
                                        openAlbum: openAlbum,
                                        showAccount: showAccount)
@@ -685,7 +684,7 @@ struct AppShellView: View {
                 if !tabContentActivationState.isHydrated(.library) {
                     tabContentActivationState.prepare(.library)
                 }
-                await prepareAlbumsOpening(in: overviewState, preloading: true)
+                prepareAlbumsOpening(in: overviewState)
                 await videoOpening
             }
             .task(id: libraryCoverRequest) {
@@ -817,7 +816,7 @@ struct AppShellView: View {
             }
             .task(id: tabSelectionState.selection) {
                 guard tabSelectionState.selection == .albums else { return }
-                await prepareAlbumsOpening(in: overviewState, preloading: false)
+                prepareAlbumsOpening(in: overviewState)
             }
             .task(id: albumsPath.count) { await recoverAlbumNavigation() }
             .task(id: libraryPath.count) { await recoverLibraryNavigation() }
@@ -1066,19 +1065,10 @@ struct AppShellView: View {
         await media.prefetchManagedThumbnails(requests)
     }
 
-    private func prepareAlbumsOpening(in overviewState: AlbumsOverviewState, preloading: Bool) async {
-        let overview = overviewState.store ?? AlbumsStore(reader: albumSource, persistence: sessionController?.libraryIndexStore,
-                                                          scope: MediaAccountScope(session: session))
-        if overviewState.store == nil {
-            overviewState.store = overview
-        }
-        await overview.prepareOpening()
-        if preloading, overview.hasLoaded, !Task.isCancelled, !tabContentActivationState.isHydrated(.albums) {
-            tabContentActivationState.prepare(.albums)
-        }
-        guard !Task.isCancelled, preloading || tabSelectionState.selection == .albums,
-              let window = openingWindow else { return }
-        await overview.warmOpeningCovers(media: media, viewport: window.bounds.size, scale: window.traitCollection.displayScale)
+    private func prepareAlbumsOpening(in overviewState: AlbumsOverviewState) {
+        guard overviewState.store == nil else { return }
+        overviewState.store = AlbumsStore(reader: albumSource, persistence: sessionController?.libraryIndexStore,
+                                          scope: MediaAccountScope(session: session))
     }
 
     private var openingWindow: UIWindow? {
@@ -1242,8 +1232,7 @@ struct AppShellView: View {
         case .videos: return videosPath.isEmpty && videosContentLoading
         case .albums:
             return albumsPath.isEmpty && (!tabContentActivationState.isHydrated(.albums)
-                || !albumsOverview.hasMeasuredOpeningLayout
-                || (albumsOverview.store?.isWaitingForInitialContent ?? true))
+                || !albumsOverview.hasMeasuredOpeningLayout)
         default: return false
         }
     }

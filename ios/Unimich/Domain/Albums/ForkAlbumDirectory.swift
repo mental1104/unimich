@@ -12,6 +12,10 @@ nonisolated struct ForkAlbumDirectory: Sendable {
         let categoryId: String
     }
 
+    struct Partitions: Decodable, Sendable {
+        let categories: [Category]
+    }
+
     struct State: Decodable, Sendable {
         let categories: [Category]
         let groups: [Group]
@@ -118,10 +122,16 @@ nonisolated struct ForkServerReader: Sendable {
 
     /// read替换固定GET的字节来源，nil保留生产NoRedirect会话；validateContext在每次请求前后验证原仓库代际。
     /// 返回完整目录或扩展明确缺失时的nil；HTTP、解码、取消和已退休上下文均抛错，不能继续下一次GET。
-    func albumDirectory(read: (@Sendable (URLRequest) async throws -> (Data, URLResponse))? = nil,
+    func albumDirectory(partitionsOnly: Bool = false,
+                        read: (@Sendable (URLRequest) async throws -> (Data, URLResponse))? = nil,
                         validateContext: (@Sendable () async throws -> Void)? = nil) async throws -> ForkAlbumDirectory?
     {
         guard let stateData = try await get("fork/album-categories", optional: true, read: read, validateContext: validateContext) else { return nil }
+        // 分区首页只解码分区名称，不保留相簿映射、小标题或触发第二次列表请求。
+        if partitionsOnly {
+            let index = try JSONDecoder().decode(ForkAlbumDirectory.Partitions.self, from: stateData)
+            return ForkAlbumDirectory(state: .init(categories: index.categories, groups: []), albums: [])
+        }
         let state = try JSONDecoder().decode(ForkAlbumDirectory.State.self, from: stateData)
         guard let albumData = try await get("albums", optional: false, read: read, validateContext: validateContext) else { return nil }
         let albums = try JSONDecoder().decode([ForkAlbumDirectory.Album].self, from: albumData)

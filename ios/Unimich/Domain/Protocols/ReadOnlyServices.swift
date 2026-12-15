@@ -77,11 +77,11 @@ nonisolated protocol AssetReading: Sendable {
 nonisolated protocol AlbumReading: Sendable {
     func albums() async throws -> [AlbumSummary]
     func album(id: String) async throws -> AlbumSummary
-    func forkAlbumDirectory() async throws -> ForkAlbumDirectory?
+    func forkAlbumDirectory(partitionsOnly: Bool) async throws -> ForkAlbumDirectory?
 }
 
 extension AlbumReading {
-    nonisolated func forkAlbumDirectory() async throws -> ForkAlbumDirectory? {
+    nonisolated func forkAlbumDirectory(partitionsOnly: Bool) async throws -> ForkAlbumDirectory? {
         nil
     }
 }

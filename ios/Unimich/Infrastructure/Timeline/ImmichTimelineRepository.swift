@@ -1136,7 +1136,7 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         return albums.map(Self.map)
     }
 
-    func forkAlbumDirectory() async throws -> ForkAlbumDirectory? {
+    func forkAlbumDirectory(partitionsOnly: Bool = false) async throws -> ForkAlbumDirectory? {
         let (_, requestGeneration) = try requestContext()
         guard let session, let activeEndpoint else { throw TimelineReadError.routeUnavailable }
         let reader = ForkServerReader(apiURL: activeEndpoint, token: session.accessToken)
@@ -1146,12 +1146,12 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         }
         let result: ForkAlbumDirectory? = if let readLoader {
             // 沿用原仓库既有GET注入，不让目录分支绕过同一受限测试会话后访问真实网络。
-            try await reader.albumDirectory(read: { request in
+            try await reader.albumDirectory(partitionsOnly: partitionsOnly, read: { request in
                 let (data, response) = try await readLoader(request, "forkAlbumDirectory")
                 return (data, response as URLResponse)
             }, validateContext: validateContext)
         } else {
-            try await reader.albumDirectory(validateContext: validateContext)
+            try await reader.albumDirectory(partitionsOnly: partitionsOnly, validateContext: validateContext)
         }
         try Task.checkCancellation()
         try requireCurrent(requestGeneration)

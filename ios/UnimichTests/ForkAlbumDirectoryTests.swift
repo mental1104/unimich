@@ -2,6 +2,17 @@ import XCTest
 @testable import Unimich
 
 final class ForkAlbumDirectoryTests: XCTestCase {
+    func testPartitionsOnlySkipsAlbumRequestAndGroupDecoding() async throws {
+        let reader = ForkServerReader(apiURL: URL(string: "https://example.invalid/api")!, token: "test")
+        let directory = try await reader.albumDirectory(partitionsOnly: true, read: { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.path, "/api/fork/album-categories")
+            let data = Data(#"{"categories":[{"id":"c","name":"Travel"}]}"#.utf8)
+            return (data, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        })
+        XCTAssertEqual(directory?.categories.map(\.name), ["Travel"])
+    }
+
     func testDirectorySearchResolvesLabelsAndUnknownCategories() {
         let state = ForkAlbumDirectory.State(categories: [.init(id: "c", name: "Travel")],
                                              groups: [.init(groupName: "x", categoryId: "c"), .init(groupName: "y", categoryId: "removed")],

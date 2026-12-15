@@ -60,6 +60,7 @@ struct AlbumsView: View {
     }
 
     private struct LoadRequest: Equatable {
+        let choosingPartition: Bool
         let endpoint: URL?
     }
 
@@ -80,7 +81,6 @@ struct AlbumsView: View {
     @Binding var tabBarTop: CGFloat
     @Binding private var navigationPath: NavigationPath
     let windowTopInset: CGFloat
-    let showsLoadingOverlay: Bool
     let openingLayoutMeasured: () -> Void
     let openAlbum: (AlbumSummary, Bool) -> Void
     let showAccount: () -> Void
@@ -92,9 +92,6 @@ struct AlbumsView: View {
     @State private var forkCategory: String?
     @State private var forkGroup: String?
     @State private var collapsedHeadings: Set<String> = []
-    #if DEBUG
-        @State private var previewHeading = ProcessInfo.processInfo.arguments.contains("-ui-album-headings")
-    #endif
     @State private var catalog = SmartAlbumCatalog()
     @State private var catalogGeneration: UUID?
     @State private var catalogUnavailable = false
@@ -125,7 +122,6 @@ struct AlbumsView: View {
          persistence: (any AlbumCatalogStoring)? = nil, scope: MediaAccountScope? = nil,
          viewerPresentations: AssetViewerPresentationStore, tabSelectionState: NativeTabSelectionState,
          tabBarTop: Binding<CGFloat>, navigationPath: Binding<NavigationPath>, windowTopInset: CGFloat,
-         showsLoadingOverlay: Bool = true,
          openingLayoutMeasured: @escaping () -> Void,
          openAlbum: @escaping (AlbumSummary, Bool) -> Void,
          showAccount: @escaping () -> Void)
@@ -142,11 +138,85 @@ struct AlbumsView: View {
         _tabBarTop = tabBarTop
         _navigationPath = navigationPath
         self.windowTopInset = windowTopInset
-        self.showsLoadingOverlay = showsLoadingOverlay
         self.openingLayoutMeasured = openingLayoutMeasured
         self.openAlbum = openAlbum
         self.showAccount = showAccount
         self.store = store
+    }
+
+    private func showPartitions() {
+        dismissSearch(animated: false)
+        forkCategory = nil
+        forkGroup = nil
+        collapsedHeadings.removeAll()
+        catalog = .init()
+        catalogUnavailable = false
+        scopeSlide.cancel(clearCache: true)
+    }
+
+    private func refreshDirectory() async {
+        if forkCategory == nil {
+            await store.loadPartitions()
+        } else {
+            await store.load(fresh: true)
+        }
+    }
+
+    private var partitionPicker: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text("Album partitions").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if media.management.client != nil {
+                        Button("相簿管理", systemImage: "ellipsis.circle") { showsAlbumManagement = true }
+                            .labelStyle(.iconOnly).font(.title2).frame(width: 44, height: 44)
+                    }
+                }
+                if store.partitionLoadFailed {
+                    Button { Task { await store.loadPartitions() } } label: {
+                        Label("Server album extensions could not be loaded.", systemImage: "arrow.clockwise")
+                    }
+                }
+                if let partitions = store.partitions {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 156, maximum: 300), spacing: 12)], spacing: 12) {
+                        partitionButton(ForkAlbumDirectory.defaultCategory, name: L10n.string("默认"), symbol: "tray.fill")
+                        ForEach(partitions) { partition in
+                            partitionButton(partition.id, name: partition.name, symbol: "folder.fill")
+                        }
+                    }
+                } else if store.partitionLoadFailed {
+                    Button("Albums") { forkCategory = ForkAlbumDirectory.defaultCategory }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, windowTopInset + 10)
+            .padding(.bottom, 100)
+        }
+        .refreshable { await store.loadPartitions() }
+        .accessibilityIdentifier("album-partitions")
+    }
+
+    private func partitionButton(_ id: String, name: String, symbol: String) -> some View {
+        Button {
+            forkCategory = id
+        } label: {
+            VStack(alignment: .leading, spacing: 20) {
+                Image(systemName: symbol).font(.title).foregroundStyle(Color.accentColor)
+                HStack {
+                    Text(verbatim: name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("album-partition-" + id)
     }
 
     private var currentCatalog: SmartAlbumCatalog {
@@ -163,11 +233,17 @@ struct AlbumsView: View {
         store.forkDirectory?.including(currentCatalog)
     }
 
+    private var allowsUnpartitionedAlbums: Bool {
+        forkCategory == ForkAlbumDirectory.defaultCategory && store.partitions?.isEmpty != false && !store.isLoading
+    }
+
     private var filtered: [AlbumSummary] {
         filtered(in: directory)
     }
 
     private func filtered(in directory: ForkAlbumDirectory?) -> [AlbumSummary] {
+        guard let forkCategory else { return [] }
+        guard directory != nil || allowsUnpartitionedAlbums else { return [] }
         let owner = accountScope?.userID ?? ""
         let matching = combined.filter { album in
             let matchesScope = switch contentScope {
@@ -191,13 +267,13 @@ struct AlbumsView: View {
               owner == manager.backupScope, owner == media.scope else { return }
         do {
             let value = try await client.smartAlbumCatalog()
-            guard !Task.isCancelled, manager.generation == generation,
+            guard forkCategory != nil, !Task.isCancelled, manager.generation == generation,
                   manager.backupScope == owner, media.scope == owner else { return }
             catalog = value
             catalogGeneration = generation
             catalogUnavailable = false
         } catch {
-            guard !Task.isCancelled, manager.generation == generation, media.scope == owner else { return }
+            guard forkCategory != nil, !Task.isCancelled, manager.generation == generation, media.scope == owner else { return }
             catalogUnavailable = true
         }
     }
@@ -221,12 +297,11 @@ struct AlbumsView: View {
         let groups = directory.groups(in: forkCategory)
         Menu {
             Picker("Album partitions", selection: Binding(get: { forkCategory }, set: { forkCategory = $0; forkGroup = nil })) {
-                Text("All partitions").tag(String?.none)
                 Text("默认").tag(Optional(ForkAlbumDirectory.defaultCategory))
                 ForEach(directory.categories) { Text(verbatim: $0.name).tag(Optional($0.id)) }
             }
         } label: {
-            directoryChip(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"))
+            directoryChip(category ?? L10n.string("默认"))
         }
         .accessibilityIdentifier("album-category-filter")
         Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(.secondary).accessibilityHidden(true)
@@ -243,14 +318,21 @@ struct AlbumsView: View {
         .accessibilityIdentifier("album-group-filter")
     }
 
-    private func albumDirectoryFilters(_ directory: ForkAlbumDirectory) -> some View {
+    private func albumDirectoryFilters(_ directory: ForkAlbumDirectory?) -> some View {
         HStack(spacing: 8) {
-            directoryMenus(directory)
+            Button("Album partitions", systemImage: "chevron.left") { showPartitions() }
+                .labelStyle(.iconOnly).frame(width: 36, height: 44)
+                .accessibilityIdentifier("album-partitions-back")
+            if let directory {
+                directoryMenus(directory)
+            } else {
+                Text(verbatim: store.partitions?.first { $0.id == forkCategory }?.name ?? L10n.string("默认")).font(.headline)
+            }
             Spacer(minLength: 0)
-            if forkGroup != nil || forkCategory != nil {
-                Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
+            if forkGroup != nil {
+                Button("清除目录筛选", systemImage: "xmark.circle") { forkGroup = nil }
                     .labelStyle(.iconOnly).foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 36, height: 44)
             }
         }
         .buttonStyle(.plain)
@@ -289,7 +371,9 @@ struct AlbumsView: View {
             Group {
                 // The initial bottom anchor needs the complete padded extent,
                 // including the measured label height, at the first layout.
-                if let albumLabelHeight, !store.isWaitingForInitialContent {
+                if forkCategory == nil {
+                    partitionPicker
+                } else if let albumLabelHeight, !store.isWaitingForInitialContent {
                     albumContent(availableWidth: width, viewportHeight: viewportHeight, labelHeight: albumLabelHeight)
                 } else {
                     Color.clear
@@ -320,19 +404,23 @@ struct AlbumsView: View {
         // tab attaches. Use the window inset for this overview's layout.
         .ignoresSafeArea(.container, edges: .top)
         .overlay {
-            if showsLoadingOverlay {
+            if forkCategory != nil {
                 LoadingStateView(isLoading: store.isWaitingForInitialContent || albumLabelHeight == nil, label: "Loading albums")
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: tabSelectionState.selection == .albums ? LoadRequest(endpoint: activeEndpoint) : nil) {
+        .task(id: tabSelectionState.selection == .albums ? LoadRequest(choosingPartition: forkCategory == nil, endpoint: activeEndpoint) : nil) {
             guard tabSelectionState.selection == .albums else { return }
-            await store.load(fresh: media.management.revision > 0)
+            if forkCategory == nil {
+                await store.loadPartitions()
+            } else {
+                await store.load(fresh: media.management.revision > 0)
+            }
         }
-        .task(id: tabSelectionState.selection == .albums ? CatalogRequest(generation: media.management.generation,
+        .task(id: tabSelectionState.selection == .albums && forkCategory != nil ? CatalogRequest(generation: media.management.generation,
                                                                           revision: media.management.revision) : nil)
         {
-            if tabSelectionState.selection == .albums {
+            if tabSelectionState.selection == .albums, forkCategory != nil {
                 await loadSmartAlbums()
             }
         }
@@ -357,10 +445,12 @@ struct AlbumsView: View {
             }
             .cardNavigationDestination(id: album.id, in: albumTransition)
         }
-        .sheet(isPresented: $showsAlbumManagement, onDismiss: { Task { await store.load(fresh: true) } }) {
+        .sheet(isPresented: $showsAlbumManagement, onDismiss: { Task { await refreshDirectory() } }) {
             AlbumManagementView(controller: media.management, source: source, media: media)
         }
-        .onChange(of: media.management.revision) { _, _ in Task { await store.load(fresh: true) } }
+        .onChange(of: media.management.revision) { _, _ in
+            if tabSelectionState.selection == .albums { Task { await refreshDirectory() } }
+        }
         .accessibilityIdentifier("albums-root")
         .background { CardNavigationRootAnchor(root: navigationRoot).allowsHitTesting(false) }
         .onChange(of: tabSelectionState.selection) { _, current in
@@ -379,9 +469,8 @@ struct AlbumsView: View {
     private func albumContent(availableWidth: CGFloat, viewportHeight: CGFloat, labelHeight: CGFloat) -> some View {
         let metrics = AlbumReflowMetrics.overview(availableWidth: availableWidth, labelHeight: labelHeight)
         let directory = directory
-        let showFilters = directory.map { !$0.categories.isEmpty || !$0.groupNames.isEmpty } ?? false
         let clearance = headerLayout(for: metrics).contentTopClearance(windowTopInset: windowTopInset)
-            + (showFilters ? headerRowHeight : 0)
+            + headerRowHeight
         let request = reorderGeneration
         let albums = filtered(in: directory)
         let directoryAnchor: UnitPoint = forkGroup == nil ? .bottom : .top
@@ -403,6 +492,8 @@ struct AlbumsView: View {
                     }
                     if store.errorMessage != nil, !store.hasLoaded {
                         ErrorStateView(title: "Couldn’t Load Albums") { Task { await store.load(fresh: true) } }
+                    } else if directory == nil, !allowsUnpartitionedAlbums {
+                        ErrorStateView(title: "Server album extensions could not be loaded.") { Task { await store.load() } }
                     } else if albums.isEmpty {
                         ContentUnavailableView(
                             query.isEmpty ? (contentScope == .shared ? "No Shared Albums" : "No Albums") : "No Results",
@@ -473,20 +564,6 @@ struct AlbumsView: View {
                 scopeSlide.cancel(clearCache: true)
                 proxy.scrollTo(AlbumDiscoveryScrollTarget.content, anchor: directoryAnchor)
             }
-            #if DEBUG
-            .onChange(of: previewHeading && directory != nil ? albums.map(\.id) : [], initial: true) {
-                guard previewHeading, let directory else { return }
-                for group in directory.groupNames where !group.isEmpty {
-                    let matches = albums.filter { directory.includes(albumID: $0.id, category: nil, group: group) }
-                    if directory.sections(matches, group: group, id: \.id).contains(where: { !$0.heading.isEmpty }) {
-                        previewHeading = false
-                        forkCategory = directory.category(for: group)
-                        forkGroup = group
-                        break
-                    }
-                }
-            }
-            #endif
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 reflowViewport.frame = frame
             }
@@ -579,11 +656,9 @@ struct AlbumsView: View {
             .overlay(alignment: .top) {
                 VStack(spacing: 0) {
                     albumHeader(metrics: metrics)
-                    if showFilters, let directory {
-                        albumDirectoryFilters(directory)
-                            .frame(height: headerRowHeight)
-                            .disabled(!headerInteractionsEnabled)
-                    }
+                    albumDirectoryFilters(directory)
+                        .frame(height: headerRowHeight)
+                        .disabled(!headerInteractionsEnabled)
                 }
                 .background(.bar)
             }
@@ -769,12 +844,7 @@ struct AlbumsView: View {
             AlbumCard(album: album, media: media, compact: compact, progress: progress, sort: sort, persistence: persistence,
                       scope: accountScope, transitionNamespace: albumTransition, coverWidth: metrics.coverWidth,
                       listWidth: metrics.width, isReordering: isReordering, initiallyMounted: initiallyMounted,
-                      keepsTransitionSource: transitionAlbumID == album.id, coverRevision: store.coverRevisions[album.id],
-                      coverVisible: {
-                          if listVisible, tabSelectionState.selection == .albums {
-                              store.openingCoverVisible()
-                          }
-                      })
+                      keepsTransitionSource: transitionAlbumID == album.id, coverRevision: store.coverRevisions[album.id])
                       // Retain the accepted inner text/layout endpoints. The outer
                       // wrapper reports the current animated proposal to scrolling.
                       .frame(height: metrics.itemSize(progress: progress).height, alignment: .top)
@@ -1263,11 +1333,6 @@ private struct AlbumLabelMeasurement: View {
     }
 }
 
-private nonisolated struct AlbumCardVisibility: Equatable {
-    let nearby: Bool
-    let visible: Bool
-}
-
 private struct AlbumCard: View {
     let album: AlbumSummary
     let media: MediaLibraryController
@@ -1283,10 +1348,8 @@ private struct AlbumCard: View {
     let initiallyMounted: Bool
     let keepsTransitionSource: Bool
     let coverRevision: Date?
-    let coverVisible: () -> Void
     @State private var mounted: Bool?
-    @State private var visibility = AlbumCardVisibility(nearby: false, visible: false)
-    @State private var coverLoaded = false
+    @State private var nearby = false
 
     var body: some View {
         Group {
@@ -1311,25 +1374,20 @@ private struct AlbumCard: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .onGeometryChange(for: AlbumCardVisibility.self) { geometry in
+        .onGeometryChange(for: Bool.self) { geometry in
             guard let viewport = geometry.bounds(of: .scrollView(axis: .vertical)),
                   !viewport.isEmpty, geometry.size.width > 0, geometry.size.height > 0
-            else { return .init(nearby: false, visible: false) }
+            else { return false }
             let frame = CGRect(origin: .zero, size: geometry.size)
             let margin = max(viewport.height / 2, frame.height)
-            return .init(nearby: frame.intersects(viewport.insetBy(dx: 0, dy: -margin)), visible: frame.intersects(viewport))
+            return frame.intersects(viewport.insetBy(dx: 0, dy: -margin))
         } action: { next in
-            visibility = next
-            if next.nearby || !isReordering {
-                updateMount(next.nearby)
-            }
-            if next.visible, coverLoaded {
-                coverVisible()
-            }
+            nearby = next
+            if next || !isReordering { updateMount(next) }
         }
         .onChange(of: isReordering) { _, active in
             if !active {
-                updateMount(visibility.nearby)
+                updateMount(nearby)
             }
         }
     }
@@ -1337,9 +1395,6 @@ private struct AlbumCard: View {
     private func updateMount(_ shouldMount: Bool) {
         guard mounted != shouldMount else { return }
         mounted = shouldMount
-        if !shouldMount, !keepsTransitionSource {
-            coverLoaded = false
-        }
     }
 
     private func labels(compact: Bool) -> some View {
@@ -1369,12 +1424,6 @@ private struct AlbumCard: View {
         let cornerRadius = DesignMetrics.defaultCornerRadius + (12 - DesignMetrics.defaultCornerRadius) * progress
         return AlbumCover(album: album, media: media, persistence: persistence, scope: scope,
                           requestWidth: coverWidth, cachedRevision: coverRevision)
-        {
-            coverLoaded = true
-            if visibility.visible {
-                coverVisible()
-            }
-        }
         .clipShape(.rect(cornerRadius: cornerRadius))
         .cardNavigationSource(id: album.id, in: transitionNamespace, cornerRadius: cornerRadius)
     }
@@ -1389,7 +1438,6 @@ private struct AlbumCover: View {
     let scope: MediaAccountScope?
     let requestWidth: CGFloat
     let cachedRevision: Date?
-    let didLoad: () -> Void
     @State private var revision: Date?
 
     var body: some View {
@@ -1401,7 +1449,7 @@ private struct AlbumCover: View {
             }
             Group {
                 if let descriptor {
-                    ImmichThumbnail(descriptor: descriptor, media: media, animatesImageLoading: false) { _ in didLoad() }
+                    ImmichThumbnail(descriptor: descriptor, media: media, animatesImageLoading: false)
                 } else {
                     Rectangle().fill(.quaternary)
                         .overlay { Image(systemName: "rectangle.stack").foregroundStyle(.secondary) }
