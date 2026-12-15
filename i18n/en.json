@@ -2691,7 +2691,7 @@
   "pending_confirm_file": "Confirm a change to this original file on disk. The album rule stays the same.",
   "pending_move": "Confirm move",
   "pending_rename": "Confirm rename",
-  "pending_safe": "Only single external images up to 64 MiB on the same mount with verified fingerprints and dates are eligible. Existing files are never overwritten.",
+  "pending_safe": "Only single external images up to 64 MiB with verified fingerprints and dates are eligible. Cross-mount moves do not support extended attributes. Existing files are never overwritten.",
   "pending_blocked": "Check failed. Verify the source, sidecars, destination and permissions.",
   "pending_preview_move": "Preview folder change",
   "pending_preview_prefix": "Preview game ID prefix",

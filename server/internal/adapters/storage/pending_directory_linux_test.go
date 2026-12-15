@@ -207,11 +207,192 @@ func TestPendingFileCrossMount(t *testing.T) {
 	}
 	defer os.RemoveAll(root)
 	to := filepath.Join(root, pendingTestShot)
-	if err = CheckPendingFile(t.Context(), from, to, sum); !errors.Is(err, unix.EXDEV) {
-		t.Fatal("expected cross-mount rejection", err)
+	content, err := os.ReadFile(from)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err = MovePendingFile(t.Context(), from, to, sum); !errors.Is(err, unix.EXDEV) {
-		t.Fatal("expected cross-mount rejection", err)
+	info, err := os.Stat(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = CheckPendingFile(t.Context(), from, to, sum); err != nil {
+		t.Fatal("cross-mount preview", err)
+	}
+	if err = MovePendingFile(t.Context(), from, to, sum); err != nil {
+		t.Fatal("cross-mount move", err)
+	}
+	if _, err = os.Stat(from); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("source remains", err)
+	}
+	got, err := os.ReadFile(to)
+	if err != nil || !bytes.Equal(got, content) {
+		t.Fatal("destination differs", err)
+	}
+	after, err := os.Stat(to)
+	if err != nil || after.Mode() != info.Mode() || !after.ModTime().Equal(info.ModTime()) {
+		t.Fatal("metadata differs", err)
+	}
+}
+
+func TestPendingCrossMountRecovery(t *testing.T) {
+	for _, point := range []string{"published", "unlinked"} {
+		t.Run(point, func(t *testing.T) {
+			from, _, sum := pendingTestPaths(t)
+			root, err := os.MkdirTemp("/dev/shm", "pending-recovery")
+			if err != nil {
+				t.Skip("no temporary secondary mount")
+			}
+			defer os.RemoveAll(root)
+			to := filepath.Join(root, pendingTestShot)
+			src, _, err := pendingParent(from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer src.Close()
+			dst, _, err := pendingParent(to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer dst.Close()
+			before, err := pendingStat(int(src.Fd()), filepath.Base(from), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.Open(from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			err = copyPendingAcrossMounts(t.Context(), file, src, dst, from, to, before, sum, true, func(name string) error {
+				if name == point {
+					return errors.New("injected interruption")
+				}
+				return nil
+			})
+			if !errors.Is(err, ErrPendingPublished) {
+				t.Fatalf("missing recovery state: %v", err)
+			}
+			if b, e := os.ReadFile(to); e != nil || !bytes.Equal(pendingTestDigests(b).SHA256, sum.SHA256) {
+				t.Fatal("published copy missing", e)
+			}
+			_, e := os.Stat(from)
+			if (point == "published" && e != nil) || (point == "unlinked" && !errors.Is(e, os.ErrNotExist)) {
+				t.Fatal("source state", e)
+			}
+		})
+	}
+}
+
+func TestPendingCrossMountRejectsAttributes(t *testing.T) {
+	from, _, sum := pendingTestPaths(t)
+	root, err := os.MkdirTemp("/dev/shm", "pending-xattr")
+	if err != nil {
+		t.Skip("no temporary secondary mount")
+	}
+	defer os.RemoveAll(root)
+	if err = unix.Setxattr(from, "user.pending-test", []byte("preserve"), 0); err != nil {
+		t.Skip("xattrs unavailable")
+	}
+	to := filepath.Join(root, pendingTestShot)
+	if err = CheckPendingFile(t.Context(), from, to, sum); !errors.Is(err, unix.ENOTSUP) {
+		t.Fatalf("attribute accepted: %v", err)
+	}
+	if _, err = os.Stat(from); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(to); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("destination created", err)
+	}
+}
+
+func TestPendingXattrReportedCapacity(t *testing.T) {
+	list := func(actual int) func([]byte) (int, error) {
+		return func(buf []byte) (int, error) {
+			if buf == nil {
+				return 55, nil
+			}
+			return actual, nil
+		}
+	}
+	if !pendingNoXattrsWith(list(0)) {
+		t.Fatal("empty list reported as nonempty")
+	}
+	if pendingNoXattrsWith(list(1)) {
+		t.Fatal("nonempty list accepted")
+	}
+	if pendingNoXattrsWith(func([]byte) (int, error) { return 0, unix.EIO }) {
+		t.Fatal("read error accepted")
+	}
+}
+
+func TestPendingCrossMountRaces(t *testing.T) {
+	for _, scenario := range []string{"source-changed", "destination-created", "published-changed"} {
+		t.Run(scenario, func(t *testing.T) {
+			from, _, sum := pendingTestPaths(t)
+			root, err := os.MkdirTemp("/dev/shm", "pending-race")
+			if err != nil {
+				t.Skip("no temporary secondary mount")
+			}
+			defer os.RemoveAll(root)
+			to := filepath.Join(root, pendingTestShot)
+			src, _, err := pendingParent(from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer src.Close()
+			dst, _, err := pendingParent(to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer dst.Close()
+			before, err := pendingStat(int(src.Fd()), filepath.Base(from), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.Open(from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			err = copyPendingAcrossMounts(t.Context(), file, src, dst, from, to, before, sum, true, func(point string) error {
+				if point == "published" && scenario == "published-changed" {
+					return os.WriteFile(to, []byte("tampered target"), 0600)
+				}
+				if point == "copied" {
+					if scenario == "source-changed" {
+						return os.WriteFile(from, []byte("replacement"), 0600)
+					}
+					if scenario == "destination-created" {
+						return os.WriteFile(to, []byte("other target"), 0600)
+					}
+				}
+				return nil
+			})
+			if err == nil || errors.Is(err, ErrPendingPublished) != (scenario == "published-changed") {
+				t.Fatalf("race not safely rejected: %v", err)
+			}
+			if _, err = os.Stat(PendingTransferPath(from, to)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("staging file remains", err)
+			}
+			if scenario == "destination-created" {
+				if b, e := os.ReadFile(to); e != nil || string(b) != "other target" {
+					t.Fatal("target overwritten", e)
+				}
+			} else if scenario == "source-changed" {
+				if _, err = os.Stat(to); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("unexpected target", err)
+				}
+			}
+			if _, err = os.Stat(from); err != nil {
+				t.Fatal("source missing", err)
+			}
+			if scenario != "source-changed" {
+				b, e := os.ReadFile(from)
+				if e != nil || !bytes.Equal(pendingTestDigests(b).SHA256, sum.SHA256) {
+					t.Fatal("source changed", e)
+				}
+			}
+		})
 	}
 }
 

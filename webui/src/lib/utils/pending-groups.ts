@@ -95,18 +95,21 @@ export function correctionAction(item: PendingPhoto, preset: SearchPreset) {
     !directory ||
     !canRepair(preset) ||
     item.type !== 'IMAGE' ||
-    !item.originalPath.endsWith('/' + item.originalFileName) ||
     item.originalFileName.includes('/') ||
     item.originalFileName.startsWith('.')
   )
     return;
   const source = parentPath(item);
   if (!literalDirectory(source)) return;
+  const physicalName = item.originalPath.slice(source.length + 1);
+  if (!physicalName || physicalName.startsWith('.') || physicalName.includes('/')) return;
+  const extension = (name: string) => name.slice(name.lastIndexOf('.')).toLowerCase();
+  if (extension(physicalName) !== extension(item.originalFileName)) return;
   if (source === directory.path || (directory.recursive && source.startsWith(directory.path + '/'))) {
-    if (gameCode(preset) && gameCapture(item.originalFileName)) return 'prefix';
+    if (physicalName === item.originalFileName && gameCode(preset) && gameCapture(physicalName)) return 'prefix';
     return;
   }
-  const name = item.originalFileName.toLowerCase();
+  const name = physicalName.toLowerCase();
   if (
     !fileName ||
     fileName.values.some((v) =>

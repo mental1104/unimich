@@ -2672,7 +2672,7 @@
   "pending_confirm_file": "确认后将修改磁盘上这一个原文件的路径，相簿规则保持不变。",
   "pending_move": "确认移动这张照片",
   "pending_rename": "确认补上编号",
-  "pending_safe": "仅支持同一挂载内、已完成指纹和日期校验的独立外部图片，最大 64 MiB。不会覆盖已有文件。",
+  "pending_safe": "仅支持已完成指纹和日期校验的独立外部图片，最大 64 MiB。跨挂载时不支持带扩展属性的文件，不会覆盖已有文件。",
   "pending_blocked": "未通过检查，请核对源文件、关联文件、目标占用和权限。",
   "pending_preview_move": "预览目录修正",
   "pending_preview_prefix": "预览补文件名前缀",

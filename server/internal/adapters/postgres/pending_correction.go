@@ -34,7 +34,9 @@ type pendingFile struct {
 	domain.PendingPlan
 	Checksum, SHA256 []byte
 	Stage            string
+	TransferStage    string
 	Library          string
+	OriginalName     string
 }
 
 func correctionTarget(raw []byte, from, action string) string {
@@ -97,7 +99,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	var raw, previous []byte
 	var version string
 	var roots, excludes []string
-	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256"
+	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",a."originalFileName"
  FROM asset a JOIN library l ON l.id=a."libraryId" AND l."ownerId"=a."ownerId"
  JOIN fork_search_preset p ON p."userId"=a."ownerId" AND p.id=$2
  JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='ready'
@@ -106,16 +108,18 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  AND a.visibility='timeline' AND a.type='IMAGE' AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
  AND a."checksumAlgorithm"='sha1-path' AND octet_length(a."contentChecksum")=20 AND a."backupMetadata" IS NULL
  AND NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)
- AND a."originalFileName"=regexp_replace(a."originalPath",'^.*/','')
  AND a."backupChecksum" IS NULL AND a."backupSourceId" IS NULL AND a."backupOriginalPath" IS NULL
  AND a."livePhotoVideoId" IS NULL
  AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id OR x."backupSourceId"=a.id)
  AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
  AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
- FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256)
+ FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName)
 	if err != nil {
 		return f, err
+	}
+	if f.OriginalName == "" || path.Base(f.OriginalName) != f.OriginalName || strings.HasPrefix(f.OriginalName, ".") || !strings.EqualFold(path.Ext(f.OriginalName), path.Ext(f.From)) || (c.Action != "directory" && f.OriginalName != path.Base(f.From)) {
+		return f, errPendingCorrection
 	}
 	// 已改写日期的资源保留原回执校验；未改写的原片必须有 EXIF 已存在的终态任务。
 	// 锁住任务行可阻止正常任务领取，避免迁移时并发启动日期写入。
@@ -144,6 +148,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 		return f, errPendingCorrection
 	}
 	f.To = correctionTarget(raw, f.From, c.Action)
+	f.TransferStage = storage.PendingTransferPath(f.From, f.To)
 	inside := false
 	for _, root := range roots {
 		root = path.Clean(root)
@@ -171,7 +176,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	if err != nil || !safe {
 		return f, errPendingCorrection
 	}
-	digest := sha256.Sum256([]byte(strings.Join([]string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage}, "\x00")))
+	digest := sha256.Sum256([]byte(strings.Join([]string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage}, "\x00")))
 	f.Proof = hex.EncodeToString(digest[:])
 	return f, nil
 }
@@ -264,7 +269,11 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 			return errPendingCorrection
 		}
 		sum := sha1.Sum([]byte("path:" + f.To))
-		tag, err := tx.Exec(ctx, `UPDATE asset SET "originalPath"=$2,"originalFileName"=$3,checksum=$4 WHERE id=$1 AND "originalPath"=$5`, c.AssetID, f.To, path.Base(f.To), sum[:], f.From)
+		name := f.OriginalName
+		if c.Action == "prefix" {
+			name = path.Base(f.To)
+		}
+		tag, err := tx.Exec(ctx, `UPDATE asset SET "originalPath"=$2,"originalFileName"=$3,checksum=$4 WHERE id=$1 AND "originalPath"=$5 AND "originalFileName"=$6`, c.AssetID, f.To, name, sum[:], f.From, f.OriginalName)
 		if err != nil || tag.RowsAffected() != 1 {
 			return errPendingCorrection
 		}
@@ -280,6 +289,9 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 			return err
 		}
 		if err = storage.MovePendingFile(ctx, f.From, f.To, digests); err != nil {
+			if errors.Is(err, storage.ErrPendingPublished) {
+				moved = true
+			}
 			return err
 		}
 		moved = true

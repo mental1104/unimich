@@ -59,6 +59,20 @@ describe('directory and file name corrections', () => {
     expect(correctionAction(photo(1), image)).toBe('directory');
     expect(correctionAction(photo(1), video)).toBeUndefined();
   });
+  it('allows a directory move with distinct physical and original names of the same format', () => {
+    const image: SearchPreset = {
+      ...preset('image'),
+      conditions: { directory: { path: '/media/Games', recursive: true }, mediaType: MediaType.Image },
+    };
+    const item = {
+      ...photo(1),
+      originalFileName: 'IMG_4102.HEIC',
+      originalPath: '/media/photos/IMG_20251017_000535.HEIC',
+    };
+    expect(correctionAction(item, image)).toBe('directory');
+    expect(correctionAction({ ...item, originalFileName: 'different.jpg' }, image)).toBeUndefined();
+    expect(correctionAction({ ...item, originalPath: '/media/Games/20260101123456_1.HEIC' }, game)).toBeUndefined();
+  });
   it('accepts only non-shared, organizing, literal directories with no extra matching conditions', () => {
     const targets = [
       game,

@@ -394,6 +394,86 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 	exec(`DELETE FROM fork_asset_task_status`)
 	exec(`DELETE FROM asset WHERE id=$1`, asset)
 
+	// /dev 与 /dev/shm 是不同挂载，仍在同一个测试库根目录下。
+	t.Run("cross-mount transaction", func(t *testing.T) {
+		left, e := os.MkdirTemp("/dev", "pending-db-left-")
+		if e != nil {
+			t.Skip("no writable /dev")
+		}
+		defer os.RemoveAll(left)
+		right, e := os.MkdirTemp("/dev/shm", "pending-db-right-")
+		if e != nil {
+			t.Skip("no writable /dev/shm")
+		}
+		defer os.RemoveAll(right)
+		const reference = "08000000-0000-4000-8000-000000000008"
+		crossRule, _ := json.Marshal(map[string]any{"directory": map[string]any{"path": right, "recursive": true}, "mediaType": "image"})
+		exec(`UPDATE library SET "importPaths"=$1 WHERE id=$2`, []string{"/dev"}, library)
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, crossRule)
+		crossFrom, crossTo := filepath.Join(left, screenshot), filepath.Join(right, screenshot)
+		add(reference, filepath.Join(right, "reference.jpg"))
+		add(asset, crossFrom)
+		exec(`UPDATE asset SET "originalFileName"='camera-original.jpg' WHERE id=$1`, asset)
+		seedIndex(asset, crossFrom)
+		cmd := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		preview, e := store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil || preview.From != crossFrom || preview.To != crossTo {
+			t.Fatalf("cross preview: %+v %v", preview, e)
+		}
+		cmd.Confirm = preview.Proof
+		result, e := store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil || !result.Applied {
+			t.Fatalf("cross apply: %+v %v", result, e)
+		}
+		var valid bool
+		e = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN fork_content_index i ON i."assetId"=a.id
+ WHERE a.id=$1 AND a."originalPath"=$2 AND a."originalFileName"='camera-original.jpg' AND i.status='ready' AND i.signature::jsonb->>'path'=$2
+ AND i."fileSHA1"=$3 AND i."fileSHA256"=$4) AND NOT EXISTS(SELECT FROM user_metadata WHERE key=$5)`, asset, crossTo, digest[:], full[:], "fork-pending-correction:"+asset).Scan(&valid)
+		if e != nil || !valid {
+			t.Fatalf("cross transaction state: %v", e)
+		}
+		if b, e := os.ReadFile(crossTo); e != nil || !bytes.Equal(b, body) {
+			t.Fatalf("cross destination: %v", e)
+		}
+		if _, e := os.Stat(crossFrom); !os.IsNotExist(e) {
+			t.Fatalf("cross source remains: %v", e)
+		}
+		exec(`DELETE FROM asset WHERE id=$1`, asset)
+		if e = os.Remove(crossTo); e != nil {
+			t.Fatal(e)
+		}
+		add(asset, crossFrom)
+		exec(`CREATE FUNCTION reject_cross_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'commit rejected'; END; $$;
+ CREATE CONSTRAINT TRIGGER reject_cross_commit AFTER UPDATE ON asset DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_cross_commit()`)
+		cmd.Confirm = ""
+		preview, e = store.CorrectPending(ctx, owner, preset, cmd)
+		if e != nil {
+			t.Fatal(e)
+		}
+		cmd.Confirm = preview.Proof
+		if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingRecovery) {
+			t.Fatalf("cross commit failure: %v", e)
+		}
+		var journal []byte
+		var dbPath string
+		e = pool.QueryRow(ctx, `SELECT a."originalPath",m.value FROM asset a JOIN user_metadata m ON m."userId"=a."ownerId" WHERE a.id=$1 AND m.key=$2`, asset, "fork-pending-correction:"+asset).Scan(&dbPath, &journal)
+		var recovery pendingFile
+		if e != nil || json.Unmarshal(journal, &recovery) != nil || dbPath != crossFrom || recovery.To != crossTo || recovery.TransferStage != storage.PendingTransferPath(crossFrom, crossTo) {
+			t.Fatalf("cross recovery record: %v", e)
+		}
+		if b, e := os.ReadFile(crossTo); e != nil || !bytes.Equal(b, body) {
+			t.Fatalf("cross recovery copy: %v", e)
+		}
+		if _, e := os.Stat(crossFrom); !os.IsNotExist(e) {
+			t.Fatalf("unexpected cross source: %v", e)
+		}
+		exec(`DROP TRIGGER reject_cross_commit ON asset; DROP FUNCTION reject_cross_commit()`)
+		exec(`DELETE FROM user_metadata WHERE "userId"=$1 AND key=$2`, owner, "fork-pending-correction:"+asset)
+		exec(`DELETE FROM asset WHERE id=$1 OR id=$2`, asset, reference)
+		exec(`UPDATE library SET "importPaths"=$1 WHERE id=$2`, []string{root}, library)
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, rule)
+	})
+
 	// 文件系统写入成功后再拒绝 SQL 提交，保留恢复依据且绝不报告成功。
 	from = filepath.Join(target, screenshot)
 	add(asset, from)

@@ -2677,7 +2677,7 @@
   "pending_confirm_file": "確認後將修改磁碟上這一個原始檔案的路徑，相簿規則保持不變。",
   "pending_move": "確認移動這張照片",
   "pending_rename": "確認補上編號",
-  "pending_safe": "僅支援同一掛載內、已完成指紋和日期驗證的獨立外部圖片，最大 64 MiB。不會覆蓋現有檔案。",
+  "pending_safe": "僅支援已完成指紋和日期驗證的獨立外部圖片，最大 64 MiB。跨掛載時不支援帶延伸屬性的檔案，不會覆蓋現有檔案。",
   "pending_blocked": "未通過檢查，請核對來源檔案、關聯檔案、目標占用和權限。",
   "pending_preview_move": "預覽目錄修正",
   "pending_preview_prefix": "預覽補檔名前綴",
