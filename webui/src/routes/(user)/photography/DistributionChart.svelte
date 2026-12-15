@@ -22,9 +22,25 @@
     pick: (bucket: string) => void;
   } = $props();
   let hover = $state('');
-  const current = $derived(chart.bars.find((b) => b.bucket === (hover || selected)));
+
+  const preview = $derived(chart.bars.find((b) => b.bucket === hover));
+  let frame: HTMLDivElement;
+  let anchor = $state(0);
+  function show(target: HTMLElement, key: string) {
+    const bounds = target.getBoundingClientRect();
+    anchor = bounds.left + bounds.width / 2 - frame.getBoundingClientRect().left;
+    hover = key;
+  }
+  function count(b: (typeof chart.bars)[number]) {
+    return $t('photoStudy.photosCount', {
+      values: { count: (mode === 'favorites' ? b.row?.favorites : b.row?.total) ?? 0 },
+    });
+  }
+  const stride = $derived(Math.ceil(chart.bars.length / 6));
+  const selectedIndex = $derived(chart.bars.findIndex((b) => b.bucket === selected));
   const heat = $derived(field === 'position'),
     clock = $derived(field === 'hour');
+  const current = $derived((heat || clock) && preview ? preview : chart.bars[selectedIndex]);
   const ranked = $derived(!heat && !clock && !definition?.edges && field !== 'month');
   const step = $derived(360 / chart.bars.length);
   function tick(key: string) {
@@ -43,15 +59,17 @@
   );
   function title(b: (typeof chart.bars)[number]) {
     return (
-      (hover && hover !== selected ? name(b.bucket) + ' · ' : '') +
       (b.value > 0 && b.value < 0.001 ? '<0.1%' : percentage(b.value, 1)) +
       (mode === 'overlay' ? ' / ♥ ' + percentage(b.liked, 1) : '')
     );
   }
 </script>
 
-<div class="min-w-0" data-testid="distribution" data-field={field}>
-  <div class="mb-2 min-h-5 truncate text-sm text-primary tabular-nums">{current ? title(current) : ''}</div>
+<div bind:this={frame} class="relative min-w-0" data-testid="distribution" data-field={field}>
+  <div class="mb-2 min-h-5 truncate text-sm text-primary tabular-nums">
+    {#if current}{#if (heat || clock) && preview}{name(current.bucket)} ·
+      {/if}{title(current)} · {count(current)}{/if}
+  </div>
   {#if heat || clock}
     <div class="relative mx-auto h-56" class:heat class:clock>
       {#each chart.bars as b, i (b.bucket)}
@@ -133,23 +151,36 @@
       {/each}
     </div>
   {:else}
-    <div class="overflow-x-auto pb-2">
+    {#if preview}
+      <div
+        role="tooltip"
+        class="pointer-events-none absolute top-9 z-10 w-44 max-w-full -translate-x-1/2 rounded-xl bg-slate-900/95 px-3 py-2 text-xs/5 text-white shadow-lg"
+        style:left={'clamp(min(50%,5.5rem), ' + anchor + 'px, max(50%,100% - 5.5rem))'}
+      >
+        <strong>{name(preview.bucket)}</strong>
+        <div class="tabular-nums">{count(preview)} · {title(preview)}</div>
+      </div>
+    {/if}
+    <div class="overflow-x-auto pb-2" onscroll={() => (hover = '')}>
       <div
         class="bars relative flex h-56"
-        style:min-width={chart.bars.length * (field === 'subjectArea' ? 28 : 24) + 'px'}
+        style:min-width={chart.bars.length * (field === 'subjectArea' ? 32 : 28) + 'px'}
       >
         {#each chart.bars as b, i (b.bucket)}
           <button
             type="button"
+            class:peak={chart.peak === b}
             class="bar relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-md hover:bg-primary/10 focus-visible:bg-primary/10 aria-pressed:bg-primary/10"
-            title={name(b.bucket)}
-            aria-label={name(b.bucket) + ' ' + title(b)}
+            aria-label={name(b.bucket) + ' ' + count(b) + ' ' + title(b)}
             aria-pressed={selected === b.bucket}
-            onmouseenter={() => (hover = b.bucket)}
+            onmouseenter={(e) => show(e.currentTarget, b.bucket)}
             onmouseleave={() => (hover = '')}
-            onfocus={() => (hover = b.bucket)}
+            onfocus={(e) => show(e.currentTarget, b.bucket)}
             onblur={() => (hover = '')}
-            onclick={() => pick(b.bucket)}
+            onclick={() => {
+              hover = '';
+              pick(b.bucket);
+            }}
           >
             <span class="pointer-events-none relative flex h-48 w-full items-end justify-center">
               {#if b.value}
@@ -168,15 +199,12 @@
                         ? 'hsl(' + (184 - (145 * i) / chart.bars.length) + ' 48% 46%)'
                         : '#27988c'}
                 ></span>
-                {#if b.value / chart.max < 0.05}<span class="absolute bottom-3 text-xs font-medium text-primary"
-                    >{mode === 'favorites' ? b.row?.favorites : b.row?.total}</span
-                  >{/if}
-              {:else}<span class="mb-3 text-xs opacity-50">0</span>{/if}
+              {:else}<span class="h-px w-3/4 bg-current/15"></span>{/if}
             </span>
             <span class="grid h-8 place-items-center text-[11px] whitespace-nowrap tabular-nums"
               >{field === 'subjectArea'
                 ? tick(b.bucket) + '%'
-                : i % Math.ceil(chart.bars.length / 6) === 0
+                : i === selectedIndex || (i % stride === 0 && Math.abs(i - selectedIndex) >= Math.min(stride, 2))
                   ? tick(b.bucket)
                   : ''}</span
             >
@@ -222,12 +250,19 @@
     );
   }
   .bar .fill {
-    opacity: 0.55;
+    opacity: 0.5;
     transition:
       height 0.23s,
       opacity 0.15s;
   }
 
+  .bar.peak .fill {
+    opacity: 0.8;
+  }
+  .bar[aria-pressed='true'] {
+    font-weight: 650;
+    color: var(--color-primary);
+  }
   .bar:hover .fill,
   .bar[aria-pressed='true'] .fill {
     opacity: 1;

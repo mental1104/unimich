@@ -144,9 +144,10 @@
     }}>← {$t('gear.back')}</button
   >
   <PhotographyResearch filters={liked ? [...filters, { field: 'favorite', bucket: 'yes' }] : filters} {drill} />
-{:else}
-  <section class="mx-auto max-w-[1280px] px-2 pb-12 md:px-4">
-    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+{/if}
+{#if !advanced || drill}
+  <section hidden={advanced} data-study-dashboard class="mx-auto max-w-[1280px] px-2 pb-12 md:px-4">
+    <header class="mb-3 flex flex-wrap items-center justify-between gap-4">
       <h2 class="text-2xl font-semibold tracking-tight md:text-3xl">{$t('photography_research.analysis')}</h2>
       <div class="flex max-w-full flex-wrap items-center gap-2 text-sm">
         <select
@@ -191,13 +192,14 @@
           {/each}
         </div>
       {/if}
-      <div class="my-4 flex gap-5 overflow-x-auto text-sm whitespace-nowrap">
+      <div class="my-3 flex gap-5 overflow-x-auto text-sm whitespace-nowrap">
         {#each Object.keys(tabs) as key (key)}
           <button
             type="button"
             class="border-b-2 border-transparent pb-2 aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-primary"
             aria-pressed={key === tab}
             onclick={() => {
+              if (tab === key) return;
               tab = key as keyof typeof tabs;
               mode = tab === 'preference' ? 'overlay' : 'all';
               field =
@@ -207,7 +209,7 @@
         {/each}
       </div>
 
-      <div class="mb-4 flex flex-wrap gap-1 text-sm">
+      <div class="mb-2 flex flex-wrap gap-1 text-sm">
         {#each tabs[tab] as key (key)}
           <button
             type="button"
@@ -242,3 +244,9 @@
     >
   </section>
 {/if}
+
+<style>
+  :global(.immich-scrollbar:has([data-study-dashboard])) {
+    scrollbar-gutter: stable;
+  }
+</style>

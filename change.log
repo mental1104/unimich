@@ -1,3 +1,8 @@
+2026-12-15 | 摄影洞察保留选区与收藏对照
+- 来源 dev 244ffb499，官方基线 v3.4.2，未同步上游。保留 Fork 登记与查询。Web photography/GearDashboard、StudyPanel 保留相关照片返回时的选区与样片、切换范围时保留区间，稳定滚动条，分列收藏与总数。有效收藏至少 20 张且存在未收藏照片时对照分布峰值或选中区间占比。DistributionChart 收起常驻数字，悬停或聚焦显示详情；ExampleStage 说明随机样片数量。更新三语资源和 photography-research.spec.ts。API、数据库、SDK、原生客户端无变化。
+- Prettier、ESLint、tsc、Svelte 检查、Vite 构建通过。Chromium 156.0.8078.4 本地及 NAS 线上资源配合模拟接口均通过 5 项测试，线上用例增加翻页返回。NAS Web 清单与入口一致，服务健康。Mac Unimich Web v3.4.2 登录实测主体占幅、翻页返回、收藏切换和零收藏说明通过。未验证原生客户端与所有屏宽。
+- 清理 NAS 暂存与传输包，隔离 Web 构建约 69 MiB 随工作区回收。若选区或收藏计数异常，恢复 web-study-focus-20261215/previous.tar.gz 并重载入口。
+
 2026-12-15 | 摄影洞察稀疏区间点击
 - 来源 dev 059eff008，沿用官方 v3.4.2 基线，本轮未同步上游。保留 Fork 机身登记和分组查询。Web photography/DistributionChart.svelte 将纵柱和刻度合为整列按钮，主体占幅逐档标记，小值显示计数，空档不画假柱。StudyPanel.svelte 与 en、zh_Hans、zh_Hant 文案明确空档并收起样片。API、数据库、SDK 和原生端无变更。
 - Prettier、ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium 156.0.8078.4 的 photography-research.spec.ts 5 项通过。NAS Web 文件清单及 HTTP 入口校验一致，服务健康。线上静态资源搭配模拟接口重跑图表用例通过，覆盖万分之一、刻度与空白点击、空档和恢复。真实图库鼠标操作、Safari 和原生客户端未验证。

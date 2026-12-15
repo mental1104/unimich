@@ -1,5 +1,13 @@
 {
   "photoStudy": {
+    "emptyLikes": "这个区间共 {count} 张，尚无收藏",
+    "likedCount": "收藏数",
+    "rangeTotal": "区间总数",
+    "sampleOf": "从 {total} 张中随机抽取 {count} 张",
+    "shares": "这个区间占全部作品的 {all}，占收藏作品的 {liked}。",
+    "peaks": "拍得最多的是 {all}，收藏最多的是 {liked}。",
+    "samePeak": "拍摄和收藏都以 {bucket} 为主，分别占 {all} 和 {liked}。",
+    "photosCount": "{count} 张",
     "emptyBin": "这个区间有 0 张照片",
     "position": "主体位置",
     "thirdsLine": "三分线",

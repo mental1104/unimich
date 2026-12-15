@@ -408,7 +408,18 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     const fav = q.filters.find((f) => f.field === 'favorite')?.bucket;
     return route.fulfill({
       json: {
+        facets: {},
+        total: 10_000,
+        valid: 10_000,
+        missingX: 0,
+        missingY: 0,
+        cells: [],
+        nextOffset: null,
+        elapsedMs: 1,
+        recipe: 1,
+        matched: q.x === 'iso' ? 40 : 1,
         photos: [
+          ...(q.x === 'iso' && !fav ? [{ id: assets[1].id, x: 100, version: 'v' }] : []),
           {
             id: assets[fav === 'yes' ? 1 : 0].id,
             scene: 'one',
@@ -427,8 +438,23 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await page.getByTestId('metric-iso').click();
   await page.getByRole('button', { name: 'photoStudy.overlay', exact: true }).click();
   await expect(chart).toContainText('60% / ♥ 50%');
+  await expect(page.getByText('photoStudy.shares')).toBeVisible();
+  await chart.getByRole('button').first().hover();
+  await expect(chart.getByRole('tooltip')).toContainText('40%');
   await chart.getByRole('button').first().click();
   await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'iso', bucket: '0' }]);
+  const samples = page.getByTestId('samples');
+  await expect(samples).toContainText('photoStudy.sampleOf');
+  await samples.getByRole('button', { name: 'next', exact: true }).click();
+  await expect(samples).toContainText('2 / 2');
+  await page.getByTestId('report-group').click();
+  await expect(page.getByTestId('research-photos')).toBeVisible();
+  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(samples).toContainText('2 / 2');
+  await page.getByRole('button', { name: 'photoStudy.favorites', exact: true }).click();
+  await expect(chart.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('liked-count')).toContainText('10');
+  await page.getByRole('button', { name: 'photoStudy.all', exact: true }).click();
   await page.getByTestId('metric-shutter').click();
   await expect(chart).toHaveAttribute('data-field', 'shutter');
   await page.getByTestId('metric-hour').click();
@@ -446,6 +472,13 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(tiny).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'subjectArea', bucket: '6' }]);
   await expect(chart).toContainText('<0.1%');
+  await page.getByTestId('report-group').click();
+  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(tiny).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'photoStudy.favorites', exact: true }).click();
+  await expect(page.getByText('photoStudy.emptyLikes')).toBeVisible();
+  await page.getByRole('button', { name: 'photoStudy.all', exact: true }).click();
+  await expect(tiny).toHaveAttribute('aria-pressed', 'true');
   await chart.getByRole('button').nth(7).click();
   await expect(page.getByText('photoStudy.emptyBin')).toBeVisible();
   await expect(page.getByTestId('report-group')).toHaveCount(0);

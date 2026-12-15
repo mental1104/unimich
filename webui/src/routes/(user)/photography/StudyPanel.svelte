@@ -52,6 +52,9 @@
     if (field === 'hour') return key + ':00';
     return definition?.edges ? interval(definition, key) : format(field, key);
   }
+  function share(value: number) {
+    return value > 0 && value < 0.001 ? '<0.1%' : percentage(value, 1);
+  }
   const insight = $derived.by(() => {
     if (!row) return '';
     if (preference && row.total >= 20 && stats.sum.favorites >= 20 && row.favorites >= 5)
@@ -59,6 +62,25 @@
         values: { bucket: name(choice.bucket), times: row.lift.toFixed(2), favorites: row.favorites, total: row.total },
       });
     if (preference) return $t('gear.noLift');
+    if (chart.favorites >= 20 && chart.total > chart.favorites) {
+      let all = chart.peak,
+        liked = chart.peak;
+      for (const bar of chart.bars) {
+        if (bar.all > all.all) all = bar;
+        if (bar.liked > liked.liked) liked = bar;
+      }
+      const shares = { all: share(choice.all), liked: share(choice.liked) };
+      if (
+        !lock &&
+        chart.bars.filter((b) => b.all === all.all).length === 1 &&
+        chart.bars.filter((b) => b.liked === liked.liked).length === 1
+      ) {
+        return all === liked
+          ? $t('photoStudy.samePeak', { values: { bucket: name(all.bucket), ...shares } })
+          : $t('photoStudy.peaks', { values: { all: name(all.bucket), liked: name(liked.bucket) } });
+      }
+      return $t('photoStudy.shares', { values: shares });
+    }
     if (lock) return '';
     const n = mode === 'favorites' ? chart.favorites : chart.total;
     if (n < 20 || chart.bars.filter((b) => b.value === choice.value).length !== 1) return $t('gear.small');
@@ -75,7 +97,7 @@
   const radius = $derived(5 + 22 * (1 - step / Math.max(1, chart.bars.length - 1)));
 </script>
 
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
   <div class="flex max-w-full rounded-full bg-subtle p-1 text-xs">
     {#each modes as value (value)}
       <button
@@ -83,8 +105,9 @@
         class="rounded-full px-3 py-2 aria-pressed:bg-white aria-pressed:font-medium aria-pressed:text-primary aria-pressed:shadow-sm dark:aria-pressed:bg-neutral-800"
         aria-pressed={mode === value}
         onclick={() => {
+          if (mode === value) return;
+          lock = choice?.bucket ?? '';
           mode = value;
-          lock = '';
           compare = false;
         }}>{$t(`photoStudy.${value}`)}</button
       >
@@ -167,11 +190,19 @@
         pick={(key) => (lock = key)}
       />
       {#if row}<div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-current/10 pt-3 text-sm tabular-nums">
-          {#each [['total', row.total], ['favorites', percentage(row.favorites, row.total)], ['high', percentage(row.high, row.rated)]] as metric (metric[0])}
-            <div>
-              <span class="mr-1 text-xs opacity-65">{$t(('gear.' + metric[0]) as Translations)}</span><b>{metric[1]}</b>
+          {#if mode === 'favorites'}
+            <div data-testid="liked-count">
+              <span class="mr-1 text-xs opacity-65">{$t('photoStudy.likedCount')}</span><b>{row.favorites}</b>
             </div>
-          {/each}
+            <div><span class="mr-1 text-xs opacity-65">{$t('photoStudy.rangeTotal')}</span><b>{row.total}</b></div>
+          {:else}
+            {#each [['total', row.total], ['favorites', percentage(row.favorites, row.total)], ['high', percentage(row.high, row.rated)]] as metric (metric[0])}
+              <div>
+                <span class="mr-1 text-xs opacity-65">{$t(('gear.' + metric[0]) as Translations)}</span><b
+                  >{metric[1]}</b
+                >
+              </div>
+            {/each}{/if}
           <button
             type="button"
             data-testid="report-group"
@@ -194,8 +225,10 @@
             missingPair={compare && !possible}
           />
         {/key}{:else}
-        <p role="status" class="grid h-72 place-items-center rounded-2xl bg-subtle text-sm">
-          {$t('photoStudy.emptyBin')}
+        <p role="status" class="grid h-[clamp(300px,43vh,510px)] place-items-center rounded-2xl bg-subtle text-sm">
+          {mode === 'favorites' && choice.row?.total
+            ? $t('photoStudy.emptyLikes', { values: { count: choice.row.total } })
+            : $t('photoStudy.emptyBin')}
         </p>
       {/if}
     </div>

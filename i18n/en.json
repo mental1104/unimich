@@ -1,5 +1,13 @@
 {
   "photoStudy": {
+    "emptyLikes": "No favorites among {count} photos in this range",
+    "likedCount": "Favorites",
+    "rangeTotal": "Range total",
+    "sampleOf": "Random sample of {count} from {total}",
+    "shares": "This range accounts for {all} of all photos and {liked} of favorites.",
+    "peaks": "Most photographed · {all}. Most favorited · {liked}.",
+    "samePeak": "{bucket} leads both groups with {all} of photos and {liked} of favorites.",
+    "photosCount": "{count} photos",
     "emptyBin": "No photos in this interval",
     "position": "Subject position",
     "thirdsLine": "Thirds line",

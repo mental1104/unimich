@@ -67,6 +67,7 @@
   count: number,
   change: (value: number) => void,
   caption: string,
+  total: number | undefined,
   pending: boolean,
   failed: boolean,
   retry: () => void,
@@ -80,8 +81,12 @@
               : $t('nothing_here_yet')}{/if}
         </div>{/if}
     </div>
-    <div class="flex items-center gap-2 text-xs">
-      <span class="mr-auto font-medium">{caption}</span>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="mr-auto font-medium"
+        >{caption}{#if total && count && total > count}<span class="ml-2 inline-block font-normal opacity-70"
+            >{$t('photoStudy.sampleOf', { values: { total, count } })}</span
+          >{/if}</span
+      >
       {#if count > 1}
         <button
           type="button"
@@ -110,6 +115,7 @@
       second = 0;
     },
     paired ? $t('photography_research.unliked') : $t('photoStudy.example'),
+    first.data?.matched,
     first.isPending,
     first.isError,
     () => {
@@ -123,6 +129,7 @@
       matches.length,
       (i) => (second = i),
       $t('photography_research.liked'),
+      other.data?.matched,
       other.isPending,
       other.isError,
       () => {
