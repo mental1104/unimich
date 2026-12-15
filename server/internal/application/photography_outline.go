@@ -53,9 +53,12 @@ func area2(p []outlinePoint) float64 {
 
 // 裁到单格后要求正面积，避免仅与格线接触就计入邻格。多个主体的覆盖取并集。
 func overlapsCell(p []outlinePoint, x, y int) bool {
+	return clippedArea2(p, [4]float64{float64(x) / 10, float64(x+1) / 10, float64(y) / 10, float64(y+1) / 10}) > 1e-12
+}
+func clippedArea2(p []outlinePoint, bounds [4]float64) float64 {
 	var a, b [128]outlinePoint
 	dst := a[:0]
-	for axis, t := range [4]float64{float64(x) / 10, float64(x+1) / 10, float64(y) / 10, float64(y+1) / 10} {
+	for axis, t := range bounds {
 		diff := func(v outlinePoint) float64 {
 			d := v.X - t
 			if axis >= 2 {
@@ -80,7 +83,7 @@ func overlapsCell(p []outlinePoint, x, y int) bool {
 			last, u = next, v
 		}
 		if len(dst) < 3 {
-			return false
+			return 0
 		}
 		p = dst
 		if axis%2 == 0 {
@@ -89,7 +92,7 @@ func overlapsCell(p []outlinePoint, x, y int) bool {
 			dst = a[:0]
 		}
 	}
-	return math.Abs(area2(p)) > 1e-12
+	return math.Abs(area2(p))
 }
 
 var thirdFields = [...]string{"thirdLeft", "thirdRight", "thirdTop", "thirdBottom"}
@@ -145,6 +148,11 @@ func outlineMetrics(v map[string]any, e ports.ResearchEnrichment, field string, 
 	paths := selectedOutlines(e)
 	if len(paths) == 0 {
 		return
+	}
+	placement, axis := subjectPlacement(paths, e.Frame.Analysis)
+	v["placement"] = placement
+	if proof != nil && field == "placement" {
+		proof.Guide = axis
 	}
 	var cells outlineCells
 	cross := math.Inf(1)

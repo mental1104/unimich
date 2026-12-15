@@ -1,3 +1,10 @@
+2026-12-15 | 人像主位置与三分交点覆盖分开统计
+- 基于 dev 450ddcd3b，集成至 172febe7a，沿用官方 v3.4.2，未同步上游。Go photography_placement、outline、fields、report、research 增加 Fork placement 分组和报表版本，按轮廓面积分布、可用肩髋轴与人脸辅助判断九种主位置，边界和多人意见不一致归过渡，缺轮廓单列。保留原三分线诊断。官方 API、鉴权、数据库、SDK 和原生客户端不变。
+- Web PhotographyResearch、ThirdChart、ThirdMap、ThirdGuides、EvidencePhoto、ArchiveChart、GearDashboard、thirds.ts 及三语文案改为整格选择，构图习惯和偏好使用同一主位置，样片叠加肩髋轴和轮廓。旧交点覆盖率与新占比不可直接比较。
+- 合成轮廓覆盖举手触及右下仍居中偏下、九格和多人等回归。Go application 与 httpapi 两轮 race、linux/amd64 vet 通过，测试用临时文档映射已移除。Web 定向 ESLint、Prettier、tsc、Svelte 检查（忽略 state_referenced_locally）、Vite 构建通过，独立和线上基线各通过 Chromium 156.0.8078.4 的 15 项 Playwright 测试。
+- Mac 内置盘按在役 offline-1215-api-r1 源码快照加本轮改动构建，保留线上离线搜索，未更新 worker。NAS linux/amd64 unimich-api:layout-1215-r1 配置摘要 949156694d85，healthy，Web 返回首页与构建 bec1229633d3 一致，未登录摄影和语义管理请求均 401。Mac Safari Web App 3.4.2 登录实测半身居中偏下、右下样片及全部人像偏好切换。过渡组占比可能偏高，未验证原始示例资产、全库人工准确率及手机真机。
+- 已清理约 1.5G 隔离构建目录、临时镜像及传输包，BuildKit 导出残留检查为零，内置盘可用 57 GiB。若分组或报表异常，配套恢复 NAS /volume2/docker/immich/layout-1215/previous.yml 指向的 offline-1215-api-r1 和 web-layout-20261215/previous.tar.gz，保留不可变资源。
+
 2026-12-15 | 语义向量离线富化与统一检索
 - dev 56f26b812 起步，快进至 450ddcd3b。沿用官方 v3.4.2，未同步上游。保留官方 DTO、参考图向量、现有 Worker 和统一检索权限。AGENTS.md 禁止用户请求直接或间接触发模型。server/internal/domain/semantic-v1.psv 共 368 词，10 词按样本开放正式识别，358 词暂为候选。新增 db/maintenance/semantic-v1.sql 与 semantic-places.sql，状态、配方、匹配和反馈独立，未修改迁移历史、用户标签或原片。
 - Go application、postgres、httpapi 改为离线文字查询及已存专题提示，去掉查询编码器和相簿名优先分流。Fork 增设候选、未收录提示、反馈、管理进度与暂停恢复，Web SearchResults 和 QueueGraph 接入。官方 SDK、iOS 未改。规则、测试条件、限制和运维见 server/docs/fork-unified-search.md。

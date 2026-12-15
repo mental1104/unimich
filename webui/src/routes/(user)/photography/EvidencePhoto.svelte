@@ -21,7 +21,11 @@
   const evidence = $derived(photo.evidence);
   const directional = $derived(thirdLines.includes(field));
   const spatial = $derived(
-    directional || field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'),
+    directional ||
+      field === 'placement' ||
+      field === 'coverage' ||
+      field.startsWith('outline') ||
+      field.startsWith('margin'),
   );
   const paths = $derived(spatial ? evidence?.outlines : undefined);
   const guide = $derived(field === 'coverage' ? undefined : evidence?.guide);
@@ -56,6 +60,8 @@
   const annotation = $derived.by(() => {
     if (spatial) {
       if (!paths?.length) return $t('photoStudy.unavailable');
+      if (field === 'placement' && typeof photo.x === 'string')
+        return $t(('photoStudy.layout_' + photo.x) as Translations) + (guide ? ' · ' + $t('photoStudy.torso') : '');
       if (directional && typeof photo.x === 'string') {
         const label = $t(('photography_research.fields.' + field) as Translations);
         if (guide && (photo.x === 'near' || photo.x === 'far')) {
@@ -201,7 +207,7 @@
                 stroke-linejoin="round"
               />
             {/each}
-            {#if directional && typeof photo.x === 'string'}
+            {#if (directional || field === 'placement') && typeof photo.x === 'string'}
               <ThirdGuides {field} {paths} {w} {h} {guide} bucket={photo.x} />
             {:else if field === 'coverage' && bucket}
               <rect

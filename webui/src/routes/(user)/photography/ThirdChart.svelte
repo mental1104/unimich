@@ -8,14 +8,12 @@
   import type { Stats } from './visual.ts';
 
   let {
-    compact = false,
     owner,
     stats,
     filters,
     open,
     refresh,
   }: {
-    compact?: boolean;
     owner: string;
     stats: Stats;
     filters: ResearchFilter[];
@@ -25,27 +23,27 @@
   const frames = $derived(cohorts.map((m) => frame(stats, m)));
   const all = $derived(frames[0]);
   let expanded = $state(false);
-  let selected = $state<Pick>();
+  let selected = $state<Pick & { n: number }>();
   let compare = $state(false);
   let target = $state<Cohort>('favorites');
   const choice = $derived(selected ?? all.primary);
   const line = $derived(all.lines.find((l) => l.field === choice.field) ?? all.lines[0]);
   const other = $derived(frames.find((f) => f.metric === target) ?? frames[1]);
   const delta = $derived(difference(all, other));
+  const position = (key: string) => $t(('photoStudy.layout_' + key) as Translations);
   const name = (key: string) => $t(('photoStudy.third_' + key) as Translations);
   const label = (key: string) => $t(('photography_research.fields.' + key) as Translations);
   const title = (m: Cohort) =>
     $t(m === 'high' ? 'photoStudy.stars' : m === 'total' ? 'photoStudy.all' : 'photoStudy.favorites');
   const room = $derived(stats.groups(choice.field + 'Space').filter((r) => r.bucket.startsWith(choice.bucket + ':')));
   const side = $derived(room[0]?.bucket.split(':', 2)[1]);
-  const count = $derived(line.buckets.find((b) => b.bucket === choice.bucket)?.n ?? 0);
-  const focus = $derived(all.dots.find((d) => d.bucket === choice.bucket));
+  const count = $derived(choice.n);
   const missing = $derived(stats.sum.total - all.total);
   let rightPick = $state<Pick>();
-  const right = $derived(rightPick ?? delta?.pick ?? other.primary);
+  const right = $derived(rightPick ?? delta ?? other.primary);
   let leftPick = $state<Pick>();
   const left = $derived(compare ? (leftPick ?? all.primary) : choice);
-  function choose(p: Pick) {
+  function choose(p: Pick & { n: number }) {
     selected = p;
     compare = false;
   }
@@ -86,7 +84,7 @@
         {#if delta}{$t(delta.delta > 0 ? 'photoStudy.more' : 'photoStudy.less', {
             values: {
               group: title(target),
-              corner: name(delta.bucket),
+              corner: position(delta.bucket),
               points: (Math.abs(delta.delta) * 100).toFixed(1),
             },
           })}{:else}{$t(other.total < 20 ? 'gear.small' : 'photoStudy.noGap')}{/if}
@@ -97,7 +95,7 @@
             <div class="w-1/2 max-w-56">
               <ThirdMap
                 {data}
-                scale={Math.max(all.peak / all.total, other.peak / other.total)}
+                scale={Math.max(all.best.share, other.best.share)}
                 selected={i ? right : left}
                 pick={(p) => {
                   if (i) rightPick = p;
@@ -107,7 +105,7 @@
             </div>
             <div>
               <p class="text-xs opacity-65">{title(data.metric)} · {data.total}</p>
-              <p class="mt-1 font-medium">{name((i ? right : left).bucket)}</p>
+              <p class="mt-1 font-medium">{position((i ? right : left).bucket)}</p>
             </div>
           </div>
         {/each}
@@ -119,27 +117,50 @@
       <div data-testid="distribution" class="habit" data-field={choice.field}>
         <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <h3 class="font-semibold">
-            {all.best.n && all.dots.filter((d) => d.n === all.best.n).length === 1
-              ? $t('photoStudy.frequent', { values: { corner: name(all.best.bucket) } })
+            {all.best.n > all.transition.n && all.cells.filter((d) => d.n === all.best.n).length === 1
+              ? $t('photoStudy.frequent', { values: { corner: position(all.best.bucket) } })
               : $t('photoStudy.habit')}
           </h3>
           <span class="text-xs opacity-70">{$t('photoStudy.photosCount', { values: { count: all.total } })}</span>
         </div>
-        <ThirdMap data={all} selected={choice} pick={choose} />
+        <ThirdMap
+          data={all}
+          selected={choice}
+          pick={(v) => {
+            expanded = false;
+            choose(all.cells.find((c) => c.bucket === v.bucket) ?? all.primary);
+          }}
+        />
         <p class="my-2 text-xs opacity-70">{$t('photoStudy.mapHint')}</p>
-        {#if compact}<button
+
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          {#if all.transition.n}<button
+              type="button"
+              data-testid="place-transition"
+              class="rounded-lg bg-subtle px-3 py-2 aria-pressed:text-primary"
+              aria-pressed={choice.bucket === 'transition'}
+              onclick={() => {
+                expanded = false;
+                choose(all.transition);
+              }}>{position('transition')} · {all.transition.n}</button
+            >{/if}
+          <button
             type="button"
-            class="py-2 text-xs text-primary"
+            class="py-2 text-primary"
             aria-expanded={expanded}
-            onclick={() => (expanded = !expanded)}
-            >{label(choice.field)} · {$t('photoStudy.precise')} {expanded ? '−' : '+'}</button
-          >{/if}
-        {#if !compact || expanded}<div class="flex flex-wrap gap-1" data-testid="third-lines">
+            onclick={() => {
+              expanded = !expanded;
+              if (!expanded) selected = undefined;
+            }}>{$t('photoStudy.precise')} {expanded ? '−' : '+'}</button
+          >
+        </div>
+        {#if expanded}<p class="my-2 text-xs opacity-70">{$t('photoStudy.contactOnly')}</p>
+          <div class="flex flex-wrap gap-1" data-testid="third-lines">
             {#each all.lines as l (l.field)}
               <button
                 type="button"
                 class="rounded-lg px-3 py-2 text-xs aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-primary"
-                aria-pressed={l.field === line.field}
+                aria-pressed={l.field === choice.field}
                 onclick={() => choose([...l.buckets].sort((a, b) => b.n - a.n)[0])}>{label(l.field)}</button
               >
             {/each}
@@ -156,17 +177,14 @@
               >
             {/each}
           </div>
-        {/if}{#if focus && (!compact || expanded)}<p class="mt-3 text-xs opacity-70">
-            {name(focus.bucket)} · {focus.n} / {focus.total} · {percentage(focus.n, focus.total)} · {$t(
-              'photoStudy.inclusive',
-            )}
-          </p>{/if}
+        {/if}
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="third-space">
           <span
-            >{focus ? $t('photoStudy.singleHit', { values: { corner: name(choice.bucket) } }) : name(choice.bucket)} · {$t(
-              'photoStudy.photosCount',
-              { values: { count } },
-            )}</span
+            >{choice.field === 'placement'
+              ? position(choice.bucket)
+              : label(choice.field) + ' · ' + name(choice.bucket)} · {$t('photoStudy.photosCount', {
+              values: { count },
+            })}</span
           >
           {#if side && room[0].total > count / 2}<span class="text-primary"
               >{side === 'balanced'
@@ -194,7 +212,7 @@
       {$t('photoStudy.coverMissing', { values: { count: missing } })}
     </p>{/if}
   <details class="mt-3 text-xs/6 opacity-70">
-    <summary class="cursor-pointer">{$t('photography_research.method')}</summary>{$t('photoStudy.thirdRule')}
+    <summary class="cursor-pointer">{$t('photography_research.method')}</summary>{$t('photoStudy.layoutRule')}
     {$t('photoStudy.mapRule')}
   </details>
 {:else}<p class="py-10">{$t('gear.noMetric')}</p>{/if}

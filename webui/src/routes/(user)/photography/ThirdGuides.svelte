@@ -46,17 +46,30 @@
       stroke-width={active ? 2 : 1}
     />
   {/each}
-  {#each intersections[field] as corner (corner)}
-    {const hit = $derived(bucket === corner || bucket === 'both')}
-    <circle
-      cx={(w * (corner.endsWith('Left') ? 1 : 2)) / 3}
-      cy={(h * (corner.startsWith('top') ? 1 : 2)) / 3}
-      r={hit ? 6 : 4}
-      stroke="white"
-      fill={hit ? '#00a889' : '#17242b'}
-      stroke-width="1.5"
-    />
-  {/each}
+  {#if field === 'placement'}
+    {#if guide}<line
+        data-testid="torso-axis"
+        x1={guide.from.x * w}
+        y1={guide.from.y * h}
+        x2={guide.to.x * w}
+        y2={guide.to.y * h}
+        stroke="#5bf5d6"
+        stroke-width="3"
+        stroke-linecap="round"
+      />{/if}
+  {:else}
+    {#each intersections[field] as corner (corner)}
+      {const hit = $derived(bucket === corner || bucket === 'both')}
+      <circle
+        cx={(w * (corner.endsWith('Left') ? 1 : 2)) / 3}
+        cy={(h * (corner.startsWith('top') ? 1 : 2)) / 3}
+        r={hit ? 6 : 4}
+        stroke="white"
+        fill={hit ? '#00a889' : '#17242b'}
+        stroke-width="1.5"
+      />
+    {/each}
+  {/if}
   {#if guide && (bucket === 'near' || bucket === 'far')}
     <line
       data-testid="third-gap"

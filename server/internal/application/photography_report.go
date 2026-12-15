@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("portrait-grid-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("placement-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -300,14 +300,14 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 			add(prefix+key, bucket)
 		}
 	}
-	for i, key := range thirdFields {
+	for _, key := range []string{"thirdLeft", "thirdRight", "thirdTop", "thirdBottom", "placement"} {
 		bucket := researchBucket(key, v[key])
 		increment(key, bucket)
 		if bucket == researchMissing {
 			continue
 		}
 		a, b := "marginLeft", "marginRight"
-		if i >= 2 {
+		if key == "thirdTop" || key == "thirdBottom" {
 			a, b = "marginTop", "marginBottom"
 		}
 		first, _ := researchNumber(v[a])

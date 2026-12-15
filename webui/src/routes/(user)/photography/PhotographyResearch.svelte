@@ -139,21 +139,23 @@
   const metricFields = $derived(fields.data ?? []);
   const label = (id: string) => $t(('photography_research.fields.' + id) as Translations);
   const bucket = (id: string, value: string) =>
-    thirdLines.includes(id) && value !== '__missing'
-      ? $t(('photoStudy.third_' + value) as Translations)
-      : id === 'coverage'
-        ? $t('photoStudy.coverCell', { values: { x: Number(value[0]) + 1, y: Number(value[2]) + 1 } })
-        : (id === 'outlineLine' || id === 'outlineCross') && value === '0'
-          ? $t(id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers')
-          : (id === 'outlineLine' || id === 'outlineCross') && value === '1'
-            ? $t('photoStudy.near')
-            : id === 'favorite' && value !== '__missing'
-              ? $t(value === 'yes' ? 'photography_research.liked' : 'photography_research.unliked')
-              : bucketLabel(
-                  fields.data?.find((f) => f.id === id),
-                  value,
-                  $t('photography_research.missing'),
-                );
+    id === 'placement' && value !== '__missing'
+      ? $t(('photoStudy.layout_' + value) as Translations)
+      : thirdLines.includes(id) && value !== '__missing'
+        ? $t(('photoStudy.third_' + value) as Translations)
+        : id === 'coverage'
+          ? $t('photoStudy.coverCell', { values: { x: Number(value[0]) + 1, y: Number(value[2]) + 1 } })
+          : (id === 'outlineLine' || id === 'outlineCross') && value === '0'
+            ? $t(id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers')
+            : (id === 'outlineLine' || id === 'outlineCross') && value === '1'
+              ? $t('photoStudy.near')
+              : id === 'favorite' && value !== '__missing'
+                ? $t(value === 'yes' ? 'photography_research.liked' : 'photography_research.unliked')
+                : bucketLabel(
+                    fields.data?.find((f) => f.id === id),
+                    value,
+                    $t('photography_research.missing'),
+                  );
   let facets = $state.raw<ResearchResult['facets']>({});
   $effect(() => {
     if (result.data && !scope.from && !scope.to && scope.filters.length === 0) facets = result.data.facets;
