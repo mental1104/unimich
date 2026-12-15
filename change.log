@@ -1,3 +1,7 @@
+2026-12-15 | Web 探索首页以摄影研究封面和随机主题卡片导航
+- 基于 dev 1d025249b，官方 v3.4.2，无上游同步。探索 +page、ExploreHome 与中英三语文案按用户确认的原型展示可切换的摄影研究大图和每批 8 个主题，支持换一批、展开与收起。保留全站导航、另一个会话的 /photography 研究内容、旧主题统计和搜索详情。仅用当前用户的 topics 数据，原型样片未打包。无 API、数据库、SDK 或原生端变更。
+- Web v3.4.2 通过 Prettier、ESLint、tsc、Svelte 编译检查、生产构建和 13 项 Chromium 模拟接口测试（含 390px 布局）。NAS 首次返回旧入口、重启期间连接重置均触发回退，增加就绪等待后部署成功，入口与构建哈希一致。Mac 已登录 Web App 实测刷新首页显示换批和查看全部，进入研究打开 /photography 人像构图。未逐主题验收线上结果，未验证原生端。回退可从 NAS deployments/web-showcase-20261215/previous.tar.gz 恢复 Web 目录并重启 immich_server。
+
 2026-12-15 | 扩大环境人像、远景小人和群体点景的构图分析
 - 来源 dev b003a33e8，构建于 23369e83e，集成至 94a6ebb14，沿用官方 v3.4.2，无上游同步。Go application/portrait_scenic 与摄影索引、报表、查询按整体范围识别点景，新增候选约束为宽高各不超过三分之一、置信度至少 0.5、留出边距。复用已有分割轮廓补充单人，聚集多人按外框处理，保留人工排除与原有轴线判断。全身和环境可重叠，交点按 5% 和 8% 分档，按图汇总去重。规则见 server/docs/fork-framing.md。
 - ports、storage、postgres、httpapi 扩展既有 Fork 条件与可选构图证据，更新派生索引及报表至 v3。Web PortraitBoard、GearDashboard、EvidencePhoto、PortraitDistances 和 SearchPortraitSection 提供交点、线与留白、贴合与来源、详情切换和分组搜索。保留时间线可见性、版本和登记限制。未更改官方 SDK、数据库结构、视觉模型、评分、原片及原生端。

@@ -96,6 +96,6 @@ v2增加候选版本、发布长度和去重Set；不读取旧v1会话，部署/
 
 ## Web 探索的照片主题
 
-POST /api/fork/search/explore 使用 mode=topics 与 uint32 seed，一次返回有结果的开放词、双语名、照片数和最多 8 个兼容封面 ID。探索页仅显示分组、数量和占比，不加载封面。主题键为 semantic:词条ID，详情沿用 mode=page、theme、seed、anchor、after。主动选择在搜索中查看时才进入集合并新建随机顺序，翻页与查看大图期间保持种子。原固定专题的链接继续有效。
+POST /api/fork/search/explore 使用 mode=topics 与 uint32 seed，一次返回有结果的开放词、双语名、照片数和最多 8 个封面 ID。Web 探索首页使用当前账号的随机封面，摄影研究入口直达已有的 `/photography`。照片主题默认显示 8 项，可在本地换一批、展开或收起。研究内的内容主题页继续只展示分组、数量和占比。主题键为 semantic:词条ID，详情沿用 mode=page、theme、seed、anchor、after。主动选择在搜索中查看时才进入集合并新建随机顺序，翻页与查看大图期间保持种子。原固定专题的链接继续有效。
 
 封面和详情限定本人可见、未删除、在线且有效的时间线照片。按正式阈值已开放的词读取当前代际、模型和校验和一致的正式匹配，本人确认或排除优先。这里不合并文件名、OCR 或候选，数量可能小于文字搜索。仅查 PostgreSQL，不需要 ML 或旧专题向量。开放新词需同步部署 API 与 Worker。

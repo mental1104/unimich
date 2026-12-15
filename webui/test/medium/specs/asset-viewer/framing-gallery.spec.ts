@@ -266,3 +266,71 @@ test('semantic topics show aggregate counts and load photos only through search'
   await expect.poll(() => pages).toEqual(['semantic:dog']);
   await expect(page.getByRole('main').getByText('dog', { exact: true }).first()).toBeVisible();
 });
+
+test('explore home rotates featured photos, shuffles eight topics and reuses search', async ({
+  page,
+  context,
+  data,
+}) => {
+  const { assets } = await gallery(context, data);
+  const keys = [
+    'lake',
+    'forest',
+    'milky_way',
+    'golden_sunlit_snow_peaks',
+    'cat',
+    'dog',
+    'food',
+    'bridge',
+    'waterfall',
+    'flowers',
+    'snow_covered_mountains',
+    'mountains',
+    'starry_sky',
+    'blue_sky',
+    'moon',
+    'sunset',
+  ];
+  const themes = Object.fromEntries(
+    keys.map((key, i) => [
+      'semantic:' + key,
+      { zh: key, en: key, total: 3, ids: [assets[i % 3].id, assets[(i + 1) % 3].id] },
+    ]),
+  );
+  const requests: string[] = [];
+  await context.route('**/api/fork/search/explore', (route) => {
+    const { mode, theme } = route.request().postDataJSON();
+    requests.push(theme ?? mode);
+    return route.fulfill({
+      json: mode === 'topics' ? { themes } : { items: assets, total: assets.length, hasNext: false },
+    });
+  });
+  await page.goto(Route.explore());
+  const hero = page
+    .getByRole('main')
+    .locator('section')
+    .filter({ has: page.getByTestId('explore-photography') });
+  await expect(hero).toContainText('golden_sunlit_snow_peaks');
+  await hero.getByRole('button').last().click();
+  await expect(hero).toContainText('lake');
+  const block = page.getByTestId('explore-topics');
+  const links = block.getByRole('link');
+  await expect(links).toHaveCount(8);
+  const first = await links.allTextContents();
+  await block.getByRole('button').first().click();
+  await expect
+    .poll(async () => {
+      const visible = await links.allTextContents();
+      return visible.filter((x) => first.includes(x));
+    })
+    .toHaveLength(0);
+  await block.getByRole('button').last().click();
+  await expect(links).toHaveCount(16);
+  expect(requests).toEqual(['topics']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await links.filter({ hasText: 'dog' }).click();
+  await expect(page).toHaveURL(Route.themeSearch('semantic:dog'));
+  await expect.poll(() => requests.includes('semantic:dog')).toBe(true);
+});
