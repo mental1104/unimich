@@ -44,10 +44,10 @@ func structuredField(field string) (searchFilterSpec, bool) {
 		spec.operators = []string{"within"}
 	case "forkPlacement":
 		spec.operators = []string{"in"}
-		spec.choices = []string{"topLeft", "topCenter", "topRight", "middleLeft", "center", "middleRight", "bottomLeft", "bottomCenter", "bottomRight", "transition", "axisLeft", "axisRight", "axisCenter", "axisOther", "axisLeftOn", "axisRightOn", "pointTL", "pointTR", "pointBL", "pointBR", "pointCenter", "pointOther"}
+		spec.choices = []string{"topLeft", "topCenter", "topRight", "middleLeft", "center", "middleRight", "bottomLeft", "bottomCenter", "bottomRight", "transition", "axisLeft", "axisRight", "axisCenter", "axisOther", "axisLeftOn", "axisRightOn", "pointTL", "pointTR", "pointBL", "pointBR", "pointCenter", "pointOther", "pointExact", "pointNatural", "pointLeft", "pointRight", "pointUpper", "pointLower", "pointLow", "pointMid", "pointMidLow", "pointOutline"}
 	case "forkShot":
 		spec.operators = []string{"in"}
-		spec.choices = []string{"full", "waist", "close", "staffage", "environment", "figure", "multiple"}
+		spec.choices = []string{"full", "waist", "close", "staffage", "group", "environment", "figure", "multiple"}
 	case "forkPixelSize":
 		spec.operators = []string{"in"}
 	case "resolution":

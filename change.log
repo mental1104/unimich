@@ -1,3 +1,10 @@
+2026-12-15 | 扩大环境人像、远景小人和群体点景的构图分析
+- 来源 dev b003a33e8，构建于 23369e83e，集成至 94a6ebb14，沿用官方 v3.4.2，无上游同步。Go application/portrait_scenic 与摄影索引、报表、查询按整体范围识别点景，新增候选约束为宽高各不超过三分之一、置信度至少 0.5、留出边距。复用已有分割轮廓补充单人，聚集多人按外框处理，保留人工排除与原有轴线判断。全身和环境可重叠，交点按 5% 和 8% 分档，按图汇总去重。规则见 server/docs/fork-framing.md。
+- ports、storage、postgres、httpapi 扩展既有 Fork 条件与可选构图证据，更新派生索引及报表至 v3。Web PortraitBoard、GearDashboard、EvidencePhoto、PortraitDistances 和 SearchPortraitSection 提供交点、线与留白、贴合与来源、详情切换和分组搜索。保留时间线可见性、版本和登记限制。未更改官方 SDK、数据库结构、视觉模型、评分、原片及原生端。
+- Mac mini 的 Go application/httpapi race、Linux amd64 相关包 vet 与 API 构建通过，隔离 Linux arm64 容器通过 3 项存储测试。Web Prettier、ESLint、tsc、Svelte 检查、生产构建、26 项单测和 29 项模拟接口浏览器测试通过。NAS 导入 unimich-api:scenic-1215-r1，核对摘要 c5789f25780a、静态清单与探索入口，容器健康，未登录机身接口 401。清理本次 92 MiB 临时上下文和测试程序、镜像别名与传输副本，回收后 BuildKit 未释放导出文件为零。
+- 首次并行生成时机身报表 SQL 超时，索引触发 3 分钟截止。报表自动重试成功，DAG 重试约 23 秒发布。逐项对照已登记范围内的新索引、报表及缓存来源。并行的智能相簿部署包含相同 Web 补丁，摘要一致。登录 Mac Safari Web App 抽查群体、轮廓补检、低位点景分组及样片，查询返回 200。未验证主角识别精度、模型共同漏检、原生端及其他负载下首次生成耗时。
+- 若出现持续超时或错误分组，回退该提交并基于当前 dev 构建，保留并行任务的相册改动。原 API 配置见 scenic-1215/previous.yml，Web 基线见 web-scenic-20261215/previous.tar.gz，保留 v2 索引和人工反馈。
+
 2026-12-15 | Web 智能相簿默认沿用时间线人物排除
 - 来源 dev 23369e83e，沿用官方 v3.4.2，无上游同步。相册列表、智能相簿详情和范围搜索读取账号 people-timeline 偏好。people-preferences、search-manager、collection、search-preset、album-sort 使用已有 personIds.none 约束照片与视频，保留原正向人物及组合规则。封面和排序缓存按排除名单分开，过滤后临时替代封面不覆盖原选择。更新人物菜单三语及相关测试，适配默认分区侧栏。普通相簿、全局搜索、共享镜像和待整理规则不变。无 API、SDK、数据库或原生端修改。
 - Mac mini 隔离构建沿用 NAS 已部署 scenic-1215-r1 对应的 Web 和翻译补丁，保留来源差异于 20261215-smart-people/scenic.patch。本轮 Prettier、ESLint、tsc（隔离 rootDirs）、Svelte 检查、生产构建及 Chromium 31 项单测通过。Playwright 1.64.1 模拟接口最终并行 52/53 通过，目录排除等待时间线请求超时，串行复测该组 8/8 通过。NAS 静态文件清单、重启原服务后 /albums、/saved-searches、/search 入口 21d5168c68d2、健康与匿名偏好 401 核验通过。移除本轮 216 MiB 隔离目录及传输副本。

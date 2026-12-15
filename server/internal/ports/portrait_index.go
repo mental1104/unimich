@@ -28,14 +28,18 @@ type PortraitLookup func(string) (map[string]PortraitFeature, error)
 
 // PortraitGuide 按显示方向归一化。头部缺失时不估算纵向距离。
 type PortraitGuide struct {
-	Layout    string        `json:"layout"`
-	Lesson    string        `json:"lesson,omitempty"`
-	Body      OutlineGuide  `json:"body"`
-	Axis      *OutlineGuide `json:"axis,omitempty"`
-	Head      *FramingPoint `json:"head,omitempty"`
-	Eyes      bool          `json:"eyes,omitempty"`
-	Target    FramingPoint  `json:"target"`
-	Reference FramingPoint  `json:"reference"`
-	Point     bool          `json:"point,omitempty"`
-	Aligned   bool          `json:"aligned,omitempty"`
+	Scale     string         `json:"scale,omitempty"`
+	Source    string         `json:"source,omitempty"`
+	Patterns  []string       `json:"patterns,omitempty"`
+	Scenic    *PortraitGuide `json:"scenic,omitempty"`
+	Layout    string         `json:"layout"`
+	Lesson    string         `json:"lesson,omitempty"`
+	Body      OutlineGuide   `json:"body"`
+	Axis      *OutlineGuide  `json:"axis,omitempty"`
+	Head      *FramingPoint  `json:"head,omitempty"`
+	Eyes      bool           `json:"eyes,omitempty"`
+	Target    FramingPoint   `json:"target"`
+	Reference FramingPoint   `json:"reference"`
+	Point     bool           `json:"point,omitempty"`
+	Aligned   bool           `json:"aligned,omitempty"`
 }

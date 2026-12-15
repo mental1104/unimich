@@ -1,17 +1,17 @@
 <script lang="ts">
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { pointModes } from '#lib/utils/portrait-patterns.ts';
   import { portraitLabels } from '#lib/utils/search-presets.ts';
-  import { t } from 'svelte-i18n';
+  import { t, type Translations } from 'svelte-i18n';
 
-  const scenic = (s: string) => s === 'staffage' || s === 'environment';
+  const scenic = (s: string) => ['group', 'staffage', 'environment'].includes(s);
   const points = $derived(
     searchManager.filter.forkShot?.some((s) => scenic(s)) ||
       searchManager.filter.forkPlacement?.some((v) => v.startsWith('point')),
   );
+  let mode = $state(0);
   const positions = $derived(
-    points
-      ? ['pointTL', 'pointTR', 'pointBL', 'pointBR', 'pointCenter', 'pointOther']
-      : ['axisLeft', 'axisCenter', 'axisRight', 'axisLeftOn', 'axisRightOn', 'axisOther'],
+    points ? pointModes[mode].keys : ['axisLeft', 'axisCenter', 'axisRight', 'axisLeftOn', 'axisRightOn', 'axisOther'],
   );
   function toggle(key: 'forkShot' | 'forkPlacement', value: string) {
     if (key === 'forkShot' && !!points !== scenic(value)) {
@@ -35,11 +35,27 @@
 <div class="grid max-w-md gap-3">
   <p class="text-xs opacity-70">{$t('photoStudy.searchHint')}</p>
   <div class="grid grid-cols-3 gap-2" role="group" aria-label={$t('photoStudy.shot')}>
-    {#each ['close', 'waist', 'full', 'environment', 'staffage'] as shot (shot)}{@render option(
+    {#each ['close', 'waist', 'full', 'environment', 'staffage', 'group'] as shot (shot)}{@render option(
         'forkShot',
         shot,
       )}{/each}
   </div>
+  {#if points}
+    <div class="flex gap-2">
+      {#each pointModes as m, i (m.name)}
+        <button
+          type="button"
+          class="min-h-10 border-b-2 border-transparent px-2 text-sm aria-pressed:border-primary aria-pressed:text-primary"
+          aria-pressed={mode === i}
+          onclick={() => (mode = i)}
+          >{$t(
+            ('photoStudy.' + m.name) as Translations,
+          )}{#if m.keys.some((k) => searchManager.filter.forkPlacement?.includes(k))}
+            •{/if}</button
+        >
+      {/each}
+    </div>
+  {/if}
   <div
     class="grid grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:grid-cols-3"
     role="group"

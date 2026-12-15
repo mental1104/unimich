@@ -73,6 +73,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	if !ok {
 		return out, fault(domain.Unavailable, "Research index unavailable")
 	}
+	scenic := need["portraitLayout"] || need["portraitPattern"] || need["portraitLesson"] || need["shot"] || need["topic"]
 	outlines := need["placement"] || need["coverage"] || need["outlineLine"] || need["outlineCross"] || need["marginLeft"] || need["marginRight"] || need["marginTop"] || need["marginBottom"]
 	for _, key := range thirdFields {
 		outlines = outlines || need[key]
@@ -127,6 +128,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 		}
 		defer reader.Close()
 	}
+	distances := map[string]float64{}
 	photos := make([]ports.ResearchSample, 0, 1024)
 	counts := map[[2]string]int{}
 	scanned := 0
@@ -148,7 +150,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 		var extra map[string]ports.ResearchEnrichment
 		if enriched && !indexed {
 			var err error
-			extra, err = readResearchBatch(ctx, reader, actor.User.ID, keys, outlines)
+			extra, err = readResearchBatch(ctx, reader, actor.User.ID, keys, outlines || scenic)
 			if err != nil {
 				return err
 			}
@@ -173,7 +175,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 					continue
 				}
 				v["topic"] = f.Topic
-				applyGuide(v, f.Guide)
+
 				for i, key := range thirdFields {
 					if f.Thirds[i] != "" {
 						v[key] = f.Thirds[i]
@@ -185,12 +187,14 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 				if f.Shot != "" {
 					v["shot"] = f.Shot
 				}
+				selectGuide(v, requestedGuide(f.Guide, q.Filters), q.Filters)
 				if f.Scene != "" {
 					v["scene"] = f.Scene
 				}
 			} else {
 				researchEnrich(v, e)
-				portraitGuide(v, e)
+				g := portraitGuide(v, e)
+				selectGuide(v, requestedGuide(g, q.Filters), q.Filters)
 			}
 			if outlines && !indexed {
 				field := q.X
@@ -237,6 +241,12 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 					scene = portraits[p.ID].Scene
 				} else if e.Review != nil {
 					scene = e.Review.Scene
+				}
+				if indexed && q.Sort == "typical" && q.X == "portraitLayout" {
+					g := requestedGuide(portraits[p.ID].Guide, q.Filters)
+					if g != nil && g.Point && len(g.Patterns) > 0 && (g.Patterns[0] == "pointExact" || g.Patterns[0] == "pointNatural") {
+						distances[p.ID] = math.Max(math.Abs(g.Target.X-g.Reference.X), math.Abs(g.Target.Y-g.Reference.Y))
+					}
 				}
 				photos = append(photos, ports.ResearchSample{ID: p.ID, Version: p.Version, Scene: scene, X: v[q.X], Y: v[q.Y]})
 			}
@@ -305,6 +315,14 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 		an, aok := researchNumber(a.X)
 		bn, bok := researchNumber(b.X)
 		c := strings.Compare(ax, bx)
+		if ax == bx && len(distances) > 0 {
+			if distances[a.ID] < distances[b.ID] {
+				return -1
+			}
+			if distances[a.ID] > distances[b.ID] {
+				return 1
+			}
+		}
 		if q.Sort == "typical" && !(aok && bok) {
 			if categoryCounts[ax] > categoryCounts[bx] {
 				c = -1
@@ -348,8 +366,12 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			for i, p := range out.Photos {
 				proof := &ports.PhotoEvidence{}
 				enrichWithEvidence(map[string]any{}, extra[p.ID], proof)
-				if indexed && guideField(q.X) {
-					proof.Portrait = portraits[p.ID].Guide
+				if !indexed && guideField(q.X) {
+					values := map[string]any{}
+					researchEnrich(values, extra[p.ID])
+					proof.Portrait = requestedGuide(portraitGuide(values, extra[p.ID]), q.Filters)
+				} else if indexed && guideField(q.X) {
+					proof.Portrait = requestedGuide(portraits[p.ID].Guide, q.Filters)
 					proof.Outlines = selectedOutlines(extra[p.ID])
 				} else if indexed && q.X == "placement" {
 					proof.Outlines = selectedOutlines(extra[p.ID])

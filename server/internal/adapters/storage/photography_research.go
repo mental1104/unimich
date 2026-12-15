@@ -148,7 +148,7 @@ func (r *researchReader) batch(ctx context.Context, owner string, keys []ports.F
 			return nil, e
 		}
 		if entry.ID != "" {
-			if outlines && entry.Choice == nil && len(entry.Review.Picks) > 0 {
+			if outlines && entry.Choice == nil && (len(entry.Review.Picks) > 0 || hasPersonCandidate(entry.Review)) {
 				var full ports.PhotoReview
 				if len(raw) == 0 || decodeReview(raw, digest, &full) != nil {
 					full = ports.PhotoReview{}
@@ -167,6 +167,15 @@ func (r *researchReader) batch(ctx context.Context, owner string, keys []ports.F
 		}
 	}
 	return out, rows.Err()
+}
+
+func hasPersonCandidate(r ports.PhotoReview) bool {
+	for _, o := range r.Objects {
+		if o.ClassID == 0 && o.Score >= .5 {
+			return true
+		}
+	}
+	return false
 }
 
 const preferenceSchema = `CREATE TABLE IF NOT EXISTS main.blind_preferences(

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ResearchFilter } from '#lib/queries/photography.query.ts';
   import { Route } from '#lib/route.ts';
+  import { pointModes } from '#lib/utils/portrait-patterns.ts';
   import { t, type Translations } from 'svelte-i18n';
   import ExampleStage from './ExampleStage.svelte';
   import { sampleQuery, type Stats } from './visual.ts';
@@ -26,20 +27,25 @@
   let joint = $state(false);
   const studying = $derived(review && lessons.length > 0);
   const point = $derived(groups.every((r) => !r.bucket.startsWith('axis')));
-  const keys = $derived(
-    point
-      ? ['pointTL', 'pointTR', 'pointBL', 'pointBR', 'pointCenter', 'pointOther']
-      : ['axisLeft', 'axisCenter', 'axisRight', 'axisOther'],
+  let mode = $state(0);
+  const patterns = $derived(stats.groups('portraitPattern').filter((r) => r.total));
+  const pattern = $derived(
+    point && mode > 0 && !studying && patterns.some((r) => pointModes[mode].keys.includes(r.bucket)),
   );
-  const count = (key: string) => groups.find((r) => r.bucket === key)?.total ?? 0;
-  const options = $derived(studying ? lessons : groups.filter((r) => keys.includes(r.bucket)));
+  const keys = $derived(
+    point ? pointModes[pattern ? mode : 0].keys : ['axisLeft', 'axisCenter', 'axisRight', 'axisOther'],
+  );
+  const count = (key: string) => (pattern ? patterns : groups).find((r) => r.bucket === key)?.total ?? 0;
+  const options = $derived(studying ? lessons : (pattern ? patterns : groups).filter((r) => keys.includes(r.bucket)));
   const current = $derived(
     options.find((r) => r.bucket === selected) ?? options.find((r) => !r.bucket.endsWith('Other')) ?? options[0],
   );
   const aligned = $derived(
     !studying && stats.groups('portraitJoint').find((r) => r.bucket === current.bucket + 'On' && r.total),
   );
-  const field = $derived(studying ? 'portraitLesson' : joint && aligned ? 'portraitJoint' : 'portraitLayout');
+  const field = $derived(
+    studying ? 'portraitLesson' : pattern ? 'portraitPattern' : joint && aligned ? 'portraitJoint' : 'portraitLayout',
+  );
   const bucket = $derived(joint && aligned ? aligned.bucket : current.bucket);
   const query = $derived(sampleQuery(field, bucket, filters, true));
   function choose(key: string) {
@@ -79,10 +85,29 @@
       </div>
       <p class="border-s-2 border-amber-400 ps-3 text-sm/6">{label(current.bucket + 'Tip')}</p>
     {:else}
+      {#if point}
+        <div class="flex gap-2">
+          {#each pointModes as m, i (m.name)}
+            {#if !i || patterns.some((r) => m.keys.includes(r.bucket))}
+              <button
+                type="button"
+                data-testid={'mode-' + m.name}
+                aria-pressed={mode === i}
+                class="min-h-10 rounded-xl px-3 text-sm aria-pressed:bg-primary aria-pressed:text-white"
+                onclick={() => {
+                  mode = i;
+                  choose('');
+                }}>{label(m.name)}</button
+              >
+            {/if}
+          {/each}
+        </div>
+      {/if}
       <div class={'grid gap-2 ' + (point ? 'grid-cols-2' : 'grid-cols-3')}>
         {#each keys as key, i (key)}
           <button
             type="button"
+            hidden={pattern && !count(key)}
             disabled={!count(key)}
             data-testid={'layout-' + key}
             aria-pressed={current.bucket === key}
@@ -90,7 +115,7 @@
             class:col-span-3={!point && i === 3}
             onclick={() => choose(key)}
           >
-            {#if i < (point ? 4 : 3)}
+            {#if !pattern && i < (point ? 4 : 3)}
               {const x = $derived(point ? (i % 2 ? 80 : 40) : 40 + i * 20)}
               <svg class="mx-auto mb-2 w-[90%] rounded-lg bg-[#124747]" viewBox="0 0 120 78" aria-hidden="true">
                 <path d="M40 0V78M80 0V78M0 26H120M0 52H120" stroke="#96dcd9" opacity=".65" />
@@ -115,7 +140,9 @@
           onclick={() => (joint = !joint)}>{label('alsoHead')} · {aligned.total}</button
         >
       {/if}
-      <p class="text-xs/5 opacity-75">{label(point ? 'pointRule' : 'axisRule')}</p>
+      <p class="text-xs/5 opacity-75">
+        {label(pattern ? (mode === 1 ? 'lineRule' : 'precisionRule') : point ? 'pointRule' : 'axisRule')}
+      </p>
     {/if}
     <div class="flex flex-wrap justify-between gap-2 text-sm text-primary">
       <a href={Route.photoSearch(query)} target="_blank" rel="noopener">{$t('photography_research.photos')} →</a>

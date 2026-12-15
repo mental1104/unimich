@@ -17,7 +17,7 @@ func (r *researchReader) PortraitSources(ctx context.Context) (map[string]map[st
  json_array(p.snow,p.portrait,cast(p.analysis AS TEXT),r.detail,f.snowLabel,f.portraitLabel,f.x,f.y,c.role,cast(c.points AS TEXT))
  FROM snapshot.photos p LEFT JOIN snapshot.reviews r USING(owner,id,version)
  LEFT JOIN feedback f USING(owner,id,version) LEFT JOIN review_choices c USING(owner,id,version)
- WHERE f.portraitLabel IN ('yes','example') OR (p.portrait>=0.35 AND coalesce(f.portraitLabel,'')!='no') LIMIT 500001`)
+ WHERE f.portraitLabel IN ('yes','example') OR ((p.portrait>=0.35 OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(r.summary) THEN r.summary END,'$.objects') o WHERE json_extract(o.value,'$.classId')=0 AND json_extract(o.value,'$.score')>=0.5)) AND coalesce(f.portraitLabel,'')!='no') LIMIT 500001`)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (r *researchReader) PortraitSources(ctx context.Context) (map[string]map[st
 	return out, rows.Err()
 }
 
-const portraitFile = "portrait-v2.json"
+const portraitFile = "portrait-v3.json"
 
 func (s *FramingIndex) LoadPortraits() (*ports.PortraitSnapshot, error) {
 	if !filepath.IsAbs(s.root) {

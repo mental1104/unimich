@@ -25,6 +25,10 @@ for (const width of [1440, 640]) {
     const right = panel.getByRole('button', { name: 'photoStudy.layout_pointBR', exact: true });
     await right.click();
     await expect(right).toHaveAttribute('aria-pressed', 'true');
+    await panel.getByRole('button', { name: 'photoStudy.lines', exact: true }).click();
+    const low = panel.getByRole('button', { name: 'photoStudy.layout_pointLow', exact: true });
+    await low.click();
+    await expect(low).toHaveAttribute('aria-pressed', 'true');
     await waist.click();
     await expect(small).toHaveAttribute('aria-pressed', 'false');
     await expect(layout).toHaveAttribute('aria-pressed', 'false');

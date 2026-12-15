@@ -322,7 +322,11 @@
     {#snippet overlays()}
       {#if review?.showThirds && canReview && !sharedLink && visibleImageReady}
         {#if distances.data && !distances.isFetching}
-          <PortraitDistances guide={distances.data} width={overlaySize.width} height={overlaySize.height} />
+          {#key asset.id}<PortraitDistances
+              guide={distances.data}
+              width={overlaySize.width}
+              height={overlaySize.height}
+            />{/key}
         {:else}<span
             class="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit rounded-xl bg-black/75 px-3 py-2 text-sm text-white"
             >{$t(distances.isFetching ? 'loading' : 'photoStudy.noGuide')}</span

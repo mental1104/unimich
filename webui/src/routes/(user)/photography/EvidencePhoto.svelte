@@ -61,6 +61,8 @@
   const annotation = $derived.by(() => {
     if (evidence?.portraitGuide) {
       const g = evidence.portraitGuide;
+      if (g.source === 'group') return $t('photoStudy.groupHint');
+      if (g.source === 'outline') return $t('photoStudy.outlineHint');
       return $t(
         g.point
           ? 'photoStudy.pointHint'

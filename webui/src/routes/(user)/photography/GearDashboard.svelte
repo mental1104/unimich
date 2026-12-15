@@ -208,7 +208,7 @@
     {:else if portrait}
       <div class="mb-4 flex flex-wrap items-center gap-3" data-testid="portrait-study">
         <div class="flex flex-wrap rounded-xl bg-subtle p-1 text-sm">
-          {#each ['all', 'waist', 'full', 'environment', 'staffage'] as id (id)}
+          {#each ['all', 'waist', 'full', 'environment', 'staffage', 'group'] as id (id)}
             <button
               type="button"
               data-testid={'shot-' + id}

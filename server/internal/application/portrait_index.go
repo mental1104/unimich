@@ -152,9 +152,14 @@ func portraitQuery(q ports.ResearchQuery, need map[string]bool) bool {
 	return false
 }
 func portraitMatches(p ports.PortraitFeature, filters []ports.ResearchFilter) bool {
+	p.Guide = requestedGuide(p.Guide, filters)
 	for _, f := range filters {
 		var v string
 		switch f.Field {
+		case "portraitPattern":
+			if p.Guide != nil && slices.Contains(p.Guide.Patterns, f.Bucket) {
+				v = f.Bucket
+			}
 		case "portraitLayout", "portraitJoint", "portraitLesson":
 			if p.Guide != nil {
 				switch f.Field {
@@ -170,6 +175,9 @@ func portraitMatches(p ports.PortraitFeature, filters []ports.ResearchFilter) bo
 			}
 		case "shot":
 			v = p.Shot
+			if p.Guide != nil && p.Guide.Scale == f.Bucket {
+				v = f.Bucket
+			}
 		case "placement":
 			v = p.Placement
 		case "scene":

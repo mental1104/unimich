@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("portrait-v2:"+keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("portrait-v3:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -211,7 +211,7 @@ func (s *Framing) refreshReport(ctx context.Context, id string) error {
 				if changed.accepts(p) {
 					v := p.Values
 					researchEnrich(v, extra[p.ID])
-					portraitGuide(v, extra[p.ID])
+					v["guide"] = portraitGuide(v, extra[p.ID])
 					outlineMetrics(v, extra[p.ID], "", nil)
 					v["shutter"] = researchShutter(p.Shutter)
 					for _, key := range []string{"focal", "iso"} {
@@ -280,7 +280,7 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 	var prefixes []string
 	if v["topic"] == "portrait" || v["topic"] == "snow+portrait" {
 		shots := []string{"all"}
-		if shot, ok := v["shot"].(string); ok && (shot == "waist" || shot == "full" || shot == "environment" || shot == "staffage") {
+		if shot, ok := v["shot"].(string); ok && (shot == "waist" || shot == "full" || shot == "environment" || shot == "staffage" || shot == "group") {
 			shots = append(shots, shot)
 		}
 		focal := researchBucket("focal", v["focal"])
@@ -304,6 +304,31 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 	for _, key := range []string{"portraitLayout", "portraitJoint", "portraitLesson"} {
 		if b, ok := v[key].(string); ok {
 			increment(key, b)
+		}
+	}
+	if g, _ := v["guide"].(*ports.PortraitGuide); g != nil {
+		if g.Point {
+			for _, tag := range g.Patterns {
+				increment("portraitPattern", tag)
+			}
+		}
+		// 环境景别独立计数，避免全身照片在总数中出现两次。
+		if s := g.Scenic; s != nil {
+			bands := []string{"all"}
+			if focal := researchBucket("focal", v["focal"]); focal != researchMissing {
+				bands = append(bands, focal)
+			}
+			for _, band := range bands {
+				prefix := "portrait/" + s.Scale + "/" + band + "/"
+				add(prefix+"camera", researchBucket("camera", v["camera"]))
+				add(prefix+"portraitLayout", s.Layout)
+				if s.Lesson != "" {
+					add(prefix+"portraitLesson", s.Lesson)
+				}
+				for _, tag := range s.Patterns {
+					add(prefix+"portraitPattern", tag)
+				}
+			}
 		}
 	}
 	for _, key := range []string{"thirdLeft", "thirdRight", "thirdTop", "thirdBottom", "placement"} {

@@ -415,6 +415,8 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     for (const [key, values] of sourceRows) Object.assign(rows, { [prefix + key]: values });
   }
   Object.assign(rows, {
+    'portrait/group/all/portraitLayout': { pointBR: d },
+    'portrait/group/all/portraitPattern': { pointLow: c, pointNatural: d },
     'portrait/full/all/portraitLayout': { axisLeft: d, axisCenter: c },
     'portrait/full/all/portraitJoint': { axisLeftOn: c },
     'portrait/full/all/portraitLesson': { axisGap: d },
@@ -523,6 +525,11 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
       { field: 'placement', bucket: 'bottomCenter' },
     ]);
   await expect(page.getByTestId('sample-focal')).toHaveText('40 mm');
+  await page.getByTestId('shot-group').click();
+  await page.getByTestId('mode-lines').click();
+  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitPattern', bucket: 'pointLow' });
+  await page.getByTestId('mode-precision').click();
+  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitPattern', bucket: 'pointNatural' });
   await page.getByTestId('shot-full').click();
   await expect(page.getByTestId('portrait-focal')).toHaveValue('all');
   await expect

@@ -13,7 +13,7 @@ const (
 	guideTolerance = .05
 )
 
-func portraitGuide(v map[string]any, e ports.ResearchEnrichment) *ports.PortraitGuide {
+func bodyGuide(v map[string]any, e ports.ResearchEnrichment) *ports.PortraitGuide {
 	a := e.Frame.Analysis
 	if a == nil || (v["topic"] != "portrait" && v["topic"] != "snow+portrait") || v["shot"] == "multiple" || e.Frame.Manual != nil || e.Review != nil && e.Review.Choice != nil {
 		return nil
@@ -58,28 +58,8 @@ func portraitGuide(v map[string]any, e ports.ResearchEnrichment) *ports.Portrait
 	}
 	// 横卧或横向占据大范围的主体不能只由高度判成点景。
 	if b.Height <= scenicHeight && b.Width <= scenicHeight {
-		v["shot"] = "environment"
-		if b.Height <= staffageHeight && b.Width <= staffageHeight {
-			v["shot"] = "staffage"
-		}
-		g.Point = true
-		ix, iy := 0, 0
-		if g.Target.X > .5 {
-			ix = 1
-		}
-		if g.Target.Y > .5 {
-			iy = 1
-		}
-		g.Reference = pt(float64(ix+1)/3, float64(iy+1)/3)
-		dx, dy := math.Abs(g.Target.X-g.Reference.X), math.Abs(g.Target.Y-g.Reference.Y)
-		g.Layout = "pointOther"
-		if math.Max(dx, dy) <= guideTolerance {
-			g.Layout = [4]string{"pointTL", "pointTR", "pointBL", "pointBR"}[2*iy+ix]
-		} else if math.Abs(g.Target.X-.5) <= guideTolerance && math.Abs(g.Target.Y-.5) <= guideTolerance {
-			g.Layout = "pointCenter"
-		} else if math.Max(dx, dy) <= .115 {
-			g.Lesson = "pointGap"
-		}
+		pointGuide(g)
+		v["shot"] = g.Scale
 	} else {
 		if v["shot"] == "environment" {
 			v["shot"] = "figure"
@@ -131,7 +111,6 @@ func portraitGuide(v map[string]any, e ports.ResearchEnrichment) *ports.Portrait
 			g.Lesson = "axisGap"
 		}
 	}
-	applyGuide(v, g)
 	return g
 }
 func applyGuide(v map[string]any, g *ports.PortraitGuide) {
@@ -147,5 +126,5 @@ func applyGuide(v map[string]any, g *ports.PortraitGuide) {
 	}
 }
 func guideField(id string) bool {
-	return id == "portraitLayout" || id == "portraitJoint" || id == "portraitLesson"
+	return id == "portraitPattern" || id == "portraitLayout" || id == "portraitJoint" || id == "portraitLesson"
 }

@@ -2,7 +2,9 @@
   import type { PortraitGuide } from '#lib/queries/framing.query.ts';
   import { t } from 'svelte-i18n';
 
-  let { guide: g, width: w, height: h }: { guide: PortraitGuide; width: number; height: number } = $props();
+  let { guide: primary, width: w, height: h }: { guide: PortraitGuide; width: number; height: number } = $props();
+  let scenic = $state(false);
+  const g = $derived(scenic && primary.scenic ? primary.scenic : primary);
   const x = $derived(g.target.x * w),
     y = $derived(g.target.y * h);
   const u = $derived(g.reference.x * w),
@@ -30,7 +32,7 @@
     {/each}
     <path d={'M' + u + ' 0V' + h + 'M0 ' + v + 'H' + w} stroke="#68e6d5" opacity=".9" stroke-width="1.7" />
     <circle cx={u} cy={v} r="6" stroke-width="2" stroke="#68e6d5" />
-    {#if g.axis}
+    {#if g.axis && !g.point}
       <line
         x1={g.axis.from.x * w}
         y1={g.axis.from.y * h}
@@ -75,6 +77,18 @@
     >
     {#if g.point || g.head}<span class="rounded-full bg-black/75 px-2 py-1"
         >{$t(g.reference.y < 0.5 ? 'photoStudy.upperLine' : 'photoStudy.lowerLine')} {dy}</span
+      >{/if}
+    {#if primary.scenic}<button
+        type="button"
+        class="pointer-events-auto min-h-9 rounded-full bg-black/80 px-3 text-white"
+        aria-pressed={scenic}
+        onclick={(event) => {
+          event.stopPropagation();
+          scenic = !scenic;
+        }}>{scenic ? $t('photoStudy.torso') : $t('gear.shot_environment')} ⇄</button
+      >{/if}
+    {#if g.source === 'group' || g.source === 'outline'}<span class="rounded-full bg-black/75 px-2 py-1"
+        >{$t(g.source === 'group' ? 'gear.shot_group' : 'photoStudy.layout_pointOutline')}</span
       >{/if}
   </div>
   {#if g.lesson === 'footTight'}

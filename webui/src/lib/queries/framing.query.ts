@@ -11,6 +11,9 @@ export type FramingMode = (typeof framingModes)[number];
 export type Topic = (typeof framingTopics)[number];
 export type Label = 'yes' | 'no' | 'unsure' | 'example';
 export type PortraitGuide = {
+  source?: 'pose' | 'outline' | 'group';
+  scenic?: PortraitGuide;
+  patterns?: string[];
   body: { from: Point; to: Point };
   axis?: { from: Point; to: Point };
   target: Point;
