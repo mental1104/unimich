@@ -107,10 +107,11 @@ test('Photo review keeps its three activities while Explore themes open composit
   const { assets, requests } = await gallery(context, data);
   await page.goto(Route.explore());
   const main = page.getByRole('main');
-  await expect(main.getByRole('link', { name: 'explore_all_photos', exact: true })).toBeVisible();
+  await expect(main.getByTestId('explore-photography')).toBeVisible();
   expect(requests).toHaveLength(0);
   const nav = page.getByRole('navigation', { name: 'primary' });
   await expect(nav.getByRole('link', { name: 'photography.title', exact: true })).toHaveCount(0);
+  await main.getByTestId('explore-photography').click();
   await expect(main.getByRole('heading', { name: 'photography_research.title' })).toBeVisible();
   await main.getByRole('button', { name: 'photography_research.composition', exact: true }).click();
   await expect(main.getByRole('link', { name: 'photography.subjects', exact: true })).toHaveAttribute(

@@ -118,6 +118,9 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			}
 		}
 		for _, p := range batch {
+			if !domain.HasCaptureExposure(p.Aperture, p.Shutter) {
+				continue
+			}
 			v := p.Values
 			for _, id := range []string{"focal", "aperture", "iso", "temperature"} {
 				if n, ok := researchNumber(v[id]); !ok || n <= 0 {

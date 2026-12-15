@@ -205,3 +205,20 @@ func TestPhotographyRejectsSharedLink(t *testing.T) {
 		t.Fatal("shared link entered research")
 	}
 }
+
+func TestPhotographyExcludesInvalidCaptureEXIFFromAllResults(t *testing.T) {
+	f := researchTestFixture()
+	for i, ex := range [][2]string{{"", ""}, {"0", "1/125"}, {"NaN", "1/125"}, {"Infinity", "1/125"}, {"4", "0"}, {"4", "1/0"}, {"4", "unknown"}} {
+		f.rows = append(f.rows, ports.ResearchPhoto{ID: researchID(100 + i), Version: "v1", Aperture: ex[0], Shutter: ex[1], Values: map[string]any{"focal": 35.0, "camera": "screenshot"}})
+	}
+	s := NewFraming(f, f)
+	for _, x := range []string{"focal", "equivalentFocal", "subjectArea"} {
+		r, err := s.Research(t.Context(), researchActor("owner"), ports.ResearchQuery{X: x, Sort: "random", Limit: 100})
+		if err != nil || r.Total != 5 || r.Matched != 5 || len(r.Photos) != 5 {
+			t.Fatalf("invalid EXIF in %s: %+v %v", x, r, err)
+		}
+		if _, ok := r.Facets["camera"]["screenshot"]; ok {
+			t.Fatal("invalid EXIF polluted facets")
+		}
+	}
+}

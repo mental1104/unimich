@@ -11,5 +11,5 @@ export const load = (async ({ url }) => {
     redirect(307, Route.explore(theme === 'snow' ? '雪山' : '人像照片') + '&review=1');
   }
   const $t = await getFormatter();
-  return { meta: { title: $t('photography.title') } };
+  return { meta: { title: $t('photography_research.entry') } };
 }) satisfies PageLoad;

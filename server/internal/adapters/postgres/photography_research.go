@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/jackc/pgx/v5"
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"strings"
 )
@@ -46,13 +47,14 @@ func (s *MediaStore) ScanResearch(ctx context.Context, owner string, fields []st
 	rows, err := tx.Query(ctx, `SELECT a.id::text,
  md5(encode(a.checksum,'hex') || ':' || a."isEdited"::text || ':' || coalesce(f."updateId"::text,'')),
  coalesce(ex."fNumber"::text,''),coalesce(ex."exposureTime",''),jsonb_build_object(`+strings.Join(projection, ",")+`)
- FROM asset a LEFT JOIN asset_exif ex ON ex."assetId"=a.id
+ FROM asset a JOIN asset_exif ex ON ex."assetId"=a.id
  LEFT JOIN asset_file f ON f."assetId"=a.id AND f.type='preview' AND f."isEdited"=a."isEdited"`+joins+`
  WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active'
  AND a."deletedAt" IS NULL AND NOT a."isOffline"
+ AND ex."fNumber">0 AND ex."fNumber"<'Infinity'::float8 AND nullif(btrim(ex."exposureTime",E' \t\n\r'),'') IS NOT NULL
  AND (nullif($2,'')::date IS NULL OR a."localDateTime">=nullif($2,'')::date)
  AND (nullif($3,'')::date IS NULL OR a."localDateTime"<nullif($3,'')::date+1)
- ORDER BY a.id LIMIT 500001`, owner, from, to)
+ ORDER BY a.id`, owner, from, to)
 
 	if err != nil {
 		return err
@@ -64,6 +66,10 @@ func (s *MediaStore) ScanResearch(ctx context.Context, owner string, fields []st
 		var raw []byte
 		if err = rows.Scan(&p.ID, &p.Version, &p.Aperture, &p.Shutter, &raw); err != nil {
 			return err
+		}
+		// 与已有摄影 DAG/单张复盘共用严格口径；仅有型号或零分母不能授予资格。
+		if !domain.HasCaptureExposure(p.Aperture, p.Shutter) {
+			continue
 		}
 		if err = json.Unmarshal(raw, &p.Values); err != nil {
 			return err

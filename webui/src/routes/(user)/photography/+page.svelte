@@ -15,7 +15,7 @@
   const review = $derived(reviewTopics.find((name) => name === selected));
 </script>
 
-<UserPageLayout title={review ? $t(`photography.${review}`) : $t('photography.title')}>
+<UserPageLayout title={review ? $t(`photography.${review}`) : $t('photography_research.entry')}>
   {#snippet buttons()}
     <a
       href={review ? Route.photography() : Route.explore()}

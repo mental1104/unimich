@@ -13,6 +13,7 @@ import (
 	"github.com/mental1104/immich/server/internal/config"
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -66,10 +67,31 @@ func run() error {
 	s := application.NewFraming(source, storage.NewFramingIndex(*root))
 	actor := domain.Actor{User: domain.User{ID: owner}}
 	var baseline, valid int
-	err = pool.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE ex."focalLength">0 AND ex."focalLength"<'Infinity'::float8) FROM asset a LEFT JOIN asset_exif ex ON ex."assetId"=a.id WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"`, owner).Scan(&baseline, &valid)
+	// 独立读取原始 EXIF，使用既有领域校验，不把无 EXIF/无效曝光的截图计入总体。
+	baselineRows, err := pool.Query(ctx, `SELECT coalesce(ex."fNumber"::text,''),coalesce(ex."exposureTime",''),ex."focalLength" FROM asset a JOIN asset_exif ex ON ex."assetId"=a.id WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"`, owner)
 	if err != nil {
 		return err
 	}
+	for baselineRows.Next() {
+		var aperture, shutter string
+		var focal *float64
+		if err = baselineRows.Scan(&aperture, &shutter, &focal); err != nil {
+			baselineRows.Close()
+			return err
+		}
+		if domain.HasCaptureExposure(aperture, shutter) {
+			baseline++
+			if focal != nil && *focal > 0 && !math.IsInf(*focal, 0) && !math.IsNaN(*focal) {
+				valid++
+			}
+		}
+	}
+	err = baselineRows.Err()
+	baselineRows.Close()
+	if err != nil {
+		return err
+	}
+
 	pairs := [][2]string{{"focal", ""}, {"focal", "subjectArea"}, {"focal", "shot"}, {"topic", "subjectX"}, {"rating", "thirds"}, {"year", "subjectX"}, {"brightness", ""}, {"ev", "bandMean"}, {"metering", "subjectDelta"}, {"iso", "light"}, {"equivalentFocal", ""}}
 	if *profile {
 		pairs = [][2]string{{"focal", ""}, {"focal", "subjectArea"}, {"brightness", ""}}

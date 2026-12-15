@@ -1,7 +1,7 @@
 {
   "photography_research": {
     "asc": "Low to high",
-    "caution": "Only your currently visible, online timeline photographs are included. Missing values remain separate. Topics consume existing portrait and snow candidates and annotations, with overlap. Rule deviation and model confidence do not measure photograph quality. Bursts, subjects and equipment bias statistics; correlation does not establish causation.",
+    "caution": "Only your visible, online timeline photographs with valid aperture and shutter EXIF are included. Missing values remain separate. Topics consume existing portrait and snow candidates and annotations, with overlap. Rule deviation and model confidence do not measure photograph quality. Bursts, subjects and equipment bias statistics; correlation does not establish causation.",
     "clear_selection": "Clear selection",
     "composition": "Composition and space",
     "coverage": "Samples {total} · Jointly valid {valid} ({percent}%) · Missing primary {missingX} · Missing cross {missingY}",
@@ -80,7 +80,9 @@
     "to": "Through",
     "typical": "Typical (near median for numbers)",
     "bucket_version": "Bucket definition version",
-    "unbounded": "Any date"
+    "unbounded": "Any date",
+    "entry": "Photography exploration",
+    "entry_hint": "Study capture habits, composition, space, light and exposure."
   },
   "photography": {
     "title": "Photo review",

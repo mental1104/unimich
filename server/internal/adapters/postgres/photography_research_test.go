@@ -35,7 +35,7 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
  CREATE TEMP TABLE fork_asset_capture(asset_id uuid PRIMARY KEY,source_revision text,compensation_ev float8,wb_mode text,temperature_k int,focus_mode text,metering_mode text);
  CREATE TEMP TABLE fork_asset_histogram(asset_id uuid PRIMARY KEY,source_revision text,pixel_count bigint,luma_bins int[],luma0_ratio float8,luma255_ratio float8,pixel_source text,color_space text,algorithm_version int);
  CREATE FUNCTION public.fork_capture_revision(a asset) RETURNS text LANGUAGE sql AS $$ SELECT a.id::text $$;
- INSERT INTO asset(id,"ownerId") SELECT ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'00000000-0000-4000-8000-000000000099' FROM generate_series(1,12) n;
+ INSERT INTO asset(id,"ownerId") SELECT ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'00000000-0000-4000-8000-000000000099' FROM generate_series(1,21) n;
  INSERT INTO asset_exif SELECT id,'maker','camera','lens',35,4,'1/125',100,4 FROM asset;
  INSERT INTO fork_asset_capture(asset_id,source_revision,compensation_ev) SELECT id,id::text,0 FROM asset;
  INSERT INTO fork_asset_histogram VALUES('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',10,ARRAY[5,5],0.5,0,'preview','srgb',1);
@@ -49,7 +49,16 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
  UPDATE asset SET "localDateTime"='2025-01-01' WHERE id::text LIKE '%000009';
  UPDATE fork_asset_capture SET source_revision='stale' WHERE asset_id::text LIKE '%000010';
  UPDATE asset SET "isEdited"=true WHERE id::text LIKE '%000011';
- DELETE FROM asset_exif WHERE "assetId"::text LIKE '%000012';`)
+ DELETE FROM asset_exif WHERE "assetId"::text LIKE '%000012';
+ UPDATE asset_exif SET "fNumber"=NULL WHERE "assetId"::text LIKE '%000013';
+ UPDATE asset_exif SET "fNumber"=0 WHERE "assetId"::text LIKE '%000014';
+ UPDATE asset_exif SET "fNumber"='Infinity' WHERE "assetId"::text LIKE '%000015';
+ UPDATE asset_exif SET "fNumber"='NaN' WHERE "assetId"::text LIKE '%000016';
+ UPDATE asset_exif SET "exposureTime"='1/0' WHERE "assetId"::text LIKE '%000017';
+ UPDATE asset_exif SET "exposureTime"='0' WHERE "assetId"::text LIKE '%000018';
+ UPDATE asset_exif SET "exposureTime"=' ' WHERE "assetId"::text LIKE '%000019';
+ UPDATE asset_exif SET "exposureTime"='not-a-time' WHERE "assetId"::text LIKE '%000020';
+ UPDATE asset_exif SET "focalLength"=NULL WHERE "assetId"::text LIKE '%000021';`)
 	defer pool.Exec(context.Background(), `DROP FUNCTION public.fork_capture_revision(asset)`)
 	store := &MediaStore{pool: pool}
 	rows := []ports.ResearchPhoto{}
@@ -65,10 +74,13 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 		t.Fatal(rows[0])
 	}
 	for _, p := range rows {
+		if p.ID >= "00000000-0000-4000-8000-000000000012" && p.ID <= "00000000-0000-4000-8000-000000000020" {
+			t.Fatal("invalid capture EXIF entered research", p.ID)
+		}
 		if p.ID == "00000000-0000-4000-8000-000000000010" && p.Values["ev"] != nil {
 			t.Fatal("stale capture leaked")
 		}
-		if p.ID == "00000000-0000-4000-8000-000000000012" && p.Values["focal"] != nil {
+		if p.ID == "00000000-0000-4000-8000-000000000021" && p.Values["focal"] != nil {
 			t.Fatal("missing exif fabricated")
 		}
 	}
