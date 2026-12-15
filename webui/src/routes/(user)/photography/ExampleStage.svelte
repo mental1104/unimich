@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusTrap } from '#lib/actions/focus-trap.ts';
   import AssetViewer from '#lib/components/asset-viewer/AssetViewer.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -9,6 +10,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { on } from 'svelte/events';
   import EvidencePhoto from './EvidencePhoto.svelte';
 
   let {
@@ -75,47 +77,92 @@
     if (assetId === photo?.id) void mainInfo.refetch();
     refresh();
   }
+  // 详情的 Escape 会在冒泡阶段关闭查看器，提前判断避免一次退出两层。
+  $effect(() => {
+    if (!expanded) return;
+    return on(
+      globalThis,
+      'keydown',
+      (e) => {
+        if (!(e instanceof KeyboardEvent) || asset) return;
+        switch (e.key) {
+          case 'Escape': {
+            expanded = false;
+            break;
+          }
+          case 'ArrowLeft': {
+            step(-1);
+            break;
+          }
+          case 'ArrowRight': {
+            step(1);
+            break;
+          }
+        }
+      },
+      { capture: true },
+    );
+  });
   onDestroy(() => {
     request?.abort();
     if (asset) assetViewerManager.showAssetViewer(false);
   });
 </script>
 
+{#snippet preview()}
+  {#if photo}{#key photo.id}<EvidencePhoto
+        {owner}
+        {field}
+        {photo}
+        {bucket}
+        {hidden}
+        open={studio ? show : undefined}
+        onRatio={studio ? (value) => (ratio = value) : undefined}
+      />{/key}
+  {:else}<div class="grid h-full place-items-center rounded-2xl bg-subtle text-sm">
+      {#if result.isError}<button type="button" onclick={() => result.refetch()}>{$t('retry')}</button
+        >{:else}{result.isPending ? $t('loading') : $t('nothing_here_yet')}{/if}
+    </div>{/if}
+  {#if studio && photo}
+    <button
+      type="button"
+      class="tool top-3 right-3"
+      aria-label={$t(expanded ? 'close' : 'photoStudy.expand')}
+      aria-pressed={expanded}
+      onclick={() => (expanded = !expanded)}>{expanded ? '×' : '⛶'}</button
+    >
+    {#if photos.length > 1}
+      <button type="button" class="tool top-1/2 left-2" aria-label={$t('previous')} onclick={() => step(-1)}>‹</button>
+      <button type="button" class="tool top-1/2 right-2" aria-label={$t('next')} onclick={() => step(1)}>›</button>
+    {/if}{/if}
+{/snippet}
+
 <div class="min-w-0" data-testid="samples">
   <div
-    style:aspect-ratio={studio && !expanded ? Math.min(1.25, ratio) : undefined}
-    class={studio
-      ? expanded
-        ? 'fixed inset-0 z-50 bg-black p-2'
-        : 'relative max-h-[clamp(330px,53dvh,760px)] min-h-[320px] w-full'
-      : 'h-[clamp(300px,45vh,540px)]'}
+    style:aspect-ratio={studio ? Math.min(1.25, ratio) : undefined}
+    class={studio ? 'relative max-h-[clamp(330px,53dvh,760px)] min-h-[320px] w-full' : 'h-[clamp(300px,45vh,540px)]'}
   >
-    {#if photo}{#key photo.id}<EvidencePhoto
-          {owner}
-          {field}
-          {photo}
-          {bucket}
-          {hidden}
-          open={studio ? show : undefined}
-          onRatio={studio ? (value) => (ratio = value) : undefined}
-        />{/key}
-    {:else}<div class="grid h-full place-items-center rounded-2xl bg-subtle text-sm">
-        {#if result.isError}<button type="button" onclick={() => result.refetch()}>{$t('retry')}</button
-          >{:else}{result.isPending ? $t('loading') : $t('nothing_here_yet')}{/if}
-      </div>{/if}
-    {#if studio && photo}
-      <button
-        type="button"
-        class="tool top-3 right-3"
-        aria-label={$t(expanded ? 'close' : 'photoStudy.expand')}
-        aria-pressed={expanded}
-        onclick={() => (expanded = !expanded)}>{expanded ? '×' : '⛶'}</button
-      >
-      {#if photos.length > 1}
-        <button type="button" class="tool top-1/2 left-2" aria-label={$t('previous')} onclick={() => step(-1)}>‹</button
+    {#if expanded}
+      <!-- 保留原位尺寸，跳出主内容的层叠上下文。详情查看器打开时让出顶层。 -->
+      <Portal target="body">
+        <div
+          data-testid="portrait-fullscreen"
+          role="dialog"
+          aria-modal="true"
+          aria-label={$t('photoStudy.expand')}
+          use:focusTrap
+          class="fixed inset-0 z-50 overflow-hidden bg-black p-2 text-white"
+          class:invisible={!!asset}
+          inert={!!asset}
         >
-        <button type="button" class="tool top-1/2 right-2" aria-label={$t('next')} onclick={() => step(1)}>›</button>
-      {/if}{/if}
+          {@render preview()}
+        </div>
+      </Portal>
+    {:else if studio}
+      <div class="absolute inset-0 overflow-hidden" data-testid="portrait-frame">{@render preview()}</div>
+    {:else}
+      {@render preview()}
+    {/if}
   </div>
   {#if photo}
     {const p = $derived(photo)}
@@ -163,25 +210,7 @@
       </div>
     {/if}{/if}
 </div>
-<svelte:window
-  onkeydown={(e) => {
-    if (!expanded || asset) return;
-    switch (e.key) {
-      case 'Escape': {
-        expanded = false;
-        break;
-      }
-      case 'ArrowLeft': {
-        step(-1);
-        break;
-      }
-      case 'ArrowRight': {
-        step(1);
-        break;
-      }
-    }
-  }}
-/>
+
 {#if asset}<Portal target="body"
     ><AssetViewer
       cursor={{ current: asset }}

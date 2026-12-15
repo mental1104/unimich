@@ -96,13 +96,17 @@
         />
       {/if}
       {#if g.point}
-        <circle
-          cx={x}
-          cy={y}
-          r={Math.max(10, Math.max((g.body.to.y - g.body.from.y) * h, (g.body.to.x - g.body.from.x) * w) * 0.58)}
-          stroke-width="2"
-          stroke="#ffc56b"
-        />
+        {const left = $derived(g.body.from.x * w)}
+        {const right = $derived(g.body.to.x * w)}
+        {const top = $derived(g.body.from.y * h)}
+        {const edge = $derived(Math.min(18, (right - left) * 0.28, (foot - top) * 0.28))}
+        <g data-testid="portrait-bounds" stroke="#ffc56b" stroke-width="2" stroke-linecap="round">
+          {#each [[left, top, 1, 1], [right, top, -1, 1], [right, foot, -1, -1], [left, foot, 1, -1]] as corner, i (i)}
+            <path
+              d={'M' + (corner[0] + corner[2] * edge) + ' ' + corner[1] + 'H' + corner[0] + 'v' + corner[3] * edge}
+            />
+          {/each}
+        </g>
       {:else if g.head}
         <circle cx={g.head.x * w} cy={y} r="7" stroke="#ffc56b" stroke-width="2" />
       {/if}

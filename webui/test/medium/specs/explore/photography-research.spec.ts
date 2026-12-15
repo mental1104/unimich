@@ -504,6 +504,16 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
                 ? -23
                 : 5.33,
             evidence: {
+              portraitGuide:
+                q.x === 'portraitLayout'
+                  ? {
+                      point: true,
+                      layout: 'pointBR',
+                      target: { x: 0.67, y: 0.65 },
+                      reference: { x: 2 / 3, y: 2 / 3 },
+                      body: { from: { x: 0.62, y: 0.5 }, to: { x: 0.72, y: 0.8 } },
+                    }
+                  : undefined,
               anchor: point,
               subject: point,
               review: true,
@@ -545,6 +555,12 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitPattern', bucket: 'pointLow' });
   await page.getByTestId('mode-precision').click();
   await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitPattern', bucket: 'pointNatural' });
+  await page.route('**/api/assets/*/thumbnail**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="teal"/></svg>',
+    }),
+  );
   await page.getByTestId('shot-full').click();
   await expect(page.getByTestId('portrait-focal')).toHaveValue('all');
   await expect
@@ -556,6 +572,22 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     ]);
   const film = page.getByTestId('portrait-film').getByRole('button');
   await film.nth(1).click();
+  await expect(page.getByTestId('portrait-bounds')).toBeVisible();
+  await expect
+    .poll(() =>
+      page.getByTestId('portrait-frame').evaluate((el) => {
+        const frame = el.getBoundingClientRect(),
+          img = el.querySelector('img')!.getBoundingClientRect();
+        return (
+          img.height > 0 &&
+          img.width < img.height &&
+          img.top >= frame.top - 1 &&
+          img.bottom <= frame.bottom + 1 &&
+          img.bottom <= document.querySelector('[data-testid="portrait-film"]')!.getBoundingClientRect().top
+        );
+      }),
+    )
+    .toBe(true);
   await page.getByTestId('evidence').click();
   await expect(page.locator('#immich-asset-viewer')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -564,8 +596,33 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await film.first().dblclick();
   await expect(page.locator('#immich-asset-viewer')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'photoStudy.expand' }).click();
+  const expand = page.getByRole('button', { name: 'photoStudy.expand' });
+  await expand.click();
+  const fullscreen = page.getByTestId('portrait-fullscreen');
+  await expect(fullscreen).toBeVisible();
+  // 检查顶栏和侧栏位置的真实命中元素，仅检查浮层尺寸不能发现遮挡。
+  await expect
+    .poll(() =>
+      fullscreen.evaluate((el) =>
+        [
+          [5, 5],
+          [5, innerHeight / 2],
+          [innerWidth - 5, 5],
+        ].every(([x, y]) => el.contains(document.elementFromPoint(x, y))),
+      ),
+    )
+    .toBe(true);
+  await fullscreen.getByRole('button', { name: 'previous', exact: true }).click();
+  await fullscreen.getByTestId('evidence').click();
+  await expect(page.locator('#immich-asset-viewer')).toBeVisible();
+  await expect(fullscreen).toBeHidden();
   await page.keyboard.press('Escape');
+  await expect(fullscreen).toBeVisible();
+  await fullscreen.getByRole('button', { name: 'close', exact: true }).click();
+  await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expand.click();
+  await page.keyboard.press('Escape');
+  await expect(fullscreen).toHaveCount(0);
   await page.getByTestId('zone-heat').click();
   await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitZone', bucket: 'heat33' });
   await page.getByTestId('zone-heat').click();
