@@ -1,4 +1,5 @@
 import { OpenQueryParam, type SharedLinkTab } from '#lib/constants.ts';
+import type { ResearchQuery } from '#lib/queries/photography.query.ts';
 import { IntegrityReport, QueueName, getBaseUrl, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
 import { omitBy } from 'lodash-es';
 
@@ -59,6 +60,11 @@ export const Route = {
   // explore
   explore: (theme?: string, assetId?: string) =>
     '/explore' + (assetId ? '/photos/' + assetId : '') + asQueryString({ theme }),
+  photoSearch: ({ x, y, from, to, filters, selection }: ResearchQuery) =>
+    '/search' + asQueryString({ photography: JSON.stringify({ x, y, from, to, filters, selection }) }),
+  reviewSearch: (reviewTopic: string) => '/search' + asQueryString({ reviewTopic }),
+  themeSearch: (theme: string, assetId?: string) =>
+    '/search' + (assetId ? '/photos/' + assetId : '') + asQueryString({ theme }),
   photography: (theme?: string) => '/photography' + asQueryString({ theme }),
   places: () => '/places',
 

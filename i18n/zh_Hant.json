@@ -16,6 +16,10 @@
     "resume": "恢復或重試"
   },
   "photoStudy": {
+    "themes": "內容主題",
+    "themeShare": "同一張照片可歸入多個主題，佔比按全部照片計算。",
+    "sceneSummary": "共 {groups} 個重複拍攝的場景，包含 {total} 張照片。下圖按每組張數統計場景數，範例選自照片最多的一組（{max} 張）。",
+    "searchGroup": "在搜尋中查看此組",
     "searchHint": "可多選主體位置與景別，搭配拍攝參數篩選焦距。僅限本人時間軸中已分析的人像。",
     "searchAll": "全庫搜尋此構圖",
     "layout_transition": "過渡",

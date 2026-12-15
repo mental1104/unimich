@@ -268,7 +268,7 @@
             </button>
           {/each}
           {#each photos.unavailable.slice(0, Math.max(0, missingVisible - skipped.length)) as id (id)}
-            <a href={Route.explore('人像照片', id)} class="overflow-hidden rounded-lg bg-black/10">
+            <a href={Route.themeSearch('人像照片', id)} class="overflow-hidden rounded-lg bg-black/10">
               <img
                 alt={$t('open')}
                 loading="lazy"

@@ -16,6 +16,10 @@
     "resume": "Resume or retry"
   },
   "photoStudy": {
+    "themes": "Themes",
+    "themeShare": "Photos can belong to more than one theme. Percentages use all photos as the denominator.",
+    "sceneSummary": "{total} photos in {groups} repeated scenes. Groups by photo count are shown below. The example comes from a largest group of {max} photos.",
+    "searchGroup": "Search this group",
     "searchHint": "Select positions and shot sizes. Add focal length under camera settings. Only analyzed portraits on your timeline are included.",
     "searchAll": "Search this composition across cameras",
     "layout_transition": "Between zones",

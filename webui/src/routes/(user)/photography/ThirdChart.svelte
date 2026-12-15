@@ -4,25 +4,25 @@
   import { Route } from '#lib/route.ts';
   import type { SearchExifCondition } from '#lib/types.ts';
   import { t, type Translations } from 'svelte-i18n';
+  import ExampleStage from './ExampleStage.svelte';
   import ThirdMap from './ThirdMap.svelte';
-  import ThirdSamples from './ThirdSamples.svelte';
   import { percentage } from './gear.ts';
   import { cohorts, difference, frame, type Cohort, type Pick } from './thirds.ts';
-  import type { Stats } from './visual.ts';
+  import { sampleQuery, type Stats } from './visual.ts';
 
   let {
     edges = [],
     owner,
     stats,
     filters,
-    open,
+
     refresh,
   }: {
     edges?: number[];
     owner: string;
     stats: Stats;
     filters: ResearchFilter[];
-    open: (filter: ResearchFilter) => void;
+
     refresh: () => void;
   } = $props();
   function searchLayout(bucket: string) {
@@ -210,25 +210,32 @@
                 : $t('photoStudy.greater', { values: { side: label(side) } })}
               {percentage(room[0].total, count)}</span
             >{/if}
-          <button
-            type="button"
+          <a
             class="ml-auto py-1 text-primary"
             data-testid="report-group"
-            onclick={() => open({ field: choice.field, bucket: choice.bucket })}
-            >{$t('photography_research.photos')} →</button
+            href={Route.photoSearch(sampleQuery(choice.field, choice.bucket, filters, true))}
+            target="_blank"
+            rel="noopener">{$t('photoStudy.searchGroup')} ↗</a
           >
           {#if choice.field === 'placement'}<a
               class="py-1 text-primary"
               data-testid="portrait-search"
+              target="_blank"
+              rel="noopener"
               href={searchLayout(choice.bucket)}>{$t('photoStudy.searchAll')} ↗</a
             >{/if}
         </div>
       </div>
     {/if}
-    {#if !compare || other.total}
-      {#key JSON.stringify([left, compare, compare && right, compare && target, filters])}
-        <ThirdSamples {owner} {filters} {left} {refresh} right={compare ? right : undefined} {target} />
-      {/key}
+    {#if !compare}
+      {const query = $derived(sampleQuery(choice.field, choice.bucket, filters, true))}
+      {#key JSON.stringify(query)}<ExampleStage
+          {owner}
+          {refresh}
+          {query}
+          field={choice.field}
+          bucket={choice.bucket}
+        />{/key}
     {/if}
   </div>
   {#if missing > 0}<p class="mt-4 text-xs opacity-60">
@@ -241,9 +248,6 @@
 {:else}<p class="py-10">{$t('gear.noMetric')}</p>{/if}
 
 <style>
-  .split:has(:global([data-reviewing='true'])) > .habit {
-    display: none;
-  }
   @media (min-width: 1000px) {
     .split {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);

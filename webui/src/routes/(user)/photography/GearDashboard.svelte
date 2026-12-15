@@ -1,12 +1,6 @@
 <script lang="ts">
   import { queryClient } from '#lib/queries/client.ts';
-  import {
-    bucketLabel,
-    getResearchFieldsQuery,
-    reportQuery,
-    type Gear,
-    type ResearchFilter,
-  } from '#lib/queries/photography.query.ts';
+  import { bucketLabel, getResearchFieldsQuery, reportQuery, type Gear } from '#lib/queries/photography.query.ts';
   import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
@@ -25,7 +19,7 @@
     reload,
   }: { portrait?: boolean; gear: Gear; owner: string; edit: () => void; reload: () => void } = $props();
   let advanced = $state(['focal', 'year', 'iso'].includes(page.url.searchParams.get('study') ?? ''));
-  let drill = $state<ResearchFilter>();
+  const lighting = page.url.searchParams.get('theme') === 'lighting';
   const report = createQuery(
     () => ({ ...reportQuery(owner, gear.revision), enabled: !advanced, notifyOnChangeProps: 'all' as const }),
     () => queryClient,
@@ -78,7 +72,7 @@
     preference: ['focal', 'lens', 'iso', 'aperture', 'shot', 'light', 'topic', 'camera'],
     trend: ['month', 'hour'],
   } as const;
-  let field = $state('focal');
+  let field = $state(lighting ? 'light' : 'focal');
   let mode = $state<Mode>('all');
   const short = (key: string) =>
     [
@@ -95,7 +89,7 @@
     ].includes(key)
       ? $t(('photoStudy.' + key) as Translations)
       : label(key);
-  let tab = $state<keyof typeof tabs>('overview');
+  let tab = $state<keyof typeof tabs>(lighting ? 'visual' : 'overview');
   const label = (field: string) => $t(('photography_research.fields.' + field) as Translations);
   const changes = $derived.by(() => {
     if (tab !== 'trend' || year || !data) return [];
@@ -148,10 +142,7 @@
     );
   }
   let back = $state<HTMLButtonElement>();
-  let liked = $state(false);
-  function open(row?: ResearchFilter, favorites = false) {
-    liked = favorites;
-    drill = row;
+  function open() {
     advanced = true;
     void tick().then(() => back?.scrollIntoView({ block: 'nearest' }));
   }
@@ -167,9 +158,9 @@
       void report.refetch();
     }}>← {$t(portrait ? 'photoStudy.portrait' : 'gear.back')}</button
   >
-  <PhotographyResearch filters={liked ? [...filters, { field: 'favorite', bucket: 'yes' }] : filters} {drill} />
+  <PhotographyResearch {filters} />
 {/if}
-{#if !advanced || drill}
+{#if !advanced}
   <section hidden={advanced} data-study-dashboard class="mx-auto max-w-[1280px] px-2 pb-12 md:px-4">
     <header class="mb-3 flex flex-wrap items-center justify-between gap-4">
       <h2 class="text-2xl font-semibold tracking-tight md:text-3xl">
@@ -245,14 +236,7 @@
         <span class="text-xs opacity-65">{$t('photoStudy.estimated')}</span>
       </div>
       {#key prefix + model}
-        <ThirdChart
-          edges={focalField?.edges}
-          {owner}
-          stats={scoped}
-          {filters}
-          {open}
-          refresh={() => void report.refetch()}
-        />
+        <ThirdChart edges={focalField?.edges} {owner} stats={scoped} {filters} refresh={() => void report.refetch()} />
       {/key}
     {:else}
       {#if tab === 'overview'}<div class="grid grid-cols-2 gap-4 rounded-2xl bg-subtle p-4 md:grid-cols-4">
@@ -319,7 +303,6 @@
             {owner}
             {stats}
             {filters}
-            {open}
             refresh={() => void report.refetch()}
           />{:else}<StudyPanel
             {owner}
@@ -331,7 +314,7 @@
             label={short(field)}
             format={name}
             definition={fields.data.find((f) => f.id === field)}
-            {open}
+            refresh={() => void report.refetch()}
           />{/if}
       {/key}
       {#each changes as change (change.field)}<p class="mt-3 border-l-2 border-primary pl-3 text-sm/6">

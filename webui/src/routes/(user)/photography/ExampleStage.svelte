@@ -1,163 +1,112 @@
 <script lang="ts">
+  import AssetViewer from '#lib/components/asset-viewer/AssetViewer.svelte';
+  import Portal from '#lib/elements/Portal.svelte';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { getResearchQuery, type ResearchFilter, type ResearchSample } from '#lib/queries/photography.query.ts';
+  import { getResearchQuery, type ResearchQuery, type ResearchSample } from '#lib/queries/photography.query.ts';
+  import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
   import EvidencePhoto from './EvidencePhoto.svelte';
-  import { selection, type Mode } from './visual.ts';
 
   let {
     owner,
     field,
     bucket,
-    filters,
-    mode,
-    paired,
-    missingPair,
-  }: {
-    owner: string;
-    field: string;
-    bucket: string;
-    filters: ResearchFilter[];
-    mode: Mode;
-    paired: boolean;
-    missingPair: boolean;
-  } = $props();
-  let main = $state(0),
-    second = $state(0),
-    hidden = $state(false);
-  const seed = crypto.randomUUID();
-  function options(favorite: string) {
-    return {
-      ...getResearchQuery(owner, {
-        x: field === 'position' ? 'subjectX' : field === 'coverage' ? 'outlineLine' : field,
-        y: field === 'position' ? 'subjectY' : '',
-        filters: favorite ? [...filters, { field: 'favorite', bucket: favorite }] : filters,
-        selection: selection(field, bucket),
-        sort: 'random',
-        offset: 0,
-        limit: 24,
-        seed,
-        evidence: true,
-      }),
+    query,
+    refresh,
+  }: { owner: string; field: string; bucket?: string; query: ResearchQuery; refresh: () => void } = $props();
+  const result = createQuery(
+    () => ({
+      ...getResearchQuery(owner, query),
       retry: (n: number, e: Error) => n < 3 && e.message.endsWith('503'),
       retryDelay: 550,
+    }),
+    () => queryClient,
+  );
+  const photo = $derived(result.data?.photos[0]);
+  function info(item: ResearchSample | undefined) {
+    const id = item?.id ?? '';
+    return {
+      queryKey: ['portrait-sample', owner, id, item?.version],
+      enabled: !!id,
+      retry: false,
+      gcTime: 0,
+      refetchOnWindowFocus: false,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const value = await getAssetInfo({ id }, { signal });
+        return value.ownerId === owner && !value.isTrashed ? value : null;
+      },
     };
   }
-  const first = createQuery(
-    () => options(paired ? 'no' : mode === 'favorites' ? 'yes' : ''),
+  const mainInfo = createQuery(
+    () => info(photo),
     () => queryClient,
   );
-  const other = createQuery(
-    () => ({ ...options('yes'), enabled: paired && first.isSuccess && !first.isFetching }),
-    () => queryClient,
-  );
-  const left = $derived(first.data?.photos ?? []);
-  const right = $derived(other.data?.photos ?? []);
-  const example = $derived(left[main]);
-  const matches = $derived.by(() => {
-    if (!example?.scene) return right;
-    return [...right.filter((p) => p.scene === example.scene), ...right.filter((p) => p.scene !== example.scene)];
+  let asset = $state.raw<AssetResponseDto>();
+  let request: AbortController | undefined;
+  let failed = $state(false);
+  async function show(id: string) {
+    request?.abort();
+    const controller = (request = new AbortController());
+    failed = false;
+    try {
+      const value = await getAssetInfo({ id }, { signal: controller.signal });
+      if (!controller.signal.aborted && value.ownerId === owner && !value.isTrashed) asset = value;
+    } catch {
+      if (!controller.signal.aborted) failed = true;
+    }
+  }
+  function close() {
+    const assetId = asset?.id;
+    asset = undefined;
+    assetViewerManager.showAssetViewer(false);
+    if (assetId === photo?.id) void mainInfo.refetch();
+    refresh();
+  }
+  onDestroy(() => {
+    request?.abort();
+    if (asset) assetViewerManager.showAssetViewer(false);
   });
 </script>
 
-{#snippet pane(
-  photo: ResearchSample | undefined,
-  index: number,
-  count: number,
-  change: (value: number) => void,
-  caption: string,
-  total: number | undefined,
-  pending: boolean,
-  failed: boolean,
-  retry: () => void,
-)}
-  <div class="flex min-w-0 flex-col gap-2">
-    <div class="relative min-h-0 flex-1">
-      {#if photo}{#key photo.id}<EvidencePhoto {bucket} {photo} {owner} {field} {hidden} />{/key}
-      {:else}<div class="grid h-full place-items-center rounded-2xl bg-subtle text-sm">
-          {#if failed}<button type="button" onclick={retry}>{$t('retry')}</button>{:else}{pending
-              ? $t('loading')
-              : $t('nothing_here_yet')}{/if}
-        </div>{/if}
-    </div>
-    <div class="flex flex-wrap items-center gap-2 text-xs">
-      <span class="mr-auto font-medium"
-        >{caption}{#if total && count && total > count}<span class="ml-2 inline-block font-normal opacity-70"
-            >{$t('photoStudy.sampleOf', { values: { total, count } })}</span
-          >{/if}</span
+<div class="min-w-0" data-testid="samples">
+  <div class="h-[clamp(300px,45vh,540px)]">
+    {#if photo}{#key photo.id}<EvidencePhoto {owner} {field} {photo} {bucket} />{/key}
+    {:else}<div class="grid h-full place-items-center rounded-2xl bg-subtle text-sm">
+        {#if result.isError}<button type="button" onclick={() => result.refetch()}>{$t('retry')}</button
+          >{:else}{result.isPending ? $t('loading') : $t('nothing_here_yet')}{/if}
+      </div>{/if}
+  </div>
+  {#if photo}
+    {const p = $derived(photo)}
+    {const detail = $derived(mainInfo.data)}
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span>{$t('photoStudy.example')}</span><button
+        type="button"
+        class="mr-auto py-2 text-primary"
+        onclick={() => void show(p.id)}>{$t('photoStudy.detail')} ↗</button
       >
-      {#if count > 1}
-        <button
-          type="button"
-          class="size-8 rounded-full bg-subtle text-xl"
-          aria-label={$t('previous')}
-          onclick={() => change((count + index - 1) % count)}>‹</button
-        >
-        <span class="tabular-nums">{index + 1} / {count}</span>
-        <button
-          type="button"
-          class="size-8 rounded-full bg-subtle text-xl"
-          aria-label={$t('next')}
-          onclick={() => change((index + 1) % count)}>›</button
-        >
-      {/if}
-    </div>
-  </div>
-{/snippet}
-<div class="grid gap-3" class:paired data-testid="samples">
-  {@render pane(
-    example,
-    main,
-    left.length,
-    (i) => {
-      main = i;
-      second = 0;
-    },
-    paired ? $t('photography_research.unliked') : $t('photoStudy.example'),
-    first.data?.matched,
-    first.isPending,
-    first.isError,
-    () => {
-      void first.refetch();
-    },
-  )}
-  {#if paired}
-    {@render pane(
-      matches[second],
-      second,
-      matches.length,
-      (i) => (second = i),
-      $t('photography_research.liked'),
-      other.data?.matched,
-      other.isPending,
-      other.isError,
-      () => {
-        void other.refetch();
-      },
-    )}
-  {/if}
-</div>
-{#if paired}
-  <div class="flex items-center justify-between text-xs">
-    <span
-      >{example?.scene && example.scene === matches[second]?.scene
-        ? $t('photoStudy.same')
-        : $t('photoStudy.independent')}</span
-    >
-    <button type="button" class="p-2 text-primary" aria-pressed={hidden} onclick={() => (hidden = !hidden)}
-      >{$t(hidden ? 'photoStudy.show' : 'photoStudy.hide')}</button
-    >
-  </div>
-{:else if missingPair}<p class="text-xs opacity-70">{$t('photoStudy.noPair')}</p>{/if}
 
-<style>
-  .grid[data-testid='samples'] {
-    grid-auto-rows: clamp(300px, 43vh, 510px);
-  }
-  @media (min-width: 700px) {
-    .paired {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-</style>
+      {#if p.y === 'full' || p.y === 'waist'}<span>{$t(p.y === 'full' ? 'gear.shot_full' : 'gear.shot_waist')}</span
+        >{/if}
+      {#if detail?.exifInfo?.focalLength}<span data-testid="sample-focal">{detail.exifInfo.focalLength} mm</span>{/if}
+      {#if detail?.exifInfo?.rating}<span>★ {detail.exifInfo.rating}</span>{/if}
+      {#if detail}<span
+          >{detail.isFavorite ? '♥ ' + $t('photography_research.liked') : $t('photography_research.unliked')}</span
+        >{/if}
+
+      {#if failed}<span role="alert">{$t('error_title')}</span>{/if}
+    </div>{/if}
+</div>
+{#if asset}<Portal target="body"
+    ><AssetViewer
+      cursor={{ current: asset }}
+      canPrevious={false}
+      canNext={false}
+      onNavigate={() => Promise.resolve(false)}
+      onAssetChange={(v) => (asset = v)}
+      onClose={close}
+    /></Portal
+  >{/if}

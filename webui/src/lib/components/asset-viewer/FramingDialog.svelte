@@ -50,7 +50,9 @@
   let retry = $state(0);
   let busy = $state(false);
   let message = $state('');
-  const canOpenDetails = $derived(!!ondetails || page.url.pathname.startsWith(Route.explore()));
+  const canOpenDetails = $derived(
+    !!ondetails || (page.url.pathname.startsWith(Route.search()) && page.url.searchParams.has('theme')),
+  );
   function openDetails() {
     if (!asset?.hasMetadata) return;
     if (!assetViewerManager.isShowDetailPanel) assetViewerManager.toggleDetailPanel();
@@ -58,8 +60,8 @@
       ondetails();
       return;
     }
-    // 在同一探索主题打开标准查看器，关闭大图后恢复原来的构图排序和位置。
-    const url = new SvelteURL(Route.explore(undefined, id), page.url.href);
+    // 在同一搜索主题打开标准查看器，关闭大图后恢复原来的构图排序和位置。
+    const url = new SvelteURL(Route.themeSearch(page.url.searchParams.get('theme') ?? 'all', id), page.url.href);
     url.search = page.url.search;
     url.searchParams.delete('review');
     onclose();

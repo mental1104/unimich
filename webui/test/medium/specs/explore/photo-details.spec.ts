@@ -61,7 +61,7 @@ test('ranked Explore photos open the standard details and rating controls and re
   await context.route('**/api/fork/framing/**', (r) =>
     r.fulfill({ json: r.request().url().endsWith('/batch') ? { items: [entry] } : entry }),
   );
-  await page.goto(Route.explore('人像照片'));
+  await page.goto(Route.themeSearch('人像照片'));
   const rule = page.getByRole('combobox', { name: 'portrait_sort.title' });
   await rule.selectOption('center');
   await page.getByTestId('portrait-direction').click();

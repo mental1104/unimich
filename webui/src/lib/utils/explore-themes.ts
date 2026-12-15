@@ -19,3 +19,16 @@ export function exploreThemes(albums: AlbumResponseDto[]) {
     return album ? [album] : [];
   });
 }
+
+export const themeGroups = [
+  { id: 'all', name: 'all' },
+  { id: 'night', name: '城市夜色' },
+  { id: 'portrait', name: '人像照片' },
+  { id: 'mountains', name: '山川' },
+  { id: 'snow', name: '雪山' },
+  { id: 'plants', name: '花草植物' },
+  { id: 'water', name: '江河湖海' },
+  { id: 'animals', name: '动物与飞鸟' },
+  { id: 'architecture', name: '建筑与古迹' },
+  { id: 'food', name: '美食与餐桌' },
+] as const;

@@ -84,11 +84,12 @@ test('explore uses persisted photography research, drills buckets and restores t
   await page.getByTestId('review-analysis').click();
   await page.getByTestId('advanced').click();
   await expect(page.getByRole('heading', { name: 'photography_research.title' })).toBeVisible();
-  await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
+  await expect(page.getByTestId('archive-example').locator('img')).toHaveCount(1);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await page.getByTestId('research-cell').first().click();
-  await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(1);
+  await expect(page.getByTestId('archive-example').locator('img')).toHaveCount(1);
   expect(queries.at(-1)?.selection).toEqual([{ field: 'focal', bucket: '2' }]);
-  await page.getByTestId('research-photos').getByRole('button', { name: 'photography_research.open_photo' }).click();
+  await page.getByTestId('archive-example').getByRole('button', { name: 'photography_research.open_photo' }).click();
   await expect(page.locator('#immich-asset-viewer')).toBeVisible();
   await app.viewer.openDetailPanel();
   await expect(app.viewer.rating.getByRole('radio', { checked: true })).toHaveValue('3');
@@ -104,7 +105,7 @@ test('explore uses persisted photography research, drills buckets and restores t
   await expect(app.viewer.unfavoriteButton).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
-  await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(1);
+  await expect(page.getByTestId('archive-example').locator('img')).toHaveCount(1);
   expect(queries.at(-1)?.selection).toEqual([{ field: 'focal', bucket: '2' }]);
   await page.getByTestId('archive-custom').click();
   await page.getByRole('button', { name: 'photography_research.cross', exact: true }).click();
@@ -116,7 +117,8 @@ test('explore uses persisted photography research, drills buckets and restores t
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.getByTestId('advanced').click();
-  await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
+  await expect(page.getByTestId('archive-example').locator('img')).toHaveCount(1);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await expect
     .poll(async () => {
       const box = await page.getByRole('navigation', { name: 'primary' }).boundingBox();
@@ -336,10 +338,8 @@ test('camera insights require explicit registration and never enroll new models'
   await expect(page.getByText('75%', { exact: true }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByText('50%', { exact: true }).first()).toBeVisible();
-  await page.getByTestId('report-group').click();
-  await expect(page.getByTestId('research-photos')).toHaveCount(1);
-  await expect(page.getByTestId('scope-')).toHaveCount(0);
-  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(page.getByTestId('report-group')).toHaveAttribute('href', /^\/search\?photography=/);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await page.getByTestId('manage').click();
   await expect(page.getByRole('checkbox', { name: /Old phone/ })).not.toBeChecked();
   await camera.uncheck();
@@ -348,7 +348,7 @@ test('camera insights require explicit registration and never enroll new models'
   expect(gear.cameras).toEqual([]);
 });
 
-test('one chart at a time, normalized favorites, spatial evidence and registered photo comparisons', async ({
+test('one chart at a time, normalized favorites, spatial evidence and one example per group', async ({
   page,
   context,
   data,
@@ -392,6 +392,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     subjectArea: { 0: { ...d, total: 9999 }, 6: { total: 1, favorites: 0, rated: 0, high: 0 } },
     thirdsLine: { 1: c },
     thirds: { 1: c },
+    light: { bright: c, dark: d },
     subjectDelta: { 1: c },
   };
   const point = { x: 0.72, y: 0.29 },
@@ -403,6 +404,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
         version: 'v',
         review: {
           picks: [0],
+          bands: [],
           objects: [{ ...point, delta: -23, outline: [point, { x: 0.66, y: 0.58 }, { x: 0.81, y: 0.56 }] }],
         },
       },
@@ -497,9 +499,13 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
       },
     });
   });
+  await page.goto(Route.explore('lighting'));
+  await expect(page.getByTestId('distribution')).toHaveAttribute('data-field', 'light');
+  await expect(page.getByTestId('samples').getByTestId('evidence')).toHaveCount(1);
+  await expect(page.getByTestId('review-tile')).toHaveCount(0);
   await page.goto(Route.photography());
   await expect(page.getByTestId('portrait-study')).toBeVisible();
-  await expect(page.getByTestId('review-subjects')).toHaveCount(0);
+  await expect(page.getByTestId('review-subjects')).toBeVisible();
   await expect(page.getByTestId('third-lines')).toHaveCount(0);
   await page.getByTestId('shot-waist').click();
   await page.getByTestId('portrait-focal').selectOption('2');
@@ -534,13 +540,13 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await chart.getByRole('button').first().click();
   await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'iso', bucket: '0' }]);
   const samples = page.getByTestId('samples');
-  await expect(samples).toContainText('photoStudy.sampleOf');
-  await samples.getByRole('button', { name: 'next', exact: true }).click();
-  await expect(samples).toContainText('2 / 2');
-  await page.getByTestId('report-group').click();
-  await expect(page.getByTestId('research-photos')).toBeVisible();
-  await page.getByRole('button', { name: /gear.back/ }).click();
-  await expect(samples).toContainText('2 / 2');
+  await expect(samples.getByTestId('evidence')).toHaveCount(1);
+  await expect(samples.getByRole('button', { name: 'next', exact: true })).toHaveCount(0);
+  expect(queries.at(-1)).toMatchObject({ limit: 1, sort: 'typical' });
+  const url = await page.getByTestId('report-group').getAttribute('href');
+  expect(JSON.parse(new URL(url!, page.url()).searchParams.get('photography')!)).toMatchObject({
+    selection: [{ field: 'iso', bucket: '0' }],
+  });
   await page.getByRole('button', { name: 'photoStudy.favorites', exact: true }).click();
   await expect(chart.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('liked-count')).toContainText('10');
@@ -555,33 +561,29 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(page.getByTestId('third-map').getByRole('button')).toHaveCount(9);
   await expect(page.getByTestId('place-bottomCenter')).toHaveAttribute('title', /60 \/ 100/);
   await expect(page.getByTestId('portrait-search')).toHaveAttribute('href', /forkPlacement/);
-  await page.getByTestId('scene-review').click();
-  await expect(page.getByTestId('third-guides')).toHaveCount(2);
-  await expect(page.getByTestId('third-guides').locator('circle')).toHaveCount(0);
-  await page.getByTestId('scene-review').click();
+  await expect(page.getByTestId('scene-review')).toHaveCount(0);
+  await expect(page.getByTestId('third-guides')).toHaveCount(1);
   await page.getByRole('button', { name: 'photoStudy.taste' }).click();
   await expect(page.getByTestId('third-map')).toHaveCount(2);
   await expect(page.getByTestId('third-insight')).toContainText('photoStudy.less');
-  await expect(page.getByTestId('third-guides')).toHaveCount(2);
+  await expect(page.getByTestId('samples')).toHaveCount(0);
   await page.getByRole('button', { name: 'photoStudy.stars' }).click();
-  await expect.poll(() => queries.at(-1)?.filters.some((f) => f.field === 'rating' && f.bucket === '4')).toBe(true);
+  await expect(page.getByTestId('third-map')).toHaveCount(2);
   await page.getByRole('button', { name: 'photoStudy.habit' }).click();
   for (const key of ['bottomRight', 'transition', 'bottomCenter']) {
     await page.getByTestId('place-' + key).click();
     await expect.poll(() => queries.at(-1)?.filters).toContainEqual({ field: 'placement', bucket: key });
   }
   await expect(page.getByTestId('third-guides')).toHaveCount(1);
-  await page.getByTestId('report-group').click();
-  await expect(page.getByTestId('research-photos').getByTestId('third-guides')).toHaveCount(1);
-  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(page.getByTestId('report-group')).toHaveAttribute('href', /^\/search\?photography=/);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await page.getByRole('button', { name: /photoStudy.precise/ }).click();
   await expect(page.getByTestId('third-margin')).toHaveCount(2);
   await page.getByTestId('third-lines').getByRole('button').last().click();
   await expect.poll(() => queries.at(-1)?.filters).toContainEqual({ field: 'thirdBottom', bucket: 'far' });
   await expect(page.getByTestId('third-gap')).toHaveCount(1);
-  await page.getByTestId('report-group').click();
-  await expect(page.getByTestId('research-photos').getByTestId('third-guides')).toHaveCount(1);
-  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(page.getByTestId('report-group')).toHaveAttribute('href', /^\/search\?photography=/);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await expect(chart).toHaveAttribute('data-field', 'thirdBottom');
   await page.getByTestId('metric-coverage').click();
   await expect(chart).toHaveAttribute('data-field', 'coverage');
@@ -592,9 +594,8 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(page.getByTestId('subject-outline')).toHaveCount(1);
   await expect(page.getByTestId('covered-cell')).toHaveCount(1);
   await expect(page.getByTestId('guides').locator('circle')).toHaveCount(0);
-  await page.getByTestId('report-group').click();
-  await expect(page.getByTestId('research-photos').getByTestId('covered-cell')).toHaveCount(1);
-  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(page.getByTestId('report-group')).toHaveAttribute('href', /^\/search\?photography=/);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await page.getByTestId('metric-outlineCross').click();
   await expect(page.getByTestId('outline-gap')).toHaveCount(1);
   await page.getByTestId('metric-marginLeft').click();
@@ -612,8 +613,8 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(tiny).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'subjectArea', bucket: '6' }]);
   await expect(chart).toContainText('<0.1%');
-  await page.getByTestId('report-group').click();
-  await page.getByRole('button', { name: /gear.back/ }).click();
+  await expect(page.getByTestId('report-group')).toHaveAttribute('href', /^\/search\?photography=/);
+  await expect(page.getByTestId('research-photos')).toHaveCount(0);
   await expect(tiny).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'photoStudy.favorites', exact: true }).click();
   await expect(page.getByText('photoStudy.emptyLikes')).toBeVisible();
@@ -644,10 +645,57 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(page.getByTestId('outline')).toHaveCount(1);
   await page.getByRole('button', { name: 'photoStudy.map', exact: true }).click();
   await expect(page.getByTestId('evidence').locator('canvas')).toBeVisible();
-  await page.getByRole('button', { name: 'photoStudy.compare' }).click();
-  await expect(page.getByTestId('outline')).toHaveCount(2);
-  await page.getByRole('button', { name: 'photoStudy.hide' }).click();
-  await expect(page.getByTestId('guides')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'photoStudy.compare' })).toHaveCount(0);
+  await expect(page.getByTestId('outline')).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('subjects, snow and scenes focus a single example and only search expands the exact group', async ({
+  page,
+  context,
+  data,
+  api,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const assets = [factory.asset({ ownerId: data.user.id }), factory.asset({ ownerId: data.user.id })];
+  data.addAssets(assets);
+  const queries: ResearchQuery[] = [];
+  await context.route('**/api/fork/photography/**', (route) => {
+    if (route.request().url().endsWith('/fields')) return route.fulfill({ json: fields });
+    const q = route.request().postDataJSON() as ResearchQuery;
+    queries.push(q);
+    const values = q.x === 'scene' ? ['group-a', 'group-b'] : q.x === 'role' ? ['single', 'group'] : ['dark', 'bright'];
+    return route.fulfill({
+      json: {
+        facets: {},
+        total: 7,
+        valid: 7,
+        missingX: 0,
+        missingY: 0,
+        cells: values.map((x, i) => ({ x, y: '', count: i ? 2 : 5 })),
+        photos: assets.map((a) => ({ id: a.id, version: 'v', x: values[0] })),
+        matched: 5,
+        nextOffset: null,
+      },
+    });
+  });
+  for (const theme of ['subjects', 'scenes', 'snow']) {
+    await page.goto(Route.explore(theme));
+    await expect(page.getByTestId('evidence')).toHaveCount(1);
+    await expect(page.getByTestId('review-tile')).toHaveCount(0);
+    await expect(page.getByTestId('research-photos')).toHaveCount(0);
+    await expect(page.getByTestId('samples').getByRole('button', { name: /^(previous|next)$/ })).toHaveCount(0);
+    if (theme === 'scenes') await expect(page.getByTestId('scene-summary')).toBeVisible();
+  }
+  expect(queries.every((q) => q.limit === 1 && q.sort === 'typical')).toBe(true);
+  const link = page.getByTestId('report-group');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await page.goto((await link.getAttribute('href'))!);
+  await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
+  expect(queries.at(-1)).toMatchObject({
+    limit: 48,
+    filters: [{ field: 'topic', bucket: 'snow' }],
+    selection: [{ field: 'light', bucket: 'dark' }],
+  });
 });

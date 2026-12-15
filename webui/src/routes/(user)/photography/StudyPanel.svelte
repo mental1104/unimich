@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { ResearchField, ResearchFilter } from '#lib/queries/photography.query.ts';
+  import { Route } from '#lib/route.ts';
   import { t, type Translations } from 'svelte-i18n';
   import DistributionChart from './DistributionChart.svelte';
   import ExampleStage from './ExampleStage.svelte';
   import { percentage } from './gear.ts';
-  import { distribution, interval, modes, type Mode, type Stats } from './visual.ts';
+  import { distribution, interval, modes, sampleQuery, type Mode, type Stats } from './visual.ts';
 
   let {
     owner,
@@ -16,7 +17,7 @@
     preference,
     label,
     format,
-    open,
+    refresh,
   }: {
     owner: string;
     field: string;
@@ -27,11 +28,10 @@
     preference: boolean;
     label: string;
     format: (field: string, key: string) => string;
-    open: (filter: ResearchFilter, favorites: boolean) => void;
+    refresh: () => void;
   } = $props();
 
-  let lock = $state(''),
-    compare = $state(false);
+  let lock = $state('');
   const chart = $derived(distribution(stats.groups(field), field, definition, mode));
   const preferred = $derived(
     preference && stats.sum.favorites >= 20
@@ -42,8 +42,13 @@
   );
   const choice = $derived(chart.bars.find((b) => b.bucket === lock) ?? preferred ?? chart.peak);
   const row = $derived(choice?.value ? choice.row : undefined);
-  const possible = $derived(!!row && row.favorites > 0 && row.favorites < row.total);
-  const paired = $derived(compare && possible);
+  const query = $derived(
+    sampleQuery(
+      field,
+      choice?.bucket,
+      mode === 'favorites' ? [...filters, { field: 'favorite', bucket: 'yes' }] : filters,
+    ),
+  );
   const spatial = $derived(field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'));
   const missing = $derived(
     mode === 'favorites' ? stats.sum.favorites - chart.favorites : stats.sum.total - chart.total,
@@ -118,22 +123,13 @@
           if (mode === value) return;
           lock = choice?.bucket ?? '';
           mode = value;
-          compare = false;
         }}>{$t(`photoStudy.${value}`)}</button
       >
     {/each}
   </div>
-  {#if chart.total}
-    <button
-      type="button"
-      class="rounded-full border border-current/15 px-4 py-2 text-xs text-primary aria-pressed:bg-subtle"
-      aria-pressed={compare}
-      onclick={() => (compare = !compare)}>{$t('photoStudy.compare')}</button
-    >
-  {/if}
 </div>
 {#if chart.max && choice}
-  <div class="grid items-start gap-6" class:split={!paired}>
+  <div class="split grid items-start gap-6">
     <div class="min-w-0">
       <div class="flex min-h-16 items-center justify-between gap-3">
         <div class="min-w-0">
@@ -213,27 +209,18 @@
                 >
               </div>
             {/each}{/if}
-          <button
-            type="button"
+          <a
             data-testid="report-group"
             class="ml-auto text-primary"
-            onclick={() => open({ field, bucket: row.bucket }, mode === 'favorites')}
-            >{$t('photography_research.photos')} →</button
+            href={Route.photoSearch(query)}
+            target="_blank"
+            rel="noopener">{$t('photoStudy.searchGroup')} ↗</a
           >
         </div>
       {/if}{#if insight}<p class="mt-4 text-sm/6 text-primary">{insight}</p>{/if}
     </div>
     <div class="min-w-0">
-      {#if row}{#key JSON.stringify([field, row.bucket, mode, filters, paired])}
-          <ExampleStage
-            {owner}
-            {field}
-            bucket={row.bucket}
-            {filters}
-            {mode}
-            {paired}
-            missingPair={compare && !possible}
-          />
+      {#if row}{#key JSON.stringify(query)}<ExampleStage {owner} {field} bucket={row.bucket} {query} {refresh} />
         {/key}{:else}
         <p role="status" class="grid h-[clamp(300px,43vh,510px)] place-items-center rounded-2xl bg-subtle text-sm">
           {mode === 'favorites' && choice.row?.total

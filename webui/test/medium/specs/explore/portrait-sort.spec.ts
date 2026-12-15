@@ -74,7 +74,7 @@ test('portrait sorting orders the entire theme, isolates missing points, and kee
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><rect width="1000" height="1000" fill="#467"/></svg>',
     }),
   );
-  await page.goto(Route.explore('人像照片'));
+  await page.goto(Route.themeSearch('人像照片'));
   const rule = page.getByRole('combobox', { name: 'portrait_sort.title' });
   const anchor = page.getByRole('combobox', { name: 'portrait_sort.anchor' });
   const cards = page.getByTestId('portrait-results').locator('[data-portrait]');
@@ -148,7 +148,7 @@ test('failed portrait batch retries without losing the original theme', async ({
   await context.route('**/api/fork/framing/batch', (r) =>
     ++calls === 1 ? r.fulfill({ status: 503 }) : r.fulfill({ json: { items: [] } }),
   );
-  await page.goto(Route.explore('人像照片'));
+  await page.goto(Route.themeSearch('人像照片'));
   const rule = page.getByRole('combobox', { name: 'portrait_sort.title' });
   await rule.selectOption('thirds');
   await page.getByRole('button', { name: 'retry' }).click();
@@ -194,7 +194,7 @@ test('portrait ranking includes the best match outside the first two hundred and
     }));
     return route.fulfill({ json: { items } });
   });
-  await page.goto(Route.explore('人像照片'));
+  await page.goto(Route.themeSearch('人像照片'));
   await expect(app.timeline.thumbnail(photos[0])).toBeVisible();
   expect(batches).toHaveLength(0);
   await page.getByRole('combobox', { name: 'portrait_sort.title' }).selectOption('center');

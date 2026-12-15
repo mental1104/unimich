@@ -87,15 +87,15 @@ async function setupReview(
   return writes;
 }
 
-test('review from the photography home shows layers and only saves explicit versioned points or a reset', async ({
+test('review from the photography search shows layers and only saves explicit versioned points or a reset', async ({
   page,
   context,
   data,
   api,
 }) => {
   const writes = await setupReview(context, data);
-  await page.goto(Route.photography('subjects'));
-  await expect(page).toHaveURL(Route.photography('subjects'));
+  await page.goto(Route.reviewSearch('subjects'));
+  await expect(page).toHaveURL(Route.reviewSearch('subjects'));
   await expect(page.getByTestId('review-tile')).toHaveCount(3);
   await page.getByTestId('review-filter-single').click();
   await page.getByTestId('review-tile').first().click();
@@ -140,8 +140,8 @@ test('lighting on narrow screens shows bands and blocks a stale correction', asy
 }) => {
   const writes = await setupReview(context, data, true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/explore?theme=lighting');
-  await expect(page).toHaveURL(Route.photography('lighting'));
+  await page.goto(Route.reviewSearch('lighting'));
+  await expect(page).toHaveURL(Route.reviewSearch('lighting'));
   await page.getByTestId('review-filter-dark').click();
   await expect(page.getByTestId('review-tile')).toHaveCount(1);
   await page.getByTestId('review-tile').click();
@@ -162,7 +162,7 @@ test('a scene across two pages can be compared blindly and reviewed without subm
 }) => {
   const preferences: unknown[] = [];
   const writes = await setupReview(context, data, false, false, preferences);
-  await page.goto('/explore?theme=scenes');
+  await page.goto(Route.reviewSearch('scenes'));
   const more = page.getByRole('button', { name: 'framing.more', exact: true });
   await expect(more).toBeVisible();
   await expect(page.getByTestId('review-tile')).toHaveCount(0);
@@ -195,7 +195,7 @@ test('reviews the next page without leaving the photo and never writes while bro
 }) => {
   const writes = await setupReview(context, data, false, true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(Route.photography('subjects'));
+  await page.goto(Route.reviewSearch('subjects'));
   await page.getByTestId('review-tile').first().click();
   const summary = page.getByTestId('review-insight');
   await expect(summary).toContainText('photography.area_bright');
@@ -233,13 +233,13 @@ test('reviews the next page without leaving the photo and never writes while bro
   await expect(summary).toContainText('photography.area_bright');
 });
 
-test('discovery previews a scene without committing a choice', async ({ page, context, data }) => {
+test('search previews a scene without committing a choice', async ({ page, context, data }) => {
   const preferences: unknown[] = [];
   await setupReview(context, data, false, false, preferences);
-  await page.goto(Route.photography('discovery'));
+  await page.goto(Route.reviewSearch('scenes'));
   await page.getByRole('button', { name: 'framing.more', exact: true }).click();
-  await expect(page.getByTestId('scene-preview').locator('img')).toHaveCount(2);
-  await page.getByTestId('scene-preview').click();
+  await expect(page.getByTestId('review-tile').locator('img')).toHaveCount(1);
+  await page.getByTestId('review-tile').click();
   await expect(page.getByTestId('framing-pick-A')).toBeEnabled();
   await expect(page.getByTestId('review-differences')).toHaveCount(0);
   expect(preferences).toHaveLength(0);

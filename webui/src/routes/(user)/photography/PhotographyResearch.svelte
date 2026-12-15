@@ -16,6 +16,7 @@
     type ResearchResult,
     type ResearchSample,
   } from '#lib/queries/photography.query.ts';
+  import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
@@ -24,19 +25,17 @@
   import { page } from '$app/state';
   import ArchiveChart from './ArchiveChart.svelte';
   import ArchiveScope from './ArchiveScope.svelte';
-  import EvidencePhoto from './EvidencePhoto.svelte';
   import { allTime, categories, currentRange, sections, type Scope, type Section } from './archive.ts';
-  import { selection as selectionFor, thirdLines } from './visual.ts';
+  import { thirdLines } from './visual.ts';
 
-  let { filters = [], drill }: { filters?: ResearchFilter[]; drill?: ResearchFilter } = $props();
-  const position = drill?.field === 'position';
-  const study = drill ? null : page.url.searchParams.get('study');
+  let { filters = [], search }: { filters?: ResearchFilter[]; search?: ResearchQuery } = $props();
+  const study = page.url.searchParams.get('study');
   const owner = $derived(authManager.user.id);
   const fields = createQuery(
     () => getResearchFieldsQuery(owner),
     () => queryClient,
   );
-  const operations = ['distribution', 'sort', 'cross'] as const;
+  const operations = ['distribution', 'cross'] as const;
   const sorts = ['random', 'typical', 'asc', 'desc'] as const;
   const presets = {
     habits: [
@@ -58,46 +57,32 @@
   } as const;
 
   let section = $state<Section>(
-    drill || study === 'iso' || study === 'year' ? 'custom' : study === 'focal' ? 'habits' : 'archive',
+    study === 'iso' || study === 'year' ? 'custom' : study === 'focal' ? 'habits' : 'archive',
   );
-  let x = $state(
-    drill?.field === 'coverage'
-      ? 'outlineLine'
-      : position
-        ? 'subjectX'
-        : (drill?.field ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal')),
-  );
-  let y = $state(position ? 'subjectY' : study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : '');
-  let mode = $state(position || study === 'year' || study === 'iso' ? 'cross' : 'distribution');
+  let x = $state(search?.x ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal'));
+  let y = $state(search?.y ?? (study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : ''));
+  let mode = $state(y ? 'cross' : 'distribution');
   const group = $derived(
     x === 'year' ? 'composition' : x === 'iso' ? 'light' : fields.data?.find((f) => f.id === x)?.group,
   );
   const comparing = $derived(section === 'compare');
-  let scope = $state<Scope>({ ...allTime(), filters });
+  let scope = $state<Scope>({ from: search?.from ?? '', to: search?.to ?? '', filters: search?.filters ?? filters });
   let second = $state<Scope>({ ...allTime(), filters: [...filters, { field: 'favorite', bucket: 'yes' }] });
   let side = $state<'A' | 'B'>('A');
-  let selection = $state<ResearchFilter[]>(drill ? selectionFor(drill.field, drill.bucket) : []);
-  let sort = $state('random');
+  let selection = $state<ResearchFilter[]>(search?.selection ?? []);
+  let sort = $state(search ? 'random' : 'typical');
   let seed = $state(crypto.randomUUID());
   let offset = $state(0);
-  let secondOffset = $state(0);
-  const displayOffset = $derived(side === 'B' ? secondOffset : offset);
-  let focusIndex = $state(0);
-  function paginate(value: number) {
-    focusIndex = 0;
-    if (side === 'B') secondOffset = value;
-    else offset = value;
-  }
   const query = $derived<ResearchQuery>({
     ...currentRange(scope),
-    evidence: !!drill,
+    evidence: false,
     x,
     y: mode === 'cross' ? y : '',
     selection,
     sort,
     seed,
     offset,
-    limit: 48,
+    limit: search ? 48 : 1,
   });
   const options = (q: ResearchQuery) => ({
     ...getResearchQuery(owner, q),
@@ -128,7 +113,7 @@
   // 服务端只提供一个分析槽，先读 A，完成后再申请 B。
   const other = createQuery(
     () => ({
-      ...options({ ...query, ...currentRange(second), offset: secondOffset }),
+      ...options({ ...query, ...currentRange(second) }),
       enabled: comparing && result.isSuccess && !result.isFetching,
     }),
     () => queryClient,
@@ -139,23 +124,25 @@
   const metricFields = $derived(fields.data ?? []);
   const label = (id: string) => $t(('photography_research.fields.' + id) as Translations);
   const bucket = (id: string, value: string) =>
-    id === 'placement' && value !== '__missing'
-      ? $t(('photoStudy.layout_' + value) as Translations)
-      : thirdLines.includes(id) && value !== '__missing'
-        ? $t(('photoStudy.third_' + value) as Translations)
-        : id === 'coverage'
-          ? $t('photoStudy.coverCell', { values: { x: Number(value[0]) + 1, y: Number(value[2]) + 1 } })
-          : (id === 'outlineLine' || id === 'outlineCross') && value === '0'
-            ? $t(id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers')
-            : (id === 'outlineLine' || id === 'outlineCross') && value === '1'
-              ? $t('photoStudy.near')
-              : id === 'favorite' && value !== '__missing'
-                ? $t(value === 'yes' ? 'photography_research.liked' : 'photography_research.unliked')
-                : bucketLabel(
-                    fields.data?.find((f) => f.id === id),
-                    value,
-                    $t('photography_research.missing'),
-                  );
+    (id === 'light' || id === 'role') && value !== '__missing'
+      ? $t(('photography.' + value) as Translations)
+      : id === 'placement' && value !== '__missing'
+        ? $t(('photoStudy.layout_' + value) as Translations)
+        : thirdLines.includes(id) && value !== '__missing'
+          ? $t(('photoStudy.third_' + value) as Translations)
+          : id === 'coverage'
+            ? $t('photoStudy.coverCell', { values: { x: Number(value[0]) + 1, y: Number(value[2]) + 1 } })
+            : (id === 'outlineLine' || id === 'outlineCross') && value === '0'
+              ? $t(id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers')
+              : (id === 'outlineLine' || id === 'outlineCross') && value === '1'
+                ? $t('photoStudy.near')
+                : id === 'favorite' && value !== '__missing'
+                  ? $t(value === 'yes' ? 'photography_research.liked' : 'photography_research.unliked')
+                  : bucketLabel(
+                      fields.data?.find((f) => f.id === id),
+                      value,
+                      $t('photography_research.missing'),
+                    );
   let facets = $state.raw<ResearchResult['facets']>({});
   $effect(() => {
     if (result.data && !scope.from && !scope.to && scope.filters.length === 0) facets = result.data.facets;
@@ -164,7 +151,7 @@
   const most = $derived(Math.max(1, ...years.map(([, n]) => n)));
   function reset() {
     offset = 0;
-    secondOffset = 0;
+
     selection = [];
   }
   function metric(a: string, b = '') {
@@ -187,7 +174,6 @@
     }
     selection = [{ field: x, bucket: a }, ...(query.y && query.y !== x ? [{ field: y, bucket: b }] : [])];
     offset = 0;
-    secondOffset = 0;
   }
   function filter(field: string, value: string) {
     scope.filters = [...scope.filters.filter((f) => f.field !== field), { field, bucket: value }];
@@ -257,12 +243,12 @@
     section = value.section;
     x = value.x;
     y = value.y;
-    mode = value.mode;
-    sort = value.sort;
+    mode = value.mode === 'cross' ? 'cross' : 'distribution';
+    sort = 'typical';
     selection = value.selection;
     side = 'A';
     offset = 0;
-    secondOffset = 0;
+
     seed = crypto.randomUUID();
   }
   const habits = ['camera', 'lens', 'focal', 'aperture', 'shutter', 'iso', 'ev', 'year'];
@@ -271,7 +257,7 @@
   let photoError = $state(false);
   let currentId = $state('');
   let request: AbortController | undefined;
-  const photos = $derived(shown?.photos ?? []);
+  const photos = $derived(search ? (shown?.photos ?? []) : (shown?.photos.slice(0, 1) ?? []));
   const index = $derived(photos.findIndex((p) => p.id === currentId));
   async function open(photo: ResearchSample) {
     request?.abort();
@@ -482,22 +468,6 @@
               >{/each}</select
           ></label
         >{/if}
-      <select
-        data-testid="research-sort"
-        class="rounded-sm bg-subtle p-2"
-        aria-label={$t('photography_research.sort')}
-        bind:value={sort}
-        onchange={() => (offset = 0)}
-        >{#each sorts as value (value)}<option {value}>{$t(`photography_research.${value}`)}</option>{/each}</select
-      >
-      <button
-        type="button"
-        class="text-primary"
-        onclick={() => {
-          seed = crypto.randomUUID();
-          offset = 0;
-        }}>{$t('photography.refresh')}</button
-      >
     </div>
     <div class="mb-4 flex flex-wrap gap-2 text-xs">
       {#each presets[group === 'light' || group === 'composition' ? group : 'habits'] as [a, b] (a + b)}<button
@@ -515,7 +485,29 @@
 {/snippet}
 
 <div class="research mx-auto max-w-[1500px] px-2 pb-12 md:px-4">
-  {#if !drill}{@render controls()}{/if}
+  {#if search}
+    <div class="my-5 flex flex-wrap items-center gap-3">
+      <div class="min-w-0 grow">
+        <ArchiveScope
+          {scope}
+          {bucket}
+          {facets}
+          apply={(v) => {
+            scope = v;
+            offset = 0;
+          }}
+        />
+      </div>
+      <select
+        data-testid="research-sort"
+        class="rounded-sm bg-subtle p-2"
+        aria-label={$t('photography_research.sort')}
+        bind:value={sort}
+        onchange={() => (offset = 0)}
+        >{#each sorts as value (value)}<option {value}>{$t(`photography_research.${value}`)}</option>{/each}</select
+      >
+    </div>
+  {:else}{@render controls()}{/if}
   {#if fields.isError || result.isError || (comparing && other.isError)}
     <div role="alert" class="my-5 text-sm">
       {$t('loading_search_results_failed')}
@@ -532,7 +524,7 @@
       {$t('loading')}
     </div>
   {:else if result.data}
-    {#if section === 'archive'}
+    {#if !search && section === 'archive'}
       <section class="mb-7 grid gap-6 border-b border-current/10 pb-6 xl:grid-cols-2">
         <div class="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
           {#each [['works', result.data.total], ['bodies', categories(result.data.facets.camera).length], ['lenses', categories(result.data.facets.lens).length], ['years', years.length]] as [key, n] (key)}
@@ -573,13 +565,8 @@
       </div>
       {#if other.isPending}<div role="status" class="mb-4 text-sm">B · {$t('loading')}</div>{/if}
     {/if}
-    <div
-      class={drill || mode === 'sort'
-        ? ''
-        : 'grid items-start gap-7 ' +
-          (query.y ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}
-    >
-      {#if !drill && mode !== 'sort' && xf}
+    <div class={search ? '' : 'grid items-start gap-7 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'}>
+      {#if !search && xf}
         <div class="min-w-0">
           <h3 class="mb-2 text-lg font-semibold">
             {section === 'archive' ? $t('photography_research.focal_prompt') : label(x)}
@@ -614,9 +601,9 @@
             {#each selection as item (item.field + item.bucket)}<span
                 >{label(item.field)} · {bucket(item.field, item.bucket)}</span
               >{/each}
-            {#if selection.length > 0 && !drill}<button type="button" class="text-primary" onclick={reset}
+            {#if selection.length > 0}<button type="button" class="text-primary" onclick={reset}
                 >{$t('photography_research.clear_selection')}</button
-              >{#if !comparing}<button
+              >{#if !comparing && !search}<button
                   type="button"
                   class="text-primary"
                   onclick={() => {
@@ -632,22 +619,8 @@
           {#if photoError || sceneError || comparison.isError}<p role="alert">
               {$t('photography_research.photo_error')}
             </p>{/if}
-          <div data-testid="research-photos" class={drill ? '' : 'grid grid-cols-2 gap-2 md:grid-cols-3'}>
-            {#if drill && photos.length > 0}
-              {const photo = $derived(photos[focusIndex] ?? photos[0])}
-              <div class="mx-auto h-[58vh] max-w-5xl">
-                {#key photo.id}<EvidencePhoto {owner} {photo} field={drill.field} bucket={drill.bucket} />{/key}
-              </div>
-              <div class="mx-auto mt-3 flex max-w-5xl flex-wrap items-center justify-center gap-4 text-sm text-primary">
-                <button type="button" disabled={!focusIndex} onclick={() => focusIndex--}>{$t('previous')}</button>
-                <span>{displayOffset + focusIndex + 1} / {shown.matched}</span>
-                <button type="button" disabled={focusIndex >= photos.length - 1} onclick={() => focusIndex++}
-                  >{$t('next')}</button
-                >
-                <button type="button" onclick={() => open(photo)}>{$t('photography_research.open_photo')}</button>
-                <button type="button" onclick={() => compare(photo)}>{$t('photography.scenes')}</button>
-              </div>
-            {:else}
+          {#if search}
+            <div data-testid="research-photos" class="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
               {#each photos as photo (photo.id)}<article class="relative overflow-hidden rounded-lg bg-subtle">
                   <button
                     type="button"
@@ -668,19 +641,50 @@
                       onclick={() => compare(photo)}>{$t('photography.scenes')}</button
                     >
                   </div>
-                </article>{/each}{/if}
-          </div>
-          {#if photos.length === 0}<p class="py-12 text-center text-slate-600 dark:text-slate-300">
-              {$t('nothing_here_yet')}
-            </p>{/if}
-          <div class="mt-5 flex justify-center gap-6 text-sm text-primary">
-            {#if displayOffset > 0}<button type="button" onclick={() => paginate(Math.max(0, displayOffset - 48))}
-                >{$t('previous')}</button
-              >{/if}{#if shown.nextOffset !== null}<button
-                type="button"
-                onclick={() => paginate(shown?.nextOffset ?? 0)}>{$t('framing.more')}</button
-              >{/if}
-          </div>
+                </article>{/each}
+            </div>
+            {#if photos.length === 0}<p class="py-12 text-center text-slate-600 dark:text-slate-300">
+                {$t('nothing_here_yet')}
+              </p>{/if}
+            <div class="mt-5 flex justify-center gap-6 text-sm text-primary">
+              {#if offset > 0}<button type="button" onclick={() => (offset = Math.max(0, offset - 48))}
+                  >{$t('previous')}</button
+                >{/if}{#if shown.nextOffset !== null}<button
+                  type="button"
+                  onclick={() => (offset = shown?.nextOffset ?? 0)}>{$t('framing.more')}</button
+                >{/if}
+            </div>
+          {:else if shown.matched}
+            <a
+              class="text-sm text-primary"
+              data-testid="archive-search"
+              target="_blank"
+              rel="noopener"
+              href={Route.photoSearch({ ...query, ...currentRange(side === 'B' ? second : scope) })}
+              >{$t('photoStudy.searchGroup')} ↗</a
+            >
+            {#if shown.photos[0]}
+              <div class="mt-4" data-testid="archive-example">
+                <button
+                  class="block w-full"
+                  type="button"
+                  onclick={() => open(shown.photos[0])}
+                  aria-label={$t('photography_research.open_photo')}
+                >
+                  <img
+                    class="max-h-[48vh] w-full rounded-xl bg-subtle object-contain"
+                    alt=""
+                    src={getAssetMediaUrl({
+                      id: shown.photos[0].id,
+                      cacheKey: shown.photos[0].version,
+                      size: AssetMediaSize.Preview,
+                    })}
+                  />
+                </button>
+                <p class="mt-2 text-sm">{$t('photoStudy.example')} · {label(x)} · {formatValue(shown.photos[0].x)}</p>
+              </div>
+            {/if}
+          {:else}<p>{$t('nothing_here_yet')}</p>{/if}
         {/if}
       </div>
     </div>

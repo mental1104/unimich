@@ -1,7 +1,16 @@
 <script lang="ts">
   import { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
+  import { reviewTopics } from '#lib/components/asset-viewer/photography.ts';
+  import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import SearchResults from '#lib/components/search/SearchResults.svelte';
+  import { t } from 'svelte-i18n';
+  import { page } from '$app/state';
+  import PhotographyResearch from '../../../photography/PhotographyResearch.svelte';
   import type { PageProps } from './$types';
+  import ReviewGallery from './ReviewGallery.svelte';
+  import ThemeResults from './ThemeResults.svelte';
+
+  const review = $derived(reviewTopics.find((name) => name === page.url.searchParams.get('reviewTopic')));
 
   let { data }: PageProps = $props();
   const scope = $derived.by(() => {
@@ -14,4 +23,14 @@
   });
 </script>
 
-<div class="h-dvh immich-scrollbar overflow-y-auto overscroll-contain"><SearchResults {scope} /></div>
+{#if data.photography}
+  <UserPageLayout title={$t('search') + ' · ' + $t('photography_research.title')}>
+    {#key page.url.search}<PhotographyResearch search={data.photography} />{/key}
+  </UserPageLayout>
+{:else if review}
+  <UserPageLayout title={$t('search') + ' · ' + $t(`photography.${review}`)}
+    >{#key review}<ReviewGallery topic={review} />{/key}</UserPageLayout
+  >
+{:else if page.url.searchParams.has('theme')}<ThemeResults />
+{:else}<div class="h-dvh immich-scrollbar overflow-y-auto overscroll-contain"><SearchResults {scope} /></div>
+{/if}

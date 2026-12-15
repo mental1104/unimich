@@ -84,3 +84,17 @@ export function distribution(rows: Group[], field: string, definition: ResearchF
   }
   return { bars, peak, max, total, favorites };
 }
+
+export function sampleQuery(field: string, bucket: string, filters: ResearchFilter[], indexed = false) {
+  return {
+    x: field === 'position' ? 'subjectX' : field === 'coverage' ? 'outlineLine' : field,
+    y: indexed ? 'shot' : field === 'position' ? 'subjectY' : '',
+    filters: indexed ? [...filters, { field, bucket }] : filters,
+    selection: indexed ? [] : selection(field, bucket),
+    sort: 'typical',
+    offset: 0,
+    limit: 1,
+    seed: '',
+    evidence: true,
+  };
+}

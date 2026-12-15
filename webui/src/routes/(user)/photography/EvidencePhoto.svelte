@@ -31,7 +31,7 @@
   const guide = $derived(field === 'coverage' ? undefined : evidence?.guide);
   const thirds = $derived(field === 'thirds' || field === 'thirdsLine');
   const body = $derived(['shot', 'spaceTop', 'bodyHeight'].includes(field));
-  const regions = $derived(['subjectArea', 'subjectDelta', 'light'].includes(field));
+  const regions = $derived(['subjectArea', 'subjectDelta', 'light', 'role'].includes(field));
   const point = $derived(thirds ? evidence?.anchor : field === 'position' ? evidence?.subject : undefined);
   const points = $derived(evidence?.points ?? []);
   const box = $derived(

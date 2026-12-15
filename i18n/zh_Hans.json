@@ -16,6 +16,10 @@
     "resume": "恢复或重试"
   },
   "photoStudy": {
+    "themes": "内容主题",
+    "themeShare": "同一张照片可归入多个主题，占比按全部照片计算。",
+    "sceneSummary": "共 {groups} 个重复拍摄的场景，包含 {total} 张照片。下图按每组张数统计场景数，示例选自照片最多的一组（{max} 张）。",
+    "searchGroup": "在搜索中查看此组",
     "searchHint": "可多选主体位置与景别，搭配拍摄参数筛选焦距。仅限本人时间线中已分析的人像。",
     "searchAll": "全库搜索此构图",
     "layout_transition": "过渡",

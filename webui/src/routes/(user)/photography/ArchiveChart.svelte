@@ -27,6 +27,7 @@
   const missing = '__missing';
   const label = (f: ResearchField) => $t(('photography_research.fields.' + f.id) as Translations);
   function bucket(f: ResearchField, v: string) {
+    if ((f.id === 'light' || f.id === 'role') && v !== missing) return $t(('photography.' + v) as Translations);
     if (f.id === 'placement' && v !== missing) return $t(('photoStudy.layout_' + v) as Translations);
     if (thirdLines.includes(f.id) && v !== missing) return $t(('photoStudy.third_' + v) as Translations);
     if (f.id === 'outlineLine' || f.id === 'outlineCross') {

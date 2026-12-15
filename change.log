@@ -1,3 +1,9 @@
+2026-12-15 | Web 探索按分组、聚合和单张示例展示
+- dev 5f8680fac 开始，整合至 d79ca7331，沿用官方 v3.4.2，无上游同步。Web Studies、TopicStudy、ThemeSummary、GearDashboard、ThirdChart、StudyPanel、ExampleStage、PhotographyResearch 与探索和摄影路由直接显示各专题分析，取消封面轮播、换一批、翻图、并排样片与行内照片集合。人像偏好保留两张统计图，光影和主体按分类、雪山按光影、相似场景按组大小聚合。内容主题保留正式语义和原固定专题，旧单图链接仅显示该图。示例使用已有 typical 排序并限制为一张，分类示例不代表质量排名。
+- Web 搜索路由接收摄影条件、主题和复盘入口。点选在搜索中查看后，新标签页用原查询保留时间、机身、选区和收藏范围，摄影范围仍限登记机身，区别于已有全库构图搜索。主题集合、构图排序、复盘、纠错移至搜索。更新三语、测试和 server/docs/fork-unified-search.md。官方及 Fork API、SDK、鉴权、数据库、原片、原生客户端均无修改。
+- Mac mini 基于隔离 HEAD 3a38952e1 加本轮未提交补丁构建。Prettier、ESLint、tsc --noEmit、项目 Svelte 检查（no-tsconfig，忽略 state_referenced_locally）、Vite 构建及 Chromium 156.0.8078.4 模拟 API 的 Playwright 25 项通过。额外带 tsconfig 的 Svelte 检查在原照片、视频 page.spec.ts 有两处 PageComponent 类型错误。未做原生端、全量搜索组合和高并发验收。
+- NAS 首次更新检测到启动缓存仍返回旧入口并自动恢复，重投后重启原 immich_server 载入 Web，未换镜像。文件摘要、四个入口 2bd45ae4eab2、匿名摄影 401、服务健康和备份通过。Mac Safari Web App 3.4.2 登录验证主题统计、场景分布、单张示例、光影切换及链接选区，未对生产图库写入。若出现空白或范围异常，恢复 NAS web-light-20261215/previous.tar.gz 到现有 Web 目录并重启原 API。交付目录 20261215-light 保留摘要、测试记录和补丁，移除本轮临时 Web 构建及重复传输包。
+
 2026-12-15 | Web 探索在摄影研究下方展示随机照片主题
 - 来源 dev 5f8680fac，沿用官方 v3.4.2，未同步上游。Fork search_explore、domain 与 Web explore、collection.query、三语文案扩展 POST /api/fork/search/explore 的 topics 模式和 semantic:ID 专题。仅查本人有效时间线照片，按正式识别和个人反馈筛选，忽略候选、字面匹配、过期结果及空主题。每次进入和换一批重排并随机取封面，复用 SearchResults、原有随机游标与查看器。旧专题、官方 API、数据库结构、Worker、原生端不变。
 - HTTP race 与 Linux amd64 vet 通过，隔离 PostgreSQL 17 测试权限、反馈、空集和游标通过，旧向量分支因无 vector 扩展跳过。Web 定向 ESLint、tsc、Svelte（忽略 state_referenced_locally）、Vite 和 Chromium 11 项通过。NAS API topics-1215-api-r1 健康，Web cd1f2946cd52，匿名 401。真实图库只读 SQL 验证两次种子下 18 个主题首图均不同。登录 Safari Web App 3.4.2 验证 18 项、换一批、日照金山详情 10 项、返回重排。未验证原生端或全部主题逐页遍历。
