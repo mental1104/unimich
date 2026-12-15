@@ -1,3 +1,4 @@
+import { MediaType } from '#lib/constants.ts';
 import type { SearchPreset } from '#lib/queries/search-preset.query.ts';
 import {
   correctionAction,
@@ -44,6 +45,20 @@ const group = (
 ) => pendingGroups(items, albums, targets, visual);
 
 describe('directory and file name corrections', () => {
+  it('accepts an image-only target and rejects a video-only target', () => {
+    const image: SearchPreset = {
+      ...preset('image'),
+      conditions: { directory: { path: '/media/Games', recursive: true }, mediaType: MediaType.Image },
+    };
+    const video: SearchPreset = {
+      ...image,
+      id: 'video',
+      conditions: { ...image.conditions, mediaType: MediaType.Video },
+    };
+    expect(repairTargets([image, video])).toEqual([image]);
+    expect(correctionAction(photo(1), image)).toBe('directory');
+    expect(correctionAction(photo(1), video)).toBeUndefined();
+  });
   it('accepts only non-shared, organizing, literal directories with no extra matching conditions', () => {
     const targets = [
       game,

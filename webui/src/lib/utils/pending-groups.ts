@@ -61,14 +61,15 @@ function literalDirectory(path: string) {
   );
 }
 function canRepair(p: SearchPreset) {
-  const { directory, fileName } = p.conditions;
+  const { directory, fileName, mediaType } = p.conditions;
   return (
     !p.sharedAlbumId &&
     p.countsAsOrganized !== false &&
     directory &&
     literalDirectory(directory.path) &&
     (!fileName || (fileName.values.length > 0 && fileName.values.every(Boolean))) &&
-    Object.keys(p.conditions).every((k) => k === 'directory' || k === 'fileName')
+    (!mediaType || mediaType === 'image') &&
+    Object.keys(p.conditions).every((k) => ['directory', 'fileName', 'mediaType'].includes(k))
   );
 }
 export function repairTargets(presets: SearchPreset[]) {
