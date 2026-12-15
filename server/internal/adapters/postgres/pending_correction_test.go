@@ -34,6 +34,8 @@ func TestPendingCorrectionTarget(t *testing.T) {
 		{`{"directory":{"path":"/library/mail/../game"}}`, "/library/a.jpg", "directory", ""},
 		{`{"directory":{"path":"/**/game"}}`, "/library/a.jpg", "directory", ""},
 		{`{"directory":{"path":"/library/game"},"rating":5}`, "/library/a.jpg", "directory", ""},
+		{`{"directory":{"path":"/library/game"},"mediaType":"image"}`, "/library/a.jpg", "directory", "/library/game/a.jpg"},
+		{`{"directory":{"path":"/library/game"},"mediaType":"video"}`, "/library/a.jpg", "directory", ""},
 	} {
 		if got := correctionTarget([]byte(test.rule), test.from, test.action); got != test.want {
 			t.Errorf("target for %s %s = %q, want %q", test.from, test.action, got, test.want)
@@ -85,6 +87,7 @@ func TestPendingCorrectionDatabase(t *testing.T) {
  CREATE TABLE asset_metadata("assetId" uuid REFERENCES asset(id) ON DELETE CASCADE,key varchar NOT NULL,value jsonb NOT NULL,
  "updateId" uuid NOT NULL DEFAULT gen_random_uuid(),"updatedAt" timestamptz NOT NULL DEFAULT now(),PRIMARY KEY("assetId",key));
  CREATE TABLE fork_asset_version("assetId" uuid);
+ CREATE TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text,PRIMARY KEY("assetId","taskName"));
  CREATE TABLE fork_iphone_source_snapshot("sourceId" uuid,checksum bytea,path varchar,signature text);
  CREATE TABLE fork_iphone_image_fingerprint("assetId" uuid PRIMARY KEY REFERENCES asset(id) ON DELETE CASCADE,
  "fileChecksum" bytea NOT NULL,"imageFingerprint" text NOT NULL,signature text NOT NULL,format text NOT NULL);
@@ -125,7 +128,7 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rule, _ := json.Marshal(map[string]any{"directory": map[string]any{"path": target, "recursive": true}, "fileName": map[string]any{"operator": "startsWith", "values": []string{prefix}}})
+	rule, _ := json.Marshal(map[string]any{"directory": map[string]any{"path": target, "recursive": true}, "fileName": map[string]any{"operator": "startsWith", "values": []string{prefix}}, "mediaType": "image"})
 	exec(`INSERT INTO "user" VALUES($1),($2)`, owner, other)
 	exec(`INSERT INTO library(id,"ownerId","importPaths") VALUES($1,$2,$3)`, library, owner, []string{root})
 	exec(`INSERT INTO fork_search_preset VALUES($1,$2,$3),($4,$2,$3)`, preset, owner, rule, sibling)
@@ -353,20 +356,58 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		exec(`DELETE FROM asset WHERE id=$1`, asset)
 	}
 
+	// 已有 EXIF 的照片无需伪造日期回执；堆栈和普通相簿的关联以资产 ID 保持。
+	from := filepath.Join(inbox, prefix+screenshot)
+	to := filepath.Join(target, prefix+screenshot)
+	add(asset, from)
+	exec(`DELETE FROM asset_metadata WHERE "assetId"=$1`, asset)
+	exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','skipped','TIMELINE_EXIF_PRESENT')`, asset)
+	exec(`UPDATE asset SET "stackId"=$2 WHERE id=$1`, asset, sibling)
+	seedIndex(asset, from)
+	exec(`INSERT INTO album_asset VALUES($1)`, asset)
+	request := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+	plan, e := store.CorrectPending(ctx, owner, preset, request)
+	if e != nil || plan.From != from || plan.To != to {
+		t.Fatalf("existing EXIF preview: %+v %v", plan, e)
+	}
+	request.Confirm = plan.Proof
+	exec(`UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=$1`, asset)
+	if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+		t.Fatalf("running timeline task accepted: %v", e)
+	}
+	exec(`UPDATE fork_asset_task_status SET status='skipped' WHERE "assetId"=$1`, asset)
+	applied, e := store.CorrectPending(ctx, owner, preset, request)
+	if e != nil || !applied.Applied {
+		t.Fatalf("existing EXIF apply: %+v %v", applied, e)
+	}
+	var preserved bool
+	err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN album_asset aa ON aa."assetId"=a.id
+ WHERE a.id=$1 AND a."originalPath"=$2 AND a."stackId"=$3)
+ AND NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, asset, to, sibling).Scan(&preserved)
+	if err != nil || !preserved {
+		t.Fatalf("asset links or timeline receipt changed: %v", err)
+	}
+	if err = os.Remove(to); err != nil {
+		t.Fatal(err)
+	}
+	exec(`DELETE FROM album_asset`)
+	exec(`DELETE FROM fork_asset_task_status`)
+	exec(`DELETE FROM asset WHERE id=$1`, asset)
+
 	// 文件系统写入成功后再拒绝 SQL 提交，保留恢复依据且绝不报告成功。
-	from := filepath.Join(target, screenshot)
+	from = filepath.Join(target, screenshot)
 	add(asset, from)
 	originalReceipt := receipt(asset, from)
 	exec(`CREATE FUNCTION reject_correction() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'commit rejected'; END; $$;
  CREATE CONSTRAINT TRIGGER reject_correction AFTER UPDATE ON asset DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_correction()`)
 	c := domain.PendingCorrection{AssetID: asset, Action: "prefix"}
-	plan, e := store.CorrectPending(ctx, owner, preset, c)
+	plan, e = store.CorrectPending(ctx, owner, preset, c)
 	if e != nil {
 		t.Fatal(e)
 	}
 	c.Confirm = plan.Proof
 	before, wasReady := catalog()
-	applied, e := store.CorrectPending(ctx, owner, preset, c)
+	applied, e = store.CorrectPending(ctx, owner, preset, c)
 	if !errors.Is(e, errPendingRecovery) || applied.Applied {
 		t.Fatalf("failed commit must require recovery: %+v %v", applied, e)
 	}

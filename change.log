@@ -1,3 +1,8 @@
+2026-12-15｜目录纠正支持已有 EXIF 的照片并保留相册关联
+- 来源 dev 0f5e32894，官方基线 v3.4.2，未同步上游。Fork 的 pending_correction 支持图片类型条件，并允许时间线任务已因原片 EXIF 存在而跳过且没有日期回执的外部照片迁移；锁定该任务并再次检查回执，继续拒绝日期写入进行中及待恢复状态。堆栈和普通相册保留原资产 ID 与关联；仍保留双摘要、同库、目标规则、排除路径、不覆盖及共享规则保护。
+- 无数据库迁移、官方 API 或 SDK 变更；既有 Fork 纠正接口的符合条件资源范围扩大。Mac mini 交叉编译 Linux amd64 API 与隔离 PostgreSQL 17 迁移定向测试通过，覆盖图片规则、任务运行冲突、堆栈与普通相册关联、目录及失败恢复。真实客户端兼容性未额外验证。
+- 已部署 NAS unimich-api:pending-directory-1215-r1，镜像配置摘要 ba1c9c671f6e，服务健康，匿名摄影接口返回 401；真实照片迁移仍须逐项预览并核验。发生异常时恢复 /volume2/docker/immich/pending-directory-1215/previous.yml 和原 API 镜像，已移动文件须按纠正记录单独处理，切换镜像本身不回滚数据。
+
 2026-12-15｜摄影洞察按账号登记机身并生成分组报表
 - 来源 dev c5713590e，官方基线 v3.4.2，未同步上游。Web 3.4.2 的 PhotographyInsights、GearEditor、GearDashboard 与 photography.query.ts 实现空白引导、按需加载候选、机身/年份切换、器材曝光、构图光影、收藏偏好、月度及跨年变化；复用 PhotographyResearch 下钻与高级对比，更新英简繁文案。只统计本人时间线内曝光有效的已登记型号，按 EXIF 厂商和型号合并，同型号不区分序列号，画幅仅作记录。主时间线和独立摄影复盘不变。
 - Go photography_gear、photography_report、photography_research 与应用启动、只读核验工具新增 Fork photography 下 gear GET/PUT、candidates/report GET 与研究范围约束。复用 user_metadata 按版本保存登记；登记、读取及 15 分钟轮询触发按变化机身重算，复用已发布索引，按账号原子发布文件。无推理、数据库迁移、官方 OpenAPI/SDK 或原生客户端变动。

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"path"
 	"regexp"
 	"strings"
@@ -46,10 +47,14 @@ func correctionTarget(raw []byte, from, action string) string {
 			Operator string
 			Values   []string
 		}
+		MediaType string
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&rule) != nil {
+		return ""
+	}
+	if rule.MediaType != "" && rule.MediaType != "image" {
 		return ""
 	}
 	dir := rule.Directory.Path
@@ -92,32 +97,50 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	var raw, previous []byte
 	var version string
 	var roots, excludes []string
-	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",m.value#>>'{plan,stage}'
+	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256"
  FROM asset a JOIN library l ON l.id=a."libraryId" AND l."ownerId"=a."ownerId"
  JOIN fork_search_preset p ON p."userId"=a."ownerId" AND p.id=$2
  JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='ready'
  AND i.signature::jsonb->>'path'=a."originalPath" AND i."fileSHA1"=a."contentChecksum" AND octet_length(i."fileSHA256")=32
- JOIN asset_metadata m ON m."assetId"=a.id AND m.key='fork.timeline-date-freeze'
- AND m.value->>'version'='1' AND m.value->>'phase'='embedded'
- AND m.value#>>'{plan,afterChecksum}'=encode(a."contentChecksum",'hex')
  WHERE a."ownerId"=$1 AND a.id=$3 AND a.status='active' AND a."deletedAt" IS NULL AND l."deletedAt" IS NULL
  AND a.visibility='timeline' AND a.type='IMAGE' AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
  AND a."checksumAlgorithm"='sha1-path' AND octet_length(a."contentChecksum")=20 AND a."backupMetadata" IS NULL
  AND NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)
  AND a."originalFileName"=regexp_replace(a."originalPath",'^.*/','')
  AND a."backupChecksum" IS NULL AND a."backupSourceId" IS NULL AND a."backupOriginalPath" IS NULL
- AND a."stackId" IS NULL AND a."livePhotoVideoId" IS NULL
+ AND a."livePhotoVideoId" IS NULL
  AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id OR x."backupSourceId"=a.id)
  AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
- AND NOT EXISTS(SELECT FROM album_asset WHERE "assetId"=a.id)
  AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
- FOR UPDATE OF a,i,m FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.Stage)
+ FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256)
 	if err != nil {
 		return f, err
 	}
+	// 已改写日期的资源保留原回执校验；未改写的原片必须有 EXIF 已存在的终态任务。
+	// 锁住任务行可阻止正常任务领取，避免迁移时并发启动日期写入。
+	err = tx.QueryRow(ctx, `SELECT value#>>'{plan,stage}' FROM asset_metadata
+ WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
+ AND value->>'phase'='embedded' AND value#>>'{plan,afterChecksum}'=encode($2::bytea,'hex') FOR UPDATE`, c.AssetID, f.Checksum).Scan(&f.Stage)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var ok bool
+		err = tx.QueryRow(ctx, `SELECT status='skipped' AND "errorMessage"='TIMELINE_EXIF_PRESENT'
+ FROM fork_asset_task_status WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&ok)
+		if err != nil || !ok {
+			return f, errPendingCorrection
+		}
+		// 行锁等待结束后用新快照确认没有任何待恢复的日期记录。
+		err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, c.AssetID).Scan(&ok)
+		if err != nil || !ok {
+			return f, errPendingCorrection
+		}
+	} else if err != nil {
+		return f, err
+	} else if f.Stage == "" {
+		return f, errPendingCorrection
+	}
 	expected := sha1.Sum([]byte("path:" + f.From))
-	if !bytes.Equal(expected[:], previous) || path.Dir(f.Stage) != path.Dir(f.From) || !timelineStage.MatchString(f.Stage) {
+	if !bytes.Equal(expected[:], previous) || (f.Stage != "" && (path.Dir(f.Stage) != path.Dir(f.From) || !timelineStage.MatchString(f.Stage))) {
 		return f, errPendingCorrection
 	}
 	f.To = correctionTarget(raw, f.From, c.Action)
@@ -291,11 +314,13 @@ func refreshPendingEvidence(ctx context.Context, tx pgx.Tx, id string, f pending
 	if err != nil || tag.RowsAffected() != 1 {
 		return errPendingRecovery
 	}
-	stage := path.Join(path.Dir(f.To), path.Base(f.Stage))
-	tag, err = tx.Exec(ctx, `UPDATE asset_metadata SET value=jsonb_set(jsonb_set(value,'{publishedSignature}',to_jsonb($2::text)),'{plan,stage}',to_jsonb($3::text))
+	if f.Stage != "" {
+		stage := path.Join(path.Dir(f.To), path.Base(f.Stage))
+		tag, err = tx.Exec(ctx, `UPDATE asset_metadata SET value=jsonb_set(jsonb_set(value,'{publishedSignature}',to_jsonb($2::text)),'{plan,stage}',to_jsonb($3::text))
  WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'phase'='embedded' AND value#>>'{plan,stage}'=$4`, id, signature, stage, f.Stage)
-	if err != nil || tag.RowsAffected() != 1 {
-		return errPendingRecovery
+		if err != nil || tag.RowsAffected() != 1 {
+			return errPendingRecovery
+		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE fork_iphone_image_fingerprint SET signature=$2 WHERE "assetId"=$1 AND "fileChecksum"=$3`, id, signature, f.Checksum)
 	return err
