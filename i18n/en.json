@@ -1,5 +1,6 @@
 {
   "photoStudy": {
+    "emptyBin": "No photos in this interval",
     "position": "Subject position",
     "thirdsLine": "Thirds line",
     "thirds": "Thirds point",

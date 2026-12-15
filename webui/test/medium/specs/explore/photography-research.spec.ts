@@ -364,6 +364,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     shutter: { 1: c },
     hour: { '08': c },
     position: { '7:2': c },
+    subjectArea: { 0: { ...d, total: 9999 }, 6: { total: 1, favorites: 0, rated: 0, high: 0 } },
     thirdsLine: { 1: c },
     thirds: { 1: c },
     subjectDelta: { 1: c },
@@ -395,7 +396,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     if (path === 'fields')
       return route.fulfill({
         json: [
-          ...fields,
+          ...fields.map((f) => (f.id === 'subjectArea' ? { ...f, edges: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90] } : f)),
           ...['iso', 'shutter', 'thirds', 'thirdsLine', 'subjectDelta'].map((id) => ({
             id,
             edges: id === 'iso' ? [0, 100, 200] : [0, 5, 10],
@@ -439,6 +440,17 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
       { field: 'subjectX', bucket: '7' },
       { field: 'subjectY', bucket: '2' },
     ]);
+  await page.getByTestId('metric-subjectArea').click();
+  const tiny = chart.getByRole('button').nth(6);
+  await tiny.getByText('60%', { exact: true }).click();
+  await expect(tiny).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'subjectArea', bucket: '6' }]);
+  await expect(chart).toContainText('<0.1%');
+  await chart.getByRole('button').nth(7).click();
+  await expect(page.getByText('photoStudy.emptyBin')).toBeVisible();
+  await expect(page.getByTestId('report-group')).toHaveCount(0);
+  await tiny.click({ position: { x: 10, y: 12 } });
+  await expect(page.getByTestId('report-group')).toBeVisible();
   await expect(page.getByTestId('metric-thirdsLine')).toHaveText('photoStudy.thirdsLine');
   await expect(page.getByTestId('metric-thirdsLine')).toHaveAttribute(
     'title',

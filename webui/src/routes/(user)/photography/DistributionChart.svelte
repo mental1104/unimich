@@ -44,7 +44,7 @@
   function title(b: (typeof chart.bars)[number]) {
     return (
       (hover && hover !== selected ? name(b.bucket) + ' · ' : '') +
-      percentage(b.value, 1) +
+      (b.value > 0 && b.value < 0.001 ? '<0.1%' : percentage(b.value, 1)) +
       (mode === 'overlay' ? ' / ♥ ' + percentage(b.liked, 1) : '')
     );
   }
@@ -134,14 +134,16 @@
     </div>
   {:else}
     <div class="overflow-x-auto pb-2">
-      <div class="bars relative flex h-48 items-end" style:min-width={chart.bars.length * 24 + 'px'}>
+      <div
+        class="bars relative flex h-56"
+        style:min-width={chart.bars.length * (field === 'subjectArea' ? 28 : 24) + 'px'}
+      >
         {#each chart.bars as b, i (b.bucket)}
           <button
             type="button"
-            class="bar relative flex h-full flex-1 items-end justify-center"
+            class="bar relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-md hover:bg-primary/10 focus-visible:bg-primary/10 aria-pressed:bg-primary/10"
             title={name(b.bucket)}
             aria-label={name(b.bucket) + ' ' + title(b)}
-            disabled={!b.value}
             aria-pressed={selected === b.bucket}
             onmouseenter={() => (hover = b.bucket)}
             onmouseleave={() => (hover = '')}
@@ -149,26 +151,40 @@
             onblur={() => (hover = '')}
             onclick={() => pick(b.bucket)}
           >
-            <span
-              class="block w-[74%] max-w-12 rounded-t-md"
-              style:height={b.value ? Math.max(1.5, (97 * b.value) / chart.max) + '%' : '2px'}
-              style:background={mode === 'favorites'
-                ? '#e5a041'
-                : field === 'ev'
-                  ? Number(b.bucket) < 4
-                    ? '#6783a9'
-                    : Number(b.bucket) === 4
-                      ? '#27988c'
-                      : '#d88c45'
-                  : field === 'iso'
-                    ? 'hsl(' + (184 - (145 * i) / chart.bars.length) + ' 48% 46%)'
-                    : '#27988c'}
-            ></span>
+            <span class="pointer-events-none relative flex h-48 w-full items-end justify-center">
+              {#if b.value}
+                <span
+                  class="fill block w-[74%] max-w-12 rounded-t-md"
+                  style:height={Math.max(1.5, (97 * b.value) / chart.max) + '%'}
+                  style:background={mode === 'favorites'
+                    ? '#e5a041'
+                    : field === 'ev'
+                      ? Number(b.bucket) < 4
+                        ? '#6783a9'
+                        : Number(b.bucket) === 4
+                          ? '#27988c'
+                          : '#d88c45'
+                      : field === 'iso'
+                        ? 'hsl(' + (184 - (145 * i) / chart.bars.length) + ' 48% 46%)'
+                        : '#27988c'}
+                ></span>
+                {#if b.value / chart.max < 0.05}<span class="absolute bottom-3 text-xs font-medium text-primary"
+                    >{mode === 'favorites' ? b.row?.favorites : b.row?.total}</span
+                  >{/if}
+              {:else}<span class="mb-3 text-xs opacity-50">0</span>{/if}
+            </span>
+            <span class="grid h-8 place-items-center text-[11px] whitespace-nowrap tabular-nums"
+              >{field === 'subjectArea'
+                ? tick(b.bucket) + '%'
+                : i % Math.ceil(chart.bars.length / 6) === 0
+                  ? tick(b.bucket)
+                  : ''}</span
+            >
           </button>
         {/each}
         {#if mode === 'overlay'}
           <svg
-            class="pointer-events-none absolute inset-0 size-full"
+            class="pointer-events-none absolute inset-x-0 top-0 h-48 w-full"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -183,12 +199,6 @@
           >
         {/if}
       </div>
-      <div class="flex pt-2" style:min-width={chart.bars.length * 24 + 'px'}>
-        {#each chart.bars as b, i (b.bucket)}<span
-            class="min-w-0 flex-1 text-center text-[10px] whitespace-nowrap opacity-70"
-            >{i % Math.ceil(chart.bars.length / 6) === 0 ? tick(b.bucket) : ''}</span
-          >{/each}
-      </div>
     </div>
   {/if}
   {#if mode === 'overlay'}<div class="mt-2 flex gap-4 text-xs">
@@ -199,7 +209,11 @@
 </div>
 
 <style>
-  .bars {
+  .bars::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 2rem;
+    pointer-events: none;
     background-size: 100% 100%;
     background-image: repeating-linear-gradient(
       to top,
@@ -207,17 +221,15 @@
       transparent 1px 25%
     );
   }
-  .bar span {
+  .bar .fill {
     opacity: 0.55;
     transition:
       height 0.23s,
       opacity 0.15s;
   }
-  .bar:disabled span {
-    opacity: 0.13;
-  }
-  .bar:hover span,
-  .bar[aria-pressed='true'] span {
+
+  .bar:hover .fill,
+  .bar[aria-pressed='true'] .fill {
     opacity: 1;
   }
   .heat {

@@ -40,8 +40,8 @@
           .sort((a, b) => (b.row?.lift ?? 0) - (a.row?.lift ?? 0))[0]
       : undefined,
   );
-  const choice = $derived(chart.bars.find((b) => b.bucket === lock && b.value > 0) ?? preferred ?? chart.peak);
-  const row = $derived(choice?.row);
+  const choice = $derived(chart.bars.find((b) => b.bucket === lock) ?? preferred ?? chart.peak);
+  const row = $derived(choice?.value ? choice.row : undefined);
   const possible = $derived(!!row && row.favorites > 0 && row.favorites < row.total);
   const paired = $derived(compare && possible);
   function name(key: string) {
@@ -56,7 +56,7 @@
     if (!row) return '';
     if (preference && row.total >= 20 && stats.sum.favorites >= 20 && row.favorites >= 5)
       return $t('gear.liftInsight', {
-        values: { bucket: name(row.bucket), times: row.lift.toFixed(2), favorites: row.favorites, total: row.total },
+        values: { bucket: name(choice.bucket), times: row.lift.toFixed(2), favorites: row.favorites, total: row.total },
       });
     if (preference) return $t('gear.noLift');
     if (lock) return '';
@@ -64,7 +64,7 @@
     if (n < 20 || chart.bars.filter((b) => b.value === choice.value).length !== 1) return $t('gear.small');
     return $t(mode === 'favorites' ? 'photoStudy.likedPeak' : 'gear.leading', {
       values: {
-        bucket: name(row.bucket),
+        bucket: name(choice.bucket),
         count: mode === 'favorites' ? row.favorites : row.total,
         valid: n,
         share: percentage(choice.value, 1),
@@ -99,7 +99,7 @@
     >
   {/if}
 </div>
-{#if chart.max && row}
+{#if chart.max && choice}
   <div class="grid items-start gap-6" class:split={!paired}>
     <div class="min-w-0">
       <div class="flex min-h-16 items-center justify-between gap-3">
@@ -109,7 +109,7 @@
               ? stats.sum.favorites
               : stats.sum.total}
           </p>
-          <h3 class="mt-1 text-2xl font-semibold tracking-tight wrap-break-word">{name(row.bucket)}</h3>
+          <h3 class="mt-1 text-2xl font-semibold tracking-tight wrap-break-word">{name(choice.bucket)}</h3>
         </div>
         {#if field === 'aperture'}
           <svg viewBox="0 0 80 80" class="size-20 shrink-0" aria-hidden="true">
@@ -163,37 +163,41 @@
         {field}
         {mode}
         {name}
-        selected={row.bucket}
+        selected={choice.bucket}
         pick={(key) => (lock = key)}
       />
-      <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-current/10 pt-3 text-sm tabular-nums">
-        {#each [['total', row.total], ['favorites', percentage(row.favorites, row.total)], ['high', percentage(row.high, row.rated)]] as metric (metric[0])}
-          <div>
-            <span class="mr-1 text-xs opacity-65">{$t(('gear.' + metric[0]) as Translations)}</span><b>{metric[1]}</b>
-          </div>
-        {/each}
-        <button
-          type="button"
-          data-testid="report-group"
-          class="ml-auto text-primary"
-          onclick={() => open({ field, bucket: row.bucket }, mode === 'favorites')}
-          >{$t('photography_research.photos')} →</button
-        >
-      </div>
-      {#if insight}<p class="mt-4 text-sm/6 text-primary">{insight}</p>{/if}
+      {#if row}<div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-current/10 pt-3 text-sm tabular-nums">
+          {#each [['total', row.total], ['favorites', percentage(row.favorites, row.total)], ['high', percentage(row.high, row.rated)]] as metric (metric[0])}
+            <div>
+              <span class="mr-1 text-xs opacity-65">{$t(('gear.' + metric[0]) as Translations)}</span><b>{metric[1]}</b>
+            </div>
+          {/each}
+          <button
+            type="button"
+            data-testid="report-group"
+            class="ml-auto text-primary"
+            onclick={() => open({ field, bucket: row.bucket }, mode === 'favorites')}
+            >{$t('photography_research.photos')} →</button
+          >
+        </div>
+      {/if}{#if insight}<p class="mt-4 text-sm/6 text-primary">{insight}</p>{/if}
     </div>
     <div class="min-w-0">
-      {#key JSON.stringify([field, row.bucket, mode, filters, paired])}
-        <ExampleStage
-          {owner}
-          {field}
-          bucket={row.bucket}
-          {filters}
-          {mode}
-          {paired}
-          missingPair={compare && !possible}
-        />
-      {/key}
+      {#if row}{#key JSON.stringify([field, row.bucket, mode, filters, paired])}
+          <ExampleStage
+            {owner}
+            {field}
+            bucket={row.bucket}
+            {filters}
+            {mode}
+            {paired}
+            missingPair={compare && !possible}
+          />
+        {/key}{:else}
+        <p role="status" class="grid h-72 place-items-center rounded-2xl bg-subtle text-sm">
+          {$t('photoStudy.emptyBin')}
+        </p>
+      {/if}
     </div>
   </div>
 {:else}

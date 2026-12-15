@@ -1,3 +1,8 @@
+2026-12-15 | 摄影洞察稀疏区间点击
+- 来源 dev 059eff008，沿用官方 v3.4.2 基线，本轮未同步上游。保留 Fork 机身登记和分组查询。Web photography/DistributionChart.svelte 将纵柱和刻度合为整列按钮，主体占幅逐档标记，小值显示计数，空档不画假柱。StudyPanel.svelte 与 en、zh_Hans、zh_Hant 文案明确空档并收起样片。API、数据库、SDK 和原生端无变更。
+- Prettier、ESLint、tsc、Svelte 检查和 Vite 构建通过。Chromium 156.0.8078.4 的 photography-research.spec.ts 5 项通过。NAS Web 文件清单及 HTTP 入口校验一致，服务健康。线上静态资源搭配模拟接口重跑图表用例通过，覆盖万分之一、刻度与空白点击、空档和恢复。真实图库鼠标操作、Safari 和原生客户端未验证。
+- 已清理传输包和 NAS 暂存，隔离构建约 69 MiB 随工作区回收。若选区或样片联动异常，恢复 web-chart-hit-20261215/previous.tar.gz 并重载 Web 入口。
+
 2026-12-15｜摄影洞察单指标图表、样片标注与收藏对照
 - 来源 dev 38dfd5486，官方基线 v3.4.2，未同步上游。Web 3.4.2 的 GearDashboard、StudyPanel、DistributionChart、ExampleStage、EvidencePhoto、PhotographyResearch 与 visual.ts 使用登记范围显示单指标、归一化收藏对照、联动样片和分组大图。支持主体热力图、三分辅助线与偏移、已有轮廓、人体框和明暗差。预览明暗图基于缩小预览的亮度，不能推断原片曝光。优先展示同场景对照，仅在两组各自抽样的最多 24 张内匹配；组内无另一类时提示。保留高级分析和独立复盘。修复字段早于后台报表返回时界面停留在生成中的问题。
 - Go photography_report、photography_gear、photography_research、photography_enrichment 和 ports 扩展 Fork 报表的拍摄时段、EV、位置、留白与三分线，版本更新触发重新聚合；查询按可选 evidence 参数仅为当页返回同版本落点，复用已有主体详情。无新模型推理、数据库迁移、官方 OpenAPI/SDK 或原生客户端改动。英简繁文案及相关测试同步。
