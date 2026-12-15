@@ -1,3 +1,10 @@
+2026-12-15 | iPhone 与 iPad 地图四视角
+- 从 dev 8e4eb8c75 开发，官方基线 v3.4.2，无上游同步。延续 Fork 原生 Swift 客户端，地图沿用现有 MapLibre 底图和本地已接受代际，不修改 API、Go、Web、数据库结构、官方客户端、账号偏好或备份。
+- LibraryDirectoryView / LibraryPlacesMap 接入照片、数量、热力与城市切换，沿用当前区域与地点列表。照片和数量共用屏幕聚合，点标记按成员 ID 限定目录。SQLiteLibraryIndexStore 读取本人时间线非回收站照片与视频，保留同点成员；选区检索继续使用边界框，精确分组不把边界框当成成员集合。
+- LibraryMapDistribution 按 Web 的纬度分带和奇偶规则在本机处理市界，按数量着色并提供城市列表和定位。Xcode 直接引用 Web 的 china-cities.json 与 CC BY 4.0 许可，边界文件 SHA-256 为 0627569fe2eadb1f705ef3f873177797616cc98c2a6fd7ccaf8b67f0468ca218。仅覆盖数据集包含的中国市级区划，境外和未匹配项仍在其他视角可见。客户端本机定位缓存完整度、聚合算法和缩放级别会影响与 Web 的差异。
+- 核验期间 dev 更新至 e17a5dea5，iOS 基线一致。Unimich 0.7.1 (5) 在 iPhone 18 Pro 模拟器 iOS 27.2 登录图库实测四视角、照片与数量分组选择、城市列表、市界缩放与恢复。iPad Pro 11 英寸第 4 代 iPadOS 27.3 原位签名安装，照片视角和城市视角横竖屏截图验证，重复启动一次返回 CoreDevice 10004，重新启动后成功。两端安装构建源摘要 5db33eab34c22fa2245fe66ad8f18dc043eecf235d6184433b44b265c0f962d8，边界和许可与 Web 逐字节一致。复用增量缓存约 2.7、2.6 GiB，移出临时交互测试，保留对照截图和测试日志。
+- iPhone 17e 模拟器 11 项 Swift Testing 通过。导航测试首次因仍断言旧标题失败，安装后仅更新 SearchAcceptanceUITests 的四视角点击与选中状态断言，再跑 11 项及导航 UI 均通过。10 项离线契约、SwiftFormat、双语字符串和工程文件检查通过。实机触控、全库逐项一致、官方客户端未验证。地图回归时回退本轮 iOS 代码并重装，不需数据迁移。
+
 2026-12-15 | 摄影 DAG 增量生成人像构图索引并接入高级搜索
 - 构建来源 dev 8e4eb8c75，集成至 e17a5dea5，沿用官方 v3.4.2，未同步上游。Go app、application、ports、storage 新增摄影快照下游，独立后台生成 portrait-v1.json，复用未变输入，按版本原子发布。摄影样片先选候选再核对登记、版本和可见性，只取当页证据。保留通用交叉报表和原摄影模型。详见 server/docs/fork-framing.md。
 - postgres、httpapi 在现有结构化搜索增加可选 Fork 顶层条件 forkPlacement、forkShot，限制本人有效时间线人像，拒绝用于共享规则。Web SearchPortraitSection、搜索管理器和条件摘要、ThirdChart、ThirdSamples 及三语文案支持多选、焦段联动、跨登记机身搜索和下一张预加载。不改官方 SDK、数据库结构、原片或原生端。

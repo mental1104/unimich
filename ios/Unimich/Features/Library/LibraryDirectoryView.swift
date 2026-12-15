@@ -1,3 +1,4 @@
+import MapLibre
 import Nuke
 import NukeUI
 import Observation
@@ -383,6 +384,15 @@ struct LibraryDirectoryView: View {
     @State private var selectedPeople = Set<String>()
     @State private var together: [String]?
     @State private var mapSelection: SelectedMapTimeline?
+    @State private var mapMode: LibraryMapMode = {
+        #if DEBUG
+            for mode in LibraryMapMode.allCases where ProcessInfo.processInfo.arguments.contains("-ui-map-" + mode.rawValue) {
+                return mode
+            }
+        #endif
+        return .photos
+    }()
+
     @State private var showsPeopleManagement = false
     @Namespace private var cardTransition
 
@@ -428,7 +438,7 @@ struct LibraryDirectoryView: View {
                 directoryContent.libraryPageHeader(directory.rawValue)
             }
         }
-        .task {
+        .task(id: media.management.generation) {
             if store.entries.isEmpty {
                 await store.loadNext(directory, source: source)
             }
@@ -553,7 +563,7 @@ struct LibraryDirectoryView: View {
         return GeometryReader { geometry in
             let layout = LibraryCardRows(availableWidth: geometry.size.width - 32)
             let twoRows = 2 * layout.itemWidth / LibraryCollectionCardMetrics.aspectRatio
-            let mapHeight = min(twoRows, geometry.size.height * (geometry.size.width > geometry.size.height ? 0.46 : 0.55))
+            let mapHeight = min(max(twoRows, geometry.size.height * 0.50), geometry.size.height * (geometry.size.width > geometry.size.height ? 0.46 : 0.55))
             if geometry.size.width > 760, rootAccount != nil {
                 HStack(spacing: 0) {
                     placesMapHeader(height: geometry.size.height, selection: selection)
@@ -577,13 +587,15 @@ struct LibraryDirectoryView: View {
         if let mapSelection {
             VStack(spacing: 0) {
                 HStack {
-                    Text(L10n.string(mapSelection.title)).font(.headline)
+                    Text(mapSelection.title).font(.headline).lineLimit(1)
                     Spacer()
-                    BrowseLink(scope: .region(mapSelection.bounds), title: L10n.string(mapSelection.title), media: media, assetDetails: assetDetails, presentations: context.viewerPresentations)
+                    if !mapSelection.exact {
+                        BrowseLink(scope: .region(mapSelection.bounds), title: L10n.string(mapSelection.title), media: media, assetDetails: assetDetails, presentations: context.viewerPresentations)
+                    }
                     Button("Show places", action: dismissPlace)
                 }.padding(.horizontal, 16).frame(minHeight: 44)
                 LibraryTimelineViewport { clearance in
-                    LibraryTimelineLane(store: mapSelection.timeline, name: L10n.string(mapSelection.title), active: true,
+                    LibraryTimelineLane(store: mapSelection.timeline, name: mapSelection.title, active: true,
                                         media: media, assetDetails: assetDetails,
                                         tabSelectionState: context.tabSelectionState, viewerPresentations: context.viewerPresentations,
                                         tabBarTop: context.tabBarTop, clearance: clearance)
@@ -595,16 +607,27 @@ struct LibraryDirectoryView: View {
         }
     }
 
-    private func selectMapArea(_ area: LibraryMapArea, viewport: Bool) {
+    private func selectGroup(_ group: LibraryMapGroup) {
+        guard let bounds = LibraryPlacesMapBounds.fitting(group.points.lazy.map(\.coordinate), minimumSpan: 0.0001, paddingFraction: 0.001),
+              let area = LibraryMapArea(south: bounds.sw.latitude, north: bounds.ne.latitude, west: bounds.sw.longitude, east: bounds.ne.longitude) else { return }
+        selectMapArea(area, viewport: false, group: group)
+    }
+
+    private func selectMapArea(_ area: LibraryMapArea, viewport: Bool, group: LibraryMapGroup? = nil) {
         guard let source = placesMapSource, media.scope == source.scope else { return }
         let store = source.store, scope = source.scope
-        let reader = LibrarySelectionTimelineReader(loadAssets: { try await store.libraryMapAssets(in: area, scope: scope) })
-        mapSelection = SelectedMapTimeline(area: area, title: viewport ? "Visible area" : "Selected location",
+        let ids = group.map { Set($0.points.map(\.id)) }
+        let reader = LibrarySelectionTimelineReader(loadAssets: { try await store.libraryMapAssets(in: area, scope: scope, members: ids) })
+        let name = group?.name ?? L10n.string(viewport ? "Visible area" : "Selected location")
+        let title = group.map { name + " · " + $0.points.count.formatted() } ?? name
+        mapSelection = SelectedMapTimeline(area: area, cityBounds: group?.cityBounds, exact: group != nil, title: title,
                                            timeline: PhotosTimelineStore(reader: reader))
     }
 
     private struct SelectedMapTimeline {
         let area: LibraryMapArea
+        let cityBounds: LibraryMapArea?
+        let exact: Bool
         var bounds: String {
             [area.west, area.south, area.east, area.north].map { String($0) }.joined(separator: ",")
         }
@@ -618,24 +641,31 @@ struct LibraryDirectoryView: View {
         let onArea: ((LibraryMapArea, Bool) -> Void)? = placesMapSource == nil ? nil : { area, viewport in
             selectMapArea(area, viewport: viewport)
         }
-        return LibraryPlacesMap(source: placesMapSource, place: selection?.place, onArea: onArea)
-            .ignoresSafeArea(.container, edges: [.top, .horizontal])
-            .frame(height: height)
-            .overlay(alignment: .top) {
-                placesToolbar(selection)
-                    .background {
-                        TimelineMemoryGradientBackdrop(visible: true, extended: true, reduceMotion: reduceMotion)
-                            .ignoresSafeArea(.container, edges: [.top, .horizontal])
-                            .allowsHitTesting(false)
-                    }
+        return VStack(spacing: 0) {
+            placesToolbar(selection)
+            LibraryPlacesMap(source: placesMapSource, place: selection?.place, mode: mapMode, media: media,
+                             cityFocus: mapSelection?.cityBounds, onGroup: selectGroup, onArea: onArea)
+        }
+        .frame(height: height)
+    }
+
+    private var mapPicker: some View {
+        Picker("Map", selection: $mapMode) {
+            ForEach(LibraryMapMode.allCases, id: \.self) { mode in
+                Text(L10n.string(mode.label)).tag(mode)
             }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 420)
+        .background(.regularMaterial, in: .capsule)
+        .accessibilityIdentifier("map-modes")
+        .onChange(of: mapMode) { _, _ in mapSelection = nil }
     }
 
     @ViewBuilder private func placesToolbar(_ selection: LibraryDirectoryEntry?) -> some View {
         if selection == nil, let rootAccount {
             HStack {
-                Text("Map").font(.title2.bold())
-                Spacer()
+                mapPicker
                 Button(action: rootAccount) { AccountAvatarView(size: 32) }
                     .accessibilityLabel("Account")
             }
@@ -646,6 +676,7 @@ struct LibraryDirectoryView: View {
             let label = selection.map { title(for: $0) } ?? directory.rawValue
             LibraryPageHeader(title: label, backLabel: selection == nil ? "Back to Library" : "Back to Places",
                               backAction: backAction) { EmptyView() }
+            mapPicker.padding(.horizontal, 16).padding(.bottom, 6)
         }
     }
 

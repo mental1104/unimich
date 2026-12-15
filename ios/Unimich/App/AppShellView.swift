@@ -643,6 +643,10 @@ struct AppShellView: View {
             .onChange(of: isPrimaryContentLoading, initial: true) { _, loading in
                 primaryContentLoadingChanged?(loading)
                 #if DEBUG
+                    if !loading, pendingMap, tabSelectionState.selection == .photos {
+                        pendingMap = false
+                        tabSelectionState.selection = .map
+                    }
                     if !loading, pendingBrowse, tabSelectionState.selection == .photos {
                         pendingBrowse = false
                         openBrowse = true
@@ -769,6 +773,7 @@ struct AppShellView: View {
     }
 
     #if DEBUG
+        @State private var pendingMap = ProcessInfo.processInfo.arguments.contains("-ui-start-map")
         @State private var openBrowse = false
         @State private var pendingBrowse = ProcessInfo.processInfo.arguments.contains("-ui-start-browse")
     #endif

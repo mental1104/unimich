@@ -23,7 +23,15 @@ final class SearchAcceptanceUITests: XCTestCase {
         XCTAssertTrue(element("people-manage-entry", in: app).waitForExistence(timeout: 5))
         capture("navigation-people", app: app)
         (wide ? app.buttons["sidebar-map"] : primaryTab("Map", in: app)).tap()
-        XCTAssertTrue(app.staticTexts["Map"].firstMatch.waitForExistence(timeout: 5))
+        let modes = app.segmentedControls["map-modes"]
+        XCTAssertTrue(modes.waitForExistence(timeout: 5))
+        for title in ["Photos", "Counts", "Heat", "City"] {
+            let mode = modes.buttons[title]
+            XCTAssertTrue(mode.exists)
+            mode.tap()
+            XCTAssertTrue(mode.isSelected)
+        }
+        modes.buttons["Photos"].tap()
         capture("navigation-map", app: app)
         (wide ? app.buttons["sidebar-safari"] : primaryTab("Explore", in: app)).tap()
         XCTAssertTrue(element("explore-root", in: app).waitForExistence(timeout: 5))

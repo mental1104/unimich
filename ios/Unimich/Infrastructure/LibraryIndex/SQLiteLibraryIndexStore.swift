@@ -1756,11 +1756,11 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         return rows.compactMap(\.self)
     }
 
-    func libraryPlacesMapCoordinates(scope: MediaAccountScope) throws -> [TimelinePlace?: [PlaceCoordinate]] {
-        guard try canRead(scope) else { return [:] }
+    func libraryMapPoints(scope: MediaAccountScope) throws -> [LibraryMapPoint] {
+        guard try canRead(scope) else { return [] }
         let database = try preparedDatabase(scope: scope)
         let rows = try database.query("""
-        SELECT city.value, country.value, d.latitude, d.longitude
+        SELECT city.value, country.value, d.latitude, d.longitude, a.asset_id, a.updated_at
         FROM assets a
         JOIN sync_state s ON s.scope = a.scope AND s.accepted_generation = a.generation
         JOIN cache.asset_details d ON d.scope = a.scope AND d.asset_id = a.asset_id
@@ -1769,12 +1769,14 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         WHERE a.scope = ? AND a.owner_id = ? AND a.tombstone = 0 AND a.is_trashed = 0
           AND a.visibility = 'timeline' AND a.kind IN ('image', 'video')
           AND d.latitude BETWEEN -85 AND 85 AND d.longitude BETWEEN -180 AND 180
-        """, [.text(scope.cacheNamespace), .text(scope.userID)]) { row in
-            (TimelinePlace(city: row.optionalText(0), country: row.optionalText(1)),
-             PlaceCoordinate(latitude: row.double(2), longitude: row.double(3)))
+        ORDER BY a.captured_at DESC, a.asset_id DESC
+        """, [.text(scope.cacheNamespace), .text(scope.userID)]) { row -> LibraryMapPoint? in
+            try Task.checkCancellation()
+            guard let coordinate = PlaceCoordinate(latitude: row.double(2), longitude: row.double(3)) else { return nil }
+            return LibraryMapPoint(id: row.text(4), revision: row.date(5), coordinate: coordinate,
+                                   place: TimelinePlace(city: row.optionalText(0), country: row.optionalText(1)))
         }
-        try Task.checkCancellation()
-        return Dictionary(grouping: rows, by: \.0).mapValues { $0.compactMap(\.1) }
+        return rows.compactMap(\.self)
     }
 
     func libraryLocalPlaceLabelAssets(_ place: TimelinePlace, scope: MediaAccountScope) throws -> [String] {
@@ -3472,7 +3474,7 @@ nonisolated struct LibraryMapArea: Equatable, Sendable {
 
 extension SQLiteLibraryIndexStore {
     /// 与热图使用相同的当前账号、已接受代际和可见性条件。按资源而非坐标分组，保留同点所有视频。
-    func libraryMapAssets(in area: LibraryMapArea, scope: MediaAccountScope) throws -> [TimelineAssetSummary] {
+    func libraryMapAssets(in area: LibraryMapArea, scope: MediaAccountScope, members: Set<String>? = nil) throws -> [TimelineAssetSummary] {
         guard try canRead(scope) else { return [] }
         let database = try preparedDatabase(scope: scope)
         let longitude = area.west <= area.east
@@ -3492,8 +3494,11 @@ extension SQLiteLibraryIndexStore {
         ORDER BY a.captured_at DESC, a.asset_id DESC
         """, [.text(scope.cacheNamespace), .text(scope.userID), .double(area.south), .double(area.north),
               .double(area.west), .double(area.east)])
-        { row in
+        { row -> TimelineAssetSummary? in
             try Task.checkCancellation()
+            if let members, !members.contains(row.text(0)) {
+                return nil
+            }
             return TimelineAssetSummary(id: row.text(0), ownerID: row.text(1), capturedAt: row.date(2), uploadedAt: row.date(3),
                                         localOffsetHours: row.double(4), mediaKind: row.text(5) == "video" ? .video : .image,
                                         durationMilliseconds: row.optionalInt(6), aspectRatio: row.double(7), isFavorite: row.bool(8),
@@ -3502,6 +3507,6 @@ extension SQLiteLibraryIndexStore {
                                         projectionType: row.optionalText(12), thumbhash: row.optionalText(13), thumbnailRevision: row.date(14))
         }
         try Task.checkCancellation()
-        return rows
+        return rows.compactMap(\.self)
     }
 }
