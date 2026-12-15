@@ -62,23 +62,11 @@ struct BrowseView: View {
     private var months: [String]?
     private var index = 0
     private var exclusions: Data?
-    private(set) var hasAlbumExclusions = false
-    private(set) var includesExcludedAlbums = false
-
-    /// 只改变当前人物筛选页的查询范围，不写账号偏好或相簿设置。
-    func changingAlbumScope() -> BrowseResults {
-        let next = BrowseResults()
-        next.includesExcludedAlbums = !includesExcludedAlbums
-        return next
-    }
-
     private let seed = UInt32.random(in: .min ... .max)
 
     func restarted(keepExclusions: Bool = true) -> BrowseResults {
         let next = BrowseResults()
-        next.includesExcludedAlbums = includesExcludedAlbums
         if keepExclusions {
-            next.hasAlbumExclusions = hasAlbumExclusions
             next.exclusions = exclusions
         }
         return next
@@ -102,15 +90,7 @@ struct BrowseView: View {
         }
         do {
             if exclusions == nil {
-                if case .person = page.scope, includesExcludedAlbums {
-                    exclusions = Data("{}".utf8)
-                } else {
-                    let scope = try await client.browseExclusions(scope: page.scope, favorites: filters.favorites)
-                    if case .person = page.scope {
-                        hasAlbumExclusions = try BrowseScope.hasAlbumExclusions(scope)
-                    }
-                    exclusions = scope
-                }
+                exclusions = try await client.browseExclusions(scope: page.scope, favorites: filters.favorites)
             }
             guard let exclusions else { return }
             let random = filters.sort == .random
@@ -186,14 +166,6 @@ private struct BrowseContent: View {
                 }
                 if results.sceneUnavailable {
                     Text("Scene groups could not be verified. Original order is shown.").font(.caption)
-                }
-                if results.includesExcludedAlbums {
-                    HStack {
-                        Text("Including excluded albums")
-                        Spacer()
-                        Button("Restore exclusions") { results = results.changingAlbumScope() }
-                            .frame(minHeight: 44).accessibilityIdentifier("browse-restore-exclusions")
-                    }.font(.subheadline).padding(.horizontal)
                 }
                 grid.id(ObjectIdentifier(results))
             } else {
@@ -337,16 +309,7 @@ private struct BrowseContent: View {
                 ContentUnavailableView {
                     Label("No Results", systemImage: "photo.on.rectangle")
                 } description: {
-                    if current.hasAlbumExclusions {
-                        Text("This view uses your timeline album exclusions. You can include those albums just for this visit.")
-                    } else {
-                        Text("Try changing the rating, media type or favorites filter.")
-                    }
-                } actions: {
-                    if current.hasAlbumExclusions {
-                        Button("Include excluded albums once") { results = current.changingAlbumScope() }
-                            .buttonStyle(.bordered).controlSize(.large).accessibilityIdentifier("browse-include-excluded")
-                    }
+                    Text("Try changing the rating, media type or favorites filter.")
                 }
             }
         }.accessibilityIdentifier("browse-results")

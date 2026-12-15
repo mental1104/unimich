@@ -1,10 +1,9 @@
 <script lang="ts">
-  import AlbumExclusionStatus from '#lib/components/album-page/AlbumExclusionStatus.svelte';
   import { dateFormats } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
-  import { moveAlbumAction, timelineExclusionAction } from '#lib/services/album-group.service.ts';
+  import { moveAlbumAction } from '#lib/services/album-group.service.ts';
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
@@ -16,7 +15,6 @@
   import { page } from '$app/state';
 
   type Props = {
-    exclusions?: ReadonlySet<string>;
     groupDrag?: boolean;
     reorderable?: boolean;
     album: AlbumResponseDto;
@@ -26,7 +24,6 @@
   };
 
   const {
-    exclusions,
     groupDrag = false,
     reorderable = false,
     album,
@@ -38,15 +35,7 @@
   let contextMenuAnchor: HTMLDivElement | undefined = $state();
   const items = $derived.by(() => {
     const { Edit, Share, Download, Leave, Delete } = getAlbumActions($t, album);
-    return [
-      Edit,
-      moveAlbumAction($t, album),
-      timelineExclusionAction($t, album.id, exclusions),
-      Share,
-      Download,
-      Leave,
-      Delete,
-    ];
+    return [Edit, moveAlbumAction($t, album), Share, Download, Leave, Delete];
   });
 
   const dateLocaleString = (dateString: string) => {
@@ -92,7 +81,7 @@
         onCheckedChange={() => onAlbumSelect?.(album.id)}
       />
     {/if}
-    <AlbumExclusionStatus albumKey={album.id} excluded={exclusions?.has(album.id) ?? false} />{album.albumName}
+    {album.albumName}
     {#if album.shared}
       <Icon
         icon={mdiShareVariantOutline}

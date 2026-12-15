@@ -2194,11 +2194,7 @@
 "The complete rule could not be applied. No conditions were removed." = "无法按完整规则载入照片，原有条件已保留。";
 "Group stacks" = "折叠堆叠照片";
 "Browse settings are local only" = "筛选设置未能同步，已保存在本机。";
-"Including excluded albums" = "本次已包含排除的相簿";
-"Restore exclusions" = "恢复排除";
-"This view uses your timeline album exclusions. You can include those albums just for this visit." = "筛选沿用了时间线的相簿排除设置。你可以临时包含这些相簿，退出筛选页后自动恢复。";
 "Try changing the rating, media type or favorites filter." = "试试调整星级、媒体类型或收藏条件。";
-"Include excluded albums once" = "本次包含已排除的相簿";
 "Map counts" = "数量";
 "Heatmap" = "热力";
 "China city boundaries · CTAmap 2.0" = "中国市级区划 · CTAmap 2.0";

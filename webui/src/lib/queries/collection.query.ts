@@ -1,10 +1,8 @@
 import type { albumBrowse } from '#lib/components/album-page/album-browse.svelte.ts';
 import { getSearchPresetQuery, structuredTerms } from '#lib/managers/search-manager.svelte.ts';
-import { readAlbumCategories } from '#lib/queries/album-category.query.ts';
 import { personExclusionIds } from '#lib/queries/people-preferences.ts';
 import { readSearchPresets, type SearchPreset } from '#lib/queries/search-preset.query.ts';
 import { cancelUnifiedSearch, fetchUnifiedSearch, unifiedTextQuery } from '#lib/queries/unified-search.query.ts';
-import { lang } from '#lib/stores/preferences.store.ts';
 import {
   AssetVisibility,
   getBaseUrl,
@@ -14,7 +12,6 @@ import {
   type MetadataSearchDto,
   type SmartSearchDto,
 } from '@immich/sdk';
-import { get } from 'svelte/store';
 
 export type SearchTerms = MetadataSearchDto &
   Pick<SmartSearchDto, 'query' | 'queryAssetId'> & {
@@ -295,24 +292,10 @@ export async function albumMemberIds(terms: SearchTerms, signal: AbortSignal, la
 }
 
 export async function timelineExclusions(signal: AbortSignal, includePeople = false) {
-  if (!includePeople) return albumExclusions(signal);
+  if (!includePeople) return;
   const { loadPersonExclusions } = await import('./people-preferences.ts');
-  const [scope, ids] = await Promise.all([albumExclusions(signal), loadPersonExclusions(signal)]);
-  if (ids.length === 0) return scope;
+  const ids = await loadPersonExclusions(signal);
+  if (ids.length === 0) return;
   const rule: SearchTerms = { filter: { personIds: { any: ids } } };
-  return {
-    albumIds: scope?.albumIds ?? [],
-    rules: [...(scope && 'rules' in scope ? scope.rules : []), rule],
-    excludedIds: scope && 'excludedIds' in scope ? scope.excludedIds : [],
-  };
-}
-async function albumExclusions(signal: AbortSignal) {
-  const { timelineExclusions: keys = [] } = await readAlbumCategories(signal);
-  if (keys.length === 0) return;
-  const albumIds = keys.filter((key) => !key.startsWith('smart:'));
-  const smart = new Set(keys.filter((key) => key.startsWith('smart:')));
-  if (smart.size === 0) return { albumIds };
-  const all = await readSearchPresets(signal);
-  const presets = all.filter((p) => smart.has('smart:' + p.id));
-  return { albumIds, ...(await resolveRules(presets, signal, get(lang), true)) };
+  return { rules: [rule] };
 }

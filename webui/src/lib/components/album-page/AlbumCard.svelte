@@ -1,6 +1,5 @@
 <script lang="ts">
   import AlbumCover from '#lib/components/album-page/AlbumCover.svelte';
-  import AlbumExclusionStatus from '#lib/components/album-page/AlbumExclusionStatus.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getShortDateRange } from '#lib/utils/date-time.ts';
   import { type AlbumResponseDto } from '@immich/sdk';
@@ -9,7 +8,6 @@
 
   type Props = {
     album: AlbumResponseDto;
-    excluded?: boolean;
     showOwner?: boolean;
     showDateRange?: boolean;
     showItemCount?: boolean;
@@ -21,7 +19,6 @@
 
   const {
     album,
-    excluded = false,
     showOwner = false,
     showDateRange = false,
     showItemCount = false,
@@ -74,7 +71,7 @@
       data-testid="album-name"
       title={album.albumName}
     >
-      <AlbumExclusionStatus albumKey={album.id} {excluded} />{album.albumName}
+      {album.albumName}
     </p>
 
     {#if !coversOnly && showDateRange && album.startDate && album.endDate}

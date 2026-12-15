@@ -2,7 +2,7 @@
   import AlbumCard from '#lib/components/album-page/AlbumCard.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import { Route } from '#lib/route.ts';
-  import { moveAlbumAction, timelineExclusionAction } from '#lib/services/album-group.service.ts';
+  import { moveAlbumAction } from '#lib/services/album-group.service.ts';
   import { getAlbumActions, isAlbumEditor } from '#lib/services/album.service.ts';
   import { albumViewSettings } from '#lib/stores/preferences.store.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
@@ -23,7 +23,6 @@
   import { page } from '$app/state';
 
   type Props = {
-    exclusions?: ReadonlySet<string>;
     groupDrag?: boolean;
     onMove?: MoveCard;
     smartCard?: Snippet<[SmartAlbum]>;
@@ -42,7 +41,6 @@
 
   const {
     onMove,
-    exclusions,
     groupDrag = false,
     smartCard,
     albums,
@@ -115,15 +113,7 @@
         >
           {#if 'preset' in album}{@render smartCard?.(album)}{:else}
             {const { Edit, Share, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}
-            {const items = $derived([
-              Edit,
-              moveAlbumAction($t, album),
-              timelineExclusionAction($t, album.id, exclusions),
-              Share,
-              Download,
-              Leave,
-              Delete,
-            ])}
+            {const items = $derived([Edit, moveAlbumAction($t, album), Share, Download, Leave, Delete])}
             {#if selectionMode && isAlbumEditor(album)}
               <div class="absolute top-7 left-7 z-10 rounded-md bg-white/90 p-1 dark:bg-immich-dark-gray/90">
                 <Checkbox
@@ -148,7 +138,6 @@
               oncontextmenu={(event) => oncontextmenu(event, items)}
             >
               <AlbumCard
-                excluded={exclusions?.has(album.id)}
                 {album}
                 {showOwner}
                 {showDateRange}

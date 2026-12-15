@@ -1905,48 +1905,10 @@ extension LibraryMutationClient {
 
     /// 在一次浏览期间冻结排除范围，月计数、明细和后续随机页复用同一份规则。
     @concurrent func browseExclusions(scope: BrowseScope, favorites: Bool) async throws -> Data {
-        if scope.isAlbum {
-            return Data("{}".utf8)
-        }
-        struct Categories: Decodable { let timelineExclusions: [String]? }
-        let data = try await send("GET", ["fork", "album-categories"], expectedStatus: 200)
-        let keys = try JSONDecoder().decode(Categories.self, from: data).timelineExclusions ?? []
-        let smart = Set(keys.filter { $0.hasPrefix("smart:") })
-        var rules = [[String: Any]]()
-        var excluded = Set<String>()
-        if !smart.isEmpty {
-            let catalog = try await smartAlbumCatalog()
-            let matches = catalog.rules.filter { smart.contains($0.id) }
-            guard matches.count == smart.count else { throw LibraryWriteError.unavailable }
-            for rule in matches {
-                let request = try rule.request(cursor: nil)
-                if request.path == ["search", "metadata"],
-                   let body = try JSONSerialization.jsonObject(with: request.body) as? [String: Any], let filter = body["filter"]
-                {
-                    rules.append(["filter": filter])
-                } else {
-                    var cursor: String?
-                    var visited = Set<String>()
-                    repeat {
-                        try Task.checkCancellation()
-                        let page = try await smartAlbumPage(rule, cursor: cursor)
-                        excluded.formUnion(page.assets.map(\.id))
-                        cursor = page.cursor
-                        if let cursor, !visited.insert(cursor).inserted {
-                            throw LibraryWriteError.malformedResponse
-                        }
-                    } while cursor != nil
-                }
-            }
-        }
-        if !favorites, [.timeline, .videos, .random].contains(scope) {
-            let ids = try await browseFields("people-timeline").filter { $0.value == "true" }.map(\.key)
-            if !ids.isEmpty {
-                rules.append(["filter": ["personIds": ["any": ids]]])
-            }
-        }
-        return try JSONSerialization.data(withJSONObject: ["albumIds": keys.filter { !smart.contains($0) },
-                                                           "rules": rules, "excludedIds": Array(excluded)])
+        guard scope.excludesPeople(favorites: favorites) else { return Data("{}".utf8) }
+        let ids = try await browseFields("people-timeline").filter { $0.value == "true" }.map(\.key)
+        guard !ids.isEmpty else { return Data("{}".utf8) }
+        return try JSONSerialization.data(withJSONObject: ["rules": [["filter": ["personIds": ["any": ids]]]]])
     }
 
     @concurrent func browseMonths(_ scope: BrowseScope, filters: BrowseFilters, exclusions: Data) async throws -> [String] {

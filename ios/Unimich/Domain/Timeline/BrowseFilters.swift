@@ -15,9 +15,8 @@ nonisolated enum BrowseScope: Equatable, Sendable {
         }
     }
 
-    static func hasAlbumExclusions(_ data: Data) throws -> Bool {
-        let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return ["albumIds", "rules", "excludedIds"].contains { (fields?[$0] as? [Any])?.isEmpty == false }
+    func excludesPeople(favorites: Bool) -> Bool {
+        !favorites && [.timeline, .videos, .random].contains(self)
     }
 
     var synchronized: Bool {

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import AlbumExclusionStatus from '#lib/components/album-page/AlbumExclusionStatus.svelte';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import SavedSearchEditor from '#lib/modals/SavedSearchEditor.svelte';
   import { queryClient } from '#lib/queries/client.ts';
@@ -9,7 +8,7 @@
     type SearchPresetFolder,
   } from '#lib/queries/search-preset.query.ts';
   import { Route } from '#lib/route.ts';
-  import { moveAlbumAction, timelineExclusionAction } from '#lib/services/album-group.service.ts';
+  import { moveAlbumAction } from '#lib/services/album-group.service.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { getSearchConditionAtoms } from '#lib/utils/search-presets.ts';
@@ -23,7 +22,6 @@
   import { page } from '$app/state';
 
   let {
-    exclusions,
     preset,
     folders,
     groupNames = [],
@@ -33,7 +31,6 @@
     selected = false,
     toggle,
   }: {
-    exclusions?: ReadonlySet<string>;
     preset: SearchPreset;
     folders: SearchPresetFolder[];
     groupNames?: string[];
@@ -58,7 +55,6 @@
         ),
     },
     moveAlbumAction($t, preset.id),
-    timelineExclusionAction($t, 'smart:' + preset.id, exclusions),
   ]);
   let element: HTMLElement;
   let visible = $state(false);
@@ -134,10 +130,7 @@
           : 'mt-2 px-1 pb-1'}
     >
       <h3 class="line-clamp-2 text-sm font-semibold wrap-break-word" title={preset.name}>
-        <AlbumExclusionStatus
-          albumKey={'smart:' + preset.id}
-          excluded={exclusions?.has('smart:' + preset.id) ?? false}
-        />{preset.name}
+        {preset.name}
       </h3>
       {#if !coversOnly || list}<p
           class="line-clamp-2 text-xs wrap-break-word opacity-70"

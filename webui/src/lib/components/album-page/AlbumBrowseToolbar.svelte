@@ -1,15 +1,8 @@
 <script lang="ts">
   import PhotoOrder from '#lib/components/timeline/PhotoOrder.svelte';
-  import {
-    getAlbumCategoriesQuery,
-    saveTimelineExclusion,
-    savingExclusions,
-  } from '#lib/queries/album-category.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
   import { AssetTypeEnum } from '@immich/sdk';
   import { Icon, IconButton } from '@immich/ui';
-  import { mdiEyeOffOutline, mdiHeart, mdiHeartOutline, mdiRefresh } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { mdiHeart, mdiHeartOutline, mdiRefresh } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import AlbumPhotoLayout from './AlbumPhotoLayout.svelte';
   import RatingFilter from './RatingFilter.svelte';
@@ -26,9 +19,6 @@
     refresh: () => void;
     onchange?: () => void;
   } = $props();
-  const directory = createQuery(getAlbumCategoriesQuery, () => queryClient);
-  const excluded = $derived(directory.data?.timelineExclusions?.includes(browse.id) ?? false);
-  const saving = $derived(savingExclusions.has(browse.id));
   const active = $derived(browse.query.media || browse.query.favorites || browse.query.ratings);
   const button =
     'rounded-full px-3 text-sm font-medium hover:bg-immich-primary/10 aria-pressed:bg-immich-primary aria-pressed:text-white dark:aria-pressed:bg-immich-dark-primary dark:aria-pressed:text-immich-dark-bg';
@@ -42,25 +32,6 @@
       >{$t('album_filter_result_count', { values: { count } })}</span
     >{/if}
   <div class="contents">
-    {#if directory.isError}
-      <button type="button" class={button} onclick={() => directory.refetch()}>{$t('retry')}</button>
-    {:else}
-      <button
-        type="button"
-        class={[button, 'flex h-10 items-center gap-1 bg-gray-100 disabled:opacity-50 dark:bg-gray-800']}
-        aria-pressed={excluded}
-        title={$t('album_exclude_hint')}
-        disabled={saving || !directory.data}
-        aria-busy={saving}
-        onclick={() => saveTimelineExclusion(browse.id, !excluded)}
-      >
-        <Icon icon={mdiEyeOffOutline} size="18" />{saving
-          ? $t('album_exclusion_saving')
-          : excluded
-            ? $t('album_excluded')
-            : $t('album_exclude')}
-      </button>
-    {/if}
     <div
       role="group"
       aria-label={$t('media_type')}

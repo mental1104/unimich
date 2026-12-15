@@ -3,11 +3,13 @@ import Testing
 @testable import Unimich
 
 struct BrowseFiltersTests {
-    @Test func onlyNonemptyAlbumExclusionsOfferTemporaryInclusion() throws {
-        #expect(try !BrowseScope.hasAlbumExclusions(Data(#"{"albumIds":[],"excludedIds":[],"rules":[]}"#.utf8)))
-        for key in ["albumIds", "rules", "excludedIds"] {
-            let data = try JSONSerialization.data(withJSONObject: [key: ["entry"]])
-            #expect(try BrowseScope.hasAlbumExclusions(data))
+    @Test func onlyMainFeedsExcludePeople() {
+        for scope in [BrowseScope.timeline, .videos, .random] {
+            #expect(scope.excludesPeople(favorites: false))
+            #expect(!scope.excludesPeople(favorites: true))
+        }
+        for scope in [BrowseScope.person("p"), .album("a"), .region("box"), .favorites] {
+            #expect(!scope.excludesPeople(favorites: false))
         }
     }
 

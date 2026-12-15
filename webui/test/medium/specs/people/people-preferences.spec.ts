@@ -157,3 +157,35 @@ test('merge candidates use saved order and similarity remains explicit', async (
   await expect(candidates.first()).toContainText('Beta');
   expect(api.mergePeople).not.toHaveBeenCalled();
 });
+
+test('person photos stay visible in date and random order when their album is excluded from the timeline', async ({
+  page,
+  api,
+  data,
+  app,
+}) => {
+  const person = factory.person({ name: 'Ari' });
+  const photo = factory.asset({ ownerId: data.user.id });
+  const album = factory.album();
+  data.addPeople(person).addAssets(photo).addAlbums(album).addToAlbum(album.id, [photo]);
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 1 } }),
+  });
+  await page.route('**/api/fork/album-categories', (r) =>
+    r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [album.id] } }),
+  );
+  await page.route('**/api/fork/timeline/buckets?*', (r) => r.fulfill({ json: [] }));
+  let shuffled = false;
+  await page.route('**/api/fork/timeline/bucket?*', (r) => {
+    const body = r.request().postDataJSON();
+    shuffled = !!body.forkShuffle;
+    return r.fulfill({ json: body.albumIds?.includes(album.id) ? { id: [] } : data.timeBucket(photo.fileCreatedAt) });
+  });
+  await page.goto(Route.viewPerson(person));
+  await expect(app.timeline.thumbnail(photo)).toBeVisible();
+  await page.getByRole('combobox', { name: 'display_order' }).selectOption('random');
+  await expect.poll(() => shuffled).toBe(true);
+  await expect(app.timeline.thumbnail(photo)).toBeVisible();
+});

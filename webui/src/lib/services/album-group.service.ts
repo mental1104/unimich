@@ -2,7 +2,6 @@ import AlbumGroupModal from '#lib/modals/AlbumGroupModal.svelte';
 import {
   albumCategoryMutation,
   getAlbumCategoriesQuery,
-  saveTimelineExclusion,
   type AlbumCategoryState,
 } from '#lib/queries/album-category.query.ts';
 import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
@@ -13,7 +12,7 @@ import { availableGroupKey, categoryFor, groupLabel, smartEntries } from '#lib/u
 import { handleError } from '#lib/utils/handle-error.ts';
 import type { AlbumResponseDto } from '@immich/sdk';
 import { menuManager, modalManager, type ActionItem } from '@immich/ui';
-import { mdiEyeOffOutline, mdiEyeOutline, mdiFolderMoveOutline, mdiRenameOutline, mdiTrashCanOutline } from '@mdi/js';
+import { mdiFolderMoveOutline, mdiRenameOutline, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 
 export type GroupTarget =
@@ -48,20 +47,6 @@ export async function manageAlbumGroup($t: MessageFormatter, target: GroupTarget
   } catch (error) {
     handleError(error, $t('error_loading_albums'));
   }
-}
-
-export function timelineExclusionAction(
-  $t: MessageFormatter,
-  key: string,
-  exclusions?: ReadonlySet<string>,
-): ActionItem {
-  const excluded = exclusions?.has(key);
-  return {
-    title: excluded ? $t('album_restore_timeline') : $t('album_exclude'),
-    icon: excluded ? mdiEyeOutline : mdiEyeOffOutline,
-    $if: () => !!exclusions,
-    onAction: () => saveTimelineExclusion(key, !excluded),
-  };
 }
 
 export function moveAlbumAction($t: MessageFormatter, album: AlbumResponseDto | string): ActionItem {

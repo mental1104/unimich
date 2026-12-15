@@ -457,68 +457,15 @@ for (const [name, key] of [
   ['One', ids[0]],
   ['Automatic', 'smart:' + smartId],
 ]) {
-  test('exclude and restore from the album cover menu: ' + name, async ({ page, context, api, app }) => {
-    const excluded = new Set<string>();
+  test('old timeline preferences add no status or menu to ' + name, async ({ page, context }) => {
     await context.route('**/api/fork/album-categories', (r) =>
-      r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [...excluded] } }),
+      r.fulfill({ json: { categories: [], groups: [], timelineExclusions: [key] } }),
     );
-    await context.route('**/api/fork/album-categories/timeline-exclusion', (r) => {
-      const body = r.request().postDataJSON();
-      if (body.enabled) excluded.add(body.key);
-      else excluded.delete(body.key);
-      return r.fulfill({ json: {} });
-    });
     await page.goto(Route.albums());
     const card = page.getByRole('main').getByRole('link', { name, exact: true });
-    const toggle = async (enabled: boolean) => {
-      await card.click({ button: 'right' });
-      const saved = page.waitForResponse((response) => response.url().endsWith('/timeline-exclusion'));
-      await page
-        .getByRole('menuitem', { name: enabled ? 'album_exclude' : 'album_restore_timeline', exact: true })
-        .click();
-      const response = await saved;
-      const request = response.request();
-      expect(request.method()).toBe('PUT');
-      expect(request.postDataJSON()).toMatchObject({ key, enabled });
-      await expect(card).toBeVisible();
-    };
-    await toggle(true);
-    await expect(app.toast('album_excluded').and(page.getByRole('paragraph'))).toBeVisible();
-    await expect(card.getByRole('status')).toHaveAttribute('title', 'album_excluded');
-    await page.reload();
-    await toggle(false);
-    await expect(app.toast('album_timeline_restored')).toBeVisible();
-    await expect(card.getByRole('status')).toHaveCount(0);
     await card.click({ button: 'right' });
-    await expect(page.getByRole('menuitem', { name: 'album_exclude', exact: true })).toBeVisible();
-    expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+    await expect(page.getByRole('menuitem', { name: 'album_move_category' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /album_exclude|album_restore_timeline/ })).toHaveCount(0);
+    await expect(card.getByRole('status')).toHaveCount(0);
   });
 }
-
-test('an unsuccessful exclusion shows progress and leaves the album visible on the timeline', async ({
-  page,
-  context,
-  app,
-  logger,
-}) => {
-  const gate = Promise.withResolvers<void>();
-  await context.route('**/api/fork/album-categories/timeline-exclusion', async (r) => {
-    await gate.promise;
-    await r.fulfill({ status: 400, json: {} });
-  });
-  await page.goto(Route.albums());
-  const card = page.getByRole('main').getByRole('link', { name: 'One', exact: true });
-  await card.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'album_exclude', exact: true }).click();
-  try {
-    await expect(card.getByRole('status')).toHaveText('album_exclusion_saving');
-  } finally {
-    gate.resolve();
-  }
-  await expect(app.toast('album_exclusion_save_failed')).toBeVisible();
-  expect(logger.error).toHaveBeenCalledWith(/status of 400/);
-  expect(logger.error).toHaveBeenCalledWith(/Album category update failed: 400/);
-  await expect(card.getByRole('status')).toHaveCount(0);
-  await card.click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'album_exclude', exact: true })).toBeVisible();
-});

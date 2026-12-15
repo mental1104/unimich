@@ -163,11 +163,7 @@ export class TimelineManager extends VirtualScrollManager {
             this.upsertAssets(assets);
           }
         },
-        AlbumAddAssets: ({ albumIds, assetIds }) => {
-          if (this.exclusions?.albumIds.some((id) => albumIds.includes(id))) this.removeAssets(assetIds);
-        },
         AlbumRemoveAssets: ({ assetIds, albumIds }) => {
-          if (this.exclusions?.albumIds.some((id) => albumIds.includes(id))) this.#refreshExcluded();
           if (this.#options.albumId && albumIds.includes(this.#options.albumId)) {
             this.removeAssets(assetIds);
           }
@@ -383,14 +379,17 @@ export class TimelineManager extends VirtualScrollManager {
       authManager.authenticated &&
       !authManager.isSharedLink &&
       !nativeOptions.albumId &&
+      !nativeOptions.personId &&
       !nativeOptions.isTrashed &&
       (!nativeOptions.visibility || nativeOptions.visibility === AssetVisibility.Timeline)
     ) {
       const { timelineExclusions } = await import('#lib/queries/collection.query.ts');
-      this.exclusions = await timelineExclusions(
+      const exclusions = await timelineExclusions(
         signal,
         this.#options.sceneStacks !== undefined && !!nativeOptions.withPartners,
       );
+      if (signal.aborted) return;
+      this.exclusions = exclusions;
     }
     this.#mapOrder = undefined;
     if (nativeOptions.shuffleSeed !== undefined) {
@@ -410,6 +409,8 @@ export class TimelineManager extends VirtualScrollManager {
           ...nativeOptions,
         });
 
+    // 切换排序后，旧的按月请求可能晚于随机首屏返回。
+    if (signal.aborted) return;
     this.months = timebuckets.map((timeBucket) => {
       const date = new SvelteDate(timeBucket.timeBucket);
       return new TimelineMonth(

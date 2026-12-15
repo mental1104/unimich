@@ -180,7 +180,7 @@ test('organization switch persists across edits and only affects To organize', a
   const after = await pending();
   expect(after.rules).toEqual(before.rules.slice(1));
   excluded = ['smart:' + ruleId];
-  expect(await timelineExclusions(signal)).toMatchObject({ rules: [before.rules[0]] });
+  expect(await timelineExclusions(signal)).toBeUndefined();
   await edit.click();
   await expect.element(toggle).not.toBeChecked();
   await toggle.click();
