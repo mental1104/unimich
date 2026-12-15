@@ -96,6 +96,7 @@ test('explore uses persisted photography research, drills buckets and restores t
   await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(1);
   expect(queries.at(-1)?.selection).toEqual([{ field: 'focal', bucket: '2' }]);
+  await page.getByTestId('archive-custom').click();
   await page.getByRole('button', { name: 'photography_research.cross', exact: true }).click();
   await page.getByTestId('research-y').selectOption('subjectArea');
   await expect.poll(() => queries.at(-1)?.y).toBe('subjectArea');
@@ -148,4 +149,82 @@ test('empty photography account shows real zero coverage without placeholder pho
   await page.goto(Route.photography('analysis'));
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(0);
   await expect(page.getByText('nothing_here_yet')).toBeVisible();
+});
+
+test('archive scopes, saved comparisons and spatial heatmap use matching photos', async ({ page, context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const queries: ResearchQuery[] = [];
+  const axes = ['subjectX', 'subjectY'].map((id) => ({
+    id,
+    group: 'composition',
+    version: 1,
+    unit: '%',
+    source: 'review',
+    edges: [0, 50],
+  }));
+  await context.route('**/api/fork/photography/**', (route) => {
+    if (route.request().url().endsWith('/fields')) return route.fulfill({ json: [...fields, ...axes] });
+    const q = route.request().postDataJSON() as ResearchQuery;
+    queries.push(q);
+    const total = q.filters.some((f) => f.field === 'favorite') ? 3 : 8;
+    return route.fulfill({
+      json: {
+        facets: { year: { 2025: total }, camera: { Alpha: total } },
+        total,
+        valid: total,
+        missingX: 0,
+        missingY: 0,
+        cells: [{ x: '1', y: q.y ? '0' : '', count: total }],
+        matched: total,
+        photos: [],
+        nextOffset: null,
+        elapsedMs: 1,
+        recipe: 1,
+      },
+    });
+  });
+  await page.goto(Route.photography('analysis'));
+  await expect(page.getByTestId('archive-years')).toContainText('2025');
+  expect(queries[0]).toMatchObject({ from: '', to: '', filters: [] });
+  await page.getByTestId('scope-').click();
+  await page.getByTestId('period-month').click();
+  const dates = await page
+    .locator('input[type=date]')
+    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value));
+  expect(Date.parse(dates[1]) - Date.parse(dates[0])).toEqual(29 * 86_400_000);
+  await page.locator('input[type=date]').first().fill('2025-03-10');
+  await page.locator('input[type=date]').last().fill('2025-03-07');
+  const apply = page.getByRole('button', { name: 'photography_research.apply' });
+  await expect(apply).toBeDisabled();
+  await page.locator('input[type=date]').last().fill('2025-03-10');
+  await page.getByTestId('filter-camera').selectOption('Alpha');
+  await apply.click();
+  await expect.poll(() => queries.at(-1)?.from).toEqual('2025-03-10');
+  expect(queries.at(-1)).toMatchObject({ to: '2025-03-10', filters: [{ field: 'camera', bucket: 'Alpha' }] });
+  await page.getByTestId('archive-compare').click();
+  await expect(page.getByTestId('research-cell')).toContainText('3 · 100.0%');
+  expect(queries.at(-1)).toMatchObject({ filters: [{ field: 'favorite', bucket: 'yes' }] });
+  await page.getByTestId('samples-B').click();
+  await expect(page.getByRole('heading', { name: 'photography_research.photos · 3' })).toBeVisible();
+  await page.getByText('photography_research.saved', { exact: false }).click();
+  await page.getByPlaceholder('photography_research.study_name').fill('Example');
+  await page.getByRole('button', { name: 'photography_research.save_local' }).click();
+  await page.reload();
+  await page.getByText('photography_research.saved', { exact: false }).click();
+  await page.getByRole('button', { name: 'Example', exact: true }).click();
+  await expect(page.getByTestId('scope-A')).toContainText('Alpha');
+  await expect(page.getByTestId('scope-B')).toContainText('photography_research.liked');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('archive-visual').click();
+  await expect(page.getByRole('table')).toBeVisible();
+  await page.getByLabel('photography_research.scale').selectOption('row');
+  await expect(page.getByTestId('research-cell')).toContainText('100.0%');
+  await page.getByTestId('research-cell').click();
+  await expect
+    .poll(() => queries.at(-1)?.selection)
+    .toEqual([
+      { field: 'subjectX', bucket: '1' },
+      { field: 'subjectY', bucket: '0' },
+    ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
