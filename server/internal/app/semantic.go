@@ -51,6 +51,7 @@ type semanticRule struct {
 	domain.Concept
 	epoch              int
 	positive, negative []float32
+	support            *semanticRule
 }
 
 func unit(a []float32) ([]float32, error) {
@@ -81,6 +82,27 @@ func (r semanticRule) score(v []float32) float64 {
 	}
 	return s
 }
+
+// 额外证据只约束正式匹配，弱证据仍可在候选中查看。修改条件需递增对应配方版本。
+func (r semanticRule) accepts(v []float32, captured time.Time, zone string) bool {
+	switch r.ID {
+	case "dog":
+		return r.support != nil && r.support.score(v) < -0.043
+	case "golden_sunlit_snow_peaks":
+		return r.support != nil && r.support.score(v) >= 0.094
+	case "starry_sky":
+		return r.support != nil && r.support.score(v) >= 0.06
+	case "sunset":
+		loc := domain.CaptureTimeLocation(zone)
+		if loc == nil || captured.IsZero() {
+			return false
+		}
+		hour := captured.In(loc).Hour()
+		return hour >= 16 && hour <= 21
+	}
+	return true
+}
+
 func loadRules(ctx context.Context, p *pgxpool.Pool) ([]semanticRule, error) {
 	rows, e := p.Query(ctx, `select prompt,embedding::real[] from fork_semantic_prompt where model=$1`, domain.SemanticModel)
 	if e != nil {
@@ -107,7 +129,20 @@ func loadRules(ctx context.Context, p *pgxpool.Pool) ([]semanticRule, error) {
 		if vectors[c.Prompt] == nil || c.Negative != "" && vectors[c.Negative] == nil {
 			return nil, errors.New("missing semantic prompt")
 		}
-		rules = append(rules, semanticRule{c, 0, vectors[c.Prompt], vectors[c.Negative]})
+		rules = append(rules, semanticRule{Concept: c, positive: vectors[c.Prompt], negative: vectors[c.Negative]})
+	}
+	// 辅助词仅提供向量，不依赖该词是否命中、发布次序或上次结果。
+	byID := map[string]*semanticRule{}
+	for i := range rules {
+		byID[rules[i].ID] = &rules[i]
+	}
+	for id, aux := range map[string]string{"dog": "document", "golden_sunlit_snow_peaks": "snow_covered_mountains", "starry_sky": "milky_way"} {
+		if r := byID[id]; r != nil {
+			r.support = byID[aux]
+			if r.support == nil {
+				return nil, fmt.Errorf("missing semantic support %s", aux)
+			}
+		}
 	}
 	return rules, nil
 }
@@ -151,6 +186,9 @@ func publishRules(ctx context.Context, p *pgxpool.Pool, rules []semanticRule) (i
 		v := old[r.ID]
 		delete(old, r.ID)
 		sig := signature(r.Concept)
+		if r.support != nil {
+			sig += fmt.Sprintf(" %q %q", r.support.Prompt, r.support.Negative)
+		}
 		rules[i].epoch = v.epoch
 		if sig == v.sig {
 			continue
@@ -192,7 +230,7 @@ func (s *semanticScan) batch(ctx context.Context, p *pgxpool.Pool) (int, error) 
 	}
 	// 行锁使向量更新和过期触发器与本批提交串行，掉线时整批回滚。
 	rows, e := tx.Query(ctx, `with todo as materialized (select v."assetId",coalesce(st.epoch,0) as prev from smart_search v left join fork_semantic_state st on st.asset=v."assetId" where v."assetId">coalesce(nullif($1,'')::uuid,'00000000-0000-0000-0000-000000000000') and (st.epoch is null or st.epoch<$2) order by v."assetId" limit 256 for share of v) select v."assetId"::text,a.checksum,md5(vector_send(v.embedding)),v.embedding::real[],todo.prev,
- a."originalFileName" ~* '^(screenshot|屏幕快照|截屏)',coalesce(x."fNumber"::text,''),coalesce(x."exposureTime",'')
+ a."originalFileName" ~* '^(screenshot|屏幕快照|截屏)',coalesce(x."fNumber"::text,''),coalesce(x."exposureTime",''),a."fileCreatedAt",coalesce(x."timeZone",'')
  from todo join smart_search v using("assetId") join asset a on a.id=v."assetId"
  left join asset_exif x on x."assetId"=a.id
  order by v."assetId"`, s.after, s.epoch)
@@ -206,12 +244,13 @@ func (s *semanticScan) batch(ctx context.Context, p *pgxpool.Pool) (int, error) 
 	ids := []string{}
 	previous := []int32{}
 	for rows.Next() {
-		var id, hash, ap, sh string
+		var id, hash, ap, sh, zone string
+		var captured time.Time
 		var checksum []byte
 		var v []float32
 		var prev int
 		var screen bool
-		if e = rows.Scan(&id, &checksum, &hash, &v, &prev, &screen, &ap, &sh); e != nil {
+		if e = rows.Scan(&id, &checksum, &hash, &v, &prev, &screen, &ap, &sh, &captured, &zone); e != nil {
 			return 0, e
 		}
 		if _, e = unit(v); e != nil {
@@ -228,7 +267,7 @@ func (s *semanticScan) batch(ctx context.Context, p *pgxpool.Pool) (int, error) 
 			}
 			score := r.score(v)
 			source := "clip"
-			formal := r.Formal < 1 && score >= r.Formal && photo
+			formal := r.Formal < 1 && score >= r.Formal && photo && r.accepts(v, captured, zone)
 			if r.ID == "screenshot" {
 				formal = !photo && score >= r.Formal
 				if screen && !photo {

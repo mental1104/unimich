@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSemanticRecipeIdentity(t *testing.T) {
@@ -54,9 +55,9 @@ func TestSemanticIncremental(t *testing.T) {
 	exec("create schema " + schema)
 	defer exec("drop schema " + schema + " cascade")
 
-	exec(`create table asset(id uuid primary key,checksum bytea,"originalFileName" text);
+	exec(`create table asset(id uuid primary key,checksum bytea,"originalFileName" text,"fileCreatedAt" timestamptz not null default now());
  create table smart_search("assetId" uuid primary key,embedding vector(768));
- create table asset_exif("assetId" uuid primary key,"fNumber" float8,"exposureTime" text)`)
+ create table asset_exif("assetId" uuid primary key,"fNumber" float8,"exposureTime" text,"timeZone" text)`)
 	raw, e := os.ReadFile("../../db/maintenance/semantic-v1.sql")
 	if e != nil {
 		t.Fatal(e)
@@ -115,5 +116,26 @@ func TestSemanticIncremental(t *testing.T) {
 	var confirmed, candidates, feedback int
 	if e = p.QueryRow(ctx, "select count(*) filter(where formal),count(*) filter(where not formal),(select count(*) from fork_semantic_feedback where not confirmed) from fork_semantic_match").Scan(&confirmed, &candidates, &feedback); e != nil || confirmed != 1 || candidates != 1 || feedback != 1 {
 		t.Fatal(e, confirmed, candidates, feedback)
+	}
+}
+
+func TestSemanticFormalEvidence(t *testing.T) {
+	captured := time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
+	sunset := semanticRule{Concept: domain.Concept{ID: "sunset"}}
+	for zone, want := range map[string]bool{"UTC+8": true, "UTC": false, "": false, "invalid": false, "+12:00": false, "+06:00": true} {
+		if sunset.accepts(nil, captured, zone) != want {
+			t.Errorf("unexpected sunset for %q", zone)
+		}
+	}
+	for _, tc := range []struct {
+		id                 string
+		accepted, rejected float32
+	}{
+		{"dog", -.06, .01}, {"golden_sunlit_snow_peaks", .098, .089}, {"starry_sky", .07, .05},
+	} {
+		r := semanticRule{Concept: domain.Concept{ID: tc.id}, support: &semanticRule{positive: []float32{1}}}
+		if !r.accepts([]float32{tc.accepted}, captured, "") || r.accepts([]float32{tc.rejected}, captured, "") {
+			t.Error(tc.id)
+		}
 	}
 }

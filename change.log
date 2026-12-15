@@ -1,3 +1,8 @@
+2026-12-15 | 离线语义第二轮校准与交叉验证
+- dev 8e4eb8c75，官方 v3.4.2 基线，无上游同步。Fork semantic-v1.psv 与 app/semantic.go 开放狗、桥、蓝天、月亮、银河、星空、日落、日照金山正式识别，保留原候选线。文档、银河、雪山向量提供附加条件，日落要求有效当地时段。沿用 Worker、PG、反馈、鉴权和查询入口，无 API、SDK、客户端、表结构与原片写入变更。
+- 30 词真实抽查，Mac 隔离 PG 回放 3030 条，首轮 8 词换代，收紧日照金山后仅该词再换代。app 文件级 race 两轮、domain/application/httpapi 定向 race、linux/amd64 app vet 和隔离 Linux TestSemanticOfflineDatabase 通过，含跨代组合与候选隔离。macOS 整包受既有 Linux syscall 依赖限制。未做原生真机、Web 交互或全库独立准确率评测。人像和云海仍仅候选，时区或时间单独编辑可能使日落判断滞后。详见 server/docs/fork-unified-search.md。
+- NAS 仅更新 linux/amd64 Worker，cal-1215-worker-r2 健康。162053/162053，失败和重试均零，360 词代际未变，过期关联、向量及校验和差异均零。正式关联 6390 → 6698，覆盖 5136 → 5427，候选 318329 条。已清理隔离库、校准缩略图、两轮镜像和传输包，BuildKit 残留 0。误判明显时暂停节点，按 NAS /volume2/docker/immich/cal-1215/worker.r3.previous 恢复 offline-1215-worker-r3 配置，再恢复节点并等待配方回算，保留反馈。
+
 2026-12-15 | 人像主位置与三分交点覆盖分开统计
 - 基于 dev 450ddcd3b，集成至 172febe7a，沿用官方 v3.4.2，未同步上游。Go photography_placement、outline、fields、report、research 增加 Fork placement 分组和报表版本，按轮廓面积分布、可用肩髋轴与人脸辅助判断九种主位置，边界和多人意见不一致归过渡，缺轮廓单列。保留原三分线诊断。官方 API、鉴权、数据库、SDK 和原生客户端不变。
 - Web PhotographyResearch、ThirdChart、ThirdMap、ThirdGuides、EvidencePhoto、ArchiveChart、GearDashboard、thirds.ts 及三语文案改为整格选择，构图习惯和偏好使用同一主位置，样片叠加肩髋轴和轮廓。旧交点覆盖率与新占比不可直接比较。

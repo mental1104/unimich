@@ -25,7 +25,7 @@ hanfu|汉服|hanfu||people|subject|clip|a photo of hanfu||1|0.03278|1
 uniform|制服|uniform||people|subject|clip|a photo of uniform||1|0.01404|1
 umbrella|雨伞|umbrella|伞|people|subject|clip|a photo of umbrella||1|0.03448|1
 cat|猫|cat|猫咪,小猫,喵星人,cats,kitty|animals|subject|clip|a photo of cat|a photo of a dog|0.06|0.027|1
-dog|狗|dog|狗狗,小狗,汪星人,dogs,puppy|animals|subject|clip|a photo of dog|a photo of a cat|1|0.015|2
+dog|狗|dog|狗狗,小狗,汪星人,dogs,puppy|animals|subject|clip|a photo of dog|a photo of a cat|0.063|0.015|3
 bird|鸟|bird|小鸟,飞鸟,birds|animals|subject|clip|a photo of bird|a photo of an airplane|1|0.023|1
 butterfly|蝴蝶|butterfly||animals|subject|clip|a photo of butterfly||1|0.0119|1
 bee|蜜蜂|bee||animals|subject|clip|a photo of bee||1|0.01573|1
@@ -101,17 +101,17 @@ terraced_fields|梯田|terraced fields||nature|scene|clip|a photo of terraced fi
 tea_plantation|茶园|tea plantation||nature|scene|clip|a photo of tea plantation||1|0.01313|1
 flower_field|花海|flower field||nature|scene|clip|a photo of flower field||1|0.03727|1
 snowy_landscape|雪地|snowy landscape|积雪|nature|scene|clip|a photo of snowy landscape||1|0.06381|1
-blue_sky|蓝天|blue sky|晴空|sky|scene|clip|a photo of blue sky||1|0.048|1
+blue_sky|蓝天|blue sky|晴空|sky|scene|clip|a photo of blue sky||0.14|0.048|2
 white_clouds|白云|white clouds|云朵,云,clouds|sky|scene|clip|a photo of white clouds||1|0.04598|1
 sea_of_clouds|云海|sea of clouds||sky|scene|clip|a photo of sea of clouds||1|0.06949|1
 sunrise|日出|sunrise|朝阳,日出时分|sky|scene|clip|a photo of sunrise|a photo of sunset|1|0.05215|1
-sunset|日落|sunset|夕阳,落日,晚霞|sky|scene|clip|a photo of sunset|a photo of sunrise|1|0.03369|1
+sunset|日落|sunset|夕阳,落日,晚霞|sky|scene|clip|a photo of sunset|a photo of sunrise|0.085|0.03369|2
 dusk|黄昏|dusk|傍晚|sky|scene|clip|a photo of dusk||1|0.05856|1
 dawn|清晨|dawn|黎明|sky|scene|clip|a photo of dawn||1|0.0527|1
 rainbow|彩虹|rainbow||sky|scene|clip|a photo of rainbow||1|0.02783|1
-starry_sky|星空|starry sky|星星,stars|sky|scene|clip|a photo of starry sky||1|0.04019|1
-milky_way|银河|milky way||sky|scene|clip|a photo of milky way||1|0.02539|1
-moon|月亮|moon|月球,月色|sky|scene|clip|a photo of moon||1|0.0485|1
+starry_sky|星空|starry sky|星星,stars|sky|scene|clip|a photo of starry sky||0.122|0.04019|2
+milky_way|银河|milky way||sky|scene|clip|a photo of milky way||0.106|0.02539|2
+moon|月亮|moon|月球,月色|sky|scene|clip|a photo of moon||0.11|0.0485|2
 sun|太阳|sun||sky|scene|clip|a photo of sun||1|0.04994|1
 sunlight|阳光|sunlight|太阳光|sky|scene|clip|a photo of sunlight||1|0.04677|1
 sunbeams|光束|sunbeams|丁达尔效应|sky|scene|clip|a photo of sunbeams||1|0.03037|1
@@ -125,7 +125,7 @@ lightning|闪电|lightning||sky|scene|clip|a photo of lightning||1|0.02846|1
 thunderstorm|雷暴|thunderstorm||sky|scene|clip|a photo of thunderstorm||1|0.05011|1
 night_scenery|夜景|night scenery|夜晚,夜色,night|sky|scene|clip|a photo of night scenery||1|0.07671|1
 fireworks|烟花|fireworks|焰火|sky|scene|clip|a photo of fireworks||1|0.05599|1
-golden_sunlit_snow_peaks|日照金山|golden sunlit snow peaks|金山|sky|scene|clip|a photo of golden sunlit snow peaks||1|0.03972|1
+golden_sunlit_snow_peaks|日照金山|golden sunlit snow peaks|金山|sky|scene|clip|a photo of golden sunlit snow peaks||0.072|0.03972|3
 tree|树|tree|树木,大树|plants|presence|clip|a photo of tree||1|0.05544|1
 flowers|花|flowers|花卉,鲜花,花朵,flower|plants|presence|clip|a photo of flowers||0.055|0.018|1
 cherry_blossom|樱花|cherry blossom||plants|presence|clip|a photo of cherry blossom||1|0.01829|1
@@ -160,7 +160,7 @@ historic_town|古镇|historic town|古城|place|scene|clip|a photo of historic t
 castle|城堡|castle||place|scene|clip|a photo of castle||1|0.04604|1
 great_wall_of_china|长城|great wall of china||place|scene|clip|a photo of great wall of china||1|0.03456|1
 statue|雕塑|statue|雕像|place|scene|clip|a photo of statue||1|0.05581|1
-bridge|桥|bridge|大桥|place|scene|clip|a photo of bridge||1|0.05923|1
+bridge|桥|bridge|大桥|place|scene|clip|a photo of bridge||0.081|0.05923|2
 lighthouse|灯塔|lighthouse||place|scene|clip|a photo of lighthouse||1|0.02305|1
 windmill|风车|windmill||place|scene|clip|a photo of windmill||1|0.01882|1
 fountain|喷泉|fountain||place|scene|clip|a photo of fountain||1|0.04556|1

@@ -89,6 +89,17 @@ func TestSemanticOfflineDatabase(t *testing.T) {
 		return ids
 	}
 	first := get("猫咪", "", 3)
+	// 正式与候选使用不同代际的词条也能按中英文组合，旧代际不能混入。
+	if _, e = p.Exec(ctx, `insert into fork_semantic_recipe values ('starry_sky',2),('milky_way',3);
+	insert into fork_semantic_match select asset,'starry_sky',2,formal from fork_semantic_match where term='cat';
+	insert into fork_semantic_match select asset,'milky_way',3,formal from fork_semantic_match where term='cat';
+	insert into fork_semantic_match select asset,'milky_way',2,not formal from fork_semantic_match where term='cat'`); e != nil {
+		t.Fatal(e)
+	}
+	get("星空 milky way", "", 2)
+	q.Candidates = true
+	get("stars 银河", "", 1)
+	q.Candidates = false
 	next := get("CAT", first[0], 2)
 	if first[1] != next[0] {
 		t.Fatal("unstable pagination")
