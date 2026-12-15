@@ -2192,3 +2192,5 @@
 "Smart album" = "Smart album";
 "Smart album unavailable" = "Smart album unavailable";
 "The complete rule could not be applied. No conditions were removed." = "The complete rule could not be applied. No conditions were removed.";
+"Group stacks" = "Group stacks";
+"Browse settings are local only" = "Couldn’t sync filters. Changes are saved on this device.";

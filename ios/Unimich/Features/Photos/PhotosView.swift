@@ -369,6 +369,7 @@ struct PhotosView: View {
     var rootAccessibilityID = "photos-root"
     var collectionTitle: String?
     var collectionSubtitle: String?
+    var browseAlbumID: String?
     var collectionInfoAction: (() -> Void)?
     let compactChromeChanged: (Bool) -> Void
     var viewerVisibilityChanged: (Bool) -> Void = { _ in }
@@ -480,21 +481,23 @@ struct PhotosView: View {
     }
 
     private var filterControl: some View {
-        Picker("Media type", selection: Binding(get: { timelineFilter }, set: { value in
-            guard !isSelectingAssets else { return }
-            tabSelectionState?.selectMedia(value, scope: media.scope)
-        })) {
-            ForEach(PhotoTimelineFilter.allCases, id: \.self) { value in
-                Text(L10n.string(value.title)).tag(value)
+        HStack(spacing: 8) {
+            Picker("Media type", selection: Binding(get: { timelineFilter }, set: { value in
+                guard !isSelectingAssets else { return }
+                tabSelectionState?.selectMedia(value, scope: media.scope)
+            })) {
+                ForEach(PhotoTimelineFilter.allCases, id: \.self) { value in
+                    Text(L10n.string(value.title)).tag(value)
+                }
             }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 370)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("timeline-media-filter")
+            BrowseLink(scope: tabDestination == .videos ? .videos : .timeline, title: L10n.string("Filters"), media: media, assetDetails: assetDetails, presentations: viewerPresentations)
         }
-        .pickerStyle(.segmented)
-        .frame(maxWidth: 370)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
-        .padding(.vertical, 6)
         .disabled(isSelectingAssets)
-        .accessibilityIdentifier("timeline-media-filter")
     }
 
     private var timelineMenu: some View {
@@ -552,6 +555,7 @@ struct PhotosView: View {
         rootAccessibilityID: String = "photos-root",
         collectionTitle: String? = nil,
         collectionSubtitle: String? = nil,
+        browseAlbumID: String? = nil,
         collectionInfoAction: (() -> Void)? = nil,
         compactChromeChanged: @escaping (Bool) -> Void,
         viewerVisibilityChanged: @escaping (Bool) -> Void = { _ in },
@@ -591,6 +595,7 @@ struct PhotosView: View {
         self.rootAccessibilityID = rootAccessibilityID
         self.collectionTitle = collectionTitle
         self.collectionSubtitle = collectionSubtitle
+        self.browseAlbumID = browseAlbumID
         self.collectionInfoAction = collectionInfoAction
         self.compactChromeChanged = compactChromeChanged
         self.viewerVisibilityChanged = viewerVisibilityChanged
@@ -819,6 +824,9 @@ struct PhotosView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
                     .accessibilityElement(children: .combine)
+                    if let browseAlbumID {
+                        BrowseLink(scope: .album(browseAlbumID), title: collectionTitle, media: media, assetDetails: assetDetails, presentations: viewerPresentations)
+                    }
                     if let collectionInfoAction {
                         Button(action: collectionInfoAction) {
                             Image(systemName: "info.circle").font(.title3).frame(width: 44, height: 44)
@@ -839,6 +847,9 @@ struct PhotosView: View {
                 }
                 .background {
                     ZStack {
+                        if browseAlbumID != nil {
+                            Rectangle().fill(.bar).ignoresSafeArea(edges: .top)
+                        }
                         TimelineMemoryGradientBackdrop(visible: true, extended: true, reduceMotion: reduceMotion)
                             .ignoresSafeArea(edges: .top)
                         Color.clear.contentShape(.rect).onTapGesture {}.accessibilityHidden(true)
@@ -1444,7 +1455,7 @@ struct PhotosView: View {
                 if showsSelectionControl, sidebarNavigation != nil {
                     filterControl.background(.bar)
                 }
-                if semanticScale.isPhotoDensity, let visiblePhotoDates {
+                if collectionTitle == nil, libraryTimelineClearance == nil, semanticScale.isPhotoDensity, let visiblePhotoDates {
                     HStack {
                         TimelineVisiblePhotoDateLabel(dates: visiblePhotoDates)
                         Spacer(minLength: 0)

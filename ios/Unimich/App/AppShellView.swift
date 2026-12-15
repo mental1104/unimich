@@ -131,6 +131,10 @@ struct AppShellView: View {
                         LibraryDirectoryView(directory: directory, store: people ? libraryOpening.people : libraryOpening.places,
                                              source: source, media: media, assetDetails: assetDetails, context: rootCollectionNavigation,
                                              placesMapSource: placesMapSource, rootAccount: showAccount)
+                            .navigationDestination(for: LibraryNestedCardDestination.self) { destination in
+                                destination.makeView()
+                                    .nativeEdgeBack(canBegin: false, priority: 25) { _ in }
+                            }
                     }
                 } else {
                     ContentUnavailableView(L10n.string(title), systemImage: directory.symbol)
@@ -225,6 +229,14 @@ struct AppShellView: View {
                             sidebarNavigation: navigateSidebar,
                             bottomPull: openPhotosSearch
                         )
+                        #if DEBUG
+                        .navigationDestination(isPresented: $openBrowse) {
+                            if let source = browsingRepository {
+                                BrowseView(source: source, scope: .timeline, title: L10n.string("Filters"), media: media,
+                                           assetDetails: assetDetails, presentations: viewerPresentations)
+                            }
+                        }
+                        #endif
                         .accessibilityAction(named: Text("Search"), openPhotosSearch)
                         .overlay {
                             if photosSearchPresented {
@@ -630,6 +642,12 @@ struct AppShellView: View {
             }
             .onChange(of: isPrimaryContentLoading, initial: true) { _, loading in
                 primaryContentLoadingChanged?(loading)
+                #if DEBUG
+                    if !loading, pendingBrowse, tabSelectionState.selection == .photos {
+                        pendingBrowse = false
+                        openBrowse = true
+                    }
+                #endif
             }
             .overlay(alignment: .topLeading) {
                 #if DEBUG
@@ -750,9 +768,15 @@ struct AppShellView: View {
             }
     }
 
+    #if DEBUG
+        @State private var openBrowse = false
+        @State private var pendingBrowse = ProcessInfo.processInfo.arguments.contains("-ui-start-browse")
+    #endif
+
     var body: some View {
         let overviewState = albumsOverview
         return inventoryShell
+            .environment(\.browseRepository, browsingRepository)
             .environment(libraryIndex)
             .onChange(of: MediaAccountScope(session: session), initial: true) { _, scope in
                 guard restoreFilterFor != scope else { return }
@@ -1426,8 +1450,8 @@ private struct ExploreOverview: View {
 
     private var randomPhotos: some View {
         NavigationLink {
-            LibraryRandomPhotosView(source: source, media: media, assetDetails: assetDetails,
-                                    presentations: context.viewerPresentations)
+            BrowseView(source: source, scope: .random, title: L10n.string("Random photos"), media: media, assetDetails: assetDetails,
+                       presentations: context.viewerPresentations)
         } label: {
             cover("Random photos", icon: "shuffle", asset: nil, wide: coverColumns == 2 && !showsMemories)
         }

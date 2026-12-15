@@ -999,6 +999,22 @@ public actor ImmichClient {
         }
     }
 
+    /// Fork 时间线复用官方并行数组校验，随机搜索复用官方资产映射。
+    public nonisolated static func decodeBrowseAssets(_ data: Data, randomSearch: Bool) throws -> [ImmichTimelineAsset] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            try dateTranscoder.decode(decoder.singleValueContainer().decode(String.self))
+        }
+        if randomSearch {
+            let rows = try decoder.decode([Components.Schemas.AssetResponseDto].self, from: data)
+            guard rows.count <= 60, rows.allSatisfy({ !$0.isTrashed && $0.visibility == .timeline }) else {
+                throw ImmichAPIError.invalidResponse
+            }
+            return rows.map(timelineAsset)
+        }
+        return try timelineAssets(from: decoder.decode(Components.Schemas.TimeBucketAssetResponseDto.self, from: data))
+    }
+
     static func timelineAssets(
         from response: Components.Schemas.TimeBucketAssetResponseDto
     ) throws -> [ImmichTimelineAsset] {

@@ -76,7 +76,7 @@ struct LibraryView: View {
                                 collectionCard(.recentlyAdded, source: collectionSource, media: media, assetDetails: assetDetails)
                                 collectionCard(.favorites, source: collectionSource, media: media, assetDetails: assetDetails)
                                 LibraryHubLink {
-                                    LibraryRandomPhotosView(source: collectionSource, media: media, assetDetails: assetDetails, presentations: viewerPresentations)
+                                    BrowseView(source: collectionSource, scope: .random, title: L10n.string("Random photos"), media: media, assetDetails: assetDetails, presentations: viewerPresentations)
                                 } label: {
                                     LibraryCollectionCard(title: L10n.string("Random photos"), symbol: "shuffle", appearance: .glass) { EmptyView() }
                                 }

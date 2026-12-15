@@ -8,6 +8,7 @@ build_directory=$(mktemp -d "${TMPDIR:-/tmp}/remmich-contracts.XXXXXX")
 trap 'rm -rf "$build_directory"' EXIT
 swiftc -swift-version 6 \
   Packages/ImmichAPI/Sources/ImmichAPI/ImmichCapture.swift \
+  Unimich/Domain/Timeline/BrowseFilters.swift \
   Unimich/Domain/Timeline/AssetCapture.swift \
   Unimich/Domain/Albums/AlbumModels.swift \
   Unimich/Domain/Albums/ForkAlbumDirectory.swift \

@@ -2192,3 +2192,5 @@
 "Smart album" = "智能相簿";
 "Smart album unavailable" = "智能相簿暂不可用";
 "The complete rule could not be applied. No conditions were removed." = "无法按完整规则载入照片，原有条件已保留。";
+"Group stacks" = "折叠堆叠照片";
+"Browse settings are local only" = "筛选设置未能同步，已保存在本机。";

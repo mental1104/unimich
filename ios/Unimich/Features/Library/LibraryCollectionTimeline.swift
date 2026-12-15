@@ -409,6 +409,7 @@ struct LibraryCollectionTimeline: View {
     let tabSelectionState: NativeTabSelectionState?
     let viewerPresentations: AssetViewerPresentationStore?
     let opening: LibraryCollectionOpening?
+    let isFavorites: Bool
     let libraryIndex: LibraryIndexController?
     let shareURL: URL?
     @Binding var tabBarTop: CGFloat
@@ -427,6 +428,7 @@ struct LibraryCollectionTimeline: View {
         self.tabSelectionState = tabSelectionState
         self.viewerPresentations = viewerPresentations
         self.opening = opening
+        isFavorites = query.isFavorite == true && query.albumID == nil
         self.libraryIndex = libraryIndex
         self.shareURL = shareURL
         _tabBarTop = tabBarTop
@@ -450,7 +452,9 @@ struct LibraryCollectionTimeline: View {
         } header: {
             VStack(spacing: 0) {
                 LibraryPageHeader(title: title) {
-                    if let shareURL {
+                    if isFavorites {
+                        BrowseLink(scope: .favorites, title: title, media: media, assetDetails: assetDetails, presentations: viewerPresentations)
+                    } else if let shareURL {
                         ShareLink(item: shareURL) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.title3)

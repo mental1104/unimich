@@ -1882,3 +1882,119 @@ extension LibraryMutationClient {
         return try SmartAlbumPage(data: data)
     }
 }
+
+extension LibraryMutationClient {
+    private func browseFields(_ key: String) async throws -> [String: String] {
+        let data = try await send("GET", ["fork", "browse-preferences", key],
+                                  query: [.init(name: "userId", value: userID)], expectedStatus: 200)
+        return try JSONDecoder().decode([String: String].self, from: data)
+    }
+
+    func browseSnapshot(_ scope: BrowseScope) async throws -> [String: String] {
+        guard scope.synchronized else { return [:] }
+        return try await browseFields(scope.key)
+    }
+
+    func saveBrowse(_ scope: BrowseScope, from old: BrowseFilters, to new: BrowseFilters) async throws {
+        let previous = old.snapshot(for: scope)
+        let patch = new.snapshot(for: scope).filter { previous[$0.key] != $0.value }
+        guard !patch.isEmpty else { return }
+        _ = try await send("PATCH", ["fork", "browse-preferences", scope.key], body: JSONEncoder().encode(patch),
+                           query: [.init(name: "userId", value: userID)], expectedStatus: 204)
+    }
+
+    /// 在一次浏览期间冻结排除范围，月计数、明细和后续随机页复用同一份规则。
+    @concurrent func browseExclusions(scope: BrowseScope, favorites: Bool) async throws -> Data {
+        if scope.isAlbum {
+            return Data("{}".utf8)
+        }
+        struct Categories: Decodable { let timelineExclusions: [String]? }
+        let data = try await send("GET", ["fork", "album-categories"], expectedStatus: 200)
+        let keys = try JSONDecoder().decode(Categories.self, from: data).timelineExclusions ?? []
+        let smart = Set(keys.filter { $0.hasPrefix("smart:") })
+        var rules = [[String: Any]]()
+        var excluded = Set<String>()
+        if !smart.isEmpty {
+            let catalog = try await smartAlbumCatalog()
+            let matches = catalog.rules.filter { smart.contains($0.id) }
+            guard matches.count == smart.count else { throw LibraryWriteError.unavailable }
+            for rule in matches {
+                let request = try rule.request(cursor: nil)
+                if request.path == ["search", "metadata"],
+                   let body = try JSONSerialization.jsonObject(with: request.body) as? [String: Any], let filter = body["filter"]
+                {
+                    rules.append(["filter": filter])
+                } else {
+                    var cursor: String?
+                    var visited = Set<String>()
+                    repeat {
+                        try Task.checkCancellation()
+                        let page = try await smartAlbumPage(rule, cursor: cursor)
+                        excluded.formUnion(page.assets.map(\.id))
+                        cursor = page.cursor
+                        if let cursor, !visited.insert(cursor).inserted {
+                            throw LibraryWriteError.malformedResponse
+                        }
+                    } while cursor != nil
+                }
+            }
+        }
+        if !favorites, [.timeline, .videos, .random].contains(scope) {
+            let ids = try await browseFields("people-timeline").filter { $0.value == "true" }.map(\.key)
+            if !ids.isEmpty {
+                rules.append(["filter": ["personIds": ["any": ids]]])
+            }
+        }
+        return try JSONSerialization.data(withJSONObject: ["albumIds": keys.filter { !smart.contains($0) },
+                                                           "rules": rules, "excludedIds": Array(excluded)])
+    }
+
+    @concurrent func browseMonths(_ scope: BrowseScope, filters: BrowseFilters, exclusions: Data) async throws -> [String] {
+        struct Month: Decodable { let timeBucket: String; let count: Int }
+        let query = filters.parameters(scope: scope, user: userID).map { URLQueryItem(name: $0.key, value: $0.value) }
+        let data = try await send(scope.isAlbum ? "GET" : "POST", scope.isAlbum ? ["timeline", "buckets"] : ["fork", "timeline", "buckets"],
+                                  body: scope.isAlbum ? nil : exclusions, query: query, expectedStatus: 200)
+        return try JSONDecoder().decode([Month].self, from: data).filter { $0.count >= 1 }.map(\.timeBucket)
+    }
+
+    @concurrent func browseAssetData(_ scope: BrowseScope, filters: BrowseFilters, exclusions: Data, month: String?,
+                                     seed: UInt32, after: String?) async throws -> (Data, Bool)
+    {
+        let shuffle = filters.sort == .random
+        let global = shuffle && !scope.synchronized
+        var params = filters.parameters(scope: scope, user: userID)
+        var body: Data? = scope.isAlbum ? nil : exclusions
+        if shuffle {
+            var position: [String: Any] = ["seed": seed]
+            if let after {
+                position["after"] = after
+            }
+            let exclusions = try JSONSerialization.jsonObject(with: exclusions)
+            var payload: [String: Any]
+            if global {
+                params = ["ratings": filters.encodedRatings]
+                payload = ["size": 60, "visibility": "timeline", "withStacked": filters.stacks,
+                           "withDeleted": false, "forkExclusions": exclusions]
+                if filters.media != .all {
+                    payload["type"] = filters.media.rawValue
+                }
+                if filters.favorites {
+                    payload["isFavorite"] = true
+                }
+            } else {
+                params["timeBucket"] = "random"
+                payload = exclusions as? [String: Any] ?? [:]
+            }
+            payload["forkShuffle"] = position
+            body = try JSONSerialization.data(withJSONObject: payload)
+        } else {
+            guard let month else { throw LibraryWriteError.malformedResponse }
+            params["timeBucket"] = month
+        }
+        let path = global ? ["search", "random"] : (body == nil ? ["timeline", "bucket"] : ["fork", "timeline", "bucket"])
+        let data = try await send(body == nil ? "GET" : "POST", path, body: body,
+                                  query: params.map { URLQueryItem(name: $0.key, value: $0.value) }, expectedStatus: 200)
+        try Task.checkCancellation()
+        return (data, global)
+    }
+}

@@ -1237,6 +1237,16 @@ actor ImmichTimelineRepository: TimelineReading, VideoReading, AssetDetailReadin
         }
     }
 
+    func browseAssets(client: LibraryMutationClient, scope: BrowseScope, filters: BrowseFilters, exclusions: Data,
+                      month: String?, seed: UInt32, after: String?) async throws -> [TimelineAssetSummary]
+    {
+        let (_, owner) = try requestContext()
+        guard session?.userID == client.userID, activeEndpoint == client.apiURL else { throw TimelineReadError.routeUnavailable }
+        let (data, random) = try await client.browseAssetData(scope, filters: filters, exclusions: exclusions, month: month, seed: seed, after: after)
+        try requireCurrent(owner)
+        return try ImmichClient.decodeBrowseAssets(data, randomSearch: random).map(Self.map)
+    }
+
     private static func map(_ asset: ImmichTimelineAsset) -> TimelineAssetSummary {
         TimelineAssetSummary(
             id: asset.id,

@@ -579,6 +579,7 @@ struct LibraryDirectoryView: View {
                 HStack {
                     Text(L10n.string(mapSelection.title)).font(.headline)
                     Spacer()
+                    BrowseLink(scope: .region(mapSelection.bounds), title: L10n.string(mapSelection.title), media: media, assetDetails: assetDetails, presentations: context.viewerPresentations)
                     Button("Show places", action: dismissPlace)
                 }.padding(.horizontal, 16).frame(minHeight: 44)
                 LibraryTimelineViewport { clearance in
@@ -598,11 +599,16 @@ struct LibraryDirectoryView: View {
         guard let source = placesMapSource, media.scope == source.scope else { return }
         let store = source.store, scope = source.scope
         let reader = LibrarySelectionTimelineReader(loadAssets: { try await store.libraryMapAssets(in: area, scope: scope) })
-        mapSelection = SelectedMapTimeline(title: viewport ? "Visible area" : "Selected location",
+        mapSelection = SelectedMapTimeline(area: area, title: viewport ? "Visible area" : "Selected location",
                                            timeline: PhotosTimelineStore(reader: reader))
     }
 
     private struct SelectedMapTimeline {
+        let area: LibraryMapArea
+        var bounds: String {
+            [area.west, area.south, area.east, area.north].map { String($0) }.joined(separator: ",")
+        }
+
         let id = UUID()
         let title: String
         let timeline: PhotosTimelineStore
@@ -829,7 +835,11 @@ private struct LibraryDirectoryTimeline: View {
         } header: {
             if showsHeader {
                 VStack(spacing: 0) {
-                    LibraryPageHeader(title: title, backLabel: "Back to \(directory.rawValue)") { EmptyView() }
+                    LibraryPageHeader(title: title, backLabel: "Back to \(directory.rawValue)") {
+                        if case let .person(person) = entry {
+                            BrowseLink(scope: .person(person.id), title: title, media: media, assetDetails: assetDetails, presentations: context.viewerPresentations)
+                        }
+                    }
                     if directory != .places {
                         LibraryDirectoryPortrait(entry: entry, media: media, size: 72)
                             .padding(.top, 4)

@@ -1433,7 +1433,7 @@ private struct AlbumDetailView: View {
                    scrollToLatestRequest: scrollToLatestRequest,
                    contentName: detail.title,
                    rootAccessibilityID: "album-assets-\(album.id)", collectionTitle: detail.title,
-                   collectionSubtitle: detail.countLabel, collectionInfoAction: { showsDetails = true },
+                   collectionSubtitle: detail.countLabel, browseAlbumID: album.id, collectionInfoAction: { showsDetails = true },
                    compactChromeChanged: { _ in }, tabSelectionState: tabSelectionState,
                    tabDestination: .albums, viewerPresentations: viewerPresentations, showAccount: showAccount)
             .sheet(isPresented: $showsDetails) {
