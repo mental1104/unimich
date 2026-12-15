@@ -1,17 +1,18 @@
 <script lang="ts">
   import { TreeNode } from '#lib/utils/tree-utils.ts';
   import { Breadcrumbs, ControlBar, ControlBarHeader, IconButton } from '@immich/ui';
-  import { mdiArrowUpLeft } from '@mdi/js';
+  import { mdiArrowLeft, mdiArrowUpLeft } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   type Props = {
+    rootHref?: string;
     node: TreeNode;
     getLink: (path: string) => string;
     title: string;
     icon: string;
   };
 
-  const { node, getLink, title, icon }: Props = $props();
+  const { rootHref, node, getLink, title, icon }: Props = $props();
 
   const items = $derived([
     { icon, title, href: getLink('') },
@@ -26,10 +27,10 @@
       shape="round"
       color="secondary"
       variant="ghost"
-      icon={mdiArrowUpLeft}
-      aria-label={$t('to_parent')}
-      href={node.parent ? getLink(node.parent.path) : undefined}
-      disabled={!node.parent}
+      icon={node.parent || !rootHref ? mdiArrowUpLeft : mdiArrowLeft}
+      aria-label={node.parent || !rootHref ? $t('to_parent') : $t('back')}
+      href={node.parent ? getLink(node.parent.path) : rootHref}
+      disabled={!node.parent && !rootHref}
     />
     <Breadcrumbs {items} class="[&_a]:text-primary" />
   </ControlBarHeader>

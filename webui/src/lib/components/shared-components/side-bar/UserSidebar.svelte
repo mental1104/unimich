@@ -29,9 +29,12 @@
     mdiTrashCanOutline,
     mdiTrayFull,
   } from '@mdi/js';
+  import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
 
+  let { tagTree }: { tagTree?: Snippet } = $props();
+  let tagsExpanded = $state(false);
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
 
@@ -83,7 +86,21 @@
     <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
   {/if}
 
-  {#if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
+  {#if tagTree}
+    <SidebarGroupHeader
+      title={$t('tags')}
+      href={Route.tags()}
+      icon={mdiTagMultipleOutline}
+      flipped
+      active
+      toggleLabel={[$t(tagsExpanded ? 'collapse' : 'expand'), $t('tags')].join(' ')}
+      controls="sidebar-tags"
+      bind:expanded={tagsExpanded}
+    />
+    {#if tagsExpanded}
+      <div id="sidebar-tags">{@render tagTree()}</div>
+    {/if}
+  {:else if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
     <NavbarItem title={$t('tags')} href={Route.tags()} icon={{ icon: mdiTagMultipleOutline, flipped: true }} />
   {/if}
 
