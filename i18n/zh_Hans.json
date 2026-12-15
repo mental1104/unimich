@@ -2317,6 +2317,8 @@
   "hide_named_person": "隐藏人物：{name}",
   "hide_password": "隐藏密码",
   "hide_people_names": "隐藏名字",
+  "move_person_first": "移到人物页最前面",
+  "person_moved_first": "已移到人物页最前面",
   "exclude_person_timeline": "在时间线和智能相簿中隐藏此人的照片和视频",
   "restore_person_timeline": "在时间线和智能相簿中恢复此人的照片和视频",
   "hide_person": "隐藏人物",

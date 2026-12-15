@@ -1,3 +1,8 @@
+2026-12-16 | Web 人物详情一键移到人物页首位
+- 来源 dev d29f02f6e，沿用官方 v3.4.2，未同步上游。人物详情 +page.svelte 右上角新增移到首位按钮及简繁中、英文提示。people-preferences.ts 复用 Fork 账号排序和拖动写入队列，先读取完整顺序，再把当前 ID 移到最前，保留其他人物顺序，读取失败不写入。保留隐藏和筛选规则，不更改 API、SDK、数据库或原生端。
+- Mac mini 内置盘隔离构建 Web 3.4.2，保留已上线的 web-discovery-20261216 文件。Prettier、ESLint、tsc、svelte-check、生产构建通过。people-preferences.spec.ts 新增直达详情、重复点击、清空本地缓存后回访及继续拖动断言。真实账号写入、Safari 和原生客户端未验证。
+- NAS 文件摘要与服务入口 b1f38ec4f84c 核验通过，重启后健康。本地与 NAS 页面各通过 7 项 Chromium 模拟接口测试。清理本次约 250 MiB 隔离构建副本及传输包，保留共享缓存和校验记录。如有回归，恢复 web-person-first-20261216/previous.tar.gz 并重启原 API 容器，已保存的顺序可拖动调整。
+
 2026-12-16 | 人像随机案例、构图统计与高级搜索联动
 - 基于 dev d29f02f6e，沿用官方 v3.4.2，未同步上游。保留 Fork 摄影索引、查看器和筛选预设。PortraitBoard 按站位随机展示一张封面，打开后左侧看该组样片，右侧统计按当前条件计算，点击在新标签页查看筛选结果。ThirdChart 传递景别、镜头和实际焦距，机身限定、等效焦距及复盘类别走摄影搜索。摄影摘要与组内随机排序共用种子，非随机封面保留原排序。
 - SearchPortraitSection、search-presets 与中英文文案支持直接选择站位、交点和分区。现有 forkPlacement 扩充边缘、黄金分割、九宫格与热力图取值，Go 查询和搜索共用 PortraitGuide.Zones，沿用所有者、可见性和版本检查。无新路径、DTO、SDK、数据库迁移、图库改写或原生端变更。

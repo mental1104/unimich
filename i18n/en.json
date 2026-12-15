@@ -2324,6 +2324,8 @@
   "hide_named_person": "Hide person {name}",
   "hide_password": "Hide password",
   "hide_people_names": "Hide names",
+  "move_person_first": "Move to the front of People",
+  "person_moved_first": "Moved to the front of People",
   "exclude_person_timeline": "Hide this person’s photos and videos from the timeline and smart albums",
   "restore_person_timeline": "Show this person’s photos and videos on the timeline and in smart albums",
   "hide_person": "Hide person",

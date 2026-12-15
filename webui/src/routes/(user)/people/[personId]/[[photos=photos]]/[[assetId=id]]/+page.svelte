@@ -28,6 +28,7 @@
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import PersonEditModal from '#lib/modals/PersonEditModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
+  import { movePersonFirst } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getPersonActions, handleUpdatePersonName } from '#lib/services/person.service.ts';
@@ -53,6 +54,7 @@
   import {
     mdiAccountBoxOutline,
     mdiAccountMultipleCheckOutline,
+    mdiArrowCollapseUp,
     mdiArrowLeft,
     mdiDotsVertical,
     mdiPencilOutline,
@@ -80,6 +82,7 @@
   let thumbnailData = $derived(getPeopleThumbnailUrl(person));
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
+  let movingFirst = $state(false);
   const personId = $derived(data.person.id);
   const preferences = $derived(browsePreferences(`person:${personId}`));
   // 人物列表携带的是默认筛选，优先恢复此人的快照。直接链接仍可临时指定星级。
@@ -615,6 +618,20 @@
           </select>
           <RatingFilter {ratings} onchange={selectRatings} />
           <PhotoOrder value={sorting.value} onchange={sorting.select} />
+          <IconButton
+            icon={mdiArrowCollapseUp}
+            aria-label={$t('move_person_first')}
+            title={$t('move_person_first')}
+            disabled={movingFirst}
+            onclick={async () => {
+              movingFirst = true;
+              try {
+                await movePersonFirst(personId);
+              } finally {
+                movingFirst = false;
+              }
+            }}
+          />
           <ActionButton action={Access} />
           <ContextMenuButton
             items={[SelectFeaturePhoto, Edit, TimelineAction, HidePerson, ShowPerson, Merge, Favorite, Unfavorite]}

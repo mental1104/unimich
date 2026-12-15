@@ -63,13 +63,32 @@ export function savePeopleOrder(ids: string[]) {
   const user = authManager.user.id;
   displayOrder(user, ids);
   // 每次提交完整顺序，连续拖动按发生顺序写入。
+  void queueOrderUpdate(user, () => write(endpoint(user, 'people'), { order: ids.join(',') }));
+}
+export function movePersonFirst(id: string) {
+  const user = authManager.user.id;
+  return queueOrderUpdate(user, async () => {
+    // 详情页可能从照片直接进入，先读取完整顺序，读取失败时避免覆盖其他人物的排序。
+    const url = endpoint(user, 'people');
+    const values = await read(url);
+    if (!values) throw new Error('People order unavailable');
+    const local = get(customPeopleOrders)[user];
+    const order = values.order ? values.order.split(',') : (local ?? []);
+    const ids = [id, ...order.filter((other) => other !== id)];
+    if (values.order !== ids.join(',')) await write(url, { order: ids.join(',') });
+    if (local === get(customPeopleOrders)[user]) displayOrder(user, ids);
+    toastManager.primary(get(t)('person_moved_first'));
+  });
+}
+function queueOrderUpdate(user: string, update: () => Promise<void>) {
   const request = (pending.get(user) ?? Promise.resolve())
-    .then(() => write(endpoint(user, 'people'), { order: ids.join(',') }))
+    .then(update)
     .catch(failed)
     .finally(() => {
       if (pending.get(user) === request) pending.delete(user);
     });
   pending.set(user, request);
+  return request;
 }
 export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0]) {
   return getAllPeople(params, { headers: { 'X-Unimich-People-Order': 'saved' } });

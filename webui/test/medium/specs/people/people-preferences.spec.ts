@@ -189,3 +189,46 @@ test('person photos stay visible in date and random order when their album is ex
   await expect.poll(() => shuffled).toBe(true);
   await expect(app.timeline.thumbnail(photo)).toBeVisible();
 });
+
+test('moving a person first from a direct link preserves saved order and allows another drag', async ({
+  page,
+  api,
+  data,
+}) => {
+  const people = ['A', 'B', 'C'].map((name) => factory.person({ name }));
+  const [a, b, c] = people;
+  data.addPeople(people);
+  api.on({
+    getClusterGroupUsers: () => ({ json: [] }),
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: b }),
+    getPersonStatistics: () => ({ json: { assets: 0 } }),
+  });
+  let order = [c.id, b.id, a.id].join(',');
+  await page.route('**/api/people?*', (route) =>
+    route.fulfill({ json: { people, total: people.length, hidden: 0, hasNextPage: false } }),
+  );
+  const writes: string[] = [];
+  await page.route('**/api/fork/browse-preferences/people?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      order = route.request().postDataJSON().order;
+      writes.push(order);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: { order } });
+  });
+  await page.goto(Route.viewPerson(b));
+  const move = page.getByRole('button', { name: 'move_person_first' });
+  await move.click();
+  await expect(page.getByText('person_moved_first', { exact: true })).toBeVisible();
+  await move.click();
+  await expect(move).toBeEnabled();
+  expect(writes).toEqual([[b.id, c.id, a.id].join(',')]);
+  await page.evaluate(() => localStorage.removeItem('people-custom-orders'));
+  await page.goto(Route.people());
+  const cards = page.locator('[data-order-id]');
+  await expect(cards.first()).toHaveAttribute('data-order-id', b.id);
+  await cards.first().dragTo(cards.last());
+  await expect.poll(() => order).toEqual([c.id, a.id, b.id].join(','));
+  expect(api.updatePerson).not.toHaveBeenCalled();
+});
