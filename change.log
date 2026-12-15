@@ -1,3 +1,8 @@
+2026-12-15｜优化首页时间线月份统计与首月明细
+- 基于 dev 77541e0bf 的独立源码快照构建，提交前 dev 前进至 8c2746447，server 无差异。沿用官方 v3.4.2，未同步上游。postgres/timeline.go 对仅人物排除直接复用原查询，消除当前资产重复 EXIF 关联。首页全部星级及未评级月统计缩减扫描列，未评级排除非零评级集合，聚合 UTC 日期后再转文本。保留共享权限、堆叠、缺 EXIF、其他星级和复杂规则。无 API、SDK、迁移、原生或 Web 代码变更。更新 timeline_exclusions_test.go 和 fork-timeline-performance.md。
+- Mac mini 上 Linux arm64 独立 PostgreSQL 17 定向测试 13 项通过，linux/amd64 go vet 通过。application、httpapi 测试通过，隔离快照为原有 worker 测试将 docs 链接到 doc。NAS 只读快照按图片、未评级和人物排除核对两方向全月计数及各两个月明细一致，统计按两列值对照。Mac 内置盘构建 linux/amd64 unimich-api:tlmonth-1215-r1，NAS 校验传输包和配置摘要后仅更新 API，健康、重启 0 次，未认证月统计返回 401。
+- 登录 Safari 网页应用 v3.4.2，全部媒体、未评级、保留人物偏好，最新和最旧各 4 次。月统计开始至首月明细响应结束分别 676/321/314/310 和 387/395/364/363 毫秒，含请求间隔，16 个请求均成功。旧版可比样本约 2.3 和 4.5 秒。低并发自然缓存，含部署后首次最新样本。完整缩略图绘制、冷缓存、并发负载、原生及官方客户端未验证。Mac 镜像与归档经摘要核对回收，BuildKit 残留为零，另清理约 3.7 GiB 临时基底、源码快照与测试产物。若权限、计数或明细异常，撤销本次查询改动，部署未变时可用 tlmonth-1215-r1/previous.yml 恢复 scenic-1215-r1，仅重建 API。
+
 2026-12-15 | 原生相簿默认选择分区并延迟加载封面
 - Unimich 0.7.1 (5) Debug，从 dev 77541e0bf 开始，无上游同步，保留官方 v3.4.2 API 和 Fork 目录语义。AppShellView 取消启动时相簿封面预热。AlbumsView、AlbumsStore 首屏只显示默认及自定义分区，返回分区后清空列表、封面版本和智能相簿目录。ReadOnlyServices、ImmichTimelineRepository 和 ForkAlbumDirectory 沿用鉴权与代际检查，只解码已有 fork/album-categories 的分区 ID 和名称。点击分区后仍读取完整相簿摘要及映射再筛选，保留分组、小标题和折叠。无扩展时显式进入默认入口。后台索引不变，无 API、数据库或服务端改动。
 - iPhone 18 Pro 模拟器 iOS 27.2 通过 6 项 XCTest、41 项 Swift Testing，覆盖首页不读取列表、返回时释放摘要、目录请求及布局。真实图库前两轮按按钮标识和模糊名称定位均有失败，改用可见箭头坐标并断言分区页标题后，进入分区及返回选择页的 UI 测试通过。复核原证书、描述文件及签名后，iPhone 15 Pro、iPad Pro 11 英寸第四代 27.3 原位安装，实际启动和分区首屏截图通过，实机手势未验证。

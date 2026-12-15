@@ -15,6 +15,22 @@ func (b *searchSQL) filterRatings(ratings []int32) {
 	}
 }
 
+// 仅人物关系依赖 asset_face，可直接与权限条件合并。混合规则仍保留原来的分层过滤。
+func timelinePeopleOnly(q *domain.CollectionSearch) bool {
+	if q == nil {
+		return true
+	}
+	if len(q.Legacy) > 0 {
+		return false
+	}
+	for _, rule := range q.Structured {
+		if len(rule.Or) > 0 || len(rule.Filter.Conditions) != 1 || rule.Filter.Conditions[0].Field != "personIds" {
+			return false
+		}
+	}
+	return true
+}
+
 // timelineSQL 构造 actor/q 的参数化固定谓词；detail 保留原桶内容的 EXIF、删除终态与堆叠差异。
 func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*searchSQL, string, string) {
 	b := &searchSQL{}
@@ -39,7 +55,21 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	} else {
 		b.conditions = append(b.conditions, `asset.visibility=`+b.bind(q.Visibility))
 	}
-	b.filterRatings(q.Ratings)
+	if q.AssetType != "" {
+		b.conditions = append(b.conditions, `asset.type=`+b.bind(q.AssetType))
+	}
+	// 首页全库计数先顺序筛出可用资产，避免按主键遍历两张大表。未评级包括无 EXIF、NULL 和零值。
+	homeCount := !detail && q.SharedAlbums && q.ScopeUsers != nil && q.AlbumID == "" && q.PersonID == "" && q.TagID == "" && q.Box == nil && q.Favorite == nil
+	unrated := len(q.Ratings) == 1 && q.Ratings[0] == 0
+	if homeCount && (len(q.Ratings) == 0 || unrated) && timelinePeopleOnly(q.Exclusions) {
+		from = ` FROM (SELECT id,"ownerId","stackId","localDateTime","createdAt" FROM asset WHERE ` + strings.Join(b.conditions, " AND ") + ` OFFSET 0) asset`
+		b.conditions = nil
+		if unrated {
+			b.conditions = append(b.conditions, `NOT EXISTS(SELECT 1 FROM (SELECT "assetId" FROM asset_exif WHERE rating<>0 OFFSET 0) rated WHERE rated."assetId"=asset.id)`)
+		}
+	} else {
+		b.filterRatings(q.Ratings)
+	}
 	if q.AlbumID != "" {
 		b.filterRatings(q.AlbumRatings)
 		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM album_asset aa WHERE aa."assetId"=asset.id AND aa."albumId"=`+b.bind(q.AlbumID)+`::uuid)`)
@@ -66,9 +96,6 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	}
 	if q.Favorite != nil {
 		b.conditions = append(b.conditions, `asset."isFavorite"=`+b.bind(*q.Favorite))
-	}
-	if q.AssetType != "" {
-		b.conditions = append(b.conditions, `asset.type=`+b.bind(q.AssetType))
 	}
 	if q.TagID != "" {
 		b.conditions = append(b.conditions, `EXISTS(SELECT 1 FROM tag_closure tc JOIN tag_asset ta ON ta."tagId"=tc.id_descendant WHERE ta."assetId"=asset.id AND tc.id_ancestor=`+b.bind(q.TagID)+`::uuid)`)
@@ -109,10 +136,16 @@ func timelineSQL(actor domain.Actor, q domain.TimelineQuery, detail bool) (*sear
 	if q.OrderBy == "createdAt" {
 		column = `asset."createdAt"`
 	}
-	return b, from, `date_trunc('month',` + column + ` AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+	return b, from, `date_trunc('month',` + column + ` AT TIME ZONE 'UTC')::date`
 }
 
 func timelineFilteredFrom(b *searchSQL, from, viewer string, exclusions *domain.CollectionSearch) (string, error) {
+	if timelinePeopleOnly(exclusions) {
+		if err := b.excludeAlbums(viewer, exclusions); err != nil {
+			return "", err
+		}
+		return collectionFrom(from, b, false), nil
+	}
 	var rules domain.CollectionSearch
 	if exclusions != nil {
 		rules.Legacy, rules.Structured = exclusions.Legacy, exclusions.Structured
@@ -148,7 +181,7 @@ func timelineCountSQL(actor domain.Actor, q domain.TimelineQuery) (string, []any
 	if q.Order == "asc" {
 		order = "ASC"
 	}
-	return `SELECT (` + bucket + ` AT TIME ZONE 'UTC')::date::text,count(*)::bigint` + from + ` GROUP BY 1 ORDER BY 1 ` + order, b.args, nil
+	return `SELECT month_start::text,total FROM (SELECT ` + bucket + ` AS month_start,count(*)::bigint AS total` + from + ` GROUP BY 1) months ORDER BY month_start ` + order, b.args, nil
 }
 
 // TimelineBuckets 在 ctx 下返回 actor/query 的真实月计数；排序值只从固定 asc/desc 分支选择。

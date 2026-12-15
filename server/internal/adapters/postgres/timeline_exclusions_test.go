@@ -102,4 +102,50 @@ func TestTimelineExclusionMonths(t *testing.T) {
 			}
 		}
 	}
+	// 未评级包括缺行、NULL 和显式零分。可见人脸被排除，隐藏人脸不影响时间线。
+	_, e = pool.Exec(ctx, `ALTER TABLE asset_exif ADD COLUMN rating smallint;
+UPDATE asset_exif SET rating=0 WHERE city='skip';
+INSERT INTO asset_exif("assetId",rating) VALUES(md5('4')::uuid,3);
+CREATE TABLE asset_face("assetId" uuid,"personGroupId" uuid,"isVisible" boolean,"deletedAt" timestamptz);
+INSERT INTO asset_face VALUES(md5('5')::uuid,md5('person')::uuid,true,NULL),(md5('6')::uuid,md5('person')::uuid,false,NULL);
+UPDATE asset SET "ownerId"=md5('other')::uuid WHERE id IN(md5('7')::uuid, md5('8')::uuid);
+INSERT INTO album_asset VALUES(md5('exclude')::uuid,md5('7')::uuid);`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	people := domain.SearchCondition{Field: "personIds", Operator: "any", Value: domain.SearchValue{Kind: domain.SearchTexts, Texts: []string{id("person")}}}
+	q := domain.TimelineQuery{Visibility: "timeline", AssetType: "IMAGE", ScopeUsers: []string{owner}, SharedAlbums: true, Stacked: true, Order: "asc", Exclusions: &domain.CollectionSearch{Structured: []domain.StructuredSearch{{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{people}}}}}}
+	for _, tc := range []struct {
+		ratings []int32
+		want    []string
+	}{
+		{nil, []string{"1", "2", "3", "4", "6", "7"}},
+		{[]int32{0}, []string{"1", "2", "3", "6", "7"}},
+		{[]int32{3}, []string{"4"}},
+	} {
+		q.Ratings = tc.ratings
+		buckets, err := store.TimelineBuckets(ctx, actor, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, b := range buckets {
+			raw, err := store.TimelineBucket(ctx, actor, q, b.Bucket)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var items struct{ ID []string }
+			if err = json.Unmarshal(raw, &items); err != nil || int64(len(items.ID)) != b.Count {
+				t.Fatal("monthly count mismatch", err)
+			}
+			got = append(got, items.ID...)
+		}
+		var want []string
+		for _, n := range tc.want {
+			want = append(want, id(n))
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("ratings %v: got %v, want %v", tc.ratings, got, want)
+		}
+	}
 }
