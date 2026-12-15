@@ -158,7 +158,7 @@
       {const choice = $derived(choices.indexOf(entry.id))}
       <button
         type="button"
-        class="group relative isolate aspect-4/3 overflow-hidden rounded-xl bg-neutral-800 text-white"
+        class="group relative isolate aspect-4/3 overflow-hidden rounded-lg bg-subtle text-white"
         aria-label={$t('composition_review.title') + ' ' + (index + 1)}
         aria-pressed={picking ? choice !== -1 : undefined}
         disabled={selecting || (picking && choice === -1 && choices.length === 2)}
@@ -167,7 +167,7 @@
         <img
           alt=""
           loading="lazy"
-          class="size-full object-cover group-hover:scale-105 motion-safe:transition-transform motion-safe:duration-300"
+          class="size-full object-contain"
           src={getAssetMediaUrl({ id: entry.id, cacheKey: entry.version, size: AssetMediaSize.Thumbnail })}
         />
         {#if picking}

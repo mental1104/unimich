@@ -63,12 +63,16 @@ test('explore uses persisted photography research, drills buckets and restores t
       },
     });
   });
+  await context.route('**/api/fork/framing**', (route) => route.fulfill({ json: { items: [], nextOffset: null } }));
   await page.goto(Route.explore());
   await expect(page.getByTestId('explore-photography')).toHaveAttribute('href', Route.photography());
   await expect(page.getByTestId('research-photos')).toHaveCount(0);
   expect(queries).toHaveLength(0);
   await page.getByTestId('explore-photography').click();
   await expect(page).toHaveURL(Route.photography());
+  await expect(page.getByTestId('review-analysis')).toBeVisible();
+  expect(queries).toHaveLength(0);
+  await page.getByTestId('review-analysis').click();
   await expect(page.getByRole('heading', { name: 'photography_research.title' })).toBeVisible();
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
   await page.getByTestId('research-cell').first().click();
@@ -141,7 +145,7 @@ test('empty photography account shows real zero coverage without placeholder pho
           },
     }),
   );
-  await page.goto(Route.photography());
+  await page.goto(Route.photography('analysis'));
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(0);
   await expect(page.getByText('nothing_here_yet')).toBeVisible();
 });

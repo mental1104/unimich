@@ -4,11 +4,12 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { Icon } from '@immich/ui';
-  import { mdiApps, mdiArrowLeft, mdiCameraOutline, mdiGrid } from '@mdi/js';
+  import { mdiApps, mdiArrowLeft, mdiGrid } from '@mdi/js';
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import FramingGallery from '../../../photography/FramingGallery.svelte';
+  import PhotographyCover from '../../../photography/PhotographyCover.svelte';
   import type { PageData } from './$types';
   import PortraitGallery from './PortraitGallery.svelte';
 
@@ -73,17 +74,7 @@
       {/if}
     {/key}
   {:else if !selected}
-    <nav aria-label={$t('explore')} class="mx-auto grid max-w-[1500px] gap-4 p-2 md:grid-cols-2 xl:grid-cols-3">
-      <a
-        href={Route.photography()}
-        data-testid="explore-photography"
-        class="group flex min-h-40 flex-col items-start gap-3 rounded-2xl bg-subtle p-6 text-primary hover:bg-primary/10"
-      >
-        <Icon icon={mdiCameraOutline} size="32" />
-        <h2 class="text-xl font-semibold">{$t('photography_research.entry')}</h2>
-        <p class="text-sm text-slate-600 dark:text-slate-300">{$t('photography_research.entry_hint')}</p>
-      </a>
-    </nav>
+    <nav aria-label={$t('explore')} class="mx-auto max-w-[1500px] p-2 md:p-4"><PhotographyCover /></nav>
   {:else}
     <p class="py-20 text-center text-subtle">{$t('nothing_here_yet')}</p>
   {/if}

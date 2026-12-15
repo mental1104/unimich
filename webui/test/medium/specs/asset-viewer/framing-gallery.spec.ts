@@ -72,6 +72,7 @@ async function gallery(context: BrowserContext, data: MockData, rejectFirst = fa
   await context.route('**/api/fork/framing**', async (route) => {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
+    if (pathname === '/api/fork/framing/subjects') return route.fulfill({ json: { items: [], nextOffset: null } });
     if (pathname === '/api/fork/framing') {
       const topic = searchParams.get('topic');
       const mode = searchParams.get('mode');
@@ -108,17 +109,29 @@ test('Photo review keeps its three activities while Explore themes open composit
   await page.goto(Route.explore());
   const main = page.getByRole('main');
   await expect(main.getByTestId('explore-photography')).toBeVisible();
-  expect(requests).toHaveLength(0);
+  await expect.poll(() => requests).toEqual(['snow/featured/0/8']);
   const nav = page.getByRole('navigation', { name: 'primary' });
   await expect(nav.getByRole('link', { name: 'photography.title', exact: true })).toHaveCount(0);
   await main.getByTestId('explore-photography').click();
-  await expect(main.getByRole('heading', { name: 'photography_research.title' })).toBeVisible();
-  await main.getByRole('button', { name: 'photography_research.composition', exact: true }).click();
-  await expect(main.getByRole('link', { name: 'photography.subjects', exact: true })).toHaveAttribute(
-    'href',
-    Route.photography('subjects'),
+  await expect(main.getByTestId('featured-photo')).toBeVisible();
+  await expect(main.getByTestId('review-subjects')).toHaveAttribute('href', Route.photography('subjects'));
+  await main.getByRole('button', { name: 'next', exact: true }).click();
+  await expect(main.getByTestId('featured-photo').locator('img').first()).toHaveAttribute(
+    'src',
+    new RegExp(assets[1].id),
   );
-  expect(requests).toHaveLength(0);
+  await main.getByTestId('featured-photo').click();
+  await expect(page.getByTestId('composition-review')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await main.getByRole('button', { name: 'framing.portrait', exact: true }).click();
+  await expect(main.getByRole('link', { name: 'photography_research.series' })).toHaveAttribute(
+    'href',
+    Route.explore('人像照片') + '&review=1',
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(main.getByTestId('featured-photo')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.goto(Route.explore('雪山'));
   const reviewLink = main.getByRole('link', { name: 'composition_review.title', exact: true });

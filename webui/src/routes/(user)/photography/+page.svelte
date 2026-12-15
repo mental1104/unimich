@@ -7,27 +7,31 @@
   import { mdiArrowLeft } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
+  import Discovery from './Discovery.svelte';
   import PhotographyResearch from './PhotographyResearch.svelte';
   import ReviewGallery from './ReviewGallery.svelte';
   import ReviewNav from './ReviewNav.svelte';
 
   const selected = $derived(page.url.searchParams.get('theme'));
+  const analysis = $derived(selected === 'analysis');
   const review = $derived(reviewTopics.find((name) => name === selected));
 </script>
 
 <UserPageLayout title={review ? $t(`photography.${review}`) : $t('photography_research.entry')}>
   {#snippet buttons()}
     <a
-      href={review ? Route.photography() : Route.explore()}
+      href={review || analysis ? Route.photography() : Route.explore()}
       class="flex items-center gap-2 rounded-full px-3 py-2 text-primary hover:bg-subtle"
     >
-      <Icon icon={mdiArrowLeft} size="20" />{review ? $t('photography.title') : $t('explore')}
+      <Icon icon={mdiArrowLeft} size="20" />{review || analysis ? $t('photography_research.entry') : $t('explore')}
     </a>
   {/snippet}
+  <ReviewNav active={analysis ? 'analysis' : review} />
   {#if review}
-    <ReviewNav active={review} />
     {#key review + authManager.user.id}<ReviewGallery topic={review} />{/key}
+  {:else if analysis}
+    {#key authManager.user.id + page.url.search}<PhotographyResearch />{/key}
   {:else}
-    {#key authManager.user.id}<PhotographyResearch />{/key}
+    {#key authManager.user.id}<Discovery />{/key}
   {/if}
 </UserPageLayout>

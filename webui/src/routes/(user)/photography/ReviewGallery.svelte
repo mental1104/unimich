@@ -27,10 +27,11 @@
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  let { topic }: { topic: ReviewTopic } = $props();
+  let { topic, preview = false }: { topic: ReviewTopic; preview?: boolean } = $props();
   const owner = $derived(authManager.user.id);
   const scenes = $derived(topic === 'scenes');
   const filters = $derived(['all', ...(topic === 'subjects' ? subjectRoles : lightTypes)] as const);
+  let choice = $state(0);
   let filter = $state<SubjectFilter>('all');
   let closeViewer: (() => void) | undefined;
   onDestroy(() => closeViewer?.());
@@ -103,20 +104,22 @@
   }
 </script>
 
-<div class="mx-auto max-w-[1500px] px-2 pb-10 md:px-4">
-  <p class="my-4 text-sm text-slate-600 dark:text-slate-300">{$t(`photography.${topic}_intro`)}</p>
-  {#if !scenes}
-    <div class="mb-4 flex flex-wrap gap-1">
-      {#each filters as value (value)}
-        <button
-          type="button"
-          data-testid={'review-filter-' + value}
-          class="rounded-full px-4 py-2 text-sm hover:bg-subtle aria-pressed:bg-immich-primary/15 aria-pressed:text-primary dark:aria-pressed:bg-immich-dark-primary/15"
-          aria-pressed={filter === value}
-          onclick={() => (filter = value)}>{$t(`photography.${value}`)}</button
-        >
-      {/each}
-    </div>
+<div class={preview ? '' : 'mx-auto max-w-[1500px] px-2 pb-10 md:px-4'}>
+  {#if !preview}
+    <p class="my-4 text-sm text-slate-600 dark:text-slate-300">{$t(`photography.${topic}_intro`)}</p>
+    {#if !scenes}
+      <div class="mb-4 flex flex-wrap gap-1">
+        {#each filters as value (value)}
+          <button
+            type="button"
+            data-testid={'review-filter-' + value}
+            class="rounded-full px-4 py-2 text-sm hover:bg-subtle aria-pressed:bg-immich-primary/15 aria-pressed:text-primary dark:aria-pressed:bg-immich-dark-primary/15"
+            aria-pressed={filter === value}
+            onclick={() => (filter = value)}>{$t(`photography.${value}`)}</button
+          >
+        {/each}
+      </div>
+    {/if}
   {/if}
   {#if group.length > 0 && !comparison.data}
     <div class="flex items-center gap-4 py-3 text-sm" role="status">
@@ -137,40 +140,80 @@
       <button type="button" class="text-primary" onclick={() => (group = [])}>{$t('cancel')}</button>
     </div>
   {/if}
-  <div class="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-    {#each tiles as tile, index (scenes ? tile[0].scene : tile[0].id)}
-      {const entry = $derived(tile[0])}
-      {const value = $derived(topic === 'lighting' ? entry.review.light : (entry.choice?.role ?? entry.review.role))}
+  {#if preview}
+    {#if tiles[choice]}
       <button
         type="button"
-        data-testid="review-tile"
-        class="group relative isolate aspect-4/3 overflow-hidden rounded-xl bg-neutral-800 text-white"
-        aria-label={$t(`photography.${topic}`) +
-          ' ' +
-          (index + 1) +
-          ' · ' +
-          (scenes ? $t('photography.group_count', { values: { count: tile.length } }) : $t(`photography.${value}`))}
-        onclick={() => open(tile)}
+        data-testid="scene-preview"
+        class="group grid w-full grid-cols-2 gap-2 md:gap-4"
+        aria-label={$t('framing.pair')}
+        onclick={() => open(tiles[choice])}
       >
-        <img
-          alt=""
-          loading="lazy"
-          class="size-full object-cover group-hover:scale-105 motion-safe:transition-transform motion-safe:duration-300"
-          src={getAssetMediaUrl({ id: entry.id, cacheKey: entry.version, size: AssetMediaSize.Thumbnail })}
-        />
-        <span class="absolute inset-s-2 bottom-2 flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-xs">
-          {#if scenes}
-            <Icon icon={mdiCompareHorizontal} size="17" />{$t('photography.group_count', {
-              values: { count: tile.length },
-            })}
-          {:else}
-            {#if topic === 'subjects' && entry.choice}<Icon icon={mdiCheckCircle} size="15" />{/if}
-            {$t(`photography.${value}`)}
-          {/if}
-        </span>
+        {#each tiles[choice].slice(0, 2) as entry, i (entry.id)}
+          <span
+            class="relative block aspect-3/2 overflow-hidden rounded-lg bg-subtle group-hover:ring-2 group-hover:ring-primary"
+          >
+            <img
+              alt=""
+              loading="lazy"
+              class="size-full object-contain"
+              src={getAssetMediaUrl({ id: entry.id, cacheKey: entry.version, size: AssetMediaSize.Preview })}
+            />
+            <span class="absolute inset-s-2 bottom-2 rounded-full bg-black/60 px-3 py-1 text-sm text-white"
+              >{'AB'[i]}</span
+            >
+          </span>
+        {/each}
       </button>
-    {/each}
-  </div>
+      <div class="mt-4 flex items-center justify-center gap-6 text-sm">
+        <button
+          type="button"
+          class="flex items-center gap-2 rounded-full bg-subtle px-5 py-3 font-semibold hover:text-primary"
+          onclick={() => open(tiles[choice])}><Icon icon={mdiCompareHorizontal} size="19" />{$t('framing.pair')}</button
+        >
+        {#if tiles.length > 1}<button
+            type="button"
+            class="py-3 text-primary"
+            onclick={() => (choice = (choice + 1) % tiles.length)}>{$t('photography_research.another')}</button
+          >{/if}
+      </div>
+    {/if}
+  {:else}
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {#each tiles as tile, index (scenes ? tile[0].scene : tile[0].id)}
+        {const entry = $derived(tile[0])}
+        {const value = $derived(topic === 'lighting' ? entry.review.light : (entry.choice?.role ?? entry.review.role))}
+        <button
+          type="button"
+          data-testid="review-tile"
+          class="group relative isolate aspect-4/3 overflow-hidden rounded-lg bg-subtle text-white"
+          aria-label={$t(`photography.${topic}`) +
+            ' ' +
+            (index + 1) +
+            ' · ' +
+            (scenes ? $t('photography.group_count', { values: { count: tile.length } }) : $t(`photography.${value}`))}
+          onclick={() => open(tile)}
+        >
+          <img
+            alt=""
+            loading="lazy"
+            class="size-full object-contain"
+            src={getAssetMediaUrl({ id: entry.id, cacheKey: entry.version, size: AssetMediaSize.Thumbnail })}
+          />
+          <span class="absolute inset-s-2 bottom-2 flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-xs">
+            {#if scenes}
+              <Icon icon={mdiCompareHorizontal} size="17" />{$t('photography.group_count', {
+                values: { count: tile.length },
+              })}
+            {:else}
+              {#if topic === 'subjects' && entry.choice}<Icon icon={mdiCheckCircle} size="15" />{/if}
+              {$t(`photography.${value}`)}
+            {/if}
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
   <div class="flex flex-wrap justify-center gap-3 py-6 text-sm">
     {#if list.isFetching}
       <span role="status">{$t('loading')}</span>
@@ -181,7 +224,7 @@
         class="text-primary"
         onclick={() => (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())}>{$t('retry')}</button
       >
-    {:else if list.hasNextPage}
+    {:else if list.hasNextPage && (!preview || tiles.length === 0)}
       <button type="button" class="text-primary" onclick={() => void list.fetchNextPage()}>{$t('framing.more')}</button>
     {:else if tiles.length === 0}
       <span class="text-slate-600 dark:text-slate-300"

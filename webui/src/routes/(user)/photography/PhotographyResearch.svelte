@@ -21,7 +21,9 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
+  import { page } from '$app/state';
 
+  const study = page.url.searchParams.get('study');
   const owner = $derived(authManager.user.id);
   const fields = createQuery(
     () => getResearchFieldsQuery(owner),
@@ -48,10 +50,10 @@
     ],
   } as const;
   const groups = ['habits', 'composition', 'light'] as const;
-  let group = $state<(typeof groups)[number]>('habits');
-  let x = $state('focal');
-  let y = $state('');
-  let mode = $state('distribution');
+  let group = $state<(typeof groups)[number]>(study === 'year' ? 'composition' : study === 'iso' ? 'light' : 'habits');
+  let x = $state(study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal');
+  let y = $state(study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : '');
+  let mode = $state(study === 'year' || study === 'iso' ? 'cross' : 'distribution');
   let filters = $state<ResearchFilter[]>([]);
   let selection = $state<ResearchFilter[]>([]);
   let sort = $state('random');
@@ -181,13 +183,7 @@
 </script>
 
 <div class="research mx-auto max-w-[1500px] px-2 pb-12 md:px-4">
-  <header class="mt-3 mb-6 flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <p class="mb-1 text-xs tracking-widest text-primary">{$t('photography_research.eyebrow')}</p>
-      <h2 class="text-2xl font-semibold">{$t('photography_research.title')}</h2>
-      <p class="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{$t('photography_research.intro')}</p>
-    </div>
-  </header>
+  <h2 class="mt-4 mb-5 text-2xl font-semibold">{$t('photography_research.title')}</h2>
   <nav class="mb-5 flex flex-wrap gap-2" aria-label={$t('photography_research.directions')}>
     {#each groups as name (name)}<button
         type="button"
@@ -195,51 +191,58 @@
         aria-pressed={group === name}
         onclick={() => switchGroup(name)}>{$t(`photography_research.${name}`)}</button
       >{/each}
-    <a class="rounded-full bg-subtle px-4 py-3 text-sm" href={Route.photography('scenes')}>{$t('photography.scenes')}</a
-    >
   </nav>
-  <div class="mb-5 flex flex-wrap gap-3 rounded-2xl bg-subtle p-4 text-sm">
-    <label
-      >{$t('photography_research.from')}{#if !from}<span class="mx-1 text-xs text-slate-600 dark:text-slate-300"
-          >{$t('photography_research.unbounded')}</span
-        >{/if}<input
-        class="ms-2 rounded-sm border border-current/20 bg-transparent p-1"
-        type="date"
-        bind:value={from}
-        onchange={reset}
-      /></label
+  <details class="mb-4">
+    <summary class="cursor-pointer text-sm text-primary"
+      >{$t('photography_research.filters')}{#if from || to || filters.length}
+        · {from} – {to} ({filters.length}){/if}</summary
     >
-    <label
-      >{$t('photography_research.to')}{#if !to}<span class="mx-1 text-xs text-slate-600 dark:text-slate-300"
-          >{$t('photography_research.unbounded')}</span
-        >{/if}<input
-        class="ms-2 rounded-sm border border-current/20 bg-transparent p-1"
-        type="date"
-        bind:value={to}
-        onchange={reset}
-      /></label
-    >
-    {#each ['camera', 'lens', 'year', 'rating', 'topic'] as name (name)}
-      <label class="flex items-center gap-2"
-        >{label(name)}<select
-          class="max-w-52 rounded-sm border border-current/20 bg-immich-bg p-1 dark:bg-immich-dark-bg"
-          aria-label={label(name)}
-          value=""
-          onchange={(event) => {
-            if (event.currentTarget.value) addFilter(name, event.currentTarget.value);
-          }}
-        >
-          <option value="">{$t('all')}</option>
-          {#if name === 'topic' && Object.keys(result.data?.facets[name] ?? {}).every((v) => v === '__missing')}<option
-              value="portrait">{$t('framing.portrait')}</option
-            ><option value="snow">{$t('framing.snow')}</option>{/if}
-          {#each Object.entries(result.data?.facets[name] ?? {})
-            .filter(([value]) => value !== '__missing')
-            .sort(([a], [b]) => a.localeCompare(b)) as [value, count] (value)}<option {value}>{value} · {count}</option
-            >{/each}
-        </select></label
+    <div class="my-3 flex flex-wrap gap-3 rounded-xl bg-subtle p-4 text-sm">
+      <label
+        >{$t('photography_research.from')}{#if !from}<span class="mx-1 text-xs text-slate-600 dark:text-slate-300"
+            >{$t('photography_research.unbounded')}</span
+          >{/if}<input
+          class="ms-2 rounded-sm border border-current/20 bg-transparent p-1"
+          type="date"
+          bind:value={from}
+          onchange={reset}
+        /></label
       >
-    {/each}
+      <label
+        >{$t('photography_research.to')}{#if !to}<span class="mx-1 text-xs text-slate-600 dark:text-slate-300"
+            >{$t('photography_research.unbounded')}</span
+          >{/if}<input
+          class="ms-2 rounded-sm border border-current/20 bg-transparent p-1"
+          type="date"
+          bind:value={to}
+          onchange={reset}
+        /></label
+      >
+      {#each ['camera', 'lens', 'year', 'rating', 'topic'] as name (name)}
+        <label class="flex items-center gap-2"
+          >{label(name)}<select
+            class="max-w-52 rounded-sm border border-current/20 bg-immich-bg p-1 dark:bg-immich-dark-bg"
+            aria-label={label(name)}
+            value=""
+            onchange={(event) => {
+              if (event.currentTarget.value) addFilter(name, event.currentTarget.value);
+            }}
+          >
+            <option value="">{$t('all')}</option>
+            {#if name === 'topic' && Object.keys(result.data?.facets[name] ?? {}).every((v) => v === '__missing')}<option
+                value="portrait">{$t('framing.portrait')}</option
+              ><option value="snow">{$t('framing.snow')}</option>{/if}
+            {#each Object.entries(result.data?.facets[name] ?? {})
+              .filter(([value]) => value !== '__missing')
+              .sort(([a], [b]) => a.localeCompare(b)) as [value, count] (value)}<option {value}
+                >{value} · {count}</option
+              >{/each}
+          </select></label
+        >
+      {/each}
+    </div>
+  </details>
+  <div class="mb-3 flex flex-wrap gap-2 text-sm">
     {#each filters as filter (filter.field)}<button
         type="button"
         class="rounded-full bg-primary/15 px-3 py-1 text-primary"
@@ -327,9 +330,12 @@
       class="mb-4 inline-block text-sm text-primary"
       href={Route.photography('lighting')}>{$t('photography.lighting')}</a
     >{/if}
-  <p class="mb-4 max-w-5xl text-xs/relaxed text-slate-600 dark:text-slate-300">
-    {$t(group === 'light' ? 'photography_research.jpeg' : 'photography_research.caution')}
-  </p>
+  <details class="mb-3 text-xs">
+    <summary class="cursor-pointer">{$t('photography_research.method')}</summary>
+    <p class="mt-2 max-w-5xl text-xs/relaxed text-slate-600 dark:text-slate-300">
+      {$t(group === 'light' ? 'photography_research.jpeg' : 'photography_research.caution')}
+    </p>
+  </details>
   {#if fields.isError || result.isError}<div role="alert" class="rounded-xl bg-subtle p-5">
       {$t('loading_search_results_failed')}<button
         type="button"
@@ -344,16 +350,19 @@
         values: {
           total: result.data.total,
           valid: result.data.valid,
-          percent: result.data.total ? Math.round((100 * result.data.valid) / result.data.total) : 0,
+          percent: result.data.total ? Math.round((1000 * result.data.valid) / result.data.total) / 10 : 0,
           missingX: result.data.missingX,
           missingY: result.data.missingY,
         },
       })}
     </p>
-    <p class="mb-3 text-xs text-slate-600 dark:text-slate-300">
-      {label(x)} · {xf?.unit} · {$t('photography_research.bucket_version')}
-      {xf?.version}{query.y ? ' × ' + label(y) + ' · ' + yf?.unit : ''}
-    </p>
+    <details class="mb-3 text-xs">
+      <summary class="cursor-pointer">{label(x)} · {xf?.unit}</summary>
+      <p>
+        {label(x)} · {xf?.unit} · {$t('photography_research.bucket_version')}
+        {xf?.version}{query.y ? ' × ' + label(y) + ' · ' + yf?.unit : ''}
+      </p>
+    </details>
     <div class={mode === 'sort' ? '' : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'}>
       {#if mode !== 'sort'}<div
           data-testid="research-distribution"
@@ -362,7 +371,8 @@
           {#each cells as cell (cell.x + ':' + cell.y)}<button
               type="button"
               data-testid="research-cell"
-              class="relative isolate min-h-12 overflow-hidden rounded-lg px-3 py-2 text-start text-xs hover:outline hover:outline-primary"
+              aria-pressed={selection[0]?.bucket === cell.x && (!query.y || selection[1]?.bucket === cell.y)}
+              class="relative isolate min-h-12 overflow-hidden rounded-lg px-3 py-2 text-start text-xs hover:outline hover:outline-primary aria-pressed:outline aria-pressed:outline-primary"
               onclick={() => selectCell(cell.x, cell.y)}
               ><span
                 class="absolute inset-y-0 inset-s-0 -z-10 bg-primary/15"
@@ -393,14 +403,14 @@
             {$t('photography_research.photo_error')}
           </p>{/if}
         <div data-testid="research-photos" class="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-          {#each photos as photo (photo.id)}<article class="relative overflow-hidden rounded-xl bg-subtle">
+          {#each photos as photo (photo.id)}<article class="relative overflow-hidden rounded-lg bg-subtle">
               <button
                 type="button"
                 class="block aspect-4/3 w-full"
                 onclick={() => open(photo)}
                 aria-label={$t('photography_research.open_photo')}
                 ><img
-                  class="size-full object-cover"
+                  class="size-full object-contain"
                   alt=""
                   loading="lazy"
                   src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.version, size: AssetMediaSize.Thumbnail })}
@@ -411,7 +421,7 @@
                   >{photo.x === null
                     ? $t('photography_research.missing')
                     : typeof photo.x === 'number'
-                      ? Number(photo.x.toFixed(3))
+                      ? Number(photo.x.toFixed(3)) + ' ' + (xf?.unit ?? '')
                       : photo.x}</span
                 ><button type="button" class="text-primary" onclick={() => compare(photo)}
                   >{$t('photography.scenes')}</button

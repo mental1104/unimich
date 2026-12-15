@@ -232,3 +232,15 @@ test('reviews the next page without leaving the photo and never writes while bro
   await expect(page.getByTestId('review-next')).toBeDisabled();
   await expect(summary).toContainText('photography.area_bright');
 });
+
+test('discovery previews a scene without committing a choice', async ({ page, context, data }) => {
+  const preferences: unknown[] = [];
+  await setupReview(context, data, false, false, preferences);
+  await page.goto(Route.photography());
+  await page.getByRole('button', { name: 'framing.more', exact: true }).click();
+  await expect(page.getByTestId('scene-preview').locator('img')).toHaveCount(2);
+  await page.getByTestId('scene-preview').click();
+  await expect(page.getByTestId('framing-pick-A')).toBeEnabled();
+  await expect(page.getByTestId('review-differences')).toHaveCount(0);
+  expect(preferences).toHaveLength(0);
+});
