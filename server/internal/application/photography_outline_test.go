@@ -66,3 +66,38 @@ func TestOutlineSelectionAndGuide(t *testing.T) {
 		t.Fatal("invalid cell accepted")
 	}
 }
+
+func TestThirdRelationsAndSpace(t *testing.T) {
+	rect := func(x, y, w, h float64) []outlinePoint {
+		return []outlinePoint{{X: x, Y: y}, {X: x + w, Y: y}, {X: x + w, Y: y + h}, {X: x, Y: y + h}}
+	}
+	p := rect(.2, .2, .2, .5)
+	e := outlineFixture(p)
+	v := map[string]any{"year": "2026", "favorite": "yes"}
+	proof := &ports.PhotoEvidence{}
+	outlineMetrics(v, e, "thirdTop", proof)
+	if v["thirdLeft"] != "both" || v["thirdRight"] != "far" || v["thirdTop"] != "topLeft" || v["thirdBottom"] != "bottomLeft" || proof.Guide.From.Y != 1./3 {
+		t.Fatal(v, proof.Guide)
+	}
+	r := &ports.CameraReport{Years: map[string]*ports.GearYear{}}
+	addReport(r, v)
+	rows := r.Years["2026"].Rows
+	if rows["thirdLeftSpace"]["both:marginRight"].Favorites != 1 || rows["thirdTopSpace"]["topLeft:marginBottom"].Total != 1 {
+		t.Fatal(rows)
+	}
+	outlineMetrics(v, outlineFixture(rect(.1, .1, .1, .1), rect(.5, .1, .1, .1)), "thirdLeft", proof)
+	if v["thirdLeft"] != "far" || proof.Guide.From.X != .2 {
+		t.Fatal("gap between subjects", v)
+	}
+	outlineMetrics(v, outlineFixture(rect(.28, 1./3+.05, .15, .1)), "thirdTop", proof)
+	if v["thirdLeft"] != "line" || v["thirdTop"] != "near" || math.Abs(proof.Guide.From.Y-proof.Guide.To.Y-.05) > 1e-9 {
+		t.Fatal(v, proof.Guide)
+	}
+	f := researchTestFixture()
+	f.extras[researchID(1)] = e
+	q := ports.ResearchQuery{X: "thirdBottom", Sort: "asc", Limit: 10, Evidence: true, Selection: []ports.ResearchFilter{{Field: "thirdBottom", Bucket: "bottomLeft"}}}
+	out, err := NewFraming(f, f).Research(t.Context(), researchActor("owner"), q)
+	if err != nil || out.Matched != 1 || out.Valid != 1 || out.Photos[0].Evidence.Guide.To.Y != 2./3 {
+		t.Fatal(out, err)
+	}
+}

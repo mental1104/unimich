@@ -7,8 +7,9 @@
   import { samplePreview } from '#lib/utils/photo-review.ts';
   import { AssetMediaSize } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
-  import { t } from 'svelte-i18n';
-  import { compact } from './visual.ts';
+  import { t, type Translations } from 'svelte-i18n';
+  import ThirdGuides from './ThirdGuides.svelte';
+  import { compact, thirdLines } from './visual.ts';
 
   let {
     owner,
@@ -18,7 +19,10 @@
     bucket,
   }: { owner: string; photo: ResearchSample; field: string; hidden?: boolean; bucket?: string } = $props();
   const evidence = $derived(photo.evidence);
-  const spatial = $derived(field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'));
+  const directional = $derived(thirdLines.includes(field));
+  const spatial = $derived(
+    directional || field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'),
+  );
   const paths = $derived(spatial ? evidence?.outlines : undefined);
   const guide = $derived(field === 'coverage' ? undefined : evidence?.guide);
   const thirds = $derived(field === 'thirds' || field === 'thirdsLine');
@@ -52,6 +56,14 @@
   const annotation = $derived.by(() => {
     if (spatial) {
       if (!paths?.length) return $t('photoStudy.unavailable');
+      if (directional && typeof photo.x === 'string') {
+        const label = $t(('photography_research.fields.' + field) as Translations);
+        if (guide && (photo.x === 'near' || photo.x === 'far')) {
+          const gap = Math.abs(guide.from.x - guide.to.x) + Math.abs(guide.from.y - guide.to.y);
+          return label + ' · ' + $t('photoStudy.guideGap', { values: { value: gap < 0.001 ? '<0.1%' : percent(gap) } });
+        }
+        return label + ' · ' + $t(('photoStudy.third_' + photo.x) as Translations);
+      }
       if (field === 'coverage') return $t('photoStudy.mark');
       if (typeof photo.x !== 'number') return '';
       const value = photo.x > 0 && photo.x < 0.1 ? '<0.1%' : photo.x.toFixed(1) + '%';
@@ -189,7 +201,9 @@
                 stroke-linejoin="round"
               />
             {/each}
-            {#if field === 'coverage' && bucket}
+            {#if directional && typeof photo.x === 'string'}
+              <ThirdGuides {field} {paths} {w} {h} {guide} bucket={photo.x} />
+            {:else if field === 'coverage' && bucket}
               <rect
                 data-testid="covered-cell"
                 x={(Number(bucket[0]) * w) / 10}

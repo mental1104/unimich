@@ -14,7 +14,7 @@
   import PhotographyResearch from './PhotographyResearch.svelte';
   import StudyPanel from './StudyPanel.svelte';
   import { aggregate, percentage } from './gear.ts';
-  import type { Mode } from './visual.ts';
+  import { thirdLines, type Mode } from './visual.ts';
 
   let { gear, owner, edit, reload }: { gear: Gear; owner: string; edit: () => void; reload: () => void } = $props();
   let advanced = $state(['focal', 'year', 'iso'].includes(page.url.searchParams.get('study') ?? ''));
@@ -40,8 +40,8 @@
   const tabs = {
     overview: ['focal', 'camera', 'lens', 'month'],
     equipment: ['focal', 'aperture', 'shutter', 'iso', 'ev', 'hour', 'lens'],
-    visual: ['coverage', 'outlineLine', 'outlineCross', 'subjectArea', 'marginLeft', 'subjectDelta', 'light', 'topic'],
-    landmarks: ['position', 'thirdsLine', 'thirds', 'shot', 'spaceTop', 'bodyHeight'],
+    visual: ['thirdLeft', 'coverage', 'marginLeft', 'subjectDelta', 'light', 'topic', 'outlineLine', 'outlineCross'],
+    landmarks: ['position', 'thirdsLine', 'thirds', 'shot', 'spaceTop', 'bodyHeight', 'subjectArea'],
     preference: ['focal', 'lens', 'iso', 'aperture', 'shot', 'light', 'topic', 'camera'],
     trend: ['month', 'hour'],
   } as const;
@@ -195,7 +195,7 @@
               mode = tab === 'preference' ? 'overlay' : 'all';
               field =
                 tab === 'visual'
-                  ? 'coverage'
+                  ? 'thirdLeft'
                   : (tabs[tab].find((key) => stats.groups(key).some((row) => row.bucket !== '__missing')) ??
                     tabs[tab][0]);
             }}>{$t(('gear.' + key) as Translations)}</button
@@ -208,10 +208,19 @@
           <button
             type="button"
             data-testid={'metric-' + key}
-            title={label(key)}
-            aria-pressed={field === key || (key === 'marginLeft' && directions.includes(field))}
+            title={key === 'thirdLeft' ? $t('photoStudy.thirdsLine') : label(key)}
+            aria-pressed={field === key ||
+              (key === 'thirdLeft' && thirdLines.includes(field)) ||
+              (key === 'marginLeft' && directions.includes(field))}
             class="rounded-lg px-3 py-2 hover:bg-subtle aria-pressed:bg-subtle aria-pressed:font-semibold aria-pressed:text-primary"
-            onclick={() => (field = key)}>{key === 'marginLeft' ? $t('photoStudy.margins') : short(key)}</button
+            onclick={() => {
+              if (key !== 'thirdLeft' || !thirdLines.includes(field)) field = key;
+            }}
+            >{key === 'thirdLeft'
+              ? $t('photoStudy.thirdsLine')
+              : key === 'marginLeft'
+                ? $t('photoStudy.margins')
+                : short(key)}</button
           >
         {/each}
       </div>
@@ -225,6 +234,7 @@
         </div>{/if}
       {#key field + tab + model + year}
         <StudyPanel
+          selectLine={(key) => (field = key)}
           {owner}
           {field}
           {filters}

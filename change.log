@@ -1,3 +1,9 @@
+2026-12-15 | 摄影洞察联动三分线、交点和两侧留白
+- 基于 dev e7dbd7ea8 构建，提交前快进至 a6074c3db（仅 iOS 与日志）。未同步上游，官方 v3.4.2 无对应分析。保留 Fork 登记范围和原轮廓统计。server/internal/application/photography_* 为每条线按主体轮廓覆盖单个或两个交点、仅碰线、未触线间距 ≤5% 或 >5% 互斥分组，按画宽或画高计算。无可用轮廓单列。两边留白相差 ≤5 个百分点计相近。
+- Web photography 的 ThirdChart、ThirdGuides、StudyPanel、EvidencePhoto 等联动选线、样片、收藏比较及相关照片。Fork 字段与报表按 thirds-v1 扩展并重新聚合，原鉴权、官方 API、SDK、数据库和原片不变。不从留白推断朝向或给构图评分。
+- Mac mini 上 application/httpapi race（临时 docs 指向 doc，已移除）、Linux amd64 vet、存储定向测试、API 构建通过。Web Prettier、ESLint、tsc、Svelte（忽略既有 state_referenced_locally）、Vite 和 Chromium 156.0.8078.4 摄影研究 5 项通过。Mac Unimich Web v3.4.2 登录核查左下交点及左右标尺、上三分线偏离及上下标尺，分组与样片总数相符。切换样片有数秒等待，全部主体识别准确度、原生客户端未验证。
+- NAS unimich-api:thirds-1215-r1 linux/amd64 配置 36fcd45f6fdf，Web 入口 2991bff4b71e，清单、健康与匿名 gear 401 通过。清理 Mac 临时构建、镜像、两端传输包及 NAS 暂存，BuildKit 导出残留归零，内置盘可用约 62 GiB。统计或显示异常时恢复 /volume2/docker/immich/thirds-1215/previous.yml 与 web-thirds-20261215/previous.tar.gz，重建原 cover-1215-r1 并按原版本重新聚合。
+
 2026-12-15 | 原生组合浏览、服务端筛选和分页面偏好
 - 基于 dev 180d65c49，验证期间 dev 前进至 e7dbd7ea8（iOS 基线相同），沿用官方 v3.4.2，未同步上游。保留原生时间线、本机索引、相簿及地图入口，新增筛选页，不改变原始时间线的默认资产集。未更改 Go、WebUI、官方客户端、数据库或 API 契约。
 - BrowseFilters / BrowseView 在照片、视频、普通相簿、人物详情、收藏、地图选区提供星级多选、媒体、收藏、堆叠及时间排序。默认 5/4/3 星及未评分。主照片的非随机照片模式可展开场景分组。地图选区按 bbox 查询且不提供随机。随机入口沿用原生查看器，固定种子按末项游标翻页，跨页去重并支持重洗。按时间浏览时稀疏结果继续跨月填充，重用当前排除范围。

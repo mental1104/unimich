@@ -7,6 +7,7 @@
   } from '#lib/queries/photography.query.ts';
   import { t, type Translations } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
+  import { thirdLines } from './visual.ts';
 
   let {
     data,
@@ -26,6 +27,7 @@
   const missing = '__missing';
   const label = (f: ResearchField) => $t(('photography_research.fields.' + f.id) as Translations);
   function bucket(f: ResearchField, v: string) {
+    if (thirdLines.includes(f.id) && v !== missing) return $t(('photoStudy.third_' + v) as Translations);
     if (f.id === 'outlineLine' || f.id === 'outlineCross') {
       if (v === '0') return $t(f.id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers');
       if (v === '1') return $t('photoStudy.near');

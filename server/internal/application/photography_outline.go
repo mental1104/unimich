@@ -92,14 +92,67 @@ func overlapsCell(p []outlinePoint, x, y int) bool {
 	return math.Abs(area2(p)) > 1e-12
 }
 
+var thirdFields = [...]string{"thirdLeft", "thirdRight", "thirdTop", "thirdBottom"}
+
+type thirdRelation struct {
+	gap           float64
+	guide         ports.OutlineGuide
+	first, second bool
+}
+
+// 各主体分开求交，避免跨过两个人之间空白的线也被计为相交。
+func (r *thirdRelation) edge(a, b outlinePoint, line float64, horizontal bool) {
+	if horizontal {
+		a.X, a.Y = a.Y, a.X
+		b.X, b.Y = b.Y, b.X
+	}
+	if (a.X-line)*(b.X-line) <= 0 {
+		if a.X != b.X {
+			a.Y += (line - a.X) * (b.Y - a.Y) / (b.X - a.X)
+		}
+		a.X = line
+	}
+	d := math.Abs(a.X - line)
+	if d >= r.gap {
+		return
+	}
+	r.gap = d
+	t := outlinePoint{X: line, Y: a.Y}
+	if horizontal {
+		a.X, a.Y = a.Y, a.X
+		t.X, t.Y = t.Y, t.X
+	}
+	r.guide = ports.OutlineGuide{From: a, To: t}
+}
+func (r thirdRelation) category(i int) string {
+	switch {
+	case r.first && r.second:
+		return "both"
+	case r.first:
+		return [4]string{"topLeft", "topRight", "topLeft", "bottomLeft"}[i]
+	case r.second:
+		return [4]string{"bottomLeft", "bottomRight", "topRight", "bottomRight"}[i]
+	case r.gap <= 1e-10:
+		return "line"
+	case r.gap <= .05+1e-10:
+		return "near"
+	default:
+		return "far"
+	}
+}
+
 func outlineMetrics(v map[string]any, e ports.ResearchEnrichment, field string, proof *ports.PhotoEvidence) {
 	paths := selectedOutlines(e)
 	if len(paths) == 0 {
 		return
 	}
 	var cells outlineCells
-	line, cross := math.Inf(1), math.Inf(1)
-	var lg, cg ports.OutlineGuide
+	cross := math.Inf(1)
+	var lines [4]thirdRelation
+	for i := range lines {
+		lines[i].gap = math.Inf(1)
+	}
+	var cg ports.OutlineGuide
 	margins := [4]float64{1, 1, 1, 1}
 	var mg [4]ports.OutlineGuide
 	for _, p := range paths {
@@ -127,8 +180,9 @@ func outlineMetrics(v map[string]any, e ports.ResearchEnrichment, field string, 
 				}
 			}
 		}
-		for _, x := range []float64{1. / 3, 2. / 3} {
-			for _, y := range []float64{1. / 3, 2. / 3} {
+		for ix, x := range []float64{1. / 3, 2. / 3} {
+			for iy, y := range []float64{1. / 3, 2. / 3} {
+				boundary := false
 				inside := false
 				for i, a := range p {
 					b := p[(i+1)%len(p)]
@@ -139,23 +193,32 @@ func outlineMetrics(v map[string]any, e ports.ResearchEnrichment, field string, 
 					if (a.Y > y) != (b.Y > y) && x < a.X+(y-a.Y)*dx/dy {
 						inside = !inside
 					}
-					if math.Abs(a.X-x) < line {
-						line = math.Abs(a.X - x)
-						lg = ports.OutlineGuide{From: a, To: outlinePoint{X: x, Y: a.Y}}
+					if iy == 0 {
+						lines[ix].edge(a, b, x, false)
 					}
-					if dx != 0 && (a.X-x)*(b.X-x) <= 0 {
-						line = 0
-						hit := outlinePoint{X: x, Y: a.Y + (x-a.X)*dy/dx}
-						lg = ports.OutlineGuide{From: hit, To: hit}
+					if ix == 0 {
+						lines[2+iy].edge(a, b, y, true)
 					}
 					f := max(0, min(1, ((x-a.X)*dx+(y-a.Y)*dy)/(dx*dx+dy*dy)))
 					foot := outlinePoint{X: a.X + f*dx, Y: a.Y + f*dy}
-					if d := math.Hypot(x-foot.X, y-foot.Y); d < cross {
+					d := math.Hypot(x-foot.X, y-foot.Y)
+					boundary = boundary || d <= 1e-10
+					if d < cross {
 						cross = d
 						cg = ports.OutlineGuide{From: foot, To: outlinePoint{X: x, Y: y}}
 					}
 				}
-				if inside {
+				if inside || boundary {
+					if iy == 0 {
+						lines[ix].first = true
+					} else {
+						lines[ix].second = true
+					}
+					if ix == 0 {
+						lines[2+iy].first = true
+					} else {
+						lines[2+iy].second = true
+					}
 					cross = 0
 					hit := outlinePoint{X: x, Y: y}
 					cg = ports.OutlineGuide{From: hit, To: hit}
@@ -164,7 +227,17 @@ func outlineMetrics(v map[string]any, e ports.ResearchEnrichment, field string, 
 		}
 	}
 	v["coverage"] = cells
-	v["outlineLine"] = 100 * line
+	nearest := lines[0]
+	if lines[1].gap < nearest.gap {
+		nearest = lines[1]
+	}
+	v["outlineLine"] = 100 * nearest.gap
+	for i, key := range thirdFields {
+		v[key] = lines[i].category(i)
+		if proof != nil && field == key {
+			proof.Guide = &lines[i].guide
+		}
+	}
 	v["outlineCross"] = 100 * cross / math.Sqrt2
 	for i, key := range []string{"marginLeft", "marginRight", "marginTop", "marginBottom"} {
 		v[key] = 100 * margins[i]
@@ -176,7 +249,7 @@ func outlineMetrics(v map[string]any, e ports.ResearchEnrichment, field string, 
 		proof.Outlines = paths
 		switch field {
 		case "outlineLine":
-			proof.Guide = &lg
+			proof.Guide = &nearest.guide
 		case "outlineCross":
 			proof.Guide = &cg
 		}

@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("outline-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("thirds-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -273,6 +273,26 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 			}
 		}
 		y.Rows[key][bucket] = c
+	}
+	for i, key := range thirdFields {
+		bucket := researchBucket(key, v[key])
+		increment(key, bucket)
+		if bucket == researchMissing {
+			continue
+		}
+		a, b := "marginLeft", "marginRight"
+		if i >= 2 {
+			a, b = "marginTop", "marginBottom"
+		}
+		first, _ := researchNumber(v[a])
+		second, _ := researchNumber(v[b])
+		side := "balanced"
+		if first-second > 5+1e-8 {
+			side = a
+		} else if second-first > 5+1e-8 {
+			side = b
+		}
+		increment(key+"Space", bucket+":"+side)
 	}
 	if cells, ok := v["coverage"].(outlineCells); ok {
 		increment("coverage", "__valid")

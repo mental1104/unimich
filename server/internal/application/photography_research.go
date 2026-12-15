@@ -74,6 +74,9 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 		return out, fault(domain.Unavailable, "Research index unavailable")
 	}
 	outlines := need["coverage"] || need["outlineLine"] || need["outlineCross"] || need["marginLeft"] || need["marginRight"] || need["marginTop"] || need["marginBottom"]
+	for _, key := range thirdFields {
+		outlines = outlines || need[key]
+	}
 	enriched := outlines
 	for id := range need {
 		f, _ := researchField(id)

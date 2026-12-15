@@ -3,6 +3,13 @@ import type { aggregate } from './gear.ts';
 
 export type Stats = ReturnType<typeof aggregate>;
 export type Group = ReturnType<Stats['groups']>[number];
+export const thirdLines = ['thirdLeft', 'thirdRight', 'thirdTop', 'thirdBottom'];
+export const intersections: Record<string, string[]> = {
+  thirdLeft: ['topLeft', 'bottomLeft'],
+  thirdRight: ['topRight', 'bottomRight'],
+  thirdTop: ['topLeft', 'topRight'],
+  thirdBottom: ['bottomLeft', 'bottomRight'],
+};
 export const modes = ['all', 'favorites', 'overlay'] as const;
 export type Mode = (typeof modes)[number];
 export function selection(field: string, bucket: string): ResearchFilter[] {
@@ -57,7 +64,8 @@ export function distribution(rows: Group[], field: string, definition: ResearchF
   const favorites = valid?.favorites ?? known.reduce((n, r) => n + r.favorites, 0);
   const map = new Map(known.map((r) => [r.bucket, r]));
   let keys = known.map((r) => r.bucket);
-  if (field === 'position' || field === 'coverage')
+  if (thirdLines.includes(field)) keys = [...intersections[field], 'both', 'line', 'near', 'far'];
+  else if (field === 'position' || field === 'coverage')
     keys = Array.from({ length: 100 }, (_, i) => (i % 10) + ':' + Math.floor(i / 10));
   else if (field === 'hour') keys = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
   else if (definition?.edges) keys = definition.edges.map((_, i) => String(i));
