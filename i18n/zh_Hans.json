@@ -16,6 +16,14 @@
     "resume": "恢复或重试"
   },
   "photoStudy": {
+    "openCase": "查看构图",
+    "sameLayout": "同位置照片",
+    "another": "换一张",
+    "backCase": "返回封面",
+    "scopeStats": "当前筛选统计",
+    "openWall": "点击数量看照片",
+    "scopeHint": "同一张照片可属于多组，条形长度以本页最大数量为准。",
+    "axisMode": "站位",
     "guides": "构图线",
     "expand": "放大复盘",
     "midLine": "距中线",
@@ -99,7 +107,7 @@
     "themeShare": "同一张照片可归入多个主题，占比按全部照片计算。",
     "sceneSummary": "共 {groups} 个重复拍摄的场景，包含 {total} 张照片。下图按每组张数统计场景数，示例选自照片最多的一组（{max} 张）。",
     "searchGroup": "在搜索中查看此组",
-    "searchHint": "可多选主体位置与景别，搭配拍摄参数筛选焦距。仅限本人时间线中已分析的人像。",
+    "searchHint": "可直接选人物位置，也可叠加景别。同类多选满足任一项，仅搜索本人时间线中已分析的照片。",
     "searchAll": "全库搜索此构图",
     "layout_transition": "过渡",
     "layout_bottomRight": "右下",

@@ -15,6 +15,22 @@ for (const width of [1440, 640]) {
     await panel.getByRole('button', { name: 'photoStudy.portrait', exact: true }).click();
     const layout = panel.getByRole('button', { name: 'photoStudy.layout_axisCenter', exact: true });
     const waist = panel.getByRole('button', { name: 'gear.shot_waist', exact: true });
+    const edge = panel.getByRole('button', { name: 'photoStudy.layout_farLeft' });
+    await edge.click();
+    await expect(edge).toHaveAttribute('aria-pressed', 'true');
+    await edge.click();
+    for (const [tab, count] of [
+      ['grid', 9],
+      ['heat', 100],
+    ] as const) {
+      await panel.getByRole('button', { name: 'photoStudy.' + tab, exact: true }).click();
+      const cells = panel.getByRole('group', { name: 'photography_research.fields.placement' }).getByRole('button');
+      await expect(cells).toHaveCount(count);
+      await cells.last().click();
+      await expect(cells.last()).toHaveAttribute('aria-pressed', 'true');
+      await cells.last().click();
+    }
+    await panel.getByRole('button', { name: 'photoStudy.axisMode' }).click();
     await layout.click();
     await waist.click();
     await expect(layout).toHaveAttribute('aria-pressed', 'true');

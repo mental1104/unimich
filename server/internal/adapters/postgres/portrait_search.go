@@ -45,6 +45,18 @@ func (s *MediaStore) portraitConditions(ctx context.Context, owner string, q dom
 	for id, p := range items {
 		matches := layouts == nil || slices.Contains(layouts, p.Placement)
 		shotOK := shots == nil || slices.Contains(shots, p.Shot)
+		zoneGuide := p.Guide
+		if zoneGuide != nil && zoneGuide.Scenic != nil && slices.Contains(shots, zoneGuide.Scenic.Scale) {
+			zoneGuide = zoneGuide.Scenic
+		}
+		if !matches && zoneGuide != nil {
+			for _, zone := range zoneGuide.Zones() {
+				if slices.Contains(layouts, zone) {
+					matches = true
+					break
+				}
+			}
+		}
 		for g := p.Guide; g != nil; g = g.Scenic {
 			shotOK = shotOK || g.Scale != "" && slices.Contains(shots, g.Scale)
 			for _, tag := range g.Patterns {

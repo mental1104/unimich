@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/mental1104/immich/server/internal/domain"
 	"math"
+	"strconv"
 )
 
 // searchFilterSpec 固定字段类型、可空性和可用操作；未知筛选字段拒绝，未知子操作按原 Zod 对象丢弃。
@@ -44,7 +45,13 @@ func structuredField(field string) (searchFilterSpec, bool) {
 		spec.operators = []string{"within"}
 	case "forkPlacement":
 		spec.operators = []string{"in"}
-		spec.choices = []string{"topLeft", "topCenter", "topRight", "middleLeft", "center", "middleRight", "bottomLeft", "bottomCenter", "bottomRight", "transition", "axisLeft", "axisRight", "axisCenter", "axisOther", "axisLeftOn", "axisRightOn", "pointTL", "pointTR", "pointBL", "pointBR", "pointCenter", "pointOther", "pointExact", "pointNatural", "pointLeft", "pointRight", "pointUpper", "pointLower", "pointLow", "pointMid", "pointMidLow", "pointOutline"}
+		spec.choices = []string{"topLeft", "topCenter", "topRight", "middleLeft", "center", "middleRight", "bottomLeft", "bottomCenter", "bottomRight", "transition", "axisLeft", "axisRight", "axisCenter", "axisOther", "axisLeftOn", "axisRightOn", "pointTL", "pointTR", "pointBL", "pointBR", "pointCenter", "pointOther", "pointExact", "pointNatural", "pointLeft", "pointRight", "pointUpper", "pointLower", "pointLow", "pointMid", "pointMidLow", "pointOutline", "farLeft", "farRight", "gold0", "gold1", "cross0", "cross1", "cross2", "cross3"}
+		for i := range 100 {
+			if i < 9 {
+				spec.choices = append(spec.choices, "grid"+strconv.Itoa(i))
+			}
+			spec.choices = append(spec.choices, "heat"+strconv.Itoa(i))
+		}
 	case "forkShot":
 		spec.operators = []string{"in"}
 		spec.choices = []string{"full", "waist", "close", "staffage", "group", "environment", "figure", "multiple"}

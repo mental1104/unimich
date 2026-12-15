@@ -5,18 +5,34 @@
   import { t, type Translations } from 'svelte-i18n';
 
   const scenic = (s: string) => ['group', 'staffage', 'environment'].includes(s);
-  const points = $derived(
-    searchManager.filter.forkShot?.some((s) => scenic(s)) ||
-      searchManager.filter.forkPlacement?.some((v) => v.startsWith('point')),
-  );
-  let mode = $state(0);
-  const positions = $derived(
-    points ? pointModes[mode].keys : ['axisLeft', 'axisCenter', 'axisRight', 'axisLeftOn', 'axisRightOn', 'axisOther'],
+
+  const tabs = [
+    {
+      name: 'axisMode',
+      keys: ['axisLeft', 'axisCenter', 'axisRight', 'axisLeftOn', 'axisRightOn', 'axisOther', 'farLeft', 'farRight'],
+    },
+    ...pointModes,
+    { name: 'gold', keys: ['gold0', 'gold1', 'cross0', 'cross1', 'cross2', 'cross3'] },
+    { name: 'grid', keys: Array.from({ length: 9 }, (_, i) => 'grid' + i) },
+    { name: 'heat', keys: Array.from({ length: 100 }, (_, i) => 'heat' + i) },
+  ];
+  let mode = $state('');
+  const active = $derived(
+    tabs.find((m) => m.name === mode) ??
+      tabs.find((m) => m.keys.some((k) => searchManager.filter.forkPlacement?.includes(k))) ??
+      tabs[0],
   );
   function toggle(key: 'forkShot' | 'forkPlacement', value: string) {
-    if (key === 'forkShot' && !!points !== scenic(value)) {
-      searchManager.filter.forkPlacement = undefined;
-      searchManager.filter.forkShot = undefined;
+    if (key === 'forkShot') {
+      const previous = searchManager.filter.forkShot?.[0];
+      if (previous && scenic(previous) !== scenic(value)) {
+        searchManager.filter.forkShot = undefined;
+        searchManager.filter.forkPlacement = searchManager.filter.forkPlacement?.filter(
+          (k) => !k.startsWith(scenic(value) ? 'axis' : 'point'),
+        );
+        if (!searchManager.filter.forkPlacement?.length) searchManager.filter.forkPlacement = undefined;
+      }
+      mode = scenic(value) ? 'crossings' : 'axisMode';
     }
     const current = searchManager.filter[key] ?? [];
     const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
@@ -40,27 +56,37 @@
         shot,
       )}{/each}
   </div>
-  {#if points}
-    <div class="flex gap-2">
-      {#each pointModes as m, i (m.name)}
-        <button
-          type="button"
-          class="min-h-10 border-b-2 border-transparent px-2 text-sm aria-pressed:border-primary aria-pressed:text-primary"
-          aria-pressed={mode === i}
-          onclick={() => (mode = i)}
-          >{$t(
-            ('photoStudy.' + m.name) as Translations,
-          )}{#if m.keys.some((k) => searchManager.filter.forkPlacement?.includes(k))}
-            •{/if}</button
-        >
-      {/each}
-    </div>
-  {/if}
+
+  <div class="flex flex-wrap gap-1">
+    {#each tabs as m (m.name)}
+      <button
+        type="button"
+        class="min-h-10 border-b-2 border-transparent px-2 text-sm aria-pressed:border-primary aria-pressed:text-primary"
+        aria-pressed={active.name === m.name}
+        onclick={() => (mode = m.name)}
+        >{$t(
+          ('photoStudy.' + m.name) as Translations,
+        )}{#if m.keys.some((k) => searchManager.filter.forkPlacement?.includes(k))}
+          •{/if}</button
+      >
+    {/each}
+  </div>
   <div
-    class="grid grid-cols-2 gap-1 rounded-2xl bg-subtle p-1 sm:grid-cols-3"
+    class={'grid gap-1 rounded-2xl bg-subtle p-1 ' +
+      (active.name === 'heat' ? 'grid-cols-10' : active.name === 'grid' ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-3')}
     role="group"
     aria-label={$t('photography_research.fields.placement')}
   >
-    {#each positions as pos (pos)}{@render option('forkPlacement', pos)}{/each}
+    {#each active.keys as pos, i (pos)}
+      {#if active.name === 'heat' || active.name === 'grid'}
+        <button
+          type="button"
+          title={portraitLabels('forkPlacement', [pos], $t)}
+          aria-label={portraitLabels('forkPlacement', [pos], $t)}
+          aria-pressed={searchManager.filter.forkPlacement?.includes(pos) ?? false}
+          class="aspect-square rounded-md border border-subtle text-xs hover:border-primary aria-pressed:bg-primary aria-pressed:text-white"
+          onclick={() => toggle('forkPlacement', pos)}>{active.name === 'grid' ? i + 1 : ''}</button
+        >
+      {:else}{@render option('forkPlacement', pos)}{/if}{/each}
   </div>
 </div>

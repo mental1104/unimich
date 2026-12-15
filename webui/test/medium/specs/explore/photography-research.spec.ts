@@ -462,18 +462,19 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     if (q.portraitSummary && q.filters.some((f) => f.bucket === 'full'))
       return route.fulfill({
         json: {
-          covers: { axisLeft: { id: assets[0].id, version: 'v' } },
+          covers: { axisLeft: { id: assets[1].id, version: 'v' }, axisCenter: { id: assets[0].id, version: 'v' } },
           facets: {
             portraitLayout: { axisLeft: 60, axisCenter: 40 },
             portraitLesson: { axisGap: 60 },
             portraitJoint: { axisLeftOn: 40 },
-            portraitZone: { heat33: 8, grid4: 8, gold0: 8 },
+            portraitZone: { farLeft: 5, heat33: 8, grid4: 8, gold0: 8 },
             portraitLens: { Zoom: 100 },
             focalRange: { 73: 5, 155: 8, 200: 1 },
           },
           photos: [],
         },
       });
+    const center = q.filters.some((f) => f.bucket === 'axisCenter');
     return route.fulfill({
       json: {
         facets: {},
@@ -487,10 +488,15 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
         recipe: 1,
         matched: q.x === 'iso' ? 40 : 1,
         photos: [
-          ...((q.x === 'iso' && !fav) || q.x === 'portraitLayout' ? [{ id: assets[1].id, x: 100, version: 'v' }] : []),
+          ...((q.x === 'iso' && !fav) || q.x === 'portraitLayout'
+            ? [{ id: assets[center ? 0 : 1].id, x: 100, version: 'v' }]
+            : []),
           {
             id: assets[
-              fav === 'yes' || q.filters.some((f) => f.field === 'scene') || q.filters.some((f) => f.field === 'rating')
+              center ||
+              fav === 'yes' ||
+              q.filters.some((f) => f.field === 'scene') ||
+              q.filters.some((f) => f.field === 'rating')
                 ? 1
                 : 0
             ].id,
@@ -551,10 +557,10 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     ]);
   await expect(page.getByTestId('sample-focal')).toHaveText('40 mm');
   await page.getByTestId('shot-group').click();
-  await page.getByTestId('mode-lines').click();
-  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitPattern', bucket: 'pointLow' });
-  await page.getByTestId('mode-precision').click();
-  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitPattern', bucket: 'pointNatural' });
+  await page.getByTestId('zone-lines').click();
+  await expect(page.getByTestId('layout-pointLow')).toHaveAttribute('href', /pointLow/);
+  await page.getByTestId('zone-precision').click();
+  await expect(page.getByTestId('layout-pointNatural')).toHaveAttribute('href', /pointNatural/);
   await page.route('**/api/assets/*/thumbnail**', (route) =>
     route.fulfill({
       contentType: 'image/svg+xml',
@@ -562,14 +568,34 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     }),
   );
   await page.getByTestId('shot-full').click();
-  await expect(page.getByTestId('portrait-focal')).toHaveValue('all');
+  const hero = page.getByTestId('portrait-cover');
+  await expect(hero).toBeVisible();
+  await expect(page.getByTestId('portrait-stats')).toHaveCount(0);
+  const oldSrc = await hero.locator('img').last().getAttribute('src');
+  const oldSeed = queries.at(-1)?.seed;
+  await page.getByTestId('portrait-shuffle').click();
+  await expect(hero).toBeVisible();
+  const src = await hero.locator('img').last().getAttribute('src');
+  expect(src).not.toBe(oldSrc);
+  const seed = queries.at(-1)?.seed;
+  expect(seed).toBeTruthy();
+  expect(seed).not.toBe(oldSeed);
+  await hero.click();
+  await expect(page.getByTestId('portrait-frame').locator('img').first()).toHaveAttribute('src', src!);
+  expect(queries.at(-1)).toMatchObject({ seed, sort: 'random' });
+  await expect(page.getByTestId('layout-farLeft')).toHaveAttribute('href', /farLeft/);
+  await expect(page.getByTestId('layout-axisLeft')).toHaveAttribute('href', /forkPlacement.*axisLeft/);
+  const wallPromise = context.waitForEvent('page');
+  await page.getByTestId('layout-farLeft').click();
+  const wall = await wallPromise;
+  await expect(wall).toHaveURL(/search.*farLeft/);
   await expect
-    .poll(() => queries.at(-1)?.filters)
-    .toEqual([
-      { field: 'topic', bucket: 'portrait' },
-      { field: 'shot', bucket: 'full' },
-      { field: 'portraitLayout', bucket: 'axisLeft' },
-    ]);
+    .poll(() => api.searchAssets.calls.map((c) => c.body.filter))
+    .toContainEqual(expect.objectContaining({ forkPlacement: { in: ['farLeft'] }, forkShot: { in: ['full'] } }));
+  await wall.close();
+  await page.getByText('photoStudy.backCase').click();
+  await expect(hero.locator('img').last()).toHaveAttribute('src', src!);
+  await hero.click();
   const film = page.getByTestId('portrait-film').getByRole('button');
   await film.nth(1).click();
   await expect(page.getByTestId('portrait-bounds')).toBeVisible();
@@ -624,8 +650,8 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await page.keyboard.press('Escape');
   await expect(fullscreen).toHaveCount(0);
   await page.getByTestId('zone-heat').click();
-  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitZone', bucket: 'heat33' });
-  await page.getByTestId('zone-heat').click();
+  await expect(page.getByTestId('layout-heat33')).toHaveAttribute('href', /heat33/);
+  await page.getByTestId('zone-standings').click();
   await page.locator('summary').filter({ hasText: 'photoStudy.zoom' }).click();
   await page.getByLabel('photoStudy.allLenses').selectOption('Zoom');
   await page.getByLabel('photoStudy.exact').selectOption('155');
@@ -640,11 +666,12 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await page.getByRole('spinbutton', { name: 'photoStudy.minZoom' }).fill('105');
   await page.getByRole('spinbutton', { name: 'photoStudy.maxZoom' }).fill('180');
   await page.getByText('photoStudy.applyZoom').click();
-  await expect(page.locator('a[href*="photography="]').first()).toHaveAttribute('href', /105%3A180/);
-  await page.getByText('photoStudy.alsoHead', { exact: false }).click();
-  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitJoint', bucket: 'axisLeftOn' });
+  await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /axisLeftOn/);
+  await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /105/);
+  await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /180/);
+  await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /Zoom/);
   await page.getByText('photoStudy.reviewCases').click();
-  await expect.poll(() => queries.at(-1)?.filters.at(-1)).toEqual({ field: 'portraitLesson', bucket: 'axisGap' });
+  await expect(page.getByTestId('layout-axisGap')).toHaveAttribute('href', /photography=.*portraitLesson.*axisGap/);
   await expect(page.getByText('photoStudy.axisGapTip')).toBeVisible();
   await page.goto(Route.photography('analysis'));
   const chart = page.getByTestId('distribution');

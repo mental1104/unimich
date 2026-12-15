@@ -2,6 +2,7 @@ package application
 
 import (
 	"github.com/mental1104/immich/server/internal/ports"
+	"strconv"
 	"testing"
 )
 
@@ -28,6 +29,20 @@ func TestPortraitStudyRangeAndZone(t *testing.T) {
 	r := run(2)
 	if r.Facets["portraitZone"]["cross0"] != 2 || r.Facets["portraitZone"]["grid4"] != 2 || r.Covers["axisLeft"].ID == "" || r.Facets["eqRange"]["36"] != 1 {
 		t.Fatal(r)
+	}
+	q.Sort = "random"
+	seen := map[string]bool{}
+	for i := range 16 {
+		q.Seed = strconv.Itoa(i)
+		page := run(2)
+		id := page.Photos[0].ID
+		if page.Covers["axisLeft"].ID != id || page.Covers["grid4"].ID != id || run(2).Photos[0].ID != id {
+			t.Fatal("unstable cover")
+		}
+		seen[id] = true
+	}
+	if len(seen) != 2 {
+		t.Fatal("fixed cover")
 	}
 	q.Filters[1] = ports.ResearchFilter{Field: "eqRange", Bucket: "52.5:52.5"}
 	q.Filters = append(q.Filters, ports.ResearchFilter{Field: "portraitZone", Bucket: "heat33"})

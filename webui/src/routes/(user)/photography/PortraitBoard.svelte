@@ -22,12 +22,18 @@
     stats: Stats;
     filters: ResearchFilter[];
     refresh: () => void;
-    searchLayout: (key: string) => string;
+    searchLayout: (key: string, lens?: string, range?: ResearchFilter) => string;
   } = $props();
   const label = (key: string) => $t(('photoStudy.' + key) as Translations);
   let lens = $state(''),
     range = $state<ResearchFilter>();
   const scope = $derived([...filters, ...(lens ? [{ field: 'lens', bucket: lens }] : []), ...(range ? [range] : [])]);
+  function draw(avoid = '') {
+    return { seed: crypto.getRandomValues(new Uint32Array(4)).join('-'), index: Math.random(), avoid };
+  }
+  let round = $state(draw());
+  let opened = $state(false),
+    tab = $state('standings');
   const summary = createQuery(
     () => ({
       ...getResearchQuery(owner, {
@@ -35,6 +41,8 @@
         filters: scope,
         evidence: false,
         portraitSummary: true,
+        sort: 'random',
+        seed: round.seed,
       }),
       retry: 2,
       retryDelay: 600,
@@ -42,233 +50,208 @@
     () => queryClient,
   );
   const facets = $derived(summary.data?.facets ?? {});
-  const live = $derived(!!summary.data?.covers || !!lens || !!range);
   function rows(field: string) {
-    return live
-      ? Object.entries(facets[field] ?? {})
-          .map(([bucket, total]) => ({ bucket, total }))
-          .sort((a, b) => b.total - a.total)
-      : stats.groups(field);
+    return (
+      summary.data?.covers || lens || range
+        ? Object.entries(facets[field] ?? {}).map(([bucket, total]) => ({ bucket, total }))
+        : stats.groups(field)
+    ).filter((r) => r.total > 0);
   }
-  let zone = $state('');
+  const layouts = $derived(rows('portraitLayout'));
   const zones = $derived(rows('portraitZone'));
-  const extras = $derived(
-    zone === 'gold'
-      ? ['gold0', 'gold1', 'cross0', 'cross1', 'cross2', 'cross3']
-      : Array.from({ length: zone === 'grid' ? 9 : 100 }, (_, i) => zone + i),
-  );
-  const groups = $derived(rows('portraitLayout').filter((r) => r.total));
-  const lessons = $derived(rows('portraitLesson').filter((r) => r.total));
-  let review = $state(false);
-  let selected = $state('');
-  let joint = $state(false);
-  const studying = $derived(!zone && review && lessons.length > 0);
-  const point = $derived(groups.every((r) => !r.bucket.startsWith('axis')));
-  let mode = $state(0);
-  const patterns = $derived(rows('portraitPattern').filter((r) => r.total));
-  const pattern = $derived(
-    !zone && point && mode > 0 && !studying && patterns.some((r) => pointModes[mode].keys.includes(r.bucket)),
-  );
-  const keys = $derived(
-    zone
-      ? extras
-      : point
-        ? pointModes[pattern ? mode : 0].keys
-        : [
-            'axisLeft',
-            'axisCenter',
-            'axisRight',
-            'axisOther',
-            ...['farLeft', 'farRight'].filter((k) => zones.some((r) => r.bucket === k)),
-            ...groups.filter((r) => r.bucket.startsWith('point')).map((r) => r.bucket),
-          ],
-  );
-  const positions = $derived(
-    zone ? zones : pattern ? patterns : [...groups, ...zones.filter((r) => r.bucket.startsWith('far'))],
-  );
-  const count = (key: string) => positions.find((r) => r.bucket === key)?.total ?? 0;
-  const options = $derived(studying ? lessons : positions.filter((r) => keys.includes(r.bucket)));
-  const current = $derived(
-    options.find((r) => r.bucket === selected) ??
-      options.find((r) => !r.bucket.endsWith('Other')) ??
-      options[0] ?? { bucket: '', total: 0 },
-  );
-  const aligned = $derived(
-    !studying && rows('portraitJoint').find((r) => r.bucket === current.bucket + 'On' && r.total),
-  );
-  const field = $derived(
-    zone || current.bucket.startsWith('far')
-      ? 'portraitZone'
-      : studying
-        ? 'portraitLesson'
-        : pattern
-          ? 'portraitPattern'
-          : joint && aligned
-            ? 'portraitJoint'
-            : 'portraitLayout',
-  );
-  const bucket = $derived(joint && aligned ? aligned.bucket : current.bucket);
+  const lessons = $derived(rows('portraitLesson'));
+  const patterns = $derived(rows('portraitPattern'));
+  const joints = $derived(rows('portraitJoint'));
+  // 先按位置抽取，再取该位置随机排序的首张，避免常见站位占满首屏。
+  const candidates = $derived(layouts.filter((r) => r.bucket !== round.avoid));
+  const current = $derived(candidates[Math.floor(round.index * candidates.length)] ?? layouts[0]);
+  const bucket = $derived(current?.bucket ?? '');
+  const cover = $derived(summary.data?.covers?.[bucket]);
   const query = $derived({
-    ...sampleQuery(field, bucket, scope, true),
-    x: field === 'portraitZone' ? 'portraitLayout' : field,
+    ...sampleQuery('portraitLayout', bucket, scope, true),
     limit: 10,
+    sort: 'random',
+    seed: round.seed,
   });
-  const peak = $derived(Math.max(1, ...options.map((r) => r.total)));
-  const cells = $derived(zone === 'heat' ? 10 : 3);
-  function name(key: string, i: number) {
-    return zone === 'grid' || zone === 'heat'
-      ? $t('photoStudy.coverCell', { values: { x: (i % cells) + 1, y: Math.floor(i / cells) + 1 } })
-      : label('layout_' + key);
+  const tabs = $derived([
+    'standings',
+    ...(lessons.length > 0 ? ['reviewCases'] : []),
+    ...pointModes
+      .slice(1)
+      .filter((m) => patterns.some((r) => m.keys.includes(r.bucket)))
+      .map((m) => m.name),
+    ...(zones.length > 0 ? ['grid', 'gold', 'heat'] : []),
+  ]);
+  const active = $derived(tabs.includes(tab) ? tab : 'standings');
+  const cells = $derived(active === 'heat' ? 10 : 3);
+  const grid = $derived(active === 'heat' || active === 'grid');
+  const panel = $derived.by(() => {
+    if (grid)
+      return Array.from({ length: cells * cells }, (_, i) => ({
+        bucket: active + i,
+        total: zones.find((r) => r.bucket === active + i)?.total ?? 0,
+        field: 'portraitZone',
+      }));
+    if (active === 'gold')
+      return zones.filter((r) => /^(gold|cross)/.test(r.bucket)).map((r) => ({ ...r, field: 'portraitZone' }));
+    if (active === 'reviewCases') return lessons.map((r) => ({ ...r, field: 'portraitLesson' }));
+    if (active === 'standings')
+      return [
+        ...layouts.map((r) => ({ ...r, field: 'portraitLayout' })),
+        ...zones.filter((r) => r.bucket.startsWith('far')).map((r) => ({ ...r, field: 'portraitZone' })),
+        ...joints.map((r) => ({ ...r, field: 'portraitJoint' })),
+      ];
+    return patterns
+      .filter((r) => pointModes.find((m) => m.name === active)?.keys.includes(r.bucket))
+      .map((r) => ({ ...r, field: 'portraitPattern' }));
+  });
+  const peak = $derived(Math.max(1, ...panel.map((r) => r.total)));
+  function destination(field: string, key: string) {
+    if (field === 'portraitLesson' || range?.field === 'eqRange' || filters.some((f) => f.field === 'camera')) {
+      return Route.photoSearch({
+        ...sampleQuery(field, key, scope, true),
+        x: field === 'portraitZone' ? 'portraitLayout' : field,
+      });
+    }
+    return searchLayout(key, lens, range);
   }
-
-  function choose(key: string) {
-    selected = key;
-    joint = false;
+  function another() {
+    round = draw(bucket);
+    tab = 'standings';
   }
 </script>
 
 <PortraitZoom {facets} bind:lens bind:range />
-<div
-  class="grid grid-cols-1 items-start gap-5 rounded-2xl bg-[#131518] p-3 text-zinc-100 lg:grid-cols-[minmax(0,1fr)_300px] lg:p-5"
->
-  {#if summary.isPending}<p class="p-10">{$t('loading')}</p>
+<section class="overflow-hidden rounded-2xl bg-[#131518] text-zinc-100">
+  {#if summary.isPending}<p class="grid h-[48dvh] place-items-center">{$t('loading')}</p>
   {:else if summary.isError}<button type="button" class="p-10" onclick={() => summary.refetch()}>{$t('retry')}</button>
-  {:else if bucket}
-    {#key JSON.stringify(query)}<ExampleStage
-        {owner}
-        refresh={() => {
-          refresh();
-          void summary.refetch();
-        }}
-        {query}
-        {field}
-        {bucket}
-      />{/key}
-  {:else}<p class="p-10">{$t('nothing_here_yet')}</p>{/if}
-  <div class="grid min-w-0 gap-3 lg:max-h-[min(710px,calc(53dvh+135px))] lg:overflow-y-auto lg:pr-1">
-    <div class="flex gap-5 border-b border-subtle">
-      {#each [false, true] as mode (mode)}
-        {#if !mode || lessons.length}
-          <button
-            type="button"
-            aria-pressed={!zone && studying === mode}
-            class="min-h-11 border-b-2 border-transparent font-medium aria-pressed:border-indigo-200 aria-pressed:text-indigo-200"
-            onclick={() => {
-              zone = '';
-              review = mode;
-              choose('');
-            }}>{label(mode ? 'reviewCases' : 'standings')}</button
+  {:else if !bucket}<p class="p-10">{$t('nothing_here_yet')}</p>
+  {:else}
+    {#if !opened && cover}
+      {const url = $derived(getAssetMediaUrl({ id: cover.id, cacheKey: cover.version, size: AssetMediaSize.Preview }))}
+      <button
+        type="button"
+        data-testid="portrait-cover"
+        class="group relative block h-[clamp(300px,55dvh,720px)] w-full overflow-hidden bg-black"
+        onclick={() => (opened = true)}
+        aria-label={label('openCase')}
+      >
+        {#key cover.id}
+          <img src={url} alt="" class="absolute inset-0 size-full scale-110 object-cover opacity-30 blur-3xl" />
+          <img src={url} alt={label('layout_' + bucket)} class="relative size-full object-contain" />
+        {/key}
+        <span
+          class="absolute right-4 bottom-4 rounded-full bg-white px-5 py-3 text-sm font-semibold text-zinc-900 shadow-lg group-hover:bg-indigo-100"
+          >{label('openCase')} →</span
+        >
+      </button>
+      <div class="flex items-center justify-between gap-2 px-5 py-4">
+        <div class="flex flex-wrap items-baseline gap-x-3">
+          <strong>{label('layout_' + bucket)}</strong>
+          <a
+            class="text-sm text-indigo-200 hover:underline"
+            href={destination('portraitLayout', bucket)}
+            target="_blank"
+            rel="noopener">{label('sameLayout')} · {current.total} ↗</a
           >
-        {/if}
-      {/each}
-    </div>
-    {#if studying}
-      <div class="grid grid-cols-2 gap-2">
-        {#each lessons as row (row.bucket)}
-          <button
-            type="button"
-            aria-pressed={current === row}
-            class="rounded-xl bg-white/10 p-3 text-start text-sm aria-pressed:bg-primary aria-pressed:text-white"
-            onclick={() => choose(row.bucket)}
-            >{label(row.bucket)} <span class="block text-lg tabular-nums">{row.total}</span></button
-          >
-        {/each}
-      </div>
-      <p class="border-s-2 border-amber-400 ps-3 text-sm/6">{label(current.bucket + 'Tip')}</p>
-    {:else}
-      {#if zones.length}
-        <div class="flex flex-wrap gap-1 text-sm">
-          {#each ['grid', 'gold', 'heat'] as id (id)}
-            <button
-              type="button"
-              class="rounded-lg px-3 py-2 aria-pressed:bg-indigo-200 aria-pressed:text-zinc-900"
-              aria-pressed={zone === id}
-              data-testid={'zone-' + id}
-              onclick={() => {
-                zone = zone === id ? '' : id;
-                choose('');
-              }}>{label(id)}</button
-            >
-          {/each}
         </div>
-      {/if}
-      {#if point && !zone}
-        <div class="flex gap-2">
-          {#each pointModes as m, i (m.name)}
-            {#if !i || patterns.some((r) => m.keys.includes(r.bucket))}
+        <button
+          data-testid="portrait-shuffle"
+          type="button"
+          class="shrink-0 rounded-full bg-white/10 px-4 py-2 text-sm hover:bg-white/20"
+          onclick={another}>↻ {label('another')}</button
+        >
+      </div>
+    {:else}
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 text-sm">
+        <button type="button" class="rounded-full px-3 py-2 hover:bg-white/10" onclick={() => (opened = false)}
+          >← {label('backCase')}</button
+        >
+        <a
+          data-testid="portrait-search"
+          href={destination('portraitLayout', bucket)}
+          target="_blank"
+          rel="noopener"
+          class="text-indigo-200 hover:underline">{label('layout_' + bucket)} · {current.total} ↗</a
+        >
+        <button type="button" class="rounded-full bg-white/10 px-4 py-2 hover:bg-white/20" onclick={another}
+          >↻ {label('another')}</button
+        >
+      </div>
+      <div class="grid grid-cols-1 items-start gap-5 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,34%)] lg:p-5">
+        {#key JSON.stringify(query)}
+          <ExampleStage
+            {owner}
+            {query}
+            field="portraitLayout"
+            {bucket}
+            refresh={() => {
+              refresh();
+              void summary.refetch();
+            }}
+          />
+        {/key}
+        <div class="grid min-w-0 gap-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <strong>{label('scopeStats')}</strong><span class="text-xs text-zinc-400">{label('openWall')}</span>
+          </div>
+          <div class="flex flex-wrap gap-1 text-sm">
+            {#each tabs as id (id)}
               <button
                 type="button"
-                data-testid={'mode-' + m.name}
-                aria-pressed={mode === i}
-                class="min-h-10 rounded-xl px-3 text-sm aria-pressed:bg-primary aria-pressed:text-white"
-                onclick={() => {
-                  mode = i;
-                  choose('');
-                }}>{label(m.name)}</button
+                data-testid={'zone-' + id}
+                aria-pressed={active === id}
+                class="rounded-lg px-3 py-2 hover:bg-white/10 aria-pressed:bg-indigo-200 aria-pressed:text-zinc-900"
+                onclick={() => (tab = id)}>{label(id)}</button
               >
-            {/if}
-          {/each}
-        </div>
-      {/if}
-      <div
-        class={'grid ' +
-          (zone === 'heat' ? 'grid-cols-10 gap-0.5' : zone === 'grid' ? 'grid-cols-3 gap-1' : 'grid-cols-2 gap-2')}
-      >
-        {#each keys as key, i (key)}
-          <button
-            type="button"
-            hidden={pattern && !count(key)}
-            disabled={!count(key)}
-            data-testid={'layout-' + key}
-            aria-pressed={current.bucket === key}
-            title={name(key, i) + ' · ' + count(key)}
-            aria-label={name(key, i) + ' · ' + count(key)}
-            class={'overflow-hidden border border-white/10 text-sm disabled:opacity-40 aria-pressed:border-indigo-200 aria-pressed:bg-indigo-400/20 aria-pressed:text-indigo-200 ' +
-              (zone === 'heat' ? 'aspect-square rounded-sm' : 'min-h-11 rounded-xl bg-white/5')}
-            style:background-color={zone === 'heat' || zone === 'grid'
-              ? 'rgba(130,140,255,' + (0.05 + 0.7 * Math.sqrt(count(key) / peak)) + ')'
-              : undefined}
-            onclick={() => choose(key)}
+            {/each}
+          </div>
+          <div
+            class={'grid gap-1 ' + (grid ? (cells === 10 ? 'grid-cols-10' : 'grid-cols-3') : 'grid-cols-1')}
+            data-testid="portrait-stats"
           >
-            {#if zone !== 'heat'}
-              {const cover = $derived(summary.data?.covers?.[key])}
-              {#if cover && zone !== 'grid'}<div class="relative h-20 bg-black">
-                  <img
-                    class="size-full object-contain"
-                    alt=""
-                    loading="lazy"
-                    src={getAssetMediaUrl({ id: cover.id, cacheKey: cover.version, size: AssetMediaSize.Thumbnail })}
-                  />
-                </div>{/if}
-              <span class="flex flex-wrap items-center justify-between gap-1 p-2 text-xs"
-                >{name(key, i)} <strong class="tabular-nums">{count(key)}</strong></span
-              >
-            {/if}
-          </button>
-        {/each}
+            {#each panel as row, i (row.bucket)}
+              {const name = $derived(
+                grid
+                  ? $t('photoStudy.coverCell', { values: { x: (i % cells) + 1, y: Math.floor(i / cells) + 1 } })
+                  : label(active === 'reviewCases' ? row.bucket : 'layout_' + row.bucket),
+              )}
+              {#if row.total}
+                <a
+                  href={destination(row.field, row.bucket)}
+                  target="_blank"
+                  rel="noopener"
+                  data-testid={'layout-' + row.bucket}
+                  title={name + ' · ' + row.total}
+                  aria-label={name + ' · ' + row.total}
+                  class={'relative overflow-hidden rounded-lg bg-white/5 hover:ring-1 hover:ring-indigo-200 ' +
+                    (grid
+                      ? 'grid aspect-square place-items-center text-xs'
+                      : 'flex items-center justify-between gap-2 p-3 text-sm')}
+                  class:ring-1={bucket === row.bucket}
+                  class:ring-indigo-300={bucket === row.bucket}
+                  style:background-color={grid
+                    ? 'rgba(130,140,255,' + (0.1 + 0.65 * Math.sqrt(row.total / peak)) + ')'
+                    : undefined}
+                >
+                  {#if !grid}<span
+                      class="absolute inset-y-0 left-0 bg-indigo-300/15"
+                      style:width={(100 * row.total) / peak + '%'}
+                    ></span><span class="relative">{name}</span>{/if}
+                  {#if active !== 'heat'}<strong class="relative tabular-nums">{row.total} {grid ? '' : '↗'}</strong
+                    >{/if}
+                </a>
+                {#if active === 'reviewCases'}<p class="mb-2 text-xs/5 text-zinc-300">
+                    {label(row.bucket + 'Tip')}
+                  </p>{/if}
+              {:else}<span class="aspect-square rounded-lg bg-white/5"></span>{/if}
+            {/each}
+          </div>
+          <p class="text-xs/5 text-zinc-400">
+            {label(grid ? 'zoneHint' : active === 'gold' ? 'goldHint' : 'scopeHint')}
+          </p>
+        </div>
       </div>
-      {#if aligned}
-        <button
-          type="button"
-          aria-pressed={joint}
-          class="min-h-11 rounded-xl border border-subtle text-sm aria-pressed:bg-primary aria-pressed:text-white"
-          onclick={() => (joint = !joint)}>{label('alsoHead')} · {aligned.total}</button
-        >
-      {/if}
-      <p class="text-xs/5 opacity-75">
-        {#if zone}{label(zone === 'gold' ? 'goldHint' : 'zoneHint')}
-          {#if bucket}{name(bucket, keys.indexOf(bucket))} · {current.total}{/if}{:else}{label(
-            pattern ? (mode === 1 ? 'lineRule' : 'precisionRule') : point ? 'pointRule' : 'axisRule',
-          )}{#if keys.includes('farLeft') || keys.includes('farRight')}
-            {label('edgeHint')}{/if}{/if}
-      </p>
     {/if}
-    {#if bucket}<div class="flex flex-wrap justify-between gap-2 text-sm text-indigo-200">
-        <a href={Route.photoSearch(query)} target="_blank" rel="noopener">{$t('photography_research.photos')} →</a>
-        {#if !studying && field !== 'portraitZone' && !range && !lens && filters.every((f) => f.field !== 'camera')}<a
-            href={searchLayout(bucket)}
-            data-testid="portrait-search">{label('searchAll')} ↗</a
-          >{/if}
-      </div>{/if}
-  </div>
-</div>
+  {/if}
+</section>

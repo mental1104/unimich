@@ -26,17 +26,30 @@
 
     refresh: () => void;
   } = $props();
-  function searchLayout(bucket: string) {
+  function searchLayout(bucket: string, lens?: string, range?: ResearchFilter) {
     const shot = filters.find((f) => f.field === 'shot')?.bucket;
     const band = Number(filters.find((f) => f.field === 'focal')?.bucket);
     const exifConditions: SearchExifCondition[] = [];
-    if (edges[band] !== undefined) {
+    if (range?.field === 'focalRange') {
+      const [lo, hi] = range.bucket.split(':').map(Number);
+      if (lo === hi) exifConditions.push({ field: 'focalLength', operator: 'eq', value: lo });
+      else
+        exifConditions.push(
+          { field: 'focalLength', operator: 'gte', value: lo },
+          { field: 'focalLength', operator: 'lte', value: hi },
+        );
+    } else if (edges[band] !== undefined) {
       exifConditions.push({ field: 'focalLength', operator: edges[band] === 0 ? 'gt' : 'gte', value: edges[band] });
       if (edges[band + 1] !== undefined)
         exifConditions.push({ field: 'focalLength', operator: 'lt', value: edges[band + 1] });
     }
     return Route.search(
-      getSearchPresetQuery({ forkPlacement: [bucket], forkShot: shot ? [shot] : undefined, exifConditions }),
+      getSearchPresetQuery({
+        lensModel: lens || undefined,
+        forkPlacement: [bucket],
+        forkShot: shot ? [shot] : undefined,
+        exifConditions,
+      }),
     );
   }
   const frames = $derived(cohorts.map((m) => frame(stats, m)));

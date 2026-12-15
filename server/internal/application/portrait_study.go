@@ -8,35 +8,6 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 )
 
-// 站位沿用肩髋中轴或点景中心。头部高度只参与原来的头部复盘。
-func portraitZones(g *ports.PortraitGuide) []string {
-	x, y := g.Target.X, g.Target.Y
-	if g.Axis != nil && !g.Point {
-		y = (g.Axis.From.Y + g.Axis.To.Y) / 2
-	}
-	cell := func(n int) string {
-		return strconv.Itoa(min(n-1, max(0, int(y*float64(n))))*n + min(n-1, max(0, int(x*float64(n)))))
-	}
-	zones := []string{"grid" + cell(3), "heat" + cell(10)}
-	switch {
-	case x < .2:
-		zones = append(zones, "farLeft")
-	case x > .8:
-		zones = append(zones, "farRight")
-	}
-	for i, a := range []float64{.38196601125, .61803398875} {
-		if math.Abs(x-a) <= guideTolerance {
-			zones = append(zones, "gold"+strconv.Itoa(i))
-			for j, b := range []float64{.38196601125, .61803398875} {
-				if math.Abs(y-b) <= guideTolerance {
-					zones = append(zones, "cross"+strconv.Itoa(j*2+i))
-				}
-			}
-		}
-	}
-	return zones
-}
-
 func zoomBounds(value string) (float64, float64, bool) {
 	a, b, ok := strings.Cut(value, ":")
 	lo, e := strconv.ParseFloat(a, 64)
@@ -79,7 +50,7 @@ func (s *portraitSummary) add(field, bucket string, p ports.ResearchPhoto) {
 	if field == "focalRange" || field == "eqRange" || field == "portraitLens" {
 		return
 	}
-	if old, ok := s.covers[bucket]; !ok || p.ID < old.ID {
+	if old, ok := s.covers[bucket]; !ok || s.ranks[p.ID] < s.ranks[old.ID] || s.ranks[p.ID] == s.ranks[old.ID] && p.ID < old.ID {
 		s.covers[bucket] = ports.FramingKey{ID: p.ID, Version: p.Version}
 	}
 }
@@ -87,6 +58,7 @@ func (s *portraitSummary) add(field, bucket string, p ports.ResearchPhoto) {
 type portraitSummary struct {
 	facets map[string]map[string]int
 	covers map[string]ports.FramingKey
+	ranks  map[string]uint64
 }
 
 func (s *portraitSummary) collect(g *ports.PortraitGuide, p ports.ResearchPhoto) {
@@ -98,7 +70,7 @@ func (s *portraitSummary) collect(g *ports.PortraitGuide, p ports.ResearchPhoto)
 	for _, k := range g.Patterns {
 		s.add("portraitPattern", k, p)
 	}
-	for _, k := range portraitZones(g) {
+	for _, k := range g.Zones() {
 		s.add("portraitZone", k, p)
 	}
 }

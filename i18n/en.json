@@ -16,6 +16,14 @@
     "resume": "Resume or retry"
   },
   "photoStudy": {
+    "openCase": "Review composition",
+    "sameLayout": "Same position",
+    "another": "Another example",
+    "backCase": "Back to cover",
+    "scopeStats": "Current selection",
+    "openWall": "Select a count to see photos",
+    "scopeHint": "A photo can belong to several groups. Bars compare counts with the largest group.",
+    "axisMode": "Position",
     "guides": "Guides",
     "expand": "Expand",
     "midLine": "Center offset",
@@ -99,7 +107,7 @@
     "themeShare": "Photos can belong to more than one theme. Percentages use all photos as the denominator.",
     "sceneSummary": "{total} photos in {groups} repeated scenes. Groups by photo count are shown below. The example comes from a largest group of {max} photos.",
     "searchGroup": "Search this group",
-    "searchHint": "Select positions and shot sizes. Add focal length under camera settings. Only analyzed portraits on your timeline are included.",
+    "searchHint": "Select positions directly or add a shot type. Positions match any selection. Only analyzed photos in your timeline are included.",
     "searchAll": "Search this composition across cameras",
     "layout_transition": "Between zones",
     "layout_bottomRight": "Lower right",

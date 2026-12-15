@@ -79,7 +79,7 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 			t.Fatal("wrong owner")
 		}
 		return map[string]ports.PortraitFeature{
-			rows[0].ID: {FramingKey: ports.FramingKey{Version: rows[0].Version}, Placement: "center", Shot: "full"},
+			rows[0].ID: {FramingKey: ports.FramingKey{Version: rows[0].Version}, Guide: &ports.PortraitGuide{Target: ports.FramingPoint{X: .1, Y: .85}}, Placement: "center", Shot: "full"},
 			rows[1].ID: {FramingKey: ports.FramingKey{Version: "stale"}, Placement: "center", Shot: "full"},
 			rows[2].ID: {FramingKey: ports.FramingKey{Version: rows[2].Version}, Placement: "center", Shot: "waist"},
 		}, nil
@@ -94,6 +94,12 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 	matched := cond.args[len(cond.args)-1].([]string)
 	if len(matched) != 1 || matched[0] != rows[0].ID {
 		t.Fatal(matched)
+	}
+	for zone, want := range map[string]int{"grid6": 1, "heat81": 1, "farLeft": 1, "farRight": 0, "grid0": 0} {
+		b, e := store.portraitConditions(t.Context(), owner, domain.StructuredSearch{Filter: domain.SearchBranch{Conditions: []domain.SearchCondition{{Field: "forkPlacement", Operator: "in", Value: domain.SearchValue{Texts: []string{zone}}}}}})
+		if e != nil || len(b.args[len(b.args)-1].([]string)) != want {
+			t.Fatal(zone, e)
+		}
 	}
 	if rows[0].Values["brightness"] != 0.5 || rows[0].Values["black"] != 50.0 || rows[0].Values["ev"] != 0.0 {
 		t.Fatal(rows[0])

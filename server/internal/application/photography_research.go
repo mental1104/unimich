@@ -60,7 +60,9 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 		need["focal"] = true
 		out.Covers = map[string]ports.FramingKey{}
 	}
-	summary := portraitSummary{out.Facets, out.Covers}
+	ranks := map[string]uint64{}
+	summary := portraitSummary{out.Facets, out.Covers, ranks}
+	hasShot := slices.ContainsFunc(q.Filters, func(f ports.ResearchFilter) bool { return f.Field == "shot" })
 	var baseFilters []ports.ResearchFilter
 	for _, f := range q.Filters {
 		if f.Field != "lens" && f.Field != "focalRange" && f.Field != "eqRange" && f.Field != "focal" {
@@ -228,7 +230,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 				zoomValues(v, allowed)
 			}
 			if guide != nil && need["portraitLayout"] {
-				v["portraitZone"] = portraitZones(guide)
+				v["portraitZone"] = guide.Zones()
 			}
 			if q.PortraitSummary && guide != nil && researchMatches(v, baseFilters, true) {
 				lens, _ := v["lens"].(string)
@@ -251,8 +253,16 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			if !researchMatches(v, q.Filters, true) {
 				continue
 			}
+			// 封面与组内随机分页共用排序，切换详情时保持同一张照片。
+			if q.Sort == "random" {
+				b := sha256.Sum256([]byte(q.Seed + ":" + p.ID))
+				ranks[p.ID] = binary.BigEndian.Uint64(b[:8])
+			}
 			if q.PortraitSummary && guide != nil {
 				summary.collect(guide, p)
+				if guide.Scenic != nil && !hasShot {
+					summary.add("portraitLayout", guide.Scenic.Layout, p)
+				}
 			}
 			out.Total++
 			for _, id := range []string{"camera", "lens", "year", "rating", "topic"} {
@@ -334,13 +344,6 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	categoryCounts := map[string]int{}
 	for _, p := range photos {
 		categoryCounts[researchBucket(q.X, p.X)]++
-	}
-	ranks := map[string]uint64{}
-	if q.Sort == "random" {
-		for _, p := range photos {
-			b := sha256.Sum256([]byte(q.Seed + ":" + p.ID))
-			ranks[p.ID] = binary.BigEndian.Uint64(b[:8])
-		}
 	}
 
 	slices.SortFunc(photos, func(a, b ports.ResearchSample) int {

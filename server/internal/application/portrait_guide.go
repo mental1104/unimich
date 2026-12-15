@@ -10,7 +10,7 @@ import (
 const (
 	staffageHeight = .15
 	scenicHeight   = .241
-	guideTolerance = .05
+	guideTolerance = ports.GuideTolerance
 )
 
 func bodyGuide(v map[string]any, e ports.ResearchEnrichment) *ports.PortraitGuide {

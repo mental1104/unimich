@@ -52,9 +52,21 @@ export interface SearchConditionAtom {
 /** @param filter 当前实际生效条件，不修改。@returns 没有Set/DateTime的独立快照；未选条件保持缺省。 */
 export function portraitLabels(key: 'forkShot' | 'forkPlacement', values: string[], t: MessageFormatter) {
   return values
-    .map((v) =>
-      t(((key === 'forkShot' ? 'gear.shot_' : 'photoStudy.layout_') + v) as import('svelte-i18n').Translations),
-    )
+    .map((v) => {
+      if (key === 'forkPlacement' && /^(grid|heat)\d+$/.test(v)) {
+        const n = v.startsWith('grid') ? 3 : 10,
+          i = Number(v.slice(4));
+        return (
+          t(n === 3 ? 'photoStudy.grid' : 'photoStudy.heat') +
+          ' · ' +
+          t('photoStudy.coverCell', { values: { x: (i % n) + 1, y: Math.floor(i / n) + 1 } })
+        );
+      }
+      return (
+        (v.startsWith('cross') ? t('photoStudy.gold') + ' · ' : '') +
+        t(((key === 'forkShot' ? 'gear.shot_' : 'photoStudy.layout_') + v) as import('svelte-i18n').Translations)
+      );
+    })
     .join(' · ');
 }
 export function captureSearchConditions(filter: SearchFilter): SearchPresetConditions {

@@ -1,3 +1,9 @@
+2026-12-16 | 人像随机案例、构图统计与高级搜索联动
+- 基于 dev d29f02f6e，沿用官方 v3.4.2，未同步上游。保留 Fork 摄影索引、查看器和筛选预设。PortraitBoard 按站位随机展示一张封面，打开后左侧看该组样片，右侧统计按当前条件计算，点击在新标签页查看筛选结果。ThirdChart 传递景别、镜头和实际焦距，机身限定、等效焦距及复盘类别走摄影搜索。摄影摘要与组内随机排序共用种子，非随机封面保留原排序。
+- SearchPortraitSection、search-presets 与中英文文案支持直接选择站位、交点和分区。现有 forkPlacement 扩充边缘、黄金分割、九宫格与热力图取值，Go 查询和搜索共用 PortraitGuide.Zones，沿用所有者、可见性和版本检查。无新路径、DTO、SDK、数据库迁移、图库改写或原生端变更。
+- Mac mini 内置盘隔离构建，Go application 与 httpapi 通过，Linux amd64 隔离 PostgreSQL 17 的 TestResearchSQLVisibilityVersionsAndDates 通过。Web 3.4.2 生产构建、Prettier、ESLint、tsc、svelte-check 通过。Chromium 模拟接口 13 项通过，另在 1050×1342 复测三次通过。NAS API discovery-1216-r1 健康，静态文件清单及外网入口 f94158385ee1 一致。macOS Safari 登录验证换图、展开、点击统计打开筛选照片墙和关闭后返回。冷启动需等待报表，未逐项核对全库数量，原生客户端未验证。
+- 清理隔离源码、测试二进制、临时基础镜像及传输包，运行统一回收脚本，内置盘可用约 40 GiB。若搜索或查看器回归，恢复 discovery-1216/previous.yml、web-discovery-20261216/previous.tar.gz 并用原 Compose 配置恢复 API portraitlab-1215-r1。
+
 2026-12-15 | 修复人像构图全屏遮挡与竖幅预览越界
 - 从 dev b0440723c 开始，基于 273da2d18 集成，保留实况图自动预览，沿用官方 v3.4.2，未同步上游。ExampleStage 复用 Portal 将全屏预览挂到 body，避开主内容区的层叠限制。切图与退出沿用原有选择，Esc 先退出详情再退出全屏。普通模式用独立定位容器约束照片和辅助线，避免竖幅撑出画框、与胶卷重叠。PortraitDistances 在探索及详情将点景大圆替换为检测范围四角。无识别、位置分组、API、SDK、数据库、原生端或原片变化。
 - Mac mini 内置盘隔离构建 Web 3.4.2，Prettier、ESLint、tsc、svelte-check 与生产构建通过。photography-research.spec.ts 增加竖幅照片边界、胶卷位置、侧栏及顶栏命中、全屏切图、详情分层退出和选择保留断言。Chromium 模拟接口 17 项通过，另在 1063×1256 与 1939×1358 窗口各复测通过。新版 Safari 登录交互和原生端未验证。
