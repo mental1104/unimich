@@ -51,8 +51,9 @@ func (s *MediaStore) RegisteredOwners(ctx context.Context) ([]string, error) {
 // 行版本包括 EXIF、收藏、可见性和预览；模型更换导致原组与新组同时失效。
 func (s *MediaStore) ResearchStamps(ctx context.Context, user string, models []string) (map[string]string, error) {
 	rows, err := s.pool.Query(ctx, `SELECT btrim(concat_ws(' ',ex.make,ex.model)),count(*)::text||':'||
- bit_xor(hashtextextended(concat_ws(':',a.id,a.xmin,ex.xmin,f.xmin,f."updateId"),0))::text
+ bit_xor(hashtextextended(concat_ws(':',a.id,a.xmin,ex.xmin,c.xmin,f.xmin,f."updateId"),0))::text
  FROM asset a JOIN asset_exif ex ON ex."assetId"=a.id
+ LEFT JOIN fork_asset_capture c ON c.asset_id=a.id
  LEFT JOIN asset_file f ON f."assetId"=a.id AND f.type='preview' AND f."isEdited"=a."isEdited"
  WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active'
  AND a."deletedAt" IS NULL AND NOT a."isOffline" AND nullif(btrim(ex.model),'') IS NOT NULL

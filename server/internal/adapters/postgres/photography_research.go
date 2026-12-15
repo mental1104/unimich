@@ -27,7 +27,7 @@ func (s *MediaStore) ScanResearch(ctx context.Context, owner string, scope ports
 		"brightness": `(SELECT sum((ordinal-1)*n)::float8/nullif(h.pixel_count,0) FROM unnest(h.luma_bins) WITH ORDINALITY AS bins(n,ordinal))`,
 		"black":      `h.luma0_ratio*100`, "white": `h.luma255_ratio*100`, "histogramSource": `h.pixel_source`, "histogramSpace": `h.color_space`, "histogramVersion": `h.algorithm_version`,
 	}
-	projection := []string{`'camera',CASE WHEN nullif(btrim(ex.model),'') IS NOT NULL THEN btrim(concat_ws(' ',ex.make,ex.model)) END,'day',to_char(a."localDateTime",'YYYY-MM-DD'),'month',to_char(a."localDateTime",'YYYY-MM')`, `'lens',nullif(ex."lensModel",'')`,
+	projection := []string{`'camera',CASE WHEN nullif(btrim(ex.model),'') IS NOT NULL THEN btrim(concat_ws(' ',ex.make,ex.model)) END,'day',to_char(a."localDateTime",'YYYY-MM-DD'),'hour',to_char(a."localDateTime",'HH24'),'month',to_char(a."localDateTime",'YYYY-MM')`, `'lens',nullif(ex."lensModel",'')`,
 		`'year',extract(year FROM a."localDateTime")`, `'rating',ex.rating`, `'favorite',CASE WHEN a."isFavorite" THEN 'yes' ELSE 'no' END`}
 	capture, histogram := false, false
 	for _, id := range fields {

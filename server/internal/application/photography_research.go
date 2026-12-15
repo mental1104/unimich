@@ -275,6 +275,24 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	if q.Offset < len(photos) {
 		end := min(q.Offset+q.Limit, len(photos))
 		out.Photos = photos[q.Offset:end]
+		if q.Evidence && enriched {
+			keys := make([]ports.FramingKey, len(out.Photos))
+			for i, p := range out.Photos {
+				keys[i] = ports.FramingKey{ID: p.ID, Version: p.Version}
+			}
+			extra, err := reader.Batch(ctx, actor.User.ID, keys)
+			if err != nil {
+				return out, err
+			}
+			for i, p := range out.Photos {
+				proof := &ports.PhotoEvidence{}
+				enrichWithEvidence(map[string]any{}, extra[p.ID], proof)
+				out.Photos[i].Evidence = proof
+			}
+			if r, ok := index.(interface{ ResearchRevision() string }); ok && revision != r.ResearchRevision() {
+				return out, fault(domain.Conflict, "Photography snapshot changed; retry")
+			}
+		}
 		if end < len(photos) {
 			out.NextOffset = &end
 		}

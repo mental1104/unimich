@@ -8,6 +8,11 @@ import (
 
 // 只对已有点位做确定性算术。人工落点不产生掩码或明度测量。
 func researchEnrich(v map[string]any, e ports.ResearchEnrichment) {
+	enrichWithEvidence(v, e, nil)
+}
+
+// 可视化只对分页后的样本保留证据，使用分桶时完全相同的落点。
+func enrichWithEvidence(v map[string]any, e ports.ResearchEnrichment, proof *ports.PhotoEvidence) {
 	f := e.Frame
 	accepted := func(score float64, label string) bool {
 		return label == "yes" || label == "example" || (label != "no" && score >= 0.35)
@@ -193,6 +198,14 @@ func researchEnrich(v map[string]any, e ports.ResearchEnrichment) {
 	if subjectAnchor != nil {
 		v["subjectX"] = subjectAnchor.X * 100
 		v["subjectY"] = subjectAnchor.Y * 100
+	}
+	if proof != nil {
+		proof.Anchor = anchor
+		proof.Subject = subjectAnchor
+		proof.Review = e.Review != nil
+		if f.Analysis != nil {
+			proof.Points = f.Analysis.Points
+		}
 	}
 	if anchor == nil {
 		return

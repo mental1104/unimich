@@ -24,9 +24,12 @@
   import { page } from '$app/state';
   import ArchiveChart from './ArchiveChart.svelte';
   import ArchiveScope from './ArchiveScope.svelte';
+  import EvidencePhoto from './EvidencePhoto.svelte';
   import { allTime, categories, currentRange, sections, type Scope, type Section } from './archive.ts';
+  import { selection as selectionFor } from './visual.ts';
 
   let { filters = [], drill }: { filters?: ResearchFilter[]; drill?: ResearchFilter } = $props();
+  const position = drill?.field === 'position';
   const study = drill ? null : page.url.searchParams.get('study');
   const owner = $derived(authManager.user.id);
   const fields = createQuery(
@@ -57,9 +60,11 @@
   let section = $state<Section>(
     drill || study === 'iso' || study === 'year' ? 'custom' : study === 'focal' ? 'habits' : 'archive',
   );
-  let x = $state(drill?.field ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal'));
-  let y = $state(study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : '');
-  let mode = $state(study === 'year' || study === 'iso' ? 'cross' : 'distribution');
+  let x = $state(
+    position ? 'subjectX' : (drill?.field ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal')),
+  );
+  let y = $state(position ? 'subjectY' : study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : '');
+  let mode = $state(position || study === 'year' || study === 'iso' ? 'cross' : 'distribution');
   const group = $derived(
     x === 'year' ? 'composition' : x === 'iso' ? 'light' : fields.data?.find((f) => f.id === x)?.group,
   );
@@ -67,18 +72,21 @@
   let scope = $state<Scope>({ ...allTime(), filters });
   let second = $state<Scope>({ ...allTime(), filters: [...filters, { field: 'favorite', bucket: 'yes' }] });
   let side = $state<'A' | 'B'>('A');
-  let selection = $state<ResearchFilter[]>(drill ? [drill] : []);
+  let selection = $state<ResearchFilter[]>(drill ? selectionFor(drill.field, drill.bucket) : []);
   let sort = $state('random');
   let seed = $state(crypto.randomUUID());
   let offset = $state(0);
   let secondOffset = $state(0);
   const displayOffset = $derived(side === 'B' ? secondOffset : offset);
+  let focusIndex = $state(0);
   function paginate(value: number) {
+    focusIndex = 0;
     if (side === 'B') secondOffset = value;
     else offset = value;
   }
   const query = $derived<ResearchQuery>({
     ...currentRange(scope),
+    evidence: !!drill,
     x,
     y: mode === 'cross' ? y : '',
     selection,
@@ -610,31 +618,43 @@
           {#if photoError || sceneError || comparison.isError}<p role="alert">
               {$t('photography_research.photo_error')}
             </p>{/if}
-          <div
-            data-testid="research-photos"
-            class="grid grid-cols-2 gap-2 md:grid-cols-3 {drill ? 'xl:grid-cols-5' : ''}"
-          >
-            {#each photos as photo (photo.id)}<article class="relative overflow-hidden rounded-lg bg-subtle">
-                <button
-                  type="button"
-                  class="block aspect-4/3 w-full"
-                  onclick={() => open(photo)}
-                  aria-label={$t('photography_research.open_photo')}
-                  ><img
-                    class="size-full object-contain"
-                    alt=""
-                    loading="lazy"
-                    src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.version, size: AssetMediaSize.Thumbnail })}
-                  /></button
+          <div data-testid="research-photos" class={drill ? '' : 'grid grid-cols-2 gap-2 md:grid-cols-3'}>
+            {#if drill && photos.length > 0}
+              {const photo = $derived(photos[focusIndex] ?? photos[0])}
+              <div class="mx-auto h-[58vh] max-w-5xl">
+                {#key photo.id}<EvidencePhoto {owner} {photo} field={drill.field} />{/key}
+              </div>
+              <div class="mx-auto mt-3 flex max-w-5xl flex-wrap items-center justify-center gap-4 text-sm text-primary">
+                <button type="button" disabled={!focusIndex} onclick={() => focusIndex--}>{$t('previous')}</button>
+                <span>{displayOffset + focusIndex + 1} / {shown.matched}</span>
+                <button type="button" disabled={focusIndex >= photos.length - 1} onclick={() => focusIndex++}
+                  >{$t('next')}</button
                 >
-                <div class="flex flex-wrap items-center justify-between gap-1 p-2 text-xs">
-                  <span>{formatValue(photo.x)}</span><button
+                <button type="button" onclick={() => open(photo)}>{$t('photography_research.open_photo')}</button>
+                <button type="button" onclick={() => compare(photo)}>{$t('photography.scenes')}</button>
+              </div>
+            {:else}
+              {#each photos as photo (photo.id)}<article class="relative overflow-hidden rounded-lg bg-subtle">
+                  <button
                     type="button"
-                    class="text-primary"
-                    onclick={() => compare(photo)}>{$t('photography.scenes')}</button
+                    class="block aspect-4/3 w-full"
+                    onclick={() => open(photo)}
+                    aria-label={$t('photography_research.open_photo')}
+                    ><img
+                      class="size-full object-contain"
+                      alt=""
+                      loading="lazy"
+                      src={getAssetMediaUrl({ id: photo.id, cacheKey: photo.version, size: AssetMediaSize.Thumbnail })}
+                    /></button
                   >
-                </div>
-              </article>{/each}
+                  <div class="flex flex-wrap items-center justify-between gap-1 p-2 text-xs">
+                    <span>{formatValue(photo.x)}</span><button
+                      type="button"
+                      class="text-primary"
+                      onclick={() => compare(photo)}>{$t('photography.scenes')}</button
+                    >
+                  </div>
+                </article>{/each}{/if}
           </div>
           {#if photos.length === 0}<p class="py-12 text-center text-slate-600 dark:text-slate-300">
               {$t('nothing_here_yet')}

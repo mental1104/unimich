@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte(keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("visual-v2:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -189,7 +189,7 @@ func (s *Framing) refreshReport(ctx context.Context, id string) error {
 		}
 		defer reader.Close()
 		count := 0
-		err = source.ScanResearch(ctx, id, changed.scope(), []string{"focal", "iso", "aperture"}, "", "", func(batch []ports.ResearchPhoto) error {
+		err = source.ScanResearch(ctx, id, changed.scope(), []string{"focal", "iso", "aperture", "ev"}, "", "", func(batch []ports.ResearchPhoto) error {
 			keys := []ports.FramingKey{}
 			for _, p := range batch {
 				if changed.accepts(p) {
@@ -252,8 +252,11 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 		y.Days[day] = true
 		v["month"] = day[:7]
 	}
+	if v["subjectX"] != nil && v["subjectY"] != nil {
+		v["position"] = researchBucket("subjectX", v["subjectX"]) + ":" + researchBucket("subjectY", v["subjectY"])
+	}
 	rating, _ := researchNumber(v["rating"])
-	for _, key := range []string{"camera", "month", "lens", "focal", "iso", "shutter", "aperture", "subjectArea", "subjectX", "subjectY", "shot", "light", "subjectDelta", "thirds", "topic"} {
+	for _, key := range []string{"camera", "month", "lens", "focal", "iso", "shutter", "aperture", "subjectArea", "subjectX", "subjectY", "shot", "light", "subjectDelta", "thirds", "thirdsLine", "spaceTop", "bodyHeight", "ev", "hour", "position", "topic"} {
 		if y.Rows[key] == nil {
 			y.Rows[key] = map[string]ports.PhotoCounts{}
 		}

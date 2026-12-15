@@ -1,3 +1,8 @@
+2026-12-15｜摄影洞察单指标图表、样片标注与收藏对照
+- 来源 dev 38dfd5486，官方基线 v3.4.2，未同步上游。Web 3.4.2 的 GearDashboard、StudyPanel、DistributionChart、ExampleStage、EvidencePhoto、PhotographyResearch 与 visual.ts 使用登记范围显示单指标、归一化收藏对照、联动样片和分组大图。支持主体热力图、三分辅助线与偏移、已有轮廓、人体框和明暗差。预览明暗图基于缩小预览的亮度，不能推断原片曝光。优先展示同场景对照，仅在两组各自抽样的最多 24 张内匹配；组内无另一类时提示。保留高级分析和独立复盘。修复字段早于后台报表返回时界面停留在生成中的问题。
+- Go photography_report、photography_gear、photography_research、photography_enrichment 和 ports 扩展 Fork 报表的拍摄时段、EV、位置、留白与三分线，版本更新触发重新聚合；查询按可选 evidence 参数仅为当页返回同版本落点，复用已有主体详情。无新模型推理、数据库迁移、官方 OpenAPI/SDK 或原生客户端改动。英简繁文案及相关测试同步。
+- Mac mini 验证通过：application/httpapi race（既有清单路径用临时 docs 指向 doc，测试后移除）、Linux amd64 vet、API 构建、隔离 PostgreSQL 17 与存储定向测试、Web 构建、tsc、Svelte 0 错误 0 警告、改动范围 ESLint、Prettier、15 项 Playwright Chromium 测试，包含 202 转 200、收藏归一化、三分线、按住隐藏、轮廓、明暗图和双图切换。已登录 macOS Safari Web App 复核 ISO 叠加、三分交点双轴标注、明暗样片与明暗图开关。最后缩短标签用 Chromium 验证。未验证所有机型、每个标注的准确性或原生端。
+- NAS 上线 unimich-api:photo-visual-1215-r1（linux/amd64，配置摘要 fd3beaf8e145），Web 两次补丁后缓存入口经服务重启刷新，最终入口 f02d13e1e4ae 与产物一致，服务健康，匿名 gear 返回 401。范围或显示异常时恢复 /volume2/docker/immich/photo-visual-1215/previous.yml 和 web-photo-visual-20261215/previous.tar.gz，重建原 pending-cross-1215-r3；保留机身登记。已清理本轮约 2.8 GiB 镜像临时目录、119 MiB 测试二进制、隔离容器及核验后的本地镜像和传输包，执行回收脚本。
 2026-12-15｜待整理支持跨挂载目录纠正并保留原始文件名
 - 来源 dev 4e62b2ffd，官方基线 v3.4.2，未同步上游。Fork 目录纠正继续以同挂载无覆盖改名为优先；跨挂载先在目标目录独占创建暂存文件，复制并同步，双摘要重读验证，无覆盖发布并同步目录，再复核后移除源文件。发布后失败或提交结果不确定时保留包含暂存路径的恢复记录；拒绝带扩展属性、无法保留属主权限或存在关联旁车的文件，不覆盖目标。保留文件内容、模式、属主、修改时间和资产 ID；文件系统创建时间会因复制改变。
 - 目录移动允许图库原始文件名与磁盘文件名不同且格式一致，保留原始文件名；游戏编号重命名仍要求二者一致。Web 待整理匹配及英简繁说明同步更新。无数据库迁移、官方 API/SDK 或原生客户端协议变动。

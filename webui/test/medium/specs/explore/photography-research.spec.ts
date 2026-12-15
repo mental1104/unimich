@@ -328,12 +328,12 @@ test('camera insights require explicit registration and never enroll new models'
   await page.getByLabel('gear.alias').fill('Studio');
   await page.getByRole('checkbox', { name: 'Zoom' }).check();
   await page.getByTestId('save-gear').click();
-  await expect(page.getByTestId('report-group').first()).toContainText('Studio');
+  await expect(page.getByRole('option', { name: 'Studio' })).toHaveCount(1);
   expect(gear.cameras).toEqual([expect.objectContaining({ model: 'Camera', exclude: ['Zoom'], name: 'Studio' })]);
-  await expect(page.getByTestId('report-group').first()).toContainText('75%');
+  await expect(page.getByText('75%', { exact: true }).first()).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('report-group').first()).toContainText('50%');
-  await page.getByTestId('report-group').nth(1).click();
+  await expect(page.getByText('50%', { exact: true }).first()).toBeVisible();
+  await page.getByTestId('report-group').click();
   await expect(page.getByTestId('research-photos')).toHaveCount(1);
   await expect(page.getByTestId('scope-')).toHaveCount(0);
   await page.getByRole('button', { name: /gear.back/ }).click();
@@ -343,4 +343,125 @@ test('camera insights require explicit registration and never enroll new models'
   await page.getByTestId('save-gear').click();
   await expect(page.getByTestId('enroll')).toBeVisible();
   expect(gear.cameras).toEqual([]);
+});
+
+test('one chart at a time, normalized favorites, spatial evidence and registered photo comparisons', async ({
+  page,
+  context,
+  data,
+  api,
+}) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  const assets = [factory.asset({ width: 1200, height: 800 }), factory.asset({ width: 1200, height: 800 })];
+  data.addAssets(assets);
+  const c = { total: 40, rated: 10, high: 6, favorites: 10 },
+    d = { ...c, total: 60, favorites: 10 };
+  const rows = {
+    camera: { Body: { ...c, total: 100, favorites: 20 } },
+    focal: { 1: c, 2: d },
+    aperture: { 1: d, 2: c },
+    iso: { 0: c, 1: d },
+    shutter: { 1: c },
+    hour: { '08': c },
+    position: { '7:2': c },
+    thirdsLine: { 1: c },
+    thirds: { 1: c },
+    subjectDelta: { 1: c },
+  };
+  const point = { x: 0.72, y: 0.29 },
+    queries: ResearchQuery[] = [];
+  await context.route('**/api/fork/framing/subjects/*', (route) =>
+    route.fulfill({
+      json: {
+        id: route.request().url().split('/').at(-1),
+        version: 'v',
+        review: {
+          picks: [0],
+          objects: [{ ...point, delta: -23, outline: [point, { x: 0.66, y: 0.58 }, { x: 0.81, y: 0.56 }] }],
+        },
+      },
+    }),
+  );
+  let generating = true;
+  await context.route('**/api/fork/photography/**', (route) => {
+    const path = route.request().url().split('/').at(-1);
+    if (path === 'gear') return route.fulfill({ json: { revision: 'v', cameras: [{ model: 'Body' }] } });
+    if (path === 'report' && generating) {
+      generating = false;
+      return route.fulfill({ status: 202, json: { pending: true } });
+    }
+    if (path === 'report')
+      return route.fulfill({ json: { revision: 'v', reports: { Body: { years: { 2026: { days: {}, rows } } } } } });
+    if (path === 'fields')
+      return route.fulfill({
+        json: [
+          ...fields,
+          ...['iso', 'shutter', 'thirds', 'thirdsLine', 'subjectDelta'].map((id) => ({
+            id,
+            edges: id === 'iso' ? [0, 100, 200] : [0, 5, 10],
+          })),
+        ],
+      });
+    const q = route.request().postDataJSON() as ResearchQuery;
+    queries.push(q);
+    const fav = q.filters.find((f) => f.field === 'favorite')?.bucket;
+    return route.fulfill({
+      json: {
+        photos: [
+          {
+            id: assets[fav === 'yes' ? 1 : 0].id,
+            scene: 'one',
+            version: 'v',
+            x: q.x === 'subjectDelta' ? -23 : 5.33,
+            evidence: { anchor: point, subject: point, review: true },
+          },
+        ],
+      },
+    });
+  });
+  await page.goto(Route.photography('analysis'));
+  const chart = page.getByTestId('distribution');
+  await expect(chart).toHaveCount(1);
+  await page.getByRole('button', { name: 'gear.equipment', exact: true }).click();
+  await page.getByTestId('metric-iso').click();
+  await page.getByRole('button', { name: 'photoStudy.overlay', exact: true }).click();
+  await expect(chart).toContainText('60% / ♥ 50%');
+  await chart.getByRole('button').first().click();
+  await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'iso', bucket: '0' }]);
+  await page.getByTestId('metric-shutter').click();
+  await expect(chart).toHaveAttribute('data-field', 'shutter');
+  await page.getByTestId('metric-hour').click();
+  await expect(chart.getByRole('button')).toHaveCount(24);
+  await page.getByRole('button', { name: 'gear.visual', exact: true }).click();
+  await expect
+    .poll(() => queries.at(-1)?.selection)
+    .toEqual([
+      { field: 'subjectX', bucket: '7' },
+      { field: 'subjectY', bucket: '2' },
+    ]);
+  await expect(page.getByTestId('metric-thirdsLine')).toHaveText('photoStudy.thirdsLine');
+  await expect(page.getByTestId('metric-thirdsLine')).toHaveAttribute(
+    'title',
+    'photography_research.fields.thirdsLine',
+  );
+  await page.getByTestId('metric-thirdsLine').click();
+  await expect(page.getByTestId('guides').locator('line')).toHaveCount(1);
+  await expect(page.getByTestId('samples')).toContainText('photoStudy.right →5.3%');
+  await page.getByTestId('evidence').hover();
+  await page.mouse.down();
+  await expect(page.getByTestId('guides')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.getByTestId('guides')).toHaveCount(1);
+  await page.getByTestId('metric-thirds').click();
+  await expect(page.getByTestId('guides').locator('line')).toHaveCount(2);
+  await page.getByTestId('metric-subjectDelta').click();
+  await expect(page.getByTestId('outline')).toHaveCount(1);
+  await page.getByRole('button', { name: 'photoStudy.map', exact: true }).click();
+  await expect(page.getByTestId('evidence').locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'photoStudy.compare' }).click();
+  await expect(page.getByTestId('outline')).toHaveCount(2);
+  await page.getByRole('button', { name: 'photoStudy.hide' }).click();
+  await expect(page.getByTestId('guides')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

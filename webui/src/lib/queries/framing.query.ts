@@ -116,7 +116,11 @@ export const getSubjectsQuery = (owner: string, filter: SubjectFilter) =>
     getNextPageParam: (last) => last.nextOffset ?? undefined,
   });
 
-async function readSubject({ id, version }: SubjectEntry, signal: AbortSignal, choice?: SubjectChoice | null) {
+async function readSubject(
+  { id, version }: Pick<SubjectEntry, 'id' | 'version'>,
+  signal: AbortSignal,
+  choice?: SubjectChoice | null,
+) {
   const value = await request<SubjectEntry>(
     '/subjects/' + encodeURIComponent(id),
     signal,
@@ -126,7 +130,7 @@ async function readSubject({ id, version }: SubjectEntry, signal: AbortSignal, c
   return value;
 }
 
-export const getSubjectQuery = (owner: string, entry: SubjectEntry) =>
+export const getSubjectQuery = (owner: string, entry: Pick<SubjectEntry, 'id' | 'version'>) =>
   queryOptions({
     queryKey: [...subjectKey(owner), 'detail', entry.id, entry.version],
     queryFn: ({ signal }) => readSubject(entry, signal),

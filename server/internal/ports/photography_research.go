@@ -26,6 +26,7 @@ type ResearchFilter struct {
 	Bucket string `json:"bucket"`
 }
 type ResearchQuery struct {
+	Evidence  bool             `json:"evidence,omitempty"`
 	From      string           `json:"from,omitempty"`
 	To        string           `json:"to,omitempty"`
 	X         string           `json:"x"`
@@ -51,12 +52,19 @@ type ResearchCell struct {
 	Y     string `json:"y"`
 	Count int    `json:"count"`
 }
+type PhotoEvidence struct {
+	Anchor  *FramingPoint    `json:"anchor,omitempty"`
+	Subject *FramingPoint    `json:"subject,omitempty"`
+	Review  bool             `json:"review,omitempty"`
+	Points  []FramingSubject `json:"points,omitempty"`
+}
 type ResearchSample struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-	Scene   string `json:"scene,omitempty"`
-	X       any    `json:"x"`
-	Y       any    `json:"y"`
+	Evidence *PhotoEvidence `json:"evidence,omitempty"`
+	ID       string         `json:"id"`
+	Version  string         `json:"version"`
+	Scene    string         `json:"scene,omitempty"`
+	X        any            `json:"x"`
+	Y        any            `json:"y"`
 }
 type ResearchResult struct {
 	Facets     map[string]map[string]int `json:"facets"`

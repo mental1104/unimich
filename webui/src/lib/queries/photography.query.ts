@@ -1,5 +1,7 @@
+import type { CompositionAnalysis } from '#lib/components/asset-viewer/composition-geometry.ts';
 import { asMutation } from '#lib/queries/client.ts';
 import type { SubjectEntry } from '#lib/queries/framing.query.ts';
+import type { Point } from '#lib/utils/container-utils.ts';
 import { getBaseUrl } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
@@ -15,6 +17,7 @@ export type ResearchField = {
 };
 export type ResearchFilter = { field: string; bucket: string };
 export type ResearchSample = {
+  evidence?: { anchor?: Point; subject?: Point; review?: boolean; points?: CompositionAnalysis['points'] };
   id: string;
   version: string;
   scene?: string;
@@ -22,6 +25,7 @@ export type ResearchSample = {
   y: number | string | null;
 };
 export type ResearchQuery = {
+  evidence?: boolean;
   from?: string;
   to?: string;
   x: string;

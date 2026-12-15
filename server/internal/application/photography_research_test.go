@@ -264,3 +264,26 @@ func TestCameraScopeControlsStatisticsAndDrilldown(t *testing.T) {
 	q.Filters = []ports.ResearchFilter{{Field: "camera", Bucket: "Old phone"}}
 	assert(0)
 }
+
+func TestPhotographyEvidenceMatchesCorrectedAnchor(t *testing.T) {
+	f := researchTestFixture()
+	f.rows = f.rows[:1]
+	id := f.rows[0].ID
+	f.extras[id] = ports.ResearchEnrichment{
+		Frame:  ports.FramingEntry{Version: "v1", Manual: &ports.FramingPoint{X: 0.72, Y: 0.29}, Analysis: &ports.FramingAnalysis{Width: 600, Height: 400}},
+		Review: &ports.ReviewEntry{Choice: &ports.ReviewChoice{Points: []ports.FramingPoint{{X: 0.24, Y: 0.62}}}}}
+	svc := NewFraming(f, f)
+	q := ports.ResearchQuery{X: "thirdsLine", Sort: "asc", Limit: 1, Evidence: true}
+	out, err := svc.Research(t.Context(), researchActor("owner"), q)
+	if err != nil || len(out.Photos) != 1 {
+		t.Fatal(err)
+	}
+	p := out.Photos[0]
+	if p.Evidence == nil || p.Evidence.Anchor.X != 0.72 || p.Evidence.Subject.X != 0.24 || !p.Evidence.Review || p.X.(float64) < 5.33 || p.X.(float64) > 5.34 {
+		t.Fatal(p)
+	}
+	q.Evidence = false
+	if r, e := svc.Research(t.Context(), researchActor("owner"), q); e != nil || r.Photos[0].Evidence != nil {
+		t.Fatal(e)
+	}
+}

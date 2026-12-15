@@ -151,7 +151,7 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 			}
 			if r != nil {
 				y := r.Reports["maker camera"].Years["2026"]
-				if c := y.Rows["camera"]["maker camera"]; c.Total != 4 || c.Rated != 4 || c.High != 4 || c.Favorites != fav || len(y.Days) != 1 || y.Rows["aperture"]["__missing"].Total != 0 {
+				if c := y.Rows["camera"]["maker camera"]; c.Total != 4 || c.Rated != 4 || c.High != 4 || c.Favorites != fav || len(y.Days) != 1 || y.Rows["hour"]["00"].Total != 4 || y.Rows["ev"]["__missing"].Total != 1 || y.Rows["aperture"]["__missing"].Total != 0 {
 					t.Fatal(c)
 				}
 				return
