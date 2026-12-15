@@ -38,12 +38,13 @@
   }
   const stride = $derived(Math.ceil(chart.bars.length / 6));
   const selectedIndex = $derived(chart.bars.findIndex((b) => b.bucket === selected));
-  const heat = $derived(field === 'position'),
+  const heat = $derived(field === 'position' || field === 'coverage'),
     clock = $derived(field === 'hour');
   const current = $derived((heat || clock) && preview ? preview : chart.bars[selectedIndex]);
   const ranked = $derived(!heat && !clock && !definition?.edges && field !== 'month');
   const step = $derived(360 / chart.bars.length);
   function tick(key: string) {
+    if ((field === 'outlineLine' || field === 'outlineCross') && Number(key) < 2) return key === '0' ? '0' : '<1%';
     const edge = definition?.edges?.[Number(key)];
     if (edge === undefined) return name(key);
     if (field === 'ev' && edge === -100) return '<−3';
@@ -76,11 +77,12 @@
         <button
           type="button"
           class="cell"
+          class:cover={field === 'coverage'}
           class:active={selected === b.bucket}
           aria-label={name(b.bucket) + ' ' + title(b)}
           title={name(b.bucket)}
           aria-pressed={selected === b.bucket}
-          disabled={!b.value}
+          disabled={!b.value && field !== 'coverage'}
           style:transform={clock ? 'rotate(' + step * i + 'deg)' : undefined}
           onmouseenter={() => (hover = b.bucket)}
           onmouseleave={() => (hover = '')}
@@ -280,6 +282,20 @@
   .cell span {
     border-radius: inherit;
     background: #19958b;
+  }
+  .cover {
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    cursor: pointer;
+  }
+  .cover span {
+    position: absolute;
+    inset: 0;
+  }
+  .cover.active {
+    outline: 2px solid #e29722;
+    outline-offset: 1px;
+    box-shadow: inset 0 0 0 2px white;
+    z-index: 2;
   }
   .cell.active,
   .cell:enabled:hover {

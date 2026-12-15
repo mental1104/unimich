@@ -36,21 +36,12 @@
   ]);
   const stats = $derived(aggregate(data, model, year));
   const sum = $derived(stats.sum);
+  const directions = ['marginLeft', 'marginRight', 'marginTop', 'marginBottom'];
   const tabs = {
     overview: ['focal', 'camera', 'lens', 'month'],
     equipment: ['focal', 'aperture', 'shutter', 'iso', 'ev', 'hour', 'lens'],
-    visual: [
-      'position',
-      'thirdsLine',
-      'thirds',
-      'subjectArea',
-      'shot',
-      'spaceTop',
-      'bodyHeight',
-      'subjectDelta',
-      'light',
-      'topic',
-    ],
+    visual: ['coverage', 'outlineLine', 'outlineCross', 'subjectArea', 'marginLeft', 'subjectDelta', 'light', 'topic'],
+    landmarks: ['position', 'thirdsLine', 'thirds', 'shot', 'spaceTop', 'bodyHeight'],
     preference: ['focal', 'lens', 'iso', 'aperture', 'shot', 'light', 'topic', 'camera'],
     trend: ['month', 'hour'],
   } as const;
@@ -203,7 +194,10 @@
               tab = key as keyof typeof tabs;
               mode = tab === 'preference' ? 'overlay' : 'all';
               field =
-                tabs[tab].find((key) => stats.groups(key).some((row) => row.bucket !== '__missing')) ?? tabs[tab][0];
+                tab === 'visual'
+                  ? 'coverage'
+                  : (tabs[tab].find((key) => stats.groups(key).some((row) => row.bucket !== '__missing')) ??
+                    tabs[tab][0]);
             }}>{$t(('gear.' + key) as Translations)}</button
           >
         {/each}
@@ -215,12 +209,20 @@
             type="button"
             data-testid={'metric-' + key}
             title={label(key)}
-            aria-pressed={field === key}
+            aria-pressed={field === key || (key === 'marginLeft' && directions.includes(field))}
             class="rounded-lg px-3 py-2 hover:bg-subtle aria-pressed:bg-subtle aria-pressed:font-semibold aria-pressed:text-primary"
-            onclick={() => (field = key)}>{short(key)}</button
+            onclick={() => (field = key)}>{key === 'marginLeft' ? $t('photoStudy.margins') : short(key)}</button
           >
         {/each}
       </div>
+      {#if directions.includes(field)}<div class="mb-3 flex flex-wrap gap-1 text-xs">
+          {#each directions as side (side)}<button
+              type="button"
+              class="rounded-lg px-3 py-2 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              aria-pressed={field === side}
+              onclick={() => (field = side)}>{label(side)}</button
+            >{/each}
+        </div>{/if}
       {#key field + tab + model + year}
         <StudyPanel
           {owner}

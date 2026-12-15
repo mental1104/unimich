@@ -44,8 +44,17 @@
   const row = $derived(choice?.value ? choice.row : undefined);
   const possible = $derived(!!row && row.favorites > 0 && row.favorites < row.total);
   const paired = $derived(compare && possible);
+  const spatial = $derived(field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'));
+  const missing = $derived(
+    mode === 'favorites' ? stats.sum.favorites - chart.favorites : stats.sum.total - chart.total,
+  );
   function name(key: string) {
-    if (field === 'position') {
+    if (field === 'coverage')
+      return $t('photoStudy.coverCell', { values: { x: Number(key[0]) + 1, y: Number(key[2]) + 1 } });
+    if (field === 'outlineLine' || field === 'outlineCross') {
+      if (key === '0') return $t(field === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers');
+      if (key === '1') return $t('photoStudy.near');
+    } else if (field === 'position') {
       const [x, y] = key.split(':').map(Number);
       return 'X ' + x * 10 + '–' + (x + 1) * 10 + '% · Y ' + y * 10 + '–' + (y + 1) * 10 + '%';
     }
@@ -57,6 +66,7 @@
   }
   const insight = $derived.by(() => {
     if (!row) return '';
+    if (field === 'coverage') return $t('photoStudy.coverTip');
     if (preference && row.total >= 20 && stats.sum.favorites >= 20 && row.favorites >= 5)
       return $t('gear.liftInsight', {
         values: { bucket: name(choice.bucket), times: row.lift.toFixed(2), favorites: row.favorites, total: row.total },
@@ -238,9 +248,12 @@
     {$t(chart.total ? 'photoStudy.noLikes' : 'gear.noMetric')}
   </div>
 {/if}
+{#if spatial && missing > 0}<p class="mt-3 text-xs opacity-70">
+    {$t('photoStudy.coverMissing', { values: { count: missing } })}
+  </p>{/if}
 <details class="mt-4 text-xs/6 opacity-70">
   <summary class="cursor-pointer">{$t('photography_research.method')}</summary>
-  <p>{$t('gear.hint')} {$t('photoStudy.method')}</p>
+  <p>{$t('gear.hint')} {$t(spatial ? 'photoStudy.coverRule' : 'photoStudy.method')}</p>
   {#if preference}<p>{$t('gear.formula')}</p>{/if}
   {#if field === 'focal'}<p>{$t('photography_research.focal_note')}</p>{/if}
 </details>

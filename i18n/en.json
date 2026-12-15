@@ -1,5 +1,15 @@
 {
   "photoStudy": {
+    "margins": "Margins",
+    "coverCell": "Row {y} · Column {x}",
+    "coverTip": "Darker cells appear under the subject more often. One photo can cover multiple cells.",
+    "coverMissing": "No usable outline for {count} photos",
+    "coverRule": "Uses approximate outer contours of selected subjects. Overlap counts once per photo. Manual points and incomplete outlines are excluded. Intersection gaps use the normalized diagonal. Vertical lines use frame width. Margins measure the nearest outline edge.",
+    "touches": "Touches a vertical third",
+    "covers": "Covers a thirds intersection",
+    "near": "Gap under 1%",
+    "mark": "Subject outline",
+    "gap": "Outline gap {value}",
     "emptyLikes": "No favorites among {count} photos in this range",
     "likedCount": "Favorites",
     "rangeTotal": "Range total",
@@ -9,7 +19,7 @@
     "samePeak": "{bucket} leads both groups with {all} of photos and {liked} of favorites.",
     "photosCount": "{count} photos",
     "emptyBin": "No photos in this interval",
-    "position": "Subject position",
+    "position": "Subject anchor",
     "thirdsLine": "Thirds line",
     "thirds": "Thirds point",
     "subjectArea": "Subject area",
@@ -44,6 +54,7 @@
     "method": "Each series uses its own known samples. The upper boundary is excluded. Diagrams illustrate settings. Thirds offsets use image width and height. Outlines and light differences use automatic subjects."
   },
   "gear": {
+    "landmarks": "Landmarks",
     "shot_multiple": "Group",
     "shot_face_only": "Face only",
     "shot_figure": "Figure",
@@ -158,6 +169,13 @@
     "distribution": "Distribution",
     "eyebrow": "EXPLORE / PHOTOGRAPHY",
     "fields": {
+      "coverage": "Subject coverage",
+      "outlineLine": "Outline and thirds lines",
+      "outlineCross": "Outline and intersections",
+      "marginLeft": "Left space",
+      "marginRight": "Right space",
+      "marginTop": "Top space",
+      "marginBottom": "Bottom space",
       "position": "Subject position",
       "hour": "Time of day",
       "month": "Month",

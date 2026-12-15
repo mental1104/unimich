@@ -57,12 +57,16 @@ const reviewFields = `r.id,r.version,r.scene,r.role,r.light,
 
 // 坏行仍占一个快照位次，批量可见性检查会过滤无 ID 的占位项。
 func scanReview(row interface{ Scan(...any) error }, digest *string) (ports.ReviewEntry, error) {
+	if digest != nil {
+		return scanReviewExtra(row, digest)
+	}
+	return scanReviewExtra(row)
+}
+func scanReviewExtra(row interface{ Scan(...any) error }, extra ...any) (ports.ReviewEntry, error) {
 	var e ports.ReviewEntry
 	var role, light, raw, choice, points string
 	targets := []any{&e.ID, &e.Version, &e.Scene, &role, &light, &raw, &choice, &points}
-	if digest != nil {
-		targets = append(targets, digest)
-	}
+	targets = append(targets, extra...)
 	if err := row.Scan(targets...); err != nil {
 		return ports.ReviewEntry{}, err
 	}
@@ -182,6 +186,9 @@ func (s *FramingIndex) loadReview(digest string, dst *ports.PhotoReview) error {
 	if err != nil {
 		return err
 	}
+	return decodeReview(data, digest, dst)
+}
+func decodeReview(data []byte, digest string, dst *ports.PhotoReview) error {
 	sum := sha256.Sum256(data)
 	if len(data) > ports.PhotoReviewMaxBytes || hex.EncodeToString(sum[:]) != digest ||
 		json.Unmarshal(data, dst) != nil || !ports.ValidatePhotoReview(dst, true) {

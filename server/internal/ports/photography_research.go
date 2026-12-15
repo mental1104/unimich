@@ -53,10 +53,16 @@ type ResearchCell struct {
 	Count int    `json:"count"`
 }
 type PhotoEvidence struct {
-	Anchor  *FramingPoint    `json:"anchor,omitempty"`
-	Subject *FramingPoint    `json:"subject,omitempty"`
-	Review  bool             `json:"review,omitempty"`
-	Points  []FramingSubject `json:"points,omitempty"`
+	Outlines [][]FramingPoint `json:"outlines,omitempty"`
+	Guide    *OutlineGuide    `json:"guide,omitempty"`
+	Anchor   *FramingPoint    `json:"anchor,omitempty"`
+	Subject  *FramingPoint    `json:"subject,omitempty"`
+	Review   bool             `json:"review,omitempty"`
+	Points   []FramingSubject `json:"points,omitempty"`
+}
+type OutlineGuide struct {
+	From FramingPoint `json:"from"`
+	To   FramingPoint `json:"to"`
 }
 type ResearchSample struct {
 	Evidence *PhotoEvidence `json:"evidence,omitempty"`

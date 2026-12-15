@@ -77,3 +77,40 @@ func TestResearchDoesNotCreatePersistentFiles(t *testing.T) {
 		t.Fatal("read-only statistics created persistent state", files, err)
 	}
 }
+
+func TestOutlineBatch(t *testing.T) {
+	root := t.TempDir()
+	path := publishReview(t, root, "v1")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewFramingIndex(root)
+	read := func() {
+		reader, err := s.OpenResearch(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reader.Close()
+		got, err := reader.(*researchReader).OutlineBatch(t.Context(), "owner", []ports.FramingKey{{ID: "a", Version: "v1"}, {ID: "e", Version: "v1"}, {ID: "b", Version: "old"}})
+		if err != nil || got["a"].Review == nil || len(got["a"].Review.Review.Objects[0].Outline) != 3 || got["e"].Review != nil || got["b"].Review != nil {
+			t.Fatal(got, err)
+		}
+	}
+	read()
+	db, err := sql.Open("sqlite3", filepath.Join(root, "outline-cache-v1.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("CREATE TABLE details(digest TEXT PRIMARY KEY,payload BLOB)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO details VALUES(?,?)", filepath.Base(path)[:64], data); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if err = os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	read()
+}

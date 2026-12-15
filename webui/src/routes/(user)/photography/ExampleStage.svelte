@@ -30,7 +30,7 @@
   function options(favorite: string) {
     return {
       ...getResearchQuery(owner, {
-        x: field === 'position' ? 'subjectX' : field,
+        x: field === 'position' ? 'subjectX' : field === 'coverage' ? 'outlineLine' : field,
         y: field === 'position' ? 'subjectY' : '',
         filters: favorite ? [...filters, { field: 'favorite', bucket: favorite }] : filters,
         selection: selection(field, bucket),
@@ -74,7 +74,7 @@
 )}
   <div class="flex min-w-0 flex-col gap-2">
     <div class="relative min-h-0 flex-1">
-      {#if photo}{#key photo.id}<EvidencePhoto {photo} {owner} {field} {hidden} />{/key}
+      {#if photo}{#key photo.id}<EvidencePhoto {bucket} {photo} {owner} {field} {hidden} />{/key}
       {:else}<div class="grid h-full place-items-center rounded-2xl bg-subtle text-sm">
           {#if failed}<button type="button" onclick={retry}>{$t('retry')}</button>{:else}{pending
               ? $t('loading')

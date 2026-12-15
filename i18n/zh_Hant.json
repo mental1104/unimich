@@ -1,5 +1,15 @@
 {
   "photoStudy": {
+    "margins": "四邊留白",
+    "coverCell": "第 {y} 列 · 第 {x} 欄",
+    "coverTip": "顏色越深，覆蓋該格的照片越多。一張照片可覆蓋多格。",
+    "coverMissing": "缺少可用輪廓 {count} 張",
+    "coverRule": "按自動選中主體的近似外輪廓統計，重疊區域每張只計一次。人工落點、輪廓缺失或不完整的照片不參與。交點距離按正規化畫面對角線計算，垂直線距離按畫寬計算，留白取輪廓到畫框的最短距離。",
+    "touches": "與垂直三分線相交",
+    "covers": "覆蓋三分交點",
+    "near": "距離不足 1%",
+    "mark": "主體輪廓",
+    "gap": "距輪廓 {value}",
     "emptyLikes": "這個區間共 {count} 張，尚無收藏",
     "likedCount": "收藏數",
     "rangeTotal": "區間總數",
@@ -9,7 +19,7 @@
     "samePeak": "拍攝和收藏都以 {bucket} 為主，分別占 {all} 和 {liked}。",
     "photosCount": "{count} 張",
     "emptyBin": "這個區間有 0 張照片",
-    "position": "主體位置",
+    "position": "主體參考點",
     "thirdsLine": "三分線",
     "thirds": "三分交點",
     "subjectArea": "主體佔幅",
@@ -44,6 +54,7 @@
     "method": "分布按各組有效樣本分別計算，區間不含上限。光圈和焦段圖示為示意。三分線橫向偏移按畫寬、縱向按畫高計算，交點分組按對角線距離計算。亮度差和輪廓來自自動辨識的主體。"
   },
   "gear": {
+    "landmarks": "構圖落點",
     "shot_multiple": "多人",
     "shot_face_only": "僅偵測到臉部",
     "shot_figure": "人物",
@@ -158,6 +169,13 @@
     "distribution": "分布",
     "eyebrow": "探索 / 摄影",
     "fields": {
+      "coverage": "主體覆蓋",
+      "outlineLine": "輪廓與三分線",
+      "outlineCross": "輪廓與交點",
+      "marginLeft": "左側留白",
+      "marginRight": "右側留白",
+      "marginTop": "上方留白",
+      "marginBottom": "下方留白",
       "position": "主體位置",
       "hour": "拍攝時段",
       "month": "拍攝月份",

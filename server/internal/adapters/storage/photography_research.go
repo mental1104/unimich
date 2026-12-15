@@ -8,10 +8,15 @@ import (
 	"github.com/mental1104/immich/server/internal/ports"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 )
 
-type researchReader struct{ db *sql.DB }
+type researchReader struct {
+	db     *sql.DB
+	index  *FramingIndex
+	packed bool
+}
 
 func (r *researchReader) Close() error { return r.db.Close() }
 
@@ -66,13 +71,28 @@ func (s *FramingIndex) OpenResearch(ctx context.Context) (ports.ResearchReader, 
 			return fail(err)
 		}
 	}
+	packed := false
+	path := filepath.Join(s.root, "outline-cache-v1.sqlite")
+	if info, e := os.Lstat(path); e == nil && info.Mode().IsRegular() {
+		_, e = db.ExecContext(ctx, "ATTACH DATABASE ? AS packed", framingURI(path, "mode=ro&immutable=1&_pragma=trusted_schema(OFF)"))
+		if e == nil {
+			var n int
+			packed = db.QueryRowContext(ctx, "SELECT 1 FROM packed.details LIMIT 1").Scan(&n) == nil
+		}
+	}
 	if _, err = db.ExecContext(ctx, "BEGIN"); err != nil {
 		return fail(err)
 	}
-	return &researchReader{db: db}, nil
+	return &researchReader{db: db, index: s, packed: packed}, nil
 }
 
 func (r *researchReader) Batch(ctx context.Context, owner string, keys []ports.FramingKey) (map[string]ports.ResearchEnrichment, error) {
+	return r.batch(ctx, owner, keys, false)
+}
+func (r *researchReader) OutlineBatch(ctx context.Context, owner string, keys []ports.FramingKey) (map[string]ports.ResearchEnrichment, error) {
+	return r.batch(ctx, owner, keys, true)
+}
+func (r *researchReader) batch(ctx context.Context, owner string, keys []ports.FramingKey, outlines bool) (map[string]ports.ResearchEnrichment, error) {
 	out := make(map[string]ports.ResearchEnrichment, len(keys))
 	if len(keys) == 0 {
 		return out, nil
@@ -100,20 +120,50 @@ func (r *researchReader) Batch(ctx context.Context, owner string, keys []ports.F
 		return out, nil
 	}
 
-	rows, err := db.QueryContext(ctx, cte+`SELECT `+reviewFields+` FROM candidates k JOIN snapshot.reviews r USING(owner,id,version) LEFT JOIN review_choices c USING(owner,id,version)`, args...)
+	fields, join := reviewFields, ""
+	if outlines {
+		fields += ",r.detail"
+		if r.packed {
+			fields += ",CASE WHEN length(d.payload)<=30720 THEN d.payload END"
+			join = " LEFT JOIN packed.details d ON d.digest=r.detail"
+		}
+	}
+	rows, err := db.QueryContext(ctx, cte+"SELECT "+fields+" FROM candidates k JOIN snapshot.reviews r USING(owner,id,version) LEFT JOIN review_choices c USING(owner,id,version)"+join, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		r, e := scanReview(rows, nil)
+		var digest string
+		var raw []byte
+		var extra []any
+		if outlines {
+			extra = append(extra, &digest)
+			if r.packed {
+				extra = append(extra, &raw)
+			}
+		}
+		entry, e := scanReviewExtra(rows, extra...)
 		if e != nil {
 			return nil, e
 		}
-		if r.ID != "" {
-			v := out[r.ID]
-			v.Review = &r
-			out[r.ID] = v
+		if entry.ID != "" {
+			if outlines && entry.Choice == nil && len(entry.Review.Picks) > 0 {
+				var full ports.PhotoReview
+				if len(raw) == 0 || decodeReview(raw, digest, &full) != nil {
+					full = ports.PhotoReview{}
+					e = r.index.loadReview(digest, &full)
+					if e != nil && !errors.Is(e, ports.ErrNotFound) {
+						return nil, e
+					}
+				}
+				if e == nil && reflect.DeepEqual(entry.Review, full.Summary()) {
+					entry.Review = full
+				}
+			}
+			v := out[entry.ID]
+			v.Review = &entry
+			out[entry.ID] = v
 		}
 	}
 	return out, rows.Err()

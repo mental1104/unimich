@@ -17,7 +17,14 @@ export type ResearchField = {
 };
 export type ResearchFilter = { field: string; bucket: string };
 export type ResearchSample = {
-  evidence?: { anchor?: Point; subject?: Point; review?: boolean; points?: CompositionAnalysis['points'] };
+  evidence?: {
+    outlines?: Point[][];
+    guide?: { from: Point; to: Point };
+    anchor?: Point;
+    subject?: Point;
+    review?: boolean;
+    points?: CompositionAnalysis['points'];
+  };
   id: string;
   version: string;
   scene?: string;

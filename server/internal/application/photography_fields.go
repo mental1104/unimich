@@ -37,6 +37,8 @@ var researchFields = func() []ports.ResearchField {
 	add("light", "histogram", "%", []float64{0, 0.01, 0.1, 0.5, 1, 2, 5, 10, 20, 50}, "black", "white")
 	add("light", "histogram", "0–255", []float64{0, 26, 52, 78, 104, 130, 156, 182, 208, 234}, "brightness")
 	add("context", "histogram", "", nil, "histogramSource", "histogramSpace", "histogramVersion")
+	add("composition", "review", "%", []float64{0, 0.000001, 1, 3, 5, 10, 20, 30}, "outlineLine", "outlineCross")
+	add("composition", "review", "%", []float64{0, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90}, "marginLeft", "marginRight", "marginTop", "marginBottom")
 	return out
 }()
 
@@ -83,6 +85,13 @@ func researchBucket(field string, v any) string {
 }
 func researchMatches(v map[string]any, filters []ports.ResearchFilter, inclusive bool) bool {
 	for _, f := range filters {
+		if f.Field == "coverage" {
+			cells, ok := v["coverage"].(outlineCells)
+			if !ok || !validCell(f.Bucket) || !cells[int(f.Bucket[2]-'0')*10+int(f.Bucket[0]-'0')] {
+				return false
+			}
+			continue
+		}
 		actual := researchBucket(f.Field, v[f.Field])
 		if inclusive && f.Field == "topic" && actual == "snow+portrait" && (f.Bucket == "snow" || f.Bucket == "portrait") {
 			continue

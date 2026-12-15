@@ -15,8 +15,12 @@
     photo,
     field,
     hidden = false,
-  }: { owner: string; photo: ResearchSample; field: string; hidden?: boolean } = $props();
+    bucket,
+  }: { owner: string; photo: ResearchSample; field: string; hidden?: boolean; bucket?: string } = $props();
   const evidence = $derived(photo.evidence);
+  const spatial = $derived(field === 'coverage' || field.startsWith('outline') || field.startsWith('margin'));
+  const paths = $derived(spatial ? evidence?.outlines : undefined);
+  const guide = $derived(field === 'coverage' ? undefined : evidence?.guide);
   const thirds = $derived(field === 'thirds' || field === 'thirdsLine');
   const body = $derived(['shot', 'spaceTop', 'bodyHeight'].includes(field));
   const regions = $derived(['subjectArea', 'subjectDelta', 'light'].includes(field));
@@ -46,6 +50,26 @@
   const refY = $derived(point && point.y > 0.5 ? 2 / 3 : 1 / 3);
   const percent = (n: number) => (100 * Math.abs(n)).toFixed(1) + '%';
   const annotation = $derived.by(() => {
+    if (spatial) {
+      if (!paths?.length) return $t('photoStudy.unavailable');
+      if (field === 'coverage') return $t('photoStudy.mark');
+      if (typeof photo.x !== 'number') return '';
+      const value = photo.x > 0 && photo.x < 0.1 ? '<0.1%' : photo.x.toFixed(1) + '%';
+      if (field.startsWith('margin')) return value;
+      if (!guide) return '';
+      const horizontal = $t(guide.to.x < 0.5 ? 'photoStudy.left' : 'photoStudy.right');
+      const target =
+        field === 'outlineLine'
+          ? horizontal
+          : horizontal + ' · ' + $t(guide.to.y < 0.5 ? 'photoStudy.top' : 'photoStudy.bottom');
+      return (
+        target +
+        ' · ' +
+        (photo.x < 0.000001
+          ? $t(field === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers')
+          : $t('photoStudy.gap', { values: { value } }))
+      );
+    }
     if (point && thirds) {
       const horizontal =
         (refX > 0.5 ? $t('photoStudy.right') : $t('photoStudy.left')) +
@@ -105,7 +129,7 @@
       unavailable = true;
     }
   }
-  const marked = $derived(!!point || (body && points.length > 0) || (regions && !!review));
+  const marked = $derived(!!paths?.length || !!point || (body && points.length > 0) || (regions && !!review));
 </script>
 
 <div
@@ -156,6 +180,48 @@
           stroke="#ffbf55"
           style="filter:drop-shadow(0 1px 2px #000a)"
         >
+          {#if paths?.length}
+            {#each paths as path, i (i)}
+              <polygon
+                data-testid="subject-outline"
+                points={path.map((p) => p.x * w + ',' + p.y * h).join(' ')}
+                fill="#ffbf5526"
+                stroke-linejoin="round"
+              />
+            {/each}
+            {#if field === 'coverage' && bucket}
+              <rect
+                data-testid="covered-cell"
+                x={(Number(bucket[0]) * w) / 10}
+                y={(Number(bucket[2]) * h) / 10}
+                width={w / 10}
+                height={h / 10}
+                stroke="#56ead1"
+                fill="#56ead12e"
+              />
+            {:else if guide}
+              {#if field.startsWith('outline')}
+                <line stroke="#56ead1" x1={guide.to.x * w} x2={guide.to.x * w} y1="0" y2={h} />
+                {#if field === 'outlineCross'}<line
+                    stroke="#56ead1"
+                    x1="0"
+                    x2={w}
+                    y1={guide.to.y * h}
+                    y2={guide.to.y * h}
+                  />{/if}
+              {/if}
+              <line
+                data-testid="outline-gap"
+                x1={guide.from.x * w}
+                y1={guide.from.y * h}
+                x2={guide.to.x * w}
+                y2={guide.to.y * h}
+                stroke-dasharray="4 3"
+                stroke="white"
+              />
+              <circle cx={guide.to.x * w} cy={guide.to.y * h} r="5" fill="#56ead1" stroke="white" />
+            {/if}
+          {/if}
           {#if point}
             {#if thirds}
               <g stroke="#56ead1" stroke-width="1.6">

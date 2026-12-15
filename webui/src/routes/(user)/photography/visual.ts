@@ -33,19 +33,32 @@ export function interval(field: ResearchField | undefined, key: string) {
       ? '≥ ' + value
       : (a === 0 &&
             field.id !== 'ev' &&
-            !['thirdsLine', 'thirds', 'subjectArea', 'bodyHeight', 'spaceTop', 'subjectDelta'].includes(field.id)) ||
+            ![
+              'marginLeft',
+              'marginRight',
+              'marginTop',
+              'marginBottom',
+              'thirdsLine',
+              'thirds',
+              'subjectArea',
+              'bodyHeight',
+              'spaceTop',
+              'subjectDelta',
+            ].includes(field.id)) ||
           a === -100
         ? '< ' + high
         : value + ' – <' + high) + (unit ? ' ' + unit : '')
   );
 }
 export function distribution(rows: Group[], field: string, definition: ResearchField | undefined, mode: Mode) {
-  const known = rows.filter((r) => r.bucket !== '__missing');
-  const total = known.reduce((n, r) => n + r.total, 0);
-  const favorites = known.reduce((n, r) => n + r.favorites, 0);
+  const valid = rows.find((r) => r.bucket === '__valid');
+  const known = rows.filter((r) => r.bucket !== '__missing' && r.bucket !== '__valid');
+  const total = valid?.total ?? known.reduce((n, r) => n + r.total, 0);
+  const favorites = valid?.favorites ?? known.reduce((n, r) => n + r.favorites, 0);
   const map = new Map(known.map((r) => [r.bucket, r]));
   let keys = known.map((r) => r.bucket);
-  if (field === 'position') keys = Array.from({ length: 100 }, (_, i) => (i % 10) + ':' + Math.floor(i / 10));
+  if (field === 'position' || field === 'coverage')
+    keys = Array.from({ length: 100 }, (_, i) => (i % 10) + ':' + Math.floor(i / 10));
   else if (field === 'hour') keys = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
   else if (definition?.edges) keys = definition.edges.map((_, i) => String(i));
   else if (field === 'month') keys.sort();

@@ -103,7 +103,7 @@ func (s *Framing) reportStamps(ctx context.Context, id string, g ports.Gear) (ma
 	rev := s.index.(ports.ReportStore).ResearchRevision()
 	for _, c := range g.Cameras {
 		b, _ := json.Marshal(c)
-		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("visual-v2:"+keys[c.Model]+":"+rev+":"+string(b))))
+		keys[c.Model] = fmt.Sprintf("%x", sha256.Sum256([]byte("outline-v1:"+keys[c.Model]+":"+rev+":"+string(b))))
 	}
 	return keys, nil
 }
@@ -203,7 +203,7 @@ func (s *Framing) refreshReport(ctx context.Context, id string) error {
 			if count > 500000 {
 				return fault(domain.Unavailable, "Research library limit exceeded")
 			}
-			extra, err := reader.Batch(ctx, id, keys)
+			extra, err := readResearchBatch(ctx, reader, id, keys, true)
 			if err != nil {
 				return err
 			}
@@ -211,6 +211,7 @@ func (s *Framing) refreshReport(ctx context.Context, id string) error {
 				if changed.accepts(p) {
 					v := p.Values
 					researchEnrich(v, extra[p.ID])
+					outlineMetrics(v, extra[p.ID], "", nil)
 					v["shutter"] = researchShutter(p.Shutter)
 					for _, key := range []string{"focal", "iso"} {
 						if n, ok := researchNumber(v[key]); !ok || n <= 0 {
@@ -256,11 +257,10 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 		v["position"] = researchBucket("subjectX", v["subjectX"]) + ":" + researchBucket("subjectY", v["subjectY"])
 	}
 	rating, _ := researchNumber(v["rating"])
-	for _, key := range []string{"camera", "month", "lens", "focal", "iso", "shutter", "aperture", "subjectArea", "subjectX", "subjectY", "shot", "light", "subjectDelta", "thirds", "thirdsLine", "spaceTop", "bodyHeight", "ev", "hour", "position", "topic"} {
+	increment := func(key, bucket string) {
 		if y.Rows[key] == nil {
 			y.Rows[key] = map[string]ports.PhotoCounts{}
 		}
-		bucket := researchBucket(key, v[key])
 		c := y.Rows[key][bucket]
 		c.Total++
 		if v["favorite"] == "yes" {
@@ -273,5 +273,18 @@ func addReport(report *ports.CameraReport, v map[string]any) {
 			}
 		}
 		y.Rows[key][bucket] = c
+	}
+	if cells, ok := v["coverage"].(outlineCells); ok {
+		increment("coverage", "__valid")
+		for i, hit := range cells {
+			if hit {
+				increment("coverage", cellID(i))
+			}
+		}
+	} else {
+		increment("coverage", researchMissing)
+	}
+	for _, key := range []string{"outlineLine", "outlineCross", "marginLeft", "marginRight", "marginTop", "marginBottom", "camera", "month", "lens", "focal", "iso", "shutter", "aperture", "subjectArea", "subjectX", "subjectY", "shot", "light", "subjectDelta", "thirds", "thirdsLine", "spaceTop", "bodyHeight", "ev", "hour", "position", "topic"} {
+		increment(key, researchBucket(key, v[key]))
 	}
 }

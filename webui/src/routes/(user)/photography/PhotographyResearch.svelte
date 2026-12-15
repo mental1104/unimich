@@ -61,7 +61,11 @@
     drill || study === 'iso' || study === 'year' ? 'custom' : study === 'focal' ? 'habits' : 'archive',
   );
   let x = $state(
-    position ? 'subjectX' : (drill?.field ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal')),
+    drill?.field === 'coverage'
+      ? 'outlineLine'
+      : position
+        ? 'subjectX'
+        : (drill?.field ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal')),
   );
   let y = $state(position ? 'subjectY' : study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : '');
   let mode = $state(position || study === 'year' || study === 'iso' ? 'cross' : 'distribution');
@@ -135,13 +139,19 @@
   const metricFields = $derived(fields.data ?? []);
   const label = (id: string) => $t(('photography_research.fields.' + id) as Translations);
   const bucket = (id: string, value: string) =>
-    id === 'favorite' && value !== '__missing'
-      ? $t(value === 'yes' ? 'photography_research.liked' : 'photography_research.unliked')
-      : bucketLabel(
-          fields.data?.find((f) => f.id === id),
-          value,
-          $t('photography_research.missing'),
-        );
+    id === 'coverage'
+      ? $t('photoStudy.coverCell', { values: { x: Number(value[0]) + 1, y: Number(value[2]) + 1 } })
+      : (id === 'outlineLine' || id === 'outlineCross') && value === '0'
+        ? $t(id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers')
+        : (id === 'outlineLine' || id === 'outlineCross') && value === '1'
+          ? $t('photoStudy.near')
+          : id === 'favorite' && value !== '__missing'
+            ? $t(value === 'yes' ? 'photography_research.liked' : 'photography_research.unliked')
+            : bucketLabel(
+                fields.data?.find((f) => f.id === id),
+                value,
+                $t('photography_research.missing'),
+              );
   let facets = $state.raw<ResearchResult['facets']>({});
   $effect(() => {
     if (result.data && !scope.from && !scope.to && scope.filters.length === 0) facets = result.data.facets;
@@ -622,7 +632,7 @@
             {#if drill && photos.length > 0}
               {const photo = $derived(photos[focusIndex] ?? photos[0])}
               <div class="mx-auto h-[58vh] max-w-5xl">
-                {#key photo.id}<EvidencePhoto {owner} {photo} field={drill.field} />{/key}
+                {#key photo.id}<EvidencePhoto {owner} {photo} field={drill.field} bucket={drill.bucket} />{/key}
               </div>
               <div class="mx-auto mt-3 flex max-w-5xl flex-wrap items-center justify-center gap-4 text-sm text-primary">
                 <button type="button" disabled={!focusIndex} onclick={() => focusIndex--}>{$t('previous')}</button>

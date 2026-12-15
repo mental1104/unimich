@@ -26,7 +26,10 @@
   const missing = '__missing';
   const label = (f: ResearchField) => $t(('photography_research.fields.' + f.id) as Translations);
   function bucket(f: ResearchField, v: string) {
-    if (f.id === 'favorite' && v !== missing)
+    if (f.id === 'outlineLine' || f.id === 'outlineCross') {
+      if (v === '0') return $t(f.id === 'outlineLine' ? 'photoStudy.touches' : 'photoStudy.covers');
+      if (v === '1') return $t('photoStudy.near');
+    } else if (f.id === 'favorite' && v !== missing)
       return $t(v === 'yes' ? 'photography_research.liked' : 'photography_research.unliked');
     return bucketLabel(f, v, $t('photography_research.missing'));
   }

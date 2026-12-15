@@ -53,6 +53,10 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	allowed := cameras(gear)
 	need := map[string]bool{q.X: true, q.Y: true}
 	for _, f := range append(slices.Clone(q.Filters), q.Selection...) {
+		if f.Field == "coverage" && validCell(f.Bucket) {
+			need["coverage"] = true
+			continue
+		}
 		if _, ok := researchField(f.Field); !ok || len(f.Bucket) > 256 || f.Bucket == "" {
 			return out, fault(domain.Invalid, "Invalid research filter")
 		}
@@ -69,7 +73,8 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	if !ok {
 		return out, fault(domain.Unavailable, "Research index unavailable")
 	}
-	enriched := false
+	outlines := need["coverage"] || need["outlineLine"] || need["outlineCross"] || need["marginLeft"] || need["marginRight"] || need["marginTop"] || need["marginBottom"]
+	enriched := outlines
 	for id := range need {
 		f, _ := researchField(id)
 		if f.Source == "framing" || f.Source == "review" {
@@ -120,7 +125,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 		var extra map[string]ports.ResearchEnrichment
 		if enriched {
 			var err error
-			extra, err = reader.Batch(ctx, actor.User.ID, keys)
+			extra, err = readResearchBatch(ctx, reader, actor.User.ID, keys, outlines)
 			if err != nil {
 				return err
 			}
@@ -140,6 +145,13 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			}
 			e := extra[p.ID]
 			researchEnrich(v, e)
+			if outlines {
+				field := q.X
+				if need["coverage"] {
+					field = "coverage"
+				}
+				outlineMetrics(v, e, field, nil)
+			}
 			if !researchMatches(v, q.Filters, true) {
 				continue
 			}
@@ -280,13 +292,16 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			for i, p := range out.Photos {
 				keys[i] = ports.FramingKey{ID: p.ID, Version: p.Version}
 			}
-			extra, err := reader.Batch(ctx, actor.User.ID, keys)
+			extra, err := readResearchBatch(ctx, reader, actor.User.ID, keys, outlines)
 			if err != nil {
 				return out, err
 			}
 			for i, p := range out.Photos {
 				proof := &ports.PhotoEvidence{}
 				enrichWithEvidence(map[string]any{}, extra[p.ID], proof)
+				if outlines {
+					outlineMetrics(map[string]any{}, extra[p.ID], q.X, proof)
+				}
 				out.Photos[i].Evidence = proof
 			}
 			if r, ok := index.(interface{ ResearchRevision() string }); ok && revision != r.ResearchRevision() {

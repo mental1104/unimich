@@ -1,3 +1,9 @@
+2026-12-15 | 摄影洞察按主体外轮廓统计画面覆盖
+- 来源 dev 180d65c49，沿用官方 v3.4.2，本轮未同步上游。保留 Fork 登记、访问范围与原有参考点/拍摄参数分析。Go photography_outline、report、fields、research、storage、ports 用同一组已选对象的近似外轮廓计算 10×10 正面积覆盖、竖向三分线与交点距离、四边最小留白。单格按照片去重，分母取有效照片，人工点位与轮廓不完整样本不补点。交点距离按归一化画面对角线计算。报表版本更新重新聚合。
+- Web 摄影分析组件、visual.ts、photography.query.ts 和英简繁文案新增主体覆盖、所选格与轮廓联动、距离线和独立构图落点。扩展既有 Fork fields、report、query 筛选及可选证据，官方 OpenAPI、SDK、数据库结构、原片和原生端不变。tools/outline-cache 从既有详情生成可选的只读缓存，核验摘要和快照摘要内容，缺项读取原详情。NAS 缓存约 217 MiB，新增快照后可重新运行该工具更新缓存，未自动调度。
+- Mac mini 验证 application / httpapi race（既有清单校验临时链接 docs 到 doc 后移除）、Linux amd64 vet、存储定向测试、API 构建通过。覆盖凹轮廓、边界接触、群组去重、缺失、分格查询及归属版本。Web Prettier、ESLint、tsc、Svelte 检查、Vite 构建、Chromium 156.0.8078.4 摄影研究 5 项通过。Mac Unimich Web v3.4.2 登录验证覆盖格子与查图数一致、交点距离标注和左侧留白。换组查图仍有数秒等待，未测完整延时分布、所有识别结果准确性与原生客户端。
+- NAS 运行 unimich-api:cover-1215-r1 linux/amd64，配置 fd1d661c393c，Web 入口 4b6ac2317903，文件清单和健康检查通过，匿名 gear 返回 401。清理 Mac 临时构建、镜像、传输包与 NAS 暂存，BuildKit 未释放导出归零，内置盘可用约 65 GiB。若统计或查询异常，恢复 /volume2/docker/immich/cover-1215/previous.yml 与 web-cover-20261215/previous.tar.gz，重建原 photo-visual-1215-r1，旧版按原版本重新聚合并忽略可选缓存。
+
 2026-12-15 | iOS 相簿筛选、探索地点与详情首帧
 - 基于 dev 3ebaeb97e，沿用官方 v3.4.2，本次未同步上游。保留 Fork 的分区、分组、地点索引与原生浏览器。未改 API、SDK、鉴权、数据库、备份或服务端。
 - AlbumsView 合并目录与排序入口，按选择状态为固定筛选行预留空间，清除按钮独立于横向滚动区域。AppShellView、LibraryDirectoryView 使用真实图库地点封面，跳过上方已展示的照片，按可用宽度与辅助字号展示最多两排。复用地点时间线和本地地名查询，窄窗口保持紧凑布局。

@@ -364,6 +364,10 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
     shutter: { 1: c },
     hour: { '08': c },
     position: { '7:2': c },
+    coverage: { __valid: d, '7:2': c, '6:2': c },
+    outlineCross: { 0: c },
+    marginLeft: { 1: c },
+    outlineLine: { 0: c },
     subjectArea: { 0: { ...d, total: 9999 }, 6: { total: 1, favorites: 0, rated: 0, high: 0 } },
     thirdsLine: { 1: c },
     thirds: { 1: c },
@@ -397,7 +401,16 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
       return route.fulfill({
         json: [
           ...fields.map((f) => (f.id === 'subjectArea' ? { ...f, edges: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90] } : f)),
-          ...['iso', 'shutter', 'thirds', 'thirdsLine', 'subjectDelta'].map((id) => ({
+          ...[
+            'iso',
+            'shutter',
+            'thirds',
+            'thirdsLine',
+            'subjectDelta',
+            'outlineCross',
+            'outlineLine',
+            'marginLeft',
+          ].map((id) => ({
             id,
             edges: id === 'iso' ? [0, 100, 200] : [0, 5, 10],
           })),
@@ -425,7 +438,19 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
             scene: 'one',
             version: 'v',
             x: q.x === 'subjectDelta' ? -23 : 5.33,
-            evidence: { anchor: point, subject: point, review: true },
+            evidence: {
+              anchor: point,
+              subject: point,
+              review: true,
+              outlines: [
+                [
+                  { x: 0.6, y: 0.2 },
+                  { x: 0.8, y: 0.2 },
+                  { x: 0.7, y: 0.4 },
+                ],
+              ],
+              guide: { from: point, to: { x: 2 / 3, y: 1 / 3 } },
+            },
           },
         ],
       },
@@ -460,12 +485,29 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await page.getByTestId('metric-hour').click();
   await expect(chart.getByRole('button')).toHaveCount(24);
   await page.getByRole('button', { name: 'gear.visual', exact: true }).click();
+  await expect(chart).toHaveAttribute('data-field', 'coverage');
+  await expect(chart.getByRole('button')).toHaveCount(100);
+  await chart.getByRole('button').nth(27).click();
+  await expect(chart).toContainText('66.7%');
+  await expect.poll(() => queries.at(-1)?.selection).toEqual([{ field: 'coverage', bucket: '7:2' }]);
+  await expect(page.getByTestId('subject-outline')).toHaveCount(1);
+  await expect(page.getByTestId('covered-cell')).toHaveCount(1);
+  await expect(page.getByTestId('guides').locator('circle')).toHaveCount(0);
+  await page.getByTestId('report-group').click();
+  await expect(page.getByTestId('research-photos').getByTestId('covered-cell')).toHaveCount(1);
+  await page.getByRole('button', { name: /gear.back/ }).click();
+  await page.getByTestId('metric-outlineCross').click();
+  await expect(page.getByTestId('outline-gap')).toHaveCount(1);
+  await page.getByTestId('metric-marginLeft').click();
+  await expect(page.getByTestId('subject-outline')).toHaveCount(1);
+  await page.getByRole('button', { name: 'gear.landmarks' }).click();
   await expect
     .poll(() => queries.at(-1)?.selection)
     .toEqual([
       { field: 'subjectX', bucket: '7' },
       { field: 'subjectY', bucket: '2' },
     ]);
+  await page.getByRole('button', { name: 'gear.visual', exact: true }).click();
   await page.getByTestId('metric-subjectArea').click();
   const tiny = chart.getByRole('button').nth(6);
   await tiny.getByText('60%', { exact: true }).click();
@@ -484,6 +526,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(page.getByTestId('report-group')).toHaveCount(0);
   await tiny.click({ position: { x: 10, y: 12 } });
   await expect(page.getByTestId('report-group')).toBeVisible();
+  await page.getByRole('button', { name: 'gear.landmarks' }).click();
   await expect(page.getByTestId('metric-thirdsLine')).toHaveText('photoStudy.thirdsLine');
   await expect(page.getByTestId('metric-thirdsLine')).toHaveAttribute(
     'title',
@@ -499,6 +542,7 @@ test('one chart at a time, normalized favorites, spatial evidence and registered
   await expect(page.getByTestId('guides')).toHaveCount(1);
   await page.getByTestId('metric-thirds').click();
   await expect(page.getByTestId('guides').locator('line')).toHaveCount(2);
+  await page.getByRole('button', { name: 'gear.visual', exact: true }).click();
   await page.getByTestId('metric-subjectDelta').click();
   await expect(page.getByTestId('outline')).toHaveCount(1);
   await page.getByRole('button', { name: 'photoStudy.map', exact: true }).click();
