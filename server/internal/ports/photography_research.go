@@ -3,8 +3,10 @@ package ports
 import "context"
 
 // 摄影查询只消费持久结果，分批读取，不得接入推理。
+type ResearchScope struct{ Models, IDs []string }
+
 type ResearchAssets interface {
-	ScanResearch(context.Context, string, []string, string, string, func([]ResearchPhoto) error) error
+	ScanResearch(context.Context, string, ResearchScope, []string, string, string, func([]ResearchPhoto) error) error
 }
 type ResearchIndex interface {
 	OpenResearch(context.Context) (ResearchReader, error)

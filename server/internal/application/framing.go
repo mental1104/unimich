@@ -9,8 +9,9 @@ import (
 )
 
 type Framing struct {
-	assets ports.FramingAssets
-	index  ports.FramingIndex
+	assets  ports.FramingAssets
+	index   ports.FramingIndex
+	reports *reportQueue
 }
 
 func NewFraming(assets ports.FramingAssets, index ports.FramingIndex) *Framing {

@@ -16,6 +16,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -66,20 +67,30 @@ func run() error {
 	source := postgres.NewWorkerMediaStore(pool, cfg.IphoneBackup)
 	s := application.NewFraming(source, storage.NewFramingIndex(*root))
 	actor := domain.Actor{User: domain.User{ID: owner}}
+	gear, err := source.Gear(ctx, owner)
+	if err != nil {
+		return err
+	}
 	var baseline, valid int
 	// 独立读取原始 EXIF，使用既有领域校验，不把无 EXIF/无效曝光的截图计入总体。
-	baselineRows, err := pool.Query(ctx, `SELECT coalesce(ex."fNumber"::text,''),coalesce(ex."exposureTime",''),ex."focalLength" FROM asset a JOIN asset_exif ex ON ex."assetId"=a.id WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"`, owner)
+	baselineRows, err := pool.Query(ctx, `SELECT coalesce(ex."fNumber"::text,''),coalesce(ex."exposureTime",''),ex."focalLength",CASE WHEN nullif(btrim(ex.model),'') IS NOT NULL THEN btrim(concat_ws(' ',ex.make,ex.model)) ELSE '' END, coalesce(ex."lensModel",''),to_char(a."localDateTime",'YYYY-MM-DD') FROM asset a JOIN asset_exif ex ON ex."assetId"=a.id WHERE a."ownerId"=$1 AND a.type='IMAGE' AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL AND NOT a."isOffline"`, owner)
 	if err != nil {
 		return err
 	}
 	for baselineRows.Next() {
-		var aperture, shutter string
+		var aperture, shutter, model, lens, day string
 		var focal *float64
-		if err = baselineRows.Scan(&aperture, &shutter, &focal); err != nil {
+		if err = baselineRows.Scan(&aperture, &shutter, &focal, &model, &lens, &day); err != nil {
 			baselineRows.Close()
 			return err
 		}
-		if domain.HasCaptureExposure(aperture, shutter) {
+		matched := false
+		for _, c := range gear.Cameras {
+			if c.Model == model && (c.From == "" || day >= c.From) && (c.To == "" || day <= c.To) && !slices.Contains(c.Exclude, lens) {
+				matched = true
+			}
+		}
+		if matched && domain.HasCaptureExposure(aperture, shutter) {
 			baseline++
 			if focal != nil && *focal > 0 && !math.IsInf(*focal, 0) && !math.IsNaN(*focal) {
 				valid++

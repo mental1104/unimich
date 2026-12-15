@@ -8,6 +8,50 @@ import (
 )
 
 func (s *Server) researchRoutes(r chi.Router) {
+	for _, path := range []string{"gear", "candidates", "report"} {
+		s.route(r, "GET", "/api/fork/photography/"+path, "asset.read", false, func(w http.ResponseWriter, r *http.Request, a domain.Actor) error {
+			w.Header().Set("Cache-Control", "private, no-store")
+			var data any
+			var err error
+			switch path {
+			case "gear":
+				data, err = s.framing.Gear(r.Context(), a)
+			case "candidates":
+				data, err = s.framing.DiscoverGear(r.Context(), a)
+			case "report":
+				result, e := s.framing.Report(r.Context(), a)
+				if e != nil {
+					return e
+				}
+				if result == nil {
+					writeJSON(w, 202, map[string]bool{"pending": true})
+					return nil
+				}
+				data = result
+			}
+			if err != nil {
+				return err
+			}
+			writeJSON(w, 200, data)
+			return nil
+		})
+	}
+	s.route(r, "PUT", "/api/fork/photography/gear", "userPreference.update", false, func(w http.ResponseWriter, r *http.Request, a domain.Actor) error {
+		if err := s.identity.Authorize(a, "asset.read", false); err != nil {
+			return err
+		}
+		var gear ports.Gear
+		if err := decode(r, &gear); err != nil {
+			return err
+		}
+		saved, err := s.framing.Register(r.Context(), a, gear)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		writeJSON(w, 200, saved)
+		return nil
+	})
 	s.route(r, "GET", "/api/fork/photography/fields", "asset.read", false, func(w http.ResponseWriter, r *http.Request, a domain.Actor) error {
 		if a.SharedLink != nil {
 			return &domain.Fault{Kind: domain.Forbidden, Message: "Owner required"}

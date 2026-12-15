@@ -3,9 +3,13 @@ package postgres
 import (
 	"context"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mental1104/immich/server/internal/adapters/storage"
+	"github.com/mental1104/immich/server/internal/application"
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
@@ -64,7 +68,7 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 	rows := []ports.ResearchPhoto{}
 	visit := func(batch []ports.ResearchPhoto) error { rows = append(rows, batch...); return nil }
 	owner := "00000000-0000-4000-8000-000000000099"
-	if e := store.ScanResearch(t.Context(), owner, []string{"focal", "ev", "brightness", "black"}, "", "", visit); e != nil {
+	if e := store.ScanResearch(t.Context(), owner, ports.ResearchScope{}, []string{"focal", "ev", "brightness", "black"}, "", "", visit); e != nil {
 		t.Fatal(e)
 	}
 	if len(rows) != 5 {
@@ -85,11 +89,85 @@ func TestResearchSQLVisibilityVersionsAndDates(t *testing.T) {
 		}
 	}
 	rows = nil
-	if e := store.ScanResearch(t.Context(), owner, []string{"focal"}, "2026-12-15", "2026-12-15", visit); e != nil || len(rows) != 4 {
+	if e := store.ScanResearch(t.Context(), owner, ports.ResearchScope{}, []string{"focal"}, "2026-12-15", "2026-12-15", visit); e != nil || len(rows) != 4 {
 		t.Fatal("date range", len(rows), e)
 	}
 	rows = nil
-	if e := store.ScanResearch(t.Context(), "00000000-0000-4000-8000-000000000098", []string{"focal"}, "", "", visit); e != nil || len(rows) != 1 || rows[0].ID != "00000000-0000-4000-8000-000000000002" {
+	if e := store.ScanResearch(t.Context(), "00000000-0000-4000-8000-000000000098", ports.ResearchScope{}, []string{"focal"}, "", "", visit); e != nil || len(rows) != 1 || rows[0].ID != "00000000-0000-4000-8000-000000000002" {
 		t.Fatal("owner isolation", rows, e)
+	}
+
+	exec(`CREATE TEMP TABLE user_metadata("userId" uuid,key text,value jsonb,PRIMARY KEY("userId",key))`)
+	ctx := t.Context()
+	g, e := store.Gear(ctx, owner)
+	if e != nil || len(g.Cameras) != 0 {
+		t.Fatal(e, g)
+	}
+	g = ports.Gear{Revision: "1", Cameras: []ports.Camera{{Model: "maker camera"}}}
+	if ok, e := store.ReplaceGear(ctx, owner, "", g); !ok || e != nil {
+		t.Fatal(e)
+	}
+	if ok, e := store.ReplaceGear(ctx, owner, "", g); ok || e != nil {
+		t.Fatal(e)
+	}
+	loaded, e := store.Gear(ctx, owner)
+	if e != nil || loaded.Revision != "1" {
+		t.Fatal(e, loaded)
+	}
+	if ok, e := store.ReplaceGear(ctx, owner, "1", ports.Gear{Revision: "2", Cameras: []ports.Camera{}}); !ok || e != nil {
+		t.Fatal(e)
+	}
+	other, e := store.Gear(ctx, "00000000-0000-4000-8000-000000000098")
+	if e != nil || len(other.Cameras) > 0 {
+		t.Fatal(e)
+	}
+	models := []string{"maker camera"}
+	a, e := store.ResearchStamps(ctx, owner, models)
+	if e != nil || a[models[0]] == "" {
+		t.Fatal(a, e)
+	}
+	exec(`UPDATE asset SET "isFavorite"=true WHERE id::text LIKE '%000001'`)
+	b, e := store.ResearchStamps(ctx, owner, models)
+	if e != nil || a[models[0]] == b[models[0]] {
+		t.Fatal(b, e)
+	}
+
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
+	svc := application.NewFraming(store, storage.NewFramingIndex(t.TempDir()))
+	svc.StartReports(run)
+	actor := domain.Actor{User: domain.User{ID: owner}}
+	g.Revision = "2"
+	saved, e := svc.Register(run, actor, g)
+	if e != nil {
+		t.Fatal(e)
+	}
+	check := func(fav int) {
+		t.Helper()
+		for range 300 {
+			r, err := svc.Report(run, actor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r != nil {
+				y := r.Reports["maker camera"].Years["2026"]
+				if c := y.Rows["camera"]["maker camera"]; c.Total != 4 || c.Rated != 4 || c.High != 4 || c.Favorites != fav || len(y.Days) != 1 || y.Rows["aperture"]["__missing"].Total != 0 {
+					t.Fatal(c)
+				}
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatal("report timeout")
+	}
+	check(1)
+	exec(`UPDATE asset SET "isFavorite"=false`)
+	check(0)
+	saved.Cameras = []ports.Camera{}
+	if _, e := svc.Register(ctx, actor, saved); e != nil {
+		t.Fatal(e)
+	}
+	if r, e := svc.Report(ctx, actor); e != nil || len(r.Reports) != 0 {
+		t.Fatal(e)
 	}
 }

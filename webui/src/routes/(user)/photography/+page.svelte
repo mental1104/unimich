@@ -8,7 +8,7 @@
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import Discovery from './Discovery.svelte';
-  import PhotographyResearch from './PhotographyResearch.svelte';
+  import PhotographyInsights from './PhotographyInsights.svelte';
   import ReviewGallery from './ReviewGallery.svelte';
   import ReviewNav from './ReviewNav.svelte';
 
@@ -30,7 +30,7 @@
   {#if review}
     {#key review + authManager.user.id}<ReviewGallery topic={review} />{/key}
   {:else if analysis}
-    {#key authManager.user.id + page.url.search}<PhotographyResearch />{/key}
+    {#key authManager.user.id + page.url.search}<PhotographyInsights />{/key}
   {:else}
     {#key authManager.user.id}<Discovery />{/key}
   {/if}

@@ -22,6 +22,7 @@ const (
 )
 
 type framingFixture struct {
+	gear  *ports.Gear
 	admin bool
 	ports.IdentityStore
 	permissions []string

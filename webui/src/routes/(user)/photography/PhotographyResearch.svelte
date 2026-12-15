@@ -26,7 +26,8 @@
   import ArchiveScope from './ArchiveScope.svelte';
   import { allTime, categories, currentRange, sections, type Scope, type Section } from './archive.ts';
 
-  const study = page.url.searchParams.get('study');
+  let { filters = [], drill }: { filters?: ResearchFilter[]; drill?: ResearchFilter } = $props();
+  const study = drill ? null : page.url.searchParams.get('study');
   const owner = $derived(authManager.user.id);
   const fields = createQuery(
     () => getResearchFieldsQuery(owner),
@@ -54,19 +55,19 @@
   } as const;
 
   let section = $state<Section>(
-    study === 'iso' || study === 'year' ? 'custom' : study === 'focal' ? 'habits' : 'archive',
+    drill || study === 'iso' || study === 'year' ? 'custom' : study === 'focal' ? 'habits' : 'archive',
   );
-  let x = $state(study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal');
+  let x = $state(drill?.field ?? (study === 'year' ? 'year' : study === 'iso' ? 'iso' : 'focal'));
   let y = $state(study === 'year' ? 'subjectX' : study === 'iso' ? 'light' : '');
   let mode = $state(study === 'year' || study === 'iso' ? 'cross' : 'distribution');
   const group = $derived(
     x === 'year' ? 'composition' : x === 'iso' ? 'light' : fields.data?.find((f) => f.id === x)?.group,
   );
   const comparing = $derived(section === 'compare');
-  let scope = $state<Scope>(allTime());
-  let second = $state<Scope>({ ...allTime(), filters: [{ field: 'favorite', bucket: 'yes' }] });
+  let scope = $state<Scope>({ ...allTime(), filters });
+  let second = $state<Scope>({ ...allTime(), filters: [...filters, { field: 'favorite', bucket: 'yes' }] });
   let side = $state<'A' | 'B'>('A');
-  let selection = $state<ResearchFilter[]>([]);
+  let selection = $state<ResearchFilter[]>(drill ? [drill] : []);
   let sort = $state('random');
   let seed = $state(crypto.randomUUID());
   let offset = $state(0);
@@ -307,7 +308,7 @@
   });
 </script>
 
-<div class="research mx-auto max-w-[1500px] px-2 pb-12 md:px-4">
+{#snippet controls()}
   <div class="my-5 flex flex-wrap items-center justify-between gap-4">
     <h2 class="text-2xl font-semibold tracking-tight md:text-3xl">{$t('photography_research.title')}</h2>
     <nav
@@ -489,6 +490,10 @@
         >{/each}
     </div>
   {/if}
+{/snippet}
+
+<div class="research mx-auto max-w-[1500px] px-2 pb-12 md:px-4">
+  {#if !drill}{@render controls()}{/if}
   {#if fields.isError || result.isError || (comparing && other.isError)}
     <div role="alert" class="my-5 text-sm">
       {$t('loading_search_results_failed')}
@@ -547,12 +552,12 @@
       {#if other.isPending}<div role="status" class="mb-4 text-sm">B · {$t('loading')}</div>{/if}
     {/if}
     <div
-      class={mode === 'sort'
+      class={drill || mode === 'sort'
         ? ''
         : 'grid items-start gap-7 ' +
           (query.y ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}
     >
-      {#if mode !== 'sort' && xf}
+      {#if !drill && mode !== 'sort' && xf}
         <div class="min-w-0">
           <h3 class="mb-2 text-lg font-semibold">
             {section === 'archive' ? $t('photography_research.focal_prompt') : label(x)}
@@ -587,7 +592,7 @@
             {#each selection as item (item.field + item.bucket)}<span
                 >{label(item.field)} · {bucket(item.field, item.bucket)}</span
               >{/each}
-            {#if selection.length}<button type="button" class="text-primary" onclick={reset}
+            {#if selection.length > 0 && !drill}<button type="button" class="text-primary" onclick={reset}
                 >{$t('photography_research.clear_selection')}</button
               >{#if !comparing}<button
                   type="button"
@@ -605,7 +610,10 @@
           {#if photoError || sceneError || comparison.isError}<p role="alert">
               {$t('photography_research.photo_error')}
             </p>{/if}
-          <div data-testid="research-photos" class="grid grid-cols-2 gap-2 md:grid-cols-3">
+          <div
+            data-testid="research-photos"
+            class="grid grid-cols-2 gap-2 md:grid-cols-3 {drill ? 'xl:grid-cols-5' : ''}"
+          >
             {#each photos as photo (photo.id)}<article class="relative overflow-hidden rounded-lg bg-subtle">
                 <button
                   type="button"

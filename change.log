@@ -1,3 +1,8 @@
+2026-12-15｜摄影洞察按账号登记机身并生成分组报表
+- 来源 dev c5713590e，官方基线 v3.4.2，未同步上游。Web 3.4.2 的 PhotographyInsights、GearEditor、GearDashboard 与 photography.query.ts 实现空白引导、按需加载候选、机身/年份切换、器材曝光、构图光影、收藏偏好、月度及跨年变化；复用 PhotographyResearch 下钻与高级对比，更新英简繁文案。只统计本人时间线内曝光有效的已登记型号，按 EXIF 厂商和型号合并，同型号不区分序列号，画幅仅作记录。主时间线和独立摄影复盘不变。
+- Go photography_gear、photography_report、photography_research 与应用启动、只读核验工具新增 Fork photography 下 gear GET/PUT、candidates/report GET 与研究范围约束。复用 user_metadata 按版本保存登记；登记、读取及 15 分钟轮询触发按变化机身重算，复用已发布索引，按账号原子发布文件。无推理、数据库迁移、官方 OpenAPI/SDK 或原生客户端变动。
+- 验证：Mac mini 运行 application/httpapi race 通过（既有清单测试引用 docs，临时链接实际 doc 后复跑，已清理），Linux amd64 vet、API 构建、独立 PostgreSQL 17 和存储定向测试通过，覆盖版本冲突、隔离、收藏变化重算和清空。Web 构建、tsc、Svelte 0 错误 0 警告、改动范围 ESLint 和 14 项 Chromium 模拟接口测试通过。真实账号 macOS Safari Web App 已核验空态、候选加载、零预选和取消；未在生产写入登记，真实报表耗时、定时刷新和原生客户端未验证。
+- NAS 部署 unimich-api:photo-gear-1215-r1 (linux/amd64 76d11496c99d)，健康，匿名 gear 返回 401，Web 文件清单与在线入口 e42250db4767 一致。出现范围、权限或统计异常时恢复 /volume2/docker/immich/photo-gear-1215/previous.yml 与 web-photo-gear-20261215/previous.tar.gz，重建原 API photography-scope-1215-r1；旧版分析恢复全量有效曝光口径，保留登记数据。已清理本轮约 2.5 GiB 构建临时目录、155 MiB 测试工具、测试容器与核验后的传输包及本地镜像，回收脚本复查未释放导出 0。
 2026-12-15｜Web 摄影档案支持任意时间范围、构图热力图和双组对比
 - 来源 dev 541fd2408，官方基线 v3.4.2，未同步上游。PhotographyResearch、ArchiveScope、ArchiveChart 与 archive.ts 复用 Fork 摄影统计、选区和标准查看器，三语提供全部时间概览、拍摄习惯、构图与光影、自由分析、对比分析。支持滚动日期、单日、年份、器材、题材、星级与收藏，组间独立筛选和翻页，按服务端单槽约束顺序读取。图表可选区联动照片，缺失单列，交叉超过 500 格回退到非空列表。用户主动命名后只在本浏览器按账号保存条件，重新打开重查，未同步设备。
 - 沿用有效光圈和快门资格、已有指标和持久化模型结果，无在线推理、API、数据库、SDK 或原生客户端改动。机身、镜头按有记录的型号计，年份按不同年份计，不推算拍摄天数或缺失的等效焦距。两组独立读取，期间数据变化可能影响结果。

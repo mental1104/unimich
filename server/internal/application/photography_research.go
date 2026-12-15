@@ -46,12 +46,20 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	if q.Sort != "asc" && q.Sort != "desc" && q.Sort != "random" && q.Sort != "typical" {
 		return out, fault(domain.Invalid, "Invalid research sort")
 	}
+	gear, err := s.Gear(ctx, actor)
+	if err != nil {
+		return out, err
+	}
+	allowed := cameras(gear)
 	need := map[string]bool{q.X: true, q.Y: true}
 	for _, f := range append(slices.Clone(q.Filters), q.Selection...) {
 		if _, ok := researchField(f.Field); !ok || len(f.Bucket) > 256 || f.Bucket == "" {
 			return out, fault(domain.Invalid, "Invalid research filter")
 		}
 		need[f.Field] = true
+	}
+	if len(allowed) == 0 {
+		return out, nil
 	}
 	source, ok := s.assets.(ports.ResearchAssets)
 	if !ok {
@@ -98,14 +106,14 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	for id := range need {
 		requested = append(requested, id)
 	}
-	err := source.ScanResearch(ctx, actor.User.ID, requested, q.From, q.To, func(batch []ports.ResearchPhoto) error {
+	err = source.ScanResearch(ctx, actor.User.ID, allowed.scope(), requested, q.From, q.To, func(batch []ports.ResearchPhoto) error {
 		scanned += len(batch)
 		if scanned > 500000 {
 			return fault(domain.Unavailable, "Research library limit exceeded")
 		}
 		keys := []ports.FramingKey{}
 		for _, p := range batch {
-			if domain.HasCaptureExposure(p.Aperture, p.Shutter) {
+			if allowed.accepts(p) {
 				keys = append(keys, ports.FramingKey{ID: p.ID, Version: p.Version})
 			}
 		}
@@ -118,7 +126,7 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 			}
 		}
 		for _, p := range batch {
-			if !domain.HasCaptureExposure(p.Aperture, p.Shutter) {
+			if !allowed.accepts(p) {
 				continue
 			}
 			v := p.Values
@@ -179,6 +187,13 @@ func (s *Framing) Research(ctx context.Context, actor domain.Actor, q ports.Rese
 	}
 	if r, ok := index.(interface{ ResearchRevision() string }); enriched && ok && revision != r.ResearchRevision() {
 		return out, fault(domain.Conflict, "Photography snapshot changed; retry")
+	}
+	latest, err := s.Gear(ctx, actor)
+	if err != nil {
+		return out, err
+	}
+	if latest.Revision != gear.Revision {
+		return out, fault(domain.Conflict, "Camera settings changed; reload")
 	}
 	out.Matched = len(photos)
 	middle := 0.0
@@ -320,5 +335,44 @@ func (s *Framing) ResearchScene(ctx context.Context, actor domain.Actor, id stri
 		return nil, err
 	}
 	visible, _, err := visibleFraming(ctx, s.assets, actor.User.ID, rows, 0, 100, func(i int) (string, string) { return rows[i].ID, rows[i].Version })
-	return visible, err
+	if err != nil {
+		return nil, err
+	}
+	gear, err := s.Gear(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	allowed := cameras(gear)
+	if len(allowed) == 0 {
+		return []ports.ReviewEntry{}, nil
+	}
+	source, ok := s.assets.(ports.ResearchAssets)
+	if !ok {
+		return nil, fault(domain.Unavailable, "Photography unavailable")
+	}
+	scope := allowed.scope()
+	scope.IDs = []string{id}
+	for _, item := range visible {
+		scope.IDs = append(scope.IDs, item.ID)
+	}
+	matches := map[string]string{}
+	err = source.ScanResearch(ctx, actor.User.ID, scope, nil, "", "", func(batch []ports.ResearchPhoto) error {
+		for _, p := range batch {
+			if allowed.accepts(p) {
+				matches[p.ID] = p.Version
+			}
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	latest, err := s.Gear(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if gear.Revision != latest.Revision || matches[id] != versions[id] {
+		return []ports.ReviewEntry{}, nil
+	}
+	return slices.DeleteFunc(visible, func(row ports.ReviewEntry) bool { return matches[row.ID] != row.Version }), nil
 }

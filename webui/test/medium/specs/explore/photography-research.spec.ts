@@ -72,7 +72,14 @@ test('explore uses persisted photography research, drills buckets and restores t
   await expect(page).toHaveURL(Route.photography());
   await expect(page.getByTestId('review-analysis')).toBeVisible();
   expect(queries).toHaveLength(0);
+  await context.route('**/api/fork/photography/gear', (route) =>
+    route.fulfill({ json: { revision: 'r', cameras: [{ model: 'Alpha' }] } }),
+  );
+  await context.route('**/api/fork/photography/report', (route) =>
+    route.fulfill({ json: { revision: 'r', reports: {} } }),
+  );
   await page.getByTestId('review-analysis').click();
+  await page.getByTestId('advanced').click();
   await expect(page.getByRole('heading', { name: 'photography_research.title' })).toBeVisible();
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
   await page.getByTestId('research-cell').first().click();
@@ -105,6 +112,7 @@ test('explore uses persisted photography research, drills buckets and restores t
   await page.screenshot({ path: '../.cache/web/research-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
+  await page.getByTestId('advanced').click();
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
   await expect
     .poll(async () => {
@@ -146,7 +154,14 @@ test('empty photography account shows real zero coverage without placeholder pho
           },
     }),
   );
+  await context.route('**/api/fork/photography/gear', (route) =>
+    route.fulfill({ json: { revision: 'r', cameras: [{ model: 'Alpha' }] } }),
+  );
+  await context.route('**/api/fork/photography/report', (route) =>
+    route.fulfill({ json: { revision: 'r', reports: {} } }),
+  );
   await page.goto(Route.photography('analysis'));
+  await page.getByTestId('advanced').click();
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(0);
   await expect(page.getByText('nothing_here_yet')).toBeVisible();
 });
@@ -183,7 +198,14 @@ test('archive scopes, saved comparisons and spatial heatmap use matching photos'
       },
     });
   });
+  await context.route('**/api/fork/photography/gear', (route) =>
+    route.fulfill({ json: { revision: 'r', cameras: [{ model: 'Alpha' }] } }),
+  );
+  await context.route('**/api/fork/photography/report', (route) =>
+    route.fulfill({ json: { revision: 'r', reports: {} } }),
+  );
   await page.goto(Route.photography('analysis'));
+  await page.getByTestId('advanced').click();
   await expect(page.getByTestId('archive-years')).toContainText('2025');
   expect(queries[0]).toMatchObject({ from: '', to: '', filters: [] });
   await page.getByTestId('scope-').click();
@@ -210,6 +232,7 @@ test('archive scopes, saved comparisons and spatial heatmap use matching photos'
   await page.getByPlaceholder('photography_research.study_name').fill('Example');
   await page.getByRole('button', { name: 'photography_research.save_local' }).click();
   await page.reload();
+  await page.getByTestId('advanced').click();
   await page.getByText('photography_research.saved', { exact: false }).click();
   await page.getByRole('button', { name: 'Example', exact: true }).click();
   await expect(page.getByTestId('scope-A')).toContainText('Alpha');
@@ -227,4 +250,97 @@ test('archive scopes, saved comparisons and spatial heatmap use matching photos'
       { field: 'subjectY', bucket: '0' },
     ]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('camera insights require explicit registration and never enroll new models', async ({ page, context, api }) => {
+  api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  let gear = { revision: '', cameras: [] as { model: string }[] };
+  const calls: string[] = [];
+  const counts = { total: 42, favorites: 21, rated: 20, high: 15 };
+  await context.route('**/api/fork/photography/**', (route) => {
+    const path = route.request().url().split('/').at(-1)!;
+    calls.push(path);
+    if (path === 'gear') {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON();
+        expect(body.revision).toBe(gear.revision);
+        gear = { revision: gear.revision + '1', cameras: body.cameras };
+      }
+      return route.fulfill({ json: gear });
+    }
+    if (path === 'candidates')
+      return route.fulfill({
+        json: ['Camera', 'Old phone'].map((model) => ({
+          model,
+          lenses: ['Zoom'],
+          count: 42,
+          first: '2024-01-01',
+          last: '2025-01-01',
+        })),
+      });
+    if (path === 'fields') return route.fulfill({ json: fields });
+    if (path === 'query') {
+      expect(route.request().postDataJSON()).toMatchObject({
+        x: 'focal',
+        selection: [{ field: 'focal', bucket: '2' }],
+      });
+      return route.fulfill({
+        json: {
+          facets: {},
+          total: 42,
+          valid: 42,
+          missingX: 0,
+          missingY: 0,
+          cells: [],
+          photos: [],
+          matched: 0,
+          nextOffset: null,
+          elapsedMs: 1,
+          recipe: 1,
+        },
+      });
+    }
+    if (path === 'report')
+      return route.fulfill({
+        json: {
+          revision: gear.revision,
+          reports: {
+            Camera: {
+              years: {
+                2025: { days: { '2025-01-01': true }, rows: { camera: { Camera: counts }, focal: { 2: counts } } },
+              },
+            },
+          },
+        },
+      });
+    return route.abort();
+  });
+  await page.goto(Route.photography('analysis'));
+  await expect(page.getByTestId('enroll')).toBeVisible();
+  expect(calls).toEqual(['gear']);
+  await page.getByTestId('enroll').click();
+  const camera = page.getByRole('checkbox', { name: /Camera/ });
+  await expect(camera).not.toBeChecked();
+  await expect(page.getByTestId('save-gear')).toBeDisabled();
+  await camera.check();
+  await page.locator('summary').filter({ hasText: 'gear.options' }).click();
+  await page.getByLabel('gear.alias').fill('Studio');
+  await page.getByRole('checkbox', { name: 'Zoom' }).check();
+  await page.getByTestId('save-gear').click();
+  await expect(page.getByTestId('report-group').first()).toContainText('Studio');
+  expect(gear.cameras).toEqual([expect.objectContaining({ model: 'Camera', exclude: ['Zoom'], name: 'Studio' })]);
+  await expect(page.getByTestId('report-group').first()).toContainText('75%');
+  await page.reload();
+  await expect(page.getByTestId('report-group').first()).toContainText('50%');
+  await page.getByTestId('report-group').nth(1).click();
+  await expect(page.getByTestId('research-photos')).toHaveCount(1);
+  await expect(page.getByTestId('scope-')).toHaveCount(0);
+  await page.getByRole('button', { name: /gear.back/ }).click();
+  await page.getByTestId('manage').click();
+  await expect(page.getByRole('checkbox', { name: /Old phone/ })).not.toBeChecked();
+  await camera.uncheck();
+  await page.getByTestId('save-gear').click();
+  await expect(page.getByTestId('enroll')).toBeVisible();
+  expect(gear.cameras).toEqual([]);
 });

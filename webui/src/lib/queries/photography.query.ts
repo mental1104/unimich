@@ -97,3 +97,37 @@ export function bucketLabel(field: ResearchField | undefined, bucket: string, mi
     (field.unit ? ' ' + field.unit : '')
   );
 }
+
+export type Camera = { model: string; name?: string; format?: string; from?: string; to?: string; exclude?: string[] };
+export type Gear = { revision: string; cameras: Camera[] };
+export type Candidate = { model: string; count: number; first: string; last: string; lenses: string[] };
+export type Counts = { total: number; favorites: number; rated: number; high: number };
+export type ReportYear = { days: Record<string, boolean>; rows: Record<string, Record<string, Counts>> };
+export type Report = { revision: string; reports: Record<string, { years: Record<string, ReportYear> }> };
+export const gearQuery = (owner: string) =>
+  queryOptions({
+    queryKey: [photographyKey, owner, 'gear'],
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: ({ signal }) => request<Gear>('/gear', signal),
+  });
+export const candidatesQuery = (owner: string) =>
+  queryOptions({
+    queryKey: [photographyKey, owner, 'candidates'],
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => request<Candidate[]>('/candidates', signal),
+  });
+export const reportQuery = (owner: string, revision: string) =>
+  queryOptions({
+    queryKey: [photographyKey, owner, 'report', revision],
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: ({ signal }) => request<Report | { pending: true }>('/report', signal),
+    refetchInterval: (q) => (q.state.data && 'pending' in q.state.data ? 2500 : false),
+  });
+export const registerMutation = () =>
+  asMutation(async (gear: Gear) => request<Gear>('/gear', new AbortController().signal, gear, 'PUT'), {
+    retry: false,
+    meta: { error: { toast: false } },
+  });

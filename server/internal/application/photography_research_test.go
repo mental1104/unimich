@@ -9,6 +9,7 @@ import (
 )
 
 type researchFixture struct {
+	gear *ports.Gear
 	ports.FramingAssets
 	ports.FramingIndex
 	rows       []ports.ResearchPhoto
@@ -17,7 +18,7 @@ type researchFixture struct {
 	preference *ports.BlindPreference
 }
 
-func (f *researchFixture) ScanResearch(ctx context.Context, owner string, _ []string, _, _ string, visit func([]ports.ResearchPhoto) error) error {
+func (f *researchFixture) ScanResearch(ctx context.Context, owner string, _ ports.ResearchScope, _ []string, _, _ string, visit func([]ports.ResearchPhoto) error) error {
 	if owner != "owner" {
 		return visit(nil)
 	}
@@ -68,7 +69,7 @@ func researchActor(owner string) domain.Actor { return domain.Actor{User: domain
 func researchTestFixture() *researchFixture {
 	f := &researchFixture{extras: map[string]ports.ResearchEnrichment{}}
 	for i, n := range []any{24.0, 35.0, 49.0, nil, 0.0} {
-		f.rows = append(f.rows, ports.ResearchPhoto{ID: researchID(i + 1), Version: "v1", Aperture: "4", Shutter: "1/125", Values: map[string]any{"focal": n, "rating": float64(i%2 + 3), "ev": 0.0}})
+		f.rows = append(f.rows, ports.ResearchPhoto{ID: researchID(i + 1), Version: "v1", Aperture: "4", Shutter: "1/125", Values: map[string]any{"day": "2026-01-01", "camera": "Body", "focal": n, "rating": float64(i%2 + 3), "ev": 0.0}})
 	}
 	return f
 }
@@ -221,4 +222,45 @@ func TestPhotographyExcludesInvalidCaptureEXIFFromAllResults(t *testing.T) {
 			t.Fatal("invalid EXIF polluted facets")
 		}
 	}
+}
+
+func (f *researchFixture) Gear(_ context.Context, user string) (ports.Gear, error) {
+	if f.gear != nil {
+		return *f.gear, nil
+	}
+	return ports.Gear{Cameras: []ports.Camera{{Model: "Body"}}}, nil
+}
+func (f *researchFixture) ReplaceGear(_ context.Context, user, rev string, g ports.Gear) (bool, error) {
+	if f.gear != nil && f.gear.Revision != rev {
+		return false, nil
+	}
+	f.gear = &g
+	return true, nil
+}
+
+func TestCameraScopeControlsStatisticsAndDrilldown(t *testing.T) {
+	f := researchTestFixture()
+	f.gear = &ports.Gear{Cameras: []ports.Camera{}}
+	actor := researchActor("owner")
+	s := NewFraming(f, f)
+	q := ports.ResearchQuery{X: "focal", Sort: "random", Limit: 48}
+	assert := func(n int) {
+		t.Helper()
+		r, e := s.Research(t.Context(), actor, q)
+		if e != nil || r.Total != n || len(r.Photos) != n || r.Matched != n || r.Facets["camera"]["Body"] != n {
+			t.Fatal(r, e)
+		}
+	}
+	assert(0)
+	f.rows[0].Values["camera"] = "Old phone"
+	f.rows[1].Values["day"] = "2020-01-01"
+	f.rows[2].Values["lens"] = "Skip"
+	f.rows[3].Values["day"] = "2026-01-02"
+	_, e := s.Register(t.Context(), actor, ports.Gear{Cameras: []ports.Camera{{Model: "Body", From: "2026-01-01", To: "2026-01-01", Exclude: []string{"Skip"}}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	assert(1)
+	q.Filters = []ports.ResearchFilter{{Field: "camera", Bucket: "Old phone"}}
+	assert(0)
 }

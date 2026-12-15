@@ -26,7 +26,7 @@ var researchFields = func() []ports.ResearchField {
 	add("habits", "capture", "EV", []float64{-100, -3, -2, -1, -0.333334, 0.333334, 1, 2, 3}, "ev")
 	add("habits", "capture", "K", []float64{0, 2500, 3200, 4000, 5000, 6000, 7500, 10000}, "temperature")
 	add("habits", "capture", "", nil, "wb", "focus", "metering")
-	add("context", "exif", "", nil, "camera", "lens", "year", "rating", "favorite")
+	add("context", "exif", "", nil, "camera", "lens", "year", "month", "rating", "favorite")
 	add("context", "framing", "", nil, "topic", "scene", "role", "light")
 	add("composition", "review", "%", []float64{0, 10, 20, 30, 40, 50, 60, 70, 80, 90}, "subjectX", "subjectY", "subjectArea", "bodyHeight", "spaceTop", "spaceBottom")
 	add("composition", "framing", "%", []float64{0, 10, 20, 30, 40, 50, 60, 70, 80, 90}, "visualX", "visualY")

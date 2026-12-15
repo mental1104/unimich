@@ -10,7 +10,7 @@ import (
 )
 
 // 单条只读流复核可见性和原片版本；不读取照片和直方图数组。
-func (s *MediaStore) ScanResearch(ctx context.Context, owner string, fields []string, from, to string, visit func([]ports.ResearchPhoto) error) error {
+func (s *MediaStore) ScanResearch(ctx context.Context, owner string, scope ports.ResearchScope, fields []string, from, to string, visit func([]ports.ResearchPhoto) error) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return err
@@ -27,7 +27,7 @@ func (s *MediaStore) ScanResearch(ctx context.Context, owner string, fields []st
 		"brightness": `(SELECT sum((ordinal-1)*n)::float8/nullif(h.pixel_count,0) FROM unnest(h.luma_bins) WITH ORDINALITY AS bins(n,ordinal))`,
 		"black":      `h.luma0_ratio*100`, "white": `h.luma255_ratio*100`, "histogramSource": `h.pixel_source`, "histogramSpace": `h.color_space`, "histogramVersion": `h.algorithm_version`,
 	}
-	projection := []string{`'camera',nullif(concat_ws(' ',ex.make,ex.model),'')`, `'lens',nullif(ex."lensModel",'')`,
+	projection := []string{`'camera',CASE WHEN nullif(btrim(ex.model),'') IS NOT NULL THEN btrim(concat_ws(' ',ex.make,ex.model)) END,'day',to_char(a."localDateTime",'YYYY-MM-DD'),'month',to_char(a."localDateTime",'YYYY-MM')`, `'lens',nullif(ex."lensModel",'')`,
 		`'year',extract(year FROM a."localDateTime")`, `'rating',ex.rating`, `'favorite',CASE WHEN a."isFavorite" THEN 'yes' ELSE 'no' END`}
 	capture, histogram := false, false
 	for _, id := range fields {
@@ -54,7 +54,9 @@ func (s *MediaStore) ScanResearch(ctx context.Context, owner string, fields []st
  AND ex."fNumber">0 AND ex."fNumber"<'Infinity'::float8 AND nullif(btrim(ex."exposureTime",E' \t\n\r'),'') IS NOT NULL
  AND (nullif($2,'')::date IS NULL OR a."localDateTime">=nullif($2,'')::date)
  AND (nullif($3,'')::date IS NULL OR a."localDateTime"<nullif($3,'')::date+1)
- ORDER BY a.id`, owner, from, to)
+ AND ($4::text[] IS NULL OR btrim(concat_ws(' ',ex.make,ex.model))=ANY($4))
+ AND ($5::uuid[] IS NULL OR a.id=ANY($5))
+ ORDER BY a.id`, owner, from, to, scope.Models, scope.IDs)
 
 	if err != nil {
 		return err
