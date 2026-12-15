@@ -6,6 +6,22 @@ import Testing
 /// Real namespace SQLite and controller; no private Photos, originals, or external network.
 @Suite("Display read leases survive bounded cache eviction")
 @MainActor struct LocalPhotoDisplayReadLeaseTests {
+    @Test(arguments: [LocalPhotoLibraryAccess.unknown, .denied])
+    func serverBrowsingWithoutLocalAccessDoesNotApplyAfterRevocation(_ permission: LocalPhotoLibraryAccess) async throws {
+        try await withDisplayLease(count: 1) { f in
+            f.inventory.authorization = permission
+            let fresh = f.makeController(store: f.store)
+            fresh.configure(using: f.manager, scope: f.scope)
+            #expect(fresh.browsesWithoutPhotoLibrary)
+            #expect(!f.matches.browsesWithoutPhotoLibrary)
+            for status in [LocalPhotoLibraryAccess.full, .limited, .denied] {
+                f.inventory.authorization = status
+                fresh.configure(using: f.manager, scope: f.scope)
+                #expect(!fresh.browsesWithoutPhotoLibrary)
+            }
+        }
+    }
+
     @Test(arguments: ["stable", "deleted", "permission", "account"])
     func acceptedIndexReloadKeepsValidatedReadsButRetiresOldAuthority(_ mode: String) async throws {
         let gate = DisplayLeaseRestoreGate()

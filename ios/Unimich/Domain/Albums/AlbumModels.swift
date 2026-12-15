@@ -33,10 +33,6 @@ nonisolated struct AlbumSummary: Codable, Identifiable, Hashable, Sendable {
         name.isEmpty ? "Untitled Album" : name
     }
 
-    var countLabel: String {
-        assetCount == 1 ? "1 item" : "\(assetCount.formatted()) items"
-    }
-
     var catalogRevision: String {
         let dates: [Date?] = [updatedAt, lastModifiedAssetTimestamp, startDate, endDate]
         return dates

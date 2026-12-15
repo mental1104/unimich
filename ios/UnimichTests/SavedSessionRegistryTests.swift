@@ -4,6 +4,19 @@ import Testing
 @testable import Unimich
 
 struct SavedSessionRegistryTests {
+    #if targetEnvironment(simulator)
+        @Test func simulatorKeychainRestoresSessionAcrossStoreInstances() async throws {
+            let service = "unimich.test." + UUID().uuidString
+            let store = KeychainSessionStore(service: service)
+            let session = Self.session("keychain")
+            try await store.save(session)
+            let restored = KeychainSessionStore(service: service)
+            #expect(try await restored.load() == session)
+            try await restored.delete()
+            #expect(try await store.savedSessions().isEmpty)
+        }
+    #endif
+
     @Test func switchingPreservesBothCredentialsAndOnlySelectedSignOutRemovesItsMarker() async throws {
         let records = SessionRecordFixture()
         let store = KeychainSessionStore(records: records)

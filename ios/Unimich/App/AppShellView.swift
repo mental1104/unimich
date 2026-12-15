@@ -301,7 +301,7 @@ struct AppShellView: View {
                     if let store = overviewState.store, overviewState.windowTopInset != nil {
                         NavigationStack(path: $albumsPath) {
                             AlbumsView(store: store, source: albumSource, media: media, assetDetails: assetDetails,
-                                       activeEndpoint: activeRoute?.endpoint,
+                                       activeEndpoint: libraryReaderEndpoint,
                                        scrollToLatestRequest: albumsScrollRequest,
                                        persistence: sessionController?.libraryIndexStore, scope: MediaAccountScope(session: session),
                                        viewerPresentations: viewerPresentations,
@@ -769,6 +769,15 @@ struct AppShellView: View {
                         }
                         return
                     }
+                    // 实机调试复用正常登录、鉴权和数据源，仅改变本次启动的初始页。
+                    if ProcessInfo.processInfo.arguments.contains("-ui-start-albums") {
+                        tabSelectionState.selection = .albums
+                        return
+                    }
+                    if ProcessInfo.processInfo.arguments.contains("-ui-start-explore") {
+                        tabSelectionState.selection = .search
+                        return
+                    }
                 #endif
                 tabSelectionState.selectMedia(.saved(for: scope), scope: nil)
             }
@@ -1077,7 +1086,8 @@ struct AppShellView: View {
                 return false
             }
         #endif
-        return exportScenePhase == .active && (media.hasShownStartupPhoto || photos.loadState == .empty || tabSelectionState.selection == .library)
+        return exportScenePhase == .active && (media.hasShownStartupPhoto || photos.loadState == .empty
+            || tabSelectionState.selection == .library || tabSelectionState.selection == .search)
     }
 
     private var libraryCameraMetadata: LibraryCameraMetadata? {
@@ -1316,6 +1326,26 @@ enum PhotosBottomPullPolicy {
 }
 
 private struct ExploreOverview: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var topicWidth: CGFloat = 0
+
+    private var showsMemories: Bool {
+        opening.preferences?.memoriesEnabled == true
+    }
+
+    private var coverColumns: Int {
+        if typeSize.isAccessibilitySize || topicWidth < 302 {
+            return 1
+        }
+        let count = showsMemories ? 4 : 3
+        return topicWidth >= CGFloat(count * 157 - 12) ? count : 2
+    }
+
+    private var topicColumns: [GridItem] {
+        let count = typeSize.isAccessibilitySize || topicWidth < 302 ? 1 : (topicWidth >= 459 ? 3 : 2)
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+    }
+
     let source: ImmichTimelineRepository
     let media: MediaLibraryController
     let assetDetails: any AssetDetailReading
@@ -1326,7 +1356,7 @@ private struct ExploreOverview: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: [.init(.adaptive(minimum: 145, maximum: 320), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: coverColumns), spacing: 12) {
                 ForEach([LibraryAssetCollection.recentlyAdded, .recentlyTaken]) { collection in
                     NavigationLink {
                         LibraryCollectionTimeline(title: L10n.string(collection.rawValue), source: source,
@@ -1338,7 +1368,7 @@ private struct ExploreOverview: View {
                         cover(collection.rawValue, icon: collection.symbol, asset: opening.previews[collection]?.cover.map(LibraryCoverAsset.init))
                     }
                 }
-                if opening.preferences?.memoriesEnabled == true {
+                if showsMemories {
                     NavigationLink {
                         LibraryMemoriesView(source: source, catalog: opening.memories,
                                             media: media, assetDetails: assetDetails, context: context)
@@ -1346,18 +1376,20 @@ private struct ExploreOverview: View {
                         cover("Memories", icon: "sparkles.rectangle.stack", asset: opening.memories.covers.first?.asset)
                     }
                 }
-                NavigationLink {
-                    LibraryRandomPhotosView(source: source, media: media, assetDetails: assetDetails,
-                                            presentations: context.viewerPresentations)
-                } label: {
-                    cover("Random photos", icon: "shuffle", asset: nil)
+                if showsMemories || coverColumns != 2 {
+                    randomPhotos
                 }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16)
+            if !showsMemories, coverColumns == 2 {
+                randomPhotos
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+            }
             VStack(alignment: .leading, spacing: 12) {
                 Text("Topics").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: [.init(.adaptive(minimum: 145), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: topicColumns, spacing: 12) {
                     topic("Mountains", icon: "mountain.2")
                     topic("Seaside", icon: "water.waves")
                     topic("Sunset", icon: "sunset")
@@ -1365,6 +1397,7 @@ private struct ExploreOverview: View {
                     topic("Food", icon: "fork.knife")
                     topic("Pets", icon: "pawprint")
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { topicWidth = $0 }
             }.padding()
         }
         .navigationTitle("Explore")
@@ -1377,7 +1410,16 @@ private struct ExploreOverview: View {
         .accessibilityIdentifier("explore-root")
     }
 
-    private func cover(_ title: String, icon: String, asset: LibraryCoverAsset?) -> some View {
+    private var randomPhotos: some View {
+        NavigationLink {
+            LibraryRandomPhotosView(source: source, media: media, assetDetails: assetDetails,
+                                    presentations: context.viewerPresentations)
+        } label: {
+            cover("Random photos", icon: "shuffle", asset: nil, wide: coverColumns == 2 && !showsMemories)
+        }
+    }
+
+    private func cover(_ title: String, icon: String, asset: LibraryCoverAsset?, wide: Bool = false) -> some View {
         ZStack(alignment: .bottomLeading) {
             RoundedRectangle(cornerRadius: 20).fill(Color.accentColor.gradient)
             if let asset {
@@ -1391,7 +1433,7 @@ private struct ExploreOverview: View {
             LinearGradient(colors: [.clear, .black.opacity(0.66)], startPoint: .center, endPoint: .bottom)
             Text(L10n.string(title)).font(.headline).foregroundStyle(.white).padding(14)
         }
-        .aspectRatio(1.15, contentMode: .fit)
+        .aspectRatio(wide ? 3 : 1.15, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 20))
     }
 
@@ -1405,7 +1447,8 @@ private struct ExploreOverview: View {
             Label(L10n.string(title), systemImage: icon)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14).frame(minHeight: 54)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+                .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 16))
+                .contentShape(.rect(cornerRadius: 16))
         }
     }
 }

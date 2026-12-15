@@ -70,7 +70,14 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     private(set) var metadataFailures = 0
     private(set) var enabled = false
     private(set) var revision = 0
-    private(set) var permission = LocalPhotoLibraryAccess.unknown
+    private(set) var permission = LocalPhotoLibraryAccess.unknown {
+        didSet {
+            if permission == .full || permission == .limited {
+                startedWithoutPhotoLibrary = false
+            }
+        }
+    }
+
     /// 当前语言只影响展示；保留原任务、源版本和账号代际。
     var status: String {
         L10n.text(statusMessage) + (statusSuffix.map { L10n.text($0) } ?? "")
@@ -105,6 +112,16 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
     @ObservationIgnored private let displayPersistence: any LocalPhotoDisplayAssociationPersisting
     @ObservationIgnored private let observeChanges: Bool
     @ObservationIgnored private let strictPhotoSourcePolicy: Bool
+
+    /// 账号从未接入当前设备图库时，浏览远端资源不应等待 PhotoKit。
+    /// 一旦本次会话接入过系统图库，撤权不能把已有本机来源自动切换到服务器。
+    private var startedWithoutPhotoLibrary = false
+
+    var browsesWithoutPhotoLibrary: Bool {
+        startedWithoutPhotoLibrary && permission != .full && permission != .limited
+            && access != .full && access != .limited && displayAssociationsAccess == nil
+            && associations.isEmpty && knownDisplayRemoteIDs.isEmpty && inventory.authorization == permission
+    }
 
     /// 未确认身份不能被解释为Immich-only。生产共享同步启用严格来源，测试可单独注入旧合同。
     var requiresConfirmedPhotoSource: Bool {
@@ -263,6 +280,8 @@ nonisolated struct LocalPhotoDisplayReadLease: Sendable {
         let changedScope = scope != nextScope
         self.manager = manager; managerGeneration = manager.generation; scope = nextScope
         if changedScope {
+            let current = inventory.authorization
+            startedWithoutPhotoLibrary = nextScope != nil && (current == .unknown || current == .denied)
             galleryAssociationCache = nil
             fullLibraryEvidenceRefreshRequested = false
             followsBackup = false

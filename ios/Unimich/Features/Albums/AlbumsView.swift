@@ -160,7 +160,10 @@ struct AlbumsView: View {
     }
 
     private var filtered: [AlbumSummary] {
-        let directory = directory
+        filtered(in: directory)
+    }
+
+    private func filtered(in directory: ForkAlbumDirectory?) -> [AlbumSummary] {
         let owner = accountScope?.userID ?? ""
         let matching = combined.filter { album in
             let matchesScope = switch contentScope {
@@ -209,6 +212,8 @@ struct AlbumsView: View {
                 } label: {
                     Label(category ?? L10n.string(forkCategory == nil ? "All partitions" : "默认"), systemImage: "square.grid.2x2")
                 }
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityIdentifier("album-category-filter")
                 Menu {
                     Picker("相簿分组", selection: $forkGroup) {
                         Text("全部分组").tag(String?.none)
@@ -220,6 +225,8 @@ struct AlbumsView: View {
                     Label(forkGroup.map { $0.isEmpty ? L10n.string("未分组") : directory.groupLabel($0) } ?? L10n.string("全部分组"),
                           systemImage: "folder")
                 }
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityIdentifier("album-group-filter")
                 if forkGroup != nil || forkCategory != nil {
                     Button("清除目录筛选", systemImage: "xmark.circle") { forkCategory = nil; forkGroup = nil }
                         .labelStyle(.iconOnly)
@@ -237,11 +244,6 @@ struct AlbumsView: View {
 
     private var canDismissSearchBySwipe: Bool {
         isSearchExpanded && listVisible && navigationPath.isEmpty && tabSelectionState.canActivateContent(in: .albums)
-    }
-
-    /// metrics提供当前窗口实际内容宽度；标题分行后的高度同时进入内容、滚动指示和原有锚定计算。
-    private func topClearance(for metrics: AlbumReflowMetrics) -> CGFloat {
-        headerLayout(for: metrics).contentTopClearance(windowTopInset: windowTopInset)
     }
 
     /// 控件行至少44点，并为当前文字行保留完整高度；不把动态字号塞回固定44高的UIKit分段框。
@@ -357,17 +359,17 @@ struct AlbumsView: View {
     /// 返回原有稳定相簿树；标题栏总高度同时用于内容留白、滚动指示和重排可用视口，查询/转场仍由原状态控制。
     private func albumContent(availableWidth: CGFloat, viewportHeight: CGFloat, labelHeight: CGFloat) -> some View {
         let metrics = AlbumReflowMetrics.overview(availableWidth: availableWidth, labelHeight: labelHeight)
-        let clearance = topClearance(for: metrics)
+        let directory = directory
+        let showFilters = directory.map { !$0.categories.isEmpty || !$0.groupNames.isEmpty } ?? false
+        let clearance = headerLayout(for: metrics).contentTopClearance(windowTopInset: windowTopInset)
+            + (showFilters ? headerRowHeight : 0)
         let request = reorderGeneration
-        let albums = filtered
+        let albums = filtered(in: directory)
         let openingHeight = metrics.height(count: albums.count, list: showsList)
         let openingStart = openingHeight - max(0, viewportHeight) * CGFloat(TimelineGridOrder.openingScreenCount)
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
-                    if let directory, !directory.categories.isEmpty || !directory.groupNames.isEmpty {
-                        albumDirectoryFilters(directory)
-                    }
                     if catalogUnavailable {
                         Button { Task { await loadSmartAlbums() } } label: {
                             Label("Smart album unavailable", systemImage: "arrow.clockwise")
@@ -391,7 +393,7 @@ struct AlbumsView: View {
                             ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
                                 let frame = metrics.frame(at: index, count: albums.count, list: showsList)
                                 albumLink(album, compact: showsList, progress: albumLayoutProgress,
-                                          metrics: metrics, proxy: proxy, generation: request,
+                                          metrics: metrics, clearance: clearance, proxy: proxy, generation: request,
                                           initiallyMounted: frame.maxY > openingStart)
                             }
                         }
@@ -534,7 +536,15 @@ struct AlbumsView: View {
             }
             .animation(nil, value: isSearchExpanded)
             .overlay(alignment: .top) {
-                albumHeader(metrics: metrics)
+                VStack(spacing: 0) {
+                    albumHeader(metrics: metrics)
+                    if showFilters, let directory {
+                        albumDirectoryFilters(directory)
+                            .frame(height: headerRowHeight)
+                            .disabled(!headerInteractionsEnabled)
+                    }
+                }
+                .background(.bar)
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -672,7 +682,7 @@ struct AlbumsView: View {
 
     /// album为真实相簿，compact/progress为原卡片向列表的布局端点/进度，metrics为当前窗口几何；proxy执行原滚动锚定。
     /// generation拒绝旧重排回调，initiallyMounted保留原首次挂载策略；返回稳定按钮，锚点只改用当前完整标题栏高度。
-    private func albumLink(_ album: AlbumSummary, compact: Bool, progress: CGFloat, metrics: AlbumReflowMetrics,
+    private func albumLink(_ album: AlbumSummary, compact: Bool, progress: CGFloat, metrics: AlbumReflowMetrics, clearance: CGFloat,
                            proxy: ScrollViewProxy, generation: Int, initiallyMounted: Bool) -> some View
     {
         Button { activateAlbum(album) } label: {
@@ -704,7 +714,7 @@ struct AlbumsView: View {
             guard generation == reorderGeneration else { return }
             reflowViewport.items[album.id] = geometry.frame
             if let anchor = reflowViewport.consumeMotionSample(albumID: album.id, size: geometry.size, generation: generation) {
-                let alignment = anchor.alignment(for: geometry.size.height, topClearance: topClearance(for: metrics))
+                let alignment = anchor.alignment(for: geometry.size.height, topClearance: clearance)
                 withTransaction(Transaction(animation: nil)) {
                     proxy.scrollTo(anchor.albumID, anchor: UnitPoint(x: 0.5, y: alignment))
                 }
@@ -1262,7 +1272,7 @@ private struct AlbumCard: View {
                 if album.id.hasPrefix("smart:") {
                     Label("Smart album", systemImage: "sparkles")
                 } else if let date = sort.date(in: album) {
-                    Text("\(album.countLabel) · \(date.formatted(.dateTime.month(.abbreviated).day().year()))")
+                    Text("\(album.countLabel) · \(date.formatted(.dateTime.month(.abbreviated).day().year().locale(L10n.locale)))")
                 } else {
                     Text(album.countLabel)
                 }
@@ -1527,5 +1537,12 @@ private struct AlbumMagnification: ViewModifier {
                     begin()
                 }
             }
+    }
+}
+
+@MainActor
+private extension AlbumSummary {
+    var countLabel: String {
+        assetCount == 1 ? L10n.string("1 item") : L10n.text("\(assetCount) items")
     }
 }

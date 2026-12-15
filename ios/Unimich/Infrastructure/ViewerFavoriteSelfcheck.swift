@@ -59,8 +59,12 @@
             checks["smallDragKeepsInfo"] = AssetViewerInfoGesture.targetVisibility(shown: true, translation: 5, predicted: 12)
             checks["invalidDragKeepsState"] = !AssetViewerInfoGesture.targetVisibility(shown: false, translation: .nan, predicted: -120)
             let rect = CGRect(x: 0, y: 0, width: 400, height: 400)
-            checks["infoImageDragCollapsesBeforeExit"] = AssetViewerVerticalDragRouting.resolve(lockedRoute: nil, translationHeight: 80,
-                                                                                                startLocation: CGPoint(x: 100, y: 100), mediaRect: rect, showsInfo: true) == .infoPanel
+            checks["infoImageDragDismissesViewer"] = AssetViewerVerticalDragRouting.resolve(
+                lockedRoute: nil, translationHeight: 80, startLocation: CGPoint(x: 100, y: 100), mediaRect: rect, showsInfo: true
+            ) == .viewerDismissal
+            checks["infoPanelDragCollapsesInfo"] = AssetViewerVerticalDragRouting.resolve(
+                lockedRoute: nil, translationHeight: 80, startLocation: CGPoint(x: 100, y: 500), mediaRect: rect, showsInfo: true
+            ) == .infoPanel
             checks["infoScrollKeepsOwnership"] = AssetViewerVerticalDragRouting.resolve(lockedRoute: nil, translationHeight: 80,
                                                                                         startLocation: CGPoint(x: 100, y: 500), mediaRect: rect, showsInfo: true, infoScrollDismissalBlocked: true) == .infoScroll
             checks["shortDownwardDragDoesNotExit"] = !AssetViewerDismissalGeometry.shouldComplete(translationHeight: 27, predictedEndTranslationHeight: 200)

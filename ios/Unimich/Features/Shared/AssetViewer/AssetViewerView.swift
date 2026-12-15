@@ -566,14 +566,20 @@ struct AssetViewerView: View {
                                     && !nativeDismissalController.isActive
                             },
                             infoSwipe: { translation, predicted in
-                                let start = CGPoint(x: selectedMediaRect.midX, y: selectedMediaRect.midY)
+                                // onAppear 捕获的是展开前的尺寸。收起信息时从当前面板起拖，避免误触图片上的退出手势。
+                                let media = self.selectedMediaRect(in: viewerRect, infoProgress: infoPresentationProgress, isLandscape: isLandscape)
+                                let start = if showsInfo {
+                                    isLandscape ? CGPoint(x: media.maxX + 24, y: media.midY) : CGPoint(x: media.midX, y: media.maxY + 24)
+                                } else {
+                                    CGPoint(x: media.midX, y: media.midY)
+                                }
                                 verticalDragChanged(translation: CGSize(width: 0, height: translation), startLocation: start,
                                                     viewportSize: fullRect.size, viewportOrigin: fullFrame.origin,
-                                                    viewerRect: viewerRect, mediaRect: selectedMediaRect)
+                                                    viewerRect: viewerRect, mediaRect: media)
                                 verticalDragEnded(translation: CGSize(width: 0, height: translation),
                                                   predictedEndTranslation: CGSize(width: 0, height: predicted), startLocation: start,
                                                   viewportSize: fullRect.size, viewportOrigin: fullFrame.origin,
-                                                  viewerRect: viewerRect, mediaRect: selectedMediaRect)
+                                                  viewerRect: viewerRect, mediaRect: media)
                                 return showsInfo
                             },
                             infoVisible: { showsInfo },

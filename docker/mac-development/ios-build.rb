@@ -149,7 +149,7 @@ class UnimichIOSBuild
             '-derivedDataPath', @dd, '-clonedSourcePackagesDirPath', @packages,
             '-packageCachePath', File.join(@shared, 'PackageCache'), '-disableAutomaticPackageResolution',
             '-skipPackageUpdates', '-showBuildTimingSummary', 'ONLY_ACTIVE_ARCH=YES', "ARCHS=#{@architecture}"]
-    args << 'CODE_SIGNING_ALLOWED=NO' if @options[:platform] == 'simulator'
+    # 保留 Xcode 默认的模拟器本地签名，登录会话需要钥匙串权限。
     with_slot { execute(args, File.join(@platform, 'build.log')) }
     raise 'Source changed during compilation. Rerun using an isolated worktree.' unless before == source_digest
     manifests = Dir.glob(File.join(@dd, 'Build/Products/*.xctestrun'))

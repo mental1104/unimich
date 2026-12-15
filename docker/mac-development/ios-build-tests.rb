@@ -154,7 +154,7 @@ class UnimichIOSBuildTests < Minitest::Test
     run_build('build', '--session', 'a', '--platform', 'device')
     assert_equal 3, builds.map { |c| c['dd'] }.uniq.length
     assert builds.all? { |c| c['dd'].start_with?(File.join(@root, '.cache/ios/sessions/')) }
-    refute builds.last['args'].include?('CODE_SIGNING_ALLOWED=NO')
+    refute builds.any? { |build| build['args'].include?('CODE_SIGNING_ALLOWED=NO') }
   end
 
   def test_failed_build_cannot_be_reused

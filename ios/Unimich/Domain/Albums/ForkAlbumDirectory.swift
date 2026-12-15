@@ -27,6 +27,7 @@ nonisolated struct ForkAlbumDirectory: Sendable {
     let categories: [Category]
     private var albumGroups: [String: String]
     private let labels: [String: String]
+    private let searchByGroup: [String: String]
     private let groupCategories: [String: String]
 
     init(state: State, albums: [Album]) {
@@ -34,6 +35,13 @@ nonisolated struct ForkAlbumDirectory: Sendable {
         labels = state.labels ?? [:]
         albumGroups = Dictionary(albums.map { ($0.id, ($0.customGroupName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) }, uniquingKeysWith: { first, _ in first })
         groupCategories = Dictionary(state.groups.map { ($0.groupName, $0.categoryId) }, uniquingKeysWith: { first, _ in first })
+        // 目录快照建立时解析一次分区与展示名，键入搜索时按组直接查找。
+        let names = Dictionary(state.categories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let labels = state.labels ?? [:]
+        searchByGroup = groupCategories.mapValues { names[$0] ?? "默认" }
+            .reduce(into: [:]) { result, pair in
+                result[pair.key] = "\(pair.value) \(labels[pair.key] ?? pair.key)"
+            }
     }
 
     var groupNames: [String] {
@@ -64,8 +72,7 @@ nonisolated struct ForkAlbumDirectory: Sendable {
 
     func searchText(albumID: String) -> String {
         let group = albumGroups[albumID] ?? ""
-        let category = categories.first { $0.id == groupCategories[group] }?.name ?? "默认"
-        return "\(category) \(groupLabel(group))"
+        return searchByGroup[group] ?? "默认 \(groupLabel(group))"
     }
 }
 

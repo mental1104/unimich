@@ -844,6 +844,7 @@ final class MediaLibraryController {
     private func localPhotoImageRequest(for descriptor: MediaRequestDescriptor, priority: ImageRequest.Priority,
                                         useSavedPhotos: Bool, viewerOriginal: Bool = false, isSpeculative: Bool = false) -> ImageRequest?
     {
+        guard !localMediaMatches.browsesWithoutPhotoLibrary else { return nil }
         let descriptor = descriptor.bucketedThumbnail
         #if DEBUG
             if descriptor.derivative == .thumbnail {
@@ -1141,6 +1142,7 @@ final class MediaLibraryController {
             try self.validateLocalMediaContext(scope: scope, accountGeneration: accountGeneration)
         }
         try validate()
+        guard !localMediaMatches.browsesWithoutPhotoLibrary else { return nil }
         let saved = localMediaMatches.association(assetID: assetID, revision: revision)
         let association: LocalMediaAssociation? = if let saved {
             saved
