@@ -1,3 +1,8 @@
+2026-12-16 | Web 照片详情独立构图信息按钮
+- 来源 dev b037b74a8，沿用官方 v3.4.2，未同步上游。AssetViewerNavBar 将尺子开关移到返回键旁并显示中英文标签，PhotoViewer 与 PortraitDistances 按照片留白避开工具栏。保留 Fork 人像构图按需查询、原权限和拍摄参数条件、对焦、复盘和探索入口。未改 API、SDK、数据库或原生端。
+- Mac mini 内置盘隔离构建 Web 3.4.2，Prettier、ESLint、tsc、svelte-check、生产构建通过。photo-review 与 photography-research 在 Chromium 模拟接口通过 16 项，覆盖 390 像素宽度、独立开关和探索进入详情。提前注册竖图样本解决横图复用干扰，另检查简中截图。Safari、真实图库和原生端未验证。
+- NAS SSH 超时且图库接口不可达，未传输或上线。已校验并保留 20261216-composition-button 构建包和摘要，清理约 215 MiB 隔离副本。若出现遮挡或操作回归，回退本次 Web 提交并重新构建。
+
 2026-12-16 | Web 人物详情一键移到人物页首位
 - 来源 dev d29f02f6e，沿用官方 v3.4.2，未同步上游。人物详情 +page.svelte 右上角新增移到首位按钮及简繁中、英文提示。people-preferences.ts 复用 Fork 账号排序和拖动写入队列，先读取完整顺序，再把当前 ID 移到最前，保留其他人物顺序，读取失败不写入。保留隐藏和筛选规则，不更改 API、SDK、数据库或原生端。
 - Mac mini 内置盘隔离构建 Web 3.4.2，保留已上线的 web-discovery-20261216 文件。Prettier、ESLint、tsc、svelte-check、生产构建通过。people-preferences.spec.ts 新增直达详情、重复点击、清空本地缓存后回访及继续拖动断言。真实账号写入、Safari 和原生客户端未验证。

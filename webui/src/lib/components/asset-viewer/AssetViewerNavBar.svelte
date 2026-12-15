@@ -26,7 +26,7 @@
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider, IconButton, Tooltip, type ActionItem } from '@immich/ui';
+  import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, Tooltip, type ActionItem } from '@immich/ui';
   import {
     mdiArrowLeft,
     mdiArrowRight,
@@ -121,8 +121,21 @@
   class="relative isolate flex h-16 place-items-center justify-between px-3 drop-shadow-[0_0_1px_rgba(0,0,0,0.4)] transition-transform duration-200"
 >
   <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-black/40 mask-smoothstep-to-bottom"></div>
-  <div class="dark">
+  <div class="dark flex shrink-0 items-center gap-2 pe-2">
     <ActionButton action={Close} />
+    {#if canReview && !asset.isEdited && !asset.exifInfo?.projectionType}
+      <button
+        type="button"
+        data-testid="viewer-thirds"
+        aria-pressed={review.showThirds}
+        title={$t('photoStudy.distances')}
+        class="flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black/50 px-3 text-sm font-medium text-white hover:bg-black/70 aria-pressed:bg-indigo-200 aria-pressed:text-indigo-950"
+        onclick={() => (review.showThirds = !review.showThirds)}
+      >
+        <Icon icon={mdiRulerSquare} size="18" />
+        {$t('photoStudy.compositionInfo')}
+      </button>
+    {/if}
   </div>
 
   <div
@@ -161,19 +174,6 @@
       />
     {/if}
     {#if canReview}
-      {#if !asset.isEdited && !asset.exifInfo?.projectionType}
-        <IconButton
-          icon={mdiRulerSquare}
-          data-testid="viewer-thirds"
-          aria-pressed={review.showThirds}
-          aria-label={$t('photoStudy.distances')}
-          title={$t('photoStudy.distances')}
-          color={review.showThirds ? 'primary' : 'secondary'}
-          shape="round"
-          variant={review.showThirds ? 'filled' : 'ghost'}
-          onclick={() => (review.showThirds = !review.showThirds)}
-        />
-      {/if}
       <IconButton
         icon={mdiGrid}
         aria-label={$t('composition_review.title')}

@@ -324,6 +324,7 @@
         {#if distances.data && !distances.isFetching}
           {#key asset.id}<PortraitDistances
               guide={distances.data}
+              readoutTop={Math.max(8, 72 - (containerHeight - overlaySize.height) / 2)}
               width={overlaySize.width}
               height={overlaySize.height}
             />{/key}

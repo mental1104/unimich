@@ -7,7 +7,8 @@
     guide: primary,
     width: w,
     height: h,
-  }: { bucket?: string; guide: PortraitGuide; width: number; height: number } = $props();
+    readoutTop = 8,
+  }: { bucket?: string; guide: PortraitGuide; width: number; height: number; readoutTop?: number } = $props();
   let scenic = $state(false);
   const g = $derived(scenic && primary.scenic ? primary.scenic : primary);
   const x = $derived(g.target.x * w),
@@ -125,7 +126,8 @@
     {/if}</svg
   >
   <div
-    class="pointer-events-none absolute inset-x-0 top-2 flex flex-wrap justify-center gap-1 font-medium text-white tabular-nums"
+    class="pointer-events-none absolute inset-x-0 flex flex-wrap justify-center gap-1 font-medium text-white tabular-nums"
+    style:top={readoutTop + 'px'}
     style:font-size={size + 'px'}
     data-testid="portrait-readout"
   >

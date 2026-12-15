@@ -162,11 +162,19 @@ test('focus boxes are visible without details and the toggle lasts until closing
   await expect(region).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const thirds = page.getByTestId('viewer-thirds');
+  await expect(thirds).toHaveText('photoStudy.compositionInfo');
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(thirds).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('portrait-distances')).toHaveCount(0);
   await expect(thirds).toHaveAttribute('aria-pressed', 'false');
   await thirds.click();
+  await expect(thirds).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.viewer.detailPanel).toHaveCount(0);
   await expect(page.getByTestId('portrait-readout')).toContainText('1.7%');
   await thirds.click();
   await expect(page.getByTestId('portrait-distances')).toHaveCount(0);
+  await page.setViewportSize(viewport);
 
   await app.viewer.infoButton.click();
   await expect(focus).toHaveAttribute('aria-checked', 'true');

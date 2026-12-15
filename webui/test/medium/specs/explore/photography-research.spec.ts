@@ -537,6 +537,13 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
       },
     });
   });
+  // 首次打开光影页就会加载同一张样片，提前注册竖图，避免复用横图缩略图。
+  await page.route('**/api/assets/*/thumbnail**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="teal"/></svg>',
+    }),
+  );
   await page.goto(Route.explore('lighting'));
   await expect(page.getByTestId('distribution')).toHaveAttribute('data-field', 'light');
   await expect(page.getByTestId('samples').getByTestId('evidence')).toHaveCount(1);
@@ -561,12 +568,6 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await expect(page.getByTestId('layout-pointLow')).toHaveAttribute('href', /pointLow/);
   await page.getByTestId('zone-precision').click();
   await expect(page.getByTestId('layout-pointNatural')).toHaveAttribute('href', /pointNatural/);
-  await page.route('**/api/assets/*/thumbnail**', (route) =>
-    route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="teal"/></svg>',
-    }),
-  );
   await page.getByTestId('shot-full').click();
   const hero = page.getByTestId('portrait-cover');
   await expect(hero).toBeVisible();
@@ -616,6 +617,7 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     .toBe(true);
   await page.getByTestId('evidence').click();
   await expect(page.locator('#immich-asset-viewer')).toBeVisible();
+  await expect(page.getByTestId('viewer-thirds')).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Escape');
   await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
   await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
