@@ -22,3 +22,11 @@ type HybridSearchStore interface {
 	// HybridSearchStructured 按已授权 query 的结构化范围组合 plan 与 embedding，保留 Fork offset。
 	HybridSearchStructured(context.Context, string, domain.StructuredSearch, string, domain.HybridSearchPlan) (domain.SearchPage, error)
 }
+
+type SemanticStore interface {
+	SemanticIDs(context.Context, string, bool, domain.SmartSearchRequest, string, int64, int64, bool) ([]string, error)
+	SemanticPrompts(context.Context, string, []string) ([]string, error)
+	SemanticStatus(context.Context, *bool) (domain.SemanticProgress, error)
+	SemanticFeedback(context.Context, string, string, string, *bool, bool) (bool, error)
+	UnifiedItems(context.Context, string, bool, domain.SmartSearchRequest, []string, bool) ([]domain.AssetDetail, error)
+}

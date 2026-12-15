@@ -1,3 +1,10 @@
+2026-12-15 | 语义向量离线富化与统一检索
+- dev 56f26b812 起步，快进至 450ddcd3b。沿用官方 v3.4.2，未同步上游。保留官方 DTO、参考图向量、现有 Worker 和统一检索权限。AGENTS.md 禁止用户请求直接或间接触发模型。server/internal/domain/semantic-v1.psv 共 368 词，10 词按样本开放正式识别，358 词暂为候选。新增 db/maintenance/semantic-v1.sql 与 semantic-places.sql，状态、配方、匹配和反馈独立，未修改迁移历史、用户标签或原片。
+- Go application、postgres、httpapi 改为离线文字查询及已存专题提示，去掉查询编码器和相簿名优先分流。Fork 增设候选、未收录提示、反馈、管理进度与暂停恢复，Web SearchResults 和 QueueGraph 接入。官方 SDK、iOS 未改。规则、测试条件、限制和运维见 server/docs/fork-unified-search.md。
+- Mac mini 隔离 PG 及 Go 测试覆盖分层、权限、筛选、增量、失败恢复、配方更新、旧接口和零编码。domain/application/httpapi race、Linux amd64 vet、Web ESLint、tsc、Svelte、Vite、Chromium 24 项通过。原生、官方客户端和生产新增上传未验证。真实样本有游戏画面干扰及人像、猫等漏召回，覆盖率不代表准确率。
+- NAS 先以 67320ed67 加本轮修改的 Worker r2 完成 162053/162053，剩余和失败均零，约 396 秒，新增约 105.73 MiB。全库资产校验和汇总不变，向量版本差异零。最终 450ddcd3b 加本轮变更，linux/amd64 offline-1215-worker-r3 与 offline-1215-api-r1、Web ab07c371fc50 健康。Safari Web App 3.4.2 停 ML 后中英文和候选 52–106 ms，恢复后未收录词 21 ms，管理页暂停恢复及别名分页通过。ML 已恢复。清理隔离库、样片和构建中间件，BuildKit 导出残留为零。
+- 查询异常或任务持续失败先暂停节点。NAS /volume2/docker/immich/offline-1215/ 下 previous.yml 和 worker.previous、部署目录 web-offline-20261215/previous.tar.gz 供恢复。保留新表与反馈，旧 API 需防止重新开放实时文字推理。
+
 2026-12-15 | 原生随机展开堆叠、人物空结果与短目录布局
 - 来源 dev 56f26b812，官方 v3.4.2，未同步上游。仅调整 Fork 自有 Swift 客户端及测试，沿用原 API、鉴权、偏好和图库范围，不改服务端、Web、数据库、官方客户端或备份。
 - BrowseFilters / LibraryMutationClient 在全库随机展开堆叠时省略 withStacked，避免搜索接口把堆叠成员全部排除；按时间查询继续传 false。BrowseView 在人物无结果且存在相簿排除时提供临时包含与恢复，显式操作仅改变当前页面的查询，星级、人物、媒体、账号权限仍然生效。PhotosView / TimelineSemanticCollectionView 让独立短目录紧跟标题，保留首页底部对齐。更新简中、英文及回归测试。

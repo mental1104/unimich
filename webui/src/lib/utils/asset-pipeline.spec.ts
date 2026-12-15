@@ -61,7 +61,12 @@ describe('asset processing graph', () => {
 describe('pipeline presentation', () => {
   it('reserves the main row for ingestion through thumbnails and separates side branches', () => {
     const single = pipelineNodes.filter(
-      ({ queue }) => !isSource(queue) && queue !== 'photography' && queue !== 'scenes' && queue !== 'fingerprints',
+      ({ queue }) =>
+        !isSource(queue) &&
+        queue !== 'semantic' &&
+        queue !== 'photography' &&
+        queue !== 'scenes' &&
+        queue !== 'fingerprints',
     );
     for (const compact of [false, true]) {
       for (const nodes of [pipelineNodes, single]) {
@@ -79,7 +84,12 @@ describe('pipeline presentation', () => {
 
   it('keeps face recognition horizontally aligned with detection when search branches split', () => {
     const single = pipelineNodes.filter(
-      ({ queue }) => !isSource(queue) && queue !== 'photography' && queue !== 'scenes' && queue !== 'fingerprints',
+      ({ queue }) =>
+        !isSource(queue) &&
+        queue !== 'semantic' &&
+        queue !== 'photography' &&
+        queue !== 'scenes' &&
+        queue !== 'fingerprints',
     );
     for (const compact of [false, true]) {
       for (const nodes of [pipelineNodes, single]) {
@@ -468,4 +478,14 @@ it('tracks the photography cohort independently and expires stopped helpers', ()
     ).state,
   ).toBe('unavailable');
   expect(pipelineRuntime(node, { ...snapshot, photographyError: true }, false).state).toBe('unavailable');
+});
+
+it('tracks offline semantics as an independent consumer of image embeddings', () => {
+  const node = { queue: 'semantic' } as const;
+  const semantic = { total: 9, completed: 7, failures: 0, retries: 2, paused: false };
+  const snapshot = { queues: [], timelineStale: false, semantic };
+  expect(nodeQueues(node.queue)).toEqual([]);
+  expect(getPipelineAncestors(node.queue).has(QueueName.SmartSearch)).toBe(true);
+  expect(pipelineRuntime(node, snapshot, false).waiting).toBe(2);
+  expect(pipelineRuntime(node, { ...snapshot, semantic: { ...semantic, paused: true } }, false).state).toBe('paused');
 });

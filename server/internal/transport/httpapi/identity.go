@@ -184,6 +184,9 @@ func New(photoEditWriter *application.PhotoEditWriter, photoEditCommitter *appli
 	s.route(r, "POST", "/api/search/smart", "asset.read", false, s.searchSmart)
 	s.route(r, "POST", "/api/fork/search/smart", "asset.read", false, s.searchForkSmart)
 	if s.unifiedSearch != nil {
+		s.route(r, "GET", "/api/admin/fork/semantic", "queue.read", true, s.semanticControl)
+		s.route(r, "PUT", "/api/admin/fork/semantic", "queue.update", true, s.semanticControl)
+		s.route(r, "PUT", "/api/fork/search/feedback", "asset.update", false, s.semanticFeedback)
 		s.route(r, "POST", "/api/fork/search/unified", "asset.read", false, s.searchUnified)
 		s.route(r, "DELETE", "/api/fork/search/unified", "asset.read", false, s.cancelUnifiedSearch)
 	}

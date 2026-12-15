@@ -1,0 +1,369 @@
+id|zh|en|aliases|category|role|source|prompt|negative|formal|candidate|version
+portrait|人像|portrait|人像照,人物,肖像,portraits|people|subject|clip|a photo of portrait||1|0.003|1
+group_photo|合照|group photo|合影,集体照|people|subject|clip|a photo of group photo||0.048|0.018|1
+selfie|自拍|selfie|自拍照|people|subject|clip|a photo of selfie||1|0.026|1
+person_from_behind|背影|person from behind|背面|people|subject|clip|a photo of person from behind||1|0.05541|1
+children|儿童|children|孩子,小孩,kids|people|subject|clip|a photo of children||1|0.02686|1
+baby|婴儿|baby|宝宝|people|subject|clip|a photo of baby||1|0.02417|1
+elderly_people|老人|elderly people|老年人|people|subject|clip|a photo of elderly people||1|0.02809|1
+two_people|双人照|two people|两个人|people|subject|clip|a photo of two people||1|0.03814|1
+crowd|人群|crowd|人海|people|subject|clip|a photo of crowd||1|0.04886|1
+smiling_face|笑脸|smiling face|微笑|people|subject|clip|a photo of smiling face||1|0.04168|1
+profile_portrait|侧脸|profile portrait|侧颜|people|subject|clip|a photo of profile portrait||1|0.01502|1
+human_silhouette|剪影|human silhouette|人影|people|subject|clip|a photo of human silhouette||1|0.0383|1
+full_body_portrait|全身照|full body portrait||people|subject|clip|a photo of full body portrait||1|0.02223|1
+upper_body_portrait|半身照|upper body portrait||people|subject|clip|a photo of upper body portrait||1|0.00833|1
+face_close_up|特写|face close up|大头照|people|subject|clip|a photo of face close up||1|0.04433|1
+hands|手|hands|手掌|people|subject|clip|a photo of hands||1|0.01008|1
+eyes|眼睛|eyes||people|subject|clip|a photo of eyes||1|0.03037|1
+face_mask|口罩|face mask||people|subject|clip|a photo of face mask||1|0.02351|1
+hat|帽子|hat||people|subject|clip|a photo of hat||1|0.02649|1
+glasses|眼镜|glasses||people|subject|clip|a photo of glasses||1|0.01163|1
+sunglasses|墨镜|sunglasses||people|subject|clip|a photo of sunglasses||1|0.001|1
+wedding_dress|婚纱|wedding dress||people|subject|clip|a photo of wedding dress||1|0.01485|1
+hanfu|汉服|hanfu||people|subject|clip|a photo of hanfu||1|0.03278|1
+uniform|制服|uniform||people|subject|clip|a photo of uniform||1|0.01404|1
+umbrella|雨伞|umbrella|伞|people|subject|clip|a photo of umbrella||1|0.03448|1
+cat|猫|cat|猫咪,小猫,喵星人,cats,kitty|animals|subject|clip|a photo of cat|a photo of a dog|0.06|0.027|1
+dog|狗|dog|狗狗,小狗,汪星人,dogs,puppy|animals|subject|clip|a photo of dog|a photo of a cat|1|0.015|2
+bird|鸟|bird|小鸟,飞鸟,birds|animals|subject|clip|a photo of bird|a photo of an airplane|1|0.023|1
+butterfly|蝴蝶|butterfly||animals|subject|clip|a photo of butterfly||1|0.0119|1
+bee|蜜蜂|bee||animals|subject|clip|a photo of bee||1|0.01573|1
+dragonfly|蜻蜓|dragonfly||animals|subject|clip|a photo of dragonfly||1|0.03877|1
+insect|昆虫|insect||animals|subject|clip|a photo of insect||1|0.04194|1
+horse|马|horse||animals|subject|clip|a photo of horse||1|0.0364|1
+cattle|牛|cattle|奶牛,cow|animals|subject|clip|a photo of cattle||1|0.04113|1
+sheep|羊|sheep|绵羊|animals|subject|clip|a photo of sheep||1|0.0512|1
+goat|山羊|goat||animals|subject|clip|a photo of goat||1|0.0353|1
+yak|牦牛|yak||animals|subject|clip|a photo of yak||1|0.04602|1
+deer|鹿|deer||animals|subject|clip|a photo of deer||1|0.00956|1
+rabbit|兔子|rabbit|兔|animals|subject|clip|a photo of rabbit||1|0.0289|1
+squirrel|松鼠|squirrel||animals|subject|clip|a photo of squirrel||1|0.02994|1
+monkey|猴子|monkey||animals|subject|clip|a photo of monkey||1|0.03569|1
+giant_panda|熊猫|giant panda|panda|animals|subject|clip|a photo of giant panda||1|0.0521|1
+bear|熊|bear||animals|subject|clip|a photo of bear||1|0.02512|1
+fox|狐狸|fox||animals|subject|clip|a photo of fox||1|0.03545|1
+lion|狮子|lion||animals|subject|clip|a photo of lion||1|0.0066|1
+tiger|老虎|tiger||animals|subject|clip|a photo of tiger||1|0.00382|1
+elephant|大象|elephant||animals|subject|clip|a photo of elephant||1|0.04803|1
+giraffe|长颈鹿|giraffe||animals|subject|clip|a photo of giraffe||1|0.01566|1
+camel|骆驼|camel||animals|subject|clip|a photo of camel||1|0.01814|1
+duck|鸭子|duck||animals|subject|clip|a photo of duck||1|0.0397|1
+swan|天鹅|swan||animals|subject|clip|a photo of swan||1|0.03573|1
+seagull|海鸥|seagull||animals|subject|clip|a photo of seagull||1|0.04009|1
+parrot|鹦鹉|parrot||animals|subject|clip|a photo of parrot||1|0.01889|1
+pigeon|鸽子|pigeon||animals|subject|clip|a photo of pigeon||1|0.04004|1
+eagle|鹰|eagle||animals|subject|clip|a photo of eagle||1|0.02138|1
+peacock|孔雀|peacock||animals|subject|clip|a photo of peacock||1|0.00563|1
+penguin|企鹅|penguin||animals|subject|clip|a photo of penguin||1|0.03299|1
+fish|鱼|fish||animals|subject|clip|a photo of fish||1|0.04758|1
+dolphin|海豚|dolphin||animals|subject|clip|a photo of dolphin||1|0.03284|1
+jellyfish|水母|jellyfish||animals|subject|clip|a photo of jellyfish||1|0.03329|1
+turtle|乌龟|turtle||animals|subject|clip|a photo of turtle||1|0.0389|1
+crab|螃蟹|crab||animals|subject|clip|a photo of crab||1|0.05077|1
+frog|青蛙|frog||animals|subject|clip|a photo of frog||1|0.0169|1
+snake|蛇|snake||animals|subject|clip|a photo of snake||1|0.04181|1
+pets|宠物|pets|萌宠|animals|subject|clip|a photo of pets||1|0.04813|1
+mountains|山|mountains|高山,群山,mountain|nature|scene|clip|a photo of mountains|a landscape photograph of clouds in the sky|0.063|0.032|1
+snow_covered_mountains|雪山|snow covered mountains|雪峰,雪顶,snow mountain,snowy mountains|nature|scene|clip|a photo of snow covered mountains|a landscape photograph of clouds in the sky|0.074|0.035|1
+glacier|冰川|glacier||nature|scene|clip|a photo of glacier||1|0.06862|1
+valley|山谷|valley|峡谷|nature|scene|clip|a photo of valley||1|0.05431|1
+cliff|悬崖|cliff||nature|scene|clip|a photo of cliff||1|0.06|1
+rocks|岩石|rocks|石头|nature|scene|clip|a photo of rocks||1|0.06201|1
+plateau|高原|plateau||nature|scene|clip|a photo of plateau||1|0.04988|1
+mountain_road|山路|mountain road||nature|scene|clip|a photo of mountain road||1|0.06968|1
+forest|森林|forest|树林,林子,woods|nature|scene|clip|a photo of forest||0.073|0.033|1
+pine_forest|松林|pine forest||nature|scene|clip|a photo of pine forest||1|0.04373|1
+bamboo_forest|竹林|bamboo forest||nature|scene|clip|a photo of bamboo forest||1|0.04463|1
+grassland|草原|grassland|草地,草甸|nature|scene|clip|a photo of grassland||1|0.05981|1
+desert|沙漠|desert||nature|scene|clip|a photo of desert||1|0.05409|1
+sand_dunes|沙丘|sand dunes||nature|scene|clip|a photo of sand dunes||1|0.04447|1
+oasis|绿洲|oasis||nature|scene|clip|a photo of oasis||1|0.05549|1
+ocean|海|ocean|海洋,大海,sea|nature|scene|clip|a photo of ocean||1|0.043|1
+lake|湖|lake|湖泊,湖水|nature|scene|clip|a photo of lake||0.086|0.044|1
+river|河|river|河流,江,江河|nature|scene|clip|a photo of river||1|0.0701|1
+stream|小溪|stream|溪水|nature|scene|clip|a photo of stream||1|0.06317|1
+waterfall|瀑布|waterfall|飞瀑|nature|scene|clip|a photo of waterfall||0.065|0.022|1
+pond|池塘|pond||nature|scene|clip|a photo of pond||1|0.07257|1
+wetland|湿地|wetland||nature|scene|clip|a photo of wetland||1|0.06058|1
+seashore|海边|seashore|海岸,海滨,coast|nature|scene|clip|a photo of seashore||1|0.05774|1
+beach|沙滩|beach|海滩|nature|scene|clip|a photo of beach||1|0.042|1
+island|海岛|island|岛屿|nature|scene|clip|a photo of island||1|0.06227|1
+waves|海浪|waves|浪花|nature|scene|clip|a photo of waves||1|0.03664|1
+coastal_rocks|礁石|coastal rocks||nature|scene|clip|a photo of coastal rocks||1|0.05969|1
+reflection|倒影|reflection|水中倒影|nature|scene|clip|a photo of reflection||1|0.03729|1
+underwater|水下|underwater||nature|scene|clip|a photo of underwater||1|0.08115|1
+cave|洞穴|cave||nature|scene|clip|a photo of cave||1|0.06779|1
+volcano|火山|volcano||nature|scene|clip|a photo of volcano||1|0.04112|1
+farmland|田野|farmland|农田|nature|scene|clip|a photo of farmland||1|0.03743|1
+rice_field|稻田|rice field||nature|scene|clip|a photo of rice field||1|0.01802|1
+terraced_fields|梯田|terraced fields||nature|scene|clip|a photo of terraced fields||1|0.03379|1
+tea_plantation|茶园|tea plantation||nature|scene|clip|a photo of tea plantation||1|0.01313|1
+flower_field|花海|flower field||nature|scene|clip|a photo of flower field||1|0.03727|1
+snowy_landscape|雪地|snowy landscape|积雪|nature|scene|clip|a photo of snowy landscape||1|0.06381|1
+blue_sky|蓝天|blue sky|晴空|sky|scene|clip|a photo of blue sky||1|0.048|1
+white_clouds|白云|white clouds|云朵,云,clouds|sky|scene|clip|a photo of white clouds||1|0.04598|1
+sea_of_clouds|云海|sea of clouds||sky|scene|clip|a photo of sea of clouds||1|0.06949|1
+sunrise|日出|sunrise|朝阳,日出时分|sky|scene|clip|a photo of sunrise|a photo of sunset|1|0.05215|1
+sunset|日落|sunset|夕阳,落日,晚霞|sky|scene|clip|a photo of sunset|a photo of sunrise|1|0.03369|1
+dusk|黄昏|dusk|傍晚|sky|scene|clip|a photo of dusk||1|0.05856|1
+dawn|清晨|dawn|黎明|sky|scene|clip|a photo of dawn||1|0.0527|1
+rainbow|彩虹|rainbow||sky|scene|clip|a photo of rainbow||1|0.02783|1
+starry_sky|星空|starry sky|星星,stars|sky|scene|clip|a photo of starry sky||1|0.04019|1
+milky_way|银河|milky way||sky|scene|clip|a photo of milky way||1|0.02539|1
+moon|月亮|moon|月球,月色|sky|scene|clip|a photo of moon||1|0.0485|1
+sun|太阳|sun||sky|scene|clip|a photo of sun||1|0.04994|1
+sunlight|阳光|sunlight|太阳光|sky|scene|clip|a photo of sunlight||1|0.04677|1
+sunbeams|光束|sunbeams|丁达尔效应|sky|scene|clip|a photo of sunbeams||1|0.03037|1
+aurora|极光|aurora|北极光|sky|scene|clip|a photo of aurora||1|0.03234|1
+storm_clouds|乌云|storm clouds||sky|scene|clip|a photo of storm clouds||1|0.04693|1
+fog|雾|fog|大雾,雾气,mist|sky|scene|clip|a photo of fog||1|0.05381|1
+rain|下雨|rain|雨天,雨|sky|scene|clip|a photo of rain||1|0.04718|1
+raindrops|雨滴|raindrops||sky|scene|clip|a photo of raindrops||1|0.02992|1
+falling_snow|下雪|falling snow|飘雪,雪花,snowfall|sky|scene|clip|a photo of falling snow||1|0.06089|1
+lightning|闪电|lightning||sky|scene|clip|a photo of lightning||1|0.02846|1
+thunderstorm|雷暴|thunderstorm||sky|scene|clip|a photo of thunderstorm||1|0.05011|1
+night_scenery|夜景|night scenery|夜晚,夜色,night|sky|scene|clip|a photo of night scenery||1|0.07671|1
+fireworks|烟花|fireworks|焰火|sky|scene|clip|a photo of fireworks||1|0.05599|1
+golden_sunlit_snow_peaks|日照金山|golden sunlit snow peaks|金山|sky|scene|clip|a photo of golden sunlit snow peaks||1|0.03972|1
+tree|树|tree|树木,大树|plants|presence|clip|a photo of tree||1|0.05544|1
+flowers|花|flowers|花卉,鲜花,花朵,flower|plants|presence|clip|a photo of flowers||0.055|0.018|1
+cherry_blossom|樱花|cherry blossom||plants|presence|clip|a photo of cherry blossom||1|0.01829|1
+peach_blossom|桃花|peach blossom||plants|presence|clip|a photo of peach blossom||1|0.01245|1
+plum_blossom|梅花|plum blossom||plants|presence|clip|a photo of plum blossom||1|0.02405|1
+rose|玫瑰|rose||plants|presence|clip|a photo of rose||1|0.00632|1
+lotus_flower|荷花|lotus flower|莲花|plants|presence|clip|a photo of lotus flower||1|0.001|1
+water_lily|睡莲|water lily||plants|presence|clip|a photo of water lily||1|0.01571|1
+sunflower|向日葵|sunflower||plants|presence|clip|a photo of sunflower||1|0.00634|1
+tulip|郁金香|tulip||plants|presence|clip|a photo of tulip||1|0.001|1
+rapeseed_flowers|油菜花|rapeseed flowers||plants|presence|clip|a photo of rapeseed flowers||1|0.02637|1
+chrysanthemum|菊花|chrysanthemum||plants|presence|clip|a photo of chrysanthemum||1|0.04991|1
+orchid|兰花|orchid||plants|presence|clip|a photo of orchid||1|0.001|1
+bouquet|花束|bouquet||plants|presence|clip|a photo of bouquet||1|0.01581|1
+red_autumn_leaves|红叶|red autumn leaves|枫叶|plants|presence|clip|a photo of red autumn leaves||1|0.001|1
+ginkgo|银杏|ginkgo||plants|presence|clip|a photo of ginkgo||1|0.04902|1
+green_leaves|绿叶|green leaves||plants|presence|clip|a photo of green leaves||1|0.02135|1
+fallen_leaves|落叶|fallen leaves||plants|presence|clip|a photo of fallen leaves||1|0.02602|1
+palm_tree|棕榈树|palm tree||plants|presence|clip|a photo of palm tree||1|0.01395|1
+cactus|仙人掌|cactus||plants|presence|clip|a photo of cactus||1|0.001|1
+succulent_plants|多肉|succulent plants||plants|presence|clip|a photo of succulent plants||1|0.00885|1
+mushroom|蘑菇|mushroom||plants|presence|clip|a photo of mushroom||1|0.04874|1
+potted_plant|盆栽|potted plant||plants|presence|clip|a photo of potted plant||1|0.00982|1
+park|公园|park||place|scene|clip|a photo of park||1|0.07048|1
+garden|花园|garden||place|scene|clip|a photo of garden||1|0.04006|1
+temple|寺庙|temple|寺院,庙|place|scene|clip|a photo of temple||1|0.03227|1
+church|教堂|church||place|scene|clip|a photo of church||1|0.03121|1
+mosque|清真寺|mosque||place|scene|clip|a photo of mosque||1|0.01733|1
+pagoda|塔|pagoda||place|scene|clip|a photo of pagoda||1|0.03352|1
+palace|宫殿|palace||place|scene|clip|a photo of palace||1|0.03437|1
+historic_town|古镇|historic town|古城|place|scene|clip|a photo of historic town||1|0.02998|1
+castle|城堡|castle||place|scene|clip|a photo of castle||1|0.04604|1
+great_wall_of_china|长城|great wall of china||place|scene|clip|a photo of great wall of china||1|0.03456|1
+statue|雕塑|statue|雕像|place|scene|clip|a photo of statue||1|0.05581|1
+bridge|桥|bridge|大桥|place|scene|clip|a photo of bridge||1|0.05923|1
+lighthouse|灯塔|lighthouse||place|scene|clip|a photo of lighthouse||1|0.02305|1
+windmill|风车|windmill||place|scene|clip|a photo of windmill||1|0.01882|1
+fountain|喷泉|fountain||place|scene|clip|a photo of fountain||1|0.04556|1
+plaza|广场|plaza||place|scene|clip|a photo of plaza||1|0.04524|1
+street|街道|street|街景,街头,马路|place|scene|clip|a photo of street||1|0.04015|1
+alley|小巷|alley|巷子|place|scene|clip|a photo of alley||1|0.04646|1
+highway|公路|highway|道路,road|place|scene|clip|a photo of highway||1|0.05659|1
+tunnel|隧道|tunnel||place|scene|clip|a photo of tunnel||1|0.04011|1
+city_skyline|天际线|city skyline|城市天际线|place|scene|clip|a photo of city skyline||1|0.04636|1
+city|城市|city|都市|place|scene|clip|a photo of city||1|0.04722|1
+skyscrapers|高楼|skyscrapers|摩天大楼|place|scene|clip|a photo of skyscrapers||1|0.04515|1
+architecture|建筑|architecture|建筑物,building|place|scene|clip|a photo of architecture||1|0.01456|1
+rooftop|屋顶|rooftop||place|scene|clip|a photo of rooftop||1|0.02791|1
+village|村庄|village|乡村,农村|place|scene|clip|a photo of village||1|0.04127|1
+farm|农场|farm||place|scene|clip|a photo of farm||1|0.03884|1
+harbor|港口|harbor|码头|place|scene|clip|a photo of harbor||1|0.04928|1
+airport|机场|airport|航站楼|place|scene|clip|a photo of airport||1|0.04056|1
+train_station|车站|train station|火车站,高铁站|place|scene|clip|a photo of train station||1|0.03125|1
+subway_station|地铁站|subway station||place|scene|clip|a photo of subway station||1|0.0364|1
+bus_stop|公交站|bus stop||place|scene|clip|a photo of bus stop||1|0.0432|1
+parking_lot|停车场|parking lot||place|scene|clip|a photo of parking lot||1|0.05823|1
+hotel_room|酒店|hotel room|宾馆|place|scene|clip|a photo of hotel room||1|0.01854|1
+restaurant|餐厅|restaurant|饭店|place|scene|clip|a photo of restaurant||1|0.02998|1
+cafe|咖啡馆|cafe|咖啡店|place|scene|clip|a photo of cafe||1|0.02696|1
+shopping_mall|商场|shopping mall||place|scene|clip|a photo of shopping mall||1|0.02895|1
+supermarket|超市|supermarket||place|scene|clip|a photo of supermarket||1|0.03436|1
+market|市场|market|集市|place|scene|clip|a photo of market||1|0.04069|1
+night_market|夜市|night market||place|scene|clip|a photo of night market||1|0.0573|1
+school|学校|school|校园|place|scene|clip|a photo of school||1|0.01598|1
+classroom|教室|classroom||place|scene|clip|a photo of classroom||1|0.02636|1
+library|图书馆|library||place|scene|clip|a photo of library||1|0.02543|1
+museum|博物馆|museum||place|scene|clip|a photo of museum||1|0.03237|1
+art_gallery|美术馆|art gallery||place|scene|clip|a photo of art gallery||1|0.01878|1
+amusement_park|游乐园|amusement park||place|scene|clip|a photo of amusement park||1|0.05348|1
+zoo|动物园|zoo||place|scene|clip|a photo of zoo||1|0.05325|1
+aquarium|水族馆|aquarium||place|scene|clip|a photo of aquarium||1|0.05615|1
+stadium|体育场|stadium||place|scene|clip|a photo of stadium||1|0.03971|1
+sports_field|球场|sports field||place|scene|clip|a photo of sports field||1|0.05724|1
+swimming_pool|游泳池|swimming pool|泳池|place|scene|clip|a photo of swimming pool||1|0.03558|1
+hospital|医院|hospital||place|scene|clip|a photo of hospital||1|0.01969|1
+office|办公室|office||place|scene|clip|a photo of office||1|0.03895|1
+living_room|客厅|living room||place|scene|clip|a photo of living room||1|0.03285|1
+bedroom|卧室|bedroom||place|scene|clip|a photo of bedroom||1|0.03556|1
+kitchen|厨房|kitchen||place|scene|clip|a photo of kitchen||1|0.02515|1
+bathroom|浴室|bathroom||place|scene|clip|a photo of bathroom||1|0.03227|1
+balcony|阳台|balcony||place|scene|clip|a photo of balcony||1|0.03423|1
+window|窗户|window||place|scene|clip|a photo of window||1|0.03341|1
+stairs|楼梯|stairs||place|scene|clip|a photo of stairs||1|0.03998|1
+elevator|电梯|elevator||place|scene|clip|a photo of elevator||1|0.01412|1
+exhibition|展览|exhibition||place|scene|clip|a photo of exhibition||1|0.04557|1
+stage|舞台|stage||place|scene|clip|a photo of stage||1|0.08661|1
+hiking|徒步|hiking|登山,爬山|activity|scene|clip|a photo of hiking||1|0.05926|1
+camping|露营|camping|野营|activity|scene|clip|a photo of camping||1|0.02802|1
+tent|帐篷|tent||activity|scene|clip|a photo of tent||1|0.02154|1
+travel|旅行|travel|旅游,出游|activity|scene|clip|a photo of travel||1|0.03146|1
+picnic|野餐|picnic||activity|scene|clip|a photo of picnic||1|0.02794|1
+cycling|骑行|cycling|骑车|activity|scene|clip|a photo of cycling||1|0.01595|1
+running|跑步|running||activity|scene|clip|a photo of running||1|0.04196|1
+marathon|马拉松|marathon||activity|scene|clip|a photo of marathon||1|0.01086|1
+skiing|滑雪|skiing||activity|scene|clip|a photo of skiing||1|0.04753|1
+skateboarding|滑板|skateboarding||activity|scene|clip|a photo of skateboarding||1|0.03951|1
+rock_climbing|攀岩|rock climbing||activity|scene|clip|a photo of rock climbing||1|0.07302|1
+swimming|游泳|swimming||activity|scene|clip|a photo of swimming||1|0.05987|1
+surfing|冲浪|surfing||activity|scene|clip|a photo of surfing||1|0.0364|1
+scuba_diving|潜水|scuba diving||activity|scene|clip|a photo of scuba diving||1|0.02339|1
+fishing|钓鱼|fishing||activity|scene|clip|a photo of fishing||1|0.0504|1
+rowing|划船|rowing||activity|scene|clip|a photo of rowing||1|0.02892|1
+gym_workout|健身|gym workout||activity|scene|clip|a photo of gym workout||1|0.001|1
+yoga|瑜伽|yoga||activity|scene|clip|a photo of yoga||1|0.00458|1
+basketball|篮球|basketball||activity|scene|clip|a photo of basketball||1|0.00745|1
+soccer|足球|soccer|football|activity|scene|clip|a photo of soccer||1|0.01972|1
+badminton|羽毛球|badminton||activity|scene|clip|a photo of badminton||1|0.02239|1
+table_tennis|乒乓球|table tennis||activity|scene|clip|a photo of table tennis||1|0.01444|1
+tennis|网球|tennis||activity|scene|clip|a photo of tennis||1|0.03973|1
+dancing|跳舞|dancing||activity|scene|clip|a photo of dancing||1|0.04606|1
+concert|演唱会|concert|音乐会,现场演出|activity|scene|clip|a photo of concert||1|0.06778|1
+wedding|婚礼|wedding|婚宴,结婚|activity|scene|clip|a photo of wedding||1|0.03172|1
+birthday_party|生日|birthday party|过生日,birthday|activity|scene|clip|a photo of birthday party||1|0.001|1
+dinner_party|聚餐|dinner party|聚会|activity|scene|clip|a photo of dinner party||1|0.001|1
+graduation|毕业典礼|graduation|毕业照|activity|scene|clip|a photo of graduation||1|0.001|1
+chinese_new_year|春节|chinese new year|过年|activity|scene|clip|a photo of chinese new year||1|0.07294|1
+christmas|圣诞节|christmas|圣诞|activity|scene|clip|a photo of christmas||1|0.0157|1
+lanterns|灯笼|lanterns||activity|scene|clip|a photo of lanterns||1|0.03651|1
+campfire|篝火|campfire||activity|scene|clip|a photo of campfire||1|0.03515|1
+barbecue|烧烤|barbecue|bbq|activity|scene|clip|a photo of barbecue||1|0.001|1
+person_taking_photos|摄影|person taking photos|拍照|activity|scene|clip|a photo of person taking photos||1|0.07484|1
+reading|读书|reading||activity|scene|clip|a photo of reading||1|0.03062|1
+cooking|烹饪|cooking||activity|scene|clip|a photo of cooking||1|0.04332|1
+meeting|会议|meeting||activity|scene|clip|a photo of meeting||1|0.02499|1
+music_festival|露天音乐节|music festival||activity|scene|clip|a photo of music festival||1|0.03953|1
+food|美食|food|食物,吃的,菜肴|food|subject|clip|a photo of food||0.042|0.021|1
+coffee|咖啡|coffee|拿铁|food|subject|clip|a photo of coffee||1|0.03097|1
+bubble_tea|奶茶|bubble tea||food|subject|clip|a photo of bubble tea||1|0.01481|1
+tea|茶|tea||food|subject|clip|a photo of tea||1|0.02764|1
+drinks|饮料|drinks||food|subject|clip|a photo of drinks||1|0.01366|1
+beer|啤酒|beer||food|subject|clip|a photo of beer||1|0.0042|1
+wine|葡萄酒|wine|红酒|food|subject|clip|a photo of wine||1|0.00596|1
+cocktail|鸡尾酒|cocktail||food|subject|clip|a photo of cocktail||1|0.001|1
+cake|蛋糕|cake|生日蛋糕|food|subject|clip|a photo of cake||1|0.02732|1
+dessert|甜品|dessert|甜点|food|subject|clip|a photo of dessert||1|0.00142|1
+ice_cream|冰淇淋|ice cream|冰激凌|food|subject|clip|a photo of ice cream||1|0.02082|1
+bread|面包|bread||food|subject|clip|a photo of bread||1|0.01594|1
+chocolate|巧克力|chocolate||food|subject|clip|a photo of chocolate||1|0.0198|1
+fruit|水果|fruit||food|subject|clip|a photo of fruit||1|0.0081|1
+apple_fruit|苹果|apple fruit||food|subject|clip|a photo of apple fruit||1|0.001|1
+banana|香蕉|banana||food|subject|clip|a photo of banana||1|0.01635|1
+watermelon|西瓜|watermelon||food|subject|clip|a photo of watermelon||1|0.001|1
+strawberry|草莓|strawberry||food|subject|clip|a photo of strawberry||1|0.01011|1
+grapes|葡萄|grapes||food|subject|clip|a photo of grapes||1|0.001|1
+vegetables|蔬菜|vegetables||food|subject|clip|a photo of vegetables||1|0.02472|1
+salad|沙拉|salad||food|subject|clip|a photo of salad||1|0.00919|1
+breakfast|早餐|breakfast||food|subject|clip|a photo of breakfast||1|0.02104|1
+noodles|面条|noodles|拉面|food|subject|clip|a photo of noodles||1|0.03759|1
+rice_bowl|米饭|rice bowl||food|subject|clip|a photo of rice bowl||1|0.02828|1
+dumplings|饺子|dumplings||food|subject|clip|a photo of dumplings||1|0.02535|1
+steamed_buns|包子|steamed buns||food|subject|clip|a photo of steamed buns||1|0.01374|1
+hot_pot|火锅|hot pot||food|subject|clip|a photo of hot pot||1|0.03549|1
+sushi|寿司|sushi||food|subject|clip|a photo of sushi||1|0.04081|1
+sashimi|刺身|sashimi||food|subject|clip|a photo of sashimi||1|0.03237|1
+seafood|海鲜|seafood||food|subject|clip|a photo of seafood||1|0.06558|1
+steak|牛排|steak||food|subject|clip|a photo of steak||1|0.01055|1
+fried_chicken|炸鸡|fried chicken||food|subject|clip|a photo of fried chicken||1|0.03228|1
+hamburger|汉堡|hamburger||food|subject|clip|a photo of hamburger||1|0.001|1
+pizza|披萨|pizza|比萨|food|subject|clip|a photo of pizza||1|0.03416|1
+sandwich|三明治|sandwich||food|subject|clip|a photo of sandwich||1|0.02061|1
+soup|汤|soup||food|subject|clip|a photo of soup||1|0.04626|1
+street_food|小吃|street food||food|subject|clip|a photo of street food||1|0.05266|1
+car|汽车|car|小汽车,轿车,车,cars|transport|presence|clip|a photo of car||1|0.03504|1
+bicycle|自行车|bicycle|单车,bike|transport|presence|clip|a photo of bicycle||1|0.00921|1
+motorcycle|摩托车|motorcycle|摩托|transport|presence|clip|a photo of motorcycle||1|0.02535|1
+electric_scooter|电动车|electric scooter||transport|presence|clip|a photo of electric scooter||1|0.001|1
+bus|公交车|bus|巴士|transport|presence|clip|a photo of bus||1|0.04326|1
+train|火车|train||transport|presence|clip|a photo of train||1|0.03684|1
+high_speed_train|高铁|high speed train||transport|presence|clip|a photo of high speed train||1|0.01964|1
+subway|地铁|subway||transport|presence|clip|a photo of subway||1|0.03173|1
+airplane|飞机|airplane|客机,plane|transport|presence|clip|a photo of airplane||1|0.04689|1
+airplane_wing|机翼|airplane wing||transport|presence|clip|a photo of airplane wing||1|0.04563|1
+helicopter|直升机|helicopter||transport|presence|clip|a photo of helicopter||1|0.001|1
+drone|无人机|drone||transport|presence|clip|a photo of drone||1|0.001|1
+boat|船|boat|船只,ship|transport|presence|clip|a photo of boat||1|0.0515|1
+sailboat|帆船|sailboat||transport|presence|clip|a photo of sailboat||1|0.02755|1
+cruise_ship|游轮|cruise ship||transport|presence|clip|a photo of cruise ship||1|0.02619|1
+hot_air_balloon|热气球|hot air balloon||transport|presence|clip|a photo of hot air balloon||1|0.03346|1
+cable_car|缆车|cable car||transport|presence|clip|a photo of cable car||1|0.01331|1
+truck|卡车|truck||transport|presence|clip|a photo of truck||1|0.03049|1
+camper_van|房车|camper van||transport|presence|clip|a photo of camper van||1|0.00287|1
+smartphone|手机|smartphone|手机设备,phone|life|presence|clip|a photo of smartphone||1|0.03711|1
+computer|电脑|computer||life|presence|clip|a photo of computer||1|0.06748|1
+laptop|笔记本电脑|laptop||life|presence|clip|a photo of laptop||1|0.04|1
+tablet_computer|平板电脑|tablet computer|ipad|life|presence|clip|a photo of tablet computer||1|0.00624|1
+computer_monitor|显示器|computer monitor||life|presence|clip|a photo of computer monitor||1|0.04684|1
+keyboard|键盘|keyboard||life|presence|clip|a photo of keyboard||1|0.0334|1
+computer_mouse|鼠标|computer mouse||life|presence|clip|a photo of computer mouse||1|0.0298|1
+headphones|耳机|headphones||life|presence|clip|a photo of headphones||1|0.00268|1
+camera|相机|camera|照相机|life|presence|clip|a photo of camera||1|0.01834|1
+camera_lens|镜头|camera lens||life|presence|clip|a photo of camera lens||1|0.00704|1
+tripod|三脚架|tripod||life|presence|clip|a photo of tripod||1|0.00277|1
+television|电视|television|电视机|life|presence|clip|a photo of television||1|0.05112|1
+wristwatch|手表|wristwatch||life|presence|clip|a photo of wristwatch||1|0.001|1
+speaker|音箱|speaker||life|presence|clip|a photo of speaker||1|0.001|1
+electronic_devices|电子设备|electronic devices||life|presence|clip|a photo of electronic devices||1|0.0402|1
+book|书|book|书籍|life|presence|clip|a photo of book||1|0.0238|1
+toys|玩具|toys||life|presence|clip|a photo of toys||1|0.04942|1
+plush_toy|玩偶|plush toy|公仔|life|presence|clip|a photo of plush toy||1|0.03955|1
+lego_bricks|乐高|lego bricks||life|presence|clip|a photo of lego bricks||1|0.0213|1
+guitar|吉他|guitar||life|presence|clip|a photo of guitar||1|0.00998|1
+piano|钢琴|piano||life|presence|clip|a photo of piano||1|0.01584|1
+shoes|鞋|shoes|鞋子|life|presence|clip|a photo of shoes||1|0.01789|1
+backpack|背包|backpack||life|presence|clip|a photo of backpack||1|0.00881|1
+suitcase|行李箱|suitcase||life|presence|clip|a photo of suitcase||1|0.02038|1
+gift|礼物|gift||life|presence|clip|a photo of gift||1|0.01234|1
+ring|戒指|ring||life|presence|clip|a photo of ring||1|0.00461|1
+jewelry|首饰|jewelry||life|presence|clip|a photo of jewelry||1|0.00275|1
+clothing|衣服|clothing||life|presence|clip|a photo of clothing||1|0.02625|1
+furniture|家具|furniture||life|presence|clip|a photo of furniture||1|0.01554|1
+bike_helmet|自行车头盔|bike helmet||life|presence|clip|a photo of bike helmet||1|0.001|1
+screenshot|截图|screenshot|截屏,屏幕截图,screenshots|media|scene|filename+clip|a photo of screenshot|a photograph of a computer monitor|0.086|0.056|1
+document|文档|document|文件,文稿|media|scene|clip|a photo of document||1|0.028|1
+menu|菜单|menu|菜谱|media|scene|clip|a photo of menu||1|0.02246|1
+invoice|发票|invoice||media|scene|clip|a photo of invoice||1|0.03427|1
+receipt|收据|receipt|小票|media|scene|clip|a photo of receipt||1|0.03878|1
+qr_code|二维码|qr code|二维码图片,qrcode|media|scene|clip|a photo of qr code||1|0.09378|1
+barcode|条形码|barcode||media|scene|clip|a photo of barcode||1|0.07996|1
+poster|海报|poster||media|scene|clip|a photo of poster||1|0.00983|1
+business_card|名片|business card||media|scene|clip|a photo of business card||1|0.001|1
+spreadsheet|表格|spreadsheet||media|scene|clip|a photo of spreadsheet||1|0.04163|1
+chart|图表|chart||media|scene|clip|a photo of chart||1|0.0413|1
+map|地图|map||media|scene|clip|a photo of map||1|0.04134|1
+train_ticket|车票|train ticket||media|scene|clip|a photo of train ticket||1|0.04074|1
+boarding_pass|登机牌|boarding pass||media|scene|clip|a photo of boarding pass||1|0.02246|1
+admission_ticket|门票|admission ticket||media|scene|clip|a photo of admission ticket||1|0.02429|1
+id_photo|证件照|id photo||media|scene|clip|a photo of id photo||1|0.05297|1
+handwritten_notes|手写笔记|handwritten notes|笔记|media|scene|clip|a photo of handwritten notes||1|0.03315|1
+whiteboard|白板|whiteboard||media|scene|clip|a photo of whiteboard||1|0.03201|1
+presentation_slide|幻灯片|presentation slide|ppt|media|scene|clip|a photo of presentation slide||1|0.001|1
+chat_screenshot|聊天记录|chat screenshot|聊天截图|media|scene|clip|a photo of chat screenshot||1|0.08156|1
+web_page|网页|web page||media|scene|clip|a photo of web page||1|0.06462|1
+video_game|游戏|video game|游戏截图|media|scene|clip|a photo of video game||1|0.08464|1
+comic|漫画|comic||media|scene|clip|a photo of comic||1|0.03057|1
+anime|动漫|anime|动画|media|scene|clip|a photo of anime||1|0.05999|1
+meme|表情包|meme||media|scene|clip|a photo of meme||1|0.0532|1
+illustration|插画|illustration||media|scene|clip|a photo of illustration||1|0.04664|1
+painting|绘画|painting||media|scene|clip|a photo of painting||1|0.03181|1
+black_and_white_photo|黑白照|black and white photo|黑白|media|scene|clip|a photo of black and white photo||1|0.03731|1
+panorama|全景|panorama||media|scene|clip|a photo of panorama||1|0.04374|1
+aerial_view|航拍|aerial view||media|scene|clip|a photo of aerial view||1|0.06353|1

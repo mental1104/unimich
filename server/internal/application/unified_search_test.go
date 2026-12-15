@@ -659,3 +659,55 @@ func TestUnifiedShuffleReferenceRevocation(t *testing.T) {
 		t.Fatal("revoked reference accepted")
 	}
 }
+
+type offlineFixture struct {
+	ports.SemanticStore
+	reads int
+}
+
+func (f *offlineFixture) SemanticIDs(_ context.Context, _ string, _ bool, q domain.SmartSearchRequest, after string, _ int64, _ int64, _ bool) ([]string, error) {
+	f.reads++
+	if after != "" || *q.Query == "not-indexed" {
+		return nil, nil
+	}
+	return []string{"a", "b", "c"}, nil
+}
+func (f *offlineFixture) UnifiedItems(_ context.Context, _ string, _ bool, _ domain.SmartSearchRequest, ids []string, _ bool) ([]domain.AssetDetail, error) {
+	var out []domain.AssetDetail
+	for _, id := range ids {
+		out = append(out, domain.AssetDetail{ID: id})
+	}
+	return out, nil
+}
+func TestOfflineQueriesNeverScheduleEncoding(t *testing.T) {
+	s, _, _, actor, q, _ := unifiedFixture(t)
+	f := &offlineFixture{}
+	s.smart.offline = f
+	calls := make(chan struct{}, 4)
+	s.encode = func(context.Context, domain.SmartSearchRequest) (string, bool, error) {
+		calls <- struct{}{}
+		return "", false, nil
+	}
+	first, e := s.Search(t.Context(), actor, q, "", false)
+	if e != nil || first.NextCursor == nil || len(first.Page.Items) != 2 {
+		t.Fatal(first, e)
+	}
+	second, e := s.Search(t.Context(), actor, q, *first.NextCursor, false)
+	if e != nil || second.NextCursor != nil {
+		t.Fatal(second, e)
+	}
+	q.Candidates = true
+	if _, e = s.Search(t.Context(), actor, q, *first.NextCursor, false); e == nil {
+		t.Fatal("cross-tier cursor")
+	}
+	q.Candidates = false
+	missing := "not-indexed"
+	q.Query = &missing
+	if _, e = s.Search(t.Context(), actor, q, "", false); e != nil {
+		t.Fatal(e)
+	}
+	s.Close()
+	if f.reads != 3 || len(calls) != 0 {
+		t.Fatal(f.reads, len(calls))
+	}
+}

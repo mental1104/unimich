@@ -32,6 +32,7 @@ type workerRoleOptions struct {
 // 构造不开放标准消费；调用Start完成配置，再Run监督，退出并排空后才可Close或释放外层pool。
 type workerRole struct {
 	capture       func(context.Context) error
+	semantic      func(context.Context) error
 	backfill      func(context.Context) error
 	standard      *standardWorker
 	consumers     *standardConsumers
@@ -83,6 +84,7 @@ func newWorkerRole(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, c
 	w.capture = func(ctx context.Context) error {
 		return runCapture(ctx, postgres.NewIdentityStore(pool), w.standard.metadata.captureFiles, w.standard.media.captureRenderer, options.Standard.Metadata.ExifTool)
 	}
+	w.semantic = func(ctx context.Context) error { return runSemantic(ctx, pool, w.standard.background.configuration) }
 	w.backfill = func(ctx context.Context) error {
 		return runPipelineBackfill(ctx, pool, client, w.standard.background.configuration)
 	}
@@ -205,7 +207,7 @@ func (w *workerRole) Run(ctx context.Context) error {
 		name string
 		run  func(context.Context) error
 	}{
-		{"capture-analysis", w.capture}, {"pipeline-backfill", w.backfill}, {"standard", w.consumers.Run}, {"timeline", w.timeline.Run}, {"references", w.references.Run}, {"fingerprints", w.fingerprints.Run},
+		{"semantic-enrichment", w.semantic}, {"capture-analysis", w.capture}, {"pipeline-backfill", w.backfill}, {"standard", w.consumers.Run}, {"timeline", w.timeline.Run}, {"references", w.references.Run}, {"fingerprints", w.fingerprints.Run},
 		{"video-load", func(ctx context.Context) error { return w.consumers.RunVideoGate(ctx, w.loads) }},
 	}
 	done := make(chan outcome, len(tasks))

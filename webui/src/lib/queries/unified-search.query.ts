@@ -15,6 +15,9 @@ export class UnifiedSearchError extends Error {
 }
 
 export type UnifiedResponse = {
+  concepts?: string[];
+  unindexed?: string[];
+  candidates?: boolean;
   albums: { items: AlbumResponseDto[] };
   assets: { items: AssetResponseDto[]; nextCursor?: string | null };
   phase: 'text' | 'semantic';
@@ -57,13 +60,14 @@ export async function fetchUnifiedSearch(
   cursor: string | undefined,
   signal: AbortSignal,
   retrySemantic = false,
+  candidates = false,
 ): Promise<UnifiedResponse> {
   const response = await fetch(`${getBaseUrl()}/fork/search/unified`, {
     method: 'POST',
     credentials: 'include',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...terms, unifiedCursor: cursor, retrySemantic }),
+    body: JSON.stringify({ ...terms, unifiedCursor: cursor, retrySemantic, candidates }),
   });
   if (!response.ok) throw new UnifiedSearchError(response.status);
   return response.json();
@@ -78,4 +82,14 @@ export async function cancelUnifiedSearch(cursor: string): Promise<void> {
     body: JSON.stringify({ unifiedCursor: cursor }),
     signal: AbortSignal.timeout(1000),
   });
+}
+
+export async function semanticFeedback(assetId: string, term: string, action: string) {
+  const response = await fetch(getBaseUrl() + '/fork/search/feedback', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assetId, term, action }),
+  });
+  if (!response.ok) throw new UnifiedSearchError(response.status);
 }

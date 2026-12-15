@@ -163,19 +163,6 @@ func (s *UnifiedSearch) prepare(id string, expected int64) {
 	_ = s.cache.Finish(finish, id, lease, status)
 }
 func (s *SmartSearch) unifiedEmbedding(ctx context.Context, q domain.SmartSearchRequest) (string, bool, error) {
-	config, e := s.info.Configuration(ctx, "admin", false)
-	if e != nil {
-		return "", true, e
-	}
-	enabled, _ := configValue(config, "machineLearning", "enabled").(bool)
-	clip, _ := configValue(config, "machineLearning", "clip", "enabled").(bool)
-	if !enabled || !clip {
-		return "", false, nil
-	}
-	if e = s.configureModels(config); e != nil {
-		return "", true, e
-	}
-	model, _ := configValue(config, "machineLearning", "clip", "modelName").(string)
 	if q.AssetID != nil {
 		// 仅随机以图搜图进入此分支，创建会话和每次翻页都由 scope 核验参考图权限。
 		value, err := s.vectors.SmartSearchEmbedding(ctx, *q.AssetID)
@@ -187,8 +174,7 @@ func (s *SmartSearch) unifiedEmbedding(ctx context.Context, q domain.SmartSearch
 		}
 		return *value, true, nil
 	}
-	embedding, e := s.embedding(ctx, domain.Actor{}, q, model)
-	return embedding, true, e
+	return "", false, nil
 }
 func (s *UnifiedSearch) scope(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest) (domain.SmartSearchRequest, error) {
 	if actor.SharedLink != nil {
@@ -245,7 +231,9 @@ func (s *UnifiedSearch) session(ctx context.Context, actor domain.Actor, q domai
 		if e := s.cache.Create(ctx, *j); e != nil {
 			return nil, unifiedCursor{}, e
 		}
-		s.schedule(j)
+		if shuffleSeed(q) != nil || s.smart.offline == nil {
+			s.schedule(j)
+		}
 		if shuffleSeed(q) != nil {
 			return j, unifiedCursor{Session: j.ID, Phase: "semantic"}, nil
 		}
@@ -314,6 +302,15 @@ func (s *UnifiedSearch) Search(ctx context.Context, actor domain.Actor, input do
 	j, c, e := s.session(ctx, actor, q, token)
 	if e != nil {
 		return domain.UnifiedPage{}, e
+	}
+	if q.Query != nil && shuffleSeed(q) == nil && s.smart.offline != nil {
+		page, last, err := s.smart.offlinePage(ctx, actor, q, c.After, 0, size)
+		out := domain.UnifiedPage{Page: page, Phase: "text", SemanticStatus: "ready"}
+		if page.HasNext {
+			c.After = last
+			out.NextCursor = unifiedToken(j, c)
+		}
+		return out, err
 	}
 	if retry && c.Phase == "semantic" && j.Status == "failed" {
 		// Claim允许显式重试failed；只由当前持有租约的工作者清理旧的部分列表。
@@ -404,6 +401,13 @@ func (s *UnifiedSearch) LatestText(ctx context.Context, actor domain.Actor, q do
 	if e != nil {
 		return nil, e
 	}
+	if s.smart.offline != nil {
+		ids, e := s.smart.offline.SemanticIDs(ctx, actor.User.ID, smartElevated(actor), q, "", 0, 1, true)
+		if e != nil || len(ids) == 0 {
+			return nil, e
+		}
+		return &ids[0], nil
+	}
 	return s.store.UnifiedLatestText(ctx, actor.User.ID, smartElevated(actor), q)
 }
 
@@ -419,7 +423,13 @@ func (s *UnifiedSearch) prepareShuffle(ctx context.Context, j *domain.UnifiedSes
 	if j.Query.AssetID != nil && !enabled {
 		return errors.New("smart search disabled")
 	}
-	ids, err := s.store.UnifiedShuffleBase(ctx, j.Owner, j.Elevated, j.Query, embedding)
+	var ids []string
+	var err error
+	if j.Query.Query != nil && s.smart.offline != nil {
+		ids, err = s.smart.offline.SemanticIDs(ctx, j.Owner, j.Elevated, j.Query, "", 0, 1100001, false)
+	} else {
+		ids, err = s.store.UnifiedShuffleBase(ctx, j.Owner, j.Elevated, j.Query, embedding)
+	}
 	if err != nil {
 		return err
 	}

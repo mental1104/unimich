@@ -17,6 +17,7 @@ import (
 type exploreRecorder struct {
 	ports.IdentityStore
 	ports.SearchStore
+	ports.SemanticStore
 	calls       int
 	permissions []string
 	query       *domain.ExploreQuery
@@ -87,9 +88,7 @@ func TestForkExploreHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	enc := application.NewTextEmbeddings(t.Context(), nil, f, "explore", false)
-	defer enc.Close()
-	s.smartSearch = application.NewSmartSearch(s.search, nil, nil, nil, info, enc, nil, f, false, false)
+	s.smartSearch = application.NewSmartSearch(s.search, nil, nil, info, f)
 	if sharedRouteEnabled("POST", path) {
 		t.Fatal("explore enabled on a shared link")
 	}
@@ -139,7 +138,7 @@ func TestForkExploreHTTP(t *testing.T) {
 	for _, theme := range []string{"all", "night", "portrait", "mountains", "snow", "water", "plants", "animals", "architecture", "food"} {
 		raw := call(`{"mode":"page","theme":"`+theme+`","seed":4294967295,"anchor":"`+strings.ToUpper(id)+`","after":"`+after+`"}`, 200)
 		q := f.query
-		if q.Mode != "page" || q.Theme != theme || q.Seed != 4294967295 || q.After != after || q.Anchor != id || (theme == "all") != (len(q.Vectors) == 0) || f.calls != 21 {
+		if q.Mode != "page" || q.Theme != theme || q.Seed != 4294967295 || q.After != after || q.Anchor != id || (theme == "all") != (len(q.Vectors) == 0) || f.calls != 0 {
 			t.Fatal(q)
 		}
 		var page struct {
@@ -164,5 +163,54 @@ func TestForkExploreHTTP(t *testing.T) {
 		if !strings.Contains(raw, tc.empty) || strings.Contains(raw, `"next"`) {
 			t.Fatal(raw)
 		}
+	}
+}
+
+func (f *exploreRecorder) SemanticPrompts(_ context.Context, _ string, p []string) ([]string, error) {
+	out := make([]string, len(p))
+	for i := range out {
+		out[i] = "[1,0]"
+	}
+	return out, nil
+}
+
+type offlineRecorder struct {
+	*exploreRecorder
+	reads int
+}
+
+func (f *offlineRecorder) SemanticIDs(_ context.Context, owner string, _ bool, q domain.SmartSearchRequest, _ string, _ int64, _ int64, _ bool) ([]string, error) {
+	f.reads++
+	return []string{}, nil
+}
+func (f *offlineRecorder) UnifiedItems(context.Context, string, bool, domain.SmartSearchRequest, []string, bool) ([]domain.AssetDetail, error) {
+	return nil, nil
+}
+func TestSmartSearchOfflineHTTP(t *testing.T) {
+	f := &offlineRecorder{exploreRecorder: &exploreRecorder{permissions: []string{"asset.read"}}}
+	info, e := application.NewServerInfo(nil, nil, f, application.ServerEnvironment{}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	search := application.NewSearch(f, nil)
+	s := Server{identity: application.NewIdentity(f, nil, nil, nil), smartSearch: application.NewSmartSearch(search, nil, nil, info, f)}
+	r := chi.NewRouter()
+	r.Use(jsonBodyGuard)
+	s.route(r, "POST", "/api/search/smart", "asset.read", false, s.searchSmart)
+	s.route(r, "POST", "/api/fork/search/smart", "asset.read", false, s.searchForkSmart)
+	for _, path := range []string{"/api/search/smart", "/api/fork/search/smart"} {
+		for _, text := range []string{"猫", "snow mountain", "unindexed-xyz"} {
+			req := httptest.NewRequest("POST", path, strings.NewReader(`{"query":"`+text+`","size":10}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("x-api-key", "test")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != 200 || (w.Header().Get("X-Unimich-Semantic-Index") != "") != (text == "unindexed-xyz") {
+				t.Fatal(path, text, w.Code, w.Body.String())
+			}
+		}
+	}
+	if f.calls != 0 || f.reads != 6 {
+		t.Fatal(f.calls, f.reads)
 	}
 }

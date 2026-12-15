@@ -171,3 +171,20 @@ func (s *WorkerConfigurationLifecycle) applyConcurrency(ctx context.Context, con
 	}
 	return ctx.Err()
 }
+
+// SemanticEndpoints 复用 Worker 的可信端点配置，后台补词只在 ML 与 CLIP 同时启用时运行。
+func (s *ServerInfo) SemanticEndpoints(ctx context.Context) ([]string, error) {
+	cfg, e := s.WorkerConfiguration(ctx, true)
+	if e != nil {
+		return nil, e
+	}
+	policy, e := WorkerSmartSearchConfiguration(cfg)
+	if e != nil || !policy.Enabled {
+		return nil, e
+	}
+	if policy.ModelName != domain.SemanticModel {
+		return nil, errors.New("semantic model mismatch")
+	}
+	v, e := workerModelSettings(cfg)
+	return v.URLs, e
+}

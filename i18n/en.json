@@ -1,4 +1,20 @@
 {
+  "offlineSemantic": {
+    "node": "Semantic tags",
+    "hint": "Matches saved image vectors against the offline vocabulary.",
+    "vector": "Image embeddings",
+    "unknown": "No semantic index for these words. Showing text matches",
+    "show": "Review candidates",
+    "back": "Back to standard results",
+    "candidate": "Unconfirmed matches",
+    "accept": "Confirm",
+    "exclude": "Exclude",
+    "reset": "Reset feedback",
+    "retry": "Failed attempts",
+    "rule": "Spaces mean AND. Select one photo to correct a tag.",
+    "pause": "Pause",
+    "resume": "Resume or retry"
+  },
   "photoStudy": {
     "singleHit": "Only {corner}",
     "precise": "Explore lines and offsets",

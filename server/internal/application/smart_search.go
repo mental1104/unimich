@@ -9,35 +9,24 @@ import (
 	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"math"
-	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-	"unicode"
 )
 
-// SmartSearch 组合原权限/目录/中文/EXIF/向量分流，不把独立 Fork 分页混入官方单页契约。
-// 模型通信与缓存生命周期由装配层持有，数据库排序与 Unicode 规则分别通过固定端口提供。
+// SmartSearch 对文字仅访问离线索引，参考图沿用已有向量。
 type SmartSearch struct {
-	search               *Search
-	vectors              ports.SmartSearchStore
-	hybridStore          ports.HybridSearchStore
-	assets               *AssetRead
-	info                 *ServerInfo
-	embeddings           *TextEmbeddings
-	unicode              ports.SearchUnicode
-	multilingual, hybrid bool
-	models               ports.MachineLearningConfiguration
-	configMu             sync.Mutex
-	modelSettings        domain.MachineLearningEndpoints
-	configured           bool
+	search  *Search
+	vectors ports.SmartSearchStore
+
+	assets  *AssetRead
+	info    *ServerInfo
+	offline ports.SemanticStore
 }
 
-// NewSmartSearch 借用既有用例与端口；multilingual/hybrid 来自原环境开关，不从 HTTP 请求读取。
-func NewSmartSearch(search *Search, vectors ports.SmartSearchStore, hybridStore ports.HybridSearchStore, assets *AssetRead, info *ServerInfo, embeddings *TextEmbeddings, unicode ports.SearchUnicode, models ports.MachineLearningConfiguration, multilingual, hybrid bool) *SmartSearch {
-	return &SmartSearch{search: search, vectors: vectors, hybridStore: hybridStore, assets: assets, info: info, embeddings: embeddings, unicode: unicode, models: models, multilingual: multilingual, hybrid: hybrid}
+func NewSmartSearch(search *Search, vectors ports.SmartSearchStore, assets *AssetRead, info *ServerInfo, offline ports.SemanticStore) *SmartSearch {
+	return &SmartSearch{search: search, vectors: vectors, assets: assets, info: info, offline: offline}
 }
 
 // smartElevated 只检查当前会话有效 PIN，API Key 不继承用户在其他会话的提权。
@@ -107,11 +96,8 @@ func (s *SmartSearch) legacyScope(ctx context.Context, actor domain.Actor, q dom
 	return nil
 }
 
-// embedding 在 ctx 下优先编码原文字，否则先核对参考图读取权限再读取原向量；不允许查询绕过照片权限。
-func (s *SmartSearch) embedding(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest, model string) (string, error) {
-	if smartTruthy(q.Query) {
-		return s.embeddings.EncodeText(ctx, domain.TextEncodingRequest{ModelName: model, Query: *q.Query, Language: q.Language})
-	}
+// embedding 仅用于已有参考图向量。
+func (s *SmartSearch) embedding(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest) (string, error) {
 	if q.AssetID != nil {
 		allowed, e := s.assets.allowed(ctx, actor, *q.AssetID)
 		if e != nil {
@@ -132,23 +118,6 @@ func (s *SmartSearch) embedding(ctx context.Context, actor domain.Actor, q domai
 	return "", fault(domain.Invalid, "Either `query` or `queryAssetId` must be set")
 }
 
-// hybridPlan 在 ctx 下把原文字计划和同词国家别名绑定；不改变文字编码器接收的 query。
-func (s *SmartSearch) hybridPlan(ctx context.Context, text string) (domain.HybridSearchPlan, error) {
-	base, e := s.unicode.HybridQuery(ctx, text)
-	if e != nil {
-		return domain.HybridSearchPlan{}, e
-	}
-	out := domain.HybridSearchPlan{Query: base.Query, Terms: []domain.HybridSearchTerm{}}
-	for _, term := range base.Terms {
-		names, e := s.unicode.CountryNames(ctx, term)
-		if e != nil {
-			return out, e
-		}
-		out.Terms = append(out.Terms, domain.HybridSearchTerm{Text: term, CountryNames: names})
-	}
-	return out, nil
-}
-
 // Search 在 ctx 下依原顺序读取配置及执行分流；Fork 摘要在 EXIF 改写前计算，每页重新检查权限。
 func (s *SmartSearch) Search(ctx context.Context, actor domain.Actor, input domain.SmartSearchRequest) (domain.SmartSearchResult, error) {
 	q := input
@@ -156,9 +125,7 @@ func (s *SmartSearch) Search(ctx context.Context, actor domain.Actor, input doma
 	if e != nil {
 		return domain.SmartSearchResult{}, e
 	}
-	if e = s.configureModels(config); e != nil {
-		return domain.SmartSearchResult{}, e
-	}
+
 	enabled, _ := configValue(config, "machineLearning", "enabled").(bool)
 	clip, _ := configValue(config, "machineLearning", "clip", "enabled").(bool)
 	model, _ := configValue(config, "machineLearning", "clip", "modelName").(string)
@@ -189,55 +156,37 @@ func (s *SmartSearch) Search(ctx context.Context, actor domain.Actor, input doma
 		}
 	}
 	q = applySmartExif(q)
-	multi := s.multilingual && model == "nllb-clip-base-siglip__v1" && enabled
-	if !multi && smartTruthy(q.Query) && q.AssetID == nil && actor.SharedLink == nil && len(q.Legacy.AlbumIDs) == 0 && !smartHasField(q.Structured.Filter, "albumIds") {
-		ids, e := s.search.store.SearchAlbumText(ctx, actor.User.ID, *q.Query)
+
+	if smartTruthy(q.Query) {
+		if actor.SharedLink != nil {
+			return domain.SmartSearchResult{}, fault(domain.Forbidden, "Account required")
+		}
+		var offset int64
+		size := q.Legacy.Size
+		if q.IsStructured {
+			q.Structured, e = s.search.structuredScope(ctx, actor, q.Structured)
+			size = q.Structured.Size
+			if e == nil && q.Structured.Cursor != nil {
+				offset, e = decodeSearchOffset(*q.Structured.Cursor)
+			} else if q.Structured.Page != nil {
+				offset = (*q.Structured.Page - 1) * size
+			}
+		} else {
+			e = s.legacyScope(ctx, actor, q.Legacy)
+			offset = (max(q.Legacy.Page, 1) - 1) * size
+		}
 		if e != nil {
 			return domain.SmartSearchResult{}, e
 		}
-		if len(ids) > 0 {
-			seed := actor.User.ID + ":" + *q.Query
-			var result domain.SmartSearchResult
-			if q.IsStructured {
-				q.Structured.Filter = replaceSmartCondition(q.Structured.Filter, domain.SearchCondition{Field: "albumIds", Operator: "any", Value: domain.SearchValue{Kind: domain.SearchTexts, Texts: ids}}, true)
-				result, e = s.structuredPage(ctx, actor, q.Structured, seed)
-			} else {
-				q.Legacy.AlbumIDs = nil
-				q.Legacy.AlbumIDsAny = ids
-				q.Legacy.Seed = seed
-				if e = s.legacyScope(ctx, actor, q.Legacy); e == nil {
-					result.Page, e = s.search.store.SearchMetadata(ctx, actor.User.ID, smartElevated(actor), q.Legacy)
-					if result.Page.HasNext {
-						next := strconv.FormatInt(q.Legacy.Page+1, 10)
-						result.NextPage = &next
-					}
-				}
-			}
-			return wrapSmartContinuation(result, fingerprint), e
-		}
-	}
-	if !multi && smartTruthy(q.Query) && q.AssetID == nil && strings.ContainsFunc(*q.Query, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
-		structured := smartFilter(q)
-		terms := []domain.SearchCondition{}
-		for _, field := range []domain.SearchField{"description", "originalFileName", "originalPath", "ocr", "city", "state", "country"} {
-			operator := domain.SearchOperator("like")
-			if field == "ocr" {
-				operator = "matches"
-			}
-			terms = append(terms, domain.SearchCondition{Field: field, Operator: operator, Value: domain.SearchValue{Kind: domain.SearchText, Text: *q.Query}})
-		}
-		old := structured.Or
-		structured.Or = nil
-		for _, term := range terms {
-			if len(old) == 0 {
-				structured.Or = append(structured.Or, domain.SearchBranch{Conditions: []domain.SearchCondition{term}})
-			} else {
-				for _, branch := range old {
-					structured.Or = append(structured.Or, replaceSmartCondition(branch, term, true))
-				}
+		page, _, e := s.offlinePage(ctx, actor, q, "", offset, size)
+		result := smartNext(page, q.Structured, false)
+		if !q.IsStructured {
+			result = domain.SmartSearchResult{Page: page}
+			if page.HasNext {
+				v := strconv.FormatInt(max(1, q.Legacy.Page)+1, 10)
+				result.NextPage = &v
 			}
 		}
-		result, e := s.structuredPage(ctx, actor, structured, actor.User.ID+":"+*q.Query)
 		return wrapSmartContinuation(result, fingerprint), e
 	}
 	if !smartTruthy(q.Query) && q.AssetID == nil && q.IsStructured {
@@ -257,17 +206,9 @@ func (s *SmartSearch) Search(ctx context.Context, actor domain.Actor, input doma
 	if e != nil {
 		return domain.SmartSearchResult{}, e
 	}
-	embedding, e := s.embedding(ctx, actor, q, model)
+	embedding, e := s.embedding(ctx, actor, q)
 	if e != nil {
 		return domain.SmartSearchResult{}, e
-	}
-	var plan domain.HybridSearchPlan
-	useHybrid := s.hybrid && smartTruthy(q.Query)
-	if useHybrid {
-		plan, e = s.hybridPlan(ctx, *q.Query)
-		if e != nil {
-			return domain.SmartSearchResult{}, e
-		}
 	}
 	var result domain.SmartSearchResult
 	if q.IsStructured {
@@ -278,19 +219,11 @@ func (s *SmartSearch) Search(ctx context.Context, actor domain.Actor, input doma
 				return result, e
 			}
 		}
-		if useHybrid {
-			result.Page, e = s.hybridStore.HybridSearchStructured(ctx, actor.User.ID, scoped, embedding, plan)
-		} else {
-			result.Page, e = s.vectors.SmartSearchStructured(ctx, actor.User.ID, scoped, embedding)
-		}
+		result.Page, e = s.vectors.SmartSearchStructured(ctx, actor.User.ID, scoped, embedding)
 		result.Page.Offset = scoped.Offset
 		result = smartNext(result.Page, scoped, !q.Fork)
 	} else {
-		if useHybrid {
-			result.Page, e = s.hybridStore.HybridSearchLegacy(ctx, actor.User.ID, smartElevated(actor), q.Legacy, embedding, plan)
-		} else {
-			result.Page, e = s.vectors.SmartSearchLegacy(ctx, actor.User.ID, smartElevated(actor), q.Legacy, embedding)
-		}
+		result.Page, e = s.vectors.SmartSearchLegacy(ctx, actor.User.ID, smartElevated(actor), q.Legacy, embedding)
 		if result.Page.HasNext {
 			next := strconv.FormatInt(q.Legacy.Page+1, 10)
 			result.NextPage = &next
@@ -358,42 +291,31 @@ func wrapSmartContinuation(result domain.SmartSearchResult, fingerprint string) 
 	return result
 }
 
-// configureModels 将完整原配置投影为模型服务设置，相同设置保持已有健康状态与时钟，不修改数据库。
-func (s *SmartSearch) configureModels(config map[string]any) error {
-	var value struct {
-		Enabled bool     `json:"enabled"`
-		URLs    []string `json:"urls"`
-		Checks  struct {
-			Enabled           bool `json:"enabled"`
-			Interval, Timeout float64
-		} `json:"availabilityChecks"`
-	}
-	raw, e := json.Marshal(configValue(config, "machineLearning"))
+func (s *SmartSearch) offlinePage(ctx context.Context, actor domain.Actor, q domain.SmartSearchRequest, after string, offset, size int64) (domain.SearchPage, string, error) {
+	page := domain.SearchPage{Offset: offset}
+	ids, e := s.offline.SemanticIDs(ctx, actor.User.ID, smartElevated(actor), q, after, offset, size+1, false)
 	if e != nil {
-		return e
+		return page, "", e
 	}
-	if e = json.Unmarshal(raw, &value); e != nil {
-		return e
+	if int64(len(ids)) > size {
+		page.HasNext = true
+		ids = ids[:size]
+		after = ids[len(ids)-1]
 	}
-	settings := domain.MachineLearningEndpoints{Enabled: value.Enabled, URLs: value.URLs, AvailabilityEnabled: value.Checks.Enabled, Interval: time.Duration(value.Checks.Interval) * time.Millisecond, Timeout: time.Duration(value.Checks.Timeout) * time.Millisecond}
-	s.configMu.Lock()
-	defer s.configMu.Unlock()
-	if s.configured && reflect.DeepEqual(s.modelSettings, settings) {
-		return nil
-	}
-	if e = s.models.Configure(settings); e != nil {
-		return e
-	}
-	s.modelSettings = settings
-	s.configured = true
-	return nil
+	page.Items, e = s.offline.UnifiedItems(ctx, actor.User.ID, smartElevated(actor), q, ids, false)
+	return page, after, e
 }
-
-// Refresh 在 ctx 下处理原启动/配置事件；每次搜索也会核对新配置，因此离线通知不会固定住旧模型端点。
-func (s *SmartSearch) Refresh(ctx context.Context) error {
-	config, e := s.info.Configuration(ctx, "admin", false)
-	if e != nil {
-		return e
+func (s *SmartSearch) SemanticStatus(ctx context.Context, p *bool) (domain.SemanticProgress, error) {
+	return s.offline.SemanticStatus(ctx, p)
+}
+func (s *SmartSearch) SemanticFeedback(ctx context.Context, actor domain.Actor, id, term string, value *bool) error {
+	c, ok := domain.LookupConcept(term)
+	if !ok || actor.SharedLink != nil {
+		return fault(domain.Invalid, "Unknown concept")
 	}
-	return s.configureModels(config)
+	changed, e := s.offline.SemanticFeedback(ctx, actor.User.ID, id, c.ID, value, smartElevated(actor))
+	if e == nil && !changed {
+		return fault(domain.Invalid, "Feedback unavailable")
+	}
+	return e
 }

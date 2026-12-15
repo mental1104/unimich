@@ -1,4 +1,20 @@
 {
+  "offlineSemantic": {
+    "node": "語義標籤富化",
+    "hint": "讀取已有圖片向量，依詞表配方產生正式和候選標籤。",
+    "vector": "語義向量提取",
+    "unknown": "以下詞暫無語義索引，僅按文字比對",
+    "show": "查看候選",
+    "back": "返回正式結果",
+    "candidate": "候選結果，尚未確認",
+    "accept": "確認",
+    "exclude": "排除",
+    "reset": "撤銷回饋",
+    "retry": "失敗嘗試",
+    "rule": "空格分詞取交集，選中一張照片可修正標籤。",
+    "pause": "暫停",
+    "resume": "恢復或重試"
+  },
   "photoStudy": {
     "singleHit": "僅覆蓋{corner}",
     "precise": "查看三分線與偏離",

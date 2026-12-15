@@ -2,13 +2,10 @@ package application
 
 import (
 	"context"
-	"errors"
-
-	"github.com/mental1104/immich/server/internal/domain"
 )
 
 // 固定的 CLIP 文本参考和负例，次序与 exploreScores 对齐；不把图库内容送到文本编码器。
-var explorePrompts = []string{
+var ExplorePrompts = []string{
 	"a photograph of a city skyline lit up at night",
 	"a portrait photograph of a person posing for the camera",
 	"a landscape photograph of mountains and green hills",
@@ -37,26 +34,11 @@ func (s *SmartSearch) ExploreVectors(ctx context.Context) (string, []string, err
 	if err != nil {
 		return "", nil, err
 	}
-	enabled, _ := configValue(config, "machineLearning", "enabled").(bool)
-	clip, _ := configValue(config, "machineLearning", "clip", "enabled").(bool)
+
 	model, _ := configValue(config, "machineLearning", "clip", "modelName").(string)
-	if !enabled || !clip || model == "" || s.embeddings == nil {
+	if model == "" || s.offline == nil {
 		return "", nil, nil
 	}
-	if err = s.configureModels(config); err != nil {
-		return "", nil, err
-	}
-	language := "en"
-	vectors := make([]string, 0, len(explorePrompts))
-	for _, prompt := range explorePrompts {
-		vector, err := s.embeddings.EncodeText(ctx, domain.TextEncodingRequest{ModelName: model, Query: prompt, Language: &language})
-		if err != nil {
-			return model, nil, err
-		}
-		if vector == "" {
-			return model, nil, errors.New("empty explore vector")
-		}
-		vectors = append(vectors, vector)
-	}
-	return model, vectors, nil
+	vectors, e := s.offline.SemanticPrompts(ctx, model, ExplorePrompts)
+	return model, vectors, e
 }

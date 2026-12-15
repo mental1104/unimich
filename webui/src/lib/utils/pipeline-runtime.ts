@@ -30,7 +30,10 @@ export type Runtime = {
   stale?: boolean;
 };
 
+export type SemanticProgress = { paused: boolean; failures: number; retries: number; total: number; completed: number };
 type Snapshot = {
+  semantic?: SemanticProgress;
+  semanticError?: boolean;
   photography?: PhotographyProgress;
   photographyError?: boolean;
   scenes?: SceneProgress;
@@ -105,6 +108,17 @@ export function pipelineRuntime(node: PipelineNode, snapshot: Snapshot, disabled
       failed,
       stale: timelineStale,
       coverage,
+    };
+  }
+  if (id === 'semantic') {
+    const p = snapshot.semantic;
+    if (!p || snapshot.semanticError) return { state: snapshot.semanticError ? 'unavailable' : 'loading' };
+    const waiting = Math.max(0, p.total - p.completed);
+    return {
+      state: p.paused ? 'paused' : p.failures ? 'failed' : waiting ? 'incomplete' : 'completed',
+      waiting,
+      failed: p.failures,
+      coverage: { completed: p.completed, total: p.total },
     };
   }
   if (id === 'photography') {

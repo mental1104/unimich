@@ -18,7 +18,7 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
   // 智能搜索的额外分支排在查重上方，让检测与识别沿同一水平线连接。
   const splitSearch =
     edges.some(({ to }) => to === 'scenes') && edges.some(({ to }) => to === QueueName.DuplicateDetection);
-  const extra = edges.some(({ to }) => to === 'photography') ? 1 : 0;
+  const extra = edges.filter(({ to }) => to === 'photography' || to === 'semantic').length;
   const rows = Math.max(...columns.map((column) => column.length), splitSearch ? 4 + extra : 0);
   // 主链路使用固定行，同列旁路依照节点顺序排在主链路上方。
   const main = new Set(edges.filter(({ kind }) => kind === 'main').flatMap(({ from, to }) => [from, to]));
@@ -37,9 +37,13 @@ export function layoutPipeline(nodes: PipelineNode[], compact = false) {
         : Math.floor(rows / 2) - mainIndex;
     const offset =
       splitSearch && ids.includes(QueueName.SmartSearch)
-        ? 1
+        ? extra === 2
+          ? 2
+          : 1
         : splitSearch && ids.includes(QueueName.DuplicateDetection)
-          ? -extra
+          ? extra === 2
+            ? 0
+            : -extra
           : 0;
     for (const [row, id] of ids.entries()) {
       positions.set(id, {

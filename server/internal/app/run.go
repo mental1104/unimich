@@ -18,13 +18,11 @@ import (
 	geodatafiles "github.com/mental1104/immich/server/internal/adapters/geodata"
 	"github.com/mental1104/immich/server/internal/adapters/jobqueue"
 	licensecrypto "github.com/mental1104/immich/server/internal/adapters/license"
-	"github.com/mental1104/immich/server/internal/adapters/machinelearning"
 	oidcprovider "github.com/mental1104/immich/server/internal/adapters/oidc"
 	"github.com/mental1104/immich/server/internal/adapters/panorama"
 	"github.com/mental1104/immich/server/internal/adapters/photocodex"
 	"github.com/mental1104/immich/server/internal/adapters/photoedit"
 	"github.com/mental1104/immich/server/internal/adapters/postgres"
-	"github.com/mental1104/immich/server/internal/adapters/searchunicode"
 	"github.com/mental1104/immich/server/internal/adapters/storage"
 	"github.com/mental1104/immich/server/internal/adapters/useragent"
 	"github.com/mental1104/immich/server/internal/application"
@@ -314,23 +312,13 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	}
 	panoramaService := application.NewPanorama(assetRead, mediaStore, panoramaCache, agents, os.Getenv("IMMICH_FORK_INSTA360_ENABLED") == "true")
 	search := application.NewSearch(mediaStore, mediaStore)
-	modelClient := machinelearning.NewTextEncoder(ctx, nil)
-	defer modelClient.Close()
 	revision, revisionSet := os.LookupEnv("IMMICH_FORK_TEXT_EMBEDDING_CACHE_REVISION")
 	if !revisionSet {
 		revision = "clip-text-v1"
 	}
-	textEmbeddings := application.NewTextEmbeddings(ctx, mediaStore, modelClient, revision, !probe && os.Getenv("IMMICH_FORK_TEXT_EMBEDDING_CACHE_PERSISTENCE") == "true")
+	textEmbeddings := application.NewTextEmbeddings(ctx, mediaStore, revision, !probe && os.Getenv("IMMICH_FORK_TEXT_EMBEDDING_CACHE_PERSISTENCE") == "true")
 	defer textEmbeddings.Close()
-	unicode := searchunicode.New("/usr/local/bin/unimich-search-unicode")
-	smartSearch := application.NewSmartSearch(search, mediaStore, postgres.NewHybridRanker(mediaStore, unicode), assetRead, info, textEmbeddings, unicode, modelClient, os.Getenv("IMMICH_FORK_MULTILINGUAL_SMART_SEARCH") == "true", os.Getenv("IMMICH_FORK_HYBRID_SEARCH") == "true")
-	if !probe {
-		if e := smartSearch.Refresh(ctx); e != nil {
-			return errors.New("machine learning configuration failed")
-		}
-		stopSearch := configBus.SetSearchRefresh(ctx, smartSearch.Refresh)
-		defer stopSearch()
-	}
+	smartSearch := application.NewSmartSearch(search, mediaStore, assetRead, info, mediaStore)
 	// 认证回调只在监听后调用，此时 identity 已装配完成；先创建通知端口以解除构造依赖。
 	realtime, err := socketio.New(ctx, cfg.RedisAddress, cfg.RedisUsername, cfg.RedisPassword, cfg.RedisDB, func(authCtx context.Context, request *http.Request) (domain.Actor, error) {
 		return httpapi.AuthenticateSocket(authCtx, request, identity)

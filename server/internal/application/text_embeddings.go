@@ -10,12 +10,11 @@ import (
 )
 
 // TextEmbeddings 组合原内存 LRU 与可选后台快照；查询命中路径不访问数据库，不合并原本允许的并发编码。
-// 拥有五分钟时钟，借用 store/encoder；必须在数据库和编码器关闭前 Close。
+// 拥有五分钟时钟，借用 store；必须在数据库关闭前 Close。
 type TextEmbeddings struct {
 	parent     context.Context
 	cache      *TextEmbeddingCache
 	store      ports.TextEmbeddingCacheStore
-	encoder    ports.TextEncoder
 	persistent bool
 	cancel     context.CancelFunc
 	done       chan struct{}
@@ -23,10 +22,10 @@ type TextEmbeddings struct {
 	flushing   chan struct{}
 }
 
-// NewTextEmbeddings 使用 parent/store/encoder/revision/persistent 恢复同世代缓存；失败只退回内存并保留搜索可用。
+// NewTextEmbeddings 使用 parent/store/revision/persistent 恢复同世代缓存；失败只退回内存并保留搜索可用。
 // parent 决定时钟退出，恢复只在 persistent=true 时读数据库，不写查询明文。
-func NewTextEmbeddings(parent context.Context, store ports.TextEmbeddingCacheStore, encoder ports.TextEncoder, revision string, persistent bool) *TextEmbeddings {
-	s := &TextEmbeddings{parent: parent, cache: NewTextEmbeddingCache(revision), store: store, encoder: encoder, persistent: persistent, done: make(chan struct{})}
+func NewTextEmbeddings(parent context.Context, store ports.TextEmbeddingCacheStore, revision string, persistent bool) *TextEmbeddings {
+	s := &TextEmbeddings{parent: parent, cache: NewTextEmbeddingCache(revision), store: store, persistent: persistent, done: make(chan struct{})}
 	if persistent {
 		rows, e := store.TextEmbeddingCache(parent, revision, textEmbeddingCapacity)
 		if e != nil {
@@ -57,17 +56,9 @@ func NewTextEmbeddings(parent context.Context, store ports.TextEmbeddingCacheSto
 	return s
 }
 
-// EncodeText 在 ctx 下先读内存，未命中才发原模型请求；空字符串按原 falsy 语义重新编码，失败不缓存。
-func (s *TextEmbeddings) EncodeText(ctx context.Context, request domain.TextEncodingRequest) (string, error) {
-	if value, ok := s.cache.Get(request); ok && value != "" {
-		return value, nil
-	}
-	value, e := s.encoder.EncodeText(ctx, request)
-	if e != nil {
-		return "", e
-	}
-	s.cache.Set(request, value)
-	return value, nil
+// Lookup 旧向量只读，未命中没有编码器可调用。
+func (s *TextEmbeddings) Lookup(request domain.TextEncodingRequest) (string, bool) {
+	return s.cache.Get(request)
 }
 
 // Flush 在 ctx 下保存独立快照，合并重叠刷新；数据库错误不清空内存或传播成搜索请求失败。

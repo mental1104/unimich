@@ -13,11 +13,12 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { watchMobileDevices, type MobileDevice } from '#lib/stores/websocket.ts';
   import { isSource, nodeQueues, pipelineNodes, type NodeId } from '#lib/utils/asset-pipeline.ts';
-  import { coveragePercent, pipelineRuntime, stateKeys } from '#lib/utils/pipeline-runtime.ts';
+  import { coveragePercent, pipelineRuntime, stateKeys, type SemanticProgress } from '#lib/utils/pipeline-runtime.ts';
   import {
     AssetJobName,
     QueueName,
     getAssetInfo,
+    getBaseUrl,
     runAssetJobs,
     type AssetResponseDto,
     type QueueResponseDto,
@@ -90,6 +91,23 @@
   const dateCommands: TimelineDateCommand[] = ['start', 'pause', 'resume', 'retry'];
   let assetId = $state('');
   let asset = $state<AssetResponseDto>();
+  async function semanticRequest(paused?: boolean): Promise<SemanticProgress> {
+    const response = await fetch(getBaseUrl() + '/admin/fork/semantic', {
+      cache: 'no-store',
+      credentials: 'include',
+      method: paused === undefined ? 'GET' : 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: paused === undefined ? undefined : JSON.stringify({ paused }),
+    });
+    if (!response.ok) throw new Error('Semantic status unavailable');
+    return response.json();
+  }
+  const semantic = createQuery(() => ({
+    queryKey: ['semantic-progress'],
+    queryFn: () => semanticRequest(),
+    enabled: !asset,
+    refetchInterval: selected === 'semantic' ? 5000 : 30_000,
+  }));
   const photography = createQuery(() => ({
     ...getPhotographyProgressQuery(),
     enabled: !asset,
@@ -144,36 +162,50 @@
     pipelineNodes
       .filter((node) => !asset || !isSource(node.queue))
       .filter(
-        (node) => (node.queue !== 'fingerprints' && node.queue !== 'photography' && node.queue !== 'scenes') || !asset,
+        (node) =>
+          (node.queue !== 'semantic' &&
+            node.queue !== 'fingerprints' &&
+            node.queue !== 'photography' &&
+            node.queue !== 'scenes') ||
+          !asset,
       )
       .map((node) => {
         const id = node.queue;
         const item =
-          id === 'photography'
-            ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
-            : id === 'scenes'
-              ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
-              : isSource(id)
-                ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
-                : id === 'timeline'
-                  ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
-                  : id === 'fingerprints'
-                    ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
-                    : asQueueItem($t, { name: id });
+          id === 'semantic'
+            ? { title: $t('offlineSemantic.node'), icon: mdiImageMultipleOutline }
+            : id === 'photography'
+              ? { title: $t('photography_ui.node'), icon: mdiCameraOutline }
+              : id === 'scenes'
+                ? { title: $t('scene_ui.node'), icon: mdiImageMultipleOutline }
+                : isSource(id)
+                  ? { title: $t(`pipeline.${id}`), icon: sourceIcons[id] }
+                  : id === 'timeline'
+                    ? { title: $t('pipeline.date'), icon: mdiCalendarCheckOutline }
+                    : id === 'fingerprints'
+                      ? { title: $t('content_inventory.node'), icon: mdiFingerprint }
+                      : asQueueItem($t, { name: id });
         return {
           ...node,
           ...item,
-          title: id === QueueName.Library ? $t('pipeline.ingest') : item.title,
+          title:
+            id === QueueName.SmartSearch
+              ? $t('offlineSemantic.vector')
+              : id === QueueName.Library
+                ? $t('pipeline.ingest')
+                : item.title,
           hint:
-            id === 'photography'
-              ? $t('photography_ui.hint')
-              : id === 'scenes'
-                ? $t('scene_ui.hint')
-                : id === 'timeline'
-                  ? $t('pipeline.date_hint')
-                  : id === 'fingerprints'
-                    ? $t('content_inventory.hint')
-                    : $t(`pipeline.hint.${id}`),
+            id === 'semantic'
+              ? $t('offlineSemantic.hint')
+              : id === 'photography'
+                ? $t('photography_ui.hint')
+                : id === 'scenes'
+                  ? $t('scene_ui.hint')
+                  : id === 'timeline'
+                    ? $t('pipeline.date_hint')
+                    : id === 'fingerprints'
+                      ? $t('content_inventory.hint')
+                      : $t(`pipeline.hint.${id}`),
           coverageLabel: $t(
             id === 'photography'
               ? 'photography_ui.coverage'
@@ -197,6 +229,8 @@
               devices: devices?.length,
               pending,
               previous: history?.progress,
+              semantic: semantic.data,
+              semanticError: semantic.isError,
               photography: photography.data,
               photographyError: photography.isError,
               scenes: scenes.data,
@@ -228,7 +262,7 @@
     }
     const request = quiet ? generation : ++generation;
     if (!quiet) {
-      if (selected && ['fingerprints', 'photography', 'scenes'].includes(selected)) selected = undefined;
+      if (selected && ['semantic', 'fingerprints', 'photography', 'scenes'].includes(selected)) selected = undefined;
       asset = undefined;
       traceError = '';
     }
@@ -362,7 +396,7 @@
     {#if current && selected}
       {#key selected}
         <PipelineDetails node={current} {nodes} onselect={select} onclose={() => (selected = undefined)}>
-          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'photography' && selected !== 'scenes'}
+          {#if !isSource(selected) && selected !== 'fingerprints' && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}
             {#if config.data?.job}
               <QueueConcurrency
                 name={selected === 'timeline' ? 'timelineDate' : selected}
@@ -378,7 +412,9 @@
               >
             {/if}
           {/if}
-          {#if !asset && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles node={selected} />{/if}
+          {#if !asset && selected !== 'semantic' && selected !== 'photography' && selected !== 'scenes'}<ActiveFiles
+              node={selected}
+            />{/if}
           {#if asset}
             <p>
               {$t(stateKeys[current.runtime.state])}
@@ -461,6 +497,31 @@
               </div>
             {:else}
               <p>{$t('pipeline.upload_note')}</p>
+            {/if}
+          {:else if selected === 'semantic'}
+            {#if semantic.data}
+              {const progress = $derived(semantic.data)}
+              <p>
+                {progress.completed} / {progress.total} · {$t('photography_ui.remaining')}
+                {progress.total - progress.completed}
+              </p>
+              <p>{$t('offlineSemantic.retry')} {progress.retries}</p>
+              <button
+                type="button"
+                class="text-primary underline"
+                disabled={busy}
+                onclick={async () => {
+                  busy = true;
+                  try {
+                    await semanticRequest(!progress.paused);
+                  } catch {
+                    traceError = $t('offlineSemantic.retry');
+                  } finally {
+                    busy = false;
+                    await semantic.refetch();
+                  }
+                }}>{$t(progress.paused ? 'offlineSemantic.resume' : 'offlineSemantic.pause')}</button
+              >
             {/if}
           {:else if selected === 'photography'}
             {#if photography.data}

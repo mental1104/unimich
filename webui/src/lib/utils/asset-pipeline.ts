@@ -17,11 +17,19 @@ export function isSource(id: NodeId): id is SourceId {
   return (sources as readonly NodeId[]).includes(id);
 }
 
-export type NodeId = SourceId | PipelineQueue | 'timeline' | 'fingerprints' | 'scenes' | 'photography';
+export type NodeId = SourceId | PipelineQueue | 'timeline' | 'fingerprints' | 'scenes' | 'photography' | 'semantic';
 export type PipelineNode = { queue: NodeId; taskName?: string };
 // XMP 是元数据提取的可选输入，队列命令仍按各自的真实名称发送。
 export function nodeQueues(id: NodeId): QueueName[] {
-  if (isSource(id) || id === 'timeline' || id === 'photography' || id === 'scenes' || id === 'fingerprints') return [];
+  if (
+    isSource(id) ||
+    id === 'timeline' ||
+    id === 'semantic' ||
+    id === 'photography' ||
+    id === 'scenes' ||
+    id === 'fingerprints'
+  )
+    return [];
   return id === QueueName.MetadataExtraction ? [id, QueueName.Sidecar] : [id];
 }
 
@@ -44,6 +52,7 @@ export const pipelineNodes: PipelineNode[] = [
   { queue: QueueName.SmartSearch, taskName: 'smart-search' },
   { queue: QueueName.FaceDetection, taskName: 'face-detection' },
   { queue: QueueName.Ocr, taskName: 'ocr' },
+  { queue: 'semantic' },
   { queue: 'scenes' },
   { queue: 'photography' },
   { queue: QueueName.DuplicateDetection, taskName: 'duplicate-detection' },
@@ -61,6 +70,7 @@ export const pipelineEdges: PipelineEdge[] = [
   { from: QueueName.ThumbnailGeneration, to: QueueName.SmartSearch, kind: 'parallel' },
   { from: QueueName.ThumbnailGeneration, to: QueueName.FaceDetection, kind: 'parallel' },
   { from: QueueName.ThumbnailGeneration, to: QueueName.Ocr, kind: 'parallel' },
+  { from: QueueName.SmartSearch, to: 'semantic', kind: 'parallel', conditional: true },
   // 场景协调器独立读取向量，不消费查重结果。
   { from: QueueName.SmartSearch, to: 'photography', kind: 'parallel', conditional: true },
   { from: QueueName.SmartSearch, to: 'scenes', kind: 'parallel', conditional: true },

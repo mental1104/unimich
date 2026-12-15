@@ -1,4 +1,20 @@
 {
+  "offlineSemantic": {
+    "node": "语义标签富化",
+    "hint": "读取已有图片向量，按词表配方生成正式和候选标签。",
+    "vector": "语义向量提取",
+    "unknown": "以下词暂无语义索引，仅按文字匹配",
+    "show": "查看候选",
+    "back": "返回正式结果",
+    "candidate": "候选结果，尚未确认",
+    "accept": "确认",
+    "exclude": "排除",
+    "reset": "撤销反馈",
+    "retry": "失败尝试",
+    "rule": "空格分词取交集，选中一张照片可纠正标签。",
+    "pause": "暂停",
+    "resume": "恢复或重试"
+  },
   "photoStudy": {
     "singleHit": "仅覆盖{corner}",
     "precise": "查看三分线与偏离",

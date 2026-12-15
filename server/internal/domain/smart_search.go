@@ -5,6 +5,7 @@ import "encoding/json"
 // SmartSearchRequest 保存两种既有搜索形状；FilterJSON 仅是已验证且按原 schema 排序的 Fork 摘要输入，不用于 SQL。
 // Legacy 与 Structured 的选择由 IsStructured 标记，Fork 只由独立端点设置，客户端不能自行改变。
 type SmartSearchRequest struct {
+	Candidates               bool
 	Query, AssetID, Language *string
 	Legacy                   MetadataSearch
 	Structured               StructuredSearch

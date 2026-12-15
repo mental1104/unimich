@@ -37,6 +37,7 @@
     UnifiedSearchError,
     cancelUnifiedSearch,
     fetchUnifiedSearch,
+    semanticFeedback,
     unifiedTextQuery,
     type UnifiedResponse,
   } from '#lib/queries/unified-search.query.ts';
@@ -123,6 +124,13 @@
   let nextPage = $state(1);
   let unifiedCursor: string | undefined;
   let semanticStatus = $state<UnifiedResponse['semanticStatus']>();
+  let candidates = $state(false);
+  let concepts = $state<string[]>([]);
+  let unindexed = $state<string[]>([]);
+  async function feedback(term: string, action: string) {
+    await semanticFeedback(assetMultiSelectManager.assets[0].id, term, action);
+    await onSearchQueryUpdate();
+  }
   let semanticPhase = $state(false);
   let searchExpired = $state(false);
   let generation = 0;
@@ -170,6 +178,9 @@
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     scoped;
     untrack(() => {
+      candidates = false;
+      concepts = [];
+      unindexed = [];
       if (!embedded) {
         searchManager.setQuery(terms);
         searchResultsElement?.closest('.immich-scrollbar')?.scrollTo(0, 0);
@@ -460,7 +471,7 @@
       const result = loadCollection
         ? await loadCollection.page(nextPage, searchAbort.signal)
         : unified
-          ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic)
+          ? await fetchUnifiedSearch(unified, unifiedCursor, searchAbort.signal, retrySemantic, candidates)
           : Boolean(searchDto.query?.trim() || searchDto.queryAssetId) && config.machineLearning.clip.enabled
             ? await searchSmart(
                 { smartSearchDto: withTimelineVisibility({ ...searchDto, language: $lang }) },
@@ -492,6 +503,8 @@
       }
       searchResultAssets = collection ? [...allSearchResultAssets] : collapseStackedAssets(allSearchResultAssets);
       if ('semanticStatus' in result) {
+        concepts = result.concepts ?? [];
+        unindexed = result.unindexed ?? [];
         semanticStatus = result.semanticStatus;
         semanticPhase = result.phase === 'semantic';
         unifiedCursor = result.assets.nextCursor ?? undefined;
@@ -709,6 +722,22 @@
 
 {#if !embedded && searchTermKeys.length > 0}
   <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
+    {#if unindexed.length}<p class="mb-2 text-center text-sm">
+        {$t('offlineSemantic.unknown')} · {unindexed.join(' · ')}
+      </p>{/if}
+    {#if concepts.length}
+      <div class="mb-3 flex flex-wrap items-center justify-center gap-3 text-sm">
+        <span>{candidates ? $t('offlineSemantic.candidate') : $t('offlineSemantic.rule')}</span>
+        <button
+          type="button"
+          class="text-primary underline"
+          onclick={() => {
+            candidates = !candidates;
+            handlePromiseError(onSearchQueryUpdate());
+          }}>{$t(candidates ? 'offlineSemantic.back' : 'offlineSemantic.show')}</button
+        >
+      </div>
+    {/if}
     <div class="flex w-full flex-wrap place-content-center place-items-center gap-2.5 sm:gap-3">
       {#each searchTermKeys as searchKey (searchKey)}
         {const value = $derived(terms[searchKey])}
@@ -869,6 +898,27 @@
           {const Actions = $derived(getAssetBulkActions($t, undefined, getSelectedSearchAssetIdsForAlbum))}
           <CommandPaletteDefaultProvider name={$t('assets')} actions={Object.values(Actions)} />
 
+          {#if !embedded && concepts.length > 0 && assetMultiSelectManager.assets.length === 1 && assetMultiSelectManager.isAllUserOwned}
+            <details class="relative">
+              <summary class="cursor-pointer">{$t('offlineSemantic.node')}</summary>
+              <div class="absolute inset-s-0 z-10 rounded-xl bg-white p-3 shadow-lg dark:bg-immich-dark-gray">
+                {#each concepts as term, i (i)}
+                  <div class="flex gap-3 whitespace-nowrap">
+                    <strong>{term}</strong>
+                    <button type="button" onclick={() => handlePromiseError(feedback(term, 'confirm'))}
+                      >{$t('offlineSemantic.accept')}</button
+                    >
+                    <button type="button" onclick={() => handlePromiseError(feedback(term, 'exclude'))}
+                      >{$t('offlineSemantic.exclude')}</button
+                    >
+                    <button type="button" onclick={() => handlePromiseError(feedback(term, 'reset'))}
+                      >{$t('offlineSemantic.reset')}</button
+                    >
+                  </div>
+                {/each}
+              </div>
+            </details>
+          {/if}
           <ActionButton action={Actions.CreateSharedLink} />
           <IconButton
             shape="round"

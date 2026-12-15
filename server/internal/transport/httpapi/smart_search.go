@@ -24,6 +24,9 @@ func (s *Server) smartSearchHTTP(w http.ResponseWriter, r *http.Request, actor d
 	if e != nil {
 		return e
 	}
+	if missing, _ := semanticNames(query); len(missing) > 0 {
+		w.Header().Set("X-Unimich-Semantic-Index", "partial-or-unavailable")
+	}
 	result, e := s.smartSearch.Search(r.Context(), actor, query)
 	if e != nil {
 		return futoIntegrationError(e, "Failed to search smart")
