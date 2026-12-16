@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物关系图谱收窄右栏并扩展横向画布
+- 基于 dev da4e6f134，沿用官方 v3.4.2，未同步上游。Fork people/graph/+page.svelte 桌面侧栏由 34% 改为 320–360px，保留窄屏上下布局。graph.ts 及页面按实际宽高比显示节点和连线，统一平移、缩放坐标。未改 API、数据库、关系计算、SDK 或原生端。
+- Mac mini 复用 Web 构建区，ESLint、TypeScript、Svelte 检查与生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 54/54，含 people-graph.spec.ts 宽窄屏、平移缩放。线上页面模拟接口 9/9，2200×1000 下侧栏 360px、画布 1518×660，201 人样例有 61 个头像中心落入新增横向区域。NAS Web f30f7c7b 已部署，健康、入口摘要、匿名鉴权与备份校验通过。真实图库、Safari 与原生端未验证。异常时恢复 web-graphwidth-20261216 的 previous.tar.gz 并重启服务。
+
 2026-12-16 | Mac 编辑副本、Resolve 网络工程和成片回传
 - 基于 dev 93c22ac5f，集成至 dafe2b725 后的工作区。沿用 Immich v3.4.2，未同步上游。保留 Fork 桌面桥接、相对索引和读取鉴权。复用 POST /api/assets 和资产 metadata 读写，无生产 API、数据库结构、SDK、Web 或移动端变更。
 - editor-bridge/selection、picker.go、main.go 按日期归档，Affinity 编辑副本独立保存。resolve/Export.lua 限定当前网络工程，先保存再按版本快速渲染。macos/Publish.swift 独立上传凭据、显式确认、SHA-256 校验和来源元数据，Picker.swift 提供成片反查。关联表示选片批次，混剪时只自动关联首个识别到的批次。工程依赖本机素材路径。

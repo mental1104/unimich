@@ -245,7 +245,14 @@ export function world(graph: ReturnType<typeof network>, people: Map<string, Per
 export function scaledRadius(radius: number, zoom: number) {
   return radius * zoom + Math.max(0, 1 - zoom) * 66 * Math.max(0, 1 - radius / 2000);
 }
-export function project(chart: ReturnType<typeof layout>, selected: string, zoom: number, x: number, y: number) {
+export function project(
+  chart: ReturnType<typeof layout>,
+  selected: string,
+  zoom: number,
+  x: number,
+  y: number,
+  aspect = 1,
+) {
   const center = chart.anchor;
   const nodes = new Map<string, { id: string; x: number; y: number; r: number }>();
   for (const n of chart.nodes.values()) {
@@ -260,7 +267,7 @@ export function project(chart: ReturnType<typeof layout>, selected: string, zoom
       : n.r * Math.min(1.4, zoom);
     if (
       n.id !== center &&
-      ((center && Math.hypot(dx, dy) < r + 44) || Math.max(Math.abs(dx), Math.abs(dy)) > 320 + r / 2)
+      ((center && Math.hypot(dx, dy) < r + 44) || Math.abs(dx) > 320 * aspect + r / 2 || Math.abs(dy) > 320 + r / 2)
     )
       continue;
     nodes.set(n.id, { id: n.id, x: 320 + dx, y: 320 + dy, r });

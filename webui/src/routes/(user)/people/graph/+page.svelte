@@ -181,7 +181,11 @@
   const scene = $derived(
     globalView ? world(graph, people, threshold) : layout(graph, center, selected, threshold, depth),
   );
-  const chart = $derived(project(scene, selected, zoom, panX, panY));
+  let canvasWidth = $state(0);
+  let canvasHeight = $state(0);
+  // 保持纵向 640 单位，横向按实际宽高比扩展，头像与连线共用同一坐标系。
+  const aspect = $derived(canvasHeight && canvasWidth ? canvasWidth / canvasHeight : 1);
+  const chart = $derived(project(scene, selected, zoom, panX, panY, aspect));
   function reset(scale = 1) {
     zoom = scale;
     panX = 0;
@@ -212,8 +216,8 @@
         if (Math.hypot(e.clientX - x, e.clientY - y) < 4) return;
         el.setPointerCapture(pointer);
       }
-      panX += ((e.clientX - x) * 640) / el.clientWidth;
-      panY += ((e.clientY - y) * 640) / el.clientWidth;
+      panX += ((e.clientX - x) * 640) / el.clientHeight;
+      panY += ((e.clientY - y) * 640) / el.clientHeight;
       x = e.clientX;
       y = e.clientY;
     }
@@ -223,7 +227,7 @@
       const box = el.getBoundingClientRect();
       magnify(
         Math.exp(-Math.max(-130, Math.min(130, e.deltaY)) * 0.002),
-        globalView ? ((e.clientX - box.left) * 640) / box.width - 320 : 0,
+        globalView ? ((e.clientX - box.left - box.width / 2) * 640) / box.height : 0,
         globalView ? ((e.clientY - box.top) * 640) / box.height - 320 : 0,
       );
     }
@@ -470,8 +474,14 @@
             >↔ {$t('people_graph.confirmed')}</span
           >
         </div>
-        <div class="orbit" class:world={globalView} {@attach canvas}>
-          <svg viewBox="0 0 640 640">
+        <div
+          class="orbit"
+          class:world={globalView}
+          bind:clientWidth={canvasWidth}
+          bind:clientHeight={canvasHeight}
+          {@attach canvas}
+        >
+          <svg viewBox="{320 * (1 - aspect)} 0 {640 * aspect} 640">
             <defs>
               {#each ['#5485ca', '#8696aa', '#13977a', '#ab70de'] as color, i (color)}
                 <marker
@@ -564,9 +574,9 @@
               data-node={n.id}
               oncontextmenu={(event) => menu(event, n.id)}
               title={p ? name(n.id) : $t('people_graph.me')}
-              style:left={n.x / 6.4 + '%'}
+              style:left={50 + (n.x - 320) / (6.4 * aspect) + '%'}
               style:top={n.y / 6.4 + '%'}
-              style:width={(globalView && n.id === selected ? Math.max(n.r, 14) : n.r) / 3.2 + '%'}
+              style:width={(globalView && n.id === selected ? Math.max(n.r, 14) : n.r) / (3.2 * aspect) + '%'}
               onclick={(event) => {
                 if (!picking || event.detail < 2) choose(n.id, false);
               }}
@@ -791,7 +801,7 @@
 <style>
   .workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 34%);
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 22%, 360px);
     gap: 1rem;
     padding: 8px 0 28px;
   }
@@ -847,13 +857,15 @@
     cursor: grab;
     user-select: none;
     position: relative;
-    width: min(100%, 66dvh);
+    width: 100%;
+    max-height: 66dvh;
     aspect-ratio: 1;
     margin: auto;
-    container-type: inline-size;
+    container-type: size;
   }
   svg {
     width: 100%;
+    height: 100%;
   }
   .node {
     cursor: pointer;
@@ -878,11 +890,11 @@
     left: 50%;
     top: calc(100% + 5px);
     transform: translateX(-50%);
-    max-width: 13cqw;
+    max-width: 13cqh;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
-    font-size: clamp(9px, 2cqw, 14px);
+    font-size: clamp(9px, 2cqh, 14px);
     padding: 0 3px;
     background: light-dark(#f8fafc, #202634);
     border-radius: 4px;

@@ -169,6 +169,19 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
   await expect(page.locator('.node.dot')).toHaveCount(201);
   await node.dblclick();
   await expect(page.locator('.center')).toHaveAttribute('data-node', persons[1].id);
+  await page.setViewportSize({ width: 2200, height: 1000 });
+  const orbit = page.locator('.orbit');
+  const sidebar = page.locator('.workspace > aside');
+  await expect.poll(() => sidebar.evaluate((el) => el.clientWidth)).toBeLessThanOrEqual(360);
+  await expect.poll(() => orbit.evaluate((el) => el.clientWidth / el.clientHeight)).toBeGreaterThan(2);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect
+    .poll(() =>
+      sidebar.evaluate(
+        (el) => el.getBoundingClientRect().top >= document.querySelector('.canvas')!.getBoundingClientRect().bottom,
+      ),
+    )
+    .toBe(true);
 });
 
 test('people graph keeps identity while exploring unrelated groups and navigating back', async ({
