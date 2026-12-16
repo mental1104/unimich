@@ -1,3 +1,8 @@
+2026-12-16 | Web 相册左侧分组拖动排序
+- 基于 dev 6345d520d，沿用官方 v3.4.2，未同步上游。Fork 相册列表 +page.svelte 支持拖动具名分组并提示插入位置，上下移按当前可见分组定位，全部分组和未分组固定。复用个人搜索目录排序，旧普通分组首次参与移动时按需补建目录，不修改相册归属。无 API 契约、数据库结构、SDK 或原生客户端变更。
+- Mac mini 隔离构建，TypeScript、Svelte 检查、ESLint、生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 group-menu.spec.ts 20/20，覆盖上下拖动、跨隐藏目录、选中与刷新、旧组和原有相册拖放。
+- NAS Web ea805ec1 已部署，健康、入口摘要、匿名鉴权、备份校验通过，线上页面模拟接口复测 4/4。真实图库写入、Safari 和原生端未验证。异常时还原 web-group-sort-20261216 的 previous.tar.gz 并重启服务，已保存的个人目录顺序保留。
+
 2026-12-16 | iOS 分月复查图库分类并主动释放已完成的读取结果
 - 基于 dev 05277343c，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。LibraryCollectionTimeline 的 LibraryOpeningBuckets 保留同查询并发合并，已完成的月份按每个查询最多 3 个月和估算 2 MiB 限制，超额大月不驻留，60 秒到时主动回收。估算包含数组和字符串内容，不是进程总内存上限。LibraryCollectionIndexController 与 SQLiteLibraryIndexStore 按原顺序逐月比对，匹配位置只存布尔标记，变化累计每 1024 条写入已解除目录链接的临时文件。网络读取不持有写事务，最后校验账号和任务，差量、移除和游标同事务发布。未更改复查范围、服务端、协议、数据库结构或原片。
 - LibraryIndexStoreTests 与 TimelineCaptureDateFormattingTests 覆盖跨批回放、后续月断网、SQLite 失败回滚与重试、旧任务失效、取消、重复 ID、共享读取、超额淘汰与主动过期。Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 24 组 297 项通过，SwiftFormat 5 文件通过。

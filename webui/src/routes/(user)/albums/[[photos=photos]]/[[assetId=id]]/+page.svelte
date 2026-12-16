@@ -114,22 +114,6 @@
     return group === null ? '' : categoryFor(directory.data, group);
   });
   const folder = $derived(folders.find((f) => f.name.trim() === groupName));
-  const folderIndex = $derived(smartCatalog.data?.folders.findIndex((item) => item.id === folder?.id) ?? -1);
-  let sortingFolder = $state(false);
-  async function moveFolder(down: boolean) {
-    if (!folder || sortingFolder) return;
-    const folders = smartCatalog.data?.folders ?? [];
-    if ((!down && folderIndex <= 0) || (down && folderIndex >= folders.length - 1)) return;
-    sortingFolder = true;
-    try {
-      await executeMutation(searchFolderMoveMutation, [
-        { id: folder.id, beforeId: down ? (folders[folderIndex + 2]?.id ?? null) : folders[folderIndex - 1].id },
-      ]);
-    } finally {
-      sortingFolder = false;
-    }
-  }
-
   const categoryName = $derived(
     directory.data?.categories.find((category) => category.id === categoryId)?.name ?? $t('album_category_default'),
   );
@@ -153,6 +137,83 @@
       !tree.search.trim() && $albumViewSettings.filter !== AlbumFilter.Shared,
     ),
   );
+  const sortableGroups = $derived(navigationGroups.filter((group) => group.name));
+  const folderIndex = $derived(sortableGroups.findIndex((group) => group.name === groupName));
+  let sortingFolder = $state(false);
+  const groupDragType = 'application/x-unimich-album-group';
+  let draggingGroup = $state('');
+  let insertion = $state<{ name: string; after: boolean }>();
+
+  function startGroupDrag(event: DragEvent, name: string) {
+    if (!name || sortingFolder || !event.dataTransfer) return;
+    draggingGroup = name;
+    event.dataTransfer.setData(groupDragType, name);
+    event.dataTransfer.effectAllowed = 'move';
+  }
+
+  function endGroupDrag() {
+    draggingGroup = '';
+    insertion = undefined;
+  }
+
+  function hoverGroup(event: DragEvent & { currentTarget: HTMLButtonElement }, name: string) {
+    if (!draggingGroup || !name || !event.dataTransfer?.types.includes(groupDragType)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const after = matchMedia('(min-width: 48rem)').matches
+      ? event.clientY > rect.top + rect.height / 2
+      : event.clientX > rect.left + rect.width / 2;
+    insertion = name === draggingGroup ? undefined : { name, after };
+  }
+
+  function dropGroup(event: DragEvent, name: string) {
+    if (!draggingGroup || event.dataTransfer?.getData(groupDragType) !== draggingGroup) return;
+    event.preventDefault();
+    const source = draggingGroup;
+    const target = insertion;
+    endGroupDrag();
+    if (target?.name === name) void moveGroup(source, name, target.after);
+  }
+
+  function moveFolder(down: boolean) {
+    const target = sortableGroups[folderIndex + (down ? 1 : -1)];
+    if (groupName && target) void moveGroup(groupName, target.name, down);
+  }
+
+  async function moveGroup(source: string, target: string, after: boolean) {
+    if (sortingFolder || !smartCatalog.data || smartCatalog.isError || directory.isError) return;
+    const from = sortableGroups.findIndex((group) => group.name === source);
+    const to = sortableGroups.findIndex((group) => group.name === target);
+    const slot = to + Number(after);
+    if (from === -1 || to === -1 || slot === from || slot === from + 1) return;
+    sortingFolder = true;
+    try {
+      // 旧普通分组可能只有相册上的名称，确认移动时才补齐个人目录。
+      const legacyTarget = sortableGroups[to].regularOnly;
+      const next = sortableGroups.slice(to + 1).find((item) => !item.regularOnly && item.name !== source);
+      const id = await resolveAlbumFolder(source);
+      if (!id) return;
+      const anchor = await resolveAlbumFolder(target);
+      if (!anchor) return;
+      // 新建目录可能排到末尾，先让落点回到原有相邻目录之前。
+      if (legacyTarget && next) {
+        const remaining = folders.filter((item) => item.id !== id);
+        if (remaining[remaining.findIndex((item) => item.id === anchor) + 1]?.id !== next.id) {
+          await executeMutation(searchFolderMoveMutation, [{ id: anchor, beforeId: next.id }]);
+        }
+      }
+      // 接口按全局目录顺序插入，不能把分区末尾直接当作全局末尾。
+      const siblings = folders.filter((item) => item.id !== id);
+      const index = siblings.findIndex((item) => item.id === anchor);
+      if (index === -1) return;
+      const beforeId = after ? (siblings[index + 1]?.id ?? null) : anchor;
+      await executeMutation(searchFolderMoveMutation, [{ id, beforeId }]);
+    } finally {
+      sortingFolder = false;
+    }
+  }
+
   async function createGroup() {
     const result = await manageAlbumGroup($t, { action: 'create', category: categoryId });
     if (!result) return;
@@ -429,7 +490,7 @@
           >{$t('saved_searches_new')}</Button
         >
       {/if}
-      {#if folder}
+      {#if folderIndex >= 0}
         <div class="flex shrink-0 items-center gap-1">
           <Button
             size="small"
@@ -447,7 +508,7 @@
             leadingIcon={mdiArrowDown}
             aria-label={$t('saved_searches_folder_down')}
             title={$t('saved_searches_folder_down')}
-            disabled={sortingFolder || folderIndex >= folders.length - 1}
+            disabled={sortingFolder || folderIndex >= sortableGroups.length - 1}
             onclick={() => moveFolder(true)}
             ><span class="hidden md:inline">{$t('saved_searches_folder_down')}</span></Button
           >
@@ -497,6 +558,23 @@
                 : ''}"
               aria-pressed={groupName === group.name}
               data-album-group={group.name}
+              draggable={!!group.name &&
+                !sortingFolder &&
+                !!smartCatalog.data &&
+                !smartCatalog.isError &&
+                !directory.isError}
+              title={group.name ? $t('saved_searches_drag_folder') : undefined}
+              class:opacity-40={!!group.name && draggingGroup === group.name}
+              class:cursor-grab={!!group.name}
+              data-insert={insertion?.name === group.name ? (insertion.after ? 'after' : 'before') : undefined}
+              ondragstart={(event) => startGroupDrag(event, group.name)}
+              ondragover={(event) => hoverGroup(event, group.name)}
+              ondragleave={(event) => {
+                if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)))
+                  insertion = undefined;
+              }}
+              ondrop={(event) => dropGroup(event, group.name)}
+              ondragend={endGroupDrag}
               onclick={() => selectGroup(group.name)}
               oncontextmenu={(event) => groupMenu(event, group.name)}
             >
@@ -597,6 +675,19 @@
 </UserPageLayout>
 
 <style>
+  [data-insert] {
+    --offset: 2px;
+    box-shadow: var(--offset) 0 var(--color-immich-primary);
+  }
+  [data-insert='before'] {
+    --offset: -2px;
+  }
+  @media (min-width: 48rem) {
+    [data-insert] {
+      box-shadow: 0 var(--offset) var(--color-immich-primary);
+    }
+  }
+
   :global([data-album-hover]) {
     outline: 2px solid var(--color-immich-primary);
     outline-offset: -2px;

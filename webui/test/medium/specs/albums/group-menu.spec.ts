@@ -469,3 +469,76 @@ for (const [name, key] of [
     await expect(card.getByRole('status')).toHaveCount(0);
   });
 }
+
+test('reorders group rows across hidden folders and keeps the selected group after reload', async ({
+  page,
+  context,
+  api,
+}) => {
+  const folders = ['First', 'Away', 'Middle', 'Last'].map((name) => ({ name, id: crypto.randomUUID() }));
+  const [first, away, middle, last] = folders;
+  const moves: unknown[] = [];
+  await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders, presets: [] } }));
+  await context.route('**/api/fork/search-presets/folders/*/position', (r) => {
+    const id = r.request().url().split('/').at(-2);
+    const { beforeId } = r.request().postDataJSON();
+    moves.push({ id, beforeId });
+    const [item] = folders.splice(
+      folders.findIndex((f) => f.id === id),
+      1,
+    );
+    folders.splice(beforeId ? folders.findIndex((f) => f.id === beforeId) : folders.length, 0, item);
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto(Route.albums());
+  const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+  const row = (name: string) => nav.locator('[data-album-group="' + name + '"]');
+  const rows = nav.locator('[data-album-group]').filter({ hasText: /First|Middle|Last/ });
+  await row('Middle').click();
+  await row('Last').dragTo(row('First'), { targetPosition: { x: 18, y: 4 } });
+  await expect(rows).toHaveText([/Last/, /First/, /Middle/]);
+  await expect(row('Middle')).toHaveAttribute('aria-pressed', 'true');
+  await row('Last').dragTo(row('Middle'), { targetPosition: { x: 18, y: 30 } });
+  await expect(rows).toHaveText([/First/, /Middle/, /Last/]);
+  await row('Middle').dragTo(row('First'), { targetPosition: { x: 18, y: 4 } });
+  await expect(rows).toHaveText([/Middle/, /First/, /Last/]);
+  await page.reload();
+  await expect(rows).toHaveText([/Middle/, /First/, /Last/]);
+  await expect(row('Middle')).toHaveAttribute('aria-pressed', 'true');
+  expect(moves).toEqual([
+    { id: last.id, beforeId: first.id },
+    { id: last.id, beforeId: null },
+    { id: middle.id, beforeId: first.id },
+  ]);
+  expect(folders).toEqual([middle, first, away, last]);
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+});
+
+test('keeps a legacy album group in place when dropping a folder before it', async ({ page, context, data, api }) => {
+  data.addAlbums([factory.album({ albumName: 'Legacy', customGroupName: 'Alpha' })]);
+  const folders = ['Mixed', 'Zulu'].map((name) => ({ name, id: crypto.randomUUID() }));
+  await context.route('**/api/fork/search-presets/catalog', (r) => r.fulfill({ json: { folders, presets: [] } }));
+  await context.route('**/api/fork/search-presets/folders', (r) => {
+    folders.push({ name: r.request().postDataJSON().name, id: crypto.randomUUID() });
+    return r.fulfill({ json: {} });
+  });
+  await context.route('**/api/fork/search-presets/folders/*/position', (r) => {
+    const id = r.request().url().split('/').at(-2);
+    const { beforeId } = r.request().postDataJSON();
+    const [item] = folders.splice(
+      folders.findIndex((f) => f.id === id),
+      1,
+    );
+    folders.splice(beforeId ? folders.findIndex((f) => f.id === beforeId) : folders.length, 0, item);
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto(Route.albums());
+  const nav = page.getByRole('navigation', { name: 'album_group_navigation' });
+  const rows = nav.locator('[data-album-group]');
+  await expect(rows).toHaveText([/Alpha/, /Mixed/, /Zulu/]);
+  await rows.last().dragTo(rows.first(), { targetPosition: { x: 18, y: 4 } });
+  await expect(rows).toHaveText([/Zulu/, /Alpha/, /Mixed/]);
+  await page.reload();
+  await expect(rows).toHaveText([/Zulu/, /Alpha/, /Mixed/]);
+  expect(api.updateAlbumInfo).not.toHaveBeenCalled();
+});
