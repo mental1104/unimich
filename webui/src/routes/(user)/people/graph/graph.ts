@@ -158,13 +158,9 @@ export function layout(
   }
   const links = graph.links.filter(
     (p) =>
-      nodes.has(p.a) &&
-      nodes.has(p.b) &&
-      (parents.has(p.key) ||
-        p.key === pairKey(anchor, selected) ||
-        ((p.a === selected || p.b === selected) && p.score >= minScore)),
+      nodes.has(p.a) && nodes.has(p.b) && (p.confirmed || p.score >= minScore || p.key === pairKey(anchor, selected)),
   );
-  return { nodes, links, direct, radius: ring <= 1 ? 190 : 300 + 100 * (ring - 2) };
+  return { nodes, links, parents, anchor, selected, direct, radius: ring <= 1 ? 190 : 300 + 100 * (ring - 2) };
 }
 
 // 缩到全景时为固定中心留出空间，内圈不能被本人头像遮住。
@@ -183,6 +179,7 @@ export function project(chart: ReturnType<typeof layout>, me: string, zoom: numb
     nodes.set(n.id, { id: n.id, x: 320 + dx, y: 320 + dy, r });
   }
   const edges = [];
+  const connected = new Set<string>();
   for (const p of chart.links) {
     const a = nodes.get(p.a),
       b = nodes.get(p.b);
@@ -191,6 +188,13 @@ export function project(chart: ReturnType<typeof layout>, me: string, zoom: numb
       dy = b.y - a.y,
       d = Math.hypot(dx, dy);
     if (d <= a.r + b.r + 2) continue;
+    // 已按确认状态和强度排序。除主干和选中关系外，每人补一条最强的可见横向联系。
+    if (!chart.parents.has(p.key) && p.a !== chart.anchor && p.b !== chart.anchor) {
+      if (!p.confirmed && p.a !== chart.selected && p.b !== chart.selected && connected.has(p.a) && connected.has(p.b))
+        continue;
+      connected.add(p.a);
+      connected.add(p.b);
+    }
     const inset = Math.min(6, (d - a.r - b.r) / 3);
     const start = (a.r + inset) / d,
       end = (b.r + inset) / d;

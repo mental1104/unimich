@@ -4032,6 +4032,7 @@
   "people_page_next": "下一页",
   "people_page_previous": "上一页",
   "people_graph": {
+    "inferred": "推测关联",
     "analysis": "关系分析",
     "source": "照片范围",
     "personal": "此人的全部照片",

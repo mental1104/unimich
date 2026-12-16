@@ -62,6 +62,7 @@ test('people graph keeps me centered and separates group suggestions from links'
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
 
   await expect(page.locator('[data-edge]')).toHaveCount(1);
+  await expect(page.locator('[data-edge]')).toHaveAttribute('stroke-dasharray', '6 4');
   await page.getByText('people_graph.second', { exact: true }).click();
   await page.locator('input[type=range]').press('Home');
   await expect(page.locator('[data-edge]')).toHaveCount(2);
@@ -71,6 +72,10 @@ test('people graph keeps me centered and separates group suggestions from links'
   await expect(page.locator('.detail')).toHaveCount(0);
   await analysis();
   await expect(page.locator('.detail')).toContainText('Family');
+  await page.getByText('people_graph.connect').click();
+  await expect(page.locator('[data-edge]:not([stroke-dasharray])')).toHaveCount(1);
+  await page.getByText('undo', { exact: true }).click();
+  await expect(page.locator('[data-edge][stroke-dasharray]')).toHaveCount(2);
   await page.getByText('people_graph.reject').click();
   await expect(page.locator('[data-edge]')).toHaveCount(0);
   await page.getByText('undo', { exact: true }).click();
@@ -125,9 +130,12 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
   await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => route.fulfill({ json: {} }));
   await page.route('**/api/fork/people/graph', (route) =>
     route.fulfill({
-      json: persons
-        .slice(1)
-        .map((p, i) => ({ from: me, to: p.id, count: 200 - i, events: 200 - i, kind: 'together', photo: me })),
+      json: [
+        { from: persons[1].id, to: persons[2].id, count: 6, events: 6, kind: 'near', photo: me },
+        ...persons
+          .slice(1)
+          .map((p, i) => ({ from: me, to: p.id, count: 200 - i, events: 200 - i, kind: 'together', photo: me })),
+      ],
     }),
   );
   await page.goto(Route.peopleGraph());
@@ -141,7 +149,7 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
   ).toEqual(persons.slice(1, 23).map((p) => p.id));
   await page.getByText('people_graph.fit', { exact: true }).click();
   await expect(page.locator('[data-node]')).toHaveCount(201);
-  await expect(page.locator('[data-edge]')).toHaveCount(200);
+  await expect(page.locator('[data-edge][stroke-dasharray]')).toHaveCount(201);
   await page.getByText('people_graph.reset', { exact: true }).click();
   await page.locator('.orbit').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = await page.locator('.orbit').boundingBox();

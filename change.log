@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱区分推测与已确认连线
+- 基于 dev 69e7cc5e0，沿用官方 v3.4.2，未同步上游。people/graph 的 graph.ts、+page.svelte 与三语图例改为推测虚线、确认绿色实线，提高全景对比度。在当前强度和可见范围内保留主干、确认与选中关系，按强度补充人物间连线。沿用 Fork 的拒绝过滤、人工偏好和照片侧栏。未改 API、SDK、DAG、数据库及原生客户端。
+- ESLint、TypeScript、Svelte 检查和生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 38 项通过，含 people-graph.spec.ts 确认、撤销、排除与全景横向连线。NAS 部署 Web 16805955，健康、入口摘要、匿名鉴权及回退包校验通过，线上静态页模拟接口 2 项通过。登录 macOS Safari Web App 核实图例和全景连线，真实账号写入与移动端未验证。异常时恢复 web-graphlines-20261216 的 previous.tar.gz 并重启服务。
+
 2026-12-16 | macOS 选片交接与 Resolve 媒体重连试验
 - 基于 dev 9936a3c28，提交前核对 69e7cc5e0，沿用官方 v3.4.2，未同步上游。server/cmd/editor-bridge 复用资产详情和原片接口，按 ID 下载校验并生成相对清单，Affinity 打开照片，Resolve 当前素材箱按 ID 导入与重连。保留 Fork 权限和接口，无服务端、数据库、Web、移动端或 SDK 变更。
 - Mac mini 构建、go test -race、go vet 通过。回环模拟 API 提供合成 JPEG 与 MOV，Affinity 3.3.3 打开照片并手动另存两层 .af。Resolve 21.2.1 免费版在隔离 PostgreSQL 17 工程运行菜单脚本，重复执行仍为两条，移动根目录后读回两个新路径，导出 .drp 通过 ZIP 校验。已安装本地脚本，清理约 1.4 MiB 探针及临时文件，移除临时库与连接。NAS 仅核验版本与匿名原片 401，真实鉴权下载、NAS 工程库、Windows、RAW、原生移动端和回传未验证。回退时移除生成脚本及工具并撤销本次提交，保留已引用的项目媒体。

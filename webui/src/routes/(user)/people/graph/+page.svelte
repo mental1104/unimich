@@ -272,9 +272,11 @@
     <div class="workspace">
       <section class="canvas">
         <div class="legend">
-          <span>↔ {$t('people_graph.together')}</span><span>⇢ {$t('people_graph.near')}</span><span class="time"
-            >⋯→ {$t('people_graph.time')}</span
-          ><span class="green">↔ {$t('people_graph.confirmed')}</span>
+          <span class="inferred">{$t('people_graph.inferred')}</span><span>↔ {$t('people_graph.together')}</span><span
+            >⇢ {$t('people_graph.near')}</span
+          ><span class="time">⋯→ {$t('people_graph.time')}</span><span class="green solid"
+            >↔ {$t('people_graph.confirmed')}</span
+          >
         </div>
         <div class="orbit" {@attach canvas}>
           <svg viewBox="0 0 640 640">
@@ -339,15 +341,17 @@
                 x2={e.x2}
                 y2={e.y2}
                 stroke={['#5485ca', '#8696aa', '#13977a', '#ab70de'][style]}
-                stroke-width={zoom < 0.5 ? 0.65 : e.confirmed ? 3 : 1 + Math.min(2, Math.log2(1 + e.score) / 3)}
-                stroke-dasharray={style === 1 ? '5 5' : style === 3 ? '2 4' : undefined}
-                opacity={selected && e.a !== selected && e.b !== selected
-                  ? 0.12
-                  : !selected && anchor && e.a !== anchor && e.b !== anchor
-                    ? 0.32
-                    : chart.edges.length > 65
-                      ? 0.29
-                      : 0.78}
+                stroke-width={e.confirmed ? 3 : zoom < 0.5 ? 1.25 : 1.5 + Math.min(1, Math.log2(1 + e.score) / 4)}
+                stroke-dasharray={e.confirmed ? undefined : style === 3 ? '2 4' : zoom < 0.5 ? '4 3' : '6 4'}
+                opacity={selected && (e.a === selected || e.b === selected)
+                  ? 1
+                  : e.confirmed
+                    ? 0.95
+                    : selected
+                      ? 0.32
+                      : chart.edges.length > 65
+                        ? 0.56
+                        : 0.76}
                 marker-start={zoom >= 0.45 && e.backward ? marker : undefined}
                 marker-end={zoom >= 0.45 && e.forward ? marker : undefined}
               />
@@ -571,6 +575,18 @@
   .legend {
     justify-content: center;
     color: light-dark(#345889, #a5caff);
+  }
+  .inferred::before,
+  .solid::before {
+    content: '';
+    display: inline-block;
+    width: 1.8em;
+    margin-right: 0.35em;
+    vertical-align: middle;
+    border-top: 2px dashed;
+  }
+  .solid::before {
+    border-top-style: solid;
   }
   .time {
     color: light-dark(#7640ad, #d6b4ff);

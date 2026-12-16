@@ -2273,6 +2273,7 @@
   "people_page_next": "下一頁",
   "people_page_previous": "上一頁",
   "people_graph": {
+    "inferred": "推測關聯",
     "analysis": "關係分析",
     "source": "照片範圍",
     "personal": "此人的所有照片",
