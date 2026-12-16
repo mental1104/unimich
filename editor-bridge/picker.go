@@ -47,6 +47,8 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		w.Write(data)
 	})
 	mux.Handle("GET /picker/", http.FileServerFS(files))
+	mux.HandleFunc("GET /origin", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, client.Origin()) })
+	mux.HandleFunc("GET /library-root", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, root) })
 	mux.HandleFunc("GET /target", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, app) })
 	mux.HandleFunc("GET /albums", func(w http.ResponseWriter, r *http.Request) {
 		albums, err := client.Albums(r.Context())
@@ -79,6 +81,20 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(results)
+	})
+	mux.HandleFunc("GET /sources/{id}", func(w http.ResponseWriter, r *http.Request) {
+		result, err := client.Sources(r.Context(), r.PathValue("id"))
+		if err != nil || len(result.Items) == 0 {
+			http.Error(w, "没有可查看的关联原片", 404)
+			return
+		}
+		for _, item := range result.Items {
+			if item.Supported {
+				seen.Store(item.ID, item.Type)
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(result)
 	})
 	mux.HandleFunc("GET /thumb/{id}", func(w http.ResponseWriter, r *http.Request) {
 		body, err := client.Thumbnail(r.Context(), r.PathValue("id"))
@@ -138,7 +154,13 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		dir := prepared
 		if dir == "" || !slices.Equal(ids, pending) {
-			dir = filepath.Join(root, time.Now().Format("20060102-150405")+"-"+rand.Text()[:8])
+			now := time.Now()
+			day := filepath.Join(root, now.Format("2006-01-02"))
+			if err := os.MkdirAll(day, 0700); err != nil {
+				http.Error(w, "无法创建归档目录", 500)
+				return
+			}
+			dir = filepath.Join(day, now.Format("150405")+"-"+rand.Text()[:8])
 			if err := client.Stage(dir, ids); err != nil {
 				http.Error(w, "下载或校验失败，请检查原片权限和可用空间", 502)
 				return
@@ -152,8 +174,21 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			return
 		}
 		if r.URL.Path == "/prepare" {
+			if target == "resolve" {
+				if err := os.MkdirAll(filepath.Join(dir, "Exports"), 0700); err != nil {
+					http.Error(w, "无法创建成片目录", 500)
+					return
+				}
+			}
 			prepared, pending = dir, ids
 			w.Header().Set("Content-Type", "application/json")
+			if target == "affinity" {
+				batch.Files, err = batch.EditingCopies()
+				if err != nil {
+					http.Error(w, "创建编辑副本失败", 500)
+					return
+				}
+			}
 			json.NewEncoder(w).Encode(batch.Files)
 			return
 		}

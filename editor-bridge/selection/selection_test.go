@@ -97,3 +97,53 @@ func TestSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestEditsKeepOriginal(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "Media", "a")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "山.jpg")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	batch := Selection{Root: root, Photos: []string{path}}
+	files, err := batch.EditingCopies()
+	if err != nil || len(files) != 1 || files[0] != filepath.Join(root, "Edits", "a", "山.jpg") {
+		t.Fatal(files, err)
+	}
+	if err := os.WriteFile(files[0], []byte("edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = batch.EditingCopies(); err != nil {
+		t.Fatal(err)
+	}
+	for p, expected := range map[string]string{path: "original", files[0]: "edit"} {
+		data, err := os.ReadFile(p)
+		if err != nil || string(data) != expected {
+			t.Fatal(p, err)
+		}
+	}
+}
+
+func TestSources(t *testing.T) {
+	const cut = "00000000-0000-4000-8000-000000000001"
+	const photoID = "00000000-0000-4000-8000-000000000002"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/assets/" + cut + "/metadata/unimich.editor":
+			json.NewEncoder(w).Encode(map[string]any{"value": map[string]any{"selectionAssetIds": []string{photoID, photoID, "../other", cut}}})
+		case "/api/assets/" + photoID:
+			json.NewEncoder(w).Encode(map[string]string{"id": photoID, "originalFileName": "snow.jpg", "type": "IMAGE"})
+		default:
+			t.Error("unsafe lookup")
+		}
+	}))
+	defer upstream.Close()
+	client := Client{upstream.URL, "fixture"}
+	result, err := client.Sources(t.Context(), cut)
+	if err != nil || len(result.Items) != 1 || result.Items[0].ID != photoID || !result.Items[0].Supported {
+		t.Fatal(result, err)
+	}
+}

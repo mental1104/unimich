@@ -174,3 +174,5 @@ func Read(root string) (Selection, error) {
 	}
 	return Selection{Root: root, Lines: lines, Photos: photos, Files: files}, nil
 }
+
+func (s Client) Origin() string { return s.base }

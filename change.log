@@ -1,3 +1,10 @@
+2026-12-16 | Mac 编辑副本、Resolve 网络工程和成片回传
+- 基于 dev 93c22ac5f，集成至 dafe2b725 后的工作区。沿用 Immich v3.4.2，未同步上游。保留 Fork 桌面桥接、相对索引和读取鉴权。复用 POST /api/assets 和资产 metadata 读写，无生产 API、数据库结构、SDK、Web 或移动端变更。
+- editor-bridge/selection、picker.go、main.go 按日期归档，Affinity 编辑副本独立保存。resolve/Export.lua 限定当前网络工程，先保存再按版本快速渲染。macos/Publish.swift 独立上传凭据、显式确认、SHA-256 校验和来源元数据，Picker.swift 提供成片反查。关联表示选片批次，混剪时只自动关联首个识别到的批次。工程依赖本机素材路径。
+- Mac mini macOS 27.2.1 上 check、build、Go 全量非缓存测试、Swift 状态断言、签名与本机模拟上传检查通过。复用内置盘增量缓存，build 约 12 MiB，已移出失败窗口与临时验证程序。修复旧网关后端地址时备份网关配置并执行已有维护脚本，只重建 Resolve 专用网关。
+- Resolve 21.2.1 在 PostgreSQL 网络库独立工程用临时测试脚本剪两段、保存、另存、重开，数据库只读复核两个工程和时间线。应用内导出 1080p MOV，首次原生传输未到达服务器，改用系统 HTTPS 客户端后生产上传成功，成片哈希、两项来源及原片哈希均已核验。Affinity 3.3.3 用隔离测试图验证原地保存 JPEG、另存 .af、两层重开、导出 PNG。真实工作副本打开后菜单禁用，实际照片生产回传未验证。未验证跨机接力、大文件中断和其他客户端。
+- 若出现误关联或导出异常，停止使用入库入口、撤销专用上传权限并回退桌面程序及工具生成的脚本，保留本机媒体、网络工程和已入库内容。网关回退前须确认数据库实际容器地址。
+
 2026-12-16 | iOS 降低首页静置预热与图库分类复查写入
 - 基于 dev 991ab59ad，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。LibraryIndexController 对分页图库自动预热在电池或未知供电且预热与静置均满 30 秒后，将常温每批间隔从 1 秒延到 3 秒，轻微升温延到 5 秒。自动分页进度整表统计从 5 秒延到 60 秒，保持可见请求优先、手动缓存、充电节奏和完成核对。SQLiteLibraryIndexStore 仍复核月份，事务内按位置、资产标识、共享摘要、叠图、地点核对并跳过不变行，重复标识沿用原处理。未改服务端、协议、数据库结构和原片。
 - LiveDeviceAcceptanceProbe 与 TimelineScrollPerformanceDiagnostics 增加 Debug 往返长测和按分钟统计。LibraryIndexSynchronizationTests、LibraryIndexStoreTests 覆盖节流边界、禁止重写未变行、等量替换、叠图、同版本元数据、改序和失败回滚。Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 25 组 362 项通过，SwiftFormat 6 文件通过。

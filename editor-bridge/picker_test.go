@@ -69,7 +69,7 @@ func TestPicker(t *testing.T) {
 	sent := 0
 	handler := picker(client, root, "resolve", host, "/secret/", func(dir, app string) error {
 		sent++
-		if app != "resolve" || filepath.Dir(dir) != root {
+		if app != "resolve" || filepath.Dir(filepath.Dir(dir)) != root {
 			t.Error(dir, app)
 		}
 		data, err := os.ReadFile(filepath.Join(dir, "selection.tsv"))
@@ -130,6 +130,9 @@ func TestPicker(t *testing.T) {
 	var files []string
 	if json.Unmarshal([]byte(paths), &files) != nil || len(files) != 1 || filepath.Base(files[0]) != "a.mov" || request("/secret/prepare", ids, origin, 200) != paths || sent != 0 {
 		t.Fatal("invalid drag selection")
+	}
+	if info, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(files[0]))), "Exports")); err != nil || !info.IsDir() {
+		t.Fatal("missing export directory for Resolve drag", err)
 	}
 	request("/secret/send", `["`+id+`"]`, origin, 200)
 	if downloads.Load() != 1 || sent != 1 {

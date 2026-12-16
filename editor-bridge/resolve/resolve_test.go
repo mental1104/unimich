@@ -22,6 +22,20 @@ func TestInstall(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	exportFile := filepath.Join(dir, "Unimich Export.lua")
+	data, err := os.ReadFile(exportFile)
+	if err != nil || !strings.HasPrefix(string(data), marker) || !strings.Contains(string(data), "RenderWithQuickExport") {
+		t.Fatal("missing export script")
+	}
+	if err = os.WriteFile(exportFile, []byte("custom"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = install(dir, "C", nil); err == nil {
+		t.Fatal("overwrote user export script")
+	}
+	if err = os.Remove(exportFile); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte("user script"), 0600); err != nil {
 		t.Fatal(err)
 	}

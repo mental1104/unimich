@@ -18,6 +18,9 @@ func Open(batch selection.Selection) error {
 		return err
 	}
 	dirPath := filepath.Join(home, "Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts/Utility")
+	if err = os.MkdirAll(filepath.Join(batch.Root, "Exports"), 0700); err != nil {
+		return err
+	}
 	if err = install(dirPath, batch.Root, batch.Lines); err != nil {
 		return err
 	}
@@ -27,6 +30,9 @@ func Open(batch selection.Selection) error {
 
 //go:embed Unimich.lua
 var script string
+
+//go:embed Export.lua
+var exportScript string
 
 // Resolve 的受限 Lua 环境没有 io。选片数据只嵌入字节转义的字符串常量。
 func literal(value string) string {
@@ -45,12 +51,7 @@ func install(dir, root string, lines []string) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "Unimich.lua")
-	if old, err := os.ReadFile(path); err == nil {
-		if !strings.HasPrefix(string(old), marker) {
-			return errors.New("refusing to replace unrelated Unimich.lua")
-		}
-	} else if !os.IsNotExist(err) {
+	if err := writeScript(dir, "Unimich Export.lua", marker+exportScript); err != nil {
 		return err
 	}
 	var out strings.Builder
@@ -59,12 +60,23 @@ func install(dir, root string, lines []string) error {
 		fmt.Fprintf(&out, "    %s,\n", literal(line))
 	}
 	out.WriteString("}\n" + script)
+	return writeScript(dir, "Unimich.lua", out.String())
+}
+func writeScript(dir, name, contents string) error {
+	path := filepath.Join(dir, name)
+	if old, err := os.ReadFile(path); err == nil {
+		if !strings.HasPrefix(string(old), marker) {
+			return errors.New("refusing to replace unrelated script")
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	f, err := os.CreateTemp(dir, "selection-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, err = f.WriteString(out.String())
+	_, err = f.WriteString(contents)
 	closeErr := f.Close()
 	if err != nil {
 		return err

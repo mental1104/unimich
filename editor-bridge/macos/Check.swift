@@ -2,6 +2,28 @@ import Foundation
 
 @main struct Check {
   @MainActor static func main() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let batch = root.appendingPathComponent("2026-12-16/sample")
+    let id = UUID().uuidString
+    let other = UUID().uuidString
+    let edits = batch.appendingPathComponent("Edits/" + id)
+    let exports = batch.appendingPathComponent("Exports")
+    for dir in [edits, exports] {
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+    let manifest = id + "\tMedia/" + id + "/a.jpg\n" + other + "\tMedia/" + other + "/b.mov\n"
+    try Data(manifest.utf8).write(to: batch.appendingPathComponent("selection.tsv"))
+    for file in [
+      edits.appendingPathComponent("still.jpg"), edits.appendingPathComponent("still.af"),
+      exports.appendingPathComponent("cut.mov"), exports.appendingPathComponent("project.drp"),
+    ] {
+      try Data([1]).write(to: file)
+    }
+    let recent = Output.recent(root)
+    precondition(recent.count == 2)
+    precondition(recent.first(where: { $0.video })?.sources == [id, other])
+    precondition(recent.first(where: { !$0.video })?.sources == [id])
     let state = Library(base: URL(string: "http://127.0.0.1:1/check/")!)
     func asset(_ i: Int, _ supported: Bool = true) -> Asset {
       Asset(

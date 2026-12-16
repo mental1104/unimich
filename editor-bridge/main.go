@@ -57,6 +57,10 @@ func handoff(root, app string) error {
 		return err
 	}
 	if app == "affinity" {
+		batch.Photos, err = batch.EditingCopies()
+		if err != nil {
+			return err
+		}
 		return affinity.Open(batch)
 	}
 	return resolve.Open(batch)

@@ -33,10 +33,15 @@ struct Filter: Encodable {
   @Published var files: [URL] = []
   @Published var preview: Asset?
   @Published var automatic = true
+  @Published var origin = ""
+  @Published var archive: URL?
+  @Published var publishing = false
+  var searchAfterPublish = false
   @Published var shortcutWarning = ""
   var incompatible: Bool { affinity && selected.contains { $0.Type != "IMAGE" } }
   func choose(_ value: String) {
     guard !sending, value != target, !target.isEmpty else { return }
+    files = []
     target = value
     search()
   }
@@ -82,8 +87,12 @@ struct Filter: Encodable {
 
   func start() async {
     do {
+      origin = String(decoding: try await request("origin"), as: UTF8.self)
+      archive = URL(
+        fileURLWithPath: String(decoding: try await request("library-root"), as: UTF8.self))
       let value = String(decoding: try await request("target"), as: UTF8.self)
       guard ["resolve", "affinity"].contains(value) else { throw URLError(.badServerResponse) }
+      files = []
       target = value
       search()
       await loadAlbums()
@@ -101,6 +110,7 @@ struct Filter: Encodable {
     guard !sending, !target.isEmpty else { return }
     searchTask?.cancel()
     if !more {
+      showingSources = false
       applied = filter
       showingSearch = !filter.Query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       results = []
@@ -128,6 +138,28 @@ struct Filter: Encodable {
     }
   }
 
+  @Published var showingSources = false
+  func showSources(_ asset: Asset) {
+    guard !sending else { return }
+    searchTask?.cancel()
+    loading = true
+    message = ""
+    searchTask = Task {
+      do {
+        let page = try JSONDecoder().decode(Page.self, from: await request("sources/" + asset.id))
+        guard !Task.isCancelled else { return }
+        results = page.Items ?? []
+        showingSources = true
+        review = false
+        next = nil
+        failure = ""
+      } catch {
+        guard !Task.isCancelled else { return }
+        message = "没有可查看的关联原片"
+      }
+      loading = false
+    }
+  }
   func toggle(_ asset: Asset) {
     guard asset.Supported, !sending else { return }
     NSApp?.keyWindow?.makeFirstResponder(nil)
@@ -220,7 +252,12 @@ struct Tile: View {
     .opacity(asset.Supported ? 1 : 0.52)
     .contentShape(Rectangle())
     .onTapGesture { if failed { retry += 1 } else { library.toggle(asset) } }
-    .contextMenu { if asset.Supported { Button("预览") { library.preview = asset } } }
+    .contextMenu {
+      if asset.Supported {
+        Button("预览") { library.preview = asset }
+        Button("查看关联选片") { library.showSources(asset) }
+      }
+    }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(asset.OriginalFileName)
     .accessibilityAddTraits(.isButton)
@@ -249,6 +286,7 @@ struct PickerWindow: View {
   @FocusState private var searching: Bool
   var title: String {
     if library.review { return "已选素材" }
+    if library.showingSources { return "关联选片" }
     if library.showingSearch { return "搜索结果" }
     if library.filter.Favorite { return "我的收藏" }
     return library.albums.first(where: { $0.id == library.filter.Album })?.AlbumName ?? "最近拍摄"
@@ -274,6 +312,11 @@ struct PickerWindow: View {
       ).padding(9)
       source("最近拍摄", icon: "clock")
       source("我的收藏", icon: "heart", favorite: true)
+      Button {
+        library.publishing = true
+      } label: {
+        Label("成片入库", systemImage: "square.and.arrow.up").padding(9).foregroundStyle(.mint)
+      }.buttonStyle(.plain).disabled(library.archive == nil)
       Divider().padding(.vertical, 9)
       Text("相册").font(.headline).foregroundStyle(.secondary).padding(.horizontal, 8)
       TextField("筛选相册", text: $albumQuery).textFieldStyle(.roundedBorder).padding(5)
@@ -349,6 +392,7 @@ struct PickerWindow: View {
       VStack(spacing: 14) {
         controls.disabled(library.sending || library.target.isEmpty)
         HStack {
+          if library.showingSources { Button("返回") { library.search() } }
           Text(title).font(.title2.bold()).lineLimit(1)
           Picker("发送目标", selection: Binding(get: { library.target }, set: { library.choose($0) })) {
             Text("Resolve").tag("resolve")
@@ -417,6 +461,7 @@ struct PickerWindow: View {
         }
       }.padding(20)
     }.frame(minWidth: 998, minHeight: 560).tint(.mint)
+      .sheet(isPresented: $library.publishing) { PublishPane(library: library) }
       .sheet(item: $library.preview) { PreviewPane(library: library, asset: $0) }
       .overlay(alignment: .top) {
         if !library.shortcutWarning.isEmpty { Text(library.shortcutWarning).background(.black) }
