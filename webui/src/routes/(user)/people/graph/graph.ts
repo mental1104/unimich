@@ -110,12 +110,34 @@ export function suggestion(ids: string[], titles: Record<string, string>) {
   return first && first[1] !== second?.[1] ? first : undefined;
 }
 
+// 与画布使用相同的强度门槛，已拒绝的关系在 network 中已移除。
+export function commonNeighbors(graph: ReturnType<typeof network>, picked: string[], minScore: number) {
+  const nodes = new Set<string>();
+  const edges = new Set<string>();
+  if (picked.length === 2) {
+    const [a, b] = picked;
+    const other = new Set(graph.adjacent.get(b));
+    for (const id of graph.adjacent.get(a) ?? []) {
+      if (id === a || id === b || !other.has(id)) continue;
+      const left = graph.pairs.get(pairKey(a, id));
+      const right = graph.pairs.get(pairKey(b, id));
+      if (!left || !right || (!left.confirmed && left.score < minScore) || (!right.confirmed && right.score < minScore))
+        continue;
+      nodes.add(id);
+      edges.add(left.key);
+      edges.add(right.key);
+    }
+  }
+  return { nodes, edges };
+}
+
 export function layout(
   graph: ReturnType<typeof network>,
   anchor: string,
   selected: string,
   minScore: number,
   depth: number,
+  extra: Iterable<string> = [],
 ) {
   const eligible = graph.links.filter((p) => p.confirmed || p.score >= minScore);
   const ids = new Set<string>();
@@ -141,6 +163,7 @@ export function layout(
     }
   }
   if (selected && selected !== anchor) ids.add(selected);
+  for (const id of extra) if (id !== anchor) ids.add(id);
   const nodes = new Map([[anchor, { id: anchor, x: 0, y: 0, r: 35 }]]);
   let ring = 0,
     slot = 0,
@@ -252,6 +275,7 @@ export function project(
   x: number,
   y: number,
   aspect = 1,
+  highlights?: Set<string>,
 ) {
   const center = chart.anchor;
   const nodes = new Map<string, { id: string; x: number; y: number; r: number }>();
@@ -284,7 +308,15 @@ export function project(
     if (d <= a.r + b.r + (center ? 2 : 0)) continue;
     // 已按确认状态和强度排序。除主干和选中关系外，每人补一条最强的可见横向联系。
     if (!chart.parents.has(p.key) && p.a !== chart.anchor && p.b !== chart.anchor) {
-      if (!p.confirmed && p.a !== selected && p.b !== selected && connected.has(p.a) && connected.has(p.b)) continue;
+      if (
+        !highlights?.has(p.key) &&
+        !p.confirmed &&
+        p.a !== selected &&
+        p.b !== selected &&
+        connected.has(p.a) &&
+        connected.has(p.b)
+      )
+        continue;
       connected.add(p.a);
       connected.add(p.b);
     }
@@ -302,5 +334,6 @@ export function project(
       forward: both || p.facts.some((f) => f.to === p.b),
     });
   }
+  if (highlights?.size) edges.sort((a, b) => Number(highlights.has(a.key)) - Number(highlights.has(b.key)));
   return { nodes: [...nodes.values()], edges };
 }

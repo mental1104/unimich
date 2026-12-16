@@ -25,6 +25,7 @@
   import { showPersonMenu } from '../person-menu.ts';
   import Album from './Evidence.svelte';
   import {
+    commonNeighbors,
     directory,
     evidence,
     layout,
@@ -45,14 +46,15 @@
   let titles = $state.raw<Record<string, string>>({});
   let status = $state('loading'),
     saving = $state(false),
-    selected = $state(''),
+    inspected = $state(''),
     source = $state(''),
     query = $state(''),
     page = $state(0);
   const me = $derived(people.has(prefs.self) ? prefs.self : '');
   let searching = $state(false);
-  let picking = $state(false);
   let picked = $state.raw<string[]>([]);
+  const selected = $derived(inspected || (picked.length === 1 ? picked[0] : ''));
+  const picking = $derived(picked.length > 0);
   function removePerson(id: string) {
     const next = new SvelteMap(people);
     next.delete(id);
@@ -60,7 +62,7 @@
     picked = picked.filter((value) => value !== id);
     trail = trail.filter((view) => view.source !== id);
     if (id === source || id === prefs.self) home();
-    else if (selected === id || endpoint === id) dismiss();
+    else if (inspected === id || endpoint === id) dismiss();
     page = Math.min(page, Math.max(0, Math.ceil(matches.length / 20) - 1));
   }
   function onPersonUpdate(updated: PersonResponseDto) {
@@ -128,12 +130,12 @@
     };
     return showPersonMenu(event, [Edit, merge, group, ignore, HidePerson], $t('show_person_options'));
   }
-  function togglePicker() {
-    picking = !picking;
-    picked = picking && selected ? (endpoint ? [endpoint, selected] : [selected]) : [];
+  function clearSelection() {
+    picked = [];
     dismiss();
   }
   function togglePerson(id: string) {
+    dismiss();
     picked = picked.includes(id) ? picked.filter((person) => person !== id) : [...picked, id];
     if (sidebar) sidebar.scrollTop = 0;
   }
@@ -165,6 +167,7 @@
   let sidebar = $state<HTMLElement>();
   function panel(f?: Evidence) {
     clearTimeout(pendingClick);
+    pendingId = '';
     analysis = false;
     initial = f;
     void tick().then(() => {
@@ -173,23 +176,28 @@
       if (matchMedia('(max-width:900px)').matches) sidebar.scrollIntoView({ block: 'nearest' });
     });
   }
+  let pendingId = '';
   let pendingClick: ReturnType<typeof setTimeout> | undefined;
   function dismiss() {
     clearTimeout(pendingClick);
+    pendingId = '';
     endpoint = '';
-    selected = '';
+    inspected = '';
     initial = undefined;
     analysis = false;
   }
 
+  const common = $derived(commonNeighbors(graph, picked, threshold));
   const scene = $derived(
-    globalView ? world(graph, people, threshold) : layout(graph, center, selected, threshold, depth),
+    globalView
+      ? world(graph, people, threshold)
+      : layout(graph, center, selected, threshold, depth, [...picked, ...common.nodes]),
   );
   let canvasWidth = $state(0);
   let canvasHeight = $state(0);
   // 保持纵向 640 单位，横向按实际宽高比扩展，头像与连线共用同一坐标系。
   const aspect = $derived(canvasHeight && canvasWidth ? canvasWidth / canvasHeight : 1);
-  const chart = $derived(project(scene, selected, zoom, panX, panY, aspect));
+  const chart = $derived(project(scene, selected, zoom, panX, panY, aspect, common.edges));
   function reset(scale = 1) {
     zoom = scale;
     panX = 0;
@@ -246,14 +254,16 @@
   }
   function choose(id: string, locate = true) {
     searching = false;
-    if (picking) {
-      if (id) togglePerson(id);
+    if (!id) return;
+    if (me) togglePerson(id);
+    else inspected = id;
+    panel();
+    if (picked.length === 2 && common.nodes.size > 0) {
+      const visible = new Set(chart.nodes.map((n) => n.id));
+      if ([...picked, ...common.nodes].some((key) => !visible.has(key))) fit();
       return;
     }
-    endpoint = '';
-    selected = id;
-    panel();
-    if (!locate) return;
+    if (!locate || selected !== id) return;
     if (id === center) {
       reset();
       return;
@@ -272,12 +282,8 @@
     }
   }
   function inspect(a: string, b: string, f?: Evidence) {
-    if (picking) {
-      picked = [...new Set([...picked, a, b])];
-      return;
-    }
     endpoint = center === b ? b : a;
-    selected = endpoint === b ? a : b;
+    inspected = endpoint === b ? a : b;
     panel(f);
   }
 
@@ -363,7 +369,6 @@
       await account.save({ [field]: value });
       prefs = { ...prefs, [field]: value };
       if (field === 'self') {
-        picking = false;
         picked = [];
         home();
       }
@@ -377,6 +382,7 @@
   }
   function clearPanel() {
     searching = false;
+    if (picked.length === 1) picked = [];
     dismiss();
     page = 0;
     query = '';
@@ -432,11 +438,6 @@
       </div>
     {/if}
     <div class="controls row">
-      <div class="modes">
-        <button type="button" disabled={!me} aria-pressed={picking} onclick={togglePicker}
-          >{$t('people_graph.pick')}</button
-        >
-      </div>
       {#if me}
         <button
           type="button"
@@ -505,7 +506,7 @@
             <button
               type="button"
               class:active={picked.includes(id)}
-              aria-pressed={picking ? picked.includes(id) : undefined}
+              aria-pressed={me ? picked.includes(id) : undefined}
               data-person={id}
               oncontextmenu={(event) => menu(event, id)}
               onclick={() => choose(id)}
@@ -554,7 +555,7 @@
           >
             <svg viewBox="{320 * (1 - aspect)} 0 {640 * aspect} 640">
               <defs>
-                {#each ['#5485ca', '#8696aa', '#13977a', '#ab70de'] as color, i (color)}
+                {#each ['#5485ca', '#8696aa', '#13977a', '#ab70de', '#e68719'] as color, i (color)}
                   <marker
                     id={'arrow' + i}
                     viewBox="0 0 10 10"
@@ -577,6 +578,7 @@
                     stroke-dasharray="3 6"
                   />{/each}
               {/if}{#each chart.edges as e (e.key)}
+                {const shared = $derived(common.edges.has(e.key))}
                 {const style = $derived(
                   e.confirmed
                     ? 2
@@ -586,7 +588,7 @@
                         ? 1
                         : 3,
                 )}
-                {const marker = $derived('url(#arrow' + style + ')')}
+                {const marker = $derived('url(#arrow' + (shared ? 4 : style) + ')')}
                 <line
                   class="hit"
                   role="button"
@@ -609,22 +611,33 @@
                 <line
                   pointer-events="none"
                   data-edge={e.key}
+                  data-shared={shared || undefined}
                   x1={e.x1}
                   y1={e.y1}
                   x2={e.x2}
                   y2={e.y2}
-                  stroke={['#5485ca', '#8696aa', '#13977a', '#ab70de'][style]}
-                  stroke-width={e.confirmed ? 3 : zoom < 0.5 ? 1.25 : 1.5 + Math.min(1, Math.log2(1 + e.score) / 4)}
-                  stroke-dasharray={e.confirmed ? undefined : style === 3 ? '2 4' : zoom < 0.5 ? '4 3' : '6 4'}
-                  opacity={selected && (e.a === selected || e.b === selected)
-                    ? 1
+                  stroke={['#5485ca', '#8696aa', '#13977a', '#ab70de', '#e68719'][shared ? 4 : style]}
+                  stroke-width={shared
+                    ? 3.5
                     : e.confirmed
-                      ? 0.95
-                      : selected
-                        ? 0.32
-                        : chart.edges.length > 65
-                          ? 0.56
-                          : 0.76}
+                      ? 3
+                      : zoom < 0.5
+                        ? 1.25
+                        : 1.5 + Math.min(1, Math.log2(1 + e.score) / 4)}
+                  stroke-dasharray={e.confirmed ? undefined : style === 3 ? '2 4' : zoom < 0.5 ? '4 3' : '6 4'}
+                  opacity={shared
+                    ? 1
+                    : common.edges.size > 0
+                      ? 0.11
+                      : selected && (e.a === selected || e.b === selected)
+                        ? 1
+                        : e.confirmed
+                          ? 0.95
+                          : selected
+                            ? 0.32
+                            : chart.edges.length > 65
+                              ? 0.56
+                              : 0.76}
                   marker-start={zoom >= 0.45 && e.backward ? marker : undefined}
                   marker-end={zoom >= 0.45 && e.forward ? marker : undefined}
                 />
@@ -640,8 +653,9 @@
                 class:self={n.id === me}
                 aria-label={n.id === me ? $t('people_graph.me') : name(n.id)}
                 class:tiny={zoom < 0.55 && (globalView || n.id !== center) && n.id !== selected}
-                class:chosen={picking ? picked.includes(n.id) : !!n.id && n.id === selected}
-                aria-pressed={picking ? picked.includes(n.id) : undefined}
+                class:shared={common.nodes.has(n.id)}
+                class:chosen={picked.includes(n.id) || (n.id === inspected && !!inspected)}
+                aria-pressed={me ? picked.includes(n.id) : undefined}
                 data-node={n.id}
                 oncontextmenu={(event) => menu(event, n.id)}
                 title={p ? name(n.id) : $t('people_graph.me')}
@@ -651,15 +665,20 @@
                 onclick={(event) => {
                   // 先区分单击与双击，避免照片栏展开后第二次点击落在另一个头像上。
                   clearTimeout(pendingClick);
+                  const previous = pendingId;
+                  pendingId = '';
+                  if (previous && previous !== n.id && people.has(previous)) choose(previous, false);
                   if (event.detail > 1) return;
                   if (!picking && !person && event.detail === 1 && n.id !== center) {
+                    pendingId = n.id;
                     pendingClick = setTimeout(() => {
+                      pendingId = '';
                       if (people.has(n.id)) choose(n.id, false);
                     }, 300);
                   } else choose(n.id, false);
                 }}
                 ondblclick={() => {
-                  if (!picking) focus(n.id);
+                  focus(n.id);
                 }}
               >
                 {#if p && (!globalView || zoom >= 0.35 || n.id === selected)}<img
@@ -686,9 +705,10 @@
         {#if picking}
           <div class="selection row">
             <strong>{$t('people_graph.pick')} · {picked.length}</strong>
-            <button type="button" class="link" disabled={picked.length === 0} onclick={() => (picked = [])}
-              >{$t('clear')}</button
-            >
+            {#if picked.length === 2}<span class="common" aria-live="polite"
+                >{common.nodes.size} {$t('people_graph.mutual')}</span
+              >{/if}
+            <button type="button" class="link" onclick={clearSelection}>{$t('clear')}</button>
 
             {#if picked.length}
               <div class="row chips">
@@ -705,7 +725,6 @@
                 {/each}
               </div>
             {/if}
-            <button type="button" class="dismiss" aria-label={$t('close')} onclick={togglePicker}>✕</button>
           </div>
         {/if}
       </div>
@@ -730,7 +749,12 @@
                     >{$t('people_graph.focus')} · {anchor === me ? $t('people_graph.me') : name(anchor)}</small
                   >{/if}
               </div>
-              <button type="button" class="dismiss" aria-label={$t('close')} onclick={dismiss}>✕</button>
+              <button
+                type="button"
+                class="dismiss"
+                aria-label={$t('close')}
+                onclick={inspected ? dismiss : clearSelection}>✕</button
+              >
             </div>
             {#if !me}<Button size="small" disabled={saving} onclick={() => save('self', selected)}
                 >{$t('people_graph.set')}</Button
@@ -866,8 +890,15 @@
     max-height: 14dvh;
     overflow: auto;
   }
-  .selection .dismiss {
-    flex-shrink: 0;
+  .common {
+    color: light-dark(#995100, #ffc16a);
+    font-weight: 600;
+  }
+  .node.shared,
+  .world .node.dot.shared {
+    box-shadow:
+      0 0 0 3px #e68719,
+      0 0 0 7px #e6871926;
   }
   .canvas,
   aside {

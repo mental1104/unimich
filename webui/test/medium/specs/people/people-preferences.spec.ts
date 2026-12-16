@@ -871,6 +871,9 @@ test('people graph keeps face rings on visible faces in photo details and fades 
   await page.route('**/api/fork/people/graph?*', (route) =>
     route.fulfill({ json: { items: [{ photo: photo.id, at: 1_700_000_000 }], pages: 1 } }),
   );
+  await page.route('**/api/search/metadata*', (route) =>
+    route.fulfill({ json: { assets: { items: [photo], total: 1 } } }),
+  );
   const rings = page.getByTestId('person-face-ring');
   await page.goto(Route.peopleGraph());
   await page.locator('[data-node="' + other.id + '"]').click();

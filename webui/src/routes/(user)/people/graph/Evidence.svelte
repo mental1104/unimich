@@ -22,14 +22,8 @@
     index = $state(-1),
     status = $state('loading'),
     retry = $state(0);
-  const preferred = $derived(
-    initial
-      ? facts.findIndex((f) => f.from === initial.from && f.kind === initial.kind)
-      : Math.max(
-          0,
-          facts.findIndex((f) => f.kind === 'together'),
-        ),
-  );
+  // 点击头像默认查看本人的照片，点击连线才优先展示该关系的证据。
+  const preferred = $derived(initial ? facts.findIndex((f) => f.from === initial.from && f.kind === initial.kind) : -1);
   const fact = $derived(facts[choice ?? preferred] as Evidence | undefined);
   const active = $derived(items[index]);
   function url(photo: string) {

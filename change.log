@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱默认叠加头像筛选并展示双人共同连接
+- 基于 dev 1cc8b39d3，沿用官方 v3.4.2，未同步上游。Fork people/graph/+page.svelte、Evidence.svelte 默认单人看个人照片，多人看全部同框，重复点击移除，保留双击换中心与点击线查看证据。graph.ts 在恰好两人时按强度或人工确认取两侧邻居交集，排除拒绝项，补入一度图外共同节点，橙色突出两侧连接并保留虚实线。无 API、数据库、SDK、DAG 或原生变更。
+- Mac mini 复用隔离 Web 构建区，ESLint、TypeScript、Svelte 检查与生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 55/55，线上静态页模拟接口 10/10。people-graph.spec.ts、people-preferences.spec.ts 覆盖直接连选、多人同框、共同节点与两侧连线、强度、拒绝和人脸标记。NAS Web 152c033d 已部署，健康、入口摘要、匿名鉴权、备份校验通过。真实图库、Safari 与原生端未验证。异常时还原 web-graphcommon-20261216 的 previous.tar.gz 并重启服务。
+
 2026-12-16 | Web 人物图谱按选择展开照片列表
 - 基于 dev 05277343c，沿用官方 v3.4.2，未同步上游。Fork people/graph/+page.svelte 在已设置本人后默认全宽，选择后左移，清空恢复。多人选择条移至画布下，人物搜索改为工具栏按需展开。Evidence.svelte 自适应照片列数，选人看合照时单人展示个人照片，多人取同框交集。保留初次绑定、关系分析和双击切换中心。无 API、数据库、SDK 或原生变更。
 - Mac mini 复用构建区，清理本轮失效的 33MB 压缩包后重建。ESLint、TypeScript、Svelte、生产构建通过。修复首次点击影响双击和测试窗口尺寸残留后，Chrome for Testing 156.0.8078.4 模拟接口 54/54，线上静态页模拟接口 9/9。people-graph.spec.ts 验证筛选、清空、分页与窄屏；线上 2200×1000 画布中心从 1228px 移到 940px。NAS Web dc81f396 健康、入口摘要、匿名鉴权、备份校验通过。真实图库、Safari 与原生端未验证。异常恢复 web-graphphotos-20261216 的 previous.tar.gz 并重启服务。
