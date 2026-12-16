@@ -18,6 +18,6 @@ esac
 read -r 'server?Unimich 地址（https://域名，不带 /api） › '
 read -rs 'secret?只读 API Key（输入隐藏，不保存） › '
 print
-print '关闭素材中心请回到这里按 Ctrl+C。下载期间请勿关闭。'
+print '关闭选片窗口即退出。下载期间请勿关闭。'
 # 通过子进程的标准输入传递密钥，父进程由桌面工具替换。
 exec "$bridge" -browse -app "$app" -server "$server" -dir "$HOME/Unimich Media" < <(print -r -- "$secret")

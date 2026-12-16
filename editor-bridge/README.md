@@ -1,9 +1,10 @@
 # Unimich 桌面选片工具（macOS）
 
-本目录是独立 Go 模块，仅依赖标准库，使用现有 HTTP API。修改桌面工具时可以单独构建和测试，无需重建 NAS 服务。
+本目录使用独立 Go 模块和 macOS 原生 SwiftUI 窗口。Go 端仅依赖标准库，使用现有 HTTP API。修改桌面工具时可以单独构建和测试，无需重建 NAS 服务。
 
 | 位置 | 维护范围 |
 | --- | --- |
+| [macos/](macos/) 和 [native.go](native.go) | 原生窗口、访达启动器及会话生命周期 |
 | [main.go](main.go) | 命令行参数和目标应用选择 |
 | [selection/](selection/) | API 鉴权、原片下载、校验和相对路径清单 |
 | [picker.go](picker.go) 和 [picker/](picker/) | 本机选片窗口、搜索、预览和交接 |
@@ -14,7 +15,7 @@
 
 ## 构建与使用
 
-在仓库根目录执行以下命令。检查包含 go vet 和 go test。Mac 默认将缓存和工具放在 .cache/editor-bridge/。
+在仓库根目录执行以下命令。检查包含 go vet 和 go test。Mac 还会执行 Swift 选片状态检查和启动器类型检查。Mac 默认将缓存和工具放在 .cache/editor-bridge/。
 
 ```sh
 ./unimich editor-bridge check
@@ -30,7 +31,15 @@ bridge="$PWD/.cache/editor-bridge/build/editor-bridge"
 "$bridge" -browse -server https://photos.example.org -dir "$HOME/Unimich Media" -app resolve < "$KEY_FILE"
 ```
 
-窗口在默认浏览器中运行，仅监听本机回环地址。浏览器不接收 API Key，请勿分享运行中的窗口地址。退出时回到终端按 Ctrl+C。关闭标签页不会停止进程。
+默认使用原生 SwiftUI 窗口。部署时把构建目录中的 `editor-bridge` 和 `Unimich Picker.app` 放在同一目录。窗口由桥接进程启动，关闭窗口即退出。会话地址通过匿名管道传递，仅监听本机回环地址。只有显式加上 `-browser` 才会打开旧版网页，网页模式仍需在终端按 Ctrl+C 结束服务。
+
+已有 Mac 登录钥匙串助手时，可用下面的命令安装两个访达入口。助手为单独配置的本机依赖，接受 resolve 或 affinity 参数，从登录钥匙串取密钥，经标准输入交给上一级目录中的桥接程序。仅传入受信任的助手路径。未配置助手时使用前述命令行或 Unimich.command。
+
+```sh
+sh editor-bridge/macos/install-launchers.sh "/absolute/path/to/desktop/UnimichPicker.app"
+```
+
+打开“应用程序”中的 Unimich Resolve 或 Unimich Affinity。左侧可选最近拍摄、收藏及相册，⌘F 聚焦搜索，⌘Return 发送。两个入口依赖原安装目录，移动后需要重新安装入口。
 
 - 浏览缩略图、筛选相簿和收藏，输入关键词后按回车进行语义检索。搜索能力取决于服务器的模型与索引。跨页和切换筛选保留勾选顺序，每次最多 500 项。
 - 点击发送才下载原片，工具在指定目录内为每批创建独立子目录，自动生成相对清单。重复发送会产生独立副本，保留工程仍在引用的文件。失败时检查空间、密钥权限及网络。

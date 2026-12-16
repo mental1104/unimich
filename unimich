@@ -17,10 +17,12 @@ case "${1:-}:${2:-}" in
     cd editor-bridge
     if [ "$2" = check ]; then
       "${GO:-go}" vet ./...
+      if [ "$(uname -s)" = Darwin ]; then sh macos/build.sh "$unimich_build_dir" check; fi
       exec "${GO:-go}" test ./...
     fi
     mkdir -p "$unimich_build_dir"
-    exec "${GO:-go}" build -trimpath -o "$unimich_build_dir/editor-bridge" .
+    "${GO:-go}" build -trimpath -o "$unimich_build_dir/editor-bridge" .
+    if [ "$(uname -s)" = Darwin ]; then sh macos/build.sh "$unimich_build_dir"; fi
     ;;
   api:image)
     if [ "$#" -ne 4 ]; then

@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -22,7 +21,7 @@ import (
 //go:embed picker/*
 var files embed.FS
 
-func servePicker(client selection.Client, root, app string) error {
+func servePicker(client selection.Client, root, app string, browser bool) error {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return err
 	}
@@ -34,11 +33,7 @@ func servePicker(client selection.Client, root, app string) error {
 	host := listener.Addr().String()
 	prefix := "/" + rand.Text() + "/"
 	server := http.Server{Handler: picker(client, root, app, host, prefix, handoff), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute}
-	if err = exec.Command("open", "http://"+host+prefix).Run(); err != nil {
-		return err
-	}
-	fmt.Println("Picker active on this Mac. Press Ctrl+C to stop.")
-	return server.Serve(listener)
+	return launchPicker("http://"+host+prefix, browser, &server, func() error { return server.Serve(listener) })
 }
 
 func picker(client selection.Client, root, app, host, prefix string, send func(string, string) error) http.Handler {

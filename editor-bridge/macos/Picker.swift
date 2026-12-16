@@ -1,0 +1,421 @@
+import AppKit
+import SwiftUI
+
+struct Asset: Decodable, Identifiable {
+  let ID, OriginalFileName, `Type`, FileCreatedAt: String
+  let Width, Height: Int
+  let IsFavorite, Supported: Bool
+  var id: String { self.ID }
+}
+struct Album: Decodable, Identifiable {
+  let ID, AlbumName: String
+  var id: String { self.ID }
+}
+struct Page: Decodable {
+  let Items: [Asset]?
+  let NextPage: String?
+}
+
+struct Filter: Encodable {
+  var Query = "", `Type` = "", Album = "", Favorite = false, Page = 1
+}
+
+@MainActor final class Library: ObservableObject {
+  let base: URL
+  let session: URLSession
+  @Published var target = ""
+  @Published var albums: [Album] = []
+  @Published var albumError = false
+  @Published var filter = Filter()
+  @Published var results: [Asset] = []
+  @Published var selected: [Asset] = []
+  @Published var review = false
+  @Published var loading = false
+  @Published var sending = false
+  @Published var message = ""
+  @Published var failure = ""
+  @Published var next: Int?
+  @Published var folder: URL?
+  private var searchTask: Task<Void, Never>?
+  private var applied = Filter()
+  @Published private(set) var showingSearch = false
+  var affinity: Bool { target == "affinity" }
+  var editor: String { affinity ? "Affinity" : "DaVinci Resolve" }
+
+  init(base: URL) {
+    self.base = base
+    let config = URLSessionConfiguration.ephemeral
+    config.urlCache = nil
+    config.httpMaximumConnectionsPerHost = 6
+    session = URLSession(configuration: config)
+  }
+
+  func request(_ path: String, _ body: Data? = nil) async throws -> Data {
+    var request = URLRequest(url: base.appendingPathComponent(path))
+    if let body {
+      request.httpMethod = "POST"
+      request.httpBody = body
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.setValue("http://127.0.0.1:" + String(base.port!), forHTTPHeaderField: "Origin")
+    }
+    if path == "send" { request.timeoutInterval = 7200 }
+    let (data, response) = try await session.data(for: request)
+    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+      throw NSError(
+        domain: "Picker", code: 1,
+        userInfo: [NSLocalizedDescriptionKey: String(decoding: data.prefix(512), as: UTF8.self)])
+    }
+    return data
+  }
+
+  func start() async {
+    do {
+      let value = String(decoding: try await request("target"), as: UTF8.self)
+      guard ["resolve", "affinity"].contains(value) else { throw URLError(.badServerResponse) }
+      target = value
+      search()
+      await loadAlbums()
+    } catch { failure = "连接选片服务失败，请重新打开窗口" }
+  }
+
+  func loadAlbums() async {
+    albumError = false
+    do {
+      albums = try JSONDecoder().decode([Album]?.self, from: await request("albums")) ?? []
+    } catch { albumError = true }
+  }
+
+  func search(more: Bool = false) {
+    guard !sending, !target.isEmpty else { return }
+    searchTask?.cancel()
+    if !more {
+      applied = filter
+      showingSearch = !filter.Query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      results = []
+      next = nil
+      review = false
+    }
+    var input = applied
+    if more { input.Page = next ?? 1 }
+    loading = true
+    failure = ""
+    message = ""
+    searchTask = Task {
+      do {
+        let data = try await request("search", JSONEncoder().encode(input))
+        let page = try JSONDecoder().decode(Page.self, from: data)
+        guard !Task.isCancelled else { return }
+        var seen = Set(results.map(\.id))
+        results += (page.Items ?? []).filter { seen.insert($0.id).inserted }
+        next = Int(page.NextPage ?? "").flatMap { $0 > input.Page ? $0 : nil }
+      } catch {
+        guard !Task.isCancelled else { return }
+        failure = error.localizedDescription
+      }
+      loading = false
+    }
+  }
+
+  func toggle(_ asset: Asset) {
+    guard asset.Supported, !sending else { return }
+    if let index = selected.firstIndex(where: { $0.id == asset.id }) {
+      selected.remove(at: index)
+      if selected.isEmpty { review = false }
+    } else if selected.count < 500 {
+      selected.append(asset)
+    } else {
+      message = "每批最多选择 500 项"
+    }
+  }
+
+  func send() {
+    guard !loading, !sending, !selected.isEmpty else { return }
+    sending = true
+    message = ""
+    failure = ""
+    folder = nil
+    Task {
+      defer { sending = false }
+      do {
+        let data = try await request("send", JSONEncoder().encode(selected.map(\.id)))
+        folder = URL(fileURLWithPath: String(decoding: data, as: UTF8.self))
+        message = affinity ? "已交给 Affinity" : "请在 Resolve 中点击 工作区 → 脚本 → Unimich"
+        selected = []
+        review = false
+      } catch { message = error.localizedDescription }
+    }
+  }
+}
+
+struct Tile: View {
+  @ObservedObject var library: Library
+  let asset: Asset
+  let order: Int?
+  @State private var image: NSImage?
+  @State private var failed = false
+  @State private var retry = 0
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      ZStack {
+        Color.white.opacity(0.045)
+        if let image {
+          GeometryReader { geo in
+            Image(nsImage: image).resizable().scaledToFill()
+              .frame(width: geo.size.width, height: geo.size.height).clipped()
+          }
+        } else if failed {
+          Label("重试缩略图", systemImage: "arrow.clockwise").foregroundStyle(.mint)
+        } else {
+          ProgressView().controlSize(.small)
+        }
+      }
+      .aspectRatio(1.48, contentMode: .fit)
+      .overlay(alignment: .topLeading) {
+        if asset.Type == "VIDEO" || asset.IsFavorite {
+          HStack(spacing: 5) {
+            if asset.Type == "VIDEO" { Image(systemName: "video.fill") }
+            if asset.IsFavorite { Image(systemName: "heart.fill").foregroundStyle(.pink) }
+          }.padding(6).background(.black.opacity(0.55), in: Capsule()).padding(8)
+        }
+      }
+      .overlay(alignment: .topTrailing) {
+        if let order {
+          Text("\(order)").font(.headline).foregroundStyle(.black)
+            .frame(minWidth: 24, minHeight: 24).background(.mint, in: Capsule()).padding(8)
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 9))
+      .overlay(
+        RoundedRectangle(cornerRadius: 9).stroke(order == nil ? Color.clear : .mint, lineWidth: 3))
+      Text(asset.OriginalFileName).font(.system(size: 12, weight: .medium)).truncationMode(.middle)
+        .lineLimit(1)
+      Text(
+        asset.Supported
+          ? "\(asset.FileCreatedAt.prefix(10))   \(String(asset.Width)) × \(String(asset.Height))"
+          : "暂不支持此格式"
+      )
+      .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    }
+    .opacity(asset.Supported ? 1 : 0.52)
+    .contentShape(Rectangle())
+    .onTapGesture { if failed { retry += 1 } else { library.toggle(asset) } }
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(asset.OriginalFileName)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { if failed { retry += 1 } else { library.toggle(asset) } }
+    .task(id: retry) {
+      guard image == nil else { return }
+      failed = false
+      for _ in 0..<2 {
+        if Task.isCancelled { return }
+        if let data = try? await library.request("thumb/" + asset.id),
+          let picture = NSImage(data: data)
+        {
+          image = picture
+          return
+        }
+      }
+      failed = !Task.isCancelled
+    }
+  }
+}
+
+struct PickerWindow: View {
+  @ObservedObject var library: Library
+  @State private var albumQuery = ""
+  @State private var size = 202.0
+  @FocusState private var searching: Bool
+  var title: String {
+    if library.review { return "已选素材" }
+    if library.showingSearch { return "搜索结果" }
+    if library.filter.Favorite { return "我的收藏" }
+    return library.albums.first(where: { $0.id == library.filter.Album })?.AlbumName ?? "最近拍摄"
+  }
+  func source(_ name: String, icon: String, id: String = "", favorite: Bool = false) -> some View {
+    let active =
+      library.filter.Album == id && library.filter.Favorite == favorite && !library.review
+    return Button {
+      library.filter.Album = id
+      library.filter.Favorite = favorite
+      library.search()
+    } label: {
+      Label(name, systemImage: icon).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(9).foregroundStyle(active ? Color.mint : .primary)
+        .background(
+          active ? Color.mint.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 8))
+    }.buttonStyle(.plain).help(name)
+  }
+  var sidebar: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Label("Unimich", systemImage: "square.stack.3d.up.fill").font(.title2.bold()).foregroundStyle(
+        .mint
+      ).padding(9)
+      source("最近拍摄", icon: "clock")
+      source("我的收藏", icon: "heart", favorite: true)
+      Divider().padding(.vertical, 9)
+      Text("相册").font(.headline).foregroundStyle(.secondary).padding(.horizontal, 8)
+      TextField("筛选相册", text: $albumQuery).textFieldStyle(.roundedBorder).padding(5)
+      if library.albumError { Button("重新加载相册") { Task { await library.loadAlbums() } } }
+      ScrollView {
+        LazyVStack(spacing: 1) {
+          ForEach(
+            library.albums.filter {
+              albumQuery.isEmpty || $0.AlbumName.localizedCaseInsensitiveContains(albumQuery)
+            }
+          ) { album in
+            source(album.AlbumName, icon: "rectangle.stack", id: album.id)
+          }
+        }
+      }
+    }.padding(12).frame(width: 206).background(.white.opacity(0.035))
+  }
+  var controls: some View {
+    HStack(spacing: 12) {
+      HStack {
+        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+        TextField("搜索画面，例如雪山日落", text: $library.filter.Query)
+          .textFieldStyle(.plain).focused($searching).onSubmit { library.search() }
+        if !library.filter.Query.isEmpty {
+          Button {
+            library.filter.Query = ""
+            library.search()
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+          }.buttonStyle(.plain)
+        }
+      }.padding(10).background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+      Button("搜索") { library.search() }.controlSize(.large)
+      if !library.affinity {
+        Picker("类型", selection: $library.filter.Type) {
+          Text("全部").tag("")
+          Text("照片").tag("IMAGE")
+          Text("视频").tag("VIDEO")
+        }.labelsHidden().pickerStyle(.segmented).frame(width: 172)
+          .onChange(of: library.filter.Type) { _, _ in library.search() }
+      }
+    }
+    .background(Button("") { searching = true }.keyboardShortcut("f").hidden())
+  }
+  var grid: some View {
+    let items = library.review ? library.selected : library.results
+    let order = Dictionary(
+      uniqueKeysWithValues: library.selected.enumerated().map { ($1.id, $0 + 1) })
+    return ScrollView {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: size), spacing: 14)], spacing: 18) {
+        ForEach(items) { asset in
+          Tile(library: library, asset: asset, order: order[asset.id])
+        }
+      }.padding(4)
+      if !library.review {
+        if library.loading {
+          ProgressView("正在读取图库…").padding(30)
+        } else if !library.failure.isEmpty {
+          Text(library.failure).foregroundStyle(.secondary)
+          Button("重试") { Task { await library.start() } }
+        } else if items.isEmpty {
+          ContentUnavailableView("没有匹配的素材", systemImage: "photo.stack")
+        } else if library.next != nil {
+          Button("加载更多") { library.search(more: true) }.padding()
+        }
+      }
+    }.id(library.review)
+  }
+  var body: some View {
+    HStack(spacing: 0) {
+      sidebar.disabled(library.sending)
+      Divider()
+      VStack(spacing: 14) {
+        controls.disabled(library.sending || library.target.isEmpty)
+        HStack {
+          Text(title).font(.title2.bold()).lineLimit(1)
+          Spacer()
+          Image(systemName: "square.grid.3x3.fill").foregroundStyle(.secondary)
+          Slider(value: $size, in: 148...360).frame(width: 108).accessibilityLabel("缩略图大小")
+          Button(library.review ? "返回图库" : "查看已选 · \(library.selected.count)") {
+            library.review.toggle()
+          }
+          .disabled(library.selected.isEmpty || library.sending)
+        }
+        grid
+        Divider()
+        HStack {
+          Button("清空") {
+            library.selected = []
+            library.review = false
+          }
+          .disabled(library.selected.isEmpty || library.sending)
+          if library.sending {
+            ProgressView().controlSize(.small)
+            Text("正在下载并核对原片…")
+          } else if !library.message.isEmpty {
+            Text(library.message).font(.callout).textSelection(.enabled)
+            if let folder = library.folder {
+              Button {
+                NSWorkspace.shared.open(folder)
+              } label: {
+                Image(systemName: "folder")
+              }.help("打开本批素材目录")
+            }
+          } else {
+            Text("已选 \(library.selected.count) 项").foregroundStyle(.secondary)
+          }
+          Spacer()
+          Button("发送到 " + library.editor) { library.send() }
+            .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(
+              .return, modifiers: .command
+            )
+            .disabled(library.selected.isEmpty || library.sending || library.loading)
+        }
+      }.padding(20)
+    }.frame(minWidth: 860, minHeight: 560).tint(.mint)
+      .preferredColorScheme(.dark).task { await library.start() }
+  }
+}
+
+final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+  var model: Library?
+  var window: NSWindow?
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    guard CommandLine.arguments.contains("--session"), let line = readLine(),
+      let base = URL(string: line),
+      base.scheme == "http", base.host == "127.0.0.1", base.port != nil
+    else {
+      let alert = NSAlert()
+      alert.messageText = "请从 Unimich 选片启动器打开"
+      alert.runModal()
+      NSApp.terminate(nil)
+      return
+    }
+    let parent = getppid()
+    Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+      if getppid() != parent || parent == 1 { exit(0) }
+    }
+    let library = Library(base: base)
+    model = library
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
+    )
+    self.window = window
+    window.title = "Unimich · 素材中心"
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.isReleasedWhenClosed = false
+    window.delegate = self
+    window.contentView = NSHostingView(rootView: PickerWindow(library: library))
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+  func windowShouldClose(_ sender: NSWindow) -> Bool { model?.sending != true }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    model?.sending == true ? .terminateCancel : .terminateNow
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+#if !PICKER_CHECK
+  @main struct PickerApp: App {
+    @NSApplicationDelegateAdaptor(Delegate.self) var delegate
+    var body: some Scene { Settings { EmptyView() } }
+  }
+#endif

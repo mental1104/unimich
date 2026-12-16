@@ -1,3 +1,8 @@
+2026-12-16 | Mac 桌面选片默认使用原生窗口
+- 基于 dev 9d8f0d7d4，集成到 8edc5bfa1 后的工作区，沿用 Immich v3.4.2 基线，未同步上游。上游 main 87ef89504 无 editor-bridge。保留 Fork 的 Go 选片服务、只读认证、校验、相对路径清单和编辑器交接。未更改生产 API、数据库、Web 或移动端。
+- editor-bridge/macos、native.go 和 unimich 增加 SwiftUI 选片窗口、进程退出联动和可选访达入口，复用已有本机钥匙串助手。-browse 默认原生，故障可显式加 -browser 回退。窗口本身不接触 API Key。
+- Mac mini macOS 27.2.1 上 ./unimich editor-bridge check 和 build 通过，包含 Go vet、单测和 Swift 选片状态检查。生产图库手动验证两个启动入口、相册、收藏翻页、视频语义搜索、多选排序与关闭回收。Affinity 3.3.3 打开选中 JPEG。Resolve 21.2.1 本轮仅验证选片，导入菜单仍需手动执行。未验证 Windows、编辑器内嵌面板及回传。若原生窗口无法启动，可恢复原桥接二进制，保留已下载素材和原钥匙串。
+
 2026-12-16 | iOS 增量提交只移动变化的资产行
 - 基于 dev 9d8f0d7d4，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。SQLiteLibraryIndexStore 将存储归属和对外版本分开，端内 v2 generations 兼容补充可空 revision，旧库默认沿用原编号。普通与分页增量仅把暂存行移回已接受位置，只检查退役资产的引用。分页只重算受影响分组，普通增量仍替换分组。保留原有账号隔离、伙伴证书、完整重建和旧版按 accepted_generation 查行的方式，不改服务端 API 或原片。
 - 页面、缓存和快照在同一读事务核对版本与成员。PartnerTimelineIndexTests 模拟缺列旧库、无关行更新触发拒绝、旧游标失效、清理后冷恢复、提交前强制 SQLite 报错及重试。Unimich 0.7.1 (5) Debug，Xcode 27.2，iOS 27.2 iPhone 17e 模拟器 25 组 361 项通过，SwiftFormat 2 文件通过。共享启动脚本在一次构建中变化，校验阻止使用该产物，重新构建验证。
