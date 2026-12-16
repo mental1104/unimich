@@ -159,20 +159,29 @@ test('merge follows the main list across pages even when the API returns a diffe
     a.id,
     c.id,
   ]);
-  await page.goto(Route.viewPerson(person) + '?action=merge');
-  const candidates = page.locator('#merge-face-selector .grid-col-2 button');
+  const width = (await cards.first().boundingBox())!.width;
+  await cards.nth(1).locator('a').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'merge_people', exact: true }).click();
+  const candidates = page.locator('#merge-face-selector button[aria-pressed]');
   await expect(candidates).toContainText(['Beta', 'Alpha', 'Charlie']);
   await candidates.first().click();
-  await expect(candidates).toHaveCount(2);
-  await expect(candidates).toContainText(['Alpha', 'Charlie']);
+  await expect(candidates).toHaveCount(3);
+  await expect(candidates.first()).toHaveAttribute('aria-pressed', 'true');
+  expect((await candidates.first().boundingBox())!.width).toBe(width);
   expect(api.mergePeople).not.toHaveBeenCalled();
 });
 
-test('merge candidates use saved order and similarity remains explicit', async ({ page, api, data }) => {
+test('merge candidates share directory grouping, retain selection and exclude the current person', async ({
+  page,
+  api,
+  data,
+}) => {
   const person = factory.person({ name: 'Current' });
   const a = factory.person({ name: 'Alpha' });
   const b = factory.person({ name: 'Beta' });
-  data.addPeople([person, a, b]);
+  const c = factory.person({ name: 'Gamma' });
+  const d = factory.person({ name: 'Delta' });
+  data.addPeople([person, a, b, c, d]);
   api.on({
     getForkLocalizedNames: () => ({ json: [] }),
     getPerson: () => ({ json: person }),
@@ -181,23 +190,55 @@ test('merge candidates use saved order and similarity remains explicit', async (
   await page.route('**/api/fork/browse-preferences/people?*', (r) =>
     r.fulfill({ json: { order: [b.id, a.id].join(',') } }),
   );
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) =>
+    route.fulfill({
+      json: {
+        [person.id]: 'Solo',
+        [a.id]: 'Family',
+        [b.id]: 'Family',
+        [c.id]: 'Friends',
+        headingOrder: JSON.stringify(['Solo', 'Friends', 'Family']),
+      },
+    }),
+  );
   await page.route('**/api/people?*', (r) => {
     const url = new URL(r.request().url());
-    const similar = url.searchParams.has('closestPersonId');
-    const saved = r.request().headers()['x-unimich-people-order'] === 'saved';
-    return r.fulfill({
-      json: { people: similar || !saved ? [a, b] : [b, a], hasNextPage: false, total: 2, hidden: 0 },
-    });
+    const mode = r.request().headers()['x-unimich-people-order'];
+    const similar = url.searchParams.get('closestPersonId') === person.id;
+    const people = similar
+      ? [person, d, c, b, a]
+      : mode === 'grouped'
+        ? [person, a, b, c, d]
+        : mode === 'recent'
+          ? [person, a, c, d, b]
+          : [];
+    const results = url.searchParams.get('name') === 'Beta' ? [person, b] : people;
+    return r.fulfill({ json: { people: results, hasNextPage: false, total: results.length, hidden: 0 } });
   });
   await page.goto(Route.viewPerson(person) + '?action=merge');
   const list = page.locator('#merge-face-selector');
-  const candidates = list.locator('.grid-col-2 button');
-  await expect(candidates).toHaveCount(2);
-  await expect(candidates.first()).toContainText('Beta');
-  await page.getByRole('button', { name: 'sort_people_by_similarity', exact: true }).click();
-  await expect(candidates.first()).toContainText('Alpha');
-  await page.getByRole('button', { name: 'sort_people_by_similarity', exact: true }).click();
-  await expect(candidates.first()).toContainText('Beta');
+  const candidates = list.locator('button[aria-pressed]');
+  const sort = list.getByRole('combobox');
+  await expect(sort).toHaveValue('recent');
+  await expect(candidates).toHaveText(['Alpha', 'Gamma', 'Delta', 'Beta']);
+  await candidates.first().click();
+  await sort.selectOption('custom');
+  await expect(list.locator('h3')).toHaveText(['Friends', 'Family', 'ungrouped']);
+  await expect(candidates).toHaveText(['Gamma', 'Beta', 'Alpha', 'Delta']);
+  await expect(candidates.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await candidates.nth(2).click();
+  await expect(candidates.nth(2)).toHaveAttribute('aria-pressed', 'false');
+  await list.getByPlaceholder('search_people').fill('Beta');
+  await expect(candidates).toHaveText(['Beta']);
+  await expect(list.locator('h3')).toHaveText(['Family']);
+  await list.getByPlaceholder('search_people').clear();
+  await sort.selectOption('similar');
+  await expect(candidates).toHaveText(['Delta', 'Gamma', 'Beta', 'Alpha']);
+  await expect(list.locator('h3')).toHaveCount(0);
+  await page.goto(Route.viewPerson(person, { action: 'merge', previousRoute: Route.people() + '?peopleSort=custom' }));
+  await page.reload();
+  await expect(sort).toHaveValue('custom');
+  await expect(candidates).toHaveText(['Gamma', 'Beta', 'Alpha', 'Delta']);
   expect(api.mergePeople).not.toHaveBeenCalled();
 });
 

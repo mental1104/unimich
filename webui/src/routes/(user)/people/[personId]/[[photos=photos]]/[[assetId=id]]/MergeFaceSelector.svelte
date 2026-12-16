@@ -1,7 +1,12 @@
 <script lang="ts">
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
-  import { getOrderedPeople, loadPeopleOrder } from '#lib/queries/people-preferences.ts';
+  import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { getOrderedPeople, loadPeopleHeadings, loadPeopleOrder } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
+  import { customPeopleOrders } from '#lib/stores/preferences.store.ts';
+  import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import { orderCards } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getAllPeople, getPerson, mergePeople, type PersonResponseDto } from '@immich/sdk';
   import { Button, Icon, IconButton, modalManager, toastManager } from '@immich/ui';
@@ -12,40 +17,53 @@
   import { quintOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
   import { goto } from '$app/navigation';
+  import PeopleInfiniteScroll from '../../../PeopleInfiniteScroll.svelte';
+  import PeoplePortrait from '../../../PeoplePortrait.svelte';
+  import PeopleSortSelect from '../../../PeopleSortSelect.svelte';
+  import { peopleSections, type PeopleSort } from '../../../people-directory.ts';
   import FaceThumbnail from './FaceThumbnail.svelte';
-  import PeopleList from './PeopleList.svelte';
 
   interface Props {
+    previousRoute: string;
     person: PersonResponseDto;
     onBack: () => void;
     onMerge: (mergedPerson: PersonResponseDto) => void;
   }
 
-  let { person = $bindable(), onBack, onMerge }: Props = $props();
+  let { previousRoute, person = $bindable(), onBack, onMerge }: Props = $props();
 
   let people: PersonResponseDto[] = $state([]);
   let selectedPeople: PersonResponseDto[] = $state([]);
-  let screenHeight: number = $state(0);
-
-  let hasSelection = $derived(selectedPeople.length > 0);
-  let peopleToNotShow = $derived([...selectedPeople, person]);
-
-  let searchRevision = 0;
+  const hasSelection = $derived(selectedPeople.length > 0);
+  const hideNames = browsePreferences('people').read('hideNames') === 'true';
+  const selectedIds = $derived(new Set(selectedPeople.map(({ id }) => id)));
+  let sort = $state<PeopleSort>('recent');
+  let headings = $state<Awaited<ReturnType<typeof loadPeopleHeadings>>>();
+  let searchName = $state('');
   let nextPage = $state<number>();
-  let similar = false;
-  let loading = false;
+  let loading = $state(false);
+  let searchRevision = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  let scrollArea: HTMLDivElement;
+  const candidates = $derived(people.filter((p) => p.id !== person.id && !p.isHidden));
+  const order = $derived($customPeopleOrders[authManager.user.id]);
+  const visible = $derived(sort === 'custom' && order?.length ? orderCards(candidates, order) : candidates);
+  const sections = $derived(peopleSections(visible, headings?.titles, headings?.order));
 
   const loadPage = async (page: number) => {
     const revision = searchRevision;
     loading = true;
     try {
-      if (page === 1 && !similar) {
-        await loadPeopleOrder();
+      if (page === 1 && sort === 'custom') {
+        const [groups] = await Promise.all([loadPeopleHeadings(), loadPeopleOrder()]);
         if (revision !== searchRevision) return;
+        headings = groups;
       }
-      const data = similar
-        ? await getAllPeople({ withHidden: false, closestPersonId: person.id, page })
-        : await getOrderedPeople({ withHidden: false, page });
+      const params = { withHidden: false, page, name: searchName.trim() || undefined };
+      const data =
+        sort === 'similar'
+          ? await getAllPeople({ ...params, closestPersonId: person.id })
+          : await getOrderedPeople(params, sort === 'custom');
       if (revision !== searchRevision) return;
       people = [...new Map([...people, ...data.people].map((p) => [p.id, p])).values()];
       nextPage = data.hasNextPage ? page + 1 : undefined;
@@ -56,27 +74,39 @@
     }
   };
 
-  const handleSearch = (sortFaces = false) => {
+  function reload(delay = 0) {
+    clearTimeout(timer);
     searchRevision++;
-    similar = sortFaces;
     people = [];
+    headings = undefined;
     nextPage = undefined;
-    void loadPage(1);
-  };
+    scrollArea.scrollTop = 0;
+    loading = true;
+    timer = setTimeout(() => void loadPage(1), delay);
+  }
   const loadNextPage = () => {
     if (nextPage && !loading) void loadPage(nextPage);
   };
 
-  onMount(handleSearch);
+  onMount(() => {
+    const from = new URL(previousRoute, document.baseURI);
+    if (from.pathname === Route.people() && from.searchParams.get('peopleSort') === 'custom') sort = 'custom';
+    reload();
+    return () => {
+      clearTimeout(timer);
+      searchRevision++;
+    };
+  });
 
   const handleSwapPeople = async () => {
     // eslint-disable-next-line unicorn/no-unreadable-array-destructuring
     [person, selectedPeople[0]] = [selectedPeople[0], person];
-    await goto(Route.viewPerson(person, { previousRoute: Route.people(), action: 'merge' }));
+    if (sort === 'similar') reload();
+    await goto(Route.viewPerson(person, { previousRoute, action: 'merge' }));
   };
 
   const onSelect = async (selected: PersonResponseDto) => {
-    if (selectedPeople.includes(selected)) {
+    if (selectedIds.has(selected.id)) {
       selectedPeople = selectedPeople.filter((person) => person.id !== selected.id);
       return;
     }
@@ -111,8 +141,6 @@
   };
 </script>
 
-<svelte:window bind:innerHeight={screenHeight} />
-
 <section
   transition:fly={{ y: 500, duration: 100, easing: quintOut }}
   class="absolute inset-s-0 top-0 size-full bg-light"
@@ -132,15 +160,15 @@
       </Button>
     {/snippet}
   </ControlAppBar>
-  <section class="px-17.5 pt-25">
-    <section id="merge-face-selector">
-      <div class="mb-10 h-50 place-content-center place-items-center">
-        <p class="mb-4 text-center uppercase dark:text-white">{$t('choose_matching_people_to_merge')}</p>
+  <section class="h-full px-4 pt-18 sm:px-10">
+    <section id="merge-face-selector" class="flex h-full flex-col">
+      <div class="shrink-0 overflow-x-auto py-2">
+        <p class="mb-2 text-center uppercase dark:text-white">{$t('choose_matching_people_to_merge')}</p>
 
-        <div class="grid grid-flow-col-dense place-content-center place-items-center gap-4">
+        <div class="mx-auto grid w-max grid-flow-col-dense place-items-center gap-3">
           {#each selectedPeople as person (person.id)}
             <div animate:flip={{ duration: 250, easing: quintOut }}>
-              <FaceThumbnail border circle {person} selectable thumbnailSize={120} onClick={() => onSelect(person)} />
+              <FaceThumbnail border circle {person} selectable thumbnailSize={80} onClick={() => onSelect(person)} />
             </div>
           {/each}
 
@@ -166,10 +194,72 @@
               </div>
             </div>
           {/if}
-          <FaceThumbnail {person} border circle selectable={false} thumbnailSize={180} />
+          <FaceThumbnail {person} border circle selectable={false} thumbnailSize={104} />
         </div>
       </div>
-      <PeopleList {people} {peopleToNotShow} {screenHeight} {onSelect} {handleSearch} {nextPage} {loadNextPage} />
+      <div class="flex flex-wrap items-center justify-between gap-2 py-2">
+        <div class="h-10 min-w-36 flex-1 md:max-w-80">
+          <SearchBar
+            bind:name={searchName}
+            placeholder={$t('search_people')}
+            showLoadingSpinner={loading}
+            onSearch={({ force } = {}) => reload(force ? 0 : 200)}
+            onReset={() => reload()}
+          />
+        </div>
+        <PeopleSortSelect
+          similarity
+          value={sort}
+          onchange={(value) => {
+            sort = value;
+            reload();
+          }}
+        />
+      </div>
+      <div bind:this={scrollArea} class="min-h-0 flex-1 immich-scrollbar overflow-y-auto pb-6">
+        {#if !loading && sort === 'custom' && !headings}<span role="alert">{$t('errors.something_went_wrong')}</span
+          >{/if}
+        {#each sections.titles as title, index (title)}
+          {@render section(
+            title,
+            sections.groups.get(title)!,
+            index === sections.titles.length - 1 && sections.ungrouped.length === 0,
+          )}
+        {/each}
+        {#if sections.ungrouped.length || sections.titles.length === 0}
+          {@render section('', sections.ungrouped, true)}
+        {/if}
+        {#if !nextPage && !loading && visible.length === 0}
+          <p class="py-8 text-center text-subtle">{$t(searchName ? 'search_no_people_named' : 'search_no_people')}</p>
+        {/if}
+      </div>
+      {#snippet section(title: string, members: PersonResponseDto[], last = true)}
+        {#if sections.titles.length}
+          <div class="mt-5 flex items-center gap-2">
+            <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
+              {title || $t('ungrouped')}
+            </h3>
+            <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
+          </div>
+        {/if}
+        <PeopleInfiniteScroll people={members} hasNextPage={last && !!nextPage} pageKey={nextPage} {loadNextPage}>
+          {#snippet children({ person: candidate })}
+            <button
+              type="button"
+              aria-pressed={selectedIds.has(candidate.id)}
+              aria-label={hideNames || !candidate.name ? $t('select_people') : candidate.name}
+              class="w-full rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm aria-pressed:border-immich-primary aria-pressed:bg-immich-primary/10 hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
+              onclick={() => onSelect(candidate)}
+            >
+              <div><PeoplePortrait person={candidate} {hideNames} /></div>
+              {#if !hideNames}<span
+                  class="mt-2 block truncate rounded-2xl bg-white py-2 text-center text-sm text-primary dark:bg-immich-dark-gray"
+                  >{candidate.name || $t('unknown')}</span
+                >{/if}
+            </button>
+          {/snippet}
+        </PeopleInfiniteScroll>
+      {/snippet}
     </section>
   </section>
 </section>

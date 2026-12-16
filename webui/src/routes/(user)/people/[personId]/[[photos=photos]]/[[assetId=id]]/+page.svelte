@@ -663,5 +663,5 @@
 {/if}
 
 {#if viewMode === PersonPageViewMode.MERGE_PEOPLE}
-  <MergeFaceSelector {person} onBack={handleGoBack} onMerge={handleMerge} />
+  <MergeFaceSelector {previousRoute} {person} onBack={handleGoBack} onMerge={handleMerge} />
 {/if}

@@ -47,12 +47,13 @@
   } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageData } from './$types';
   import PeopleCard from './PeopleCard.svelte';
   import PeopleInfiniteScroll from './PeopleInfiniteScroll.svelte';
+  import PeopleSortSelect from './PeopleSortSelect.svelte';
+  import { peopleSections } from './people-directory.ts';
 
   interface Props {
     data: PageData;
@@ -229,7 +230,7 @@
   };
 
   const handleMergePeople = async (detail: PersonResponseDto) => {
-    await goto(Route.viewPerson(detail, { previousRoute: Route.people(), action: 'merge' }));
+    await goto(Route.viewPerson(detail, { previousRoute: page.url.pathname + page.url.search, action: 'merge' }));
   };
 
   const hasFilter = $derived(Object.values(data.filter).some((value) => value !== undefined));
@@ -286,22 +287,7 @@
     currentPage = 1;
     nextPage = data.people.hasNextPage ? 2 : null;
   }
-  const sections = $derived.by(() => {
-    const groups = new SvelteMap<string, PersonResponseDto[]>();
-    const ungrouped: PersonResponseDto[] = [];
-    for (const person of visiblePeople) {
-      const title = data.custom ? (headings[person.id] ?? '') : '';
-      if (!title) {
-        ungrouped.push(person);
-        continue;
-      }
-      const group = groups.get(title);
-      if (group) group.push(person);
-      else groups.set(title, [person]);
-    }
-    const titles = [...new Set([...headingOrder.filter((title) => groups.has(title)), ...groups.keys()])];
-    return { titles, groups, ungrouped };
-  });
+  const sections = $derived(peopleSections(visiblePeople, data.custom ? headings : undefined, headingOrder));
   const canMoveHeading = $derived(!selecting && sections.titles.length > 1);
   async function moveHeading(source: string, target: string) {
     if (!canMoveHeading || savingHeadings || source === target) return;
@@ -549,16 +535,7 @@
           onclick={handleFilter}
         />
       </div>
-      <select
-        aria-label={$t('people')}
-        class="shrink-0 rounded-lg border border-gray-200 bg-transparent p-2 text-sm text-primary dark:border-zinc-700 dark:bg-immich-dark-gray"
-        value={data.custom ? 'custom' : 'recent'}
-        onchange={(event) => changeSort(event.currentTarget.value === 'custom')}
-      >
-        <option value="recent">{$t('people_sort_time')}</option><option value="custom"
-          >{$t('people_sort_custom')}</option
-        >
-      </select>
+      <PeopleSortSelect value={data.custom ? 'custom' : 'recent'} onchange={(sort) => changeSort(sort === 'custom')} />
     </div>
   {/snippet}
 

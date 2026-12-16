@@ -1,13 +1,12 @@
 <script lang="ts">
-  import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
-  import PersonIndicator from '#lib/components/faces-page/PersonIndicator.svelte';
   import { Route } from '#lib/route.ts';
   import { getPersonActions } from '#lib/services/person.service.ts';
-  import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { ContextMenuButton, menuManager } from '@immich/ui';
   import { mdiAccountMultipleCheckOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
+  import { page } from '$app/state';
+  import PeoplePortrait from './PeoplePortrait.svelte';
 
   type Props = {
     hideNames: boolean;
@@ -54,24 +53,12 @@
 
 <div id="people-card" class="relative" role="group">
   <a
-    href={Route.viewPerson(person, { previousRoute: Route.people(), ratings })}
+    href={Route.viewPerson(person, { previousRoute: page.url.pathname + page.url.search, ratings })}
     draggable="false"
     class="group"
     {oncontextmenu}
   >
-    <div class="@container relative size-full rounded-xl brightness-95 filter">
-      <ImageThumbnail
-        shadow
-        url={getPeopleThumbnailUrl(person)}
-        altText={person.name}
-        title={hideNames ? null : person.name}
-        widthStyle="100%"
-        circle
-        preload={false}
-      />
-      <PersonIndicator {person} />
-    </div>
-
+    <PeoplePortrait {person} {hideNames} />
     <div class="absolute inset-e-2 top-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
       <ContextMenuButton
         variant="filled"
