@@ -78,7 +78,7 @@ func TestPendingCorrectionDatabase(t *testing.T) {
  CREATE TYPE asset_checksum_algorithm_enum AS ENUM ('sha1','sha1-path');
  CREATE TYPE asset_visibility_enum AS ENUM ('timeline','archive','hidden','locked');
  CREATE TABLE asset(id uuid primary key, "ownerId" uuid NOT NULL, "libraryId" uuid, "updateId" uuid default gen_random_uuid(),
- "originalPath" varchar NOT NULL,"originalFileName" varchar NOT NULL, "contentChecksum" bytea, checksum bytea NOT NULL, "backupMetadata" bytea,
+ "originalPath" varchar NOT NULL,"originalFileName" varchar NOT NULL, "contentChecksum" bytea, checksum bytea NOT NULL, "backupMetadata" bytea, "clientChecksum" bytea, "updatedAt" timestamptz DEFAULT now(),
  "checksumAlgorithm" asset_checksum_algorithm_enum NOT NULL DEFAULT 'sha1-path',
  visibility asset_visibility_enum NOT NULL DEFAULT 'timeline',type varchar NOT NULL DEFAULT 'IMAGE',status text DEFAULT 'active',
  "deletedAt" timestamptz, "isExternal" bool DEFAULT true, "isOffline" bool DEFAULT false, "isEdited" bool DEFAULT false,
@@ -407,6 +407,104 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		}
 		exec(`DELETE FROM fork_iphone_source_snapshot WHERE "sourceId"=$1`, asset)
 		exec(`DELETE FROM asset WHERE id=$1`, asset)
+	}
+
+	// iPhone 备份引用随源路径变化，引用身份与快照索引必须同时保留。
+	{
+		from := filepath.Join(inbox, prefix+screenshot)
+		to := filepath.Join(target, prefix+screenshot)
+		snapshot := filepath.Join(root, "linked-snapshot.jpg")
+		add(asset, from)
+		add(sibling, from)
+		seedIndex(asset, from)
+		write(snapshot)
+		locked, _ := json.Marshal(map[string]any{"version": 1, "phase": "locked", "date": map[string]any{"instant": "2025-01-01T00:00:00Z"}, "previous": map[string]any{"contentChecksum": hex.EncodeToString(digest[:])}})
+		exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId" IN ($1,$3)`, asset, locked, sibling)
+		exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_DATABASE_DATE'),($2,'timeline-date-freeze','completed','TIMELINE_DATABASE_DATE')`, asset, sibling)
+		exec(`INSERT INTO fork_iphone_source_snapshot VALUES ($1,$2,$3,'immutable-fixture')`, asset, digest[:], snapshot)
+		exec(`UPDATE fork_content_index SET signature=jsonb_set(signature::jsonb,'{path}',to_jsonb($3::text))::text WHERE "assetId" IN ($1,$2)`, asset, sibling, snapshot)
+		exec(`UPDATE asset SET "backupSourceId"=$1,"backupChecksum"=$3,"backupMetadata"='fixture'::bytea,"backupOriginalPath"='/original/backup.jpg' WHERE id=$2`, asset, sibling, prior[:])
+		childFull := sha256.Sum256([]byte("reconstructed backup"))
+		exec(`UPDATE fork_content_index SET "fileSHA1"=$2,"fileSHA256"=$3 WHERE "assetId"=$1`, sibling, prior[:], childFull[:])
+		exec(`UPDATE fork_content_index i SET signature=jsonb_set(i.signature::jsonb,'{updateId}',to_jsonb(a."updateId"::text))::text FROM asset a WHERE a.id=$1 AND i."assetId"=a.id`, sibling)
+		exec(`CREATE OR REPLACE FUNCTION public.fork_iphone_reference_state()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+    DECLARE
+      refresh_proof jsonb;
+    BEGIN
+      refresh_proof := NULLIF(current_setting('immich.fork_iphone_reference_refresh', true), '')::jsonb;
+      -- 只有应用逐字节复原过、绑定当前源及新校验和且已保存底稿的版本才能原子换底稿。
+      -- 其余版本保留旧 pin；存在旧底稿时仍能提供完整原文件，不会短暂清空 clientChecksum。
+      WITH proposed AS (
+        SELECT v.id, CASE WHEN refresh_proof->>'sourceId' = NEW.id::text
+          AND refresh_proof->>'checksum' = encode(NEW."contentChecksum", 'hex')
+          AND (refresh_proof->'versions') ? v.id::text
+          AND v."ownerId" = NEW."ownerId" AND v."libraryId" IS NOT DISTINCT FROM NEW."libraryId"
+          AND EXISTS (SELECT 1 FROM fork_iphone_source_snapshot s
+            WHERE s."sourceId" = NEW.id AND s.checksum = NEW."contentChecksum")
+          THEN NEW."contentChecksum" ELSE v."contentChecksum" END AS pin
+        FROM asset v WHERE v."backupSourceId" = NEW.id
+      )
+      UPDATE asset AS version SET
+        "backupSourceId" = CASE WHEN version."ownerId" = NEW."ownerId" AND version."libraryId" IS NOT DISTINCT FROM NEW."libraryId" THEN NEW.id ELSE NULL END,
+        "originalPath" = NEW."originalPath",
+        "contentChecksum" = proposed.pin,
+        "isOffline" = NEW."isOffline" OR NEW."deletedAt" IS NOT NULL OR NEW."contentChecksum" IS NULL
+          OR (proposed.pin IS DISTINCT FROM NEW."contentChecksum" AND NOT EXISTS (
+            SELECT 1 FROM fork_iphone_source_snapshot s WHERE s."sourceId" = NEW.id AND s.checksum = proposed.pin))
+          OR version."ownerId" <> NEW."ownerId" OR version."libraryId" IS DISTINCT FROM NEW."libraryId",
+        "updatedAt" = clock_timestamp()
+      FROM proposed WHERE version.id = proposed.id;
+      RETURN NULL;
+    END
+  $function$
+`)
+		exec(`CREATE TRIGGER fixture_reference_move AFTER UPDATE OF "originalPath" ON asset FOR EACH ROW WHEN (OLD."originalPath" IS DISTINCT FROM NEW."originalPath") EXECUTE FUNCTION fork_iphone_reference_state();`)
+		request := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		plan, e := store.CorrectPending(ctx, owner, preset, request)
+		if e != nil {
+			t.Fatalf("linked preview: %v", e)
+		}
+		request.Confirm = plan.Proof
+		exec(`UPDATE asset SET "backupChecksum"='changed'::bytea WHERE id=$1`, sibling)
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("changed reference accepted: %v", e)
+		}
+		exec(`UPDATE asset SET "backupChecksum"=$2 WHERE id=$1`, sibling, prior[:])
+		exec(`UPDATE fork_content_index i SET signature=jsonb_set(i.signature::jsonb,'{updateId}',to_jsonb(a."updateId"::text))::text FROM asset a WHERE a.id=$1 AND i."assetId"=a.id`, sibling)
+		plan, e = store.CorrectPending(ctx, owner, preset, domain.PendingCorrection{AssetID: asset, Action: "directory"})
+		if e != nil {
+			t.Fatalf("linked second preview: %v", e)
+		}
+		request.Confirm = plan.Proof
+		if result, e := store.CorrectPending(ctx, owner, preset, request); e != nil || !result.Applied {
+			t.Fatalf("linked apply: %+v %v", result, e)
+		}
+		var ok bool
+		err = pool.QueryRow(ctx, `SELECT count(*)=2 AND bool_and(a."originalPath"=$3 AND i.status='ready' AND i.signature::jsonb->>'path'=$4) FROM asset a JOIN fork_content_index i ON i."assetId"=a.id WHERE a.id IN ($1,$2)`, asset, sibling, to, snapshot).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("linked path or index lost: %v", err)
+		}
+		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset WHERE id=$1 AND "backupSourceId"=$2 AND "backupChecksum"=$3 AND "backupOriginalPath"='/original/backup.jpg')`, sibling, asset, prior[:]).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("backup identity lost: %v", err)
+		}
+		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM fork_content_index i JOIN fork_content_index source ON source."assetId"=$4 WHERE i."assetId"=$1 AND i.status='ready' AND i."fileSHA1"=$2 AND i."fileSHA256"=$3 AND i.signature::jsonb->>'file'=source.signature::jsonb->>'file')`, sibling, prior[:], childFull[:], asset).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("backup digest changed: %v", err)
+		}
+		if data, e := os.ReadFile(snapshot); e != nil || !bytes.Equal(data, body) {
+			t.Fatalf("snapshot changed: %v", e)
+		}
+		if e = os.Remove(to); e != nil {
+			t.Fatal(e)
+		}
+		exec(`DROP TRIGGER fixture_reference_move ON asset; DROP FUNCTION fork_iphone_reference_state();`)
+		exec(`DELETE FROM fork_asset_task_status WHERE "assetId" IN ($1,$2)`, asset, sibling)
+		exec(`DELETE FROM fork_iphone_source_snapshot WHERE "sourceId"=$1`, asset)
+		exec(`DELETE FROM asset WHERE id IN ($1,$2)`, asset, sibling)
 	}
 
 	// 已有 EXIF 的照片无需伪造日期回执；堆栈和普通相簿的关联以资产 ID 保持。

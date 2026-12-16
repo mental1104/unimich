@@ -40,6 +40,10 @@ type pendingFile struct {
 	OriginalName     string
 	SnapshotPath     string
 	SnapshotRecord   string
+	DependentID      string
+	DependentProof   string
+	DependentIndex   string
+	DependentSHA256  []byte
 }
 
 func correctionTarget(raw []byte, from, action string) string {
@@ -115,7 +119,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  AND (s.path IS NOT NULL OR NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id))
  AND a."backupChecksum" IS NULL AND a."backupSourceId" IS NULL AND a."backupOriginalPath" IS NULL
  AND a."livePhotoVideoId" IS NULL
- AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id OR x."backupSourceId"=a.id)
+ AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id)
  AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
  AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
@@ -198,15 +202,49 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 			return f, errPendingCorrection
 		}
 	}
+	// 最多一个 iPhone 备份引用可随源路径变更；仅接受内容相同、索引指向同一快照且日期已保护的版本。
+	var dependentCount int
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM asset WHERE "backupSourceId"=$1`, c.AssetID).Scan(&dependentCount); err != nil || dependentCount > 1 {
+		return f, errPendingCorrection
+	}
+	if dependentCount == 1 {
+		if f.SnapshotPath == "" || f.Stage != "" || f.LockedReceipt == nil {
+			return f, errPendingCorrection
+		}
+		err = tx.QueryRow(ctx, `SELECT c.id::text, jsonb_build_object('version',c."updateId",'checksum',encode(c.checksum,'hex'),
+ 'content',encode(c."contentChecksum",'hex'),'backup',encode(c."backupChecksum",'hex'),'client',encode(c."clientChecksum",'hex'),
+ 'backupMeta',encode(sha256(c."backupMetadata"),'hex'),'backupPath',c."backupOriginalPath",
+ 'name',c."originalFileName",'index',i.signature,'sha256',encode(i."fileSHA256",'hex'),'receipt',m.value,'task',t."errorMessage")::text, i.signature, i."fileSHA256"
+ FROM asset c JOIN fork_content_index i ON i."assetId"=c.id AND i."fingerprintVersion"=1 AND i.status='ready'
+ JOIN asset_metadata m ON m."assetId"=c.id AND m.key='fork.timeline-date-freeze'
+ JOIN fork_asset_task_status t ON t."assetId"=c.id AND t."taskName"='timeline-date-freeze'
+ WHERE c."backupSourceId"=$1 AND c."ownerId"=$2 AND c."libraryId"=$3 AND c."originalPath"=$4
+ AND c.status='active' AND c."deletedAt" IS NULL AND c.visibility='timeline' AND c.type='IMAGE'
+ AND c."isExternal" AND NOT c."isOffline" AND NOT c."isEdited" AND NOT coalesce(c.is_raw,false)
+ AND c."backupChecksum" IS NOT NULL AND c."backupMetadata" IS NOT NULL AND c."contentChecksum"=$5
+ AND c."livePhotoVideoId" IS NULL AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=c.id OR x."backupSourceId"=c.id)
+ AND NOT EXISTS(SELECT FROM asset_file af WHERE af."assetId"=c.id AND af.type='sidecar')
+ AND NOT EXISTS(SELECT FROM fork_asset_version v WHERE v."assetId"=c.id)
+ AND i."fileSHA1"=c."backupChecksum" AND octet_length(i."fileSHA256")=32 AND i.signature::jsonb->>'path'=$7 AND i.signature::jsonb->>'updateId'=c."updateId"::text
+ AND i.signature::jsonb->>'file'=(SELECT pi.signature::jsonb->>'file' FROM fork_content_index pi WHERE pi."assetId"=$1 AND pi."fingerprintVersion"=1 AND pi."fileSHA256"=$6)
+ AND t.status='completed' AND t."errorMessage" IN ('TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED','TIMELINE_DATABASE_DATE')
+ AND m.value->>'version'='1' AND m.value->>'phase'='locked' AND jsonb_typeof(m.value->'date')='object'
+ AND jsonb_typeof(m.value->'previous')='object' AND m.value#>>'{previous,contentChecksum}'=encode($5::bytea,'hex')
+ AND m.value-'version'-'phase'-'date'-'previous'='{}'::jsonb
+ FOR UPDATE OF c,i,m,t`, c.AssetID, user, f.Library, f.From, f.Checksum, f.SHA256, f.SnapshotPath).Scan(&f.DependentID, &f.DependentProof, &f.DependentIndex, &f.DependentSHA256)
+		if err != nil {
+			return f, errPendingCorrection
+		}
+	}
 	// 目标目录必须是同一库已收录的真实目录，不能凭个人搜索规则写入任意路径。
 	var safe bool
 	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset WHERE "libraryId"=$1 AND "ownerId"=$2 AND "deletedAt" IS NULL
  AND "isExternal" AND NOT "isOffline" AND id<>$3 AND "originalPath"=$4||'/'||"originalFileName")
- AND NOT EXISTS(SELECT FROM asset WHERE (id<>$3 AND "originalPath"=$5) OR "originalPath"=$6 OR "backupOriginalPath" IN ($5,$6))`, f.Library, user, c.AssetID, path.Dir(f.To), f.From, f.To).Scan(&safe)
+ AND NOT EXISTS(SELECT FROM asset WHERE (id<>$3 AND "originalPath"=$5 AND id::text<>$7) OR "originalPath"=$6 OR "backupOriginalPath" IN ($5,$6))`, f.Library, user, c.AssetID, path.Dir(f.To), f.From, f.To, f.DependentID).Scan(&safe)
 	if err != nil || !safe {
 		return f, errPendingCorrection
 	}
-	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage, f.SnapshotPath, f.SnapshotRecord}
+	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage, f.SnapshotPath, f.SnapshotRecord, f.DependentID, f.DependentProof}
 	if f.LockedReceipt != nil {
 		proofParts = append(proofParts, string(f.LockedReceipt))
 	}
@@ -329,7 +367,26 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 			return err
 		}
 		moved = true
-		return refreshPendingEvidence(ctx, tx, c.AssetID, f)
+		if err = refreshPendingEvidence(ctx, tx, c.AssetID, f); err != nil {
+			return err
+		}
+		if f.DependentID != "" {
+			var linked bool
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset WHERE id=$1 AND "backupSourceId"=$2 AND "originalPath"=$3 AND "contentChecksum"=$4)`, f.DependentID, c.AssetID, f.To, f.Checksum).Scan(&linked); err != nil || !linked {
+				return errPendingRecovery
+			}
+			// 备份版本可能由快照和备份元数据重建，摘要与外部原片不同；原快照与元数据不变时只刷新版本戳。
+			tag, e := tx.Exec(ctx, `UPDATE fork_content_index i SET status='ready',
+ signature=jsonb_set(jsonb_set(i.signature::jsonb,'{updateId}',to_jsonb(a."updateId"::text)),'{file}',to_jsonb(source.signature::jsonb->>'file'))::text,"checkedAt"=now()
+ FROM asset a JOIN fork_content_index source ON source."assetId"=$2 AND source."fingerprintVersion"=1 AND source.status='ready' WHERE a.id=$1 AND a."backupSourceId"=$2 AND a."originalPath"=$3
+ AND i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='changed'
+ AND i.signature=$4 AND i."fileSHA1"=a."backupChecksum" AND i."fileSHA256"=$5`,
+				f.DependentID, c.AssetID, f.To, f.DependentIndex, f.DependentSHA256)
+			if e != nil || tag.RowsAffected() != 1 {
+				return errPendingRecovery
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		if moved {
