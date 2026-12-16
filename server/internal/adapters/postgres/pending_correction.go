@@ -225,6 +225,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  AND c."livePhotoVideoId" IS NULL AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=c.id OR x."backupSourceId"=c.id)
  AND NOT EXISTS(SELECT FROM asset_file af WHERE af."assetId"=c.id AND af.type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version v WHERE v."assetId"=c.id)
+ AND NOT EXISTS(SELECT FROM fork_iphone_image_fingerprint fp WHERE fp."assetId"=c.id)
  AND i."fileSHA1"=c."backupChecksum" AND octet_length(i."fileSHA256")=32 AND i.signature::jsonb->>'path'=$7 AND i.signature::jsonb->>'updateId'=c."updateId"::text
  AND i.signature::jsonb->>'file'=(SELECT pi.signature::jsonb->>'file' FROM fork_content_index pi WHERE pi."assetId"=$1 AND pi."fingerprintVersion"=1 AND pi."fileSHA256"=$6)
  AND t.status='completed' AND t."errorMessage" IN ('TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED','TIMELINE_DATABASE_DATE')

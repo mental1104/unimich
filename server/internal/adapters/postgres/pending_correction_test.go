@@ -463,6 +463,11 @@ AS $function$
 `)
 		exec(`CREATE TRIGGER fixture_reference_move AFTER UPDATE OF "originalPath" ON asset FOR EACH ROW WHEN (OLD."originalPath" IS DISTINCT FROM NEW."originalPath") EXECUTE FUNCTION fork_iphone_reference_state();`)
 		request := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		exec(`INSERT INTO fork_iphone_image_fingerprint VALUES($1,$2,'fixture','fixture','jpeg')`, sibling, digest[:])
+		if _, e := store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("linked fingerprint accepted: %v", e)
+		}
+		exec(`DELETE FROM fork_iphone_image_fingerprint WHERE "assetId"=$1`, sibling)
 		plan, e := store.CorrectPending(ctx, owner, preset, request)
 		if e != nil {
 			t.Fatalf("linked preview: %v", e)
