@@ -512,6 +512,52 @@ AS $function$
 		exec(`DELETE FROM asset WHERE id IN ($1,$2)`, asset, sibling)
 	}
 
+	// 新目录必须真实存在且位于同库已有内容的非根目录下。
+	{
+		from := filepath.Join(inbox, prefix+screenshot)
+		add(asset, from)
+		emptyRootChild := filepath.Join(root, "root-child")
+		if err = os.Mkdir(emptyRootChild, 0700); err != nil {
+			t.Fatal(err)
+		}
+		makeRule := func(dir string) []byte {
+			raw, e := json.Marshal(map[string]any{"directory": map[string]any{"path": dir, "recursive": true}, "fileName": map[string]any{"operator": "startsWith", "values": []string{prefix}}, "mediaType": "image"})
+			if e != nil {
+				t.Fatal(e)
+			}
+			return raw
+		}
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, makeRule(emptyRootChild))
+		request := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		if _, e := store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("empty root child accepted: %v", e)
+		}
+		newDir := filepath.Join(target, "new-game")
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, makeRule(newDir))
+		if _, e := store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("missing directory accepted: %v", e)
+		}
+		if err = os.Mkdir(newDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		plan, e := store.CorrectPending(ctx, owner, preset, request)
+		if e != nil || plan.To != filepath.Join(newDir, prefix+screenshot) {
+			t.Fatalf("empty child preview: %+v %v", plan, e)
+		}
+		request.Confirm = plan.Proof
+		if result, e := store.CorrectPending(ctx, owner, preset, request); e != nil || !result.Applied {
+			t.Fatalf("empty child apply: %+v %v", result, e)
+		}
+		if data, e := os.ReadFile(plan.To); e != nil || !bytes.Equal(data, body) {
+			t.Fatalf("new directory content: %v", e)
+		}
+		if err = os.Remove(plan.To); err != nil {
+			t.Fatal(err)
+		}
+		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, rule)
+		exec(`DELETE FROM asset WHERE id=$1`, asset)
+	}
+
 	// 已有 EXIF 的照片无需伪造日期回执；堆栈和普通相簿的关联以资产 ID 保持。
 	from := filepath.Join(inbox, prefix+screenshot)
 	to := filepath.Join(target, prefix+screenshot)

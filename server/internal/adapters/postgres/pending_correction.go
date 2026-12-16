@@ -237,11 +237,19 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 			return f, errPendingCorrection
 		}
 	}
-	// 目标目录必须是同一库已收录的真实目录，不能凭个人搜索规则写入任意路径。
+	// 已有目录直接使用；新目录必须位于同一库已收录的非根目录下，真实目录和链接仍由文件层逐级校验。
+	parent := path.Dir(path.Dir(f.To))
+	allowEmpty := false
+	for _, root := range roots {
+		root = path.Clean(root)
+		if parent != root && strings.HasPrefix(parent, root+"/") {
+			allowEmpty = true
+		}
+	}
 	var safe bool
 	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset WHERE "libraryId"=$1 AND "ownerId"=$2 AND "deletedAt" IS NULL
- AND "isExternal" AND NOT "isOffline" AND id<>$3 AND "originalPath"=$4||'/'||"originalFileName")
- AND NOT EXISTS(SELECT FROM asset WHERE (id<>$3 AND "originalPath"=$5 AND id::text<>$7) OR "originalPath"=$6 OR "backupOriginalPath" IN ($5,$6))`, f.Library, user, c.AssetID, path.Dir(f.To), f.From, f.To, f.DependentID).Scan(&safe)
+ AND "isExternal" AND NOT "isOffline" AND id<>$3 AND ("originalPath"=$4||'/'||"originalFileName" OR ($8::boolean AND starts_with("originalPath",$9||'/'))))
+ AND NOT EXISTS(SELECT FROM asset WHERE (id<>$3 AND "originalPath"=$5 AND id::text<>$7) OR "originalPath"=$6 OR "backupOriginalPath" IN ($5,$6))`, f.Library, user, c.AssetID, path.Dir(f.To), f.From, f.To, f.DependentID, allowEmpty, parent).Scan(&safe)
 	if err != nil || !safe {
 		return f, errPendingCorrection
 	}
