@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ResearchFilter } from '#lib/queries/photography.query.ts';
   import { t, type Translations } from 'svelte-i18n';
+  import { snapshot } from '$app/navigation';
 
   let {
     facets,
@@ -18,6 +19,14 @@
   let equivalent = $state(false),
     lo = $state<number>(),
     hi = $state<number>();
+  let expanded = $state(false);
+  snapshot({
+    id: 'portrait-zoom',
+    capture: () => ({ expanded, equivalent, lo, hi }),
+    restore: (value) => {
+      ({ expanded, equivalent, lo, hi } = value);
+    },
+  });
   const field = $derived(equivalent ? 'eqRange' : 'focalRange');
   const values = $derived(
     Object.entries(facets[field] ?? {})
@@ -55,7 +64,7 @@
   }
 </script>
 
-<details class="mb-3 rounded-xl border border-subtle text-sm">
+<details bind:open={expanded} class="mb-3 rounded-xl border border-subtle text-sm">
   <summary class="cursor-pointer truncate px-4 py-3 font-medium text-primary"
     >{lens || label('allLenses')} · {range
       ? (equivalent ? '≈ ' : '') + range.bucket.replace(':', ' – ') + ' mm'

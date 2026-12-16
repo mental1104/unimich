@@ -354,6 +354,10 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   data,
   api,
 }) => {
+  // 窄屏下详情栏会覆盖工具栏，隔离此前用例保存的侧栏偏好。
+  await page.addInitScript(() => {
+    if (location.protocol.startsWith('http')) localStorage.removeItem('asset-viewer-state');
+  });
   api.on({ getForkLocalizedNames: () => ({ json: [] }) });
   const assets = [
     factory.asset({ width: 1200, height: 800, exifInfo: { focalLength: 40 } }),
@@ -599,14 +603,20 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   expect(queries.at(-1)).toMatchObject({ seed, sort: 'random' });
   await expect(page.getByTestId('layout-farLeft')).toHaveAttribute('href', /farLeft/);
   await expect(page.getByTestId('layout-axisLeft')).toHaveAttribute('href', /forkPlacement.*axisLeft/);
-  const wallPromise = context.waitForEvent('page');
+  const reviewUrl = page.url();
   await page.getByTestId('layout-farLeft').click();
-  const wall = await wallPromise;
-  await expect(wall).toHaveURL(/search.*farLeft/);
+  await expect(page).toHaveURL(/search.*farLeft/);
   await expect
     .poll(() => api.searchAssets.calls.map((c) => c.body.filter))
     .toContainEqual(expect.objectContaining({ forkPlacement: { in: ['farLeft'] }, forkShot: { in: ['full'] } }));
-  await wall.close();
+  await page.getByRole('button', { name: 'close', exact: true }).first().click();
+  await expect(page).toHaveURL(reviewUrl);
+  await expect(page.getByTestId('shot-full')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('portrait-frame').locator('img').first()).toHaveAttribute('src', src!);
+  await page.goForward();
+  await expect(page).toHaveURL(/search.*farLeft/);
+  await page.goBack();
+  await expect(page.getByTestId('portrait-frame')).toBeVisible();
   await page.getByText('photoStudy.backCase').click();
   await expect(hero.locator('img').last()).toHaveAttribute('src', src!);
   await hero.click();
@@ -638,6 +648,11 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await expect(page.locator('#immich-asset-viewer').getByTestId('portrait-readout')).toContainText('1.7%');
   await toggle.click();
   await expect(overlay).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
+  await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.goForward();
+  await expect(overlay).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
   await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
@@ -675,6 +690,11 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await expect(fullscreen).toHaveCount(0);
   await page.getByTestId('zone-heat').click();
   await expect(page.getByTestId('layout-heat33')).toHaveAttribute('href', /heat33/);
+  await page.getByTestId('review-lighting').click();
+  await expect(page).toHaveURL(/theme=lighting/);
+  await page.goBack();
+  await expect(page.getByTestId('zone-heat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('zone-standings').click();
   await page.locator('summary').filter({ hasText: 'photoStudy.zoom' }).click();
   await page.getByLabel('photoStudy.allLenses').selectOption('Zoom');
@@ -697,12 +717,22 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /105/);
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /180/);
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /Zoom/);
+  await page.getByTestId('layout-axisLeftOn').click();
+  await expect(page).toHaveURL(/search.*axisLeftOn/);
+  await page.goBack();
+  await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /105.*180/);
+  await expect(page.getByLabel('photoStudy.allLenses')).toHaveValue('Zoom');
+  await expect(page.getByRole('spinbutton', { name: 'photoStudy.maxZoom' })).toHaveValue('180');
   await exact.selectOption('155');
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /155/);
   expect(count()).toBe(1);
   await page.getByText('photoStudy.reviewCases').click();
   await expect(page.getByTestId('layout-axisGap')).toHaveAttribute('href', /photography=.*portraitLesson.*axisGap/);
   await expect(page.getByText('photoStudy.axisGapTip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hero).toBeVisible();
+  await page.goForward();
+  await expect(page.getByTestId('layout-axisGap')).toBeVisible();
   await page.goto(Route.photography('analysis'));
   const chart = page.getByTestId('distribution');
   await expect(chart).toHaveCount(1);
@@ -866,7 +896,7 @@ test('subjects, snow and scenes focus a single example and only search expands t
   }
   expect(queries.every((q) => q.limit === 1 && q.sort === 'typical')).toBe(true);
   const link = page.getByTestId('report-group');
-  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).not.toHaveAttribute('target', '_blank');
   await page.goto((await link.getAttribute('href'))!);
   await expect(page.getByTestId('research-photos').locator('article')).toHaveCount(2);
   expect(queries.at(-1)).toMatchObject({

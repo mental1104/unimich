@@ -34,4 +34,6 @@ test('tag root returns to the originating page', async ({ page, api, data }) => 
   await page.getByTestId('sidebar-parent').getByRole('link', { name: 'tags', exact: true }).click();
   await page.getByRole('link', { name: 'back', exact: true }).click();
   await expect(page).toHaveURL(new URL(Route.albums(), page.url()).href);
+  await page.goForward();
+  await expect(page).toHaveURL(Route.tags());
 });

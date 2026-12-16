@@ -25,6 +25,25 @@ test.describe('search gallery viewer', () => {
       });
     });
   });
+  test('closing two photos returns to the wall without trapping Back', async ({ page, data, app }) => {
+    const assets = setup();
+    data.addAssets(assets);
+    const wall = '/search?query=' + query;
+    await page.goto(wall);
+    await page
+      .locator('[data-asset="' + assets[0].id + '"]')
+      .first()
+      .click();
+    await app.viewer.waitForAsset(assets[0]);
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(assets[1]);
+    await app.viewer.backButton.click();
+    await expect(page).toHaveURL(wall);
+    await page.goForward();
+    await app.viewer.waitForAsset(assets[0]);
+    await page.goForward();
+    await app.viewer.waitForAsset(assets[1]);
+  });
   test('deleting advances to the next result', async ({ page, data, api, app }) => {
     const assets = setup();
     data.addAssets(assets);

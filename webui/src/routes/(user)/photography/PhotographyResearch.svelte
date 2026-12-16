@@ -658,10 +658,8 @@
             <a
               class="text-sm text-primary"
               data-testid="archive-search"
-              target="_blank"
-              rel="noopener"
               href={Route.photoSearch({ ...query, ...currentRange(side === 'B' ? second : scope) })}
-              >{$t('photoStudy.searchGroup')} ↗</a
+              >{$t('photoStudy.searchGroup')} →</a
             >
             {#if shown.photos[0]}
               <div class="mt-4" data-testid="archive-example">

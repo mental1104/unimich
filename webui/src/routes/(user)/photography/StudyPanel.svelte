@@ -209,12 +209,8 @@
                 >
               </div>
             {/each}{/if}
-          <a
-            data-testid="report-group"
-            class="ml-auto text-primary"
-            href={Route.photoSearch(query)}
-            target="_blank"
-            rel="noopener">{$t('photoStudy.searchGroup')} ↗</a
+          <a data-testid="report-group" class="ml-auto text-primary" href={Route.photoSearch(query)}
+            >{$t('photoStudy.searchGroup')} →</a
           >
         </div>
       {/if}{#if insight}<p class="mt-4 text-sm/6 text-primary">{insight}</p>{/if}

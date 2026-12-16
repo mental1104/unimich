@@ -7,6 +7,7 @@
   import { Route } from '#lib/route.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
   import { themeGroups } from '#lib/utils/explore-themes.ts';
+  import { pageReturn } from '#lib/utils/page-return.ts';
   import { Icon } from '@immich/ui';
   import { mdiApps, mdiArrowLeft, mdiGrid } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
@@ -16,6 +17,7 @@
   import FramingGallery from './FramingGallery.svelte';
   import PortraitGallery from './PortraitGallery.svelte';
 
+  const back = pageReturn(() => Route.explore(), 'theme-return');
   function randomSeed() {
     return crypto.getRandomValues(new Uint32Array(1))[0];
   }
@@ -52,6 +54,12 @@
       <div class="flex shrink-0 items-center gap-1 text-sm text-primary">
         <a
           href={Route.explore()}
+          onclick={(event) => {
+            if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+              event.preventDefault();
+              void back();
+            }
+          }}
           aria-label={$t('explore')}
           class="flex items-center gap-1 rounded-full px-3 py-2 hover:bg-subtle"
         >

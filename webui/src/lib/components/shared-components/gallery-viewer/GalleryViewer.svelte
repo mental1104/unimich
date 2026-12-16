@@ -23,7 +23,7 @@
   import { moveFocus } from '#lib/utils/focus-util.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getJustifiedLayoutFromAssets } from '#lib/utils/layout-utils.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { closeGallery, navigate } from '#lib/utils/navigation.ts';
   import { isTimelineAsset, toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { TUNABLES } from '#lib/utils/tunables.ts';
   import { type AssetResponseDto } from '@immich/sdk';
@@ -449,7 +449,7 @@
         onAssetChange={updateCurrentAsset}
         onClose={() => {
           assetViewerManager.showAssetViewer(false);
-          handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
+          handlePromiseError(closeGallery());
         }}
       />
     {/await}

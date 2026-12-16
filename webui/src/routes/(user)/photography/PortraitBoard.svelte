@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortcuts } from '#lib/actions/shortcut.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { getResearchQuery, type ResearchFilter } from '#lib/queries/photography.query.ts';
   import { Route } from '#lib/route.ts';
@@ -7,8 +8,10 @@
   import { AssetMediaSize } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
   import { t, type Translations } from 'svelte-i18n';
+  import { snapshot } from '$app/navigation';
   import ExampleStage from './ExampleStage.svelte';
   import PortraitZoom from './PortraitZoom.svelte';
+  import { openLayer, portraitLayer } from './portrait-history.ts';
   import { sampleQuery, type Stats } from './visual.ts';
 
   let {
@@ -31,9 +34,19 @@
   function draw(avoid = '') {
     return { seed: crypto.getRandomValues(new Uint32Array(4)).join('-'), index: Math.random(), avoid };
   }
+  let frame = $state<HTMLElement>();
+  let scroll = $state<number>();
   let round = $state(draw());
-  let opened = $state(false),
-    tab = $state('standings');
+  const opened = $derived(!!portraitLayer()?.review);
+  let tab = $state('standings');
+  snapshot({
+    id: 'portrait-board-' + owner + JSON.stringify(filters),
+    capture: () => $state.snapshot({ lens, range, round, tab, top: frame?.closest('.immich-scrollbar')?.scrollTop }),
+    restore: (value) => {
+      ({ lens, range, round, tab } = value);
+      scroll = value.top;
+    },
+  });
   function summaryOptions(selected: ResearchFilter[]) {
     return {
       ...getResearchQuery(owner, {
@@ -66,6 +79,14 @@
   let zoomFacets = $state.raw<typeof facets>({});
   $effect(() => {
     if (summary.data) zoomFacets = summary.data.facets;
+  });
+  $effect(() => {
+    if (scroll === undefined || summary.isPending || portraitLayer()?.detail) return;
+    const container = frame?.closest('.immich-scrollbar');
+    if (container) {
+      container.scrollTop = scroll;
+      scroll = undefined;
+    }
   });
   function rows(field: string) {
     return (
@@ -138,8 +159,13 @@
   }
 </script>
 
+<svelte:window
+  use:shortcuts={opened && !portraitLayer()?.expanded && !portraitLayer()?.detail
+    ? [{ shortcut: { key: 'Escape' }, onShortcut: () => history.back() }]
+    : []}
+/>
 <PortraitZoom {warm} facets={zoomFacets} pending={summary.isPending} bind:lens bind:range />
-<section class="overflow-hidden rounded-2xl bg-[#131518] text-zinc-100">
+<section bind:this={frame} class="overflow-hidden rounded-2xl bg-[#131518] text-zinc-100">
   {#if summary.isPending}<p role="status" class="flex items-center justify-center gap-3 p-6">
       <span class="size-4 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin"></span>{$t(
         'loading',
@@ -154,7 +180,7 @@
         type="button"
         data-testid="portrait-cover"
         class="group relative block h-[clamp(300px,55dvh,720px)] w-full overflow-hidden bg-black"
-        onclick={() => (opened = true)}
+        onclick={() => openLayer({ review: true })}
         aria-label={label('openCase')}
       >
         {#key cover.id}
@@ -169,11 +195,8 @@
       <div class="flex items-center justify-between gap-2 px-5 py-4">
         <div class="flex flex-wrap items-baseline gap-x-3">
           <strong>{label('layout_' + bucket)}</strong>
-          <a
-            class="text-sm text-indigo-200 hover:underline"
-            href={destination('portraitLayout', bucket)}
-            target="_blank"
-            rel="noopener">{label('sameLayout')} · {current.total} ↗</a
+          <a class="text-sm text-indigo-200 hover:underline" href={destination('portraitLayout', bucket)}
+            >{label('sameLayout')} · {current.total} →</a
           >
         </div>
         <button
@@ -185,15 +208,15 @@
       </div>
     {:else}
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 text-sm">
-        <button type="button" class="rounded-full px-3 py-2 hover:bg-white/10" onclick={() => (opened = false)}
-          >← {label('backCase')}</button
-        >
+        {#if opened}
+          <button type="button" class="rounded-full px-3 py-2 hover:bg-white/10" onclick={() => history.back()}
+            >← {label('backCase')}</button
+          >
+        {/if}
         <a
           data-testid="portrait-search"
           href={destination('portraitLayout', bucket)}
-          target="_blank"
-          rel="noopener"
-          class="text-indigo-200 hover:underline">{label('layout_' + bucket)} · {current.total} ↗</a
+          class="text-indigo-200 hover:underline">{label('layout_' + bucket)} · {current.total} →</a
         >
         <button type="button" class="rounded-full bg-white/10 px-4 py-2 hover:bg-white/20" onclick={another}
           >↻ {label('another')}</button
@@ -240,8 +263,6 @@
               {#if row.total}
                 <a
                   href={destination(row.field, row.bucket)}
-                  target="_blank"
-                  rel="noopener"
                   data-testid={'layout-' + row.bucket}
                   title={name + ' · ' + row.total}
                   aria-label={name + ' · ' + row.total}
@@ -259,7 +280,7 @@
                       class="absolute inset-y-0 left-0 bg-indigo-300/15"
                       style:width={(100 * row.total) / peak + '%'}
                     ></span><span class="relative">{name}</span>{/if}
-                  {#if active !== 'heat'}<strong class="relative tabular-nums">{row.total} {grid ? '' : '↗'}</strong
+                  {#if active !== 'heat'}<strong class="relative tabular-nums">{row.total} {grid ? '' : '→'}</strong
                     >{/if}
                 </a>
                 {#if active === 'reviewCases'}<p class="mb-2 text-xs/5 text-zinc-300">

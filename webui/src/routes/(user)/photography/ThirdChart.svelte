@@ -230,15 +230,12 @@
             class="ml-auto py-1 text-primary"
             data-testid="report-group"
             href={Route.photoSearch(sampleQuery(choice.field, choice.bucket, filters, true))}
-            target="_blank"
-            rel="noopener">{$t('photoStudy.searchGroup')} ↗</a
+            >{$t('photoStudy.searchGroup')} →</a
           >
           {#if choice.field === 'placement'}<a
               class="py-1 text-primary"
               data-testid="portrait-search"
-              target="_blank"
-              rel="noopener"
-              href={searchLayout(choice.bucket)}>{$t('photoStudy.searchAll')} ↗</a
+              href={searchLayout(choice.bucket)}>{$t('photoStudy.searchAll')} →</a
             >{/if}
         </div>
       </div>

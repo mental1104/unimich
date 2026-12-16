@@ -48,7 +48,7 @@
   import { selectedDeviceLabel } from '#lib/utils/capture-devices.ts';
   import { parseUtcDate } from '#lib/utils/date-time.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
+  import { pageReturn } from '#lib/utils/page-return.ts';
   import { applyPhotoChanges, onPhotoChanges } from '#lib/utils/photo-refresh.svelte.ts';
   import { pixelSizeLabel } from '#lib/utils/pixel-sizes.ts';
   import { portraitLabels } from '#lib/utils/search-presets.ts';
@@ -88,7 +88,7 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-  import { afterNavigate, goto } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
   /** 嵌入模式只展示照片；条件来自自有规则，不显示筛选标签或独立搜索工具栏。 */
@@ -117,10 +117,7 @@
   const viewport: Viewport = $state({ width: 0, height: 0 });
   let searchResultsElement: HTMLElement | undefined = $state();
 
-  // The GalleryViewer pushes it's own history state, which causes weird
-  // behavior for history.back(). To prevent that we store the previous page
-  // manually and navigate back to that.
-  let previousRoute = $state<string>(Route.explore());
+  const returnToSource = embedded ? undefined : pageReturn(() => Route.explore());
 
   let nextPage = $state(1);
   let unifiedCursor: string | undefined;
@@ -194,24 +191,6 @@
       if (!embedded && terms.filter && 'forkGeo' in terms.filter) void offlinePlaces.load();
       handlePromiseError(onSearchQueryUpdate());
     });
-  });
-
-  afterNavigate(({ from, shallow, type }) => {
-    if (shallow && type === 'goto') return;
-
-    // Prevent setting previousRoute to the current page.
-    if (from?.url && from.route.id !== page.route.id) {
-      previousRoute = from.url.href;
-    }
-    const route = from?.route?.id;
-
-    if (isPeopleRoute(route)) {
-      previousRoute = Route.photos();
-    }
-
-    if (!scope && isAlbumsRoute(route)) {
-      previousRoute = Route.explore();
-    }
   });
 
   const onAssetDelete = (assetIds: string[]) => {
@@ -992,7 +971,7 @@
       </div>
     {:else if !embedded}
       <div class="fixed inset-s-0 top-0 z-2 w-full">
-        <ControlAppBar onClose={() => goto(previousRoute)} backIcon={mdiArrowLeft}>
+        <ControlAppBar onClose={returnToSource} backIcon={mdiArrowLeft}>
           <div class="mx-auto w-full max-w-2xl pe-2">
             <SearchBar grayTheme={false} {scope} onRemoveScope={() => handlePromiseError(searchManager.submit())} />
           </div>

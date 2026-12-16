@@ -38,6 +38,7 @@
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { pageReturn } from '#lib/utils/page-return.ts';
   import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { AssetTypeEnum, AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
@@ -148,7 +149,7 @@
 
   onMount(() => {
     const action = page.url.searchParams.get(QueryParameter.ACTION);
-    const fallbackRoute = page.params.assetId ? Route.viewPerson(data.person) : Route.explore();
+    const fallbackRoute = page.params.assetId ? Route.viewPerson(data.person) : Route.people();
 
     previousRoute = Route.continue(page.url.searchParams.get(QueryParameter.PREVIOUS_ROUTE), fallbackRoute).toString();
 
@@ -163,13 +164,14 @@
     });
   });
 
+  const returnToList = pageReturn(() => previousRoute);
   const handleEscape = async () => {
     if (assetMultiSelectManager.selectionActive) {
       assetMultiSelectManager.clear();
       return;
     }
 
-    await goto(previousRoute);
+    await returnToList();
     return;
   };
 
@@ -178,7 +180,7 @@
   };
 
   afterNavigate(({ from, shallow, type }) => {
-    if (shallow && type === 'goto') return;
+    if (shallow || type === 'popstate') return;
 
     // Prevent setting previousRoute to the current page.
     if (from?.url && from.route.id !== page.route.id) {
@@ -604,7 +606,7 @@
     </AssetSelectControlBar>
   {:else}
     {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
-      <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(previousRoute)}>
+      <ControlAppBar backIcon={mdiArrowLeft} onClose={returnToList}>
         {#snippet trailing()}
           <select
             aria-label={$t('media_type')}

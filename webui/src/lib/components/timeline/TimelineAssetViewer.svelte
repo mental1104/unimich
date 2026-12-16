@@ -12,7 +12,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { navigateToAsset } from '#lib/utils/asset-utils.ts';
   import { handleErrorAsync } from '#lib/utils/handle-error.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { galleryDepth, navigate } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { getAssetInfo, type AlbumResponseDto, type AssetResponseDto, type PersonResponseDto } from '@immich/sdk';
   import { onDestroy, onMount } from 'svelte';
@@ -21,6 +21,7 @@
   interface Props {
     timelineManager: TimelineManager;
     invisible: boolean;
+    onReturn: (id: string) => void;
     withStacked?: boolean;
     isShared?: boolean;
     album?: AlbumResponseDto;
@@ -32,6 +33,7 @@
     timelineManager,
     // eslint-disable-next-line no-useless-assignment
     invisible = $bindable(false),
+    onReturn,
     removeAction,
     withStacked = false,
     isShared = false,
@@ -203,6 +205,12 @@
     }}
     onUndoDelete={handleUndoDelete}
     onRandom={handleRandom}
-    onClose={handleClose}
+    onClose={(id) => {
+      const depth = galleryDepth();
+      if ((person || album) && depth) {
+        onReturn(id);
+        history.go(-depth);
+      } else void handleClose(id);
+    }}
   />
 {/await}

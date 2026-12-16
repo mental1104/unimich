@@ -31,6 +31,7 @@
   import { type AlbumResponseDto, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { DateTime } from 'luxon';
   import { onDestroy, onMount, tick, type Snippet } from 'svelte';
+  import { on } from 'svelte/events';
   import type { UpdatePayload } from 'vite';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -198,6 +199,7 @@
     timelineManager.scrollTo(scrollTarget);
   };
 
+  let closedAt: string | undefined;
   const scrollAndLoadAsset = async (assetId: string) => {
     try {
       // This flag prevents layout deferral to fix scroll positioning issues.
@@ -238,7 +240,8 @@
         timelineManager.viewportWidth = rect.width;
       }
     }
-    const scrollTarget = assetViewerManager.gridScrollTarget?.at;
+    const scrollTarget = closedAt ?? assetViewerManager.gridScrollTarget?.at;
+    closedAt = undefined;
     const scrolled = scrollTarget ? await scrollAndLoadAsset(scrollTarget) : false;
     if (scrolled && scrollTarget) {
       await tick();
@@ -266,6 +269,7 @@
   beforeNavigate(({ from, to, shallow, type }) => {
     if (shallow && type === 'goto') return;
 
+    releaseScrubEnd();
     timelineManager.suspendTransitions = true;
     const isNavigatingToAssetViewer = isAssetViewerRoute(to);
     const isNavigatingFromAssetViewer = isAssetViewerRoute(from);
@@ -313,9 +317,32 @@
 
   // note: don't throttle, debounce, or otherwise make this function async - it causes flicker
   // this function scrolls the timeline to the specified month group and offset, based on scrubber interaction
+  let atScrubEnd = $state(false);
+  // 月份图片加载后会重新测量高度，拖到底部时跟随变化，用户再次操作立即解除。
+  $effect(() => {
+    if (atScrubEnd && scrollableElement) {
+      scrollableElement.scrollTop = timelineManager.totalViewerHeight;
+    }
+  });
+  $effect(() => {
+    if (!atScrubEnd || !scrollableElement) return;
+    const el = scrollableElement;
+    const remove = ['wheel', 'touchstart', 'keydown', 'pointerdown'].map((event) => on(el, event, releaseScrubEnd));
+    return () => {
+      for (const off of remove) off();
+    };
+  });
+  function releaseScrubEnd() {
+    atScrubEnd = false;
+  }
   const onScrub: ScrubberListener = (scrubberData) => {
     const { scrubberMonth, overallScrollPercent, scrubberMonthScrollPercent } = scrubberData;
 
+    atScrubEnd = overallScrollPercent >= 1;
+    if (atScrubEnd && scrollableElement) {
+      scrollableElement.scrollTop = scrollableElement.scrollHeight;
+      return;
+    }
     const leadIn = scrubberMonth === 'lead-in';
     const leadOut = scrubberMonth === 'lead-out';
     const noMonth = !scrubberMonth;
@@ -633,8 +660,10 @@
     {viewportTopMonthScrollPercent}
     {viewportTopMonth}
     {onScrub}
+    stopScrub={onScrub}
     bind:scrubberWidth
     onScrubKeyDown={(evt) => {
+      releaseScrubEnd();
       evt.preventDefault();
       let amount = keyboardManager.shift ? 500 : 50;
       if (evt.key === 'ArrowUp') {
@@ -760,7 +789,18 @@
 
 <Portal target="body">
   {#if assetViewerManager.isViewing}
-    <TimelineAssetViewer bind:invisible {timelineManager} {removeAction} {withStacked} {isShared} {album} {person} />
+    <TimelineAssetViewer
+      onReturn={(id) => {
+        closedAt = id;
+      }}
+      bind:invisible
+      {timelineManager}
+      {removeAction}
+      {withStacked}
+      {isShared}
+      {album}
+      {person}
+    />
   {/if}
 </Portal>
 

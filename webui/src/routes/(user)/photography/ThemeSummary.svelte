@@ -99,9 +99,7 @@
                     style:width={percentage(row.count, Math.max(total, rows[0].count))}
                   ></div>
                 </div>
-                <a class="text-xs text-primary" target="_blank" rel="noopener" href={Route.themeSearch(row.name)}
-                  >{$t('photoStudy.searchGroup')} ↗</a
-                >
+                <a class="text-xs text-primary" href={Route.themeSearch(row.name)}>{$t('photoStudy.searchGroup')} →</a>
               </div>
             {/if}
           {/each}

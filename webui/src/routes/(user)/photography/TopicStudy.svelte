@@ -4,6 +4,7 @@
   import { Route } from '#lib/route.ts';
   import { createQuery } from '@tanstack/svelte-query';
   import { t, type Translations } from 'svelte-i18n';
+  import { snapshot } from '$app/navigation';
   import ExampleStage from './ExampleStage.svelte';
   import { percentage } from './gear.ts';
   import { sampleQuery } from './visual.ts';
@@ -35,6 +36,13 @@
   );
   const total = $derived(rows.reduce((sum, c) => sum + c.count, 0));
   let selected = $state('');
+  snapshot({
+    id: 'topic-' + owner + topic,
+    capture: () => selected,
+    restore: (value) => {
+      selected = value;
+    },
+  });
   const chosen = $derived(rows.find((c) => c.x === selected) ?? rows[0]);
   const name = (id: string) => $t(('photography.' + id) as Translations);
   const sizes = $derived(
@@ -56,8 +64,8 @@
           ? $t('framing.snow') + ' · ' + $t('photography.light')
           : $t('photography.role')}
     </h2>
-    <a class="text-sm text-primary" href={browse} target="_blank" rel="noopener"
-      >{$t('search')} · {topic === 'snow' ? $t('framing.snow') : $t(`photography.${topic}`)} ↗</a
+    <a class="text-sm text-primary" href={browse}
+      >{$t('search')} · {topic === 'snow' ? $t('framing.snow') : $t(`photography.${topic}`)} →</a
     >
   </div>
   {#if result.isError}<button type="button" onclick={() => result.refetch()}>{$t('retry')}</button>
@@ -112,12 +120,8 @@
             </button>
           {/each}
         {/if}
-        <a
-          class="mt-6 inline-block text-sm text-primary"
-          data-testid="report-group"
-          href={Route.photoSearch(example)}
-          target="_blank"
-          rel="noopener">{$t('photoStudy.searchGroup')} ↗</a
+        <a class="mt-6 inline-block text-sm text-primary" data-testid="report-group" href={Route.photoSearch(example)}
+          >{$t('photoStudy.searchGroup')} →</a
         >
       </div>
       {#key chosen.x}<ExampleStage {owner} {field} query={example} refresh={() => void result.refetch()} />{/key}

@@ -9,10 +9,12 @@
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize, getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { on } from 'svelte/events';
+  import { snapshot } from '$app/navigation';
   import EvidencePhoto from './EvidencePhoto.svelte';
+  import { openLayer, portraitLayer } from './portrait-history.ts';
 
   let {
     owner,
@@ -34,8 +36,16 @@
   const studio = $derived(field.startsWith('portrait'));
   let ratio = $state(1);
   let selected = $state(''),
-    expanded = $state(false),
     hidden = $state(false);
+  const expanded = $derived(studio && !!portraitLayer()?.expanded);
+  if (studio)
+    snapshot({
+      id: 'portrait-sample-' + owner + JSON.stringify(query),
+      capture: () => ({ selected, hidden }),
+      restore: (value) => {
+        if (!selected) ({ selected, hidden } = value);
+      },
+    });
   const photos = $derived(result.data?.photos ?? []);
   const photo = $derived(photos.find((item) => item.id === selected) ?? photos[0]);
   function step(n: number) {
@@ -62,7 +72,11 @@
   let asset = $state.raw<AssetResponseDto>();
   let request: AbortController | undefined;
   let failed = $state(false);
-  async function show(id: string) {
+  function show(id: string) {
+    if (studio) return openLayer({ detail: id });
+    return loadDetail(id);
+  }
+  async function loadDetail(id: string) {
     request?.abort();
     const controller = (request = new AbortController());
     failed = false;
@@ -75,6 +89,21 @@
     }
   }
   function close() {
+    if (studio && portraitLayer()?.detail) history.back();
+    else clearDetail();
+  }
+  $effect(() => {
+    if (!studio) return;
+    const id = portraitLayer()?.detail;
+    untrack(() => {
+      if (id) void loadDetail(id);
+      else {
+        request?.abort();
+        if (asset) clearDetail();
+      }
+    });
+  });
+  function clearDetail() {
     const assetId = asset?.id;
     asset = undefined;
     assetViewerManager.showAssetViewer(false);
@@ -91,7 +120,7 @@
         if (!(e instanceof KeyboardEvent) || asset) return;
         switch (e.key) {
           case 'Escape': {
-            expanded = false;
+            history.back();
             break;
           }
           case 'ArrowLeft': {
@@ -133,7 +162,7 @@
       class="tool top-3 right-3"
       aria-label={$t(expanded ? 'close' : 'photoStudy.expand')}
       aria-pressed={expanded}
-      onclick={() => (expanded = !expanded)}>{expanded ? '×' : '⛶'}</button
+      onclick={() => (expanded ? history.back() : openLayer({ expanded: true }))}>{expanded ? '×' : '⛶'}</button
     >
     {#if photos.length > 1}
       <button type="button" class="tool top-1/2 left-2" aria-label={$t('previous')} onclick={() => step(-1)}>‹</button>
@@ -180,7 +209,7 @@
         >{:else}<span>{$t('photoStudy.example')}</span>{/if}<button
         type="button"
         class={studio ? 'mr-auto py-2 text-indigo-200' : 'mr-auto py-2 text-primary'}
-        onclick={() => void show(p.id)}>{$t('photoStudy.detail')} ↗</button
+        onclick={() => void show(p.id)}>{$t('photoStudy.detail')}</button
       >
 
       {#if p.y === 'full' || p.y === 'waist'}<span>{$t(p.y === 'full' ? 'gear.shot_full' : 'gear.shot_waist')}</span

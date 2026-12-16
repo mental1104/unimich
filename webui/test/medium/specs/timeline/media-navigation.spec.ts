@@ -74,6 +74,8 @@ test('scene expansion and version navigation remain independent', async ({ page,
   cover.stack = { id: stack.id, primaryAssetId: cover.id, assetCount: 2 };
   raw.stack = cover.stack;
   api.on({ getStack: () => ({ json: stack }) });
+  // RAW 版本只出现在叠放内，单图详情仍可按 ID 读取。
+  await page.route('**/api/assets/' + raw.id, (route) => route.fulfill({ json: raw }));
   data.addAssets([cover, second]);
   await page.route('**/api/fork/photo-versions/query', (route) => route.fulfill({ json: [stack.id] }));
   await page.route('**/api/fork/scene-stacks/query', (route) =>

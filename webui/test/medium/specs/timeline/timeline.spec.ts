@@ -304,21 +304,24 @@ test.describe('timeline', () => {
       }
     });
 
-    test('drag scrubber to the bottom and back to the top', async ({ page, data, app }) => {
-      const assets = data.addTimeline();
+    test('drag scrubber to the bottom and back to the top', async ({ page, data, app, api, context }) => {
+      api.on({ getForkLocalizedNames: () => ({ json: [] }) });
+      await context.route('**/api/fork/scene-stacks/query', (route) => route.fulfill({ json: { groups: [] } }));
+      const assets = data.addTimeline().filter((a) => a.type === 'IMAGE');
       const yearMonths = yearMonthsOf(assets);
       await page.goto(Route.photos({ at: assets[0].id }));
-
+      await expect(app.timeline.thumbnail(assets[0])).toBeInViewport();
+      const bar = page.getByRole('scrollbar');
+      await bar.hover();
       const first = (await app.timeline.scrubber(yearMonths[0]).boundingBox())!;
-      await app.timeline.scrubber(yearMonths[0]).hover();
-      await page.mouse.move(first.x + first.width / 2, first.y);
+      await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
       await page.mouse.down();
       await page.mouse.move(first.x + first.width / 2, page.viewportSize()!.height - 10, { steps: 20 });
       await page.mouse.up();
       await expect.poll(() => app.timeline.renderedMonths()).toContain(yearMonths.at(-1));
 
+      await bar.hover();
       const last = (await app.timeline.scrubber(yearMonths.at(-1)!).boundingBox())!;
-      await app.timeline.scrubber(yearMonths[0]).hover();
       await page.mouse.move(last.x + last.width / 2, last.y);
       await page.mouse.down();
       await page.mouse.move(last.x + last.width / 2, first.y, { steps: 20 });

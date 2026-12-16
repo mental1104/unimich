@@ -48,6 +48,7 @@
   import { withAlbumScope } from '#lib/utils/album-navigation.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { isAlbumsRoute, navigate, type AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
+  import { pageReturn } from '#lib/utils/page-return.ts';
   import { AlbumUserRole, AssetVisibility } from '@immich/sdk';
   import { ActionButton, Button, CommandPaletteDefaultProvider, Icon, IconButton } from '@immich/ui';
   import {
@@ -65,7 +66,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
-  import { goto, onNavigate } from '$app/navigation';
+  import { onNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageProps } from './$types';
   import AlbumDescription from './AlbumDescription.svelte';
@@ -114,6 +115,7 @@
     }
   };
 
+  const returnToList = pageReturn(() => withAlbumScope(Route.albums(), page.url));
   const handleEscape = async () => {
     timelineManager.suspendTransitions = true;
     if (viewMode === AlbumPageViewMode.SELECT_THUMBNAIL) {
@@ -131,7 +133,7 @@
       assetMultiSelectManager.clear();
       return;
     }
-    await goto(withAlbumScope(Route.albums(), page.url));
+    await returnToList();
   };
 
   const refreshAlbum = () => invalidateAlbum(album.id);
@@ -312,12 +314,8 @@
 
 <UserPageLayout title={album.albumName || $t('album')} truncateTitle scrollbar={false}>
   {#snippet titleContent()}
-    <Button
-      class="shrink-0"
-      size="small"
-      variant="ghost"
-      leadingIcon={mdiArrowLeft}
-      onclick={() => goto(withAlbumScope(Route.albums(), page.url))}>{$t('go_back')}</Button
+    <Button class="shrink-0" size="small" variant="ghost" leadingIcon={mdiArrowLeft} onclick={returnToList}
+      >{$t('go_back')}</Button
     >
     <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />{/snippet}
   {#snippet buttons()}

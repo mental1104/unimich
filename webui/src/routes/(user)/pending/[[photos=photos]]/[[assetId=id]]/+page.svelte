@@ -7,10 +7,18 @@
   import { Icon } from '@immich/ui';
   import { mdiImageMultipleOutline, mdiViewGridPlusOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
+  import { snapshot } from '$app/navigation';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
   let groups = $state(false);
+  snapshot({
+    id: 'pending-view',
+    capture: () => groups,
+    restore: (value) => {
+      groups = value;
+    },
+  });
   let busy = $state(false);
   const preferences = $derived(browsePreferences('pending'));
   let ratings = $derived(preferences.ratings());

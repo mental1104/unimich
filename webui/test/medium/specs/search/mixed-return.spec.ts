@@ -54,6 +54,10 @@ test('keeps both album types after ordinary and smart detail navigation', async 
   const row = page.getByRole('row').filter({ hasText: 'Ordinary' });
   await row.click();
   await expect(page).toHaveURL(new RegExp(regular.id));
+  await page.getByRole('button', { name: 'go_back', exact: true }).click();
+  await expect(group).toHaveAttribute('aria-pressed', 'true');
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(regular.id));
   await page.goBack();
   await expect(group).toHaveAttribute('aria-pressed', 'true');
   await expect(row).toHaveCount(1);

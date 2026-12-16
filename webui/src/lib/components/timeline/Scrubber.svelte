@@ -336,7 +336,7 @@
 
     const scrubData = {
       scrubberMonth: segmentDate,
-      overallScrollPercent: toTimelineY(hoverY),
+      overallScrollPercent: clientY >= rect.bottom - PADDING_BOTTOM - 1 ? 1 : toTimelineY(hoverY),
       scrubberMonthScrollPercent: timelineMonthPercentY,
     };
     if (!wasDragging && isDragging) {

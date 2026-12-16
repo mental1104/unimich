@@ -4,6 +4,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
+  import { snapshot } from '$app/navigation';
   import { page } from '$app/state';
   import PhotographyResearch from './PhotographyResearch.svelte';
   import StudyPanel from './StudyPanel.svelte';
@@ -33,6 +34,14 @@
     year = $state('');
   let shot = $state('all'),
     focal = $state('all');
+  if (portrait)
+    snapshot({
+      id: 'portrait-filters-' + owner,
+      capture: () => ({ model, shot, focal }),
+      restore: (value) => {
+        ({ model, shot, focal } = value);
+      },
+    });
   const prefix = $derived('portrait/' + shot + '/' + focal + '/');
   const filters = $derived([
     ...(portrait ? [{ field: 'topic', bucket: 'portrait' }] : []),

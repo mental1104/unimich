@@ -105,12 +105,26 @@ function isAssetGridRoute(route: Route): route is AssetGridRoute {
   return route.targetRoute === 'current' && 'assetId' in route && 'assetGridRouteSearchParams' in route;
 }
 
+// 只累计从当前照片墙实际进入的详情。外部直达时没有可安全回退的照片墙。
+export function galleryDepth() {
+  return (page.state as { galleryDepth?: number }).galleryDepth;
+}
+
+export async function closeGallery() {
+  const depth = galleryDepth();
+  if (depth) history.go(-depth);
+  else await navigateAssetRoute({ targetRoute: 'current', assetId: null }, { replace: true });
+}
+
 async function navigateAssetRoute(route: AssetRoute, options?: NavOptions) {
   const { assetId } = route;
   const next = assetId ? currentUrlReplaceAssetId(assetId) : currentUrlWithoutAsset();
   const current = currentUrl();
   if (next !== current || options?.forceNavigate) {
-    await goto(next, options);
+    if (assetId && !options?.replace && (!page.params.assetId || galleryDepth())) {
+      const state = { ...options?.state, galleryDepth: (galleryDepth() ?? 0) + 1 };
+      await goto(next, { ...options, state });
+    } else await goto(next, options);
   }
 }
 

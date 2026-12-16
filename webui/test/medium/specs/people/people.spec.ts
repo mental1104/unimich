@@ -3,6 +3,32 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
+test('person close and Escape preserve the list and browser Forward', async ({ page, api, data, app, context }) => {
+  const person = factory.person({ name: 'Ari' });
+  const photo = factory.asset();
+  data.addPeople(person).addAssets(photo);
+  await context.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getClusterGroupUsers: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 1 } }),
+  });
+  const list = Route.people() + '?peopleSort=custom';
+  await page.goto(list);
+  await page.locator('[data-order-id] a').first().click();
+  await expect(page).toHaveURL(new RegExp(person.id));
+  await app.timeline.thumbnail(photo).click();
+  await app.viewer.waitForAsset(photo);
+  await app.viewer.backButton.click();
+  await expect(app.timeline.thumbnail(photo)).toBeInViewport();
+  await page.getByRole('button', { name: 'close', exact: true }).first().click();
+  await expect(page).toHaveURL(list);
+  await page.goForward();
+  await expect(page).toHaveURL(new RegExp(person.id));
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(list);
+});
 test('hiding names keeps portraits and remembers the choice without renaming anyone', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
   data.addPeople([factory.person({ name: 'Ari' }), factory.person({ name: '' })]);
