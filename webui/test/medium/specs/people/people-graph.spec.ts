@@ -166,6 +166,21 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
   await expect(node).not.toHaveAttribute('style', initial ?? '');
   await page.mouse.wheel(0, 120);
   await expect(page.locator('.tools')).not.toContainText('100%');
+  await expect(center).not.toHaveAttribute('style', /left: 50%.*top: 50%/);
+  await page.getByText('people_graph.reset', { exact: true }).click();
+  await page.getByRole('button', { name: 'people_graph.in', exact: true }).click();
+  const pos = await center.boundingBox();
+  if (!pos) throw new Error('Missing center');
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(pos.x + pos.width / 2 - 40, pos.y + pos.height / 2 - 35, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => center.evaluate((el) => el.getBoundingClientRect().x)).toBeLessThan(pos.x - 30);
+  await page.mouse.wheel(38, 25);
+  await expect.poll(() => center.evaluate((el) => el.getBoundingClientRect().y)).toBeLessThan(pos.y - 50);
+  await expect(page.locator('.tools')).toContainText('125%');
+  await expect(page.locator('[data-picked]')).toHaveCount(0);
+  await page.getByText('people_graph.reset', { exact: true }).click();
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
   await page.getByText('people_graph.world', { exact: true }).click();
   await expect(page.locator('[data-node]')).toHaveCount(201);
@@ -298,13 +313,17 @@ test('people graph keeps only photos containing every picked person across views
   await node(c).click();
   await expect(page.locator('[data-edge][data-shared]')).toHaveCount(2);
   await expect(node(me)).toHaveClass(/shared/);
+  await expect(node(b).locator('.order')).toHaveText('1');
+  await expect(node(c).locator('.order')).toHaveText('2');
+  await expect(page.locator('.selection .chips b')).toHaveText(['1', '2']);
+  await expect(page.locator('.selection + .legend')).toBeVisible();
   await expect(tiles).toHaveCount(2);
   expect(queries.at(-1)).toMatchObject({ personIds: [b, c], type: 'IMAGE', withDeleted: false, page: 1 });
   await page.locator('aside footer').getByText('next', { exact: true }).click();
   await expect(tiles).toHaveCount(1);
   expect(queries.at(-1)).toMatchObject({ personIds: [b, c], page: 2 });
   await node(me).click();
-  await expect(page.locator('[data-edge][data-shared]')).toHaveCount(0);
+  await expect(page.locator('[data-edge][data-shared]')).toHaveCount(2);
   await expect.poll(() => queries.at(-1)).toMatchObject({ personIds: [b, c, me], page: 1 });
   await tiles.click();
   await expect(page.locator('dialog header')).toContainText('Ben · Cam · Self');
@@ -314,11 +333,12 @@ test('people graph keeps only photos containing every picked person across views
   await node(d).click();
   await expect(page.getByText('people_graph.no_shared')).toBeVisible();
   expect(queries.at(-1)?.personIds).toEqual([b, c, me, d]);
-  await node(d).click();
+  await page.locator('aside .empty button').click();
   await expect(tiles).toHaveCount(1);
-  await page.locator('.selection').getByText('clear', { exact: true }).click();
+  await page.locator('.selection').getByText('people_graph.new_pair', { exact: true }).click();
   await expect(tiles).toHaveCount(0);
   await expect(page.locator('.workspace > aside')).toHaveCount(0);
+  await expect(page.locator('.order')).toHaveCount(0);
   await expect.poll(centerX).toBeCloseTo(original, 0);
   await expect(page.locator('[data-picked]')).toHaveCount(0);
 });
@@ -532,6 +552,7 @@ test('people graph keeps both legs of shared connections beyond the first ring a
   await page.route('**/api/fork/people/graph', (r) =>
     r.fulfill({
       json: [
+        [me, d],
         [me, a],
         [me, b],
         [a, c],
@@ -553,13 +574,32 @@ test('people graph keeps both legs of shared connections beyond the first ring a
   await expect(page.locator('[data-picked]')).toHaveCount(2);
   await expect(node(c)).toHaveClass(/shared/);
   await expect(page.locator('[data-edge][data-shared]')).toHaveCount(4);
-  await expect(node(d)).toHaveCount(0);
+  await expect(node(d)).toHaveCSS('filter', 'blur(2px)');
+  await expect(node(c)).toHaveCSS('filter', 'none');
+  await expect(node(a)).toHaveCSS('filter', 'none');
+  await node(d).click();
+  await expect(page.locator('[data-picked]')).toHaveCount(2);
+  await expect(page.getByText(/people_graph.choose_both/)).toBeVisible();
   await expect(node(e)).toHaveCount(0);
   await page.locator('input[type=range]').press('Home');
   await expect(node(e)).toHaveClass(/shared/);
   await expect(page.locator('[data-edge][data-shared]')).toHaveCount(6);
+  await page.route('**/api/fork/people/graph?*', (r) =>
+    r.fulfill({
+      json: {
+        items: [{ photo: e, other: new URL(r.request().url()).searchParams.get('from'), at: 123, gapSeconds: 42 }],
+        pages: 1,
+      },
+    }),
+  );
+  await node(e).click();
+  await expect(page.locator('aside .leg .tile')).toHaveCount(2);
+  await expect(page.locator('aside .leg .tile img')).toHaveCount(4);
+  await expect(page.locator('[data-edge][data-shared]')).toHaveCount(2);
+  await page.locator('aside .empty button').click();
   await node(a).click();
   await expect(page.locator('[data-picked]')).toHaveCount(1);
+  await expect(page.locator('.node.soft')).toHaveCount(0);
   await expect(node(b)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-edge][data-shared]')).toHaveCount(0);
   await node(b).click();

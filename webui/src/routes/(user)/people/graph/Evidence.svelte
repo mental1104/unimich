@@ -11,8 +11,19 @@
     name,
     id,
     participants,
-  }: { facts: Evidence[]; initial?: Evidence; name: (id: string) => string; id: string; participants?: string[] } =
-    $props();
+    onUndo,
+    fallback,
+    evidenceOnly = false,
+  }: {
+    fallback?: import('svelte').Snippet;
+    evidenceOnly?: boolean;
+    onUndo?: () => void;
+    facts: Evidence[];
+    initial?: Evidence;
+    name: (id: string) => string;
+    id: string;
+    participants?: string[];
+  } = $props();
   type Sample = { photo: string; other?: string; at: number; gapSeconds?: number; nearby?: boolean };
   let modal: HTMLDialogElement;
   let choice = $state<number>(),
@@ -99,7 +110,7 @@
         {f.other ? name(f.from) + ' → ' + name(f.to) : ''} · {f.count}</option
       >
     {/each}
-    <option value={-1}>{$t('people_graph.personal')}</option>
+    {#if !evidenceOnly}<option value={-1}>{$t('people_graph.personal')}</option>{/if}
   </select>
 {:else}<p class="caption">{participants ? $t('people_graph.shared') : $t('people_graph.personal')}</p>{/if}
 {#if status === 'loading'}<p role="status">{$t('loading')}</p>
@@ -121,8 +132,14 @@
         <img loading="lazy" src={url(item.photo)} alt={name(fact?.to ?? id)} />
         {#if item.gapSeconds}<span>{item.gapSeconds} {$t('people_graph.seconds')}</span>{/if}
       </button>
-    {:else}<p>{participants ? $t('people_graph.no_shared') : $t('people_graph.none')}</p>{/each}
+    {:else}<div class="empty">
+        <p>{participants ? $t('people_graph.no_shared') : $t('people_graph.none')}</p>
+        {#if participants && onUndo}
+          <button type="button" onclick={onUndo}>{$t('undo')} · {name(participants.at(-1)!)}</button>
+        {/if}
+      </div>{/each}
   </div>
+  {#if items.length === 0 && page === 1}{@render fallback?.()}{/if}
   {#if pages > 1}
     <footer>
       <button type="button" disabled={page === 1} onclick={() => page--}>{$t('previous')}</button>{page}{#if fact}
@@ -223,6 +240,15 @@
     max-height: var(--photo-height, 49dvh);
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  .empty {
+    grid-column: 1/-1;
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+  }
+  .paired .tile {
+    min-height: 80px;
   }
   .grid.paired {
     grid-template-columns: 1fr;

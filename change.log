@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱选人反馈、共同关系证据与平移
+- 基于 dev 658ffe263，沿用官方 v3.4.2，未同步上游。Fork people/graph 的 +page.svelte、graph.ts、Evidence.svelte 及中英繁文案支持即时编号、顶部已选条、换一组、虚化无关人物、整体拖动和双指平移，选第二人不强制缩放。第三人须与前两人分别有符合当前条件且未被拒绝的照片证据。无三人同框时独立展示两组同框或相邻拍摄样本，保留手动确认语义及全员同框搜索。沿用原 API、SDK、数据库、图谱任务和原生端。
+- Mac mini Web 构建、ESLint、tsc、svelte-check 通过。Chrome for Testing 156 自动测试 55 项通过，含 people-graph.spec.ts 的拖动、双击、编号、虚化、单边拦截及两组证据。NAS Web 入口 2a19b226 已核验文件摘要、健康、匿名鉴权和图谱恢复日志，线上静态页面配模拟接口复测 9 项通过。新版 Safari 实际图库、实体触控板和原生端未验证。已移除本轮被替代的临时 Web 包及 124 MiB 实验二进制，未启用实验 API，本机测试镜像和归档按摘要回收，构建器残留 0。异常用 web-graphpan-20261216 的 previous.tar.gz 恢复静态入口并重启 API。
+
 2026-12-16 | 重启时独立恢复已建立的人物关系图谱
 - 基于 dev 959b40954，沿用官方 v3.4.2，未同步上游。Fork people_graph_runtime.go 允许已有游标的冷启动恢复在构图索引更新时先运行，发布前仍回放变更、删除审计并检查账号绑定。首次构建及后续增量继续等待构图索引，等待不计失败。无数据库、接口、SDK、Web 和原生变更。
 - Mac mini Go 应用与 HTTP 定向测试及 PostgreSQL 17 隔离测试通过，people_graph_integration_test.go 覆盖等待期间重启恢复、删除、增量等待。NAS linux/amd64 graphrestore-1216-r1 已部署，镜像摘要、健康、入口及匿名鉴权通过，重启约 3 秒发布已有图谱，真实账号 Safari Web App 确认连线、多人筛选和预览。原生端未验证。已清理本轮测试及 API 二进制约 124 MiB，本机镜像和传输包已核验回收，构建器残留 0。异常恢复 graphrestore-1216-r1 的 previous.yml 并原位更新 API 至 photo-recheck-1216-r1。

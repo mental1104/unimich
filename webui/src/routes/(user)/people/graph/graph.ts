@@ -114,14 +114,20 @@ export function suggestion(ids: string[], titles: Record<string, string>) {
 export function commonNeighbors(graph: ReturnType<typeof network>, picked: string[], minScore: number) {
   const nodes = new Set<string>();
   const edges = new Set<string>();
-  if (picked.length === 2) {
+  if (picked.length === 2 || picked.length === 3) {
     const [a, b] = picked;
     const other = new Set(graph.adjacent.get(b));
     for (const id of graph.adjacent.get(a) ?? []) {
+      if (picked.length === 3 && id !== picked[2]) continue;
       if (id === a || id === b || !other.has(id)) continue;
       const left = graph.pairs.get(pairKey(a, id));
       const right = graph.pairs.get(pairKey(b, id));
-      if (!left || !right || (!left.confirmed && left.score < minScore) || (!right.confirmed && right.score < minScore))
+      if (
+        !left?.facts.length ||
+        !right?.facts.length ||
+        (!left.confirmed && left.score < minScore) ||
+        (!right.confirmed && right.score < minScore)
+      )
         continue;
       nodes.add(id);
       edges.add(left.key);
@@ -282,8 +288,8 @@ export function project(
   for (const n of chart.nodes.values()) {
     const radius = Math.hypot(n.x, n.y);
     const scale = center && radius ? scaledRadius(radius, zoom) / radius : zoom;
-    const dx = n.id === center ? 0 : x + n.x * scale,
-      dy = n.id === center ? 0 : y + n.y * scale;
+    const dx = x + n.x * scale,
+      dy = y + n.y * scale;
     const r = center
       ? n.id === center
         ? n.r
@@ -291,7 +297,7 @@ export function project(
       : n.r * Math.min(1.4, zoom);
     if (
       n.id !== center &&
-      ((center && Math.hypot(dx, dy) < r + 44) || Math.abs(dx) > 320 * aspect + r / 2 || Math.abs(dy) > 320 + r / 2)
+      ((center && radius * scale < r + 44) || Math.abs(dx) > 320 * aspect + r / 2 || Math.abs(dy) > 320 + r / 2)
     )
       continue;
     nodes.set(n.id, { id: n.id, x: 320 + dx, y: 320 + dy, r });

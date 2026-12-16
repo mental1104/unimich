@@ -136,6 +136,10 @@
   }
   function togglePerson(id: string) {
     dismiss();
+    if (picked.length === 2 && !picked.includes(id) && !common.nodes.has(id)) {
+      blocked = true;
+      return;
+    }
     picked = picked.includes(id) ? picked.filter((person) => person !== id) : [...picked, id];
     if (sidebar) sidebar.scrollTop = 0;
   }
@@ -176,9 +180,10 @@
       if (matchMedia('(max-width:900px)').matches) sidebar.scrollIntoView({ block: 'nearest' });
     });
   }
-  let pendingId = '';
+  let pendingId = $state('');
   let pendingClick: ReturnType<typeof setTimeout> | undefined;
   function dismiss() {
+    blocked = false;
     clearTimeout(pendingClick);
     pendingId = '';
     endpoint = '';
@@ -188,6 +193,8 @@
   }
 
   const common = $derived(commonNeighbors(graph, picked, threshold));
+  const focusing = $derived(picked.length === 2 || picked.length === 3);
+  let blocked = $state(false);
   const scene = $derived(
     globalView
       ? world(graph, people, threshold)
@@ -215,38 +222,73 @@
   function canvas(el: HTMLElement) {
     let x = 0,
       y = 0;
-    let pointer = -1;
+    let pointer = -1,
+      dragging = false;
     function down(e: PointerEvent) {
-      if (e.button !== 0) return;
+      if (!e.isPrimary || e.button !== 0) return;
       pointer = e.pointerId;
+      dragging = false;
       x = e.clientX;
       y = e.clientY;
     }
     function move(e: PointerEvent) {
       if (e.pointerId !== pointer || !(e.buttons & 1)) return;
-      if (!el.hasPointerCapture(pointer)) {
+      if (!dragging) {
         if (Math.hypot(e.clientX - x, e.clientY - y) < 4) return;
         el.setPointerCapture(pointer);
+        dragging = true;
+        clearTimeout(pendingClick);
+        pendingId = '';
       }
       panX += ((e.clientX - x) * 640) / el.clientHeight;
       panY += ((e.clientY - y) * 640) / el.clientHeight;
       x = e.clientX;
       y = e.clientY;
     }
+    function stop(e: PointerEvent) {
+      if (e.pointerId === pointer) pointer = -1;
+    }
+    function suppressDragClick(e: MouseEvent) {
+      if (dragging && e.detail > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragging = false;
+      }
+    }
+    let lastPan = -Infinity;
     function wheel(e: WheelEvent) {
-      if (e.ctrlKey || e.metaKey) return;
+      if (e.metaKey) return;
       e.preventDefault();
       const box = el.getBoundingClientRect();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.height : 1;
+      // 双指滚动按像素连续上报，延续同一手势，避免加速时切回缩放。
+      if (
+        !e.ctrlKey &&
+        (e.shiftKey ||
+          e.deltaX !== 0 ||
+          (e.deltaMode === 0 && (Math.abs(e.deltaY) < 50 || e.timeStamp - lastPan < 160)))
+      ) {
+        lastPan = e.timeStamp;
+        panX -= ((e.deltaX || (e.shiftKey ? e.deltaY : 0)) * unit * 640) / box.height;
+        if (!e.shiftKey) panY -= (e.deltaY * unit * 640) / box.height;
+        return;
+      }
       magnify(
-        Math.exp(-Math.max(-130, Math.min(130, e.deltaY)) * 0.002),
-        globalView ? ((e.clientX - box.left - box.width / 2) * 640) / box.height : 0,
-        globalView ? ((e.clientY - box.top) * 640) / box.height - 320 : 0,
+        Math.exp(-Math.max(-130, Math.min(130, e.deltaY * unit)) * (e.ctrlKey ? 0.01 : 0.002)),
+        ((e.clientX - box.left - box.width / 2) * 640) / box.height,
+        ((e.clientY - box.top - box.height / 2) * 640) / box.height,
       );
     }
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointercancel', stop);
+    el.addEventListener('click', suppressDragClick, { capture: true });
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointermove', move);
     return () => {
+      el.removeEventListener('pointerup', stop);
+      el.removeEventListener('pointercancel', stop);
+      el.removeEventListener('click', suppressDragClick, true);
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('pointermove', move);
@@ -258,11 +300,6 @@
     if (me) togglePerson(id);
     else inspected = id;
     panel();
-    if (picked.length === 2 && common.nodes.size > 0) {
-      const visible = new Set(chart.nodes.map((n) => n.id));
-      if ([...picked, ...common.nodes].some((key) => !visible.has(key))) fit();
-      return;
-    }
     if (!locate || selected !== id) return;
     if (id === center) {
       reset();
@@ -539,12 +576,50 @@
     <div class="workspace" class:expanded={!showResults}>
       <div class="graph-column">
         <section class="canvas">
+          {#if picking}
+            <div class="selection row" aria-live="polite">
+              <strong>{$t('people_graph.picked_count')} · {picked.length}</strong>
+              <div class="row chips">
+                {#each picked as id, i (id)}
+                  {const entry = $derived(people.get(id))}
+                  {const label = $derived(id === me ? $t('people_graph.me') : name(id))}
+                  {#if entry}
+                    <button
+                      type="button"
+                      title={label}
+                      data-picked={id}
+                      oncontextmenu={(event) => menu(event, id)}
+                      onclick={() => togglePerson(id)}
+                    >
+                      <b aria-hidden="true">{i + 1}</b>
+                      <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{label}</span> ×
+                    </button>
+                  {/if}
+                {/each}
+              </div>
+              <button type="button" class="restart" onclick={clearSelection}>{$t('people_graph.new_pair')}</button>
+            </div>
+          {/if}
           <div class="legend">
-            <span class="inferred">{$t('people_graph.inferred')}</span><span>↔ {$t('people_graph.together')}</span><span
-              >⇢ {$t('people_graph.near')}</span
-            ><span class="time">⋯→ {$t('people_graph.time')}</span><span class="green solid"
-              >↔ {$t('people_graph.confirmed')}</span
-            >
+            {#if picked.length === 1}
+              <span>{$t('people_graph.next_person')}</span>
+            {:else if focusing}
+              {#if picked.length === 2 && common.nodes.size > 0}<strong
+                  >{common.nodes.size} {$t('people_graph.mutual')}</strong
+                >{/if}
+              <span class="common" role="status"
+                >● {common.nodes.size === 0
+                  ? $t('people_graph.no_both')
+                  : blocked && picked.length === 2
+                    ? $t('people_graph.choose_both')
+                    : $t('people_graph.both_hint')}</span
+              >
+            {:else}
+              <span class="inferred">{$t('people_graph.inferred')}</span><span>↔ {$t('people_graph.together')}</span
+              ><span>⇢ {$t('people_graph.near')}</span><span class="time">⋯→ {$t('people_graph.time')}</span><span
+                class="green solid">↔ {$t('people_graph.confirmed')}</span
+              >
+            {/if}
           </div>
           <div
             class="orbit"
@@ -627,7 +702,7 @@
                   stroke-dasharray={e.confirmed ? undefined : style === 3 ? '2 4' : zoom < 0.5 ? '4 3' : '6 4'}
                   opacity={shared
                     ? 1
-                    : common.edges.size > 0
+                    : focusing
                       ? 0.11
                       : selected && (e.a === selected || e.b === selected)
                         ? 1
@@ -653,8 +728,10 @@
                 class:self={n.id === me}
                 aria-label={n.id === me ? $t('people_graph.me') : name(n.id)}
                 class:tiny={zoom < 0.55 && (globalView || n.id !== center) && n.id !== selected}
-                class:shared={common.nodes.has(n.id)}
-                class:chosen={picked.includes(n.id) || (n.id === inspected && !!inspected)}
+                class:soft={focusing && !picked.includes(n.id) && !common.nodes.has(n.id)}
+                class:shared={picked.length === 2 && common.nodes.has(n.id)}
+                class:chosen={picked.includes(n.id) || pendingId === n.id}
+                class:inspected={n.id === inspected}
                 aria-pressed={me ? picked.includes(n.id) : undefined}
                 data-node={n.id}
                 oncontextmenu={(event) => menu(event, n.id)}
@@ -669,7 +746,7 @@
                   pendingId = '';
                   if (previous && previous !== n.id && people.has(previous)) choose(previous, false);
                   if (event.detail > 1) return;
-                  if (!picking && !person && event.detail === 1 && n.id !== center) {
+                  if (!picking && event.detail === 1 && n.id !== center) {
                     pendingId = n.id;
                     pendingClick = setTimeout(() => {
                       pendingId = '';
@@ -686,6 +763,9 @@
                     alt=""
                     src={getPeopleThumbnailUrl(p)}
                   />{:else if !p}{$t('people_graph.me')}{/if}
+                {#if picked.includes(n.id) || pendingId === n.id}
+                  <b class="order" aria-hidden="true">{pendingId === n.id ? 1 : picked.indexOf(n.id) + 1}</b>
+                {/if}
                 {#if p}<span>{n.id === me ? $t('people_graph.me') : name(n.id)}</span>{/if}
               </button>
             {/each}
@@ -702,31 +782,6 @@
             {$t('people_graph.help')}
           </p>
         </section>
-        {#if picking}
-          <div class="selection row">
-            <strong>{$t('people_graph.pick')} · {picked.length}</strong>
-            {#if picked.length === 2}<span class="common" aria-live="polite"
-                >{common.nodes.size} {$t('people_graph.mutual')}</span
-              >{/if}
-            <button type="button" class="link" onclick={clearSelection}>{$t('clear')}</button>
-
-            {#if picked.length}
-              <div class="row chips">
-                {#each picked as id (id)}
-                  {const entry = $derived(people.get(id))}
-                  {#if entry}<button
-                      type="button"
-                      data-picked={id}
-                      oncontextmenu={(event) => menu(event, id)}
-                      onclick={() => togglePerson(id)}
-                    >
-                      <img src={getPeopleThumbnailUrl(entry)} alt="" />{id === me ? $t('people_graph.me') : name(id)} ×
-                    </button>{/if}
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/if}
       </div>
       {#if showResults}
         <aside bind:this={sidebar} class:showing={!!person || picking} class:picking>
@@ -850,7 +905,34 @@
             {/if}
           {:else if picking && picked.length > 0}
             {#key picked.join(':')}
-              <Album facts={[]} {name} id={picked[0]} participants={picked.length > 1 ? picked : undefined} />
+              <Album
+                facts={[]}
+                {name}
+                id={picked[0]}
+                participants={picked.length > 1 ? picked : undefined}
+                onUndo={() => togglePerson(picked.at(-1)!)}
+              >
+                {#snippet fallback()}
+                  {#if picked.length === 3 && common.nodes.has(picked[2])}
+                    <p class="summary">{$t('people_graph.separate_hint')}</p>
+                    {#each picked.slice(0, 2) as other (other)}
+                      {const link = $derived(graph.pairs.get(pairKey(other, picked[2])))}
+                      {#if link}
+                        <section class="leg">
+                          <strong>{name(other)} · {name(picked[2])}</strong>
+                          <Album
+                            facts={link.facts}
+                            initial={link.facts.find((f) => f.kind === 'together') ?? link.facts[0]}
+                            {name}
+                            id={other}
+                            evidenceOnly
+                          />
+                        </section>
+                      {/if}
+                    {/each}
+                  {/if}
+                {/snippet}
+              </Album>
             {/key}
           {:else if !me}
             {@render directoryList()}
@@ -874,7 +956,32 @@
   .graph-column {
     min-width: 0;
   }
-  .selection,
+  @media (min-width: 901px) {
+    .workspace:not(.expanded) .orbit {
+      max-height: clamp(260px, calc(100dvh - 402px), 66dvh);
+    }
+  }
+  .row.selection {
+    flex-wrap: nowrap;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    border-radius: 14px;
+    background: light-dark(#eef5ff, #202e44);
+  }
+  .selection strong,
+  .restart {
+    white-space: nowrap;
+  }
+  .restart {
+    background: #3165c4;
+    color: white;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 16px;
+  }
+  .restart:hover {
+    background: #2351ac;
+  }
   .lookup {
     margin: 10px 0;
     padding: 10px 14px;
@@ -887,19 +994,14 @@
   .chips {
     flex: 1;
     min-width: 0;
-    max-height: 14dvh;
+    max-height: 12dvh;
     overflow: auto;
   }
   .common {
     color: light-dark(#995100, #ffc16a);
     font-weight: 600;
   }
-  .node.shared,
-  .world .node.dot.shared {
-    box-shadow:
-      0 0 0 3px #e68719,
-      0 0 0 7px #e6871926;
-  }
+
   .canvas,
   aside {
     border: 1px solid #8994a338;
@@ -949,6 +1051,7 @@
   .orbit {
     overflow: hidden;
     touch-action: none;
+    overscroll-behavior: contain;
     cursor: grab;
     user-select: none;
     position: relative;
@@ -999,8 +1102,11 @@
       0 0 0 4px #558de5,
       0 0 0 13px #558de51f;
   }
-  .node.chosen,
-  .node:hover {
+  .node:hover,
+  .node.inspected {
+    box-shadow: 0 0 0 2px #558de5;
+  }
+  .orbit .node.chosen {
     box-shadow:
       0 0 0 4px #18af90,
       0 0 0 10px #18af901f;
@@ -1067,6 +1173,46 @@
     border-radius: 18px;
     padding: 3px 10px 3px 3px;
   }
+  .chips button:hover {
+    background: #659de64a;
+  }
+  .chips button span {
+    max-width: 9em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .order,
+  .chips b {
+    background: #007d69;
+    color: white;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .order {
+    position: absolute;
+    top: 0;
+    right: 0;
+    transform: translate(20%, -20%);
+    box-shadow: 0 0 0 2px white;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .order {
+      animation: mark 160ms ease-out;
+    }
+    @keyframes mark {
+      from {
+        transform: translate(20%, -20%) scale(0.55);
+      }
+    }
+  }
   .chips img {
     width: 26px;
     height: 26px;
@@ -1118,6 +1264,22 @@
   }
   .world .node.dot:hover {
     box-shadow: 0 0 0 4px #18af9099;
+  }
+  .orbit .node.shared,
+  .world .node.dot.shared {
+    box-shadow:
+      0 0 0 3px #e68719,
+      0 0 0 7px #e6871926;
+    z-index: 1;
+  }
+  .orbit .node.soft:not(:focus-visible) {
+    filter: blur(2px);
+    opacity: 0.28;
+    z-index: 0;
+  }
+  .world .node.dot.chosen,
+  .orbit .node.chosen {
+    z-index: 3;
   }
   .node.tiny span {
     display: none;
@@ -1243,6 +1405,13 @@
     flex: 1;
     font-weight: 500;
     font-size: 13px;
+  }
+  .leg {
+    --photo-height: 20dvh;
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    min-width: 0;
   }
   .roll {
     min-height: 0;
