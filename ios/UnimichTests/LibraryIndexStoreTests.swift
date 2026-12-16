@@ -128,6 +128,12 @@ struct LibraryIndexStoreTests {
         #expect(window.generation == generation)
         #expect(window.assets.map(\.id) == ["newest", "new"])
         #expect(window.thumbnails.map(\.assetID) == ["newest"])
+        let older = try #require(await store.openingTimelineWindow(scope: scope, limit: 2, afterID: "new", expectedGeneration: generation))
+        #expect(older.assets.map(\.id) == ["old"])
+        #expect(try await store.openingTimelineWindow(scope: scope, limit: 2, afterID: "old", expectedGeneration: generation) == nil)
+        await #expect(throws: CancellationError.self) {
+            try await store.openingTimelineWindow(scope: scope, limit: 2, afterID: "new", expectedGeneration: staging)
+        }
         let videoWindow = try #require(await store.openingTimelineWindow(scope: scope, limit: 2, mediaScope: .videos))
         #expect(videoWindow.assets.map(\.id) == ["new"])
         #expect(videoWindow.thumbnails.isEmpty)
@@ -135,6 +141,26 @@ struct LibraryIndexStoreTests {
         #expect(covers.map(\.assetID) == ["newest"])
         let otherScope = Self.scope(userID: "other-opening-covers")
         #expect(try await store.albumCoverThumbnails(scope: otherScope, assetIDs: ["newest"]).isEmpty)
+    }
+
+    @Test func equalTimestampsPageWithoutGapsAndCacheUsesAcceptedRows() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "pages")
+        let generation = try await store.beginGeneration(scope: scope)
+        let assets = (0 ..< 513).map { Self.asset(id: String($0)) }
+        try await store.upsert(assets: assets, generation: generation, scope: scope)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: assets.count, scope: scope)
+        var ids: [String] = []
+        for count in [240, 240, 33] {
+            let page = try await store.cachePage(scope: scope, generation: generation, afterID: ids.last)
+            let window = try #require(await store.openingTimelineWindow(scope: scope, limit: 1000, afterID: ids.last, expectedGeneration: generation))
+            #expect(window.assets.count == count)
+            #expect(page.assets == window.assets)
+            ids += page.assets.map(\.id)
+        }
+        #expect(ids == assets.map(\.id).sorted(by: >))
     }
 
     @Test func syncTimestampsPreservePersistedUnixSeconds() async throws {

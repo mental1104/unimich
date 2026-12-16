@@ -177,6 +177,8 @@ final class AppSessionController {
         self.endpointNormalizer = endpointNormalizer
         self.networkMonitoringEnabled = networkMonitoringEnabled
         self.pathChangeDebounce = pathChangeDebounce
+        photos.olderWindowRequested = { [weak self] in await self?.extendWindow(.photos) }
+        videos.olderWindowRequested = { [weak self] in await self?.extendWindow(.videos) }
         photos.openingHistoryRequested = { [weak self] in
             await self?.requestOpeningPhotosHistory()
         }
@@ -1092,7 +1094,9 @@ final class AppSessionController {
         guard automaticSyncAllowed,
               !ProcessInfo.processInfo.arguments.contains("-ui-testing-signed-in") else { return }
         libraryIndex.start(session: session, endpoint: activeRoute?.endpoint ?? session.apiURL, automatic: true)
-        if let route = activeRoute, routeStatus == .connected { connectPresence(session, endpoint: route.endpoint) }
+        if let route = activeRoute, routeStatus == .connected {
+            connectPresence(session, endpoint: route.endpoint)
+        }
     }
 
     /// id/kind为原调度器持有的系统租约；恢复认证路由后串行执行已同意备份及原索引，返回本轮合并结果。
@@ -1252,12 +1256,12 @@ final class AppSessionController {
             let events = media.openingPhotosEvents()
             photos.bootstrap(opening, openingWindow: true)
             foregroundResourcesReady = true
-            // Wait for a displayed tile before asking SQLite for the full catalog.
+            // Wait for a displayed tile before resuming image hydration.
             // A timeout also lets startup finish if the scene stops displaying Photos.
             await TimelineOpeningWindow.waitForDisplay(events)
             guard preparationIsCurrent(generation) else { return }
             media.resumeOpeningPhotosHydration()
-            await finishOpeningPhotosHistory(session: session, generation: generation)
+            await libraryIndex.restoreOpeningState(session: session)
             return
         }
         guard preparationIsCurrent(generation),
@@ -1295,12 +1299,12 @@ final class AppSessionController {
 
     func openVideosTimeline() async {
         let generation = preparationGeneration
-        if videos.loadState == .idle, photos.isOpeningWindow, let foregroundPreparationTask {
+        if videos.loadState == .idle, photos.isOpeningWindow {
             await prepareVideosOpening()
             guard preparationIsCurrent(generation) else { return }
             if videos.loadState == .idle {
                 media.resumeOpeningPhotosHydration()
-                await foregroundPreparationTask.value
+                await foregroundPreparationTask?.value
             }
         }
         guard preparationIsCurrent(generation) else { return }
@@ -1314,11 +1318,21 @@ final class AppSessionController {
         await videos.load()
     }
 
+    private func extendWindow(_ kind: LibraryIndexMediaScope) async {
+        let timeline = kind == .videos ? videos : photos
+        guard timeline.isOpeningWindow, case let .signedIn(session) = state else { return }
+        let generation = preparationGeneration
+        if let page = await libraryIndex.extendOpeningTimeline(session: session, mediaScope: kind),
+           preparationIsCurrent(generation), timeline.isOpeningWindow
+        {
+            timeline.bootstrap(page, openingWindow: true)
+        }
+    }
+
     private func requestOpeningPhotosHistory() async {
         media.resumeOpeningPhotosHydration()
         if let foregroundPreparationTask {
             await foregroundPreparationTask.value
-            return
         }
         guard photos.isOpeningWindow || videos.isOpeningWindow, case let .signedIn(session) = state else { return }
         let generation = preparationGeneration

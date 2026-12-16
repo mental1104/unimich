@@ -1237,7 +1237,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         let next = makeProjection(scale: scale, focus: asset)
         install(next, focusing: asset, viewportY: focusY.map { $0 / sourceHeight * view.bounds.height },
                 latest: focus == nil || wasAtLatest, alignTop: wasAtTop && !wasAtLatest)
-        if catalog.assets.isEmpty {
+        if catalog.assets.isEmpty || (input?.isOpeningWindow == true && layout.height <= collection.bounds.height) {
             loadOlderIfNeeded()
         }
     }
@@ -1391,6 +1391,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             sceneGeometryTask?.cancel(); sceneGeometryTask = nil
             sceneGeometryKey = nil; preparedSceneGeometry = nil; pendingSceneInput = nil
         }
+        let extendingWindow = previous?.isOpeningWindow == true && value.isOpeningWindow && revision != value.revision
         let completesOpeningWindow = previous?.isOpeningWindow == true && !value.isOpeningWindow
         if completesOpeningWindow, value.isActive, collection.isDragging || collection.isDecelerating {
             deferredInput = value
@@ -1583,7 +1584,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
             if lastSize.width > 0 {
                 install(makeProjection(scale: scale, focus: focus, range: needsCatalog || needsScale || needsScenes || projectionMissing ? nil : projection?.nodeRange),
                         focusing: focus, viewportY: focusY, latest: latest && !needsScale,
-                        refreshContents: needsCatalog || needsScenes, alignTop: wasAtTop && !latest && !needsScale && !completesOpeningWindow)
+                        refreshContents: needsCatalog || needsScenes, alignTop: wasAtTop && !latest && !needsScale && !completesOpeningWindow && !extendingWindow)
             }
         }
         updateSourceVisibility(value, previous: previousVisibility)
@@ -1594,6 +1595,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         }
         if topInsetChanged, !bottomInsetChanged {
             publishViewport()
+        }
+        if value.isOpeningWindow, value.isActive, collection.bounds.height > 0, layout.height <= collection.bounds.height {
+            loadOlderIfNeeded()
         }
     }
 
@@ -3582,6 +3586,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         lastOffset = scrollView.contentOffset.y
         scheduleViewportPublication()
         scheduleWindowExpansion()
+        if input?.isOpeningWindow == true, scrollVelocity < 0, scrollView.isDragging || scrollView.isDecelerating {
+            loadOlderIfNeeded()
+        }
     }
 
     private func bottomGap(for scrollView: UIScrollView) -> CGFloat {
@@ -3612,13 +3619,19 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
     }
 
     private func updateVisibleHeaderAppearances() {
-        guard scale.isAssets, let projection else { return }
+        guard scale.isAssets, !layout.headerIndices.isEmpty, let projection else { return }
         for path in collection.indexPathsForVisibleItems
             where projection.items.indices.contains(path.item) && projection.items[path.item].isHeader
         {
             guard let cell = collection.cellForItem(at: path) as? TimelineSemanticCollectionCell else { continue }
             cell.setHeaderOpacity(headerOpacity(at: path.item))
             cell.setHeaderBackgroundOpacity(headerBackgroundOpacity(at: path.item))
+        }
+    }
+
+    func scrollViewDidEndScrollingAnimation(_: UIScrollView) {
+        if input?.isOpeningWindow == true {
+            loadOlderIfNeeded()
         }
     }
 

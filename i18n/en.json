@@ -4056,6 +4056,9 @@
   "people_page_next": "Next page",
   "people_page_previous": "Previous page",
   "people_graph": {
+    "analysis": "Relationship details",
+    "source": "Photo source",
+    "personal": "All photos of this person",
     "direct": "1st degree",
     "second": "2nd degree",
     "strength": "Strength",

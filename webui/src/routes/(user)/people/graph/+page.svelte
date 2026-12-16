@@ -6,7 +6,7 @@
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { Button, toastManager } from '@immich/ui';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page as routePage } from '$app/state';
@@ -44,7 +44,25 @@
     zoom = $state(1),
     panX = $state(0),
     panY = $state(0);
-  let album = $state.raw<Evidence>();
+
+  let analysis = $state(false);
+  let initial = $state.raw<Evidence>();
+  let sidebar = $state<HTMLElement>();
+  function panel(f?: Evidence) {
+    analysis = false;
+    initial = f;
+    void tick().then(() => {
+      if (!sidebar?.isConnected) return;
+      sidebar.scrollTop = 0;
+      if (matchMedia('(max-width:900px)').matches) sidebar.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function dismiss() {
+    selected = '';
+    initial = undefined;
+    analysis = false;
+  }
+
   const scene = $derived(layout(graph, me, anchor, selected, threshold, depth));
   const chart = $derived(project(scene, me, zoom, panX, panY));
   function reset(scale = 1) {
@@ -95,6 +113,7 @@
   }
   function choose(id: string) {
     selected = id;
+    panel();
     if (id === me) {
       reset();
       return;
@@ -112,7 +131,7 @@
   function inspect(a: string, b: string, f: Evidence) {
     if (anchor !== a && anchor !== b) source = a;
     selected = anchor === b ? a : b;
-    album = f;
+    panel(f);
   }
 
   const key = $derived(anchor && selected && anchor !== selected ? pairKey(anchor, selected) : '');
@@ -224,7 +243,6 @@
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
   {:else if status === 'error'}<Button onclick={load}>{$t('retry')}</Button>
   {:else}
-    {#if album && pair}<Album facts={pair.facts} initial={album} {name} close={() => (album = undefined)} />{/if}
     <div class="controls row">
       <div class="modes">
         <button
@@ -367,126 +385,153 @@
         </div>
         <p class="text-center text-xs text-subtle">{$t('people_graph.help')}</p>
       </section>
-      <aside>
+      <aside bind:this={sidebar} class:showing={!!person}>
         {#if phase === 'building'}<p class="notice" role="status">{$t('people_graph.building')}</p>
         {:else if phase === 'failed'}<p class="notice" role="alert">
             {$t('people_graph.failed')}
             <button type="button" class="link" disabled={saving} onclick={retry}>{$t('retry')}</button>
           </p>{/if}
-        {#if !me}<p class="notice">{$t('people_graph.bind')}</p>{/if}
-        {#if anchor}<div class="row">
+        {#if !me && !person}<p class="notice">{$t('people_graph.bind')}</p>{/if}
+        {#if anchor && !person}<div class="row">
             <strong>{$t('people_graph.focus')} · {name(anchor)}</strong>
             {#if source}<button type="button" class="link" onclick={() => focus('')}>↩ {$t('people_graph.me')}</button
               >{/if}
           </div>{/if}
         {#if person}
-          <div class="detail">
-            <a class="link" href={Route.viewPerson(person, { previousRoute: Route.peopleGraph() })}
-              >{name(selected)} ↗</a
-            >
-            {#if titles[selected]}<p>{titles[selected]}</p>{:else if hint}<p>
-                {$t('people_graph.suggest')} · {hint[0]} ({hint[1]})
-              </p>{/if}
-            {#if key}
-              <div class="row">{name(anchor)} · {name(selected)}</div>
-
-              {#if pair?.facts.length}
-                <div class="summary">
-                  {$t('people_graph.strength')}
-                  {pair.score.toFixed(1)} · {pair.mutual}
-                  {$t('people_graph.mutual')}
-                </div>
-                <div class="facts">
-                  {#each pair.facts as f (f.kind + f.from)}
-                    <button type="button" class="fact" class:time={f.kind === 'time'} onclick={() => (album = f)}>
-                      <strong
-                        >{$t(
-                          f.kind === 'time'
-                            ? 'people_graph.time'
-                            : f.kind === 'near'
-                              ? 'people_graph.near'
-                              : 'people_graph.together',
-                        )} · {f.count} ↗</strong
-                      >
-                      {#if f.other}<span
-                          >{name(f.from)} → {name(f.to)} · {f.gapSeconds} {$t('people_graph.seconds')}</span
-                        >{/if}
-                      <span
-                        >{f.events}
-                        {$t('people_graph.events')} · {f.days ?? 1}
-                        {$t('people_graph.days')}{#if f.nearbyDays}
-                          · {f.nearbyDays} {$t('people_graph.nearby')}{/if}</span
-                      >
-                    </button>
-                  {/each}
-                </div>{/if}
-              {#if !pair?.facts.length}<p>{$t('people_graph.none')}</p>{/if}
-              <div class="row">
-                {#if prefs[key]}
-                  <strong
-                    >{prefs[key] === 'confirmed' ? $t('people_graph.confirmed') : $t('people_graph.rejected')}</strong
-                  >
-                  <Button size="small" variant="outline" disabled={saving} onclick={() => save(key, '')}
-                    >{$t('undo')}</Button
-                  >
-                {:else}
-                  <Button size="small" disabled={saving} onclick={() => save(key, 'confirmed')}
-                    >{$t('people_graph.connect')}</Button
-                  >
-                  {#if pair}<Button
-                      size="small"
-                      variant="outline"
-                      disabled={saving}
-                      onclick={() => save(key, 'rejected')}>{$t('people_graph.reject')}</Button
-                    >{/if}
-                {/if}
-              </div>
-            {/if}
-            <div class="row">
-              {#if selected !== me && selected !== anchor}<button
-                  type="button"
-                  class="link"
-                  onclick={() => focus(selected)}>{$t('people_graph.explore')}</button
-                >{/if}
-              <button
-                type="button"
-                disabled={saving}
-                class="link"
-                onclick={() => save('self', selected === me ? '' : selected)}
-                >{selected === me ? $t('people_graph.unset') : $t('people_graph.set')}</button
+          <div class="profile">
+            <img src={getPeopleThumbnailUrl(person)} alt="" />
+            <div>
+              <a class="link" href={Route.viewPerson(person, { previousRoute: Route.peopleGraph() })}
+                >{selected === me ? $t('people_graph.me') : name(selected)} ↗</a
               >
+              {#if key}<small>{$t('people_graph.focus')} · {anchor === me ? $t('people_graph.me') : name(anchor)}</small
+                >{/if}
             </div>
+            <button type="button" class="dismiss" aria-label={$t('close')} onclick={dismiss}>✕</button>
           </div>
-        {/if}
-        <div class="row">
-          <input
-            type="search"
-            placeholder={$t('search')}
-            aria-label={$t('search')}
-            bind:value={query}
-            oninput={() => (page = 0)}
-          />
-          <span>{matches.length}</span>
-        </div>
-        <div class="directory">
-          {#each matches.slice(page * 20, page * 20 + 20) as id (id)}
-            {const entry = $derived(people.get(id))}
-            {#if entry}
-              <button type="button" class:active={id === selected} data-person={id} onclick={() => choose(id)}>
-                <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{name(id)}</span>
-                {#if id === me}<small>{$t('people_graph.me')}</small
-                  >{:else if anchor && prefs[pairKey(anchor, id)] === 'confirmed'}<small class="green">✓</small>{/if}
-              </button>
-            {/if}
-          {/each}
-        </div>
-        {#if matches.length > 20}<div class="row">
-            <button type="button" disabled={!page} onclick={() => page--}>{$t('previous')}</button>{page + 1} / {Math.ceil(
-              matches.length / 20,
-            )}<button type="button" disabled={(page + 1) * 20 >= matches.length} onclick={() => page++}
-              >{$t('next')}</button
+          {#if !me}<Button size="small" disabled={saving} onclick={() => save('self', selected)}
+              >{$t('people_graph.set')}</Button
+            >{/if}
+          <div class="modes switches">
+            <button type="button" aria-pressed={!analysis} onclick={() => (analysis = false)}
+              >{$t('people_graph.album')}</button
             >
-          </div>{/if}
+            <button type="button" aria-pressed={analysis} onclick={() => (analysis = true)}
+              >{$t('people_graph.analysis')}</button
+            >
+          </div>
+          <div hidden={analysis} class="roll">
+            {#key selected + ':' + anchor + ':' + (initial?.kind ?? '') + ':' + (initial?.from ?? '') + ':' + (pair?.facts.length ?? 0)}
+              <Album facts={pair?.facts ?? []} {initial} {name} id={selected} />
+            {/key}
+          </div>
+          {#if analysis}
+            <div class="detail">
+              {#if titles[selected]}<p>{titles[selected]}</p>{:else if hint}<p>
+                  {$t('people_graph.suggest')} · {hint[0]} ({hint[1]})
+                </p>{/if}
+              {#if key}
+                <div class="row">{name(anchor)} · {name(selected)}</div>
+
+                {#if pair?.facts.length}
+                  <div class="summary">
+                    {$t('people_graph.strength')}
+                    {pair.score.toFixed(1)} · {pair.mutual}
+                    {$t('people_graph.mutual')}
+                  </div>
+                  <div class="facts">
+                    {#each pair.facts as f (f.kind + f.from)}
+                      <button type="button" class="fact" class:time={f.kind === 'time'} onclick={() => panel(f)}>
+                        <strong
+                          >{$t(
+                            f.kind === 'time'
+                              ? 'people_graph.time'
+                              : f.kind === 'near'
+                                ? 'people_graph.near'
+                                : 'people_graph.together',
+                          )} · {f.count} ↗</strong
+                        >
+                        {#if f.other}<span
+                            >{name(f.from)} → {name(f.to)} · {f.gapSeconds} {$t('people_graph.seconds')}</span
+                          >{/if}
+                        <span
+                          >{f.events}
+                          {$t('people_graph.events')} · {f.days ?? 1}
+                          {$t('people_graph.days')}{#if f.nearbyDays}
+                            · {f.nearbyDays} {$t('people_graph.nearby')}{/if}</span
+                        >
+                      </button>
+                    {/each}
+                  </div>{/if}
+                {#if !pair?.facts.length}<p>{$t('people_graph.none')}</p>{/if}
+                <div class="row">
+                  {#if prefs[key]}
+                    <strong
+                      >{prefs[key] === 'confirmed' ? $t('people_graph.confirmed') : $t('people_graph.rejected')}</strong
+                    >
+                    <Button size="small" variant="outline" disabled={saving} onclick={() => save(key, '')}
+                      >{$t('undo')}</Button
+                    >
+                  {:else}
+                    <Button size="small" disabled={saving} onclick={() => save(key, 'confirmed')}
+                      >{$t('people_graph.connect')}</Button
+                    >
+                    {#if pair}<Button
+                        size="small"
+                        variant="outline"
+                        disabled={saving}
+                        onclick={() => save(key, 'rejected')}>{$t('people_graph.reject')}</Button
+                      >{/if}
+                  {/if}
+                </div>
+              {/if}
+              <div class="row">
+                {#if selected !== me && selected !== anchor}<button
+                    type="button"
+                    class="link"
+                    onclick={() => focus(selected)}>{$t('people_graph.explore')}</button
+                  >{/if}
+                {#if me}<button
+                    type="button"
+                    disabled={saving}
+                    class="link"
+                    onclick={() => save('self', selected === me ? '' : selected)}
+                    >{selected === me ? $t('people_graph.unset') : $t('people_graph.set')}</button
+                  >{/if}
+              </div>
+            </div>
+          {/if}
+        {:else}
+          <div class="row">
+            <input
+              type="search"
+              placeholder={$t('search')}
+              aria-label={$t('search')}
+              bind:value={query}
+              oninput={() => (page = 0)}
+            />
+            <span>{matches.length}</span>
+          </div>
+          <div class="directory">
+            {#each matches.slice(page * 20, page * 20 + 20) as id (id)}
+              {const entry = $derived(people.get(id))}
+              {#if entry}
+                <button type="button" class:active={id === selected} data-person={id} onclick={() => choose(id)}>
+                  <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{name(id)}</span>
+                  {#if id === me}<small>{$t('people_graph.me')}</small
+                    >{:else if anchor && prefs[pairKey(anchor, id)] === 'confirmed'}<small class="green">✓</small>{/if}
+                </button>
+              {/if}
+            {/each}
+          </div>
+          {#if matches.length > 20}<div class="row">
+              <button type="button" disabled={!page} onclick={() => page--}>{$t('previous')}</button>{page + 1} / {Math.ceil(
+                matches.length / 20,
+              )}<button type="button" disabled={(page + 1) * 20 >= matches.length} onclick={() => page++}
+                >{$t('next')}</button
+              >
+            </div>{/if}
+        {/if}
       </aside>
     </div>
   {/if}
@@ -495,7 +540,7 @@
 <style>
   .workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(285px, 30%);
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 34%);
     gap: 1rem;
     padding: 8px 0 28px;
   }
@@ -754,6 +799,52 @@
     .canvas {
       position: sticky;
       top: 0;
+    }
+  }
+
+  .profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .profile img {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .profile div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .profile small {
+    opacity: 0.72;
+  }
+  .dismiss {
+    margin-left: auto;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    background: #869ab520;
+  }
+  .switches button {
+    flex: 1;
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .roll {
+    min-height: 0;
+  }
+  aside.showing {
+    gap: 10px;
+    overflow: auto;
+    max-height: 81dvh;
+  }
+  @media (max-width: 900px) {
+    aside.showing {
+      scroll-margin-top: 100px;
+      max-height: 78dvh;
     }
   }
 </style>

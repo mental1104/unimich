@@ -81,6 +81,7 @@ final class PhotosTimelineStore {
     @ObservationIgnored private var deviceMergeRequested = false
     @ObservationIgnored private var catalogPublicationDeferred = false
     @ObservationIgnored private var deviceMergeOpeningWindow = false
+    @ObservationIgnored var olderWindowRequested: (() async -> Void)?
     @ObservationIgnored var openingHistoryRequested: (() async -> Void)?
     @ObservationIgnored private var openingDisplaySignal: AsyncStream<Void>.Continuation?
     private(set) var semanticHistoryState: PhotosTimelineLoadState = .idle
@@ -139,6 +140,10 @@ final class PhotosTimelineStore {
     /// Fill the first gap in newest-to-oldest order, including empty periods.
     /// An isolated older load must not move the continuation past missing data.
     func loadOlderSemanticPage() async {
+        if isOpeningWindow, let olderWindowRequested {
+            await olderWindowRequested()
+            return
+        }
         if isOpeningWindow {
             await refresh()
             return

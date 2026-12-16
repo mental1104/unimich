@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import SQLite3
 
-actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, AlbumCatalogStoring, PartnerTimelineCertificateStoring {
+actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, AlbumCatalogStoring, LibraryOpeningIndexReading {
     static let currentSchemaVersion = 2
     static let currentCacheSchemaVersion = 1
     private static let logger = Logger(subsystem: "io.github.ender-wang.Remmich", category: "AccountStorage")
@@ -1604,7 +1604,8 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     }
 
     func openingTimelineWindow(scope: MediaAccountScope, limit: Int,
-                               mediaScope: LibraryIndexMediaScope = .photos) throws -> TimelineIndexOpeningWindow?
+                               mediaScope: LibraryIndexMediaScope = .photos, afterID: String? = nil,
+                               expectedGeneration: Int64? = nil) throws -> TimelineIndexOpeningWindow?
     {
         guard limit > 0, try canRead(scope) else { return nil }
         let database = try preparedDatabase(scope: scope)
@@ -1612,11 +1613,65 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         guard let generation = try database.scalarInt64(
             "SELECT accepted_generation FROM sync_state WHERE scope = ?", [namespace]
         ) else { return nil }
+        guard expectedGeneration == nil || expectedGeneration == generation else { throw CancellationError() }
         let assets = try readAssets(scope: scope, generation: generation, database: database,
-                                    openingLimit: min(limit, 240), videosOnly: mediaScope == .videos)
+                                    openingLimit: min(limit, 240), videosOnly: mediaScope == .videos, afterID: afterID)
         guard !assets.isEmpty else { return nil }
         let thumbnails = try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
         return TimelineIndexOpeningWindow(generation: generation, assets: assets, thumbnails: thumbnails)
+    }
+
+    func openingStatus(scope: MediaAccountScope) throws -> (paused: Bool, lastIndex: Date?, lastCache: Date?)? {
+        try preparedDatabase(scope: scope).queryOne("""
+        SELECT s.is_paused, s.last_index_sync_at, c.last_cache_sync_at FROM sync_state s
+        LEFT JOIN cache.cache_state c ON c.scope = s.scope WHERE s.scope = ?
+        """, [.text(scope.cacheNamespace)]) { ($0.bool(0), $0.optionalDate(1), $0.optionalDate(2)) }
+    }
+
+    func acceptedVideoCount(scope: MediaAccountScope, generation: Int64) throws -> Int {
+        try Int(preparedDatabase(scope: scope).scalarInt64("""
+        SELECT SUM(asset_count) FROM grouped_catalogs
+        WHERE scope = ? AND generation = ? AND level = 'month' AND media_scope = ?
+        """, [.text(scope.cacheNamespace), .int64(generation), .text(LibraryIndexMediaScope.videos.rawValue)]) ?? 0)
+    }
+
+    func acceptedMonthCounts(scope: MediaAccountScope, generation: Int64) throws -> [String: Int]? {
+        let database = try preparedDatabase(scope: scope)
+        let rows = try database.query("""
+        SELECT owning_buckets, asset_count FROM grouped_catalogs
+        WHERE scope = ? AND generation = ? AND level = 'month'
+        """, [.text(scope.cacheNamespace), .int64(generation)]) { row in
+            try (Self.decode([String].self, from: row.text(0)), row.int(1))
+        }
+        var counts: [String: Int] = [:]
+        for (keys, count) in rows {
+            guard keys.count == 1, let key = keys.first else { return nil }
+            counts[key, default: 0] += count
+        }
+        return counts
+    }
+
+    func acceptedMonth(_ month: String, scope: MediaAccountScope, generation: Int64) throws -> [LibraryIndexAssetRecord] {
+        try readAssets(scope: scope, generation: generation, database: preparedDatabase(scope: scope), month: month)
+    }
+
+    func cachePage(scope: MediaAccountScope, generation: Int64, afterID: String?) throws -> TimelineIndexOpeningWindow {
+        let database = try preparedDatabase(scope: scope)
+        guard try database.scalarInt64("SELECT accepted_generation FROM sync_state WHERE scope = ?",
+                                       [.text(scope.cacheNamespace)]) == generation else { throw CancellationError() }
+        let assets = try readAssets(scope: scope, generation: generation, database: database, openingLimit: 240,
+                                    afterID: afterID, cachePage: true)
+        let records = assets.isEmpty ? [] : try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
+        return .init(generation: generation, assets: assets, thumbnails: records)
+    }
+
+    func detailIDs(scope: MediaAccountScope, assetIDs: [String]) throws -> Set<String> {
+        guard !assetIDs.isEmpty else { return [] }
+        let placeholders = Array(repeating: "?", count: assetIDs.count).joined(separator: ",")
+        return try Set(preparedDatabase(scope: scope).query(
+            "SELECT asset_id FROM cache.asset_details WHERE scope = ? AND asset_id IN (\(placeholders))",
+            [.text(scope.cacheNamespace)] + assetIDs.map { .text($0) }
+        ) { $0.text(0) })
     }
 
     private func readOpeningThumbnails(assetIDs: [String], scope: MediaAccountScope, database: SQLiteConnection) throws -> [LibraryIndexDerivativeRecord] {
@@ -1667,6 +1722,10 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     }
 
     func setLastIndexSyncAt(_ date: Date?, scope: MediaAccountScope) async throws {
+        try recordIndexDate(date, scope: scope, refreshStatistics: true)
+    }
+
+    func recordIndexDate(_ date: Date?, scope: MediaAccountScope, refreshStatistics: Bool) throws {
         let database = try preparedDatabase(scope: scope)
         try database.execute(
             """
@@ -1675,7 +1734,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             """,
             [.text(scope.cacheNamespace), .optionalDate(date)]
         )
-        if date != nil {
+        if refreshStatistics, date != nil {
             do { try refreshStorageStatistics(features: ["timeline", "assets"], scope: scope, database: database) }
             catch { Self.logger.error("Catalog storage statistics update failed: \(error.localizedDescription, privacy: .public)") }
         }
@@ -3120,14 +3179,36 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         generation: Int64,
         database: SQLiteConnection,
         openingLimit: Int? = nil,
-        videosOnly: Bool = false
+        videosOnly: Bool = false,
+        afterID: String? = nil,
+        month: String? = nil,
+        cachePage: Bool = false
     ) throws -> [LibraryIndexAssetRecord] {
         let source = openingLimit == nil ? "assets" : "assets INDEXED BY assets_scope_day"
         let kindFilter = videosOnly ? "AND kind = 'video'" : ""
-        let order = openingLimit == nil
-            ? "ORDER BY captured_at ASC, asset_id ASC"
-            : "AND visibility = 'timeline' AND is_trashed = 0 \(kindFilter) ORDER BY day_key DESC, captured_at DESC, asset_id DESC LIMIT ?"
-        let arguments: [SQLiteValue] = [.text(scope.cacheNamespace), .int64(generation)] + (openingLimit.map { [.int($0)] } ?? [])
+        var arguments: [SQLiteValue] = [.text(scope.cacheNamespace), .int64(generation)]
+        var order = ""
+        if let month {
+            order = "AND month_key = ?"
+            arguments.append(.text(month))
+        } else if let openingLimit {
+            if !cachePage {
+                order = "AND visibility = 'timeline' AND is_trashed = 0 \(kindFilter)"
+            }
+            // 直接从索引中的上一页末行续读，避免 OFFSET 重扫和 Date 往返精度损失。
+            if let afterID {
+                order += """
+                 AND (day_key, captured_at, asset_id) < (
+                     SELECT day_key, captured_at, asset_id FROM assets WHERE scope = ? AND generation = ? AND asset_id = ?
+                 )
+                """
+                arguments += [.text(scope.cacheNamespace), .int64(generation), .text(afterID)]
+            }
+            order += " ORDER BY day_key DESC, captured_at DESC, asset_id DESC LIMIT ?"
+            arguments.append(.int(openingLimit))
+        } else {
+            order = "ORDER BY captured_at ASC, asset_id ASC"
+        }
         return try database.query(
             """
             SELECT asset_id, owner_id, kind, live_photo_video_id, captured_at,

@@ -150,6 +150,7 @@ actor LibraryThumbnailCache {
         endpoint: URL,
         accessToken: String,
         automatic: Bool = false,
+        page: TimelineIndexOpeningWindow? = nil,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
         try Task.checkCancellation()
@@ -157,7 +158,13 @@ actor LibraryThumbnailCache {
             .appending(path: scope.cacheNamespace, directoryHint: .isDirectory)
             .appending(path: MediaDerivative.thumbnail.rawValue, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let existing = try await store.derivativeRecords(scope: scope)
+        let existing: [LibraryIndexDerivativeRecord] = if let page {
+            page.thumbnails.filter {
+                FileManager.default.fileExists(atPath: rootURL.appending(path: scope.cacheNamespace).appending(path: $0.relativeFileKey).path)
+            }
+        } else {
+            try await store.derivativeRecords(scope: scope)
+        }
         let eligibleIDs = Set(assets.map(\.id))
         let detailSource = assetDetails
         let transfer = transfers.map { TransferContext(queue: $0, scope: scope, endpoint: endpoint, accessToken: accessToken) }
@@ -165,6 +172,8 @@ actor LibraryThumbnailCache {
         var thumbnailIDs = Set(currentExisting.map(\.assetID))
         var metadataIDs = if assetDetails == nil {
             eligibleIDs
+        } else if page != nil, let database = store as? SQLiteLibraryIndexStore {
+            try await database.detailIDs(scope: scope, assetIDs: Array(eligibleIDs))
         } else {
             try await store.cachedAssetDetailIDs(scope: scope)
         }
@@ -296,6 +305,69 @@ actor LibraryThumbnailCache {
         try Task.checkCancellation()
         return currentProgress
     }
+
+    /// 断点只决定起读位置，不能作为完成证明。到达末尾再核对起点之前的页。
+    func warmPages(database: SQLiteLibraryIndexStore, scope: MediaAccountScope, generation: Int64,
+                   total: Int, endpoint: URL, accessToken: String, resumeAfter: String?,
+                   checkpoint: @Sendable (String?) async -> Void,
+                   progress: @escaping @Sendable (WarmProgress) async -> Void) async throws -> WarmProgress
+    {
+        var cursor = resumeAfter
+        var wrapped = false
+        var scanned = 0
+        var paired = 0, thumbnails = 0, details = 0, processed = 0
+        var bytes: Int64 = 0
+        var failures: [ThumbnailFailure] = []
+        var lastProgress = Date.distantPast
+        while scanned < total {
+            try Task.checkCancellation()
+            let page = try await database.cachePage(scope: scope, generation: generation, afterID: cursor)
+            guard !page.assets.isEmpty else {
+                guard !wrapped, resumeAfter != nil else { throw LibraryIndexWindowError.inconsistentPage }
+                cursor = nil
+                wrapped = true
+                continue
+            }
+            let assets = Array(page.assets.prefix(total - scanned))
+            let result = try await warm(assets: assets, scope: scope, endpoint: endpoint, accessToken: accessToken,
+                                        automatic: true, page: page)
+            { [processed, scanned, paired, thumbnails, details, bytes] partial in
+                guard partial.processedCount > 0, partial.processedCount < partial.pendingCount else { return }
+                await progress(.init(processedCount: processed + partial.processedCount,
+                                     pendingCount: processed + partial.pendingCount + total - scanned - assets.count,
+                                     cachedCount: paired + partial.cachedCount, thumbnailCachedCount: thumbnails + partial.thumbnailCachedCount,
+                                     metadataCachedCount: details + partial.metadataCachedCount, cachedBytes: bytes + partial.cachedBytes,
+                                     eligibleCount: total, failures: partial.failures))
+            }
+            try Task.checkCancellation()
+            scanned += assets.count
+            paired += result.cachedCount
+            thumbnails += result.thumbnailCachedCount
+            details += result.metadataCachedCount
+            processed += result.processedCount
+            bytes += result.cachedBytes
+            failures.append(contentsOf: result.failures)
+            cursor = assets.last?.id
+            if !wrapped, failures.isEmpty {
+                await checkpoint(cursor)
+            }
+            if scanned == total || Date().timeIntervalSince(lastProgress) >= 1 {
+                await progress(.init(processedCount: processed, pendingCount: processed + total - scanned,
+                                     cachedCount: paired, thumbnailCachedCount: thumbnails, metadataCachedCount: details,
+                                     cachedBytes: bytes, eligibleCount: total, failures: failures))
+                lastProgress = Date()
+            }
+            if scanned < total {
+                try await Task.sleep(for: .milliseconds(result.processedCount == 0 ? 40 : 500))
+            }
+        }
+        guard try await database.syncState(scope: scope).acceptedGeneration == generation else { throw CancellationError() }
+        await checkpoint(nil)
+        return .init(processedCount: processed, pendingCount: processed, cachedCount: paired, thumbnailCachedCount: thumbnails,
+                     metadataCachedCount: details, cachedBytes: bytes, eligibleCount: total, failures: failures)
+    }
+
+    private enum LibraryIndexWindowError: Error { case inconsistentPage }
 
     private nonisolated static func matchingThumbnails(_ records: [LibraryIndexDerivativeRecord],
                                                        assets: [LibraryIndexAssetRecord]) -> [LibraryIndexDerivativeRecord]

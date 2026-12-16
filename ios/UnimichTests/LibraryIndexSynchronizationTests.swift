@@ -817,6 +817,33 @@ struct LibraryIndexSynchronizationTests {
         #expect(await recorder.values == [result])
     }
 
+    @Test func automaticCacheWrapsAtSavedCursorAndVerifiesFiles() async throws {
+        let fixture = try IndexFixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let assets = ["a", "b", "c"].map { Self.record(id: $0, bucket: "2026-10-01") }
+        let generation = try await store.beginGeneration(scope: Self.scope)
+        try await store.upsert(assets: assets, generation: generation, scope: Self.scope)
+        _ = try await store.acceptGeneration(generation, watermark: nil, historicalCursor: nil, expectedAssetCount: 3, scope: Self.scope)
+        let root = fixture.cacheURL.appending(path: Self.scope.cacheNamespace)
+        try FileManager.default.createDirectory(at: root.appending(path: "thumbnail"), withIntermediateDirectories: true)
+        for asset in assets {
+            let key = "thumbnail/\(LibraryThumbnailCache.displayThumbnailFilename(assetID: asset.id, updatedAt: asset.updatedAt))"
+            try Data([1]).write(to: root.appending(path: key))
+            try await store.upsert(derivatives: [
+                .init(assetID: asset.id, derivative: .thumbnail, pixelSize: nil, sourceRevision: asset.updatedAt.ISO8601Format(),
+                      relativeFileKey: key, byteCount: 1, digest: "fixture", isVerified: true, lastAccessedAt: .now, completedAt: .now),
+            ], scope: Self.scope)
+        }
+        let cache = LibraryThumbnailCache(store: store, rootURL: fixture.cacheURL)
+        let result = try await cache.warmPages(database: store, scope: Self.scope, generation: generation, total: 3,
+                                               endpoint: #require(URL(string: "https://example.com/api")), accessToken: "token",
+                                               resumeAfter: "b", checkpoint: { _ in }, progress: { _ in })
+        #expect(result.cachedCount == 3)
+        #expect(result.cachedBytes == 3)
+        #expect(result.processedCount == 0)
+    }
+
     @Test func thumbnailWarmingCompletesOnlyAfterMetadataIsCached() async throws {
         let fixture = try IndexFixture()
         defer { fixture.cleanup() }

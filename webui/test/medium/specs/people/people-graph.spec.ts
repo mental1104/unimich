@@ -38,9 +38,22 @@ test('people graph keeps me centered and separates group suggestions from links'
       json: { items: [{ photo: c, other: b, at: 1_700_000_000, gapSeconds: 135 }], pages: 1, total: 1 },
     }),
   );
+
+  const searches: string[] = [];
+  await page.route('**/api/search/metadata*', (route) => {
+    searches.push(route.request().postDataJSON().personIds[0]);
+    return route.fulfill({
+      json: { assets: { items: [{ id: d, fileCreatedAt: '2023-01-01T00:00:00Z' }], total: 1, nextPage: null } },
+    });
+  });
   await page.goto(Route.people());
   await page.getByText('people_graph.title', { exact: true }).click();
-  const choose = (id: string) => page.locator('[data-person="' + id + '"]').click();
+  const analysis = () => page.getByText('people_graph.analysis', { exact: true }).click();
+  const choose = async (id: string) => {
+    if (await page.locator('aside .dismiss').count()) await page.locator('aside .dismiss').click();
+    await page.locator('[data-person="' + id + '"]').click();
+  };
+
   await choose(a);
   expect(requests).toBe(0);
   await page.getByText('people_graph.set').click();
@@ -53,34 +66,44 @@ test('people graph keeps me centered and separates group suggestions from links'
   await page.locator('input[type=range]').press('Home');
   await expect(page.locator('[data-edge]')).toHaveCount(2);
 
-  await choose(b);
+  await page.locator('[data-node="' + b + '"]').click();
+  await expect(page.locator('aside .tile')).toHaveCount(1);
+  await expect(page.locator('.detail')).toHaveCount(0);
+  await analysis();
   await expect(page.locator('.detail')).toContainText('Family');
   await page.getByText('people_graph.reject').click();
   await expect(page.locator('[data-edge]')).toHaveCount(0);
   await page.getByText('undo', { exact: true }).click();
   await expect(page.locator('[data-edge]')).toHaveCount(2);
+  await page.getByText('people_graph.album', { exact: true }).click();
+  await page.locator('aside select').selectOption('-1');
+  await expect(page.locator('aside .tile img')).toHaveCount(1);
+  expect(searches.at(-1)).toBe(b);
   await choose(d);
+  await expect(page.locator('aside .tile img')).toHaveCount(1);
+  expect(searches.at(-1)).toBe(d);
+  await analysis();
   await page.getByText('people_graph.connect').click();
   await expect(page.locator('[data-edge]')).toHaveCount(3);
   await choose(b);
+  await analysis();
   await page.getByText('people_graph.explore').click();
   await choose(c);
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
-  await expect(page.locator('.detail .time')).toContainText('135');
+  await expect(page.locator('aside .tile img')).toHaveCount(2);
   await expect(page.locator('line[stroke-dasharray="2 4"]')).toHaveCount(1);
-  await page.locator('.detail .time').click();
-  await expect(page.locator('dialog .tile img')).toHaveCount(2);
-  await page.locator('dialog .tile').click();
+  await page.locator('aside .tile').click();
   await expect(page.locator('dialog .preview img')).toHaveCount(2);
   await page.keyboard.press('Escape');
-  await expect(page.locator('dialog .tile')).toHaveCount(1);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('dialog')).not.toBeVisible();
+  await expect(page.locator('aside .tile img')).toHaveCount(2);
+  await analysis();
   await expect(page.locator('.detail .time')).toContainText('135');
-  await choose(c);
+
   await page.getByText('people_graph.set').click();
   await expect(page.locator('.center[data-node="' + c + '"]')).toHaveCount(1);
   await choose(a);
+  await analysis();
   await page.getByText('people_graph.set').click();
   await expect(center).toHaveCount(1);
   expect(requests).toBe(2);

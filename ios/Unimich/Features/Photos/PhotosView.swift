@@ -1034,6 +1034,9 @@ struct PhotosView: View {
                 semanticCatalog = catalog
                 semanticCatalogRevision = revision
                 semanticCatalogIsOpeningWindow = openingWindow
+                if openingWindow, photosOnly, catalog.assets.isEmpty, store.olderWindowRequested != nil {
+                    await store.refresh()
+                }
             }
             .task(id: waitsForOpeningTile && isTabContentActivated) {
                 guard waitsForOpeningTile, isTabContentActivated else { return }
@@ -1103,6 +1106,14 @@ struct PhotosView: View {
             }
             .onChange(of: libraryRange, initial: true) { _, range in
                 setSemanticMemoryScaleVisible(range == .all)
+                if range != .all, store.isOpeningWindow, store.olderWindowRequested != nil {
+                    Task { await store.refresh() }
+                }
+            }
+            .onChange(of: scenes.enabled) { _, enabled in
+                if enabled, store.isOpeningWindow, store.olderWindowRequested != nil {
+                    Task { await store.refresh() }
+                }
             }
             .onChange(of: isTabContentActivated) { _, active in
                 if !active {
@@ -1621,7 +1632,9 @@ struct PhotosView: View {
         let day = TimelineCaptureDay(capturedAt: date)
         let canonical = TimelineBucketID(rawValue: String(format: "%04d-%02d-01", day.year, day.month))
         // 原生月桶使用 UTC 月初。按原值匹配，避免滚动时为每个经过的月份重新解析日期。
-        if store.bucketSummaries.contains(where: { $0.id == canonical }) { return canonical }
+        if store.bucketSummaries.contains(where: { $0.id == canonical }) {
+            return canonical
+        }
         return store.bucketSummaries.first { summary in
             guard let date = summary.id.displayDate else { return false }
             let other = TimelineCaptureDay(capturedAt: date)

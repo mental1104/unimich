@@ -532,10 +532,11 @@
                 }
                 return nil
             }
+            let paged = ProcessInfo.processInfo.arguments.contains("-remmich-grid-browse-paged")
             var collection: UICollectionView?
             try await detailWait {
                 guard prepareGrid(), let window = window(), let candidate = grid(window),
-                      candidate.contentSize.height > candidate.bounds.height * 3 else { return false }
+                      candidate.contentSize.height > candidate.bounds.height * (paged ? 1 : 3) else { return false }
                 collection = candidate
                 return true
             }
@@ -558,7 +559,8 @@
                 }
             }
             let density = catalogOwner?.liveDensityInspection() ?? [:]
-            observations["catalogCountAtProbeStart"] = density["catalogCount"] ?? 0
+            let initialCount = catalogCount()
+            observations["catalogCountAtProbeStart"] = initialCount
             observations["gridDensityAtProbeStart"] = density
             let original = collection.contentOffset
             let cadence = TimelineScrollPerformanceDiagnostics()
@@ -623,6 +625,11 @@
                 observations["gridBrowseSamples"] = rows
                 observations["gridBrowseReports"] = reports
                 write(state: "measuringGridBrowsing")
+            }
+            observations["catalogCountAtProbeEnd"] = catalogCount()
+            if paged {
+                guard initialCount > 0, initialCount <= 240, catalogCount() > initialCount,
+                      catalogCount() <= initialCount + 480 else { throw CancellationError() }
             }
             observations["programmaticScrollLegs"] = reports.count
         }

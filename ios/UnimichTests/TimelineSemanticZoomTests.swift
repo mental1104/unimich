@@ -937,8 +937,8 @@ struct TimelineSemanticZoomTests {
         #expect(runtime.lastVisitedAssetID == nil)
     }
 
-    @Test(arguments: [false, true])
-    @MainActor func completingOpeningPhotosKeepsVisibleTilesInPlace(atOpeningTop: Bool) throws {
+    @Test(arguments: [false, true], [false, true])
+    @MainActor func completingOpeningPhotosKeepsVisibleTilesInPlace(atOpeningTop: Bool, paged: Bool) throws {
         let assets = (0 ..< 300).map {
             asset(String(format: "%03d", $0), String(format: "2027-01-%02dT12:00:00Z", $0 / 10 + 1))
         }
@@ -948,9 +948,9 @@ struct TimelineSemanticZoomTests {
         let runtime = TimelineSemanticRuntime()
         func input(opening: Bool) -> TimelineSemanticCollectionView {
             .init(catalog: TimelineSemanticCatalog(assets: opening ? Array(assets.suffix(103)) : assets),
-                  revision: 1, scale: .square, media: media, namespace: nil,
+                  revision: !opening && paged ? 2 : 1, scale: .square, media: media, namespace: nil,
                   bottomClearance: 96, topClearance: 64, runtime: runtime, latestRequest: 0,
-                  isActive: true, isOpeningWindow: opening, hiddenThumbnailID: nil, hiddenLivePhotoID: nil,
+                  isActive: true, isOpeningWindow: opening || paged, hiddenThumbnailID: nil, hiddenLivePhotoID: nil,
                   selectAsset: { _, _ in }, selectGroup: { _, _ in }, scaleChanged: { _ in },
                   scrolled: { _, _, _ in }, visibleAssetsChanged: { _, _, _ in }, refresh: {})
         }
