@@ -460,6 +460,34 @@ func (s *Server) peopleGraph(w http.ResponseWriter, r *http.Request, actor domai
 		writeJSON(w, 202, []domain.PeopleEdge{})
 		return nil
 	}
+	if r.URL.Query().Has("from") {
+		return graphEvidence(w, r, edges)
+	}
 	writeJSON(w, 200, edges)
+	return nil
+}
+
+// 仅对已经过当前账号绑定和权限检查的边分页，不能按任意资产 ID 查询。
+func graphEvidence(w http.ResponseWriter, r *http.Request, edges []domain.PeopleEdge) error {
+	q := r.URL.Query()
+	from, to, kind := q.Get("from"), q.Get("to"), q.Get("kind")
+	page, err := strconv.Atoi(q.Get("page"))
+	if err != nil || page < 1 || page > 10000000 || !validID(from) || !validID(to) || from == to || (kind != "near" && kind != "time" && kind != "together") {
+		return invalidBody()
+	}
+	const size = 24
+	result := []domain.PeopleSample{}
+	total := 0
+	for _, e := range edges {
+		if e.Kind != kind || e.From != from || e.To != to {
+			continue
+		}
+		total = len(e.Samples)
+		for i := total - 1 - (page-1)*size; i >= 0 && len(result) < size; i-- {
+			result = append(result, e.Samples[i])
+		}
+		break
+	}
+	writeJSON(w, 200, map[string]any{"items": result, "total": total, "pages": (total + size - 1) / size})
 	return nil
 }

@@ -83,3 +83,22 @@ func TestPeopleGraphTimeMigration(t *testing.T) {
 		t.Fatal("stale time link")
 	}
 }
+
+func TestPeopleGraphSampleDays(t *testing.T) {
+	var s graphSnapshot
+	m := map[string]graphPhoto{}
+	for i, id := range []string{"a", "b", "c"} {
+		m[id] = graphPhoto{id, int64(i * 50000), []string{"x", "y"}, nil}
+	}
+	s.update(m)
+	for range 2 {
+		edge := s.edges()[0]
+		if len(edge.Samples) != 3 || edge.Days != 2 || edge.Samples[0].Photo != "a" || edge.Samples[2].Photo != "c" {
+			t.Fatal(edge)
+		}
+	}
+	s.update(map[string]graphPhoto{"c": {}})
+	if edge := s.edges()[0]; edge.Days != 1 || len(edge.Samples) != 2 {
+		t.Fatal(edge)
+	}
+}

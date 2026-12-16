@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mental1104/immich/server/internal/adapters/storage"
+	"github.com/mental1104/immich/server/internal/domain"
 	"github.com/mental1104/immich/server/internal/ports"
 	"os"
 	"path/filepath"
@@ -84,6 +85,16 @@ func TestPeopleGraphTail(t *testing.T) {
 		}
 	}
 	check(1)
+	exec(`CREATE TABLE asset_exif("assetId" uuid,latitude float8,longitude float8);
+ INSERT INTO asset SELECT gen_random_uuid(),id,now(),'timeline','active',null,false,'IMAGE',null FROM "user";INSERT INTO asset_exif SELECT id,31.0,121.0 FROM asset`)
+	var a, b string
+	if err := pool.QueryRow(ctx, "SELECT min(id::text),max(id::text) FROM asset").Scan(&a, &b); err != nil {
+		t.Fatal(err)
+	}
+	samples := []domain.PeopleEdge{{Samples: []domain.PeopleSample{{Photo: a, Other: b}, {Photo: b, Other: a}}}}
+	if err := s.graphPlaces(ctx, owner, samples); err != nil || samples[0].NearbyDays != 1 {
+		t.Fatal(samples, err)
+	}
 	st := jobs[owner].state
 	exec(`UPDATE user_metadata SET value=jsonb_build_object('self',(SELECT "personGroupId" FROM person WHERE "personGroupId"::text<>value->>'self' LIMIT 1)),"updateId"=gen_random_uuid()`)
 	run()

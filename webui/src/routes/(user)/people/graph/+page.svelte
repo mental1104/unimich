@@ -9,7 +9,19 @@
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
-  import { directory, evidence, layout, network, pairKey, suggestion } from './graph.ts';
+  import { page as routePage } from '$app/state';
+  import Album from './Evidence.svelte';
+  import {
+    directory,
+    evidence,
+    layout,
+    network,
+    pairKey,
+    project,
+    scaledRadius,
+    suggestion,
+    type Evidence,
+  } from './graph.ts';
 
   const hideNames = browsePreferences('people').read('hideNames') === 'true';
   const account = graphPreferences(authManager.user.id);
@@ -26,7 +38,83 @@
   const me = $derived(people.has(prefs.self) ? prefs.self : '');
   const anchor = $derived(source || me);
   const graph = $derived(network(people, facts, prefs));
-  const chart = $derived(layout(graph, me, anchor, selected));
+
+  let threshold = $state(5),
+    depth = $state(1),
+    zoom = $state(1),
+    panX = $state(0),
+    panY = $state(0);
+  let album = $state.raw<Evidence>();
+  const scene = $derived(layout(graph, me, anchor, selected, threshold, depth));
+  const chart = $derived(project(scene, me, zoom, panX, panY));
+  function reset(scale = 1) {
+    zoom = scale;
+    panX = 0;
+    panY = 0;
+  }
+  function magnify(factor: number) {
+    const next = Math.min(3, Math.max(0.12, zoom * factor));
+    panX *= next / zoom;
+    panY *= next / zoom;
+    zoom = next;
+  }
+  function canvas(el: HTMLElement) {
+    let x = 0,
+      y = 0;
+    let pointer = -1;
+    function down(e: PointerEvent) {
+      if (e.button !== 0) return;
+      pointer = e.pointerId;
+      x = e.clientX;
+      y = e.clientY;
+    }
+    function move(e: PointerEvent) {
+      if (e.pointerId !== pointer || !(e.buttons & 1)) return;
+      if (!el.hasPointerCapture(pointer)) {
+        if (Math.hypot(e.clientX - x, e.clientY - y) < 4) return;
+        el.setPointerCapture(pointer);
+      }
+      panX += ((e.clientX - x) * 640) / el.clientWidth;
+      panY += ((e.clientY - y) * 640) / el.clientWidth;
+      x = e.clientX;
+      y = e.clientY;
+    }
+    function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      magnify(Math.exp(-Math.max(-130, Math.min(130, e.deltaY)) * 0.002));
+    }
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+    };
+  }
+  function choose(id: string) {
+    selected = id;
+    if (id === me) {
+      reset();
+      return;
+    }
+    const n = scene.nodes.get(id);
+    if (
+      n &&
+      (chart.nodes.every((v) => v.id !== id) || Math.abs(n.x * zoom + panX) > 260 || Math.abs(n.y * zoom + panY) > 260)
+    ) {
+      zoom = 1;
+      panX = 145 - n.x;
+      panY = -n.y;
+    }
+  }
+  function inspect(a: string, b: string, f: Evidence) {
+    if (anchor !== a && anchor !== b) source = a;
+    selected = anchor === b ? a : b;
+    album = f;
+  }
+
   const key = $derived(anchor && selected && anchor !== selected ? pairKey(anchor, selected) : '');
   const pair = $derived(graph.pairs.get(key));
   const person = $derived(people.get(selected));
@@ -82,7 +170,11 @@
   async function load() {
     status = 'loading';
     try {
-      const [list, values, headings] = await Promise.all([directory(), account.load(), loadPeopleHeadings()]);
+      const [list, values, headings] = await Promise.all([
+        directory(routePage.url.searchParams.get('ratings')),
+        account.load(),
+        loadPeopleHeadings(),
+      ]);
       if (!values) throw new Error('Graph preferences unavailable');
       people = list;
 
@@ -102,6 +194,7 @@
       await account.save({ [field]: value });
       prefs = { ...prefs, [field]: value };
       if (field === 'self') {
+        reset();
         source = '';
         selected = '';
         page = 0;
@@ -116,6 +209,7 @@
     }
   }
   function focus(id: string) {
+    reset();
     source = id;
     selected = '';
     page = 0;
@@ -130,6 +224,33 @@
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
   {:else if status === 'error'}<Button onclick={load}>{$t('retry')}</Button>
   {:else}
+    {#if album && pair}<Album facts={pair.facts} initial={album} {name} close={() => (album = undefined)} />{/if}
+    <div class="controls row">
+      <div class="modes">
+        <button
+          type="button"
+          aria-pressed={depth === 1}
+          onclick={() => {
+            depth = 1;
+            reset();
+          }}>{$t('people_graph.direct')}</button
+        >
+        <button
+          type="button"
+          aria-pressed={depth === 2}
+          onclick={() => {
+            depth = 2;
+            reset();
+          }}>{$t('people_graph.second')}</button
+        >
+      </div>
+      <label
+        >{$t('people_graph.strength')}
+        <input type="range" min="0" max="20" step=".5" bind:value={threshold} oninput={() => reset()} />
+        <b>{threshold || $t('people_graph.all')}</b></label
+      >
+      <span>{scene.direct} {$t('people_graph.direct')} · {scene.nodes.size - 1} {$t('people_graph.shown')}</span>
+    </div>
     <div class="workspace">
       <section class="canvas">
         <div class="legend">
@@ -137,8 +258,8 @@
             >⋯→ {$t('people_graph.time')}</span
           ><span class="green">↔ {$t('people_graph.confirmed')}</span>
         </div>
-        <div class="orbit">
-          <svg viewBox="0 0 640 640" aria-hidden="true">
+        <div class="orbit" {@attach canvas}>
+          <svg viewBox="0 0 640 640">
             <defs>
               {#each ['#5485ca', '#8696aa', '#13977a', '#ab70de'] as color, i (color)}
                 <marker
@@ -153,12 +274,12 @@
                 >
               {/each}
             </defs>
-            {#each [74, 146, 265] as r (r)}<circle
-                cx="320"
-                cy="320"
-                {r}
-                fill="none"
+            {#each [135, 245, 345, 445, 545, 645] as r (r)}<circle
+                cx={320 + panX}
+                cy={320 + panY}
+                r={scaledRadius(r, zoom)}
                 stroke="currentColor"
+                fill="none"
                 opacity=".12"
                 stroke-dasharray="3 6"
               />{/each}
@@ -174,21 +295,43 @@
               )}
               {const marker = $derived('url(#arrow' + style + ')')}
               <line
+                class="hit"
+                role="button"
+                aria-label={name(e.a) + ' — ' + name(e.b)}
+                tabindex="0"
+                x1={e.x1}
+                y1={e.y1}
+                x2={e.x2}
+                y2={e.y2}
+                stroke="transparent"
+                stroke-width={zoom < 0.5 ? 5 : 12}
+                onclick={() => inspect(e.a, e.b, e.facts[0])}
+                onkeydown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    inspect(e.a, e.b, e.facts[0]);
+                  }
+                }}
+              />
+              <line
+                pointer-events="none"
                 data-edge={e.key}
                 x1={e.x1}
                 y1={e.y1}
                 x2={e.x2}
                 y2={e.y2}
                 stroke={['#5485ca', '#8696aa', '#13977a', '#ab70de'][style]}
-                stroke-width={e.confirmed ? 3 : 1 + Math.min(2, Math.log2(1 + e.score) / 3)}
+                stroke-width={zoom < 0.5 ? 0.65 : e.confirmed ? 3 : 1 + Math.min(2, Math.log2(1 + e.score) / 3)}
                 stroke-dasharray={style === 1 ? '5 5' : style === 3 ? '2 4' : undefined}
                 opacity={selected && e.a !== selected && e.b !== selected
                   ? 0.12
                   : !selected && anchor && e.a !== anchor && e.b !== anchor
                     ? 0.32
-                    : 0.86}
-                marker-start={e.backward ? marker : undefined}
-                marker-end={e.forward ? marker : undefined}
+                    : chart.edges.length > 65
+                      ? 0.29
+                      : 0.78}
+                marker-start={zoom >= 0.45 && e.backward ? marker : undefined}
+                marker-end={zoom >= 0.45 && e.forward ? marker : undefined}
               />
             {/each}
           </svg>
@@ -198,6 +341,7 @@
               type="button"
               class="node"
               class:center={n.id === me}
+              class:tiny={zoom < 0.55 && n.id !== me && n.id !== selected}
               class:chosen={!!n.id && n.id === selected}
               data-node={n.id}
               title={p ? name(n.id) : $t('people_graph.me')}
@@ -206,13 +350,20 @@
               style:width={n.r / 3.2 + '%'}
               onclick={() => {
                 if (n.id === me) focus('');
-                selected = n.id;
+                choose(n.id);
               }}
             >
-              {#if p}<img alt="" src={getPeopleThumbnailUrl(p)} />{:else}{$t('people_graph.me')}{/if}
+              {#if p}<img draggable="false" alt="" src={getPeopleThumbnailUrl(p)} />{:else}{$t('people_graph.me')}{/if}
               {#if p}<span>{n.id === me ? $t('people_graph.me') : name(n.id)}</span>{/if}
             </button>
           {/each}
+        </div>
+        <div class="tools row">
+          <button type="button" aria-label={$t('people_graph.out')} onclick={() => magnify(0.8)}>−</button>
+          <button type="button" onclick={() => reset()}>{Math.round(zoom * 100)}%</button>
+          <button type="button" aria-label={$t('people_graph.in')} onclick={() => magnify(1.25)}>+</button>
+          <button type="button" onclick={() => reset(Math.min(1, 250 / scene.radius))}>{$t('people_graph.fit')}</button>
+          <button type="button" onclick={() => reset()}>{$t('people_graph.reset')}</button>
         </div>
         <p class="text-center text-xs text-subtle">{$t('people_graph.help')}</p>
       </section>
@@ -238,21 +389,37 @@
               </p>{/if}
             {#if key}
               <div class="row">{name(anchor)} · {name(selected)}</div>
-              {#each pair?.facts ?? [] as f (f.kind + f.from)}
-                <div class="row">
-                  {#if f.other}
-                    <span class:time={f.kind === 'time'}
-                      >{$t(f.kind === 'time' ? 'people_graph.time' : 'people_graph.near')}{#if f.gapSeconds}
-                        · {f.gapSeconds} {$t('people_graph.seconds')}{/if}</span
-                    >
-                    <a class="link" href={Route.viewAsset({ id: f.other })}>{name(f.from)}</a> →
-                    <a class="link" href={Route.viewAsset({ id: f.photo })}>{name(f.to)}</a>
-                  {:else}
-                    <a class="link" href={Route.viewAsset({ id: f.photo })}>{$t('people_graph.together')} ↗</a>
-                  {/if}
-                  <span>{f.count} · {f.events} {$t('people_graph.events')}</span>
+
+              {#if pair?.facts.length}
+                <div class="summary">
+                  {$t('people_graph.strength')}
+                  {pair.score.toFixed(1)} · {pair.mutual}
+                  {$t('people_graph.mutual')}
                 </div>
-              {/each}
+                <div class="facts">
+                  {#each pair.facts as f (f.kind + f.from)}
+                    <button type="button" class="fact" class:time={f.kind === 'time'} onclick={() => (album = f)}>
+                      <strong
+                        >{$t(
+                          f.kind === 'time'
+                            ? 'people_graph.time'
+                            : f.kind === 'near'
+                              ? 'people_graph.near'
+                              : 'people_graph.together',
+                        )} · {f.count} ↗</strong
+                      >
+                      {#if f.other}<span
+                          >{name(f.from)} → {name(f.to)} · {f.gapSeconds} {$t('people_graph.seconds')}</span
+                        >{/if}
+                      <span
+                        >{f.events}
+                        {$t('people_graph.events')} · {f.days ?? 1}
+                        {$t('people_graph.days')}{#if f.nearbyDays}
+                          · {f.nearbyDays} {$t('people_graph.nearby')}{/if}</span
+                      >
+                    </button>
+                  {/each}
+                </div>{/if}
               {#if !pair?.facts.length}<p>{$t('people_graph.none')}</p>{/if}
               <div class="row">
                 {#if prefs[key]}
@@ -305,7 +472,7 @@
           {#each matches.slice(page * 20, page * 20 + 20) as id (id)}
             {const entry = $derived(people.get(id))}
             {#if entry}
-              <button type="button" class:active={id === selected} data-person={id} onclick={() => (selected = id)}>
+              <button type="button" class:active={id === selected} data-person={id} onclick={() => choose(id)}>
                 <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{name(id)}</span>
                 {#if id === me}<small>{$t('people_graph.me')}</small
                   >{:else if anchor && prefs[pairKey(anchor, id)] === 'confirmed'}<small class="green">✓</small>{/if}
@@ -367,8 +534,12 @@
     color: light-dark(#06725c, #65dcc0);
   }
   .orbit {
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
     position: relative;
-    width: min(100%, 71dvh);
+    width: min(100%, 66dvh);
     aspect-ratio: 1;
     margin: auto;
     container-type: inline-size;
@@ -377,10 +548,7 @@
     width: 100%;
   }
   .node {
-    transition:
-      left 0.24s ease,
-      top 0.24s ease,
-      box-shadow 0.16s;
+    cursor: pointer;
     position: absolute;
     transform: translate(-50%, -50%);
     aspect-ratio: 1;
@@ -439,7 +607,7 @@
     color: light-dark(#215db9, #a2c7ff);
     font-weight: 600;
   }
-  input {
+  input[type='search'] {
     flex: 1;
     min-width: 0;
     border-radius: 10px;
@@ -492,6 +660,100 @@
   @media (prefers-reduced-motion: reduce) {
     .node {
       transition: none;
+    }
+  }
+
+  .node.tiny span {
+    display: none;
+  }
+  .orbit:active {
+    cursor: grabbing;
+  }
+  .hit {
+    cursor: pointer;
+  }
+  .hit:hover,
+  .hit:focus {
+    stroke: #5a97fc45;
+  }
+  .controls {
+    padding: 10px 0;
+  }
+  .controls label,
+  .modes {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .controls input {
+    width: 110px;
+    accent-color: #4278ce;
+  }
+  .modes,
+  .tools {
+    border-radius: 14px;
+    padding: 4px;
+    background: #8292ac16;
+  }
+  .tools {
+    margin: 5px auto 12px;
+    justify-content: center;
+    gap: 2px;
+  }
+  .tools button,
+  .modes button {
+    padding: 6px 10px;
+    border-radius: 10px;
+  }
+  .tools button:hover,
+  .modes button[aria-pressed='true'] {
+    background: #396ac2;
+    color: white;
+  }
+  .controls > span {
+    margin-left: auto;
+    opacity: 0.75;
+  }
+  .facts {
+    display: grid;
+    gap: 6px;
+    overflow: auto;
+    max-height: 29dvh;
+  }
+  .fact {
+    padding: 8px 10px;
+    border-radius: 10px;
+    text-align: left;
+    background: light-dark(#ffffffcf, #ffffff0d);
+    display: grid;
+    gap: 2px;
+    font-size: 13px;
+  }
+  .fact:hover {
+    background: #6198eb26;
+  }
+  .fact span,
+  .summary {
+    font-size: 12px;
+    opacity: 0.82;
+  }
+  .node.center {
+    z-index: 2;
+  }
+  @media (min-width: 901px) {
+    .workspace {
+      align-items: start;
+    }
+    aside {
+      max-height: 80dvh;
+      overflow: auto;
+    }
+    .directory {
+      min-height: 165px;
+    }
+    .canvas {
+      position: sticky;
+      top: 0;
     }
   }
 </style>

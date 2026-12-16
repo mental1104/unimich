@@ -77,6 +77,8 @@ func (g *graphBuilder) add(p graphPhoto) {
 		}
 		g.last[i] = p.At
 		e.Count++
+		e.Days = 1
+		e.Samples = append(e.Samples, domain.PeopleSample{Photo: p.ID, Other: other, At: p.At, GapSeconds: gap})
 		e.Photo = p.ID
 		e.Other = other
 		e.GapSeconds = gap
@@ -144,15 +146,17 @@ func (g *graphBuilder) timeNeighbors(p graphPhoto, record func(string, string, s
 
 // 按 UTC 日保留局部汇总，跨日补前 15 分钟的邻片，合并时修正跨日连拍。
 type graphDay struct {
+	Samples     [][]domain.PeopleSample
 	Edges       []domain.PeopleEdge
 	First, Last []int64
 }
 type graphSnapshot struct {
-	TimeLinks bool
-	Cursor    string
-	Ignored   []string
-	Photos    map[string]graphPhoto
-	Days      map[int64]graphDay
+	TimeLinks       bool
+	EvidenceVersion int
+	Cursor          string
+	Ignored         []string
+	Photos          map[string]graphPhoto
+	Days            map[int64]graphDay
 }
 
 func dayOf(t int64) int64 {
@@ -169,7 +173,8 @@ func (s *graphSnapshot) update(changes map[string]graphPhoto) int {
 	}
 	dirty := map[int64]bool{}
 	// 旧版只需从已有快照补算时间线，无需再次查询全库。
-	if !s.TimeLinks {
+	if !s.TimeLinks || s.EvidenceVersion != 1 {
+		s.EvidenceVersion = 1
 		for _, p := range s.Photos {
 			dirty[dayOf(p.At)] = true
 		}
@@ -221,7 +226,12 @@ func (s *graphSnapshot) update(changes map[string]graphPhoto) int {
 		if len(g.edges) == 0 {
 			delete(s.Days, d)
 		} else {
-			s.Days[d] = graphDay{g.edges, g.first, g.last}
+			samples := make([][]domain.PeopleSample, len(g.edges))
+			for i := range g.edges {
+				samples[i] = g.edges[i].Samples
+				g.edges[i].Samples = nil
+			}
+			s.Days[d] = graphDay{samples, g.edges, g.first, g.last}
 		}
 	}
 	return len(dirty)
@@ -237,15 +247,21 @@ func (s *graphSnapshot) edges() []domain.PeopleEdge {
 	for _, d := range days {
 		part := s.Days[d]
 		for i, e := range part.Edges {
+			if i < len(part.Samples) {
+				e.Samples = part.Samples[i]
+			}
 			key := [3]string{e.Kind, e.From, e.To}
 			j, ok := g.index[key]
 			if !ok {
 				g.index[key] = len(g.edges)
+				e.Samples = slices.Clone(e.Samples)
 				g.edges = append(g.edges, e)
 				g.last = append(g.last, part.Last[i])
 				continue
 			}
 			prev := g.edges[j]
+			e.Samples = append(prev.Samples, e.Samples...)
+			e.Days += prev.Days
 			e.Count += prev.Count
 			e.Events += prev.Events
 			if part.First[i]-g.last[j] <= 1800 {

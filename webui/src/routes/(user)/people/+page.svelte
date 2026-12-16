@@ -496,7 +496,12 @@
   {#if countVisiblePeople > 0 || !data.ignored}
     <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
       {#if !data.ignored && !selecting}
-        <Button leadingIcon={mdiGraphOutline} size="small" variant="ghost" onclick={() => goto(Route.peopleGraph())}
+        <Button
+          leadingIcon={mdiGraphOutline}
+          size="small"
+          variant="ghost"
+          onclick={() =>
+            goto(Route.peopleGraph() + '?ratings=' + (ratings.length > 0 ? encodeRatings(ratings) : 'all'))}
           >{$t('people_graph.title')}</Button
         >
         <Button

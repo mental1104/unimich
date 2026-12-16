@@ -170,6 +170,9 @@ func (s *MediaStore) runGraph(ctx context.Context, files graphFiles, owner strin
 		}
 	}
 	edges := st.edges()
+	if err := s.graphPlaces(ctx, owner, edges); err != nil {
+		return err
+	}
 	s.graph.published.Store(owner, graphResult{edges: edges})
 	slog.Info("People graph DAG published", "initial", initial, "days", n, "edges", len(edges))
 	return nil
