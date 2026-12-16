@@ -25,10 +25,68 @@
   import { SvelteMap } from 'svelte/reactivity';
   import Discovery from './Discovery.svelte';
   import Frame from './Frame.svelte';
+  import Studio from './Studio.svelte';
   import { balance, categories, crop, defaults, layers, noise, src, tips, topics, type Photo } from './catalog.ts';
   import { differences, loadPack, observation } from './review.ts';
+  import { albums, emptyJob, goals, progress, units, type Job } from './work.ts';
 
   let { photos }: { photos: Photo[] } = $props();
+  let page = $state('practice'),
+    album = $state(0),
+    goal = $state(0),
+    task = $state(''),
+    warning = $state('');
+  const storageKey = 'unimich-studio-demo-v1';
+  function readJobs(): Record<string, Job> {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  }
+  let jobs = $state(readJobs());
+  const workKey = $derived(album + '-' + goal);
+  const job = $derived(jobs[workKey] ?? emptyJob());
+  const workItems = $derived(units(photos, album, goal));
+  const batch = $derived(workItems.find((a) => a[0].id === task) ?? []);
+  function save(value: Job) {
+    jobs = { ...jobs, ...readJobs(), [workKey]: value };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(jobs));
+      warning = '';
+    } catch {
+      warning = '无法保存到浏览器，进度仅在当前页面有效。';
+    }
+  }
+  function run(id: string) {
+    if (compare) leaveCompare();
+    task = id;
+    reset();
+    applied = { ...draft };
+    const p = batch[0];
+    if (albums[album].land)
+      navigate(
+        1,
+        p.land.findIndex((v) => v >= 0),
+      );
+    else {
+      navigate(2, 2);
+      choose(p.balance ?? 0, false, id);
+      layer = '重心连线';
+    }
+    if (!goal) {
+      home = true;
+      multi = batch.length > 2;
+      begin(p, true);
+    }
+  }
+  function record(value: string) {
+    if (!value) return;
+    save({ ...job, results: { ...job.results, [task]: value }, closed: false });
+    const pending = progress(workItems, job).pending;
+    if (pending.length > 0) run(pending[0][0].id);
+    else showHome();
+  }
   let home = $state(false),
     quiet = $state(false),
     exercise = $state(false),
@@ -94,7 +152,7 @@
       f <= (q.max ?? Infinity)
     );
   }
-  const filtered = $derived(photos.filter((p) => within(p, applied)));
+  const filtered = $derived(task ? batch : photos.filter((p) => within(p, applied)));
   const active = $derived(Object.values(applied).some(Boolean));
   const previewCount = $derived(photos.filter((p) => within(p, draft) && names.some((_, i) => match(p, i))).length);
   function filters() {
@@ -124,6 +182,7 @@
   const current = $derived(list.find((p) => p.id === selected) ?? list[0]);
   const pool = $derived.by(() => {
     const counts = new SvelteMap<string, number>();
+    if (task) return batch;
     if (local.length > 0) return local;
     const keys = new Set((kind === 3 ? list : all).map((p) => p.key));
     const scope = kind === 3 ? list : filtered.filter((p) => keys.has(p.key));
@@ -301,6 +360,7 @@
     history = [...history.slice(-39), { order: [...order], pick, slot, guides, multi }];
   }
   function leaveCompare() {
+    task = '';
     compare = false;
     home = backHome;
     local = [];
@@ -435,6 +495,8 @@
     else if (expanded) expanded = false;
     else if (exercise) exercise = false;
     else if (full) void fullscreen();
+    else if (task) showHome();
+    else if (home && page === 'detail') page = 'studio';
     else if (compare) leaveCompare();
     else if (wall) wall = false;
     else if (returnWall) {
@@ -455,6 +517,7 @@
     }
   }
   function keydown(e: KeyboardEvent) {
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape') {
       if (!document.fullscreenElement || quiet) close();
       return;
@@ -539,6 +602,11 @@
     }
   }
   function showHome() {
+    task = '';
+    wall = false;
+    exercise = false;
+    returnWall = false;
+    if (full) void fullscreen();
     if (compare) leaveCompare();
     popup = '';
     home = true;
@@ -582,8 +650,14 @@
     }
   }
   // Direct links only select local fixtures. No library requests or background jobs.
-  const entry = new URLSearchParams(location.search).get('scene') ?? 'intro';
+  const entry = new URLSearchParams(location.search).get('scene') ?? 'studio';
   switch (entry) {
+    case 'studio':
+    case 'explore': {
+      home = true;
+      page = entry;
+      break;
+    }
     case 'intro': {
       home = true;
       break;
@@ -696,21 +770,28 @@
       <button type="button" class="brand" onclick={showHome}
         ><img src="/icon.svg" width="31" height="31" alt="" />Unimich</button
       >
-      <span class="crumb">探索 /</span>
-      <button type="button" class="entry" onclick={showHome}>摄影探索</button>
-      {#if home}<button type="button" class="topic" onclick={() => (popup = 'menu')}
-          >专题目录 {@render icon(mdiChevronDown, 16)}</button
-        >
-      {:else if !compare}<button type="button" class="topic" onclick={() => (popup = 'menu')}
-          >{topics[topic][0]} / {scene} {@render icon(mdiChevronDown, 16)}</button
-        >
-      {:else}<b>相似场景</b>{#if !hidden}<small>{local.length > 0 ? '雪山与山峰' : scene}</small>{/if}{/if}
-      <span class="spacer"></span>
-      <small>{local.length > 0 ? '本机样片 · 仅本页可见' : '本地原型 · 模拟数据'}</small>
-      {#if !compare && !home}<button type="button" class:on={active} onclick={filters}
-          >{@render icon(mdiTuneVariant)} 筛选{active ? ' · ' + all.length : ''}</button
-        >{/if}
-      {@render tool('操作说明', mdiKeyboardOutline, () => (popup = 'keys'))}
+      {#if task}<button type="button" onclick={showHome}>← {albums[album].name}</button><b
+          >{goals[goal]} · {workItems.indexOf(batch) + 1} / {workItems.length}</b
+        ><span class="spacer"></span><button type="button" onclick={() => record('skip')}>跳过</button><button
+          type="button"
+          class="action"
+          disabled={!goal && !pick}
+          onclick={() => record(goal ? 'review' : pick)}>{goal ? '已复盘' : '确认选片'} →</button
+        >{:else}
+        {#if !home}<button type="button" class="entry" onclick={showHome}>摄影练习</button>{/if}
+        {#if home && page === 'practice'}<button type="button" class="topic" onclick={() => (popup = 'menu')}
+            >专题目录 {@render icon(mdiChevronDown, 16)}</button
+          >
+        {:else if !home && !compare}<button type="button" class="topic" onclick={() => (popup = 'menu')}
+            >{topics[topic][0]} / {scene} {@render icon(mdiChevronDown, 16)}</button
+          >
+        {:else if compare}<b>相似场景</b>{#if !hidden}<small>{local.length > 0 ? '雪山与山峰' : scene}</small>{/if}{/if}
+        <span class="spacer"></span>
+        <small>{local.length > 0 ? '本机样片 · 仅本页可见' : '本地原型 · 模拟数据'}</small>
+        {#if !compare && !home}<button type="button" class:on={active} onclick={filters}
+            >{@render icon(mdiTuneVariant)} 筛选{active ? ' · ' + all.length : ''}</button
+          >{/if}
+      {/if}{@render tool('操作说明', mdiKeyboardOutline, () => (popup = 'keys'))}
       {@render tool('切换主题', mdiThemeLightDark, () => {
         light = !light;
         localStorage.setItem('lab-theme', light ? 'day' : 'night');
@@ -718,12 +799,21 @@
     </header>
   {/if}
   {#if quiet}<button type="button" class="restore" onclick={() => (quiet = false)}>退出纯照片 · H</button>{/if}
-  {#if home}<Discovery go={practice} load={(file) => void load(file)} {problem} />
+  {#if warning}<div role="alert">{warning}</div>{/if}{#if home}<Studio
+      bind:page
+      bind:album
+      bind:goal
+      {jobs}
+      {save}
+      {run}
+      {open}
+      {photos}><Discovery go={practice} load={(file) => void load(file)} {problem} /></Studio
+    >
   {:else if compare}
     <section class="compare" class:drawer={expanded && !hidden && !quiet}>
       <div class="bar">
-        <button type="button" onclick={leaveCompare}
-          >{@render icon(mdiArrowLeft)} {backHome ? '返回首页' : '返回复盘'}</button
+        <button type="button" onclick={() => (task ? showHome() : leaveCompare())}
+          >{@render icon(mdiArrowLeft)} {task ? '返回相簿' : backHome ? '返回首页' : '返回复盘'}</button
         >
         <div class="switch">
           {#each ['双图', '多图'] as t, i (t)}
@@ -748,12 +838,12 @@
             >{guides ? compareMode : '构图线'}</button
           >{/if}
         <span class="spacer"></span>
-        <button type="button" class:on={blind} onclick={() => resetPair(!blind)}
-          >{blind ? '退出盲选' : '开始盲选'}</button
-        >
-        <button type="button" disabled={new Set(pool.map((p) => p.key)).size < 2} onclick={next}
-          >下一组 {@render icon(mdiChevronRight)}</button
-        >
+        {#if !task}<button type="button" class:on={blind} onclick={() => resetPair(!blind)}
+            >{blind ? '退出盲选' : '开始盲选'}</button
+          >
+          <button type="button" disabled={new Set(pool.map((p) => p.key)).size < 2} onclick={next}
+            >下一组 {@render icon(mdiChevronRight)}</button
+          >{/if}
         {@render controls()}
       </div>
       <div
@@ -833,7 +923,7 @@
     </section>
   {:else}
     <div class="layout" class:landscape={kind === 3} class:attention={kind === 1}>
-      {#if !full && rail}
+      {#if !full && rail && !task}
         <aside>
           <button type="button" class="heading" onclick={() => (popup = 'menu')}
             >{@render icon(mdiViewDashboardOutline)} {topics[topic][0]} {@render icon(mdiChevronDown, 16)}</button
@@ -903,7 +993,7 @@
           </div>
         {:else if current}
           <div class="bar">
-            {#if !full}{#if returnWall}{@render tool('返回照片墙', mdiArrowLeft, () => {
+            {#if !full && !task}{#if returnWall}{@render tool('返回照片墙', mdiArrowLeft, () => {
                   wall = true;
                   returnWall = false;
                 })}{/if}{@render tool('复盘分类', mdiMenu, () => (rail = !rail))}{:else}<b>{scene}</b>{/if}
@@ -944,8 +1034,8 @@
             {/if}
             <div class="analysis">{@render frame(current, mode)}</div>
             {#if list.length > 1}
-              {@render tool('上一张', mdiChevronLeft, () => step(-1))}
-              {@render tool('下一张', mdiChevronRight, () => step(1))}
+              {#if !task}{@render tool('上一张', mdiChevronLeft, () => step(-1))}
+                {@render tool('下一张', mdiChevronRight, () => step(1))}{/if}
             {/if}
           </div>
           {#if exercise}
@@ -989,28 +1079,28 @@
               </p>
             </div>
             <span class="spacer"></span>
-            <button
-              type="button"
-              class="action"
-              class:unavailable={!pool.includes(current)}
-              title={pool.includes(current) ? '进入同场景对照' : '筛选范围内没有同组候选'}
-              onclick={() => start(false)}>{@render icon(mdiCompareHorizontal)} 取景对照</button
-            >
+            {#if !task}<button
+                type="button"
+                class="action"
+                class:unavailable={!pool.includes(current)}
+                title={pool.includes(current) ? '进入同场景对照' : '筛选范围内没有同组候选'}
+                onclick={() => start(false)}>{@render icon(mdiCompareHorizontal)} 取景对照</button
+              >{/if}
           </div>
-          <div class="film">
-            <button type="button" onclick={() => (wall = true)}
-              >{@render icon(mdiViewGridOutline)} {list.indexOf(current) + 1} / {list.length}</button
-            >
-            <div class="strip">
-              {#each list as p (p.id)}{@render thumb(p, p === current, () => {
-                  selected = p.id;
-                  views = {};
-                })}{/each}
-            </div>
-            <span class="spacer"></span>
-            <small>{current.shot} {current.focal} mm ƒ/{current.av}</small>
-            <button type="button" onclick={random}>{@render icon(mdiShuffleVariant)} 随机案例</button>
-          </div>
+          {#if !task}<div class="film">
+              <button type="button" onclick={() => (wall = true)}
+                >{@render icon(mdiViewGridOutline)} {list.indexOf(current) + 1} / {list.length}</button
+              >
+              <div class="strip">
+                {#each list as p (p.id)}{@render thumb(p, p === current, () => {
+                    selected = p.id;
+                    views = {};
+                  })}{/each}
+              </div>
+              <span class="spacer"></span>
+              <small>{current.shot} {current.focal} mm ƒ/{current.av}</small>
+              <button type="button" onclick={random}>{@render icon(mdiShuffleVariant)} 随机案例</button>
+            </div>{/if}
         {:else}<div class="empty">
             当前范围没有匹配的取景<button
               type="button"
