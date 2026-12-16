@@ -152,3 +152,10 @@ func (s *People) Delete(ctx context.Context, actor domain.Actor, ids []string, o
 	}
 	return s.store.DeleteEmptyPersonGroups(ctx, ids)
 }
+
+func (s *People) Graph(ctx context.Context, actor domain.Actor) ([]domain.PeopleEdge, error) {
+	if actor.User.ID == "" || actor.SharedLink != nil {
+		return nil, &domain.Fault{Kind: domain.Forbidden, Message: "Owner required"}
+	}
+	return s.store.PeopleGraph(ctx, actor.User.ID)
+}

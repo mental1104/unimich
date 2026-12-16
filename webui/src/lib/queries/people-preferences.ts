@@ -13,7 +13,10 @@ const exclusions = new SvelteMap<string, Values>();
 const saving = new Set<string>();
 const revisions = new Map<string, number>();
 
-function endpoint(user: string, scope: 'people' | 'people-headings' | 'people-timeline' | 'people-ignored') {
+function endpoint(
+  user: string,
+  scope: 'people-graph' | 'people' | 'people-headings' | 'people-timeline' | 'people-ignored',
+) {
   return `${getBaseUrl()}/fork/browse-preferences/${scope}?userId=${encodeURIComponent(user)}`;
 }
 async function read(url: string, signal?: AbortSignal): Promise<Values | undefined> {
@@ -180,4 +183,9 @@ export async function setIgnoredPeople(ids: string[], ignored: boolean) {
   const patch = Object.fromEntries(ids.map((id) => [id, String(ignored)]));
   await write(endpoint(user, 'people-ignored'), patch);
   ignoredByUser.set(user, { ...ignoredByUser.get(user), ...patch });
+}
+
+export function graphPreferences(user: string) {
+  const url = endpoint(user, 'people-graph');
+  return { load: () => read(url), save: (patch: Values) => write(url, patch) };
 }

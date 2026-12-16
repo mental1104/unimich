@@ -30,7 +30,15 @@
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { getClusterGroupUsers, getPerson, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
-  import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiDragVertical, mdiPencilOutline, mdiTune } from '@mdi/js';
+  import {
+    mdiAccountOff,
+    mdiCheckCircle,
+    mdiCircleOutline,
+    mdiDragVertical,
+    mdiGraphOutline,
+    mdiPencilOutline,
+    mdiTune,
+  } from '@mdi/js';
   import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -488,6 +496,9 @@
   {#if countVisiblePeople > 0 || !data.ignored}
     <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
       {#if !data.ignored && !selecting}
+        <Button leadingIcon={mdiGraphOutline} size="small" variant="ghost" onclick={() => goto(Route.peopleGraph())}
+          >{$t('people_graph.title')}</Button
+        >
         <Button
           leadingIcon={mdiAccountOff}
           onclick={() => goto(Route.ignoredPeople())}

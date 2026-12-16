@@ -17,6 +17,7 @@ var personAnyUUID = regexp.MustCompile(`(?i)^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a
 
 // peopleRoutes 注册原人物管理及两个合并入口；共享和面孔由各自用例注册。
 func (s *Server) peopleRoutes(r chi.Router) {
+	s.route(r, "GET", "/api/fork/people/graph", "person.read", false, s.peopleGraph)
 	s.route(r, "POST", "/api/people/merge", "person.merge", false, s.peopleMerge)
 	s.route(r, "POST", "/api/people/{id}/merge", "person.merge", false, s.peopleMerge)
 	s.route(r, "GET", "/api/people", "person.read", false, s.peopleList)
@@ -441,5 +442,20 @@ func (s *Server) personThumbnail(w http.ResponseWriter, r *http.Request, actor d
 	w.Header().Set("Content-Type", file.ContentType)
 	w.Header().Set("Cache-Control", "private, no-cache, no-transform")
 	http.ServeContent(w, r, "", file.Stat.ModifiedAt, file.Stream)
+	return nil
+}
+
+func (s *Server) peopleGraph(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	w.Header().Set("Cache-Control", "private, no-store")
+	for _, permission := range []string{"asset.read", "album.read"} {
+		if err := s.identity.Authorize(actor, permission, false); err != nil {
+			return err
+		}
+	}
+	edges, err := s.people.Graph(r.Context(), actor)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, 200, edges)
 	return nil
 }

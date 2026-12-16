@@ -96,6 +96,7 @@ export const Route = {
 
   // people
   people: () => '/people',
+  peopleGraph: () => '/people/graph',
   managePeople: (hiddenOnly = false) => '/people/manage' + (hiddenOnly ? '?isHidden=true' : ''),
   ignoredPeople: () => '/people?peopleSort=ignored',
   viewPerson: (
