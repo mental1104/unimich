@@ -166,6 +166,8 @@ final class LibraryIndexController {
     private var indexStorageRefreshPending = false
     private var preparedCacheGeneration: Int64?
     private var lastPublishedBootstrapGeneration: Int64?
+    @ObservationIgnored private var timelineWindows: [LibraryIndexMediaScope: TimelineIndexOpeningWindow] = [:]
+    @ObservationIgnored private var exhaustedWindows: Set<LibraryIndexMediaScope> = []
     @ObservationIgnored private var timelinePublicationDeferred = false
     @ObservationIgnored private var deferredBootstrapPublication: DeferredBootstrapPublication?
     private var indexOperation = IndexOperation.sync
@@ -488,6 +490,14 @@ final class LibraryIndexController {
         else {
             return nil
         }
+        timelineWindows[mediaScope] = window
+        exhaustedWindows.remove(mediaScope)
+        if mediaScope == .photos {
+            lastSuccessfulSyncAt = preferences.object(forKey: successKey(nextScope)) as? Date
+            if let intent = preferences.string(forKey: "library-transfer-cache-intent-\(nextScope.cacheNamespace)") {
+                pendingThumbnailRequest = ThumbnailRequest(manual: true, rebuild: intent == "rebuild")
+            }
+        }
         let snapshot = LibraryTimelineBootstrapBuilder.buildOpeningTimeline(from: window)
         #if DEBUG
             if media != nil {
@@ -498,6 +508,59 @@ final class LibraryIndexController {
             media?.registerWarmedThumbnails(thumbnails, replacing: mediaScope == .photos)
         }
         return snapshot
+    }
+
+    func restoreOpeningState(session: AccountSession) async {
+        let expected = MediaAccountScope(session: session)
+        let revision = sessionRevision
+        guard scope == expected else { return }
+        await albumIndex.restore()
+        guard scope == expected, sessionRevision == revision, !Task.isCancelled,
+              let state = try? await store.openingStatus(scope: expected),
+              scope == expected, sessionRevision == revision, !Task.isCancelled, !hasActiveSyncWork else { return }
+        indexPaused = state.paused
+        if indexPaused {
+            status = .paused
+        }
+        lastUpdatedAt = state.lastIndex
+        thumbnailWarmingLastUpdatedAt = state.lastCache
+    }
+
+    func extendOpeningTimeline(session: AccountSession, mediaScope: LibraryIndexMediaScope) async -> TimelineBootstrapSnapshot? {
+        let expected = MediaAccountScope(session: session)
+        let revision = sessionRevision
+        guard scope == expected, !exhaustedWindows.contains(mediaScope),
+              let current = timelineWindows[mediaScope], let cursor = current.assets.last?.id else { return nil }
+        do {
+            let next = try await store.openingTimelineWindow(scope: expected, limit: 240, mediaScope: mediaScope,
+                                                             afterID: cursor, expectedGeneration: current.generation)
+            guard sessionRevision == revision, scope == expected, !Task.isCancelled,
+                  timelineWindows[mediaScope]?.assets.last?.id == cursor else { return nil }
+            guard let next else {
+                exhaustedWindows.insert(mediaScope)
+                return nil
+            }
+            let revisions = Dictionary(uniqueKeysWithValues: next.assets.map { ($0.id, $0.updatedAt.ISO8601Format()) })
+            let records = next.thumbnails.filter { revisions[$0.assetID] == $0.sourceRevision }
+            let thumbnails = await thumbnailCache.indexedThumbnails(records: records, scope: expected)
+            let combined = TimelineIndexOpeningWindow(generation: current.generation, assets: current.assets + next.assets, thumbnails: [])
+            let snapshot = await Task.detached(priority: .userInitiated) {
+                LibraryTimelineBootstrapBuilder.buildOpeningTimeline(from: combined)
+            }.value
+            guard sessionRevision == revision, scope == expected, !Task.isCancelled,
+                  timelineWindows[mediaScope]?.assets.last?.id == cursor else { return nil }
+            timelineWindows[mediaScope] = combined
+            if next.assets.count < 240 {
+                exhaustedWindows.insert(mediaScope)
+            }
+            media?.registerWarmedThumbnails(thumbnails, replacing: false)
+            return snapshot
+        } catch {
+            if !(error is CancellationError) {
+                Self.logger.error("Timeline page read failed")
+            }
+            return nil
+        }
     }
 
     func bootstrap(session: AccountSession, completesOpeningWindow: Bool = false) async -> LibraryTimelineBootstrap? {
@@ -645,7 +708,9 @@ final class LibraryIndexController {
         suspend(cancelBootstrapCatalogs: scope != nextScope)
         self.endpoint = endpoint
         accessToken = session.accessToken
-        refreshStoredAccounts()
+        if timelineWindows[.photos] == nil {
+            refreshStoredAccounts()
+        }
         run(fullReconciliation: false)
         albumIndex.start()
     }
@@ -702,7 +767,13 @@ final class LibraryIndexController {
                   runID == owner, task == nil, !indexPaused,
                   Set(summaries.map(\.id)).count == summaries.count else { return }
             let remote = Dictionary(uniqueKeysWithValues: summaries.map { ($0.id.rawValue, $0.assetCount) })
-            let visible = Dictionary(visibleSummaries.map { ($0.id.rawValue, $0.assetCount) }, uniquingKeysWith: { _, last in last })
+            var visible = Dictionary(visibleSummaries.map { ($0.id.rawValue, $0.assetCount) }, uniquingKeysWith: { _, last in last })
+            if let window = timelineWindows[.photos],
+               let counts = try await store.acceptedMonthCounts(scope: scope, generation: window.generation)
+            {
+                guard self.scope == scope, self.endpoint == endpoint, runID == owner, task == nil, !indexPaused else { return }
+                visible = counts
+            }
             guard remote != visible || LibrarySyncPolicy.needsAutomaticSync(lastSuccess: lastSuccessfulSyncAt) else { return }
             let now = Date()
             guard lastDiscoveryScope != scope || remote != lastDiscoverySignature || now.timeIntervalSince(lastDiscoveryRefreshAt) >= 60 else { return }
@@ -927,6 +998,7 @@ final class LibraryIndexController {
             await transfers?.setEnabled(false, lane: "cache", namespace: scope.cacheNamespace)
             preferences.removeObject(forKey: "library-transfer-cache-intent-\(scope.cacheNamespace)")
             preferences.removeObject(forKey: "library-transfer-place-intent-\(scope.cacheNamespace)")
+            preferences.removeObject(forKey: "library-cache-cursor-\(scope.cacheNamespace)")
             try? await thumbnailCache.clearThumbnails(scope: scope)
             await locations?.reloadProgress()
             try? await store.setLastCacheSyncAt(nil, scope: scope)
@@ -1182,6 +1254,8 @@ final class LibraryIndexController {
     }
 
     func clearSession() {
+        timelineWindows.removeAll()
+        exhaustedWindows.removeAll()
         sessionRevision &+= 1
         suspend()
         acceptedPartnerTimelinePolicy = nil
@@ -1408,7 +1482,17 @@ final class LibraryIndexController {
                 let progress: @Sendable (LibraryIndexProgress) async -> Void = { [weak self] progress in
                     await self?.publish(progress, expectedRunID: currentRunID)
                 }
-                var result = if fullReconciliation {
+                var unchanged: LibraryIndexSyncResult?
+                if !fullReconciliation, !refreshOnly, metadataDates.isEmpty, changedIDs.isEmpty, changedMonths.isEmpty,
+                   let window = timelineWindows[.photos]
+                {
+                    unchanged = try await synchronizer.unchangedOpening(scope: scope, state: savedState, generation: window.generation,
+                                                                        validate: validateDateContext)
+                    guard currentRunID == runID, !Task.isCancelled else { return }
+                }
+                var result = if let unchanged {
+                    unchanged
+                } else if fullReconciliation {
                     try await synchronizer.fullSyncAndVerify(scope: scope, dateProjections: metadataDates,
                                                              validateContext: validateDateContext, progress: progress)
                 } else {
@@ -1419,65 +1503,67 @@ final class LibraryIndexController {
                 try await validateDateContext?()
                 guard currentRunID == runID else { return }
                 publish(result, force: false)
-                // 最新月份已原子accept后立即交付页面，不等待历史、统计、压缩和图片预热。
-                if let snapshot = try? await store.snapshot(scope: scope) {
-                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    await publishAcceptedBootstrapIfNeeded(snapshot, scope: scope, runID: currentRunID)
-                }
-                while result.hasMoreHistory, !pendingAssetRefresh, result.deferredBucketReadCount == 0, !Task.isCancelled, !refreshOnly {
-                    // 近期照片已可浏览。温度升高时在持久检查点之间退让，不中断事务。
-                    let conditions = resourceConditions()
-                    if conditions.thermalState != .nominal || conditions.lowPowerMode {
-                        try await Task.sleep(for: .seconds(conditions.waitReason == nil ? 2 : 10))
-                        guard currentRunID == runID, !pendingAssetRefresh else { break }
-                    }
-                    await Task.yield()
-                    result = try await synchronizer.resumeHistorical(scope: scope, progress: progress)
-                    try await validateDateContext?()
-                    guard currentRunID == runID else { return }
-                    publish(result, force: false)
-                }
-                guard currentRunID == runID else { return }
-                if !refreshOnly, !pendingAssetRefresh {
-                    _ = try await store.finishMaintenanceIfNeeded(scope: scope)
-                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    publish(result, force: true)
-                    let report = try await store.storageReport(scope: scope)
-                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    storageReport = report
-                    let accounts = try await store.storedAccounts()
-                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    storedAccounts = accounts
-                    try? await thumbnailCache.reconcile(scope: scope)
-                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                }
-                if let snapshot = try? await store.snapshot(scope: scope) {
-                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    if !refreshOnly, let progress = try? await thumbnailCache.cachedProgress(
-                        assets: snapshot.assets,
-                        scope: scope
-                    ) {
+                if unchanged == nil {
+                    // 最新月份已原子accept后立即交付页面，不等待历史、统计、压缩和图片预热。
+                    if let snapshot = try? await store.snapshot(scope: scope) {
                         guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                        applyThumbnailWarmingProgress(progress)
+                        await publishAcceptedBootstrapIfNeeded(snapshot, scope: scope, runID: currentRunID)
                     }
-                    await publishAcceptedBootstrapIfNeeded(
-                        snapshot,
-                        scope: scope,
-                        runID: currentRunID
-                    )
-                }
-                guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                if !refreshOnly, let thumbnails = try? await thumbnailCache.availableThumbnails(scope: scope) {
+                    while result.hasMoreHistory, !pendingAssetRefresh, result.deferredBucketReadCount == 0, !Task.isCancelled, !refreshOnly {
+                        // 近期照片已可浏览。温度升高时在持久检查点之间退让，不中断事务。
+                        let conditions = resourceConditions()
+                        if conditions.thermalState != .nominal || conditions.lowPowerMode {
+                            try await Task.sleep(for: .seconds(conditions.waitReason == nil ? 2 : 10))
+                            guard currentRunID == runID, !pendingAssetRefresh else { break }
+                        }
+                        await Task.yield()
+                        result = try await synchronizer.resumeHistorical(scope: scope, progress: progress)
+                        try await validateDateContext?()
+                        guard currentRunID == runID else { return }
+                        publish(result, force: false)
+                    }
+                    guard currentRunID == runID else { return }
+                    if !refreshOnly, !pendingAssetRefresh {
+                        _ = try await store.finishMaintenanceIfNeeded(scope: scope)
+                        guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                        publish(result, force: true)
+                        let report = try await store.storageReport(scope: scope)
+                        guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                        storageReport = report
+                        let accounts = try await store.storedAccounts()
+                        guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                        storedAccounts = accounts
+                        try? await thumbnailCache.reconcile(scope: scope)
+                        guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                    }
+                    if let snapshot = try? await store.snapshot(scope: scope) {
+                        guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                        if !refreshOnly, let progress = try? await thumbnailCache.cachedProgress(
+                            assets: snapshot.assets,
+                            scope: scope
+                        ) {
+                            guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                            applyThumbnailWarmingProgress(progress)
+                        }
+                        await publishAcceptedBootstrapIfNeeded(
+                            snapshot,
+                            scope: scope,
+                            runID: currentRunID
+                        )
+                    }
                     guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    media?.registerWarmedThumbnails(thumbnails)
+                    if !refreshOnly, let thumbnails = try? await thumbnailCache.availableThumbnails(scope: scope) {
+                        guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                        media?.registerWarmedThumbnails(thumbnails)
+                    }
+                    guard currentRunID == runID, !Task.isCancelled else { return }
                 }
-                guard currentRunID == runID, !Task.isCancelled else { return }
                 if !backgroundRefreshOnly, thumbnailWarmingEnabled || pendingThumbnailRequest != nil {
                     let request = pendingThumbnailRequest
                     warmThumbnails(manual: request?.manual ?? false, rebuild: request?.rebuild ?? false)
                 }
                 let completedAt = Date()
-                await recordIndexSync(at: completedAt, scope: scope)
+                await recordIndexSync(at: completedAt, scope: scope, refreshStatistics: unchanged == nil)
                 if result.isComplete {
                     await transfers?.finishIndexPass(namespace: scope.cacheNamespace)
                 }
@@ -1604,6 +1690,8 @@ final class LibraryIndexController {
         if let published = lastPublishedBootstrapGeneration, generation <= published {
             return
         }
+        timelineWindows.removeAll()
+        exhaustedWindows.removeAll()
         lastPublishedBootstrapGeneration = generation
         acceptedBootstrapDidChange?(bootstrap)
         completeGroupedCatalogs(from: bootstrap, scope: expectedScope)
@@ -1755,37 +1843,6 @@ final class LibraryIndexController {
                     await transfers?.invalidate(namespace: scope.cacheNamespace, lane: "cache")
                 }
                 await transfers?.setAssetCacheEnabled(true, namespace: scope.cacheNamespace)
-                guard let snapshot = try await store.snapshot(scope: scope) else {
-                    guard currentWarmingRunID == warmingRunID, !Task.isCancelled else { return }
-                    pendingThumbnailRequest = activeThumbnailRequest
-                    thumbnailWarmingWaitingReason = .index
-                    thumbnailWarmingStatus = .waiting
-                    Self.logger.info("Thumbnail warming deferred reason=index-unavailable")
-                    if currentWarmingRunID == warmingRunID {
-                        warmingTask = nil
-                    }
-                    return
-                }
-                guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
-                if !continuesRun || preparedCacheGeneration != snapshot.generation {
-                    try await cache.reconcile(scope: scope)
-                    guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
-                    if let media {
-                        let thumbnails = try await cache.availableThumbnails(scope: scope)
-                        guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
-                        media.registerWarmedThumbnails(thumbnails)
-                    }
-                    preparedCacheGeneration = snapshot.generation
-                    Self.logger.info("Cache inventory prepared generation=\(snapshot.generation)")
-                } else if let media {
-                    let thumbnails = await cache.indexedThumbnails(from: snapshot, scope: scope)
-                    guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
-                    media.registerWarmedThumbnails(thumbnails)
-                    Self.logger.info("Cache inventory continuation reused generation=\(snapshot.generation)")
-                }
-                Self.logger.info(
-                    "Offline asset caching started eligible=\(snapshot.assets.count) workers=2"
-                )
                 let progress: @Sendable (LibraryThumbnailCache.WarmProgress) async -> Void = { [weak self] progress in
                     await self?.publishThumbnailWarmingProgress(
                         progress,
@@ -1793,26 +1850,69 @@ final class LibraryIndexController {
                     )
                 }
                 let finalProgress: LibraryThumbnailCache.WarmProgress
-                if rebuild {
-                    Self.logger.info("Thumbnail cache rebuild started")
-                    finalProgress = try await cache.rebuild(
-                        assets: snapshot.assets,
-                        scope: scope,
-                        endpoint: endpoint,
-                        accessToken: accessToken,
-                        progress: progress
-                    )
+                let paged = !manual && !rebuild && timelineWindows[.photos] != nil
+                if paged, let generation = timelineWindows[.photos]?.generation {
+                    let key = "library-cache-cursor-\(scope.cacheNamespace)"
+                    let saved = preferences.dictionary(forKey: key)
+                    let cursor = (saved?["generation"] as? NSNumber)?.int64Value == generation ? saved?["id"] as? String : nil
+                    finalProgress = try await cache.warmPages(database: store, scope: scope, generation: generation,
+                                                              total: indexedAssetCount, endpoint: endpoint, accessToken: accessToken,
+                                                              resumeAfter: cursor, checkpoint: { [weak self] id in
+                                                                  await self?.checkpointCache(id, key: key, generation: generation, run: currentWarmingRunID)
+                                                              }, progress: progress)
                 } else {
-                    finalProgress = try await cache.warm(
-                        assets: snapshot.assets,
-                        scope: scope,
-                        endpoint: endpoint,
-                        accessToken: accessToken,
-                        automatic: !manual,
-                        progress: progress
+                    guard let snapshot = try await store.snapshot(scope: scope) else {
+                        guard currentWarmingRunID == warmingRunID, !Task.isCancelled else { return }
+                        pendingThumbnailRequest = activeThumbnailRequest
+                        thumbnailWarmingWaitingReason = .index
+                        thumbnailWarmingStatus = .waiting
+                        Self.logger.info("Thumbnail warming deferred reason=index-unavailable")
+                        if currentWarmingRunID == warmingRunID {
+                            warmingTask = nil
+                        }
+                        return
+                    }
+                    guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                    if !continuesRun || preparedCacheGeneration != snapshot.generation {
+                        try await cache.reconcile(scope: scope)
+                        guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                        if let media {
+                            let thumbnails = try await cache.availableThumbnails(scope: scope)
+                            guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                            media.registerWarmedThumbnails(thumbnails)
+                        }
+                        preparedCacheGeneration = snapshot.generation
+                        Self.logger.info("Cache inventory prepared generation=\(snapshot.generation)")
+                    } else if let media {
+                        let thumbnails = await cache.indexedThumbnails(from: snapshot, scope: scope)
+                        guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
+                        media.registerWarmedThumbnails(thumbnails)
+                        Self.logger.info("Cache inventory continuation reused generation=\(snapshot.generation)")
+                    }
+                    Self.logger.info(
+                        "Offline asset caching started eligible=\(snapshot.assets.count) workers=2"
                     )
+                    if rebuild {
+                        Self.logger.info("Thumbnail cache rebuild started")
+                        finalProgress = try await cache.rebuild(
+                            assets: snapshot.assets,
+                            scope: scope,
+                            endpoint: endpoint,
+                            accessToken: accessToken,
+                            progress: progress
+                        )
+                    } else {
+                        finalProgress = try await cache.warm(
+                            assets: snapshot.assets,
+                            scope: scope,
+                            endpoint: endpoint,
+                            accessToken: accessToken,
+                            automatic: !manual,
+                            progress: progress
+                        )
+                    }
+                    guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
                 }
-                guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
                 let completedReport = try await store.storageReport(scope: scope)
                 guard currentWarmingRunID == warmingRunID, !Task.isCancelled else { return }
                 storageReport = completedReport
@@ -1835,7 +1935,7 @@ final class LibraryIndexController {
                     )
                     thumbnailWarmingFailedAt = Date()
                 }
-                if let media {
+                if !paged, let media {
                     let thumbnails = try await cache.availableThumbnails(scope: scope)
                     guard currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
                     media.registerWarmedThumbnails(thumbnails)
@@ -1846,7 +1946,11 @@ final class LibraryIndexController {
                 )
                 refreshPlaces(onlyIfNeeded: true)
             } catch {
-                if Task.isCancelled {
+                if Task.isCancelled || error is CancellationError {
+                    if currentWarmingRunID == warmingRunID, !Task.isCancelled {
+                        thumbnailWarmingStatus = .waiting
+                        thumbnailWarmingWaitingReason = .index
+                    }
                     Self.logger.info(
                         "Thumbnail warming cancelled elapsedMs=\(Self.elapsedMilliseconds(since: startedAt))"
                     )
@@ -1879,6 +1983,15 @@ final class LibraryIndexController {
             if currentWarmingRunID == warmingRunID {
                 warmingTask = nil
             }
+        }
+    }
+
+    private func checkpointCache(_ id: String?, key: String, generation: Int64, run: UInt64) {
+        guard warmingRunID == run, !Task.isCancelled else { return }
+        if let id {
+            preferences.set(["generation": generation, "id": id], forKey: key)
+        } else {
+            preferences.removeObject(forKey: key)
         }
     }
 
@@ -1974,11 +2087,11 @@ final class LibraryIndexController {
         }
     }
 
-    private func recordIndexSync(at date: Date, scope expectedScope: MediaAccountScope) async {
+    private func recordIndexSync(at date: Date, scope expectedScope: MediaAccountScope, refreshStatistics: Bool = true) async {
         guard scope == expectedScope else { return }
         lastUpdatedAt = date
         do {
-            try await store.setLastIndexSyncAt(date, scope: expectedScope)
+            try await store.recordIndexDate(date, scope: expectedScope, refreshStatistics: refreshStatistics)
         } catch {
             Self.logger.error(
                 "Failed to persist index sync time error=\(Self.message(for: error), privacy: .public)"

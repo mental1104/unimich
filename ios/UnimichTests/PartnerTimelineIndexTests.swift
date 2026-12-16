@@ -20,6 +20,28 @@ nonisolated struct PartnerTimelineIndexTests {
         #expect(second.indexedAssetCount == first.indexedAssetCount)
     }
 
+    @Test func openingChecksRecentMembershipAndRejectsStalePolicy() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        var buckets = try partnerIndexBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let state = try await store.syncState(scope: fixture.scope)
+        await source.clearReads()
+        let result = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation, validate: nil)
+        #expect(result?.generation == first.generation)
+        #expect(await !source.reads().contains("normal:\(partnerIndexOldMonth)"))
+        buckets[partnerIndexRecentMonth] = try [partnerIndexAsset("different", month: "2026-11")]
+        await source.replace(buckets: buckets, enabled: true)
+        try await source.retirePartnerTimelineIndexReads(scope: fixture.scope)
+        let changed = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation, validate: nil)
+        #expect(changed == nil)
+        try await source.replace(buckets: partnerIndexBuckets(partnerEnabled: true), enabled: false)
+        let revoked = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation, validate: nil)
+        #expect(revoked == nil)
+    }
+
     @Test func duplicateNotificationChecksFreshMonthBeforeReusingGeneration() async throws {
         let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
         let source = try PartnerIndexSource(scope: fixture.scope, buckets: partnerIndexBuckets(partnerEnabled: true), enabled: true)

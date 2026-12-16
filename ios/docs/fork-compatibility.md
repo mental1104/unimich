@@ -1,3 +1,11 @@
+## 2026-12-16 iOS 图库首屏与历史分页、增量核对和自动预缓存
+
+- 基于 dev 9936a3c28，未合入上游。保留 Immich v3.4.2 协议，调整 Remmich 86410ce84 的首屏展示后自动加载全部历史行为。AppSessionController、PhotosTimelineStore、PhotosView、TimelineSemanticCollectionView 改为首屏后等待浏览需求，照片和视频按日、拍摄时间、资产 ID 续读，每页最多 240 条。LibraryIndexController 校验账号、会话、游标和索引版本，保留翻页锚点和当前已加载的历史。LiveDeviceAcceptanceProbe 记录滚动前后目录规模。
+- LibraryIndexSynchronizer、SQLiteLibraryIndexStore 复用已接受的月份分组与现有索引。普通启动在完整凭据、月份统计、最近两个月成员与前后权限一致时直接复用已接受版本。保留相簿和暂停状态恢复。LibraryThumbnailCache 自动预缓存按页读取对应的缩略图、文件和详情 ID，按账号及代际保存续读位置，末尾绕回验证，不凭游标声明已完成。手动重建、权限复核、缺损目录与实际变化仍走原校验和发布流程。未改 API 或数据库格式。
+- 范围限制包括分组浏览、显式刷新、首次建库、实际索引变更及后台恢复仍可能取完整快照。翻页累积已读记录，未实现固定内存上限。缓存进度按本轮已核对页统计，尚未核对的部分暂不计入。模拟器不能验证真机热量、功耗、锁屏唤醒或百万项图库。若出现漏图、权限错配、进度不收敛，回退本提交并重新安装，旧版忽略新游标，保留原数据库与缓存。
+- Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 19 组 225 项通过。LibraryIndexStoreTests 覆盖 513 个相同时间戳、账号及代际隔离，PartnerTimelineIndexTests 复核同数替换和权限失效，LibraryIndexSynchronizationTests 检查缓存续读回绕，TimelineSemanticZoomTests 校验补页前后可见单元位置。离线契约 10 项、SwiftFormat 13 个文件通过。复用本会话约 1.9 GiB 模拟器构建目录，移除 215 MiB 中间版副本，保留回退包及测试证据。
+- iPhone 17e 与 iPad Pro 13 英寸 M5 模拟器合成图库截图已核对，三台模拟器均已关闭，本会话已标记完成。未安装到真机。
+
 ## 2026-12-16 iOS 图库启动解析、预缓存与重复通知负载
 
 - 基于 dev 2d43a57c9，未同步上游。沿用 Immich v3.4.2 协议与 Remmich 的时间格式兼容路径。ImmichDateTranscoder 对标准 UTC 毫秒字符串使用值类型解析并恢复原 Unix 毫秒舍入，其他格式和边界走旧实现。LibraryThumbnailCache 仅在缩略图或详情首次入库时累计进度。LibraryTransferQueue 仅在内存状态与已保存的 LibraryTransferJournal 完全一致且文件存在时省略写入，保留原子保存、文件保护及失败重试。

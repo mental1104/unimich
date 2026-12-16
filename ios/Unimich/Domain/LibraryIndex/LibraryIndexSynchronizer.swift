@@ -42,6 +42,13 @@ nonisolated protocol LibraryDeltaAccepting: Sendable {
                      historicalCursor: String?, expectedAssetCount: Int?, scope: MediaAccountScope) async throws -> LibraryIndexGenerationCleanup
 }
 
+nonisolated protocol LibraryOpeningIndexReading: PartnerTimelineCertificateStoring {
+    func acceptedMonthCounts(scope: MediaAccountScope, generation: Int64) async throws -> [String: Int]?
+    func acceptedVideoCount(scope: MediaAccountScope, generation: Int64) async throws -> Int
+    func acceptedMonth(_ month: String, scope: MediaAccountScope, generation: Int64) async throws -> [LibraryIndexAssetRecord]
+    func syncState(scope: MediaAccountScope) async throws -> LibraryIndexSyncState
+}
+
 actor LibraryIndexSynchronizer {
     private let source: any TimelineReading
     private let store: any LibraryIndexStoring
@@ -53,6 +60,50 @@ actor LibraryIndexSynchronizer {
         self.store = store
         self.batchSize = max(1, batchSize)
         self.failureReporter = failureReporter
+    }
+
+    /// 首屏已有完整代际时，只核对持久月份统计和普通增量策略选中的月份。
+    /// 任一条件不成立就交给原同步器处理，不用相同数量推断成员相同。
+    func unchangedOpening(scope: MediaAccountScope, state: LibraryIndexSyncState,
+                          generation: Int64, validate: (@Sendable () async throws -> Void)?) async throws -> LibraryIndexSyncResult?
+    {
+        guard let database = store as? any LibraryOpeningIndexReading, let policyReader = source as? any PartnerTimelinePolicyReading,
+              state.acceptedGeneration == generation, !state.isPaused, state.historicalCursor == nil, state.lastError == nil,
+              state.expectedAssetCount == state.indexedAssetCount,
+              let certificate = try await database.loadPartnerTimelineCertificate(scope: scope),
+              let counts = try await database.acceptedMonthCounts(scope: scope, generation: generation),
+              counts.values.reduce(0, +) == state.indexedAssetCount else { return nil }
+        try await validate?()
+        let policy = try await policyReader.partnerTimelinePolicy(scope: scope)
+        try policy.validate(scope: scope)
+        guard certificate.matches(generation: generation, policy: policy, scope: scope) else { return nil }
+        let summaries = try await source.bucketSummaries(query: .init()).sorted { $0.id.rawValue > $1.id.rawValue }
+        guard counts.count == summaries.count, Set(summaries.map(\.id)).count == summaries.count,
+              summaries.allSatisfy({ counts[$0.id.rawValue] == $0.assetCount }) else { return nil }
+        for summary in summaries.prefix(batchSize) {
+            try Task.checkCancellation()
+            try await validate?()
+            let assets = try await source.assets(in: summary.id, query: .init())
+            let month = MonthCheck(summary.id)
+            guard assets.count == summary.assetCount, Set(assets.map { $0.id.lowercased() }).count == assets.count,
+                  assets.allSatisfy({ month.contains($0.captureLocalDate) }) else { return nil }
+            let rows = try await database.acceptedMonth(String(summary.id.rawValue.prefix(7)), scope: scope, generation: generation)
+            guard rows.count == assets.count, Set(rows) == Set(assets.map { LibraryIndexAssetRecord(asset: $0, bucketID: summary.id) })
+            else { return nil }
+        }
+        let after = try await policyReader.partnerTimelinePolicy(scope: scope)
+        try after.validate(scope: scope)
+        let videos = try await database.acceptedVideoCount(scope: scope, generation: generation)
+        guard policy == after,
+              try await database.loadPartnerTimelineCertificate(scope: scope)?.matches(generation: generation, policy: after, scope: scope) == true,
+              try await database.syncState(scope: scope) == state else { return nil }
+        try await validate?()
+        try Task.checkCancellation()
+        return .init(mode: .incremental, generation: generation, indexedAssetCount: state.indexedAssetCount,
+                     indexedPhotoCount: state.indexedAssetCount - videos, indexedVideoCount: videos,
+                     expectedAssetCount: state.indexedAssetCount, hasMoreHistory: false,
+                     cleanup: .init(generation: generation, removedGenerations: 0, removedAssetRows: 0, removedGroupRows: 0),
+                     appliedPartnerPolicy: after)
     }
 
     /// scope为隔离账号；recentOnly保留原短同步范围，dateProjections额外强制已验证日期的旧/新月。
