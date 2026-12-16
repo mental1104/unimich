@@ -1132,6 +1132,31 @@ struct PhotosTimelineRegressionTests {
         #expect(section.logicalPages.allSatisfy { $0.id.bucketID == bucket.id })
     }
 
+    @Test func idleTrimKeepsVisiblePinsAndRejectsRetiredWork() async {
+        let visible = Self.asset("visible"), neighbor = Self.asset("neighbor"), newest = Self.asset("newest")
+        let residency = TimelineThumbnailResidency()
+        let cache = ImageCache(costLimit: 96 * 1024 * 1024)
+        let image = ImageContainer(image: Self.image())
+        await residency.updatePlan(.init(newestAssets: [newest], viewportAssets: [visible], prefetchAssets: [neighbor]), scopeGeneration: 2)
+        for asset in [visible, neighbor, newest] {
+            #expect(await residency.retain(image, for: Self.descriptor(asset), scopeGeneration: 2))
+        }
+        let entry = ImageContainer(image: Self.image(), data: Data(count: 1024 * 1024))
+        for index in 0 ..< 40 {
+            cache[ImageCacheKey(key: String(index))] = entry
+        }
+        await residency.trimAfterBrowsing(visible: [], scopeGeneration: 1, cache: cache)
+        #expect(cache.totalCost > 32 * 1024 * 1024)
+        #expect(await residency.count == 3)
+        await residency.trimAfterBrowsing(visible: [visible], scopeGeneration: 2, cache: cache)
+        #expect(await residency.count == 1)
+        #expect(await !residency.retain(image, for: Self.descriptor(neighbor), scopeGeneration: 2))
+        #expect(await residency.retain(image, for: Self.descriptor(visible), scopeGeneration: 2))
+        #expect(cache.totalCost <= 32 * 1024 * 1024)
+        #expect(cache[ImageCacheKey(key: "39")] != nil)
+        #expect(cache.costLimit == 96 * 1024 * 1024)
+    }
+
     @Test func residencyReleasesPinsForBackgroundAndMemoryPressure() async {
         let newest = Self.asset("newest")
         let visible = Self.asset("visible")

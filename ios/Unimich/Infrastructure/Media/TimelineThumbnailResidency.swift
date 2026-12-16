@@ -88,6 +88,14 @@ actor TimelineThumbnailResidency {
         return true
     }
 
+    /// 保留屏内引用。只收缩本次驻留，不下调下一次快速滑动的容量上限。
+    func trimAfterBrowsing(visible: [TimelineAssetSummary], scopeGeneration owner: Int, cache: ImageCache) async {
+        guard !Task.isCancelled, owner == scopeGeneration else { return }
+        await updatePlan(.init(newestAssets: [], viewportAssets: visible, prefetchAssets: []), scopeGeneration: owner)
+        guard !Task.isCancelled, owner == scopeGeneration else { return }
+        cache.trim(toCost: 32 * 1024 * 1024)
+    }
+
     func handleBackgroundTransition() async {
         let previousCount = await workingSet.count
         let previousBytes = await workingSet.byteCount

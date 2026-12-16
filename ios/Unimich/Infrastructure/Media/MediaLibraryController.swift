@@ -256,6 +256,7 @@ final class MediaLibraryController {
     @ObservationIgnored private var pendingViewerOriginals: [String: TimelineAssetSummary] = [:]
     @ObservationIgnored private var viewerMotionCleanup: Task<Void, Never>?
     private var residencyLoadTask: Task<Void, Never>?
+    @ObservationIgnored private var idleTrimTask: Task<Void, Never>?
     @ObservationIgnored private let thumbnailPreloader = IncrementalThumbnailPreloader<MediaRequestDescriptor>()
     @ObservationIgnored private var thumbnailPreheatDesired = Set<MediaRequestDescriptor>()
     @ObservationIgnored private var thumbnailPreheatPending = Set<MediaRequestDescriptor>()
@@ -1502,6 +1503,7 @@ final class MediaLibraryController {
     }
 
     func beginViewerSession(id: UUID) {
+        idleTrimTask?.cancel()
         viewerSessionIDs.insert(id)
     }
 
@@ -1517,6 +1519,7 @@ final class MediaLibraryController {
         removeViewerOriginalCache(for: Array(pendingViewerOriginals.values))
         pendingViewerOriginals.removeAll()
         scheduleViewerMotionCleanup()
+        scheduleIdleTrim()
     }
 
     private func scheduleViewerMotionCleanup() {
@@ -1840,6 +1843,28 @@ final class MediaLibraryController {
             try? await localMediaMatches.warmDisplaySources(warm, using: management)
         }
         updateThumbnailPreloading(plan, targetPixels: targetPixels)
+        scheduleIdleTrim()
+    }
+
+    /// 滚动期间保留完整回滑缓存。停止浏览后只固定当前可见项，给最近访问的缩略图保留较小的 LRU。
+    private func scheduleIdleTrim() {
+        idleTrimTask?.cancel()
+        guard galleryIsActive, viewerSessionIDs.isEmpty, lastTimelineMovement.isFinite,
+              let pipeline, let cache = pipeline.configuration.imageCache as? ImageCache else { return }
+        let generation = residencyPreloadGeneration
+        idleTrimTask = Task(priority: .utility) { [weak self, weak pipeline, weak cache] in
+            do {
+                try await Task.sleep(for: .seconds(6))
+                guard let self, let pipeline, let cache, self.pipeline === pipeline, galleryIsActive,
+                      generation == residencyPreloadGeneration, viewerSessionIDs.isEmpty else { return }
+                guard CACurrentMediaTime() - lastTimelineMovement >= 5, thumbnailEngine.visibleDemand == 0 else {
+                    scheduleIdleTrim()
+                    return
+                }
+                await timelineResidency.trimAfterBrowsing(visible: lastTimelinePlan.viewportAssets,
+                                                          scopeGeneration: residencyScopeGeneration, cache: cache)
+            } catch { return }
+        }
     }
 
     private func updateThumbnailPreloading(_ plan: TimelineResidencyPlan, targetPixels: MediaPixelSize) {
@@ -1933,6 +1958,8 @@ final class MediaLibraryController {
     }
 
     private func cancelThumbnailPreloading() {
+        idleTrimTask?.cancel()
+        idleTrimTask = nil
         thumbnailPreheatRetryTask?.cancel()
         thumbnailPreheatRetryTask = nil
         thumbnailPreheatPending.removeAll()
@@ -2508,6 +2535,7 @@ final class MediaLibraryController {
         scope = nil
         activeAPIURL = nil
         lastTimelinePlan = .empty
+        lastTimelineMovement = -.infinity
         lastTimelineTargetPixels = nil
         transitionWarmDescriptors = []
         timelinePresentationStartedAt = nil
