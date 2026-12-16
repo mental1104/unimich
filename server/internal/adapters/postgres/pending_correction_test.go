@@ -420,7 +420,7 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		write(snapshot)
 		locked, _ := json.Marshal(map[string]any{"version": 1, "phase": "locked", "date": map[string]any{"instant": "2025-01-01T00:00:00Z"}, "previous": map[string]any{"contentChecksum": hex.EncodeToString(digest[:])}})
 		exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId" IN ($1,$3)`, asset, locked, sibling)
-		exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_DATABASE_DATE'),($2,'timeline-date-freeze','completed','TIMELINE_DATABASE_DATE')`, asset, sibling)
+		exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING'),($2,'timeline-date-freeze','completed','TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING')`, asset, sibling)
 		exec(`INSERT INTO fork_iphone_source_snapshot VALUES ($1,$2,$3,'immutable-fixture')`, asset, digest[:], snapshot)
 		exec(`UPDATE fork_content_index SET signature=jsonb_set(signature::jsonb,'{path}',to_jsonb($3::text))::text WHERE "assetId" IN ($1,$2)`, asset, sibling, snapshot)
 		exec(`UPDATE asset SET "backupSourceId"=$1,"backupChecksum"=$3,"backupMetadata"='fixture'::bytea,"backupOriginalPath"='/original/backup.jpg' WHERE id=$2`, asset, sibling, prior[:])
@@ -676,7 +676,7 @@ AS $function$
 		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, rule)
 	})
 
-	for _, reason := range []string{"TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED", "TIMELINE_DATABASE_DATE"} {
+	for _, reason := range []string{"TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED", "TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING", "TIMELINE_DATABASE_DATE"} {
 		t.Run("locked timeline receipt "+reason, func(t *testing.T) {
 			lockedFrom := filepath.Join(inbox, prefix+"locked.jpg")
 			lockedTo := filepath.Join(target, prefix+"locked.jpg")

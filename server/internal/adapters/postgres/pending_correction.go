@@ -159,7 +159,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 			if err != nil || !ok {
 				return f, errPendingCorrection
 			}
-		} else if status == "completed" && (reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" || reason == "TIMELINE_DATABASE_DATE") {
+		} else if status == "completed" && (reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" || reason == "TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING" || reason == "TIMELINE_DATABASE_DATE") {
 			// 只接受无发布计划、无共享回执且原片摘要仍一致的日期锁。
 			err = tx.QueryRow(ctx, `SELECT value FROM asset_metadata
  WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
@@ -228,7 +228,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  AND NOT EXISTS(SELECT FROM fork_iphone_image_fingerprint fp WHERE fp."assetId"=c.id)
  AND i."fileSHA1"=c."backupChecksum" AND octet_length(i."fileSHA256")=32 AND i.signature::jsonb->>'path'=$7 AND i.signature::jsonb->>'updateId'=c."updateId"::text
  AND i.signature::jsonb->>'file'=(SELECT pi.signature::jsonb->>'file' FROM fork_content_index pi WHERE pi."assetId"=$1 AND pi."fingerprintVersion"=1 AND pi."fileSHA256"=$6)
- AND t.status='completed' AND t."errorMessage" IN ('TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED','TIMELINE_DATABASE_DATE')
+ AND t.status='completed' AND t."errorMessage" IN ('TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED','TIMELINE_DISPLAY_DATE/TIMELINE_METADATA_WARNING','TIMELINE_DATABASE_DATE')
  AND m.value->>'version'='1' AND m.value->>'phase'='locked' AND jsonb_typeof(m.value->'date')='object'
  AND jsonb_typeof(m.value->'previous')='object' AND m.value#>>'{previous,contentChecksum}'=encode($5::bytea,'hex')
  AND m.value-'version'-'phase'-'date'-'previous'='{}'::jsonb
