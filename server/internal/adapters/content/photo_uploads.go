@@ -30,9 +30,15 @@ func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*
 	if !s.mediaAllowed(input.Type) {
 		return nil, func() error { return nil }, nil
 	}
-	generation, err := s.catalog.MediaInventoryGeneration(ctx, input.Type)
-	if err != nil {
-		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory requires verification; retry later"}
+	// 完整照片独立建立已校验版本。历史覆盖只限制免传，不能阻塞无关的新文件。
+	var generation int64
+	var err error
+	requireCoverage := input.Type != "IMAGE" || !input.Multipart
+	if requireCoverage {
+		generation, err = s.catalog.MediaInventoryGeneration(ctx, input.Type)
+		if err != nil {
+			return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory requires verification; retry later"}
+		}
 	}
 	evidence, err := s.uploadEvidence(ctx, input)
 	if err != nil {
@@ -55,9 +61,11 @@ func (s *Uploads) prepareMedia(ctx context.Context, input domain.StagedMedia) (*
 			_ = lease.Close()
 		}
 	}()
-	_, err = s.catalog.MediaInventoryGeneration(ctx, input.Type)
-	if err != nil {
-		return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory changed; retry later"}
+	if requireCoverage {
+		_, err = s.catalog.MediaInventoryGeneration(ctx, input.Type)
+		if err != nil {
+			return nil, nil, &domain.Fault{Kind: domain.Unavailable, Message: "Media inventory changed; retry later"}
+		}
 	}
 	object, err := lease.Find(ctx)
 	reused := object != nil

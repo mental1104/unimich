@@ -1,3 +1,9 @@
+2026-12-16 | 照片指纹失效自动增量复核与完整上传隔离
+- 基于 dev 79d2d2fb1，沿用官方 v3.4.2，未同步上游。server/internal/transport/httpapi/media.go 仅在收到完整 multipart 文件后标记来源，content/photo_uploads.go 和 postgres/content_binding.go 对分类型普通照片上传保留实际文件、命中候选、内容对象和版本事务校验，移除对无关历史照片覆盖的依赖。免传、内部编辑、视频和全库封存语义不变，无 API、SDK、数据库结构或客户端变更。
+- app/content_collection.go、postgres/photo_recheck.go 复用存量索引与稳定读取，启动及每轮结束 30 秒后限量复核 16 项，20 秒预算，跨实例互斥，事务内重查版本和状态。临时不可读或读取期间变化且有旧摘要时 5 分钟后补一次，仍失败等待源变化或人工复核。操作说明见 server/docs/fork-global-content.md 与 fork-content-dedupe.md。
+- Mac mini 隔离 Linux、PostgreSQL 17 测试通过，覆盖七条失效下完整上传准备、重用、错误文件拒绝、事务提交与免传拒绝、恢复、幂等及延迟补查。content/postgres/app、HTTP 包测试和相关 linux/amd64 go vet 通过。application 全包缺既有 docs/engineering/go-worker/inventory.json，排除 TestWorkerRoutesMatchInventory 后通过。未在生产注入失效或重新上传，未验证官方客户端。
+- 排除并行会话未提交修改构建，NAS API photo-recheck-1216-r1 已上线，healthy、重启 0，公网 ping 200、未授权上传 401，观察到后台增量查询，生产照片待核验 0。异常时切回 pending-warning-1216-r1 并恢复旧门禁，保留版本、索引及原片。
+
 2026-12-16 | Web 人物关系图谱收窄右栏并扩展横向画布
 - 基于 dev da4e6f134，沿用官方 v3.4.2，未同步上游。Fork people/graph/+page.svelte 桌面侧栏由 34% 改为 320–360px，保留窄屏上下布局。graph.ts 及页面按实际宽高比显示节点和连线，统一平移、缩放坐标。未改 API、数据库、关系计算、SDK 或原生端。
 - Mac mini 复用 Web 构建区，ESLint、TypeScript、Svelte 检查与生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 54/54，含 people-graph.spec.ts 宽窄屏、平移缩放。线上页面模拟接口 9/9，2200×1000 下侧栏 360px、画布 1518×660，201 人样例有 61 个头像中心落入新增横向区域。NAS Web f30f7c7b 已部署，健康、入口摘要、匿名鉴权与备份校验通过。真实图库、Safari 与原生端未验证。异常时恢复 web-graphwidth-20261216 的 previous.tar.gz 并重启服务。

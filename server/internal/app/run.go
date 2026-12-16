@@ -333,6 +333,9 @@ func runOnce(ctx context.Context, cfg config.Config, probe bool) error {
 	if os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ENABLED") == "true" {
 		if os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") != "" || os.Getenv("IMMICH_FORK_CONTENT_VIDEO_UPLOAD_ENABLED") != "" {
 			mediaUploads = contentstorage.NewMediaUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") == "true", os.Getenv("IMMICH_FORK_CONTENT_VIDEO_UPLOAD_ENABLED") == "true")
+			if !probe && os.Getenv("IMMICH_FORK_CONTENT_PHOTO_UPLOAD_ENABLED") == "true" {
+				defer startPhotoRecheck(ctx, contentCatalog, contentObjects)()
+			}
 		} else {
 			mediaUploads = contentstorage.NewUploads(contentCatalog, contentObjects, os.Getenv("IMMICH_FORK_CONTENT_STORAGE_ACTIVATION") == "after-inventory")
 		}

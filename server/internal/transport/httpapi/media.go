@@ -197,6 +197,7 @@ func (s *Server) uploadMedia(w http.ResponseWriter, r *http.Request, actor domai
 			input.Metadata = append(input.Metadata, domain.Metadata{Key: *item.Key, Value: value})
 		}
 	}
+	input.File.Multipart = true
 	result, persisted, e := s.media.Upload(r.Context(), actor, input)
 	retained = persisted
 	if e != nil {

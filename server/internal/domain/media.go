@@ -4,6 +4,8 @@ import "time"
 
 // StagedMedia 是本次请求新建的落盘文件；Path 不进入 HTTP 响应，Hash 为内容 SHA-1。
 type StagedMedia struct {
+	// Multipart 仅由完整文件上传入口设置。免传及内部编辑必须保留原覆盖检查。
+	Multipart        bool `json:"-"`
 	Path, Name, Type string
 	Hash             []byte
 	Evidence         *ContentEvidence

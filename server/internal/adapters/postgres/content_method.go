@@ -29,11 +29,11 @@ func (s *ContentCatalog) PinEvidence(ctx context.Context, e domain.ContentEviden
 
 // pinInventoryMethod 只为 source 的相同完整文件恢复最后成功口径，失败记录也不能导致策略丢失。
 // ctx 控制单行读取；未曾成功建立证据时允许本次首次选择，已存在的本体规则发生漂移则报错。
-func (s *ContentCatalog) pinInventoryMethod(ctx context.Context, source domain.ContentInventorySource, e domain.ContentEvidence) (domain.ContentEvidence, error) {
+func pinInventoryMethod(ctx context.Context, q *sqlcgen.Queries, source domain.ContentInventorySource, e domain.ContentEvidence) (domain.ContentEvidence, error) {
 	if _, err := e.Method(); err != nil {
 		return domain.ContentEvidence{}, err
 	}
-	row, err := sqlcgen.New(s.pool).RecordedInventoryMethod(ctx, sqlcgen.RecordedInventoryMethodParams{AssetId: source.ID, FileSHA256: e.FileSHA256})
+	row, err := q.RecordedInventoryMethod(ctx, sqlcgen.RecordedInventoryMethodParams{AssetId: source.ID, FileSHA256: e.FileSHA256})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return e, nil
 	}

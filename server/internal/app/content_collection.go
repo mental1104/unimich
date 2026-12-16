@@ -35,3 +35,34 @@ func startContentCollection(parent context.Context, catalog *postgres.ContentCat
 	}()
 	return func() { cancel(); <-done }
 }
+
+// startPhotoRecheck 与回收任务分开计时，停止时等待当前文件释放后再关闭存储。
+func startPhotoRecheck(parent context.Context, catalog *postgres.ContentCatalog, files *storage.ContentFiles) func() {
+	ctx, cancel := context.WithCancel(parent)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		timer := time.NewTimer(0)
+		defer timer.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-timer.C:
+			}
+			phase, stop := context.WithTimeout(ctx, 20*time.Second)
+			verified, failed, err := catalog.RecheckPhotos(phase, files)
+			stop()
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil || failed > 0 {
+				slog.Warn("Photo inventory recheck deferred", "verified", verified, "unverified", failed, "error", err != nil)
+			} else if verified > 0 {
+				slog.Info("Photo inventory rechecked", "verified", verified)
+			}
+			timer.Reset(30 * time.Second)
+		}
+	}()
+	return func() { cancel(); <-done }
+}

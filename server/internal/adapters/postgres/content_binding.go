@@ -32,7 +32,7 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	if err != nil {
 		return err
 	}
-	// 分类型提交在同一目录锁内重核本类型覆盖；另一类的代数变化不关闭本类型。
+	// 保留目录锁和不可变版本提交原子性，免传仍在锁内检查覆盖。
 	if mediaType == "" && generation != binding.Generation {
 		return &domain.Fault{Kind: domain.Unavailable, Message: "Content inventory changed; retry later"}
 	}
@@ -45,8 +45,7 @@ func commitMediaContent(ctx context.Context, q *sqlcgen.Queries, id string, inpu
 	if _, err := q.InsertContentVersion(ctx, sqlcgen.InsertContentVersionParams{AssetId: id, ContentId: binding.Object.ID, Revision: 1, FileSHA1: binding.Evidence.FileSHA1, FileSHA256: binding.Evidence.FileSHA256, FileSize: binding.Evidence.Size, Recovery: binding.Evidence.Recovery}); err != nil {
 		return err
 	}
-	if mediaType != "" {
-		// 新资产此时已有当前版本，不会被算作缺证据；未知新照片仍使整个事务回滚。
+	if mediaType != "" && !(mediaType == "IMAGE" && input.File.Multipart) {
 		pending, cause := q.MediaInventoryPendingCount(ctx, sqlcgen.MediaInventoryPendingCountParams{FingerprintVersion: domain.ContentFingerprintVersion, MediaType: mediaType})
 		if cause != nil {
 			return cause

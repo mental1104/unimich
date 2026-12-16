@@ -28,11 +28,15 @@ func (s *ContentCatalog) InventorySources(ctx context.Context, afterID string, p
 // RecordInventory 在 ctx 下只给 record.Source 的同一资产版本写入结果；变化返回 false，不能当成成功。
 // 签名以内部 JSON 记录资产版本、源路径与 inode；既不进入公开 API，也不包含 EXIF。
 func (s *ContentCatalog) RecordInventory(ctx context.Context, record domain.ContentInventoryRecord) (bool, error) {
+	return s.recordInventory(ctx, sqlcgen.New(s.pool), record)
+}
+
+func (s *ContentCatalog) recordInventory(ctx context.Context, q *sqlcgen.Queries, record domain.ContentInventoryRecord) (bool, error) {
 	params := sqlcgen.RecordContentInventoryParams{AssetID: record.Source.ID, UpdateID: record.Source.UpdateID, PolicyVersion: domain.ContentFingerprintVersion, Status: "failed"}
 	if record.Failure != "" {
 		params.ErrorCode = &record.Failure
 	} else {
-		e, methodError := s.pinInventoryMethod(ctx, record.Source, record.Evidence)
+		e, methodError := pinInventoryMethod(ctx, q, record.Source, record.Evidence)
 		if methodError != nil {
 			return false, methodError
 		}
@@ -53,7 +57,7 @@ func (s *ContentCatalog) RecordInventory(ctx context.Context, record domain.Cont
 		params.Kind, params.Format, params.Fingerprint = &e.Kind, &e.Format, &e.Fingerprint
 		params.FileSha1, params.FileSha256 = e.FileSHA1, e.FileSHA256
 	}
-	count, err := sqlcgen.New(s.pool).RecordContentInventory(ctx, params)
+	count, err := q.RecordContentInventory(ctx, params)
 	return count == 1, err
 }
 

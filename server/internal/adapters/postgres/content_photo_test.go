@@ -285,4 +285,71 @@ func TestPhotoInventoryOwnedDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// 真实复现：历史照片失效，免传事务仍失败，独立完整上传可原子提交。
+	if _, err = pool.Exec(ctx, `UPDATE fork_content_index SET status='changed' WHERE "assetId"=$1`, original); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = catalog.MediaInventoryGeneration(ctx, "IMAGE"); err == nil {
+		t.Fatal("Invalid inventory allowed proof")
+	}
+	for _, multipart := range []bool{false, true} {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		var id string
+		if err = tx.QueryRow(ctx, `INSERT INTO asset(id,"ownerId","originalPath",checksum) VALUES(gen_random_uuid(),$1,$2,$3) RETURNING id`, original, path, e.FileSHA1).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		input.File.Multipart = multipart
+		err = commitMediaContent(ctx, sqlcgen.New(tx), id, input)
+		if !multipart {
+			if fault, ok := err.(*domain.Fault); !ok || fault.Kind != domain.Unavailable {
+				t.Fatal("Proof committed with stale inventory", err)
+			}
+			if err = tx.Rollback(ctx); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			if err != nil {
+				t.Fatal("Unrelated photo blocked upload", err)
+			}
+			if err = tx.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	check := func(verified, failed int) {
+		t.Helper()
+		v, f, err := catalog.RecheckPhotos(ctx, files)
+		if err != nil || v != verified || f != failed {
+			t.Fatal("Unexpected incremental result", v, f, err)
+		}
+	}
+	check(1, 0)
+	check(0, 0)
+	if _, err = catalog.MediaInventoryGeneration(ctx, "IMAGE"); err != nil {
+		t.Fatal(err)
+	}
+	// 文件临时不可读，失败不能冒充成功，冷却期不重复读取，恢复后只补一次。
+	if _, err = pool.Exec(ctx, `UPDATE fork_content_index SET status='changed' WHERE "assetId"=$1`, original); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(path, path+".offline"); err != nil {
+		t.Fatal(err)
+	}
+	check(0, 1)
+	check(0, 0)
+	if _, err = catalog.MediaInventoryGeneration(ctx, "IMAGE"); err == nil {
+		t.Fatal("Missing source reported ready")
+	}
+	if err = os.Rename(path+".offline", path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE fork_content_index SET "checkedAt"=now()-interval '6 minutes' WHERE "assetId"=$1`, original); err != nil {
+		t.Fatal(err)
+	}
+	check(1, 0)
+	check(0, 0)
 }
