@@ -4,7 +4,8 @@ import { getBaseUrl, type PersonResponseDto } from '@immich/sdk';
 type Evidence = {
   from: string;
   to: string;
-  kind: 'together' | 'near';
+  kind: 'together' | 'near' | 'time';
+  gapSeconds?: number;
   count: number;
   events: number;
   photo: string;
@@ -42,7 +43,7 @@ export function network(people: Map<string, PersonResponseDto>, facts: Evidence[
     const pair: Pair = pairs.get(key) ?? { key, a, b, facts: [], score: 0, confirmed: prefs[key] === 'confirmed' };
     if (fact) {
       pair.facts.push(fact);
-      pair.score += fact.events * (fact.kind === 'together' ? 5 : 1);
+      pair.score += fact.events * (fact.kind === 'together' ? 5 : fact.kind === 'time' ? 0.4 : 1);
     }
     pairs.set(key, pair);
   }

@@ -4074,7 +4074,9 @@
     "explore": "Explore their links",
     "events": "events",
     "none": "No direct photo evidence",
-    "help": "Select a portrait to review links. Dashed arrows show capture order within 5 photos and 15 minutes. Groups only inform suggestions."
+    "time": "Close in time",
+    "seconds": "seconds",
+    "help": "Arrows follow capture order. Album links span up to 5 photos and 15 minutes. Purple dots show photos within 5 minutes across the library. Timing alone cannot confirm a meeting."
   },
   "people_sort_time": "Time",
   "people_sort_custom": "Custom order",

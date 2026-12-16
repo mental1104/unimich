@@ -16,7 +16,7 @@ func TestPeopleGraph(t *testing.T) {
 		g.add(graphPhoto{Albums: albums, At: 3001})
 	}
 	g.add(graphPhoto{"5", 3002, []string{"c"}, albums})
-	if len(g.edges) != 2 {
+	if len(g.edges) != 4 || g.edges[2].Kind != "time" || g.edges[3].Kind != "time" {
 		t.Fatal(g.edges)
 	}
 }
@@ -40,5 +40,46 @@ func TestPeopleGraphDayBoundary(t *testing.T) {
 	s.update(map[string]graphPhoto{"1": {}})
 	if e := s.edges(); len(e) != 1 || e[0].Count != 1 || e[0].Photo != "2" {
 		t.Fatal(e)
+	}
+}
+
+func TestPeopleGraphTime(t *testing.T) {
+	g := newGraphBuilder()
+	g.add(graphPhoto{"a1", 1, []string{"a"}, nil})
+	g.add(graphPhoto{"a2", 20, []string{"a"}, []string{"x"}})
+	g.add(graphPhoto{"b", 320, []string{"b"}, []string{"y"}})
+	g.add(graphPhoto{"c", 621, []string{"c"}, nil})
+	g.add(graphPhoto{"d", 621, []string{"d"}, nil})
+	if len(g.edges) != 1 || g.edges[0].Kind != "time" || g.edges[0].Other != "a2" || g.edges[0].GapSeconds != 300 || g.edges[0].To != "b" {
+		t.Fatal(g.edges)
+	}
+	g = newGraphBuilder()
+	g.add(graphPhoto{"a", 1, []string{"a"}, []string{"x"}})
+	g.add(graphPhoto{"b", 2, []string{"b"}, []string{"x"}})
+	if len(g.edges) != 1 || g.edges[0].Kind != "near" || g.edges[0].GapSeconds != 1 {
+		t.Fatal(g.edges)
+	}
+	g = newGraphBuilder()
+	for _, who := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"} {
+		g.add(graphPhoto{who, 1, []string{who}, nil})
+	}
+	g.add(graphPhoto{"j", 2, []string{"j"}, nil})
+	if len(g.edges) != 0 {
+		t.Fatal(g.edges)
+	}
+}
+
+func TestPeopleGraphTimeMigration(t *testing.T) {
+	s := graphSnapshot{Photos: map[string]graphPhoto{"a": {"a", 86390, []string{"a"}, nil}, "b": {"b", 86410, []string{"b"}, nil}}, Days: map[int64]graphDay{}}
+	s.update(nil)
+	if v := s.edges(); len(v) != 1 || v[0].Kind != "time" || v[0].GapSeconds != 20 {
+		t.Fatal(v)
+	}
+	if s.update(nil) != 0 {
+		t.Fatal("replayed")
+	}
+	s.update(map[string]graphPhoto{"a": {}})
+	if len(s.edges()) != 0 {
+		t.Fatal("stale time link")
 	}
 }

@@ -31,7 +31,18 @@ type graphPhoto struct {
 	At             int64
 	People, Albums []string
 }
+type appearance struct {
+	who   string
+	photo graphPhoto
+}
+
+const temporalWindow = 300
+
+// 最近五分钟出现的人太多时，避免把活动现场的人两两连线。
+const temporalLimit = 8
+
 type graphBuilder struct {
+	timeline    []appearance
 	recent      map[string][]graphPhoto
 	index       map[[3]string]int
 	first, last []int64
@@ -44,7 +55,7 @@ func newGraphBuilder() *graphBuilder {
 
 func (g *graphBuilder) add(p graphPhoto) {
 	// 同一张照片在多个相簿出现时，每对人物只记一次。连拍只贡献一次事件。
-	record := func(kind, a, b, other string) {
+	record := func(kind, a, b, other string, gap int64) {
 		if a == b {
 			return
 		}
@@ -68,10 +79,11 @@ func (g *graphBuilder) add(p graphPhoto) {
 		e.Count++
 		e.Photo = p.ID
 		e.Other = other
+		e.GapSeconds = gap
 	}
 	for i, a := range p.People {
 		for _, b := range p.People[i+1:] {
-			record("together", a, b, "")
+			record("together", a, b, "", 0)
 		}
 	}
 	for _, album := range p.Albums {
@@ -86,7 +98,7 @@ func (g *graphBuilder) add(p graphPhoto) {
 			}
 			for _, a := range prev.People {
 				for _, b := range p.People {
-					record("near", a, b, prev.ID)
+					record("near", a, b, prev.ID, p.At-prev.At)
 				}
 			}
 			break
@@ -96,6 +108,38 @@ func (g *graphBuilder) add(p graphPhoto) {
 		}
 		g.recent[album] = append(history, p)
 	}
+	g.timeNeighbors(p, record)
+}
+
+// 只保留每个人最近一次出现。不同相簿、无相簿、穿插无人照片时也能找到线索。
+func (g *graphBuilder) timeNeighbors(p graphPhoto, record func(string, string, string, string, int64)) {
+	if len(p.People) == 0 {
+		return
+	}
+	g.timeline = slices.DeleteFunc(g.timeline, func(a appearance) bool { return p.At-a.photo.At > temporalWindow || slices.Contains(p.People, a.who) })
+	if record != nil && len(g.timeline)+len(p.People) <= temporalLimit {
+		for _, a := range g.timeline {
+			if p.At <= a.photo.At {
+				continue
+			}
+			for _, b := range p.People {
+				if slices.Contains(a.photo.People, b) {
+					continue
+				}
+				// 同一目标照片已有相簿邻片证据时只记录较强的那条。
+				if i, ok := g.index[[3]string{"near", a.who, b}]; ok && g.edges[i].Photo == p.ID {
+					continue
+				}
+				record("time", a.who, b, a.photo.ID, p.At-a.photo.At)
+			}
+		}
+	}
+	for _, who := range p.People {
+		g.timeline = append(g.timeline, appearance{who, p})
+	}
+	if len(g.timeline) > temporalLimit+1 {
+		g.timeline = g.timeline[len(g.timeline)-temporalLimit-1:]
+	}
 }
 
 // 按 UTC 日保留局部汇总，跨日补前 15 分钟的邻片，合并时修正跨日连拍。
@@ -104,10 +148,11 @@ type graphDay struct {
 	First, Last []int64
 }
 type graphSnapshot struct {
-	Cursor  string
-	Ignored []string
-	Photos  map[string]graphPhoto
-	Days    map[int64]graphDay
+	TimeLinks bool
+	Cursor    string
+	Ignored   []string
+	Photos    map[string]graphPhoto
+	Days      map[int64]graphDay
 }
 
 func dayOf(t int64) int64 {
@@ -123,6 +168,13 @@ func (s *graphSnapshot) update(changes map[string]graphPhoto) int {
 		s.Days = map[int64]graphDay{}
 	}
 	dirty := map[int64]bool{}
+	// 旧版只需从已有快照补算时间线，无需再次查询全库。
+	if !s.TimeLinks {
+		for _, p := range s.Photos {
+			dirty[dayOf(p.At)] = true
+		}
+		s.TimeLinks = true
+	}
 	mark := func(t int64) { dirty[dayOf(t)] = true; dirty[dayOf(t+900)] = true }
 	for id, p := range changes {
 		old := s.Photos[id]
@@ -157,6 +209,7 @@ func (s *graphSnapshot) update(changes map[string]graphPhoto) int {
 		g := newGraphBuilder()
 		for _, p := range rows {
 			if dayOf(p.At) < d {
+				g.timeNeighbors(p, nil)
 				for _, album := range p.Albums {
 					h := append(g.recent[album], p)
 					g.recent[album] = h[max(0, len(h)-5):]

@@ -133,14 +133,14 @@
     <div class="workspace">
       <section class="canvas">
         <div class="legend">
-          <span>↔ {$t('people_graph.together')}</span><span>⇢ {$t('people_graph.near')}</span><span class="green"
-            >↔ {$t('people_graph.confirmed')}</span
-          >
+          <span>↔ {$t('people_graph.together')}</span><span>⇢ {$t('people_graph.near')}</span><span class="time"
+            >⋯→ {$t('people_graph.time')}</span
+          ><span class="green">↔ {$t('people_graph.confirmed')}</span>
         </div>
         <div class="orbit">
           <svg viewBox="0 0 640 640" aria-hidden="true">
             <defs>
-              {#each ['#5485ca', '#8696aa', '#13977a'] as color, i (color)}
+              {#each ['#5485ca', '#8696aa', '#13977a', '#ab70de'] as color, i (color)}
                 <marker
                   id={'arrow' + i}
                   viewBox="0 0 10 10"
@@ -163,7 +163,15 @@
                 stroke-dasharray="3 6"
               />{/each}
             {#each chart.edges as e (e.key)}
-              {const style = $derived(e.confirmed ? 2 : e.facts.some((f) => f.kind === 'together') ? 0 : 1)}
+              {const style = $derived(
+                e.confirmed
+                  ? 2
+                  : e.facts.some((f) => f.kind === 'together')
+                    ? 0
+                    : e.facts.some((f) => f.kind === 'near')
+                      ? 1
+                      : 3,
+              )}
               {const marker = $derived('url(#arrow' + style + ')')}
               <line
                 data-edge={e.key}
@@ -171,9 +179,9 @@
                 y1={e.y1}
                 x2={e.x2}
                 y2={e.y2}
-                stroke={['#5485ca', '#8696aa', '#13977a'][style]}
+                stroke={['#5485ca', '#8696aa', '#13977a', '#ab70de'][style]}
                 stroke-width={e.confirmed ? 3 : 1 + Math.min(2, Math.log2(1 + e.score) / 3)}
-                stroke-dasharray={style === 1 ? '5 5' : undefined}
+                stroke-dasharray={style === 1 ? '5 5' : style === 3 ? '2 4' : undefined}
                 opacity={selected && e.a !== selected && e.b !== selected
                   ? 0.12
                   : !selected && anchor && e.a !== anchor && e.b !== anchor
@@ -233,6 +241,10 @@
               {#each pair?.facts ?? [] as f (f.kind + f.from)}
                 <div class="row">
                   {#if f.other}
+                    <span class:time={f.kind === 'time'}
+                      >{$t(f.kind === 'time' ? 'people_graph.time' : 'people_graph.near')}{#if f.gapSeconds}
+                        · {f.gapSeconds} {$t('people_graph.seconds')}{/if}</span
+                    >
                     <a class="link" href={Route.viewAsset({ id: f.other })}>{name(f.from)}</a> →
                     <a class="link" href={Route.viewAsset({ id: f.photo })}>{name(f.to)}</a>
                   {:else}
@@ -347,6 +359,9 @@
   .legend {
     justify-content: center;
     color: light-dark(#345889, #a5caff);
+  }
+  .time {
+    color: light-dark(#7640ad, #d6b4ff);
   }
   .green {
     color: light-dark(#06725c, #65dcc0);

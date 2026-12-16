@@ -28,7 +28,7 @@ test('people graph keeps me centered and separates group suggestions from links'
       : route.fulfill({
           json: [
             { from: a, to: b, count: 7, events: 2, kind: 'together', photo: a },
-            { from: b, to: c, count: 1, events: 1, kind: 'near', photo: b, other: c },
+            { from: b, to: c, count: 1, events: 1, kind: 'time', gapSeconds: 135, photo: c, other: b },
           ],
         }),
   );
@@ -55,6 +55,8 @@ test('people graph keeps me centered and separates group suggestions from links'
   await page.getByText('people_graph.explore').click();
   await choose(c);
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
+  await expect(page.locator('.detail .time')).toContainText('135');
+  await expect(page.locator('line[stroke-dasharray="2 4"]')).toHaveCount(1);
   await expect(page.locator('.detail a[href^="/photos/"]')).toHaveCount(2);
   await choose(c);
   await page.getByText('people_graph.set').click();
