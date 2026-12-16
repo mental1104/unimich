@@ -1587,7 +1587,14 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                      metadataBytesAfter: metadataFileBytes(), didCompact: true)
     }
 
+    #if DEBUG
+        private(set) var snapshotReadCount = 0
+    #endif
+
     func snapshot(scope: MediaAccountScope) async throws -> LibraryIndexSnapshot? {
+        #if DEBUG
+            snapshotReadCount += 1
+        #endif
         guard try canRead(scope) else { return nil }
         let database = try preparedDatabase(scope: scope)
         guard let generation = try database.scalarInt64(
@@ -1649,6 +1656,26 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             counts[key, default: 0] += count
         }
         return counts
+    }
+
+    /// 只用 (scope, generation, asset_id) 主键查通知涉及的原桶，未命中交回原同步流程。
+    func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64) throws -> Set<String>? {
+        guard !ids.isEmpty else { return [] }
+        let database = try preparedDatabase(scope: scope)
+        let values = Array(ids)
+        var keys = Set<String>()
+        for offset in stride(from: 0, to: values.count, by: 400) {
+            try Task.checkCancellation()
+            let batch = values.dropFirst(offset).prefix(400)
+            let placeholders = Array(repeating: "?", count: batch.count).joined(separator: ",")
+            let rows = try database.query("""
+            SELECT bucket_key FROM assets
+            WHERE scope = ? AND generation = ? AND asset_id IN (\(placeholders)) AND tombstone = 0
+            """, [.text(scope.cacheNamespace), .int64(generation)] + batch.map { .text($0) }) { $0.text(0) }
+            guard rows.count == batch.count else { return nil }
+            keys.formUnion(rows)
+        }
+        return keys
     }
 
     func acceptedMonth(_ month: String, scope: MediaAccountScope, generation: Int64) throws -> [LibraryIndexAssetRecord] {

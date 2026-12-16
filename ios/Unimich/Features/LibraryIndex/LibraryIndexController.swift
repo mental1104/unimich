@@ -1482,28 +1482,20 @@ final class LibraryIndexController {
                 let progress: @Sendable (LibraryIndexProgress) async -> Void = { [weak self] progress in
                     await self?.publish(progress, expectedRunID: currentRunID)
                 }
-                var unchanged: LibraryIndexSyncResult?
-                if !fullReconciliation, !refreshOnly, metadataDates.isEmpty, changedIDs.isEmpty, changedMonths.isEmpty,
-                   let window = timelineWindows[.photos]
-                {
-                    unchanged = try await synchronizer.unchangedOpening(scope: scope, state: savedState, generation: window.generation,
-                                                                        validate: validateDateContext)
-                    guard currentRunID == runID, !Task.isCancelled else { return }
-                }
-                var result = if let unchanged {
-                    unchanged
-                } else if fullReconciliation {
+                let openingState = timelineWindows[.photos]?.generation == savedState.acceptedGeneration ? savedState : nil
+                var result = if fullReconciliation {
                     try await synchronizer.fullSyncAndVerify(scope: scope, dateProjections: metadataDates,
                                                              validateContext: validateDateContext, progress: progress)
                 } else {
-                    try await synchronizer.synchronizeRecent(scope: scope, recentOnly: refreshOnly, dateProjections: metadataDates,
+                    try await synchronizer.synchronizeRecent(scope: scope, recentOnly: refreshOnly, openingState: openingState,
+                                                             dateProjections: metadataDates,
                                                              changedIDs: changedIDs, changedMonths: changedMonths,
                                                              validateContext: validateDateContext, progress: progress)
                 }
                 try await validateDateContext?()
                 guard currentRunID == runID else { return }
                 publish(result, force: false)
-                let keepsWindow = unchanged != nil || result.preservesOpeningWindow(generation: timelineWindows[.photos]?.generation)
+                let keepsWindow = result.preservesOpeningWindow(generation: timelineWindows[.photos]?.generation)
                 if !keepsWindow {
                     // 最新月份已原子accept后立即交付页面，不等待历史、统计、压缩和图片预热。
                     if let snapshot = try? await store.snapshot(scope: scope) {

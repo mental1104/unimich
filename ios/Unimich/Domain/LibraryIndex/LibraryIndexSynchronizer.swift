@@ -50,8 +50,19 @@ nonisolated protocol LibraryDeltaAccepting: Sendable {
 nonisolated protocol LibraryOpeningIndexReading: PartnerTimelineCertificateStoring {
     func acceptedMonthCounts(scope: MediaAccountScope, generation: Int64) async throws -> [String: Int]?
     func acceptedVideoCount(scope: MediaAccountScope, generation: Int64) async throws -> Int
+    func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64) async throws -> Set<String>?
     func acceptedMonth(_ month: String, scope: MediaAccountScope, generation: Int64) async throws -> [LibraryIndexAssetRecord]
     func syncState(scope: MediaAccountScope) async throws -> LibraryIndexSyncState
+}
+
+private extension LibraryIndexSyncState {
+    /// 并行预缓存只更新 lastCacheSyncAt，不改变已接受索引或可见性。
+    nonisolated func matchesOpeningIndex(_ other: Self) -> Bool {
+        acceptedGeneration == other.acceptedGeneration && lastSuccessfulWatermark == other.lastSuccessfulWatermark
+            && lastIndexSyncAt == other.lastIndexSyncAt && historicalCursor == other.historicalCursor
+            && isPaused == other.isPaused && expectedAssetCount == other.expectedAssetCount
+            && indexedAssetCount == other.indexedAssetCount && lastError == other.lastError
+    }
 }
 
 actor LibraryIndexSynchronizer {
@@ -70,7 +81,8 @@ actor LibraryIndexSynchronizer {
     /// 首屏已有完整代际时，只核对持久月份统计和普通增量策略选中的月份。
     /// 任一条件不成立就交给原同步器处理，不用相同数量推断成员相同。
     func unchangedOpening(scope: MediaAccountScope, state: LibraryIndexSyncState,
-                          generation: Int64, validate: (@Sendable () async throws -> Void)?) async throws -> LibraryIndexSyncResult?
+                          generation: Int64, changedIDs: Set<String> = [], changedMonths: Set<String> = [],
+                          validate: (@Sendable () async throws -> Void)?) async throws -> LibraryIndexSyncResult?
     {
         guard let database = store as? any LibraryOpeningIndexReading, let policyReader = source as? any PartnerTimelinePolicyReading,
               state.acceptedGeneration == generation, !state.isPaused, state.historicalCursor == nil, state.lastError == nil,
@@ -82,13 +94,32 @@ actor LibraryIndexSynchronizer {
         let policy = try await policyReader.partnerTimelinePolicy(scope: scope)
         try policy.validate(scope: scope)
         guard certificate.matches(generation: generation, policy: policy, scope: scope) else { return nil }
-        let summaries = try await source.bucketSummaries(query: .init()).sorted { $0.id.rawValue > $1.id.rawValue }
+        let reader: any TimelineReading
+        var forcedKeys = Set<String>()
+        if changedIDs.isEmpty, changedMonths.isEmpty {
+            reader = source
+        } else {
+            // 推送可能伴随跨月移动。旧月取自主键查询，新月取自通知，二者都必须绕过旧 GET。
+            guard let provider = source as? any ManagementTimelineProviding,
+                  let original = try await database.acceptedBucketKeys(for: changedIDs, scope: scope, generation: generation),
+                  original.allSatisfy({ counts[$0] != nil }) else { return nil }
+            forcedKeys = original
+            reader = try await provider.managementTimelineReader()
+            try await validate?()
+        }
+        let summaries = try await reader.bucketSummaries(query: .init()).sorted { $0.id.rawValue > $1.id.rawValue }
         guard counts.count == summaries.count, Set(summaries.map(\.id)).count == summaries.count,
               summaries.allSatisfy({ counts[$0.id.rawValue] == $0.assetCount }) else { return nil }
-        for summary in summaries.prefix(batchSize) {
+        let forced = summaries.filter {
+            forcedKeys.contains($0.id.rawValue) || changedMonths.contains(String($0.id.rawValue.prefix(7)))
+        }
+        guard changedMonths.isSubset(of: Set(forced.map { String($0.id.rawValue.prefix(7)) })) else { return nil }
+        for summary in Self.deduplicate(Array(summaries.prefix(batchSize)) + forced) {
             try Task.checkCancellation()
             try await validate?()
-            let assets = try await source.assets(in: summary.id, query: .init())
+            let assets = try await reader.assets(in: summary.id, query: .init())
+            try Task.checkCancellation()
+            try await validate?()
             let month = MonthCheck(summary.id)
             guard assets.count == summary.assetCount, Set(assets.map { $0.id.lowercased() }).count == assets.count,
                   assets.allSatisfy({ month.contains($0.captureLocalDate) }) else { return nil }
@@ -101,7 +132,8 @@ actor LibraryIndexSynchronizer {
         let videos = try await database.acceptedVideoCount(scope: scope, generation: generation)
         guard policy == after,
               try await database.loadPartnerTimelineCertificate(scope: scope)?.matches(generation: generation, policy: after, scope: scope) == true,
-              try await database.syncState(scope: scope) == state else { return nil }
+              try await database.syncState(scope: scope).matchesOpeningIndex(state) else { return nil }
+        try Task.checkCancellation()
         try await validate?()
         try Task.checkCancellation()
         return .init(mode: .incremental, generation: generation, indexedAssetCount: state.indexedAssetCount,
@@ -116,12 +148,21 @@ actor LibraryIndexSynchronizer {
     func synchronizeRecent(
         scope: MediaAccountScope,
         recentOnly: Bool = false,
+        openingState: LibraryIndexSyncState? = nil,
         dateProjections: [AssetMetadataDateProjection] = [],
         changedIDs: Set<String> = [], changedMonths: Set<String> = [],
         validateContext: (@Sendable () async throws -> Void)? = nil,
         progress: (@Sendable (LibraryIndexProgress) async -> Void)? = nil
     ) async throws -> LibraryIndexSyncResult {
-        try await synchronize(
+        if !recentOnly, dateProjections.isEmpty, let openingState, let generation = openingState.acceptedGeneration {
+            if let result = try await unchangedOpening(scope: scope, state: openingState, generation: generation,
+                                                       changedIDs: changedIDs, changedMonths: changedMonths, validate: validateContext)
+            {
+                return result
+            }
+            try Task.checkCancellation()
+        }
+        return try await synchronize(
             scope: scope,
             mode: .incremental,
             fullReconciliation: false,

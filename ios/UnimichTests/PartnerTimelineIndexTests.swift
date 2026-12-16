@@ -42,6 +42,74 @@ nonisolated struct PartnerTimelineIndexTests {
         #expect(revoked == nil)
     }
 
+    @Test func duplicateOpeningNotificationSkipsUnrelatedHistory() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        var buckets = try partnerIndexBuckets(partnerEnabled: true)
+        buckets["2018-01-01"] = try (0 ..< 4096).map { try partnerIndexAsset("history-\($0)", month: "2018-01") }
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let state = try await store.syncState(scope: fixture.scope)
+        await source.clearReads()
+        let reads = await store.snapshotReadCount
+        for _ in 0 ..< 5 {
+            let start = ContinuousClock.now
+            let result = try await sync.synchronizeRecent(scope: fixture.scope, openingState: state, changedIDs: [partnerIndexRemoteAsset])
+            print("Opening duplicate elapsed \(start.duration(to: .now))")
+            #expect(result.generation == first.generation)
+        }
+        #expect(await store.snapshotReadCount == reads)
+        let keys = try await store.acceptedBucketKeys(for: Set((0 ..< 801).map { "history-\($0)" }), scope: fixture.scope, generation: first.generation)
+        #expect(keys == ["2018-01-01"])
+        #expect(await source.reads().filter { $0 == "fresh:\(partnerIndexOldMonth)" }.count == 5)
+        #expect(await !source.reads().contains("fresh:2018-01-01"))
+    }
+
+    @Test func cacheTimestampDoesNotInvalidateAnOtherwiseUnchangedIndex() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        let source = try PartnerIndexSource(scope: fixture.scope, buckets: partnerIndexBuckets(partnerEnabled: true), enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let state = try await store.syncState(scope: fixture.scope)
+        try await store.setLastCacheSyncAt(.now, scope: fixture.scope)
+        let current = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation, validate: nil)
+        #expect(current?.generation == first.generation)
+        try await store.setPaused(true, scope: fixture.scope)
+        let paused = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation, validate: nil)
+        #expect(paused == nil)
+    }
+
+    @Test func notifiedMonthsAndOriginalBucketsUseFreshMembership() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        var buckets = try partnerIndexBatchedBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let state = try await store.syncState(scope: fixture.scope)
+        await source.clearReads()
+        let unchanged = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation,
+                                                        changedIDs: [partnerIndexRemoteAsset], changedMonths: ["2026-09", "2026-11"], validate: nil)
+        #expect(unchanged?.generation == first.generation)
+        let reads = await source.reads()
+        #expect(reads.contains("fresh:\(partnerIndexOldMonth)"))
+        #expect(reads.contains("fresh:2026-09-01"))
+        #expect(reads.filter { $0 == "fresh:\(partnerIndexRecentMonth)" }.count == 1)
+        #expect(!reads.contains("fresh:2026-05-01"))
+        let missing = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation,
+                                                      changedIDs: ["unknown"], validate: nil)
+        #expect(missing == nil)
+        // 旧缓存和总数相同，只替换通知月份中的一项，必须发布新代际。
+        buckets["2026-09-01"] = try [partnerIndexAsset("replacement", month: "2026-09")]
+        await source.replace(buckets: buckets, enabled: true)
+        let changed = try await sync.synchronizeRecent(scope: fixture.scope, openingState: state, changedMonths: ["2026-09"])
+        #expect(changed.generation != first.generation)
+        let rows = try await store.acceptedMonth("2026-09", scope: fixture.scope, generation: changed.generation)
+        #expect(rows.map(\.id) == ["replacement"])
+    }
+
     @Test func duplicateNotificationChecksFreshMonthBeforeReusingGeneration() async throws {
         let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
         let source = try PartnerIndexSource(scope: fixture.scope, buckets: partnerIndexBuckets(partnerEnabled: true), enabled: true)
