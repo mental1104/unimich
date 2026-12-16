@@ -31,14 +31,40 @@
   let peopleToNotShow = $derived([...selectedPeople, person]);
 
   let searchRevision = 0;
-  const handleSearch = async (sortFaces: boolean = false) => {
-    const revision = ++searchRevision;
-    if (!sortFaces) await loadPeopleOrder();
-    const data = sortFaces
-      ? await getAllPeople({ withHidden: false, closestPersonId: person.id })
-      : await getOrderedPeople({ withHidden: false });
-    if (revision !== searchRevision) return;
-    people = data.people;
+  let nextPage = $state<number>();
+  let similar = false;
+  let loading = false;
+
+  const loadPage = async (page: number) => {
+    const revision = searchRevision;
+    loading = true;
+    try {
+      if (page === 1 && !similar) {
+        await loadPeopleOrder();
+        if (revision !== searchRevision) return;
+      }
+      const data = similar
+        ? await getAllPeople({ withHidden: false, closestPersonId: person.id, page })
+        : await getOrderedPeople({ withHidden: false, page });
+      if (revision !== searchRevision) return;
+      people = [...new Map([...people, ...data.people].map((p) => [p.id, p])).values()];
+      nextPage = data.hasNextPage ? page + 1 : undefined;
+    } catch (error) {
+      if (revision === searchRevision) handleError(error, $t('errors.failed_to_load_people'));
+    } finally {
+      if (revision === searchRevision) loading = false;
+    }
+  };
+
+  const handleSearch = (sortFaces = false) => {
+    searchRevision++;
+    similar = sortFaces;
+    people = [];
+    nextPage = undefined;
+    void loadPage(1);
+  };
+  const loadNextPage = () => {
+    if (nextPage && !loading) void loadPage(nextPage);
   };
 
   onMount(handleSearch);
@@ -143,7 +169,7 @@
           <FaceThumbnail {person} border circle selectable={false} thumbnailSize={180} />
         </div>
       </div>
-      <PeopleList {people} {peopleToNotShow} {screenHeight} {onSelect} {handleSearch} />
+      <PeopleList {people} {peopleToNotShow} {screenHeight} {onSelect} {handleSearch} {nextPage} {loadNextPage} />
     </section>
   </section>
 </section>

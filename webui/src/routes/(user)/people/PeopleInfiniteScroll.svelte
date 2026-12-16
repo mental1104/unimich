@@ -3,22 +3,31 @@
   import type { PersonResponseDto } from '@immich/sdk';
 
   interface Props {
+    gridClass?: string;
     onMove?: MoveCard;
-    pageKey?: number;
+    pageKey?: number | undefined;
     people: PersonResponseDto[];
     hasNextPage?: boolean | undefined;
-    loadNextPage: () => void;
+    loadNextPage?: (() => void) | undefined;
     children?: import('svelte').Snippet<[{ person: PersonResponseDto; index: number }]>;
   }
 
-  let { people, onMove, pageKey, hasNextPage = undefined, loadNextPage, children }: Props = $props();
+  let {
+    gridClass = 'grid w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-10',
+    people,
+    onMove,
+    pageKey,
+    hasNextPage = undefined,
+    loadNextPage,
+    children,
+  }: Props = $props();
 
   let lastPersonContainer: HTMLElement | undefined = $state();
 
   const intersectionObserver = new IntersectionObserver((entries) => {
     const entry = entries.find((entry) => entry.target === lastPersonContainer);
     if (entry?.isIntersecting) {
-      loadNextPage();
+      loadNextPage?.();
     }
   });
 
@@ -33,10 +42,7 @@
   });
 </script>
 
-<div
-  use:cardReorder={onMove}
-  class="grid w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-10"
->
+<div use:cardReorder={onMove} class={gridClass}>
   {#each people as person, index (person.id)}
     <div data-order-id={onMove ? person.id : undefined} draggable={!!onMove} class:cursor-grab={!!onMove}>
       {@render children?.({ person, index })}

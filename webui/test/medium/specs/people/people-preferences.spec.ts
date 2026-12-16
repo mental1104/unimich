@@ -3,6 +3,11 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
+test.afterEach(async ({ page }) => {
+  // 同一工作进程复用页面，避免人物列表的模拟响应污染下一个用例。
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('successive drags persist the complete last order without browser storage', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
   const people = ['A', 'B', 'C'].map((name) => factory.person({ name }));
@@ -123,6 +128,44 @@ test('person media filter constrains the grid and shuffle and survives reload', 
   expect(requests.at(-1)?.get('personId')).toBe(person.id);
   await media.selectOption('all');
   await expect.poll(() => requests.at(-1)?.get('assetType')).toBeNull();
+});
+
+test('merge follows the main list across pages even when the API returns a different order', async ({
+  page,
+  api,
+  data,
+}) => {
+  const [person, a, b, c] = ['Current', 'Alpha', 'Beta', 'Charlie'].map((name) => factory.person({ name }));
+  data.addPeople([person, a, b, c]);
+  api.on({
+    getClusterGroupUsers: () => ({ json: [] }),
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 0 } }),
+  });
+  await page.route('**/api/fork/browse-preferences/people?*', (r) =>
+    r.fulfill({ json: { order: [b.id, person.id, a.id].join(',') } }),
+  );
+  await page.route('**/api/people?*', (r) => {
+    const second = new URL(r.request().url()).searchParams.get('page') === '2';
+    return r.fulfill({ json: { people: second ? [c] : [person, a, b], hasNextPage: !second, total: 4, hidden: 0 } });
+  });
+  await page.goto(Route.people());
+  const cards = page.locator('[data-order-id]');
+  await expect(cards).toHaveCount(4);
+  expect(await cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId))).toEqual([
+    b.id,
+    person.id,
+    a.id,
+    c.id,
+  ]);
+  await page.goto(Route.viewPerson(person) + '?action=merge');
+  const candidates = page.locator('#merge-face-selector .grid-col-2 button');
+  await expect(candidates).toContainText(['Beta', 'Alpha', 'Charlie']);
+  await candidates.first().click();
+  await expect(candidates).toHaveCount(2);
+  await expect(candidates).toContainText(['Alpha', 'Charlie']);
+  expect(api.mergePeople).not.toHaveBeenCalled();
 });
 
 test('merge candidates use saved order and similarity remains explicit', async ({ page, api, data }) => {

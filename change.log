@@ -1,3 +1,8 @@
+2026-12-16 | Web 合并人物默认顺序与人物主页一致
+- 来源 dev edc6adefd，沿用官方 v3.4.2，未同步上游。MergeFaceSelector、PeopleList 复用主页的 orderCards 和 PeopleInfiniteScroll，按账号顺序展示并滚动续页，排除当前及已选人物，切换相似度时丢弃旧请求结果。保留 Fork 排序请求头与上游相似度入口。未改 API、SDK、数据库、原生端或合并写入逻辑。
+- people-preferences.spec.ts 在旧版复现顺序不符与缺页，增加回归并清理用例间页面拦截。Mac mini Vite、ESLint、Prettier、tsc、svelte-check 通过，Chromium 148.0.7778.96 模拟接口人物组 15 项通过。真实图库登录、实际合并、Safari 和原生端未验证。
+- 基于 NAS 已部署的 web-reframe-20261216 对应 Web 快照隔离构建，首次热替换仍返回旧首页并回退，重启 immich_server 后健康，1494 文件、线上人物页和合并 JS 摘要核验通过，未登录人物 API 返回 401。若顺序或翻页异常，恢复 web-merge-order-20261216/previous.tar.gz 并重启 API。清理本轮临时构建副本约 216 MiB。
+
 2026-12-16 | 摄影探索练习和本机样片对照
 - 来源 dev 74c933b46，沿用官方 v3.4.2，未同步上游。仅修改 WebUI 独立原型，加入案例首页、背景和取景练习、可取消筛选、本地样片读取和对照侧栏，修复盲选换图、撤销和图层状态。生产 Web、API、SDK、数据库、模型、摄影 DAG 和原生端保持原状。
 - Mac mini 本机 Vite 构建、Prettier、ESLint、svelte-check 通过。Chromium 148.0.7778.96 检查 42 个入口、27 个分类、960 至 2560 桌面宽度、主题、全屏、查看器返回、双图和四图对照，另用离线预览验证三组样片载入与盲选。离线查看器无实时通知，未检验算法准确率。样片和截图保存在仓库外。
