@@ -401,7 +401,6 @@ test('clearing a heading reloads the boundary and leaves no missing people', asy
   await page.getByRole('button', { name: 'album_heading_edit' }).click();
   await page.getByRole('button', { name: 'album_heading_clear' }).click();
   await expect(page.locator('h3')).toHaveCount(0);
-  await expect(cards.last()).toHaveAttribute('data-order-id', people[59].id);
   await cards.last().scrollIntoViewIfNeeded();
   await expect(cards).toHaveCount(85);
   expect(await cards.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).dataset.orderId))).toEqual(
@@ -758,4 +757,72 @@ test('hidden portraits are only requested through settings management', async ({
   await page.goto(Route.managePeople(true));
   await expect(page.getByRole('button', { name: 'hide_named_person' })).toHaveCount(1);
   expect(queries.at(-1)).toContain('isHidden=true');
+});
+
+test('directory pages jump to the last person and reset after sorting', async ({ page, api }) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const people = Array.from({ length: 1003 }, (_, i) => factory.person({ name: 'P' + i }));
+  await page.route('**/api/people?*', (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const size = Number(q.get('size')),
+      n = Number(q.get('page'));
+    const results = people.slice((n - 1) * size, n * size);
+    return route.fulfill({
+      json: { people: results, hidden: 0, total: people.length, hasNextPage: n * size < people.length },
+    });
+  });
+  await page.goto(Route.people());
+  const cards = page.locator('[data-order-id]');
+  await expect(cards).toHaveCount(100);
+  await page.getByRole('button', { name: 'people_page_next' }).last().click();
+  await expect(cards.first()).toHaveAttribute('data-order-id', people[100].id);
+  await expect(cards.first()).toBeInViewport();
+  await page.getByRole('combobox', { name: 'people_page_jump' }).first().selectOption('11');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.last()).toHaveAttribute('data-order-id', people.at(-1)!.id);
+  api.on({ getPerson: () => ({ json: people[1000] }), getPersonStatistics: () => ({ json: { assets: 0 } }) });
+  await cards.first().locator('a').click();
+  await expect(page).toHaveURL(new RegExp(people[1000].id));
+  await page.getByRole('button', { name: 'close', exact: true }).first().click();
+  await expect(page).toHaveURL(/peoplePage=11/);
+  await expect(cards).toHaveCount(3);
+  await page.reload();
+  await expect(cards).toHaveCount(3);
+  await page.getByRole('combobox', { name: 'people', exact: true }).selectOption('custom');
+  await expect(cards.first()).toHaveAttribute('data-order-id', people[0].id);
+  await expect(page).not.toHaveURL(/peoplePage/);
+});
+
+test('grouped directory keeps headings together and pages only ungrouped portraits across API boundaries', async ({
+  page,
+  api,
+}) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const people = Array.from({ length: 613 }, (_, i) => factory.person({ name: 'P' + i }));
+  const headings = Object.fromEntries(people.slice(0, 13).map((p, i) => [p.id, i < 6 ? 'A' : 'B']));
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => route.fulfill({ json: headings }));
+  await page.route('**/api/people?*', (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const n = Number(q.get('page')),
+      size = Number(q.get('size'));
+    return route.fulfill({
+      json: { people: people.slice((n - 1) * size, n * size), total: 613, hidden: 0, hasNextPage: n * size < 613 },
+    });
+  });
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const ungrouped = page.locator('[data-order-target="group:"] [data-order-id]');
+  await expect(ungrouped).toHaveCount(100);
+  await page.getByRole('button', { name: 'album_heading_set' }).click();
+  await ungrouped.first().locator('[aria-pressed]').click();
+  await page.getByRole('combobox', { name: 'people_page_jump' }).first().selectOption('6');
+  await expect(ungrouped.first()).toHaveAttribute('data-order-id', people[513].id);
+  await expect(ungrouped.first()).toBeInViewport();
+  await expect(ungrouped.last()).toHaveAttribute('data-order-id', people[612].id);
+  await ungrouped.first().locator('[aria-pressed]').click();
+  await expect(page.getByRole('button', { name: 'album_heading_set (2)' })).toBeVisible();
+  await expect(page.locator('[data-order-target="group:A"] [data-order-id]')).toHaveCount(6);
+  await expect(page.locator('[data-order-target="group:B"] [data-order-id]')).toHaveCount(7);
+  await page.getByRole('button', { name: 'people_page_previous' }).first().click();
+  await expect(ungrouped.first()).toHaveAttribute('data-order-id', people[413].id);
+  await expect(ungrouped.last()).toHaveAttribute('data-order-id', people[512].id);
 });

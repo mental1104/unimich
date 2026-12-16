@@ -5,7 +5,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import RatingFilter from '#lib/components/album-page/RatingFilter.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import { QueryParameter, SessionStorageKey } from '#lib/constants.ts';
+  import { QueryParameter } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
@@ -13,7 +13,6 @@
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
   import { searchDirectoryPeople } from '#lib/queries/people-directory.ts';
   import {
-    getOrderedPeople as getAllPeople,
     savePeopleHeadings,
     savePeopleOrder,
     setIgnoredPeople,
@@ -24,7 +23,6 @@
   import { handleUpdatePersonName } from '#lib/services/person.service.ts';
   import { customPeopleOrders, locale } from '#lib/stores/preferences.store.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
-  import { handlePromiseError } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
   import { cardReorder, moveCard, orderCards, type InsertSide } from '#lib/utils/card-order.ts';
@@ -33,7 +31,7 @@
   import { getClusterGroupUsers, getPerson, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
   import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiDragVertical, mdiPencilOutline, mdiTune } from '@mdi/js';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -62,25 +60,20 @@
     cancelSelection();
     preferences.saveRatings(next);
     const url = new URL(page.url.href);
+    url.searchParams.delete('peoplePage');
     url.searchParams.set('ratings', next.length > 0 ? encodeRatings(next) : 'all');
     await goto(url, { reset: false, replace: true });
-    currentPage = 1;
-    nextPage = data.people.hasNextPage ? 2 : null;
   }
   let searchName = $state('');
   let newName = $state('');
-  let currentPage = $state(1);
-  let nextPage = $derived(data.people.hasNextPage ? 2 : null);
   $effect(() => {
-    currentPage = 1;
     searchName = data.filter.name ?? '';
-    cancelSelection();
+    if (!untrack(() => paging)) cancelSelection();
   });
   let personMerge1 = $state<PersonResponseDto>();
   let personMerge2 = $state<PersonResponseDto>();
   let potentialMergePeople: PersonResponseDto[] = $state([]);
   let editingPerson: PersonResponseDto | null = $state(null);
-  let innerHeight = $state(0);
 
   let clusterGroupUsers: UserResponseDto[] = $state([]);
 
@@ -103,91 +96,18 @@
     }),
   );
 
-  const loadInitialScroll = () =>
-    new Promise<void>((resolve) => {
-      // Load up to previously loaded page when returning.
-      const scope = data;
-      let newNextPage = sessionStorage.getItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
-      if (newNextPage && nextPage) {
-        let startingPage = nextPage,
-          pagesToLoad = Number.parseInt(newNextPage) - nextPage;
-
-        if (pagesToLoad) {
-          handlePromiseError(
-            Promise.all(
-              Array.from({ length: pagesToLoad }, (_, i) => {
-                return getAllPeople(
-                  {
-                    withHidden: false,
-                    ratings: encodeRatings(ratings),
-                    page: startingPage + i,
-                    ...data.filter,
-                  },
-                  scope.custom,
-                  scope.ignored,
-                );
-              }),
-            ).then((pages) => {
-              if (scope !== data || nextPage !== startingPage) return resolve();
-              for (const page of pages) {
-                people = [...new Map([...people, ...page.people].map((p) => [p.id, p])).values()];
-              }
-              currentPage = startingPage + pagesToLoad - 1;
-              nextPage = pages.at(-1)?.hasNextPage ? startingPage + pagesToLoad : null;
-              resolve(); // wait until extra pages are loaded
-            }),
-          );
-        } else {
-          resolve();
-        }
-        sessionStorage.removeItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
-      } else {
-        resolve();
-      }
-    });
-
-  const loadNextPage = async () => {
-    if (!nextPage) {
-      return;
-    }
-
-    try {
-      const scope = data;
-      const requested = nextPage;
-      const { people: newPeople, hasNextPage } = await getAllPeople(
-        {
-          withHidden: false,
-          ratings: encodeRatings(ratings),
-          page: nextPage,
-          ...data.filter,
-        },
-        scope.custom,
-        scope.ignored,
-      );
-      if (scope !== data || requested !== nextPage) return;
-      people = [...new Map([...people, ...newPeople].map((p) => [p.id, p])).values()];
-      if (nextPage !== null) {
-        currentPage = nextPage;
-      }
-      nextPage = hasNextPage ? nextPage + 1 : null;
-    } catch (error) {
-      handleError(error, $t('errors.failed_to_load_people'));
-    }
-  };
-
   const handleSearchByName = async () => {
     const url = new URL(page.url.href);
+    url.searchParams.delete('peoplePage');
     const getSearchedPeople = url.searchParams.get(QueryParameter.SEARCHED_PEOPLE);
     if (getSearchedPeople !== searchName) {
       cancelSelection();
-      currentPage = 1;
       if (searchName) {
         url.searchParams.set(QueryParameter.SEARCHED_PEOPLE, searchName);
       } else {
         url.searchParams.delete(QueryParameter.SEARCHED_PEOPLE);
       }
       await goto(url, { reset: false, replace: true, refreshAll: true });
-      nextPage = data.people.hasNextPage ? 2 : null;
     }
   };
 
@@ -238,6 +158,7 @@
     }
 
     const url = new URL(page.url.href);
+    url.searchParams.delete('peoplePage');
     cancelSelection();
     for (const [key, value] of [
       [QueryParameter.SHARED_BY_ID, filter.sharedById],
@@ -252,12 +173,12 @@
     }
 
     await goto(url, { reset: false });
-    currentPage = 1;
-    nextPage = data.people.hasNextPage ? 2 : null;
   };
 
   let people = $derived(data.people.people);
-  const { ManageAccess } = $derived(getPeopleUserActions($t, clusterGroupUsers, nextPage ? undefined : people));
+  const { ManageAccess } = $derived(
+    getPeopleUserActions($t, clusterGroupUsers, data.people.hasNextPage || data.current > 1 ? undefined : people),
+  );
 
   const filteredPeople = $derived(people.filter((person) => !person.isHidden));
   const order = $derived($customPeopleOrders[authManager.user.id] ?? []);
@@ -281,8 +202,6 @@
       if (scope !== data) return;
       cancelSelection();
       await goto(page.url.href, { replace: true, reset: false, refreshAll: true });
-      currentPage = 1;
-      nextPage = data.people.hasNextPage ? 2 : null;
     } catch (error) {
       handleError(error, $t('errors.unable_to_save_settings'));
     } finally {
@@ -291,12 +210,11 @@
   }
   async function changeSort(custom: boolean) {
     const url = new URL(page.url.href);
+    url.searchParams.delete('peoplePage');
     if (custom) url.searchParams.set('peopleSort', 'custom');
     else url.searchParams.delete('peopleSort');
     cancelSelection();
     await goto(url, { replace: true, reset: false });
-    currentPage = 1;
-    nextPage = data.people.hasNextPage ? 2 : null;
   }
   const sections = $derived(peopleSections(visiblePeople, data.custom ? headings : undefined, headingOrder));
   // 所有小标题也包含未加载或被搜索条件过滤的人物所属的组。
@@ -318,8 +236,6 @@
       await savePeopleHeadings(authManager.user.id, { headingOrder: JSON.stringify(next) });
       if (data !== scope) return;
       headingOrder = next;
-      // 最后一组可能只加载了一部分，换序后重新确定分页边界。
-      if (nextPage && sections.ungrouped.length === 0) await refreshGroups();
     } catch (error) {
       handleError(error, $t('album_heading_order_failed'));
     } finally {
@@ -378,11 +294,9 @@
     await refreshGroups();
   }
   async function refreshGroups() {
-    // 改组后分页边界可能变化，重新取第一页，防止后续滚动漏掉人物。
-    if (nextPage) {
+    // 分组数量改变会移动未分组的分页边界。
+    if (data.people.hasNextPage || data.batches > 1 || data.current > 1) {
       await goto(page.url.href, { replace: true, reset: false, refreshAll: true });
-      currentPage = 1;
-      nextPage = data.people.hasNextPage ? 2 : null;
     }
   }
   async function moveToHeading(ids: string[], to: string, placement?: PeoplePlacement) {
@@ -431,7 +345,32 @@
       ),
     );
   }
-  let countVisiblePeople = $derived(data.people.total - data.people.hidden);
+
+  const countVisiblePeople = $derived(data.people.total - data.people.hidden);
+  const groupedCount = $derived(visiblePeople.length - sections.ungrouped.length);
+  const total = $derived(Math.max(0, countVisiblePeople - groupedCount));
+  const pages = $derived(Math.max(1, Math.ceil(total / data.pageSize)));
+  const current = $derived(Math.min(data.current, pages));
+  const start = $derived((current - 1) * data.pageSize);
+  const membersOnPage = $derived(
+    data.custom ? sections.ungrouped.slice(start, start + data.pageSize) : sections.ungrouped,
+  );
+  let pageTop: HTMLElement | undefined = $state();
+  let paging = $state(false);
+  async function changePage(target: number) {
+    if (paging || savingHeadings || target < 1 || target > pages || target === current) return;
+    const url = new URL(page.url.href);
+    if (target === 1) url.searchParams.delete('peoplePage');
+    else url.searchParams.set('peoplePage', String(target));
+    paging = true;
+    try {
+      await goto(url, { reset: false, replace: true });
+      await tick();
+      pageTop?.scrollIntoView({ block: 'start' });
+    } finally {
+      paging = false;
+    }
+  }
 
   const onNameChangeInputFocus = (person: PersonResponseDto) => {
     editingPerson = person;
@@ -500,25 +439,12 @@
   };
 </script>
 
-<svelte:window bind:innerHeight />
-
 <OnEvents {onPersonUpdate} />
 
 <UserPageLayout
   title={$t(data.ignored ? 'ignored_people' : 'people')}
   description={countVisiblePeople === 0 && !searchName ? undefined : `(${countVisiblePeople.toLocaleString($locale)})`}
-  {@attach scrollMemory({
-    routeStartsWith: Route.people(),
-    beforeSave: () => {
-      if (currentPage) {
-        sessionStorage.setItem(SessionStorageKey.INFINITE_SCROLL_PAGE, currentPage.toString());
-      }
-    },
-    beforeClear: () => {
-      sessionStorage.removeItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
-    },
-    beforeScroll: loadInitialScroll,
-  })}
+  {@attach scrollMemory({ routeStartsWith: Route.people() })}
 >
   {#snippet buttons()}
     {#if data.ignored}<Button size="small" variant="outline" onclick={() => goto(Route.people())}>{$t('people')}</Button
@@ -610,6 +536,11 @@
           >{$t(data.custom ? 'album_heading_set' : 'select_people') +
             (data.custom ? ' · ' + $t('ignore_people') : '')}</Button
         >
+        {#if groupedCount > 0 && total > 0}<Button
+            size="small"
+            variant="ghost"
+            onclick={() => pageTop?.scrollIntoView({ block: 'start' })}>{$t('ungrouped')} ({total}) ↓</Button
+          >{/if}
         {#if data.custom && !data.headings}<span role="alert">{$t('errors.something_went_wrong')}</span>
         {:else if data.custom && visiblePeople.length > 1}<span class="text-sm text-subtle"
             >{$t('drag_to_reorder')}</span
@@ -620,16 +551,15 @@
   {#if countVisiblePeople > 0}
     <div class="people-directory" use:cardReorder={draggable ? movePerson : undefined}>
       <div data-heading-list={authManager.user.id}>
-        {#each sections.titles as title, index (title)}
-          {@render section(
-            title,
-            sections.groups.get(title)!,
-            index === sections.titles.length - 1 && sections.ungrouped.length === 0,
-          )}
+        {#each sections.titles as title (title)}
+          {@render section(title, sections.groups.get(title)!)}
         {/each}
       </div>
       {#if sections.ungrouped.length || sections.titles.length === 0}
-        {@render section('', sections.ungrouped, true)}
+        <div bind:this={pageTop} class="scroll-mt-20">
+          {@render section('', membersOnPage)}
+          {#if pages > 1}{@render pager()}{/if}
+        </div>
       {/if}
       {#if sections.titles.length > 0 && sections.ungrouped.length === 0}
         <div
@@ -640,7 +570,36 @@
         </div>
       {/if}
     </div>
-    {#snippet section(title: string, members: PersonResponseDto[], last: boolean)}
+    {#snippet pager()}
+      <nav
+        class="flex flex-wrap items-center justify-center gap-2 py-3 text-sm text-subtle tabular-nums"
+        aria-label={$t('people_page_jump')}
+      >
+        <span class="me-2">{start + 1}–{start + membersOnPage.length} / {total}</span>
+        <Button
+          size="small"
+          variant="outline"
+          disabled={paging || savingHeadings || current <= 1}
+          onclick={() => changePage(current - 1)}>{$t('people_page_previous')}</Button
+        >
+        <select
+          aria-label={$t('people_page_jump')}
+          class="rounded-lg border border-gray-200 bg-immich-bg px-2 py-1.5 text-sm text-primary dark:border-zinc-700 dark:bg-immich-dark-bg"
+          value={current}
+          disabled={paging || savingHeadings}
+          onchange={(event) => changePage(Number(event.currentTarget.value))}
+        >
+          {#each Array.from({ length: pages }) as _, i (i)}<option value={i + 1}>{i + 1} / {pages}</option>{/each}
+        </select>
+        <Button
+          size="small"
+          variant="outline"
+          disabled={paging || savingHeadings || current >= pages}
+          onclick={() => changePage(current + 1)}>{$t('people_page_next')}</Button
+        >
+      </nav>
+    {/snippet}
+    {#snippet section(title: string, members: PersonResponseDto[])}
       <div data-order-target={'group:' + title}>
         {#if title || sections.titles.length}
           <div class="mt-5 flex items-center gap-2">
@@ -671,14 +630,8 @@
             <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
           </div>
         {/if}
-        <PeopleInfiniteScroll
-          directory
-          {draggable}
-          pageKey={currentPage}
-          people={members}
-          hasNextPage={last && !!nextPage}
-          {loadNextPage}
-        >
+        {#if !title && pages > 1}{@render pager()}{/if}
+        <PeopleInfiniteScroll directory {draggable} people={members}>
           {#snippet children({ person })}
             <div class="relative">
               <div
@@ -686,7 +639,10 @@
                 class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
               >
                 {#if data.ignored}<a
-                    href={Route.viewPerson(person, { previousRoute: Route.ignoredPeople(), ratings: 'all' })}
+                    href={Route.viewPerson(person, {
+                      previousRoute: page.url.pathname + page.url.search,
+                      ratings: 'all',
+                    })}
                     ><PeoplePortrait {person} {hideNames} />{#if !hideNames && person.name}<p
                         class="mt-2 truncate text-center text-sm"
                       >

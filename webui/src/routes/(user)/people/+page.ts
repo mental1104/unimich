@@ -34,10 +34,45 @@ export const load = (async ({ url }) => {
     name: url.searchParams.get(QueryParameter.SEARCHED_PEOPLE) ?? undefined,
   };
   const ratings = ignored ? [] : browsePreferences('people').ratings(url.searchParams.get('ratings'));
-  const people = await getAllPeople({ withHidden: false, ...filter, ratings: encodeRatings(ratings) }, custom, ignored);
+
+  const pageSize = 100;
+  const requested = Number(url.searchParams.get('peoplePage'));
+  let current = Number.isSafeInteger(requested) && requested > 0 && requested <= 1_000_000 ? requested : 1;
+  const fetchPage = (page: number) =>
+    getAllPeople(
+      { withHidden: false, ...filter, ratings: encodeRatings(ratings), page, size: custom ? 500 : pageSize },
+      custom,
+      ignored,
+    );
+  let people = await fetchPage(custom ? 1 : current);
+  let batches = 1;
+  if (custom) {
+    // 服务端将所有可见分组排在未分组前。按实际返回的成员计数，避免已隐藏或被评分过滤的标题占位。
+    const seen = new Set(people.people.map((p) => p.id));
+    const ungrouped = (person: (typeof people.people)[number]) =>
+      !person.isHidden && (headings?.titles[person.id] ?? '') === '';
+    let count = people.people.filter((person) => ungrouped(person)).length;
+    while (people.hasNextPage && count < current * pageSize) {
+      const next = await fetchPage(++batches);
+      const fresh = next.people.filter((p) => !seen.has(p.id));
+      if (fresh.length === 0 && next.hasNextPage) throw new Error('People pagination did not advance');
+      for (const person of fresh) seen.add(person.id);
+      count += fresh.filter((person) => ungrouped(person)).length;
+      people = { ...next, people: [...people.people, ...fresh] };
+    }
+  } else {
+    const last = Math.max(1, Math.ceil((people.total - people.hidden) / pageSize));
+    if (current > last) {
+      current = last;
+      people = await fetchPage(current);
+    }
+  }
   const $t = await getFormatter();
 
   return {
+    current,
+    pageSize,
+    batches,
     ignored,
     custom,
     headings,
