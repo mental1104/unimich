@@ -41,6 +41,8 @@ func TestExploreDatabase(t *testing.T) {
 	id := func(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 	owner := id(500)
 	exec(t, fmt.Sprintf(`
+CREATE TEMP TABLE user_metadata("userId" uuid, key text, value jsonb);
+CREATE TEMP TABLE asset_face("assetId" uuid, "personGroupId" uuid, "deletedAt" timestamptz, "isVisible" bool);
 CREATE TEMP TABLE asset(n int, id uuid PRIMARY KEY, "ownerId" uuid, visibility text DEFAULT 'timeline',
  type text DEFAULT 'IMAGE', "deletedAt" timestamptz, status text DEFAULT 'active', "isOffline" bool DEFAULT false);
 INSERT INTO asset(n,id,"ownerId")
@@ -175,6 +177,45 @@ INSERT INTO album_asset SELECT b.id,a.id FROM album b JOIN asset a
 	}
 	// 专题缓存中的旧 ID 不能绕过本次读取权限。
 	pages(7, "", append(slices.Clone(portrait.ExploreIDs), id(258), id(260), id(262)), 213)
+
+	t.Run("person exclusions after catalog warmup", func(t *testing.T) {
+		before, _, err := s.semanticCovers(ctx, owner, 12)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cover := before.ExploreThemes["semantic:dog"].IDs[0]
+		exec(t, fmt.Sprintf(`INSERT INTO user_metadata VALUES
+ ('%[1]s','fork-browse:people-timeline','{"%[2]s":"true","%[3]s":"false"}'),
+ ('%[4]s','fork-browse:people-timeline','{"%[3]s":"true"}');
+ INSERT INTO asset_face SELECT id,'%[2]s',NULL,true FROM asset WHERE n IN(213,256) OR id='%[5]s';
+ INSERT INTO asset_face SELECT id,'%[3]s',NULL,true FROM asset;
+ INSERT INTO asset_face SELECT id,'%[2]s',now(),true FROM asset WHERE n=1;
+ INSERT INTO asset_face SELECT id,'%[2]s',NULL,false FROM asset WHERE n=2;`, owner, id(600), id(601), id(501), cover))
+		defer exec(t, "TRUNCATE pg_temp.asset_face,pg_temp.user_metadata")
+		topics, _ := collection(t, domain.ExploreQuery{Mode: "topics", Seed: 12})
+		dog := topics.ExploreThemes["semantic:dog"]
+		if dog.Total != 251 || len(dog.IDs) != 8 || slices.Contains(dog.IDs, cover) {
+			t.Fatal(dog)
+		}
+		visible, _ := collection(t, domain.ExploreQuery{Mode: "covers", Seed: 7})
+		if visible.ExploreThemes["all"].Total != 254 {
+			t.Fatal(visible)
+		}
+		ids, n := collection(t, domain.ExploreQuery{Mode: "ids", Theme: "portrait", Seed: 7})
+		if n != int64(visible.ExploreThemes["portrait"].Total) || slices.Contains(ids.ExploreIDs, id(213)) {
+			t.Fatal(n)
+		}
+		rows, total, err := s.explorePageIDs(ctx, owner, &domain.ExploreQuery{Mode: "page", Anchor: cover}, nil)
+		if err != nil || total != 254 || len(rows) != 101 || slices.Contains(rows, cover) {
+			t.Fatal(total, err)
+		}
+		exec(t, fmt.Sprintf(`UPDATE user_metadata SET value='{"%s":"false"}' WHERE "userId"='%s'`, id(600), owner))
+		checkIDs(t, pages(7, cover, nil, 257), 257)
+		restored, _ := collection(t, domain.ExploreQuery{Mode: "topics", Seed: 12})
+		if !slices.Equal(restored.ExploreThemes["semantic:dog"].IDs, before.ExploreThemes["semantic:dog"].IDs) {
+			t.Fatal("stale covers")
+		}
+	})
 
 	t.Run("vector", func(t *testing.T) {
 		if !vector {

@@ -16,6 +16,15 @@ import (
 const exploreVisible = `a."ownerId"=$1 AND a.visibility='timeline' AND a.type='IMAGE'
  AND a."deletedAt" IS NULL AND a.status='active' AND NOT a."isOffline"`
 
+// 人物排除在每次取结果时生效，不写入主题缓存。恢复显示时无需重建目录。
+const explorePeople = `NOT EXISTS (
+ SELECT FROM asset_face face
+ WHERE face."assetId"=a.id AND face."deletedAt" IS NULL AND face."isVisible"
+ AND face."personGroupId" IN (
+  SELECT pref.key::uuid FROM user_metadata m CROSS JOIN LATERAL jsonb_each_text(m.value) pref
+  WHERE m."userId"=$1 AND m.key='fork-browse:people-timeline' AND pref.value='true'
+ ))`
+
 var exploreNames = [...]string{"night", "portrait", "mountains", "snow", "water", "plants", "animals", "architecture", "food"}
 var exploreSamples = [...]string{"城市夜色", "人像照片", "山川与雪山", "", "江河湖海", "花草植物", "动物与飞鸟", "建筑与古迹", "美食与餐桌"}
 
@@ -208,7 +217,7 @@ func (s *MediaStore) buildExploreCatalog(ctx context.Context, owner string, q *d
 func (s *MediaStore) explorePageIDs(ctx context.Context, owner string, q *domain.ExploreQuery, ids []string) ([]string, int64, error) {
 	const query = `WITH scope AS MATERIALIZED (
  SELECT a.id::text AS id,hashtextextended(a.id::text,$2::bigint) AS h
- FROM asset a WHERE ` + exploreVisible + ` AND ($3::uuid[] IS NULL OR a.id=ANY($3::uuid[])))
+ FROM asset a WHERE ` + exploreVisible + ` AND ` + explorePeople + ` AND ($3::uuid[] IS NULL OR a.id=ANY($3::uuid[])))
  SELECT count(*), ARRAY(SELECT id FROM scope
  WHERE $4::text='' OR (id<>$5::text AND ($4=$5 OR (h,id)>(hashtextextended($4,$2::bigint),$4)))
  ORDER BY (id=$5::text) DESC,h,id LIMIT $6) FROM scope`
@@ -270,7 +279,7 @@ func (s *MediaStore) searchExplore(ctx context.Context, owner string, q *domain.
 
 // 每次只下发一小批轮播封面，总数独立统计；抽取范围包含全部有效图片。
 func (s *MediaStore) exploreCovers(ctx context.Context, owner string, seed uint32, catalog *exploreCatalog) (domain.SearchPage, int64, error) {
-	rows, err := s.pool.Query(ctx, `SELECT a.id::text FROM asset a WHERE `+exploreVisible+` ORDER BY hashtextextended(a.id::text,$2),a.id`, owner, int64(seed))
+	rows, err := s.pool.Query(ctx, `SELECT a.id::text FROM asset a WHERE `+exploreVisible+` AND `+explorePeople+` ORDER BY hashtextextended(a.id::text,$2),a.id`, owner, int64(seed))
 	if err != nil {
 		return domain.SearchPage{}, 0, err
 	}
@@ -318,7 +327,7 @@ func (s *MediaStore) semanticCovers(ctx context.Context, owner string, seed uint
 			terms = append(terms, c.ID)
 		}
 	}
-	rows, err := s.pool.Query(ctx, `SELECT term,count(*),(array_agg(id::text ORDER BY hashtextextended(id::text,$4),id))[1:8] FROM (`+semanticPhotos+`) hits GROUP BY term`, owner, terms, domain.SemanticModel, int64(seed))
+	rows, err := s.pool.Query(ctx, `SELECT term,count(*),(array_agg(id::text ORDER BY hashtextextended(id::text,$4),id))[1:8] FROM (`+semanticPhotos+`) a WHERE `+explorePeople+` GROUP BY term`, owner, terms, domain.SemanticModel, int64(seed))
 	if err != nil {
 		return domain.SearchPage{}, 0, err
 	}

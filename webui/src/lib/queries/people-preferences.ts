@@ -122,6 +122,9 @@ export async function togglePersonTimeline(id: string) {
     revisions.set(user, (revisions.get(user) ?? 0) + 1);
     exclusions.set(user, { ...exclusions.get(user), ...patch });
     queryClient.removeQueries({ queryKey: ['search', 'random-photos'], type: 'inactive' });
+    for (const key of ['explore-home', 'explore-topics', 'theme-counts']) {
+      queryClient.removeQueries({ queryKey: [key, user] });
+    }
   } catch {
     failed();
   } finally {

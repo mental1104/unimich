@@ -1,3 +1,8 @@
+2026-12-16 | Web 探索沿用个人排除人物设置
+- 来源 dev 65ecec222，沿用官方 v3.4.2，未同步上游。search_explore.go 在专题缓存之外按当前账号 people-timeline 偏好过滤有效、可见人脸，覆盖语义主题、轮播、封面、统计、分页和人像 ID。合照中命中任一排除人物即隐藏该照片。people-preferences.ts 在保存后清理个人探索缓存，更新英文和简繁中文菜单。保留原探索范围，不改普通相簿、人物归属、原片、官方 API、SDK、原生端或表结构。
+- Mac mini Web 3.4.2 生产构建、tsc、svelte-check、改动 TS 的 ESLint、Chromium 人物与探索模拟接口 30 项、Go HTTP 定向测试通过。search_explore_test.go 在隔离 PostgreSQL 17 和 linux/amd64 带 pgvector 的 17.11 上验证缓存后排除与恢复、合照、账号隔离、删除及不可见脸、封面补位、锚点、总数和分页。向量子项仅在后者执行。NAS API excludeexpl-1216-r2 镜像摘要、健康状态、/explore 入口 44feb3348297 和匿名探索请求 401 已核对。未验证真实账号交互、生产负载及原生客户端。
+- 异常时恢复 NAS web-excludeexpl-20261216/previous.tar.gz 及 excludeexpl-1216/previous.yml 并重建 API，保留偏好。清理本轮隔离源码、测试与传输文件及临时镜像，回收后 builder 导出残余 0，末次核验可用空间增加约 954 MB。
+
 2026-12-16 | Web 人物最近出镜排序和可选小标题
 - dev 08facdefc（隔离构建采用 600817860 加已上线并归入 08facdefc 的裁剪文件），沿用官方 v3.4.2，未同步上游。人物页默认平铺，右上角按 URL 切到自定义才加载个人顺序和小标题。复用 AlbumHeadingModal，多选设置、同名合并、整段改名和移除，保留段内拖动和未标注人物优先。更新 people 路由、个人偏好查询、三种文案和测试。
 - Go people 处理器、领域参数和 people.sql 通过现有 Fork 请求头 recent 按可见且符合星级的照片或视频最新 fileCreatedAt 分页，未指定该模式、相似度和 saved 请求保留原规则。个人 browse_snapshot 新增 people-headings 范围，按人物 ID 保存，不修改人脸归属。无数据库迁移、SDK 或原生客户端修改。
