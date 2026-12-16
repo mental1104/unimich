@@ -60,6 +60,7 @@ actor LibraryTransferQueue {
     private let nativeSessionIdentifier: String
     private let nativeTasksProvider: (@Sendable () async -> [URLSessionTask])?
     private var journal: LibraryTransferJournal
+    private var persistedJournal: LibraryTransferJournal?
     private var authorization: String?
     private var nativeTasks: [UUID: URLSessionTask] = [:]
     private var waiters: [UUID: [UUID: CheckedContinuation<Response, Error>]] = [:]
@@ -130,7 +131,9 @@ actor LibraryTransferQueue {
         self.rootURL = root
         journalURL = root.appending(path: "journal.json")
         do {
-            journal = try LibraryTransferJournal.load(from: journalURL)
+            let restored = try LibraryTransferJournal.load(from: journalURL)
+            journal = restored
+            persistedJournal = restored
         } catch {
             // Unknown native tasks will be cancelled during reconciliation. Never
             // infer account ownership from an unrecognized or corrupt journal.
@@ -1030,7 +1033,13 @@ actor LibraryTransferQueue {
     }
 
     private func persist() throws {
+        // 已完成响应的重放无需重写整份队列。落盘失败后必须允许下一次重试。
+        if persistedJournal == journal, FileManager.default.fileExists(atPath: journalURL.path) {
+            return
+        }
+        persistedJournal = nil
         try journal.save(to: journalURL)
+        persistedJournal = journal
     }
 
     private static func sameOrigin(_ url: URL?, _ endpoint: URL) -> Bool {

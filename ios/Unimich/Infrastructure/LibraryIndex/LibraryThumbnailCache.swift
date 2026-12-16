@@ -177,12 +177,15 @@ actor LibraryThumbnailCache {
         var successfulBytes: Int64 = 0
         var failures: [ThumbnailFailure] = []
         var lastProgressAt = Date.distantPast
+        // 每秒上报进度只需累计新入库的 ID，避免反复扫描整个图库。
+        var cachedCount = thumbnailIDs.intersection(metadataIDs).count
+        var metadataCachedCount = metadataIDs.intersection(eligibleIDs).count
         var currentProgress = WarmProgress(
             processedCount: 0,
             pendingCount: pending.count,
-            cachedCount: thumbnailIDs.intersection(metadataIDs).count,
+            cachedCount: cachedCount,
             thumbnailCachedCount: thumbnailIDs.count,
-            metadataCachedCount: metadataIDs.intersection(eligibleIDs).count,
+            metadataCachedCount: metadataCachedCount,
             cachedBytes: existingBytes,
             eligibleCount: assets.count,
             failures: []
@@ -245,13 +248,22 @@ actor LibraryThumbnailCache {
                 if let record = result.thumbnailRecord {
                     try await store.upsert(derivatives: [record], scope: scope)
                     try Task.checkCancellation()
-                    thumbnailIDs.insert(record.assetID)
+                    if thumbnailIDs.insert(record.assetID).inserted, metadataIDs.contains(record.assetID) {
+                        cachedCount += 1
+                    }
                     successfulBytes += record.byteCount
                 }
                 if let detail = result.assetDetail {
                     try await store.upsert(assetDetail: detail, scope: scope)
                     try Task.checkCancellation()
-                    metadataIDs.insert(detail.id)
+                    if metadataIDs.insert(detail.id).inserted {
+                        if eligibleIDs.contains(detail.id) {
+                            metadataCachedCount += 1
+                        }
+                        if thumbnailIDs.contains(detail.id) {
+                            cachedCount += 1
+                        }
+                    }
                 }
                 if let id = result.thumbnailRecord?.assetID ?? result.assetDetail?.id,
                    thumbnailIDs.contains(id), detailSource == nil || metadataIDs.contains(id)
@@ -270,9 +282,9 @@ actor LibraryThumbnailCache {
                 currentProgress = .init(
                     processedCount: processedCount,
                     pendingCount: pending.count,
-                    cachedCount: thumbnailIDs.intersection(metadataIDs).count,
+                    cachedCount: cachedCount,
                     thumbnailCachedCount: thumbnailIDs.count,
-                    metadataCachedCount: metadataIDs.intersection(eligibleIDs).count,
+                    metadataCachedCount: metadataCachedCount,
                     cachedBytes: existingBytes + successfulBytes,
                     eligibleCount: assets.count,
                     failures: failures

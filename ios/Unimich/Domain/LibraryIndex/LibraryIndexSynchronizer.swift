@@ -329,7 +329,9 @@ actor LibraryIndexSynchronizer {
             }
 
             // 完整索引仅在前后权限一致、月份数量及本轮内容均未变时复用，不能将部分索引升级为完整。
-            if mode == .incremental, usesOrdinaryReader, completeCertificate, deferredBucketReadCount == 0,
+            // 推送要求强制读取受影响月份，但重复通知不需要重写未变的代际。
+            if mode == .incremental, dateProjections.isEmpty, !needsFreshPartnerRead, !forceFreshAllMonths,
+               completeCertificate, deferredBucketReadCount == 0,
                let previous, previous.syncState.historicalCursor == nil, previous.syncState.lastError == nil,
                previous.syncState.expectedAssetCount == expectedCount, previous.assets.count == expectedCount,
                let partnerPolicy, let policyReader, let certificateStore,

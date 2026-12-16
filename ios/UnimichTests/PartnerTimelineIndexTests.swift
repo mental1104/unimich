@@ -20,6 +20,25 @@ nonisolated struct PartnerTimelineIndexTests {
         #expect(second.indexedAssetCount == first.indexedAssetCount)
     }
 
+    @Test func duplicateNotificationChecksFreshMonthBeforeReusingGeneration() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        let source = try PartnerIndexSource(scope: fixture.scope, buckets: partnerIndexBuckets(partnerEnabled: true), enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        await source.clearReads()
+        let duplicate = try await sync.synchronizeRecent(scope: fixture.scope, changedIDs: [partnerIndexRemoteAsset])
+        #expect(await source.reads().contains("fresh:\(partnerIndexOldMonth)"))
+        #expect(duplicate.generation == first.generation)
+
+        try await source.replace(buckets: partnerIndexBuckets(partnerEnabled: false), enabled: true)
+        let changed = try await sync.synchronizeRecent(scope: fixture.scope, changedMonths: ["2019-06"])
+        #expect(changed.generation != first.generation)
+        let snapshot = try #require(try await store.snapshot(scope: fixture.scope))
+        #expect(snapshot.assets.contains { $0.id == partnerIndexOwnAsset })
+        #expect(!snapshot.assets.contains { $0.id == partnerIndexRemoteAsset })
+    }
+
     /// 第三个旧月总数不变但成员换人，开启和关闭都必须fresh重读；证书、旧GET退休及accepted真实目录一致。
     @Test(arguments: [false, true])
     func equalCountHistoricalMembersChangeWithThePolicy(_ initiallyEnabled: Bool) async throws {

@@ -96,8 +96,8 @@ nonisolated struct LibraryTransferDeliveryCursor {
 
 /// Durable request identities and responses. Opaque export resume data may
 /// contain request headers; the journal uses protected, backup-excluded storage.
-nonisolated struct LibraryTransferJournal: Codable, Sendable {
-    struct Job: Codable, Sendable {
+nonisolated struct LibraryTransferJournal: Codable, Equatable, Sendable {
+    struct Job: Codable, Equatable, Sendable {
         enum State: String, Codable { case queued, running, paused, completed, failed }
         let id: UUID
         let owner: LibraryTransferOwner

@@ -270,6 +270,26 @@ struct TimelineReadContractTests {
         )
     }
 
+    @Test func utcMillisecondsPreserveExactRevisionAndFallback() throws {
+        let decoder = ImmichDateTranscoder()
+        let legacy = ISO8601DateFormatter()
+        legacy.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        for prefix in ["1969-12-31T23:59:59", "2001-01-01T00:00:00", "2024-02-29T23:59:59", "2026-12-16T08:00:00"] {
+            for ms in 0 ..< 1000 {
+                let stamp = String(format: "%@.%03dZ", prefix, ms)
+                let expected = try #require(legacy.date(from: stamp))
+                #expect(try decoder.decode(stamp) == expected)
+            }
+        }
+        for stamp in ["2026-12-16T08:00:00.123456Z", "2026-12-16T08:00:00.123+08:00"] {
+            #expect(try decoder.decode(stamp) == legacy.date(from: stamp))
+        }
+        for boundary in ["2026-02-30T10:00:00.000Z", "2026-04-31T10:00:00.000Z"] {
+            #expect((try? decoder.decode(boundary)) == legacy.date(from: boundary))
+        }
+        #expect(throws: DecodingError.self) { try decoder.decode("2026-12-16T23:59:60.000Z") }
+    }
+
     @Test func acceptsImmichDateVariantsAndTreatsTimezoneLessTimelineDatesAsUTC() throws {
         let transcoder = ImmichDateTranscoder()
         let wholeSeconds = try transcoder.decode("2026-09-01T00:00:00Z")
