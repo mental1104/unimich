@@ -567,7 +567,7 @@
             var rows: [[String: Any]] = [], reports: [[String: Any]] = []
             func sample(_ phase: String, leg: Int) {
                 let viewport = collection.bounds.inset(by: collection.adjustedContentInset)
-                var total = 0, ready = 0, retry = 0
+                var total = 0, ready = 0, retry = 0, previews = 0
                 var loadStates: [String: Int] = [:], sources: [String: Int] = [:]
                 var engineCounts: (running: Int, queued: Int, demand: Int)?
                 for case let cell as TimelineSemanticCollectionCell in collection.visibleCells {
@@ -580,13 +580,15 @@
                     engineCounts = thumbnail.diagnosticEngineCounts ?? engineCounts
                     if thumbnail.diagnosticHasImage {
                         ready += 1
+                    } else if thumbnail.diagnosticHasPreview {
+                        previews += 1
                     }
                     if thumbnail.diagnosticShowsRetry {
                         retry += 1
                     }
                 }
                 rows.append(["leg": leg, "phase": phase, "milliseconds": Date().timeIntervalSince(startedAt) * 1000,
-                             "visible": total, "decoded": ready, "retry": retry, "loadStates": loadStates, "sources": sources,
+                             "visible": total, "decoded": ready, "preview": previews, "retry": retry, "loadStates": loadStates, "sources": sources,
                              "engineRunning": engineCounts?.running ?? 0, "engineQueued": engineCounts?.queued ?? 0,
                              "engineDemand": engineCounts?.demand ?? 0])
             }

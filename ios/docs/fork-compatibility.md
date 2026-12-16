@@ -1,3 +1,10 @@
+## 2026-12-16 iOS 时间线双向滑动预览和分页保护
+- 基于 dev 69e7cc5e0，验证期间 dev 前进，沿用 Immich v3.4.2 与 Remmich 86410ce84 客户端基线，未同步上游。TimelineSemanticCollectionView 将相邻预取扩展至上下各 1.25 屏，快速滚动时把合并更新间隔从 120 ms 调到 50 ms，朝历史方向拖动时提前检查两屏范围和系统预测落点。MediaLibraryController 在 144 项预取预算内先排 48 个屏外候选，保持可见请求优先、共 6 个加载槽、推测请求最多 2 个。
+- ImmichThumbnail 优先复用内存图和交接图，未命中时按已有 ThumbHash 计算 3×3 低频背景，复用或加载完成即清除。LiveDeviceAcceptanceProbe 将预览与真实图像分别计数。LibraryIndexSynchronizer 和 LibraryIndexController 在通知核对完整、权限已确认且沿用同一代际时保留分页窗口。未增加文件、请求协议或数据库迁移，保留来源校验与显式刷新。
+- Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 23 组 270 项通过，覆盖预览生命周期、双向预取、重复通知和索引变化。SwiftFormat 检查 10 文件通过。复用约 1.9 GiB 隔离构建目录，覆盖中间截图，保留本轮旧版对照包与测量证据。
+- iPhone 18 Pro 模拟器已有 157986 条索引，冷启动进程、保留磁盘缓存，各两轮 UIKit 目标 3 屏和 8 屏往返。前后各 3605 个移动窗口格次，空白从 876 降至 0，清晰图从 2729 增至 2774，其余 831 为预览。8 屏返回清晰率 56.9% → 55.1%，未证明回滑清晰图更快。新版稳定窗口 6400 格次均有清晰图，两轮目录都从 110 增至 590。约一分钟 CPU 秒 18.05/17.88 → 21.92/17.17，峰值 RSS MiB 561/565 → 659/555，最长帧间隔 ms 57.5/70.9 → 60.7/47.5。iPhone 17e 和 iPad Pro 13 英寸 M5 仅检查合成图库布局。
+- 中间版一次分页检查跳至全库，同一代际重新发布已有保护，首次触发原因未确认。最终版首次复测调用栈仍见后台同步读取 SQLite 快照，目录分页不能保证所有同步均无整库读取。无效或缺少 ThumbHash 时仍可能空白。未验证真机温升、功耗、手指拖动、冷磁盘、弱网及其他客户端。若出现错图、漏更新或滚动退化，回退本提交并重装，保留本地数据。
+
 ## 2026-12-16 iOS 图库首屏与历史分页、增量核对和自动预缓存
 
 - 基于 dev 9936a3c28，未合入上游。保留 Immich v3.4.2 协议，调整 Remmich 86410ce84 的首屏展示后自动加载全部历史行为。AppSessionController、PhotosTimelineStore、PhotosView、TimelineSemanticCollectionView 改为首屏后等待浏览需求，照片和视频按日、拍摄时间、资产 ID 续读，每页最多 240 条。LibraryIndexController 校验账号、会话、游标和索引版本，保留翻页锚点和当前已加载的历史。LiveDeviceAcceptanceProbe 记录滚动前后目录规模。

@@ -186,6 +186,7 @@ struct NativeGridThumbnail: UIViewRepresentable {
     let didLoad: (ImageResponse, Bool) -> Void
     let didFail: (any Error) -> Void
     var engine: ThumbnailEngine?
+    var thumbhash: String?
 
     func makeUIView(context _: Context) -> NativeGridThumbnailView {
         NativeGridThumbnailView()
@@ -197,6 +198,62 @@ struct NativeGridThumbnail: UIViewRepresentable {
 
     static func dismantleUIView(_ view: NativeGridThumbnailView, coordinator _: ()) {
         view.cancel()
+    }
+}
+
+/// 只取 ThumbHash 每通道的均值和两个一阶分量，生成九个色点交给图层插值。
+/// 仅用于等待缩略图时的背景，不缓存、不参与交接和加载完成回调。
+nonisolated enum TimelineThumbhashPreview {
+    static func image(_ encoded: String?) -> CGImage? {
+        guard let encoded, encoded.utf8.count <= 48, let bytes = Data(base64Encoded: encoded), bytes.count >= 6 else { return nil }
+        let color = Int(bytes[0]) | Int(bytes[1]) << 8 | Int(bytes[2]) << 16
+        let shape = Int(bytes[3]) | Int(bytes[4]) << 8
+        let hasAlpha = color & 0x800000 != 0
+        let long = hasAlpha ? 5 : 7
+        let short = shape & 7
+        guard short > 0, short <= long else { return nil }
+        let landscape = shape & 0x8000 != 0
+        let width = landscape ? long : max(3, short)
+        let height = landscape ? max(3, short) : long
+        // 亮度系数按三角形逐行打包，后面是两个色度通道及可选的透明度。
+        var count = -1
+        for row in 1 ... height {
+            count += (width * row + height - 1) / height
+        }
+        let start = hasAlpha ? 6 : 5
+        let total = count + 10 + (hasAlpha ? 14 : 0)
+        guard bytes.count == start + (total + 1) / 2 else { return nil }
+        func coefficient(_ index: Int) -> Double {
+            let nibble = (bytes[start + index / 2] >> (index % 2 * 4)) & 15
+            return (Double(nibble) / 7.5 - 1) * 2
+        }
+        let l = Double(color & 63) / 63
+        let p = Double((color >> 6) & 63) / 31.5 - 1
+        let q = Double((color >> 12) & 63) / 31.5 - 1
+        let ls = Double((color >> 18) & 31) / 31
+        let ps = Double((shape >> 3) & 63) * 1.25 / 63
+        let qs = Double((shape >> 9) & 63) * 1.25 / 63
+        let lx = coefficient(0) * ls, ly = coefficient(width - 1) * ls
+        let px = coefficient(count) * ps, py = coefficient(count + 2) * ps
+        let qx = coefficient(count + 5) * qs, qy = coefficient(count + 7) * qs
+        let basis = [0.8660254, 0, -0.8660254]
+        var pixels = Data(capacity: 36)
+        for y in basis {
+            for x in basis {
+                let light = l + x * lx + y * ly
+                let blue = light - (p + x * px + y * py) * 2 / 3
+                let difference = q + x * qx + y * qy
+                let red = (3 * light - blue + difference) / 2
+                pixels.append(UInt8(clamping: Int(red * 255)))
+                pixels.append(UInt8(clamping: Int((red - difference) * 255)))
+                pixels.append(UInt8(clamping: Int(blue * 255)))
+                pixels.append(255)
+            }
+        }
+        guard let provider = CGDataProvider(data: pixels as CFData) else { return nil }
+        return CGImage(width: 3, height: 3, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 12,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }
 
@@ -216,6 +273,10 @@ struct NativeGridThumbnail: UIViewRepresentable {
         /// 仅供匿名可见窗口计数；直接读取当前像素视图，不以旧回调/缓存记录冒充已显示。
         var diagnosticHasImage: Bool {
             imageView.image != nil
+        }
+
+        var diagnosticHasPreview: Bool {
+            imageView.image == nil && layer.contents != nil
         }
 
         var diagnosticShowsRetry: Bool {
@@ -307,13 +368,14 @@ struct NativeGridThumbnail: UIViewRepresentable {
             ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.configure")
         #endif
         let request = value.request
-        let next = "\(request?.imageID ?? "missing")|\(request?.options.rawValue ?? 0)|\(String(describing: request?.thumbnail))|\(ObjectIdentifier(value.pipeline))"
+        let next = "\(value.assetID)|\(request?.imageID ?? "missing")|\(request?.options.rawValue ?? 0)|\(String(describing: request?.thumbnail))|\(ObjectIdentifier(value.pipeline))"
         configuration = value
         imageView.contentMode = value.contentMode == .fill ? .scaleAspectFill : .scaleAspectFit
         layer.cornerRadius = value.cornerRadius
         if identity != next {
             cancel(); identity = next; finished = false; retries = 0
             lastResponse = nil
+            layer.contents = nil
             imageView.image = value.placeholder
             retryButton.isHidden = true
         }
@@ -345,6 +407,7 @@ struct NativeGridThumbnail: UIViewRepresentable {
             // install its next request later in the frame.
             configuration = nil
             identity = nil
+            layer.contents = nil
             lastResponse = nil
             imageView.image = nil
             retryButton.isHidden = true
@@ -405,6 +468,7 @@ struct NativeGridThumbnail: UIViewRepresentable {
            let image = value.pipeline.cache.cachedImage(for: request, caches: [.memory]), !image.isPreview
         {
             finished = true
+            layer.contents = nil
             imageView.image = image.image
             let response = ImageResponse(container: image, request: request, cacheType: .memory)
             lastResponse = response
@@ -418,6 +482,9 @@ struct NativeGridThumbnail: UIViewRepresentable {
                 value.didLoad(response, isScrolling)
             }
             return
+        }
+        if imageView.image == nil, layer.contents == nil {
+            layer.contents = TimelineThumbhashPreview.image(value.thumbhash)
         }
         #if DEBUG
             diagnosticTaskPhase = "scheduled"
@@ -440,6 +507,7 @@ struct NativeGridThumbnail: UIViewRepresentable {
                 guard canLoad else { return }
                 finished = true
                 lastResponse = response
+                layer.contents = nil
                 imageView.image = response.image
                 #if DEBUG
                     ThumbnailStageDiagnostics.shared?.record(assetID: value.assetID, stage: "view.delivered")

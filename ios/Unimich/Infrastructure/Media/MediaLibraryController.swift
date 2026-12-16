@@ -2709,19 +2709,18 @@ final class MediaLibraryController {
         func appendUnique(_ assets: ArraySlice<TimelineAssetSummary>, until limit: Int) {
             for asset in assets {
                 guard result.count < limit else { break }
-                if seen.insert(asset.id).inserted { result.append(asset) }
+                if seen.insert(asset.id).inserted {
+                    result.append(asset)
+                }
             }
         }
         let visible = plan.viewportAssets[...]
         let newest = plan.newestAssets.prefix(48)
-        let firstBudget = 144 - min(48, plan.prefetchAssets.count)
-        appendUnique(visible, until: firstBudget)
-        appendUnique(newest, until: firstBudget)
-        appendUnique(plan.prefetchAssets[...], until: 144)
-        if result.count < 144 {
-            appendUnique(visible, until: 144)
-            appendUnique(newest, until: 144)
-        }
+        // 先准备运动方向和折返一侧的相邻行，避免重复预热已在显示的格子阻塞下一屏。
+        appendUnique(plan.prefetchAssets.prefix(48), until: 48)
+        appendUnique(visible, until: 144)
+        appendUnique(newest, until: 144)
+        appendUnique(plan.prefetchAssets.dropFirst(48), until: 144)
         return result
     }
 

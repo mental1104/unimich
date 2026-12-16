@@ -1503,7 +1503,8 @@ final class LibraryIndexController {
                 try await validateDateContext?()
                 guard currentRunID == runID else { return }
                 publish(result, force: false)
-                if unchanged == nil {
+                let keepsWindow = unchanged != nil || result.preservesOpeningWindow(generation: timelineWindows[.photos]?.generation)
+                if !keepsWindow {
                     // 最新月份已原子accept后立即交付页面，不等待历史、统计、压缩和图片预热。
                     if let snapshot = try? await store.snapshot(scope: scope) {
                         guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
@@ -1563,7 +1564,7 @@ final class LibraryIndexController {
                     warmThumbnails(manual: request?.manual ?? false, rebuild: request?.rebuild ?? false)
                 }
                 let completedAt = Date()
-                await recordIndexSync(at: completedAt, scope: scope, refreshStatistics: unchanged == nil)
+                await recordIndexSync(at: completedAt, scope: scope, refreshStatistics: !keepsWindow)
                 if result.isComplete {
                     await transfers?.finishIndexPass(namespace: scope.cacheNamespace)
                 }

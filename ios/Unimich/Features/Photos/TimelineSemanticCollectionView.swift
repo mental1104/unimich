@@ -155,12 +155,12 @@ nonisolated enum TimelineThumbnailPreheatGeometry {
         // Two spatial queries stay bounded even when the OS landing is far away.
         let travel = knownLanding == nil ? min(height * 6, max(-height * 6, bounded - viewport.minY)) : bounded - viewport.minY
         let predicted = viewport.offsetBy(dx: 0, dy: travel)
-        return (viewport.insetBy(dx: 0, dy: -height * 0.75), predicted.insetBy(dx: 0, dy: -height * 0.35))
+        return (viewport.insetBy(dx: 0, dy: -height * 1.25), predicted.insetBy(dx: 0, dy: -height * 0.35))
     }
 
     static func orderedIndices(_ candidates: [Int], frames: [CGRect], viewport: CGRect, velocity: CGFloat, landing: CGRect, limit: Int = 144) -> [Int] {
         let height = max(1, viewport.height)
-        let direction: CGFloat = velocity < 0 ? -1 : 1
+        let direction: CGFloat = velocity == 0 ? 0 : (velocity < 0 ? -1 : 1)
         guard limit > 0 else { return [] }
         let center = viewport.midY
         let destination = landing.midY
@@ -2053,7 +2053,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
                                                     #endif
                                                 }, didFail: { error in
                                                     media.recordThumbnailUICompletion(.failure(error), descriptor: descriptor)
-                                                }, engine: media.thumbnailEngine)
+                                                }, engine: media.thumbnailEngine, thumbhash: asset.thumbhash)
         let group = resolvedScenes?.covers[assetIndex]
         let syncState = media.gallerySyncState(for: asset)
         photo.configure(image: configuration, asset: asset,
@@ -3563,6 +3563,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
 
     func scrollViewWillEndDragging(_: UIScrollView, withVelocity _: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
         scrollLandingY = targetContentOffset.pointee.y
+        if input?.isOpeningWindow == true, targetContentOffset.pointee.y < collection.contentOffset.y {
+            loadOlderIfNeeded(approaching: targetContentOffset.pointee.y)
+        }
         // Publish the OS-predicted landing region before deceleration begins.
         viewportTask?.cancel()
         viewportTask = nil
@@ -3587,7 +3590,7 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         scheduleViewportPublication()
         scheduleWindowExpansion()
         if input?.isOpeningWindow == true, scrollVelocity < 0, scrollView.isDragging || scrollView.isDecelerating {
-            loadOlderIfNeeded()
+            loadOlderIfNeeded(approaching: scrollView.contentOffset.y)
         }
     }
 
@@ -3673,10 +3676,10 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         update(deferredInput)
     }
 
-    private func loadOlderIfNeeded() {
+    private func loadOlderIfNeeded(approaching offset: CGFloat? = nil) {
         guard loadOlderTask == nil, gesture == nil, animator == nil,
               projection?.nodeRange.lowerBound == 0,
-              collection.contentOffset.y < collection.bounds.height,
+              (offset ?? collection.contentOffset.y) < collection.bounds.height * (offset == nil ? 1 : 2),
               let input, input.isActive else { return }
         loadOlderTask = Task { [weak self] in
             await input.loadOlder()
@@ -3961,8 +3964,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
 
     private func scheduleViewportPublication() {
         guard viewportTask == nil else { return }
+        let fast = scale.isAssets && abs(scrollVelocity) > collection.bounds.height * 2
         viewportTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(120))
+            try? await Task.sleep(for: .milliseconds(fast ? 50 : 120))
             guard !Task.isCancelled, let self else { return }
             viewportTask = nil
             publishViewport()

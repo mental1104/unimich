@@ -8,6 +8,17 @@ import UIKit
 
 @Suite("Timeline semantic zoom", .serialized)
 struct TimelineSemanticZoomTests {
+    @Test func preheatKeepsBothNeighborsAndReversesPriority() {
+        let viewport = CGRect(x: 0, y: 500, width: 100, height: 100)
+        let frames = [-110, 110].map { viewport.offsetBy(dx: 0, dy: CGFloat($0)) }
+        for speed: CGFloat in [-500, 500] {
+            let regions = TimelineThumbnailPreheatGeometry.regions(viewport: viewport, velocity: speed, landingY: nil, contentHeight: 1200)
+            #expect(frames.allSatisfy { regions.nearby.contains($0) })
+            let order = TimelineThumbnailPreheatGeometry.orderedIndices([0, 1], frames: frames, viewport: viewport, velocity: speed, landing: regions.landing)
+            #expect(order == (speed < 0 ? [0, 1] : [1, 0]))
+        }
+    }
+
     @Test @MainActor func shortDirectoryStartsAtTopAndHomeStaysBottomAligned() throws {
         for directory in [true, false] {
             let controller = TimelineSemanticCollectionController()

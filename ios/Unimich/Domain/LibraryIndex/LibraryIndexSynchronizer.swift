@@ -24,6 +24,11 @@ nonisolated struct LibraryIndexSyncResult: Sendable {
     /// 只有完整默认时间线accept成功且持久证书与此代际一致时返回；不代表SwiftUI已经完成绘制。
     var appliedPartnerPolicy: PartnerTimelinePolicy?
 
+    /// 重复推送仍要核对受影响的月份。核对后复用同一已接受代际时，保留用户正在浏览的分页窗口。
+    func preservesOpeningWindow(generation current: Int64?) -> Bool {
+        mode == .incremental && generation == current && isComplete && appliedPartnerPolicy != nil
+    }
+
     var isComplete: Bool {
         !hasMoreHistory && !hasPendingBucketChanges && deferredBucketReadCount == 0
     }

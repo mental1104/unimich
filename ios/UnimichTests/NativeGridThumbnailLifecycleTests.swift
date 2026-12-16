@@ -6,6 +6,36 @@ import UIKit
 
 @Suite("Reusable grid thumbnails retire hidden work")
 @MainActor struct NativeGridThumbnailLifecycleTests {
+    private var sampleHash: String {
+        Data([32, 8, 72, 7, 0] + Array(repeating: UInt8(0x8F), count: 19)).base64EncodedString()
+    }
+
+    @Test func previewRejectsTruncatedAndInvalidHashes() throws {
+        let preview = try #require(TimelineThumbhashPreview.image(sampleHash))
+        #expect(preview.width == 3 && preview.height == 3)
+        #expect(TimelineThumbhashPreview.image(String(sampleHash.dropLast(4))) == nil)
+        #expect(TimelineThumbhashPreview.image("invalid") == nil)
+        #expect(TimelineThumbhashPreview.image(nil) == nil)
+    }
+
+    @Test func reuseClearsPreviewBeforeNextRequest() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let view = NativeGridThumbnailView()
+        window.addSubview(view)
+        let pipeline = ImagePipeline()
+        defer { view.cancel(); pipeline.invalidate() }
+        var config = NativeGridThumbnail(assetID: "first", request: ImageRequest(id: "first", image: { throw CancellationError() }),
+                                         pipeline: pipeline, contentMode: .fill, cornerRadius: 0, imageScale: 1, placeholder: nil,
+                                         didLoad: { _, _ in Issue.record("Preview counted as image") }, didFail: { _ in })
+        config.thumbhash = sampleHash
+        view.configure(config)
+        #expect(view.diagnosticHasPreview && !view.diagnosticHasImage)
+        view.cancelGridThumbnailTask(clearImage: true)
+        #expect(!view.diagnosticHasPreview)
+    }
+
     /// 缩放遮住原生格子时，UIKit 不保证恢复 alpha 后再布局；当前请求必须由交接恢复。
     @Test(arguments: [false, true])
     func presentationHandoffResumesCurrentThumbnail(completesWhileHidden: Bool) async throws {
@@ -24,10 +54,11 @@ import UIKit
         }
         photo.thumbnail.configure(.init(assetID: "handoff", request: ImageRequest(id: UUID().uuidString, image: { try await gate.load() }),
                                         pipeline: pipeline, contentMode: .fill, cornerRadius: 0, imageScale: 1, placeholder: nil,
-                                        didLoad: { _, _ in delivered += 1 }, didFail: { _ in Issue.record("Unexpected handoff failure") }, engine: ThumbnailEngine()))
+                                        didLoad: { _, _ in delivered += 1 }, didFail: { _ in Issue.record("Unexpected handoff failure") }, engine: ThumbnailEngine(), thumbhash: sampleHash))
         cell.resumePhotoTasks(); photo.thumbnail.layoutIfNeeded()
         if completesWhileHidden {
             try await waitForGridLifecycle { await gate.started == 1 }
+            #expect(photo.thumbnail.diagnosticHasPreview)
             cell.setPresentationVisible(false)
             await gate.finish(image)
             try await waitForGridLifecycle { photo.thumbnail.diagnosticLoadState == "notVisible" }
@@ -41,6 +72,7 @@ import UIKit
         photo.thumbnail.layoutIfNeeded()
         try await waitForGridLifecycle { photo.thumbnail.diagnosticHasImage && delivered == 1 }
         #expect(!photo.thumbnail.diagnosticShowsRetry)
+        #expect(photo.thumbnail.layer.contents == nil)
     }
 
     @Test func fullDemandQueueRecoversWithoutTouchingRetry() async throws {

@@ -52,10 +52,16 @@ nonisolated struct PartnerTimelineIndexTests {
         let duplicate = try await sync.synchronizeRecent(scope: fixture.scope, changedIDs: [partnerIndexRemoteAsset])
         #expect(await source.reads().contains("fresh:\(partnerIndexOldMonth)"))
         #expect(duplicate.generation == first.generation)
+        #expect(duplicate.preservesOpeningWindow(generation: first.generation))
+        #expect(!duplicate.preservesOpeningWindow(generation: nil))
+        var incomplete = duplicate
+        incomplete.deferredBucketReadCount = 1
+        #expect(!incomplete.preservesOpeningWindow(generation: first.generation))
 
         try await source.replace(buckets: partnerIndexBuckets(partnerEnabled: false), enabled: true)
         let changed = try await sync.synchronizeRecent(scope: fixture.scope, changedMonths: ["2019-06"])
         #expect(changed.generation != first.generation)
+        #expect(!changed.preservesOpeningWindow(generation: first.generation))
         let snapshot = try #require(try await store.snapshot(scope: fixture.scope))
         #expect(snapshot.assets.contains { $0.id == partnerIndexOwnAsset })
         #expect(!snapshot.assets.contains { $0.id == partnerIndexRemoteAsset })
