@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import Testing
 @testable import Unimich
 
@@ -56,6 +57,90 @@ nonisolated struct PartnerTimelineIndexTests {
         let last = try #require(await controller.extendOpeningTimeline(session: session, mediaScope: .photos))
         #expect(Set(last.assetsByBucket.values.joined().map(\.id)).count == 4)
         #expect(await store.snapshotReadCount == reads)
+    }
+
+    @Test func openingRevisionSurvivesReopenAndRejectsStalePages() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        let scope = fixture.scope
+        var buckets = try partnerIndexBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: scope, buckets: buckets, enabled: true)
+        let writer = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let initial = try await LibraryIndexSynchronizer(source: source, store: writer).fullSyncAndVerify(scope: scope)
+        let path = await writer.databaseFiles(scope: scope).catalog.path
+        // 模拟已有的 v2 数据库；未选中的 2026 年行和分组若被改写，SQLite 直接拒绝提交。
+        try executeIndexSQL(path, """
+        ALTER TABLE generations DROP COLUMN revision;
+        CREATE TRIGGER untouched_asset BEFORE UPDATE ON assets WHEN OLD.year_key = '2026'
+        BEGIN SELECT RAISE(ABORT, 'unrelated asset'); END;
+        CREATE TRIGGER untouched_group BEFORE UPDATE ON grouped_catalogs WHEN OLD.group_key = '2026'
+        BEGIN SELECT RAISE(ABORT, 'unrelated group'); END;
+        """)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await store.syncState(scope: scope)
+        #expect(first.acceptedGeneration == initial.generation)
+        buckets = try partnerIndexBuckets(partnerEnabled: false)
+        await source.replace(buckets: buckets, enabled: true)
+        let delta = try await sync.synchronizeRecent(scope: scope, openingState: first, changedMonths: ["2019-06"])
+        #expect(delta.updatedOpeningIndex && delta.generation > initial.generation)
+        let cold = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let state = try await cold.syncState(scope: scope)
+        #expect(state.acceptedGeneration == delta.generation)
+        #expect(try await cold.loadPartnerTimelineCertificate(scope: scope)?.generation == delta.generation)
+        await #expect(throws: CancellationError.self) {
+            _ = try await cold.cachePage(scope: scope, generation: initial.generation, afterID: nil)
+        }
+        await #expect(throws: CancellationError.self) {
+            _ = try await cold.openingTimelineWindow(scope: scope, limit: 4, expectedGeneration: initial.generation)
+        }
+        let page = try await cold.cachePage(scope: scope, generation: delta.generation, afterID: nil)
+        #expect(page.assets.count == 3)
+        #expect(page.assets.contains { $0.id == partnerIndexOwnAsset })
+        let abandoned = try await cold.beginGeneration(scope: scope)
+        #expect(abandoned > delta.generation)
+        _ = try await cold.finishMaintenance(scope: scope, compact: false)
+        let accepted = try #require(try await cold.snapshot(scope: scope))
+        #expect(accepted.generation == delta.generation)
+        #expect(accepted.assets.count == 3)
+        #expect(!accepted.groups.isEmpty)
+    }
+
+    @Test func interruptedRevisionRollsBackRowsGroupsAndCursor() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        let scope = fixture.scope
+        let source = try PartnerIndexSource(scope: scope, buckets: partnerIndexBuckets(partnerEnabled: true), enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        _ = try await sync.fullSyncAndVerify(scope: scope)
+        let first = try #require(try await store.snapshot(scope: scope))
+        let path = await store.databaseFiles(scope: scope).catalog.path
+        // 在行与分组已更新、版本即将提交时中止，模拟磁盘写入失败。
+        try executeIndexSQL(path, """
+        CREATE TRIGGER reject_revision BEFORE UPDATE OF revision ON generations
+        BEGIN SELECT RAISE(ABORT, 'interrupted revision'); END;
+        """)
+        try await source.replace(buckets: partnerIndexBuckets(partnerEnabled: false), enabled: true)
+        await #expect(throws: LibraryIndexStoreError.self) {
+            _ = try await sync.synchronizeRecent(scope: scope, openingState: first.syncState, changedMonths: ["2019-06"])
+        }
+        try executeIndexSQL(path, "DROP TRIGGER reject_revision")
+        let cold = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let restored = try #require(try await cold.snapshot(scope: scope))
+        #expect(restored.generation == first.generation)
+        #expect(restored.assets == first.assets)
+        #expect(restored.groups == first.groups)
+        let retry = try await LibraryIndexSynchronizer(source: source, store: cold)
+            .synchronizeRecent(scope: scope, openingState: restored.syncState, changedMonths: ["2019-06"])
+        #expect(retry.isComplete && retry.generation > first.generation)
+        let page = try await cold.cachePage(scope: scope, generation: retry.generation, afterID: nil)
+        #expect(page.assets.contains { $0.id == partnerIndexOwnAsset })
+    }
+
+    private func executeIndexSQL(_ path: String, _ sql: String) throws {
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        try #require(sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
     }
 
     @Test func openingConflictWithUnselectedHistoryCannotReplaceThatRow() async throws {

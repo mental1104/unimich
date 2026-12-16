@@ -1205,6 +1205,20 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         }
     }
 
+    /// storage 是数据库内部的行归属，revision 是同步器、分页游标和伙伴证书使用的已提交版本。
+    private func acceptedIndex(_ scope: MediaAccountScope, database: SQLiteConnection) throws -> (storage: Int64, revision: Int64)? {
+        try database.queryOne("""
+        SELECT g.generation, COALESCE(g.revision, g.generation)
+        FROM sync_state s JOIN generations g ON g.scope = s.scope AND g.generation = s.accepted_generation
+        WHERE s.scope = ?
+        """, [.text(scope.cacheNamespace)]) { ($0.int64(0), $0.int64(1)) }
+    }
+
+    private func acceptedStorage(_ revision: Int64, scope: MediaAccountScope, database: SQLiteConnection) throws -> Int64 {
+        guard let index = try acceptedIndex(scope, database: database), index.revision == revision else { throw CancellationError() }
+        return index.storage
+    }
+
     func beginGeneration(scope: MediaAccountScope) async throws -> Int64 {
         try beginGeneration(scope: scope, copiesAcceptedGeneration: true)
     }
@@ -1219,7 +1233,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     ) throws -> Int64 {
         let database = try preparedDatabase(scope: scope)
         let generation = try (database.scalarInt64(
-            "SELECT COALESCE(MAX(generation), 0) + 1 FROM generations WHERE scope = ?",
+            "SELECT COALESCE(MAX(COALESCE(revision, generation)), 0) + 1 FROM generations WHERE scope = ?",
             [.text(scope.cacheNamespace)]
         )) ?? 1
         try database.execute(
@@ -1419,19 +1433,20 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     {
         let database = try preparedDatabase(scope: scope)
         let namespace = SQLiteValue.text(scope.cacheNamespace)
+        let storage = try acceptedStorage(base, scope: scope, database: database)
         let retiredIDs = Set(retired.map(\.id))
         let newIDs = additions.map(\.id).filter { !retiredIDs.contains($0) }
         if !newIDs.isEmpty {
             let collisions = try database.query("""
             SELECT asset_id FROM assets WHERE scope = ? AND generation = ?
             AND lower(asset_id) IN (SELECT value FROM json_each(?))
-            """, [namespace, .int64(base), .text(Self.encode(newIDs.map { $0.lowercased() }))]) { $0.text(0) }
+            """, [namespace, .int64(storage), .text(Self.encode(newIDs.map { $0.lowercased() }))]) { $0.text(0) }
             guard collisions.allSatisfy(retiredIDs.contains) else { return nil }
         }
         try Task.checkCancellation()
         let generation = try beginGeneration(scope: scope, copiesAcceptedGeneration: false)
         try await upsert(assets: additions, generation: generation, scope: scope)
-        guard try database.scalarInt64("SELECT accepted_generation FROM sync_state WHERE scope = ?", [namespace]) == base,
+        guard try acceptedIndex(scope, database: database)?.revision == base,
               try loadPartnerTimelineCertificate(scope: scope)?.matches(generation: base, policy: policy, scope: scope) == true
         else { throw CancellationError() }
         try stagePartnerTimelineCertificate(.init(generation: generation, policy: policy), scope: scope)
@@ -1440,12 +1455,10 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     }
 
     /// 周可能跨月、年可能跨桶。按新旧键的并集重算成员，只读排序、封面和时间范围需要的列。
-    private func refreshGroups(_ affected: [LibraryIndexAssetRecord], scope: MediaAccountScope, base: Int64,
+    private func refreshGroups(_ affected: [LibraryIndexAssetRecord], scope: MediaAccountScope,
                                generation: Int64, database: SQLiteConnection) throws
     {
         let namespace = SQLiteValue.text(scope.cacheNamespace)
-        try database.execute("UPDATE grouped_catalogs SET generation = ? WHERE scope = ? AND generation = ?",
-                             [.int64(generation), namespace, .int64(base)])
         for (level, keys) in [("day", Set(affected.map(\.dayKey))), ("week", Set(affected.map(\.weekKey))),
                               ("month", Set(affected.map(\.monthKey))), ("year", Set(affected.map(\.yearKey)))]
         {
@@ -1479,54 +1492,53 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     {
         var watermark = watermark
         let database = try preparedDatabase(scope: scope)
-        try requireBuildingGeneration(generation, scope: scope, database: database)
-        let removedGenerations = try Int(database.scalarInt64(
-            "SELECT COUNT(*) FROM generations WHERE scope = ? AND generation <> ?",
-            [.text(scope.cacheNamespace), .int64(generation)]
-        ) ?? 0)
-        let removedAssetRows = try Int(database.scalarInt64(
-            "SELECT COUNT(*) FROM assets WHERE scope = ? AND generation <> ?",
-            [.text(scope.cacheNamespace), .int64(generation)]
-        ) ?? 0)
-        let removedGroupRows = try Int(database.scalarInt64(
-            "SELECT COUNT(*) FROM grouped_catalogs WHERE scope = ? AND generation <> ?",
-            [.text(scope.cacheNamespace), .int64(generation)]
-        ) ?? 0)
+        var removedGenerations = 0
+        var removedAssetRows = 0
+        var removedGroupRows = 0
         try database.transaction {
+            try requireBuildingGeneration(generation, scope: scope, database: database)
             let namespace = SQLiteValue.text(scope.cacheNamespace)
+            let storage: Int64
             if let base {
-                guard try database.scalarInt64("SELECT accepted_generation FROM sync_state WHERE scope = ?", [namespace]) == base else {
-                    throw LibraryIndexStoreError.invalidGeneration(base)
-                }
+                guard let current = try acceptedIndex(scope, database: database),
+                      current.revision == base, generation > base else { throw LibraryIndexStoreError.invalidGeneration(base) }
+                storage = current.storage
                 for id in retiredIDs {
                     try database.execute("DELETE FROM assets WHERE scope = ? AND generation = ? AND asset_id = ?",
-                                         [namespace, .int64(base), .text(id)])
+                                         [namespace, .int64(storage), .text(id)])
                 }
+                removedAssetRows = retiredIDs.count
+            } else {
+                storage = generation
             }
-            // 暂存表此时仅含变化的行。先编码，再在同一事务内移交其余行，失败时旧代际完整回滚。
+            // 暂存区只包含本轮写入，必须在移交前保存这些行，避免重编码全部历史。
             for asset in try readAssets(scope: scope, generation: generation, database: database) {
                 try saveCanonicalAsset(asset.timelineAssetSummary, scope: scope, database: database)
             }
             try Task.checkCancellation()
-            if let base {
-                try database.execute("UPDATE assets SET generation = ? WHERE scope = ? AND generation = ?",
-                                     [.int64(generation), namespace, .int64(base)])
-                if !affected.isEmpty {
-                    try refreshGroups(affected, scope: scope, base: base, generation: generation, database: database)
-                    let stats = try database.queryOne("SELECT COUNT(*), MAX(updated_at) FROM assets WHERE scope = ? AND generation = ?",
-                                                      [namespace, .int64(generation)]) { ($0.int(0), $0.optionalDate(1)) }
-                    guard let stats, stats.0 == expectedAssetCount else { throw PartnerTimelinePolicyError.incompleteMonths }
-                    watermark = stats.1
+            let target: [SQLiteValue] = [namespace, .int64(storage)]
+            if base != nil {
+                // 只将新行移回已接受的存储位置。旧行、分组和游标版本在同一事务中切换。
+                let move: [SQLiteValue] = [.int64(storage), namespace, .int64(generation)]
+                try database.execute("UPDATE assets SET generation = ? WHERE scope = ? AND generation = ?", move)
+                if affected.isEmpty {
+                    removedGroupRows = try Int(database.scalarInt64("SELECT COUNT(*) FROM grouped_catalogs WHERE scope = ? AND generation = ?", target) ?? 0)
+                    try database.execute("DELETE FROM grouped_catalogs WHERE scope = ? AND generation = ?", target)
+                    try database.execute("UPDATE grouped_catalogs SET generation = ? WHERE scope = ? AND generation = ?", move)
+                } else {
+                    try refreshGroups(affected, scope: scope, generation: storage, database: database)
+                    let count = try database.scalarInt64("SELECT COUNT(*) FROM assets WHERE scope = ? AND generation = ?", target)
+                    guard count.map(Int.init) == expectedAssetCount else { throw PartnerTimelinePolicyError.incompleteMonths }
+                    watermark = try database.queryOne("""
+                    SELECT updated_at FROM assets INDEXED BY assets_scope_updated
+                    WHERE scope = ? AND generation = ? ORDER BY updated_at DESC LIMIT 1
+                    """, target) { $0.date(0) }
                 }
             }
             try Task.checkCancellation()
             try database.execute(
-                "UPDATE generations SET state = 'accepted', completed_at = ? WHERE scope = ? AND generation = ?",
-                [.date(Date()), .text(scope.cacheNamespace), .int64(generation)]
-            )
-            try database.execute(
-                "UPDATE generations SET state = 'superseded' WHERE scope = ? AND generation <> ? AND state = 'accepted'",
-                [.text(scope.cacheNamespace), .int64(generation)]
+                "UPDATE generations SET state = 'accepted', revision = ?, completed_at = ? WHERE scope = ? AND generation = ?",
+                [.int64(generation), .date(Date()), namespace, .int64(storage)]
             )
             try database.execute(
                 """
@@ -1541,24 +1553,21 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                     expected_asset_count = excluded.expected_asset_count,
                     last_error = NULL
                 """,
-                [
-                    .text(scope.cacheNamespace), .int64(generation), .optionalDate(watermark),
-                    .optionalText(historicalCursor), .optionalInt(expectedAssetCount),
-                ]
+                target + [.optionalDate(watermark), .optionalText(historicalCursor), .optionalInt(expectedAssetCount)]
             )
-            try database.execute(
-                "DELETE FROM assets WHERE scope = ? AND generation <> ?",
-                [.text(scope.cacheNamespace), .int64(generation)]
-            )
-            try database.execute(
-                "DELETE FROM grouped_catalogs WHERE scope = ? AND generation <> ?",
-                [.text(scope.cacheNamespace), .int64(generation)]
-            )
-            try database.execute(
-                "DELETE FROM generations WHERE scope = ? AND generation <> ?",
-                [.text(scope.cacheNamespace), .int64(generation)]
-            )
-            try pruneCanonicalAssets(scope: scope, database: database)
+            // 只访问废弃的代际。正常增量移交完成后，暂存区已空。
+            let obsolete = try database.query("SELECT generation FROM generations WHERE scope = ? AND generation <> ?", target) { $0.int64(0) }
+            removedGenerations = obsolete.count
+            for old in obsolete {
+                let args: [SQLiteValue] = [namespace, .int64(old)]
+                try database.execute("DELETE FROM assets WHERE scope = ? AND generation = ?", args)
+                try removedAssetRows += Int(database.scalarInt64("SELECT changes()") ?? 0)
+                try database.execute("DELETE FROM grouped_catalogs WHERE scope = ? AND generation = ?", args)
+                try removedGroupRows += Int(database.scalarInt64("SELECT changes()") ?? 0)
+                try database.execute("DELETE FROM generations WHERE scope = ? AND generation = ?", args)
+            }
+            try pruneCanonicalAssets(scope: scope, database: database, candidates: base == nil ? nil : retiredIDs)
+            try Task.checkCancellation()
         }
         return .init(
             generation: generation,
@@ -1670,17 +1679,17 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         #endif
         guard try canRead(scope) else { return nil }
         let database = try preparedDatabase(scope: scope)
-        guard let generation = try database.scalarInt64(
-            "SELECT accepted_generation FROM sync_state WHERE scope = ?",
-            [.text(scope.cacheNamespace)]
-        ) else { return nil }
-        return try LibraryIndexSnapshot(
-            generation: generation,
-            assets: readAssets(scope: scope, generation: generation, database: database),
-            groups: readGroups(scope: scope, generation: generation, database: database),
-            derivatives: readDerivatives(scope: scope, database: database),
-            syncState: readSyncState(scope: scope, database: database)
-        )
+        // 多连接可同时读取同一存储位置。版本号、资产和分组必须来自同一 SQLite 快照。
+        return try database.transaction(readOnly: true) {
+            guard let index = try acceptedIndex(scope, database: database) else { return nil }
+            return try LibraryIndexSnapshot(
+                generation: index.revision,
+                assets: readAssets(scope: scope, generation: index.storage, database: database),
+                groups: readGroups(scope: scope, generation: index.storage, database: database),
+                derivatives: readDerivatives(scope: scope, database: database),
+                syncState: readSyncState(scope: scope, database: database)
+            )
+        }
     }
 
     func openingTimelineWindow(scope: MediaAccountScope, limit: Int,
@@ -1689,16 +1698,15 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     {
         guard limit > 0, try canRead(scope) else { return nil }
         let database = try preparedDatabase(scope: scope)
-        let namespace = SQLiteValue.text(scope.cacheNamespace)
-        guard let generation = try database.scalarInt64(
-            "SELECT accepted_generation FROM sync_state WHERE scope = ?", [namespace]
-        ) else { return nil }
-        guard expectedGeneration == nil || expectedGeneration == generation else { throw CancellationError() }
-        let assets = try readAssets(scope: scope, generation: generation, database: database,
-                                    openingLimit: min(limit, 240), videosOnly: mediaScope == .videos, afterID: afterID)
-        guard !assets.isEmpty else { return nil }
-        let thumbnails = try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
-        return TimelineIndexOpeningWindow(generation: generation, assets: assets, thumbnails: thumbnails)
+        return try database.transaction(readOnly: true) {
+            guard let index = try acceptedIndex(scope, database: database) else { return nil }
+            guard expectedGeneration == nil || expectedGeneration == index.revision else { throw CancellationError() }
+            let assets = try readAssets(scope: scope, generation: index.storage, database: database,
+                                        openingLimit: min(limit, 240), videosOnly: mediaScope == .videos, afterID: afterID)
+            guard !assets.isEmpty else { return nil }
+            let thumbnails = try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
+            return TimelineIndexOpeningWindow(generation: index.revision, assets: assets, thumbnails: thumbnails)
+        }
     }
 
     func openingStatus(scope: MediaAccountScope) throws -> (paused: Bool, lastIndex: Date?, lastCache: Date?)? {
@@ -1709,18 +1717,21 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     }
 
     func acceptedVideoCount(scope: MediaAccountScope, generation: Int64) throws -> Int {
-        try Int(preparedDatabase(scope: scope).scalarInt64("""
+        let database = try preparedDatabase(scope: scope)
+        let storage = try acceptedStorage(generation, scope: scope, database: database)
+        return try Int(database.scalarInt64("""
         SELECT SUM(asset_count) FROM grouped_catalogs
         WHERE scope = ? AND generation = ? AND level = 'month' AND media_scope = ?
-        """, [.text(scope.cacheNamespace), .int64(generation), .text(LibraryIndexMediaScope.videos.rawValue)]) ?? 0)
+        """, [.text(scope.cacheNamespace), .int64(storage), .text(LibraryIndexMediaScope.videos.rawValue)]) ?? 0)
     }
 
     func acceptedMonthCounts(scope: MediaAccountScope, generation: Int64) throws -> [String: Int]? {
         let database = try preparedDatabase(scope: scope)
+        let storage = try acceptedStorage(generation, scope: scope, database: database)
         let rows = try database.query("""
         SELECT owning_buckets, asset_count FROM grouped_catalogs
         WHERE scope = ? AND generation = ? AND level = 'month'
-        """, [.text(scope.cacheNamespace), .int64(generation)]) { row in
+        """, [.text(scope.cacheNamespace), .int64(storage)]) { row in
             try (Self.decode([String].self, from: row.text(0)), row.int(1))
         }
         var counts: [String: Int] = [:]
@@ -1735,6 +1746,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64, allowMissing: Bool = false) throws -> Set<String>? {
         guard !ids.isEmpty else { return [] }
         let database = try preparedDatabase(scope: scope)
+        let storage = try acceptedStorage(generation, scope: scope, database: database)
         let values = Array(ids)
         var keys = Set<String>()
         for offset in stride(from: 0, to: values.count, by: 400) {
@@ -1744,7 +1756,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             let rows = try database.query("""
             SELECT bucket_key FROM assets
             WHERE scope = ? AND generation = ? AND asset_id IN (\(placeholders)) AND tombstone = 0
-            """, [.text(scope.cacheNamespace), .int64(generation)] + batch.map { .text($0) }) { $0.text(0) }
+            """, [.text(scope.cacheNamespace), .int64(storage)] + batch.map { .text($0) }) { $0.text(0) }
             guard allowMissing || rows.count == batch.count else { return nil }
             keys.formUnion(rows)
         }
@@ -1752,17 +1764,20 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     }
 
     func acceptedMonth(_ month: String, scope: MediaAccountScope, generation: Int64) throws -> [LibraryIndexAssetRecord] {
-        try readAssets(scope: scope, generation: generation, database: preparedDatabase(scope: scope), month: month)
+        let database = try preparedDatabase(scope: scope)
+        let storage = try acceptedStorage(generation, scope: scope, database: database)
+        return try readAssets(scope: scope, generation: storage, database: database, month: month)
     }
 
     func cachePage(scope: MediaAccountScope, generation: Int64, afterID: String?) throws -> TimelineIndexOpeningWindow {
         let database = try preparedDatabase(scope: scope)
-        guard try database.scalarInt64("SELECT accepted_generation FROM sync_state WHERE scope = ?",
-                                       [.text(scope.cacheNamespace)]) == generation else { throw CancellationError() }
-        let assets = try readAssets(scope: scope, generation: generation, database: database, openingLimit: 240,
-                                    afterID: afterID, cachePage: true)
-        let records = assets.isEmpty ? [] : try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
-        return .init(generation: generation, assets: assets, thumbnails: records)
+        return try database.transaction(readOnly: true) {
+            let storage = try acceptedStorage(generation, scope: scope, database: database)
+            let assets = try readAssets(scope: scope, generation: storage, database: database, openingLimit: 240,
+                                        afterID: afterID, cachePage: true)
+            let records = assets.isEmpty ? [] : try readOpeningThumbnails(assetIDs: assets.map(\.id), scope: scope, database: database)
+            return .init(generation: generation, assets: assets, thumbnails: records)
+        }
     }
 
     func detailIDs(scope: MediaAccountScope, assetIDs: [String]) throws -> Set<String> {
@@ -2818,6 +2833,15 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         try opened.execute("PRAGMA cache.journal_mode = WAL")
         try opened.execute("PRAGMA cache.synchronous = NORMAL")
         try prepareSchema(opened)
+        // 旧版继续通过 accepted_generation 定位同一批行；新客户端以 revision 拒绝过期的游标与证书。
+        let check = "SELECT COUNT(*) FROM pragma_table_info('generations') WHERE name = 'revision'"
+        if try opened.scalarInt64(check) == 0 {
+            try opened.transaction {
+                if try opened.scalarInt64(check) == 0 {
+                    try opened.execute("ALTER TABLE generations ADD COLUMN revision INTEGER")
+                }
+            }
+        }
         try prepareCacheSchema(opened)
         connection = opened
         detailUpdatesSincePrune = 0
@@ -2858,6 +2882,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                 state TEXT NOT NULL,
                 started_at REAL NOT NULL,
                 completed_at REAL,
+                revision INTEGER,
                 PRIMARY KEY(scope, generation)
             )
             """)
@@ -3204,11 +3229,18 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         try database.execute("INSERT OR IGNORE INTO cache.cache_state(scope) VALUES(?)", [.text(scope.cacheNamespace)])
     }
 
-    private func pruneCanonicalAssets(scope: MediaAccountScope, database: SQLiteConnection) throws {
+    private func pruneCanonicalAssets(scope: MediaAccountScope, database: SQLiteConnection, candidates: Set<String>? = nil) throws {
+        var args = [SQLiteValue.text(scope.cacheNamespace)]
+        var filter = ""
+        if let candidates {
+            guard !candidates.isEmpty else { return }
+            filter = "AND asset_id IN (SELECT value FROM json_each(?))"
+            try args.append(.text(Self.encode(candidates)))
+        }
         // Membership ownership, not timeline visibility, determines lifetime.
         // New collection tables must join this policy before they are shipped.
         try database.execute("""
-        DELETE FROM catalog_assets WHERE scope=?
+        DELETE FROM catalog_assets WHERE scope=? \(filter)
           AND NOT EXISTS(SELECT 1 FROM album_assets m
                          WHERE m.scope=catalog_assets.scope AND m.asset_id=catalog_assets.asset_id)
           AND NOT EXISTS(SELECT 1 FROM library_assets m
@@ -3216,7 +3248,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
           AND NOT EXISTS(SELECT 1 FROM assets a JOIN sync_state s
                          ON s.scope=a.scope AND s.accepted_generation=a.generation
                          WHERE a.scope=catalog_assets.scope AND a.asset_id=catalog_assets.asset_id AND a.tombstone=0)
-        """, [.text(scope.cacheNamespace)])
+        """, args)
     }
 
     private func requireBuildingGeneration(
@@ -3401,7 +3433,8 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     ) throws -> LibraryIndexSyncState {
         try database.queryOne(
             """
-            SELECT accepted_generation, last_watermark, historical_cursor,
+            SELECT COALESCE((SELECT revision FROM generations g WHERE g.scope = sync_state.scope
+                             AND g.generation = sync_state.accepted_generation), accepted_generation), last_watermark, historical_cursor,
                    is_paused, expected_asset_count, last_error,
                    (SELECT COUNT(*) FROM assets
                     WHERE scope = ? AND generation = sync_state.accepted_generation AND tombstone = 0),
@@ -3524,11 +3557,12 @@ private final nonisolated class SQLiteConnection {
         try query(sql, values, map: map).first
     }
 
-    func transaction(_ operation: () throws -> Void) throws {
-        try execute("BEGIN IMMEDIATE")
+    func transaction<T>(readOnly: Bool = false, _ operation: () throws -> T) throws -> T {
+        try execute(readOnly ? "BEGIN DEFERRED" : "BEGIN IMMEDIATE")
         do {
-            try operation()
+            let result = try operation()
             try execute("COMMIT")
+            return result
         } catch {
             try? execute("ROLLBACK")
             throw error
