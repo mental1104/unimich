@@ -32,13 +32,13 @@ func TestStage(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]string{"id": strings.TrimPrefix(r.URL.Path, "/api/assets/"), "originalFileName": name, "checksum": checksum})
 	}))
 	defer server.Close()
-	s := source{server.URL, "fixture"}
+	s := Client{server.URL, "fixture"}
 	dir := t.TempDir()
 	root := filepath.Join(dir, "A")
-	if err := s.stage(root, []string{id, other}); err != nil {
+	if err := s.Stage(root, []string{id, other}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.stage(root, []string{id}); err == nil {
+	if err := s.Stage(root, []string{id}); err == nil {
 		t.Fatal("overwrote existing selection")
 	}
 	next := filepath.Join(dir, "试片 B")
@@ -52,7 +52,7 @@ func TestStage(t *testing.T) {
 	}
 	reject := func(ids ...string) {
 		t.Helper()
-		if err := s.stage(root, ids); err == nil {
+		if err := s.Stage(root, ids); err == nil {
 			t.Fatal("accepted invalid selection")
 		}
 		if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {

@@ -15,6 +15,7 @@ import (
 )
 
 func run() error {
+	browse := flag.Bool("browse", false, "browse thumbnails before downloading selected assets")
 	base := flag.String("server", "", "HTTPS server origin, reads API key from stdin")
 	dir := flag.String("dir", "", "new selection directory or existing selection to reopen")
 	app := flag.String("app", "", "resolve or affinity")
@@ -29,18 +30,32 @@ func run() error {
 	if strings.ContainsAny(root, "\r\n") {
 		return errors.New("invalid directory")
 	}
+	if *browse && (*base == "" || flag.NArg() != 0) {
+		return errors.New("browse needs -server and no asset IDs")
+	}
 	if *base != "" {
-		if err = selection.Stage(*base, root, flag.Args(), os.Stdin); err != nil {
+		client, err := selection.Connect(*base, os.Stdin)
+		if err != nil {
+			return err
+		}
+		if *browse {
+			return servePicker(client, root, *app)
+		}
+		if err = client.Stage(root, flag.Args()); err != nil {
 			return err
 		}
 	} else if flag.NArg() != 0 {
 		return errors.New("use -server for asset IDs")
 	}
+	return handoff(root, *app)
+}
+
+func handoff(root, app string) error {
 	batch, err := selection.Read(root)
 	if err != nil {
 		return err
 	}
-	if *app == "affinity" {
+	if app == "affinity" {
 		return affinity.Open(batch)
 	}
 	return resolve.Open(batch)

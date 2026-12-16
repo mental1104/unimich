@@ -1,6 +1,7 @@
 package selection
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/json"
@@ -20,14 +21,20 @@ var uuid = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-
 var photo = regexp.MustCompile("(?i)\\.(jpg|jpeg|png|tiff?|heic|dng|nef|arw|cr[23]|raf|rw2|psd)$")
 var video = regexp.MustCompile("(?i)\\.(mp4|mov|mxf|m4v|braw)$")
 
-type source struct{ base, key string }
+type Client struct{ base, key string }
 
-func (s source) get(path string) (io.ReadCloser, error) {
-	req, err := http.NewRequest("GET", s.base+"/api/assets/"+path, nil)
+func (s Client) get(path string) (io.ReadCloser, error) {
+	return s.request(context.Background(), "GET", "assets/"+path, nil)
+}
+func (s Client) request(ctx context.Context, method, path string, body io.Reader) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, method, s.base+"/api/"+path, body)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("x-api-key", s.key)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	client := http.Client{Timeout: 2 * time.Hour, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -44,7 +51,7 @@ func valid(id, name string) bool {
 	return uuid.MatchString(id) && !strings.ContainsAny(name, "/\\:\t\r\n\x00") && (photo.MatchString(name) || video.MatchString(name))
 }
 
-func (s source) stage(root string, ids []string) error {
+func (s Client) Stage(root string, ids []string) error {
 	if len(ids) == 0 {
 		return errors.New("provide asset IDs")
 	}
@@ -94,7 +101,7 @@ func (s source) stage(root string, ids []string) error {
 	return nil
 }
 
-func (s source) download(id, path, checksum string) error {
+func (s Client) download(id, path, checksum string) error {
 	body, err := s.get(id + "/original")
 	if err != nil {
 		return err
@@ -119,21 +126,21 @@ func (s source) download(id, path, checksum string) error {
 	return nil
 }
 
-func Stage(base, root string, ids []string, input io.Reader) error {
+func Connect(base string, input io.Reader) (Client, error) {
 	u, err := url.Parse(strings.TrimSuffix(base, "/"))
 	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !(u.Scheme == "https" || u.Scheme == "http" && u.Hostname() == "127.0.0.1") {
-		return errors.New("expected HTTPS origin or loopback")
+		return Client{}, errors.New("expected HTTPS origin or loopback")
 	}
 	key, err := io.ReadAll(io.LimitReader(input, 4096))
 	if err != nil {
-		return err
+		return Client{}, err
 	}
-	s := source{u.String(), strings.TrimSpace(string(key))}
+	s := Client{u.String(), strings.TrimSpace(string(key))}
 	if s.key == "" {
-		return errors.New("missing API key")
+		return Client{}, errors.New("missing API key")
 	}
 
-	return s.stage(root, ids)
+	return s, nil
 }
 
 type Selection struct {

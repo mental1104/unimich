@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Unimich · 素材中心</title>
+  <link rel="stylesheet" href="picker/style.css" />
+  <header>
+    <strong>Unimich <small>素材中心</small></strong
+    ><span id="target"></span>
+  </header>
+  <main>
+    <form id="filters">
+      <input
+        id="query"
+        type="search"
+        placeholder="语义搜索，如雪山日落"
+        aria-label="语义搜索"
+        maxlength="500"
+      />
+      <select id="album" aria-label="相簿">
+        <option value="">全部相簿</option>
+      </select>
+      <select id="type" aria-label="素材类型">
+        <option value="">照片和视频</option>
+        <option value="VIDEO">视频</option>
+        <option value="IMAGE">照片</option>
+      </select>
+      <label><input type="checkbox" id="favorite" /> 仅收藏</label>
+      <button class="primary">搜索</button>
+    </form>
+    <div id="note"></div>
+    <section>
+      <h2 id="heading">最近拍摄</h2>
+      <button id="only">查看已选</button>
+    </section>
+    <div id="grid"></div>
+    <p id="status" role="status"></p>
+    <button id="more" hidden>加载更多</button>
+  </main>
+  <footer>
+    <span id="count">未选素材</span><button id="clear" disabled>清空</button
+    ><span id="result" role="status"></span><button class="primary" id="send" disabled>发送</button>
+  </footer>
+  <script type="module" src="picker/app.js"></script>
+</html>
