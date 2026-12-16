@@ -25,3 +25,16 @@ func TestPeopleHeadings(t *testing.T) {
 		t.Fatal("mixed scopes")
 	}
 }
+
+func TestPeopleHeadingOrder(t *testing.T) {
+	for _, value := range []string{`[]`, `["家人","Friends, family"]`} {
+		if !validBrowseOption("people-headings", "headingOrder", value) {
+			t.Fatal(value)
+		}
+	}
+	for _, value := range []string{`null`, `{}`, `[""]`, `["A","A"]`, `[" A"]`, `["A\nB"]`, `["A",1]`} {
+		if validBrowseOption("people-headings", "headingOrder", value) {
+			t.Fatal(value)
+		}
+	}
+}

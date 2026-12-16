@@ -22,7 +22,7 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
   let source: HTMLElement | undefined;
   let target: HTMLElement | undefined;
   const item = (event: Event) =>
-    event.target instanceof Element ? event.target.closest<HTMLElement>('[data-order-id]') : null;
+    event.target instanceof Element ? event.target.closest<HTMLElement>('[data-order-id],[data-order-target]') : null;
   function clearTarget() {
     target?.classList.remove('ring-2', 'ring-primary');
     target = undefined;
@@ -35,10 +35,10 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
   function start(event: DragEvent) {
     if (event.target instanceof HTMLInputElement) return;
     const card = item(event);
-    if (!move || !card || !event.dataTransfer) return;
+    if (!move || !card?.dataset.orderId || !event.dataTransfer) return;
     source = card;
     event.dataTransfer.clearData();
-    event.dataTransfer.setData('application/x-immich-card', card.dataset.orderId!);
+    event.dataTransfer.setData('application/x-immich-card', card.dataset.orderId);
     event.dataTransfer.effectAllowed = 'move';
     source.classList.add('opacity-50');
   }
@@ -58,7 +58,8 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
     event.preventDefault();
     event.stopPropagation();
     const from = source.dataset.orderId;
-    const to = item(event)?.dataset.orderId;
+    const destination = item(event)?.dataset;
+    const to = destination?.orderId ?? destination?.orderTarget;
     reset();
     if (from && to && from !== to) move?.(from, to);
   }

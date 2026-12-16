@@ -1,3 +1,9 @@
+2026-12-16 | Web 人物小标题重排与头像跨组移动
+- 基于 dev 2fe51ffc9，沿用官方 v3.4.2，未同步上游。自定义排序复用相簿手柄，支持拖动和 Alt 上下键整组重排。人物目录、PeopleInfiniteScroll 和 card-order 允许将头像拖到另一组标题、头像或空白处，未分组固定最后，空时拖动中出现落点。组内排序和默认最近出镜模式保留，改组只保存个人偏好，不改人物身份及人脸归属。
+- people-preferences、Go browse_snapshot 和 people 在个人 people-headings 内保存并校验 headingOrder，按授权筛选后的分组顺序分页，保留同组头像顺序，改名及移除同步更新顺序。无数据库迁移、SDK 或原生端修改。
+- Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check、Chromium 人物和相簿模拟接口 26 项通过。Go 应用与 HTTP 定向测试及 Linux amd64 排序、跨页用例通过。NAS API peopledrag-1216-r2 镜像、健康、匿名人物 401 和 /people 入口 8ce8677db1a1 已核对。生产页面以模拟数据复测两种拖动通过，真实账号、Safari、触屏和原生客户端未验证。
+- 出现错序或拖放异常时恢复 NAS web-peopledrag-20261216/previous.tar.gz 及 peopledrag-1216/previous.yml，重建 API，保留个人偏好。清理约 410 MiB 临时工作副本与构建文件、传输包和本机镜像。回收后 builder 导出残余 0，末次核验可用空间增加约 1 GB。
+
 2026-12-16 | Web 人物自定义排序优先显示已分组人物
 - 来源 dev 82404683d，沿用官方 v3.4.2，未同步上游。人物目录、people-preferences 和 Go people 查询沿用 Fork 排序请求头，增加 grouped 模式。在授权及筛选范围内按已有顺序合并同名小标题，再将未分组人物放到末尾后分页。混排时显示「未分组」分隔标题，改组且有后续页时重取首屏，保留默认最近出镜顺序、组内顺序及合并候选原排序。无数据库迁移、SDK、官方协议和原生端变更。
 - Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check、Chromium 模拟接口 18 项通过，people-preferences.spec.ts 覆盖创建与移除标题以及 85 人跨页恢复。Go 应用和 HTTP 定向测试、Linux amd64 的 web_people_test.go 排序和分页测试通过。NAS groupfirst-1216-r2 摘要、健康状态、/people 入口 4a4a202b0bfe 和匿名人物请求 401 已核对。真实图库交互、Safari 和原生端未验证。

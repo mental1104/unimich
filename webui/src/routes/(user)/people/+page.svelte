@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { headingReorder } from '#lib/actions/album-heading-order.ts';
   import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
   import { shortcut } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
@@ -23,7 +24,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
-  import { moveCard, orderCards } from '#lib/utils/card-order.ts';
+  import { cardReorder, moveCard, orderCards } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import {
@@ -34,8 +35,16 @@
     type UserResponseDto,
   } from '@immich/sdk';
   import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
-  import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiEyeOutline, mdiPencilOutline, mdiTune } from '@mdi/js';
-  import { onMount } from 'svelte';
+  import {
+    mdiAccountOff,
+    mdiCheckCircle,
+    mdiCircleOutline,
+    mdiDragVertical,
+    mdiEyeOutline,
+    mdiPencilOutline,
+    mdiTune,
+  } from '@mdi/js';
+  import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
@@ -258,7 +267,9 @@
   const order = $derived($customPeopleOrders[authManager.user.id] ?? []);
   const visiblePeople = $derived(data.custom && order.length > 0 ? orderCards(filteredPeople, order) : filteredPeople);
 
-  let headings = $derived(data.headings ?? {});
+  let headings = $derived(data.headings?.titles ?? {});
+  let headingOrder = $derived(data.headings?.order ?? []);
+  let savingHeadings = $state(false);
   let selecting = $state(false);
   let selected = $state<string[]>([]);
   function cancelSelection() {
@@ -287,10 +298,58 @@
       if (group) group.push(person);
       else groups.set(title, [person]);
     }
-    // 即使本页全部被隐藏，也要保留触发后续翻页的网格。
-    if (ungrouped.length > 0 || groups.size === 0) groups.set('', ungrouped);
-    return [...groups];
+    const titles = [...new Set([...headingOrder.filter((title) => groups.has(title)), ...groups.keys()])];
+    return { titles, groups, ungrouped };
   });
+  const canMoveHeading = $derived(!selecting && sections.titles.length > 1);
+  async function moveHeading(source: string, target: string) {
+    if (!canMoveHeading || savingHeadings || source === target) return;
+    const scope = data;
+    const visible = sections.titles;
+    const all = new Set(Object.values(headings).filter(Boolean));
+    const base = [...new Set([...headingOrder.filter((title) => all.has(title)), ...visible, ...all])];
+    const next = moveCard(base, visible, source, target);
+    if (next === base) return;
+    const focused = document.activeElement;
+    savingHeadings = true;
+    try {
+      await savePeopleHeadings(authManager.user.id, { headingOrder: JSON.stringify(next) });
+      if (data !== scope) return;
+      headingOrder = next;
+      // 最后一组可能只加载了一部分，换序后重新确定分页边界。
+      if (nextPage && sections.ungrouped.length === 0) await refreshGroups();
+    } catch (error) {
+      handleError(error, $t('album_heading_order_failed'));
+    } finally {
+      savingHeadings = false;
+      await tick();
+      if (
+        focused instanceof HTMLButtonElement &&
+        focused.dataset.headingHandle === source &&
+        focused.isConnected &&
+        document.activeElement === document.body
+      )
+        focused.focus({ preventScroll: true });
+    }
+  }
+  async function assignHeading(scope: PageData, user: string, keys: string[], value: string, title?: string) {
+    const patch = Object.fromEntries(keys.map((id) => [id, value]));
+    const updated = { ...headings, ...patch };
+    const remaining = new Set(Object.values(updated).filter(Boolean));
+    // 改名保留原位置，合并到已有标题时沿用目标位置。
+    const next = headingOrder
+      .map((name) => (name === title && !headingOrder.includes(value) ? value : name))
+      .filter((name) => remaining.has(name));
+    if (!title && headingOrder.length === 0 && sections.titles.length > 1 && sections.titles.includes(value)) {
+      next.push(...sections.titles.filter((name) => remaining.has(name)));
+    }
+    const changed = next.some((name, i) => headingOrder[i] !== name) || next.length !== headingOrder.length;
+    await savePeopleHeadings(user, changed ? { ...patch, headingOrder: JSON.stringify(next) } : patch);
+    if (data === scope) {
+      headings = updated;
+      headingOrder = next;
+    }
+  }
   async function editHeading(title?: string) {
     const scope = data;
     const user = authManager.user.id;
@@ -302,13 +361,14 @@
       headings,
       choices: [...new Set(Object.values(headings).filter(Boolean))],
       savePeople: async (value: string) => {
-        const patch = Object.fromEntries(keys.map((id) => [id, value]));
-        await savePeopleHeadings(user, patch);
-        if (data === scope) headings = { ...headings, ...patch };
+        await assignHeading(scope, user, keys, value, title);
       },
     });
     if (!saved || scope !== data) return;
     cancelSelection();
+    await refreshGroups();
+  }
+  async function refreshGroups() {
     // 改组后分页边界可能变化，重新取第一页，防止后续滚动漏掉人物。
     if (nextPage) {
       await goto(page.url.href, { replace: true, reset: false, refreshAll: true });
@@ -316,7 +376,29 @@
       nextPage = data.people.hasNextPage ? 2 : null;
     }
   }
-  const movePerson = (members: PersonResponseDto[], source: string, target: string) => {
+  const draggable = $derived(data.custom && !selecting && !savingHeadings);
+  async function movePerson(source: string, target: string) {
+    if (!draggable) return;
+    const from = headings[source] ?? '';
+    const groupDrop = target.startsWith('group:');
+    const to = groupDrop ? target.slice(6) : (headings[target] ?? '');
+    if (from !== to) {
+      if (!data.headings) return;
+      const scope = data;
+      savingHeadings = true;
+      try {
+        await assignHeading(scope, authManager.user.id, [source], to);
+        if (scope === data) await refreshGroups();
+      } catch (error) {
+        handleError(error, $t('errors.unable_to_save_settings'));
+      } finally {
+        savingHeadings = false;
+      }
+      return;
+    }
+    if (groupDrop) return;
+    const members = from ? sections.groups.get(from) : sections.ungrouped;
+    if (!members) return;
     savePeopleOrder(
       moveCard(
         order,
@@ -325,7 +407,7 @@
         target,
       ),
     );
-  };
+  }
   let countVisiblePeople = $derived(data.people.total - (data.filter.isHidden ? 0 : data.people.hidden));
 
   const onNameChangeInputFocus = (person: PersonResponseDto) => {
@@ -473,85 +555,126 @@
           >
           <Button size="small" variant="ghost" onclick={cancelSelection}>{$t('cancel')}</Button>
         {:else}
-          <Button size="small" variant="outline" disabled={!data.headings} onclick={() => (selecting = true)}
-            >{$t('album_heading_set')}</Button
+          <Button
+            size="small"
+            variant="outline"
+            disabled={!data.headings || savingHeadings}
+            onclick={() => (selecting = true)}>{$t('album_heading_set')}</Button
           >
           {#if !data.headings}<span role="alert">{$t('errors.something_went_wrong')}</span>
           {:else if visiblePeople.length > 1}<span class="text-sm text-subtle">{$t('drag_to_reorder')}</span>{/if}
         {/if}
       </div>
     {/if}
-    {#each sections as [title, members], index (title)}
-      {#if title || index > 0}
-        <div class="mt-5 flex items-center gap-2">
-          <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
-            {title || $t('ungrouped')}
-          </h3>
-          {#if title && !selecting}<IconButton
-              size="small"
-              variant="ghost"
-              icon={mdiPencilOutline}
-              aria-label={$t('album_heading_edit')}
-              onclick={() => editHeading(title)}
-            />{/if}
-          <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
+    <div class="people-directory" use:cardReorder={draggable ? movePerson : undefined}>
+      <div data-heading-list={authManager.user.id}>
+        {#each sections.titles as title, index (title)}
+          {@render section(
+            title,
+            sections.groups.get(title)!,
+            index === sections.titles.length - 1 && sections.ungrouped.length === 0,
+          )}
+        {/each}
+      </div>
+      {#if sections.ungrouped.length || sections.titles.length === 0}
+        {@render section('', sections.ungrouped, true)}
+      {/if}
+      {#if sections.titles.length > 0 && sections.ungrouped.length === 0}
+        <div
+          class="empty-group mt-4 rounded-lg border border-dashed p-3 text-sm text-subtle"
+          data-order-target="group:"
+        >
+          {$t('ungrouped')}
         </div>
       {/if}
-      <PeopleInfiniteScroll
-        directory
-        onMove={data.custom && !selecting ? (from, to) => movePerson(members, from, to) : undefined}
-        pageKey={currentPage}
-        people={members}
-        hasNextPage={index === sections.length - 1 && !!nextPage}
-        {loadNextPage}
-      >
-        {#snippet children({ person })}
-          <div class="relative">
-            <div
-              inert={selecting}
-              class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
-            >
-              <PeopleCard
-                ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
-                  (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
-                {person}
-                {hideNames}
-                onMergePeople={() => handleMergePeople(person)}
-              />
-
-              {#if !hideNames}
-                <input
-                  type="text"
-                  class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
-                  value={person.name}
-                  placeholder={$t('add_a_name')}
-                  use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
-                  onfocusin={() => onNameChangeInputFocus(person)}
-                  onfocusout={() => onNameChangeSubmit(newName, person)}
-                  oninput={(event) => onNameChangeInputUpdate(event)}
+    </div>
+    {#snippet section(title: string, members: PersonResponseDto[], last: boolean)}
+      <div data-order-target={'group:' + title}>
+        {#if title || sections.titles.length}
+          <div class="mt-5 flex items-center gap-2">
+            <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
+              {#if title && canMoveHeading}
+                <button
+                  type="button"
+                  use:headingReorder={moveHeading}
+                  data-heading-handle={title}
+                  class="flex min-h-9 max-w-full touch-none items-center gap-1 rounded-md pe-2 text-start select-none hover:bg-subtle hover:text-immich-primary focus-visible:outline-2 focus-visible:outline-primary active:cursor-grabbing enabled:cursor-grab disabled:cursor-wait dark:hover:text-immich-dark-primary"
+                  disabled={savingHeadings}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  title={$t('album_heading_reorder')}
+                  ><span class="shrink-0 text-gray-500 dark:text-gray-300"
+                    ><Icon icon={mdiDragVertical} size="20" /></span
+                  >{title}</button
+                >
+              {:else}{title || $t('ungrouped')}{/if}
+            </h3>
+            {#if title && !selecting}<IconButton
+                size="small"
+                variant="ghost"
+                icon={mdiPencilOutline}
+                disabled={savingHeadings}
+                aria-label={$t('album_heading_edit')}
+                onclick={() => editHeading(title)}
+              />{/if}
+            <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
+          </div>
+        {/if}
+        <PeopleInfiniteScroll
+          directory
+          {draggable}
+          pageKey={currentPage}
+          people={members}
+          hasNextPage={last && !!nextPage}
+          {loadNextPage}
+        >
+          {#snippet children({ person })}
+            <div class="relative">
+              <div
+                inert={selecting}
+                class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
+              >
+                <PeopleCard
+                  ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
+                    (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
+                  {person}
+                  {hideNames}
+                  onMergePeople={() => handleMergePeople(person)}
                 />
+
+                {#if !hideNames}
+                  <input
+                    type="text"
+                    class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
+                    value={person.name}
+                    placeholder={$t('add_a_name')}
+                    use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
+                    onfocusin={() => onNameChangeInputFocus(person)}
+                    onfocusout={() => onNameChangeSubmit(newName, person)}
+                    oninput={(event) => onNameChangeInputUpdate(event)}
+                  />
+                {/if}
+              </div>
+              {#if selecting}
+                <button
+                  type="button"
+                  aria-label={hideNames || !person.name ? $t('select_people') : person.name}
+                  aria-pressed={selected.includes(person.id)}
+                  class="absolute inset-0 flex justify-end rounded-xl p-2 text-immich-primary hover:bg-immich-primary/10 aria-pressed:bg-immich-primary/10 aria-pressed:ring-2 aria-pressed:ring-immich-primary"
+                  onclick={() =>
+                    (selected = selected.includes(person.id)
+                      ? selected.filter((id) => id !== person.id)
+                      : [...selected, person.id])}
+                >
+                  <span class="h-fit rounded-full bg-white"
+                    ><Icon icon={selected.includes(person.id) ? mdiCheckCircle : mdiCircleOutline} size="24" /></span
+                  >
+                </button>
               {/if}
             </div>
-            {#if selecting}
-              <button
-                type="button"
-                aria-label={hideNames || !person.name ? $t('select_people') : person.name}
-                aria-pressed={selected.includes(person.id)}
-                class="absolute inset-0 flex justify-end rounded-xl p-2 text-immich-primary hover:bg-immich-primary/10 aria-pressed:bg-immich-primary/10 aria-pressed:ring-2 aria-pressed:ring-immich-primary"
-                onclick={() =>
-                  (selected = selected.includes(person.id)
-                    ? selected.filter((id) => id !== person.id)
-                    : [...selected, person.id])}
-              >
-                <span class="h-fit rounded-full bg-white"
-                  ><Icon icon={selected.includes(person.id) ? mdiCheckCircle : mdiCircleOutline} size="24" /></span
-                >
-              </button>
-            {/if}
-          </div>
-        {/snippet}
-      </PeopleInfiniteScroll>
-    {/each}
+          {/snippet}
+        </PeopleInfiniteScroll>
+      </div>
+    {/snippet}
   {:else}
     <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
       <div class="flex flex-col content-center items-center text-center">
@@ -563,3 +686,9 @@
     </div>
   {/if}
 </UserPageLayout>
+
+<style>
+  .people-directory:not(:has([data-order-id]:global(.opacity-50))) .empty-group {
+    display: none;
+  }
+</style>

@@ -31,3 +31,13 @@ func TestGroupedPeopleBeforePagination(t *testing.T) {
 		}
 	}
 }
+
+func TestPeopleHeadingOrderAcrossPages(t *testing.T) {
+	ids := []string{"a", "b", "c", "d", "e", "f"}
+	headings := map[string]string{"a": "A", "b": "B", "c": "A", "d": "B", "f": "C", "hidden": "D", "headingOrder": `["D","B","A"]`}
+	for i, want := range []string{"bdc", "caf", "fe", ""} {
+		if got := strings.Join(orderedPersonPage(ids, "e,c,a,b", headings, int64(i+1), 2), ""); got != want {
+			t.Fatalf("page %d: %q", i+1, got)
+		}
+	}
+}

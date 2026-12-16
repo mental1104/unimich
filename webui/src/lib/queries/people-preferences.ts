@@ -134,8 +134,12 @@ export async function togglePersonTimeline(id: string) {
   }
 }
 
-export function loadPeopleHeadings() {
-  return read(endpoint(authManager.user.id, 'people-headings'));
+export async function loadPeopleHeadings() {
+  const snapshot = await read(endpoint(authManager.user.id, 'people-headings'));
+  if (!snapshot) return;
+  const { headingOrder, ...titles } = snapshot;
+  const order: string[] = headingOrder ? JSON.parse(headingOrder) : [];
+  return { titles, order };
 }
 export function savePeopleHeadings(user: string, patch: Values) {
   return write(endpoint(user, 'people-headings'), patch);

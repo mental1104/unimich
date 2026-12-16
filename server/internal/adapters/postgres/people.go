@@ -185,6 +185,16 @@ func orderedPersonPage(ids []string, saved string, headings map[string]string, p
 			groups[title] = append(groups[title], id)
 		}
 		ordered = ordered[:0]
+		// 只移动有可见成员的分组。未排序的新标题接在后面，未分组仍然最后。
+		var preferred []string
+		if raw := headings["headingOrder"]; raw != "" && json.Unmarshal([]byte(raw), &preferred) == nil {
+			for _, title := range preferred {
+				if title != "" {
+					ordered = append(ordered, groups[title]...)
+					delete(groups, title)
+				}
+			}
+		}
 		for _, title := range titles {
 			ordered = append(ordered, groups[title]...)
 		}

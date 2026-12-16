@@ -367,3 +367,108 @@ test('clearing a heading reloads the boundary and leaves no missing people', asy
     people.map((p) => p.id),
   );
 });
+
+test('reorders whole headings by pointer and keyboard without moving ungrouped or changing members', async ({
+  page,
+  api,
+  data,
+}) => {
+  const people = ['A', 'B', 'C', 'D'].map((name) => factory.person({ name }));
+  const [a, b, c, d] = people;
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const headings: Record<string, string> = {
+    [a.id]: 'North',
+    [b.id]: 'South',
+    [c.id]: 'North',
+    [crypto.randomUUID()]: 'Hidden',
+    headingOrder: JSON.stringify(['North', 'Hidden', 'South']),
+  };
+  const writes: Record<string, string>[] = [];
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON();
+      writes.push(patch);
+      Object.assign(headings, patch);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.route('**/api/people?*', (route) =>
+    route.fulfill({ json: { people, total: 4, hidden: 0, hasNextPage: false } }),
+  );
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const handles = page.locator('[data-heading-handle]');
+  const cards = () =>
+    page.locator('[data-order-id]').evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).dataset.orderId));
+  await expect(handles).toHaveText(['North', 'South']);
+  await handles.first().dragTo(handles.last());
+  await expect(handles).toHaveText(['South', 'North']);
+  await expect.poll(cards).toEqual([b.id, a.id, c.id, d.id]);
+  expect(writes).toEqual([{ headingOrder: JSON.stringify(['South', 'Hidden', 'North']) }]);
+  await page.reload();
+  await expect(handles).toHaveText(['South', 'North']);
+  await handles.last().dragTo(handles.first());
+  await expect(handles).toHaveText(['North', 'South']);
+  await handles.first().press('Alt+ArrowDown');
+  await expect(handles).toHaveText(['South', 'North']);
+  await handles.last().press('Alt+ArrowUp');
+  await expect(handles).toHaveText(['North', 'South']);
+  await expect.poll(cards).toEqual([a.id, c.id, b.id, d.id]);
+  await page.getByRole('button', { name: 'album_heading_edit' }).first().click();
+  await page.getByPlaceholder('people_heading_placeholder').fill('Family');
+  await page.getByRole('button', { name: 'save', exact: true }).click();
+  await expect(handles).toHaveText(['Family', 'South']);
+  expect(JSON.parse(headings.headingOrder)).toEqual(['Family', 'Hidden', 'South']);
+  await page.getByRole('button', { name: 'album_heading_set' }).click();
+  await expect(handles).toHaveCount(0);
+});
+
+test('moving a portrait between headings, onto another portrait and back to ungrouped survives reload', async ({
+  page,
+  api,
+  data,
+}) => {
+  const people = ['A', 'B', 'C', 'D'].map((name) => factory.person({ name }));
+  const [a, b, c, d] = people;
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const headings: Record<string, string> = { [a.id]: 'First', [b.id]: 'Second', [c.id]: 'First' };
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      Object.assign(headings, route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.route('**/api/people?*', (route) =>
+    route.fulfill({ json: { people, total: 4, hidden: 0, hasNextPage: false } }),
+  );
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const card = (id: string) => page.locator('[data-order-id="' + id + '"]');
+  const group = (name: string) => page.locator('[data-order-target="group:' + name + '"]');
+  await card(a.id).dragTo(card(b.id));
+  await expect(group('Second').locator('[data-order-id]')).toHaveCount(2);
+  await card(c.id).dragTo(page.getByRole('heading', { name: 'Second' }));
+  await expect(group('First')).toHaveCount(0);
+  await page.reload();
+  await expect(group('Second').locator('[data-order-id]')).toHaveCount(3);
+  await card(c.id).dragTo(page.getByRole('heading', { name: 'ungrouped' }));
+  await expect(group('').locator('[data-order-id]')).toHaveCount(2);
+  await card(c.id).dragTo(card(b.id));
+  await card(d.id).dragTo(card(a.id));
+  await expect(group('Second').locator('[data-order-id]')).toHaveCount(4);
+  await expect(group('')).toBeHidden();
+  // 空的未分组区在开始拖动后才出现，先移动指针触发浏览器的 dragstart。
+  await card(d.id).hover();
+  await page.mouse.down();
+  const box = (await card(d.id).boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20, { steps: 5 });
+  await expect(group('')).toBeVisible();
+  const drop = (await group('').boundingBox())!;
+  await page.mouse.move(drop.x + 20, drop.y + 15, { steps: 8 });
+  await page.mouse.up();
+  await expect(group('').locator('[data-order-id]')).toHaveCount(1);
+  expect(headings[d.id]).toBe('');
+  expect(api.updatePerson).not.toHaveBeenCalled();
+});

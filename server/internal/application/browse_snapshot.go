@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"strings"
 	"unicode"
@@ -28,12 +29,30 @@ func validPeopleOrder(value string) bool {
 
 var browseScope = regexp.MustCompile(`^(album:(smart:)?|person:)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+func validPeopleHeading(value string) bool {
+	return strings.TrimSpace(value) == value && utf8.RuneCountInString(value) <= 60 && strings.IndexFunc(value, unicode.IsControl) < 0
+}
+
 func validBrowseOption(scope, key, value string) bool {
 	if scope == "people" {
 		return key == "order" && validPeopleOrder(value)
 	}
 	if scope == "people-headings" {
-		return peopleID.MatchString(key) && strings.TrimSpace(value) == value && utf8.RuneCountInString(value) <= 60 && strings.IndexFunc(value, unicode.IsControl) < 0
+		if key != "headingOrder" {
+			return peopleID.MatchString(key) && validPeopleHeading(value)
+		}
+		var titles []string
+		if len(value) > 3700000 || json.Unmarshal([]byte(value), &titles) != nil || titles == nil {
+			return false
+		}
+		seen := make(map[string]bool, len(titles))
+		for _, title := range titles {
+			if title == "" || seen[title] || !validPeopleHeading(title) {
+				return false
+			}
+			seen[title] = true
+		}
+		return true
 	}
 	if scope == "people-timeline" {
 		return peopleID.MatchString(key) && (value == "true" || value == "false")
