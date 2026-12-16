@@ -138,7 +138,11 @@
             }
         }
 
-        func stop() {
+        var frameCounts: (samples: Int, slow: Int) {
+            (intervals.count, overTwoFrames)
+        }
+
+        func stop(writeReport: Bool = true) {
             stallSampler?.endWindow()
             displayLink?.invalidate()
             displayLink = nil
@@ -152,7 +156,7 @@
                 firstTimestamp = nil; lastTimestamp = nil; overTwoFrames = 0
                 preheatPlansEvaluated = 0; maximumPrefetchCount = 0; maximumLookaheadScreens = 0
             }
-            guard !intervals.isEmpty, let firstTimestamp, let lastTimestamp else { return }
+            guard writeReport, !intervals.isEmpty, let firstTimestamp, let lastTimestamp else { return }
             let sorted = intervals.sorted()
             func percentile(_ fraction: Double) -> Double {
                 sorted[min(sorted.count - 1, max(0, Int((Double(sorted.count - 1) * fraction).rounded(.up))))]

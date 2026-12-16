@@ -226,6 +226,44 @@ struct LibraryIndexStoreTests {
         #expect(cacheClearedSnapshot.syncState.lastCacheSyncAt == nil)
     }
 
+    @Test func collectionMonthRetainsUnchangedRowsAndReconcilesSameCountChanges() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "owner")
+        let key = LibraryIndexCard.recentlyAdded.timelineKey
+        let bucket = TimelineBucketID(rawValue: "2026-09-01")
+        let stable = Self.asset(id: "stable").timelineAssetSummary
+        var a = Self.asset(id: "a").timelineAssetSummary
+        let b = Self.asset(id: "b").timelineAssetSummary
+        let c = Self.asset(id: "c").timelineAssetSummary
+        try await store.saveCollectionMonth([stable, a, b], key: key, bucket: bucket, scope: scope)
+        let file = await store.databaseFiles(scope: scope).catalog
+        var handle: OpaquePointer?
+        defer { sqlite3_close(handle) }
+        try #require(sqlite3_open_v2(file.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        let sql = """
+        CREATE TRIGGER preserve_member BEFORE DELETE ON library_assets WHEN OLD.asset_id='stable'
+        BEGIN SELECT RAISE(ABORT,'unexpected removal'); END;
+        CREATE TRIGGER preserve_summary BEFORE UPDATE ON catalog_assets WHEN OLD.asset_id='stable'
+        BEGIN SELECT RAISE(ABORT,'unexpected rewrite'); END;
+        """
+        try #require(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+        try await store.saveCollectionMonth([stable, a, b], key: key, bucket: bucket, scope: scope)
+        a.stack = .init(id: "stack", assetCount: 3)
+        try await store.saveCollectionMonth([stable, a, c], key: key, bucket: bucket, scope: scope)
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == [stable, a, c])
+        a.usesUploadDate = true
+        try await store.saveCollectionMonth([stable, a, c], key: key, bucket: bucket, scope: scope)
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == [stable, a, c])
+        try await store.saveCollectionMonth([stable, c, a], key: key, bucket: bucket, scope: scope)
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == [stable, c, a])
+        await #expect(throws: LibraryIndexStoreError.self) {
+            try await store.saveCollectionMonth([], key: key, bucket: bucket, scope: scope)
+        }
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == [stable, c, a])
+    }
+
     @Test func collectionCatalogSurvivesTimelinePublicationAndKeepsExactQueryFields() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanup() }

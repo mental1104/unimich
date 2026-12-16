@@ -1844,12 +1844,17 @@ final class LibraryIndexController {
 
     /// 每批最多四项。未知电源按电池处理，轻微升温时即使接电也降速。
     nonisolated static func automaticCacheDelay(externalPower: Bool, thermal: ProcessInfo.ThermalState,
-                                                visibleDemand: Int, idleSeconds: TimeInterval, afterBatch: Bool) -> Duration
+                                                visibleDemand: Int, idleSeconds: TimeInterval, afterBatch: Bool,
+                                                foregroundSeconds: TimeInterval = 0) -> Duration
     {
         if visibleDemand > 0 || idleSeconds < 2 {
             return .seconds(2)
         }
         guard afterBatch else { return .zero }
+        // 首批预热与近期滑动沿用原节奏。前台长时间静置且未接电时降低远端补齐频率。
+        if !externalPower, min(foregroundSeconds, idleSeconds) >= 30 {
+            return thermal == .nominal ? .seconds(3) : .seconds(5)
+        }
         guard thermal == .nominal else { return .seconds(2) }
         return externalPower ? .milliseconds(250) : .seconds(1)
     }
@@ -1865,10 +1870,15 @@ final class LibraryIndexController {
                 throw CancellationError()
             }
             let power = UIDevice.current.batteryState
+            let foregroundSeconds = if media?.galleryIsActive == true, timelineWindows[.photos] != nil, let thumbnailWarmingStartedAt {
+                Date().timeIntervalSince(thumbnailWarmingStartedAt)
+            } else {
+                TimeInterval.zero
+            }
             let delay = Self.automaticCacheDelay(externalPower: power == .charging || power == .full,
                                                  thermal: conditions.thermalState, visibleDemand: media?.thumbnailEngine.visibleDemand ?? 0,
                                                  idleSeconds: CACurrentMediaTime() - (media?.lastTimelineMovement ?? -.infinity),
-                                                 afterBatch: needsInterval)
+                                                 afterBatch: needsInterval, foregroundSeconds: foregroundSeconds)
             guard delay > .zero else { return }
             try await Task.sleep(for: delay)
             needsInterval = false
@@ -2155,7 +2165,10 @@ final class LibraryIndexController {
             locations?.cachedMetadataDidChange()
             refreshPlaces()
         }
-        if Date().timeIntervalSince(lastLiveStorageReportAt) >= 5, let expectedScope = scope {
+        // 缓存进度已由批次实时提供。分页自动补齐只偶尔统计整个衍生文件表，完成时仍精确核对。
+        let automaticWindow = activeThumbnailRequest?.manual == false && activeThumbnailRequest?.rebuild == false && timelineWindows[.photos] != nil
+        let reportInterval: TimeInterval = automaticWindow ? 60 : 5
+        if Date().timeIntervalSince(lastLiveStorageReportAt) >= reportInterval, let expectedScope = scope {
             lastLiveStorageReportAt = Date()
             let report = try? await store.storageReport(scope: expectedScope)
             guard warmingRunID == self.warmingRunID, scope == expectedScope, !Task.isCancelled else { return }

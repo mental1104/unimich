@@ -818,10 +818,10 @@ struct LibraryIndexSynchronizationTests {
 
     @Test func automaticCacheYieldsToVisibleDemandAndRespectsPower() {
         func delay(power: Bool = false, thermal: ProcessInfo.ThermalState = .nominal, demand: Int = 0,
-                   idle: TimeInterval = 5, afterBatch: Bool = true) -> Duration
+                   idle: TimeInterval = 5, afterBatch: Bool = true, foreground: TimeInterval = 0) -> Duration
         {
             LibraryIndexController.automaticCacheDelay(externalPower: power, thermal: thermal, visibleDemand: demand,
-                                                       idleSeconds: idle, afterBatch: afterBatch)
+                                                       idleSeconds: idle, afterBatch: afterBatch, foregroundSeconds: foreground)
         }
         #expect(delay() == .seconds(1))
         #expect(delay(power: true) == .milliseconds(250))
@@ -829,6 +829,12 @@ struct LibraryIndexSynchronizationTests {
         #expect(delay(power: true, demand: 1, afterBatch: false) > .zero)
         #expect(delay(idle: 1.99, afterBatch: false) > .zero)
         #expect(delay(idle: 2, afterBatch: false) == .zero)
+        #expect(delay(idle: .infinity, foreground: 29) == .seconds(1))
+        #expect(delay(idle: 29, foreground: 60) == .seconds(1))
+        #expect(delay(idle: 30, foreground: 30) == .seconds(3))
+        #expect(delay(thermal: .fair, idle: 30, foreground: 60) == .seconds(5))
+        #expect(delay(power: true, idle: 60, foreground: 60) == .milliseconds(250))
+        #expect(delay(idle: 60, afterBatch: false, foreground: 60) == .zero)
     }
 
     @Test func automaticBatchCommitsBeforeWaitingAndResumesWithoutDuplicateReads() async throws {

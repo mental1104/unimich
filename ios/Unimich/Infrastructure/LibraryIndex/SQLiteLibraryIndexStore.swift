@@ -962,18 +962,57 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     private func replaceCollectionMonth(_ assets: [TimelineAssetSummary], key: String, bucket: TimelineBucketID,
                                         scope: MediaAccountScope, database db: SQLiteConnection) throws
     {
+        func matches<T: Decodable & Equatable>(_ type: T.Type, _ payload: String?, _ expected: T?) -> Bool {
+            guard let payload else { return expected == nil }
+            guard let value = try? Self.decode(type, from: payload) else { return false }
+            return value == expected
+        }
+        func placeKey(_ asset: TimelineAssetSummary) -> String? {
+            key == LibraryIndexCard.places.timelineKey && (asset.mediaKind == .image || asset.mediaKind == .video)
+                ? asset.place?.directoryID : nil
+        }
         let values: [SQLiteValue] = [.text(scope.cacheNamespace), .text(key), .text(bucket.rawValue)]
         try db.execute("INSERT OR IGNORE INTO library_months(scope,catalog_key,bucket) VALUES(?,?,?)", values)
-        try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=?", values)
-        for (position, asset) in assets.enumerated() {
+        // 最近添加的单月可能有数万项。只取出需要替换的 ID，不在内存中复制整月对象。
+        var retained = Set<Int>()
+        if Set(assets.lazy.map(\.id)).count == assets.count {
+            let obsolete: [String?] = try db.query("""
+            SELECT m.asset_id,m.position,m.place_key,m.stack_payload,m.place_payload,a.payload
+            FROM library_assets m LEFT JOIN catalog_assets a ON a.scope=m.scope AND a.asset_id=m.asset_id
+            WHERE m.scope=? AND m.catalog_key=? AND m.bucket=?
+            """, values) { row in
+                try Task.checkCancellation()
+                let id = row.text(0)
+                let position = row.int(1)
+                guard assets.indices.contains(position), assets[position].id == id else { return id }
+                var canonical = assets[position]
+                let stack = canonical.stack
+                canonical.stack = nil
+                guard row.optionalText(2) == placeKey(canonical),
+                      let payload = row.optionalText(5),
+                      (try? Self.decode(TimelineAssetSummary.self, from: payload)) == canonical,
+                      matches(TimelineStackSummary.self, row.optionalText(3), stack),
+                      matches(TimelinePlace.self, row.optionalText(4), canonical.place)
+                else { return id }
+                retained.insert(position)
+                return nil
+            }
+            for case let id? in obsolete {
+                try Task.checkCancellation()
+                try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=? AND asset_id=?", values + [.text(id)])
+            }
+        } else {
+            // 重复 ID 保持原有的首个位置和按版本写入共享摘要的顺序。
+            try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=?", values)
+        }
+        for (position, asset) in assets.enumerated() where !retained.contains(position) {
             if position.isMultiple(of: 128) {
                 try Task.checkCancellation()
             }
             var canonical = asset
             canonical.stack = nil
             try saveCanonicalAsset(canonical, scope: scope, database: db)
-            let place = key == LibraryIndexCard.places.timelineKey && (asset.mediaKind == .image || asset.mediaKind == .video)
-                ? asset.place?.directoryID : nil
+            let place = placeKey(asset)
             try db.execute("""
             INSERT OR IGNORE INTO library_assets(scope,catalog_key,bucket,asset_id,position,place_key,stack_payload,place_payload)
             VALUES(?,?,?,?,?,?,?,?)

@@ -119,7 +119,14 @@
             idleLease.acquire()
             write(state: "starting")
             timeout = Task { [weak self] in
-                let duration = ProcessInfo.processInfo.arguments.contains("-remmich-arrivals-steady") ? 180 : 120
+                let arguments = ProcessInfo.processInfo.arguments
+                let duration = if arguments.contains("-remmich-grid-endurance") {
+                    750
+                } else if arguments.contains("-remmich-arrivals-steady") {
+                    180
+                } else {
+                    120
+                }
                 try? await Task.sleep(for: .seconds(duration))
                 guard !Task.isCancelled, let self, !finished else { return }
                 observations["failure"] = "viewOrMediaDidNotComplete"
@@ -598,12 +605,30 @@
                 collection.setContentOffset(CGPoint(x: original.x, y: min(maximum, max(-collection.adjustedContentInset.top, original.y))), animated: false)
             }
             sample("opening", leg: -1)
-            for (leg, screens) in [-3.0, 3.0, -8.0, 8.0].enumerated() {
+            // 长测只保留最近一段的逐格诊断，按分钟汇总，避免测试报告本身制造持续内存和写入增长。
+            let endurance = arguments.contains("-remmich-grid-endurance")
+            let started = ContinuousClock.now
+            let standard = [-3.0, 3.0, -8.0, 8.0]
+            var minutes = [[String: Int]]()
+            if endurance {
+                heartbeatTask?.cancel()
+            }
+            for leg in 0 ..< 600 {
+                let elapsed = started.duration(to: .now).components.seconds
+                if endurance ? elapsed >= 600 : leg >= standard.count {
+                    break
+                }
+                guard !finished, collection.window != nil else {
+                    observations["failure"] = "gridDetached"
+                    throw CancellationError()
+                }
+                let screens = endurance ? (leg % 16 < 8 ? -3.0 : 3.0) : standard[leg]
                 let start = Date()
                 cadence.start(scrollView: collection, eligible: { collection.window != nil }, interaction: { true },
                               reportName: "browse-scroll-performance-debug.json")
                 let maximum = max(-collection.adjustedContentInset.top, collection.contentSize.height - collection.bounds.height + collection.adjustedContentInset.bottom)
                 let y = min(maximum, max(-collection.adjustedContentInset.top, collection.contentOffset.y + collection.bounds.height * screens))
+                let distance = abs(y - collection.contentOffset.y) / max(1, collection.bounds.height)
                 collection.setContentOffset(CGPoint(x: collection.contentOffset.x, y: y), animated: true)
                 let ticks = ProcessInfo.processInfo.arguments.contains("-remmich-grid-browse-long-settle") ? 125 : 25
                 for tick in 0 ..< ticks {
@@ -611,8 +636,47 @@
                     try await Task.sleep(for: .milliseconds(40))
                     sample(tick < 9 ? "moving" : "settling", leg: leg)
                 }
-                cadence.stop()
+                let counts = cadence.frameCounts
+                cadence.stop(writeReport: !endurance)
                 try await Task.sleep(for: .milliseconds(80))
+                if endurance {
+                    let index = Int(elapsed / 60)
+                    while minutes.count <= index {
+                        minutes.append([:])
+                    }
+                    let direction = screens < 0 ? "forward" : "return"
+                    minutes[index]["legs", default: 0] += 1
+                    minutes[index]["catalog"] = catalogCount()
+                    minutes[index]["frames", default: 0] += counts.samples
+                    minutes[index]["slow", default: 0] += counts.slow
+                    if counts.samples == 0 {
+                        minutes[index]["unsampledLegs", default: 0] += 1
+                    }
+                    if distance >= 0.5 {
+                        minutes[index]["scrolls", default: 0] += 1
+                        for row in rows where row["leg"] as? Int == leg {
+                            let phase = row["phase"] as? String == "moving" ? direction : "settling"
+                            let visible = row["visible"] as? Int ?? 0
+                            let decoded = row["decoded"] as? Int ?? 0
+                            let previews = row["preview"] as? Int ?? 0
+                            minutes[index][phase + "Samples", default: 0] += 1
+                            minutes[index][phase + "Visible", default: 0] += visible
+                            minutes[index][phase + "Preview", default: 0] += previews
+                            minutes[index][phase + "Missing", default: 0] += visible - decoded - previews
+                            if visible == 0 {
+                                minutes[index]["empty", default: 0] += 1
+                            }
+                        }
+                    }
+                    observations["gridMinutes"] = minutes
+                    observations["programmaticScrollLegs"] = leg + 1
+                    observations["catalogCountAtProbeEnd"] = catalogCount()
+                    rows.removeAll(keepingCapacity: true)
+                    if leg % 10 == 0 {
+                        write(state: "measuringGridBrowsing")
+                    }
+                    continue
+                }
                 let bytes = try Data(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("browse-scroll-performance-debug.json"))
                 guard let report = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
                       let stamp = report["sampleRecordedAt"] as? String,
@@ -629,6 +693,16 @@
                 write(state: "measuringGridBrowsing")
             }
             observations["catalogCountAtProbeEnd"] = catalogCount()
+            if endurance {
+                observations["gridSeconds"] = started.duration(to: .now).components.seconds
+                guard minutes.count == 10, minutes.allSatisfy({ ($0["scrolls"] ?? 0) > 0 && ($0["frames"] ?? 0) > 0 }),
+                      catalogCount() > initialCount
+                else {
+                    observations["failure"] = "gridEnduranceCoverageIncomplete"
+                    throw CancellationError()
+                }
+                return
+            }
             if paged {
                 guard initialCount > 0, initialCount <= 240, catalogCount() > initialCount,
                       catalogCount() <= initialCount + 480 else { throw CancellationError() }
