@@ -1819,6 +1819,8 @@
   "created_at": "创建时间",
   "creating_linked_albums": "正在创建相册链接…",
   "crop": "裁剪",
+  "crop_as_version": "裁剪另存为版本",
+  "crop_version_saved": "已与原片叠放，封面保持不变。",
   "crop_aspect_ratio_free": "自由比例",
   "crop_aspect_ratio_original": "原始比例",
   "crop_aspect_ratio_square": "方形",

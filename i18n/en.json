@@ -1825,6 +1825,8 @@
   "created_at": "Created",
   "creating_linked_albums": "Creating linked albums...",
   "crop": "Crop",
+  "crop_as_version": "Save crop as a version",
+  "crop_version_saved": "Crop saved in the original stack. The cover is unchanged.",
   "crop_aspect_ratio_free": "Free",
   "crop_aspect_ratio_original": "Original",
   "crop_aspect_ratio_square": "Square",

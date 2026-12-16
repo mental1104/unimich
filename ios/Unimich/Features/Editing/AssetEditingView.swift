@@ -42,12 +42,14 @@ struct AssetEditingView: View {
         self.changed = changed
     }
 
+    private var createsVersion: Bool { draft?.savePayload.edits.first?.action == "crop" }
+
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        Text("调整只保存为服务器编辑参数，所有客户端可见；不会覆盖原始照片。")
+                        Text("旋转和镜像修正当前照片的显示方向。裁剪会另存为 JPEG，与原片叠放。")
                             .font(.caption).foregroundStyle(.secondary)
                         if loading {
                             ProgressView("读取原图预览与编辑…")
@@ -73,7 +75,7 @@ struct AssetEditingView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle("无损编辑")
+            .navigationTitle("编辑照片")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -87,7 +89,7 @@ struct AssetEditingView: View {
                     .keyboardShortcut(.cancelAction).disabled(controller.busy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { confirmsSave = true }
+                    Button(createsVersion ? "另存版本" : "保存") { confirmsSave = true }
                         .keyboardShortcut("s", modifiers: .command)
                         .disabled(!canSave)
                         .accessibilityIdentifier("asset-editor-save")
@@ -110,9 +112,9 @@ struct AssetEditingView: View {
                 }
             }
             .onDisappear { verificationTask?.cancel(); verificationTask = nil; loadID = UUID(); invalidate() }
-            .confirmationDialog("替换这张照片的编辑参数？", isPresented: $confirmsSave, titleVisibility: .visible) {
-                Button("保存无损编辑") { Task { await save() } }
-            } message: { Text("原图保持完整。保存前会重新检查照片版本和编辑；失败后先重新读取，不自动重发。") }
+            .confirmationDialog(createsVersion ? "另存裁剪版本？" : "更新这张照片的显示方向？", isPresented: $confirmsSave, titleVisibility: .visible) {
+                Button(createsVersion ? "另存版本" : "更新当前照片") { Task { await save() } }
+            } message: { Text(createsVersion ? "保留原片和现有封面。新照片可单独设为封面或删除。" : "只更新云端显示，保留原文件和手机相册中的照片。") }
             .confirmationDialog("放弃尚未保存的调整？", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("放弃调整", role: .destructive) { dismiss() }
             }
@@ -322,14 +324,16 @@ struct AssetEditingView: View {
     /// 点击确认时固定全部参数；先重读源和编辑再调用官方精确状态码接口，不覆盖原图或自动重试。
     private func save() async {
         guard canSave, let draft, let expected = sourceVersion, let owner = loadedOwner else { return }
-        let payload = draft.payload
+        let payload = draft.savePayload
         let previous = existing.edits
         do {
             try await controller.perform { client in
                 let fresh = try await client.asset(expected.assetID)
                 guard try Self.sourceVersion(fresh, userID: client.userID) == expected else { throw AssetVisualEditingError.changedSource }
                 guard try await client.edits(expected.assetID).edits == previous else { throw AssetVisualEditingError.changedEdits }
-                if payload.edits.isEmpty {
+                if payload.edits.first?.action == "crop" {
+                    try await client.saveCropVersion(expected.assetID, edits: payload, checksum: expected.checksum)
+                } else if payload.edits.isEmpty {
                     try await client.resetEdits(expected.assetID)
                 } else {
                     try await client.saveEdits(expected.assetID, payload)

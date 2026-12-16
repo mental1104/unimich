@@ -1347,6 +1347,19 @@ final nonisolated class LibraryMutationClient: Sendable {
         }
     }
 
+    /// 独立裁剪版本必须返回新资产 ID，旧服务端不自动降级为覆盖式编辑。
+    func saveCropVersion(_ id: String, edits: AssetEditList, checksum: String) async throws {
+        struct Body: Encodable {
+            let checksum: String
+            let edits: [AssetEditList.Edit]
+        }
+        let payload = try JSONEncoder().encode(Body(checksum: checksum, edits: edits.edits))
+        struct Result: Decodable { let id: String }
+        let data = try await send("POST", ["fork", "assets", validID(id), "crop-version"], body: payload, expectedStatus: 200)
+        let result = try JSONDecoder().decode(Result.self, from: data)
+        guard UUID(uuidString: result.id) != nil, result.id != id else { throw LibraryWriteError.malformedResponse }
+    }
+
     /// id为原资源、edits为完整官方编辑列表；200确认参数保存，不覆盖原始文件。
     func saveEdits(_ id: String, _ edits: AssetEditList) async throws {
         _ = try await send("PUT", ["assets", validID(id), "edits"], body: JSONEncoder().encode(edits), expectedStatus: 200)

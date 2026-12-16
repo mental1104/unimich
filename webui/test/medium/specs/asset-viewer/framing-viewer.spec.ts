@@ -18,7 +18,14 @@ test('saves manual corrections in original coordinates, restores them and closes
   const asset = factory.asset({
     width: 1200,
     height: 800,
-    exifInfo: { orientation: '1', fNumber: 4, exposureTime: '1/500', iso: 200 },
+    exifInfo: {
+      exifImageWidth: 1200,
+      exifImageHeight: 800,
+      orientation: '1',
+      fNumber: 4,
+      exposureTime: '1/500',
+      iso: 200,
+    },
   });
   data.addAssets(asset);
   const entry: FramingEntry = {
@@ -53,6 +60,18 @@ test('saves manual corrections in original coordinates, restores them and closes
   await expect(review).toContainText('1/500 s');
   await page.getByTestId('composition-align').click();
   await expect(page.getByTestId('composition-reset')).toBeEnabled();
+  const versions: unknown[] = [];
+  await context.route('**/api/fork/assets/' + asset.id + '/crop-version', async (route) => {
+    versions.push(route.request().postDataJSON());
+    await route.fulfill({ json: { id: 'new-photo' } });
+  });
+  expect(versions).toHaveLength(0);
+  await page.getByTestId('composition-save').click();
+  await expect.poll(() => versions.length).toBe(1);
+  expect(versions[0]).toMatchObject({
+    checksum: asset.checksum,
+    edits: [{ action: 'crop', parameters: { width: expect.any(Number), height: expect.any(Number) } }],
+  });
   await page.getByTestId('composition-photo').click();
   await expect(review).toContainText('framing.saved');
   expect(writes).toHaveLength(1);

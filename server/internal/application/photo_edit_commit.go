@@ -110,6 +110,13 @@ func (c *PhotoEditCommitter) publish(ctx context.Context, actor domain.Actor, ro
 	if e != nil {
 		return row, e
 	}
+	// 等待叠放事务发布，避免缩略图与分析任务在 hidden 状态被跳过。失败后仍可用同一版本恢复。
+	if e = c.tasks.QueueAssetTasks(ctx, []string{row.ID}, "metadata-extraction", false); e != nil {
+		return row, e
+	}
+	if _, e = c.media.jobs.ExtractMetadata(ctx, row.ID, "IMAGE"); e != nil {
+		return row, e
+	}
 	if changed {
 		if e = c.events.PhotoEditStackChanged(ctx, actor.User.ID); e != nil {
 			return row, e
@@ -136,12 +143,6 @@ func (c *PhotoEditCommitter) importMedia(ctx context.Context, actor domain.Actor
 				if e = c.store.EnsurePhotoEditExif(ctx, row.ID, info.Size); e != nil {
 					return e
 				}
-			}
-			if e = c.tasks.QueueAssetTasks(ctx, []string{row.ID}, "metadata-extraction", false); e != nil {
-				return e
-			}
-			if _, e = c.media.jobs.ExtractMetadata(ctx, row.ID, existing.Type); e != nil {
-				return e
 			}
 		}
 		return nil
@@ -188,9 +189,6 @@ func (c *PhotoEditCommitter) importMedia(ctx context.Context, actor domain.Actor
 			if e = c.media.Discard(file); e != nil {
 				return e
 			}
-		}
-		if _, e = c.media.jobs.ExtractMetadata(ctx, row.ID, "IMAGE"); e != nil {
-			return e
 		}
 		if e = c.store.AddPhotoEditUsage(ctx, actor.User.ID, file.Size); e != nil {
 			return e

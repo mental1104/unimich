@@ -23,7 +23,29 @@ func (s *MediaStore) TrashAssets(ctx context.Context, userID string, ids []strin
 	if force {
 		status = sqlcgen.AssetsStatusEnumDeleted
 	}
-	return s.q.TrashAssets(ctx, sqlcgen.TrashAssetsParams{UserID: userID, Ids: ids, Status: status})
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// 同组删除按固定顺序串行化，避免并发删除选中已进回收站的封面。
+	if _, err = tx.Exec(ctx, `SELECT s.id FROM stack s WHERE s."ownerId"=$1 AND s.id IN (
+ SELECT "stackId" FROM asset WHERE "ownerId"=$1 AND id=ANY($2::uuid[])) ORDER BY s.id FOR UPDATE`, userID, ids); err != nil {
+		return err
+	}
+	if err = s.q.WithTx(tx).TrashAssets(ctx, sqlcgen.TrashAssetsParams{UserID: userID, Ids: ids, Status: status}); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE stack s SET "primaryAssetId"=candidate.id
+ FROM (SELECT DISTINCT ON (a."stackId") a."stackId", a.id
+ FROM asset a JOIN stack st ON st.id=a."stackId"
+ WHERE st."ownerId"=$1 AND st."primaryAssetId"=ANY($2::uuid[]) AND a."ownerId"=$1
+ AND a."deletedAt" IS NULL AND a.visibility IN ('timeline','archive')
+ ORDER BY a."stackId", (a.visibility='timeline') DESC,a."createdAt",a.id) candidate
+ WHERE s.id=candidate."stackId" AND s."ownerId"=$1 AND s."primaryAssetId"=ANY($2::uuid[])`, userID, ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // RestoreAssets 在 ctx 下只恢复 userID 的 trashed ids，返回受影响行数而非输入长度。

@@ -67,7 +67,9 @@
       />
       <p class="text-lg text-immich-fg capitalize dark:text-immich-dark-fg">{$t('editor')}</p>
     </HStack>
-    <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}>{$t('save')}</Button>
+    <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}
+      >{$t(editManager.createsVersion ? 'crop_as_version' : 'save')}</Button
+    >
   </HStack>
 
   <section>

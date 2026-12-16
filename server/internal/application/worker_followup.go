@@ -198,7 +198,13 @@ func (s *WorkerFollowUp) AfterWorkerJob(ctx context.Context, job ports.QueuedJob
 		if err != nil {
 			return err
 		}
-		return s.events.SendWorkerFollowUp(ctx, asset.Asset.OwnerID, "AssetEditReadyV2", payload)
+		if err = s.events.SendWorkerFollowUp(ctx, asset.Asset.OwnerID, "AssetEditReadyV2", payload); err != nil {
+			return err
+		}
+		if outcome != domain.WorkerJobSuccess {
+			return nil
+		}
+		return s.dispatch(ctx, []ports.QueuedJob{{Name: "SmartSearch", Data: job.Data}})
 	case "AssetGenerateThumbnails":
 		if outcome != domain.WorkerJobSuccess {
 			return nil

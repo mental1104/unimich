@@ -1,3 +1,9 @@
+## 2026-12-16 方向修正和裁剪版本
+
+Unimich 0.7.1 (5) Debug，dev edc6adefd，保留官方 v3.4.2 协议。AssetEditDraft 跳过全画幅裁剪。AssetEditingView 在确认前区分当前显示方向与独立裁剪，仍校验账号、源和旧参数。LibraryMutationClient 新增本人静态照片裁剪 POST，要求 200 和独立 UUID。旧服务器不支持时保留错误，禁止静默改写原片。旋转和镜像继续调用官方编辑接口。手机系统相册、备份校验和删除同步逻辑未改。
+
+iPhone 18 Pro 模拟器上 AssetVisualEditingTests、AssetEditCropInteractionTests、MediaEditedDisplayRequestTests 共 18 项通过。用临时合成图片入口在 iPhone 18 Pro 和 iPad Pro 11 英寸 M5 模拟器查看编辑器并截图，临时入口已移除后重新构建。签名构建后已在配对的 iPhone 和 iPad 原位安装，安装后查询均为 0.7.1 (5)。未验证真机真实照片的导出、备份、同步和离线回退。出现问题可恢复前版客户端，已提交的叠放按原生资产保留。
+
 ## 2026-12-15 原生相簿分区入口
 
 Unimich 0.7.1 (5) Debug，从 dev 77541e0bf 开始，无上游同步，保留官方 v3.4.2 API 和 Fork 目录语义。AppShellView 取消启动时相簿封面预热。AlbumsView、AlbumsStore 首屏只显示默认及自定义分区，返回分区后清空列表、封面版本和智能相簿目录。ReadOnlyServices、ImmichTimelineRepository 和 ForkAlbumDirectory 沿用鉴权与代际检查，只解码已有 fork/album-categories 的分区 ID 和名称。点击分区后仍读取完整相簿摘要及映射再筛选，保留分组、小标题和折叠。无扩展时显式进入默认入口。后台索引不变，无 API、数据库或服务端改动。

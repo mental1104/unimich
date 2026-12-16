@@ -1,11 +1,20 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { saveCropVersion } from '#lib/queries/crop-version.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
+  import { getDimensions } from '#lib/utils/asset-utils.ts';
   import { getNaturalSize, scaleToFit, type Point } from '#lib/utils/container-utils.ts';
   import { matchesAspect, samplePreview, validHistogram, type PhotoExif } from '#lib/utils/photo-review.ts';
-  import { AssetMediaSize, getFaces, type AssetFaceResponseDto, type AssetResponseDto } from '@immich/sdk';
-  import { Icon } from '@immich/ui';
+  import {
+    AssetEditAction,
+    AssetMediaSize,
+    getFaces,
+    type AssetFaceResponseDto,
+    type AssetResponseDto,
+  } from '@immich/sdk';
+  import { Icon, toastManager } from '@immich/ui';
   import { mdiClose, mdiCrop, mdiCrosshairs, mdiGrid, mdiInformationOutline, mdiRestore } from '@mdi/js';
   import { onMount, type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -272,6 +281,36 @@
     show = true;
     onpoint?.(point ?? null);
   }
+  let saving = $state(false);
+  async function saveFrame() {
+    if (saving || !cropped || !permitted || asset.isEdited || !asset.exifInfo) return;
+    const { width, height } = getDimensions(asset.exifInfo);
+    if (!width || !height) return;
+    const x = Math.round(width * crop.x),
+      y = Math.round(height * crop.y);
+    const id = asset.id;
+    saving = true;
+    try {
+      await saveCropVersion(asset, [
+        {
+          action: AssetEditAction.Crop,
+          parameters: {
+            x,
+            y,
+            width: Math.min(width - x, Math.round(width * crop.scale)),
+            height: Math.min(height - y, Math.round(height * crop.scale)),
+          },
+        },
+      ]);
+      eventManager.emit('AssetEditsApplied', id);
+      toastManager.primary($t('crop_version_saved'));
+    } catch {
+      toastManager.danger($t('editor_edits_applied_error'));
+    } finally {
+      saving = false;
+    }
+  }
+
   function align() {
     if (active && target) crop = alignCrop(active, target, measure?.axes);
     show = true;
@@ -603,7 +642,13 @@
               crop = panCrop({ x: active.x - projected.x * scale, y: active.y - projected.y * scale, scale }, active);
             }}
           />
-          <p>{$t('composition_review.crop_hint')}</p>
+          {#if cropped && permitted && !asset.isEdited && !asset.livePhotoVideoId && exif?.exifImageWidth && exif.exifImageHeight}
+            <button type="button" class="primary" data-testid="composition-save" disabled={saving} onclick={saveFrame}
+              >{$t('crop_as_version')}</button
+            >
+          {:else}
+            <p>{$t('composition_review.crop_hint')}</p>
+          {/if}
           {#if crop.scale === minScale && distance > 0.0005}
             <p class="warn">{$t('composition_review.crop_limit')}</p>
           {/if}

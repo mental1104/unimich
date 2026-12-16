@@ -54,6 +54,12 @@ nonisolated struct AssetEditDraft: Equatable, Sendable {
         return .init(edits: edits)
     }
 
+    /// 仅打开裁剪开关仍是全画幅，此时旋转应更新当前照片。
+    var savePayload: AssetEditList {
+        guard crop == .full(sourceSize) else { return payload }
+        return AssetEditList(edits: transform.canonicalEdits)
+    }
+
     /// 当前裁剪与变换的输出像素尺寸，供预览及无障碍说明使用。
     var outputSize: AssetEditPixelSize {
         let size = crop.map { AssetEditPixelSize(width: $0.width, height: $0.height)! } ?? sourceSize

@@ -1,6 +1,7 @@
 import TransformTool from '#lib/components/asset-viewer/editor/transform-tool/TransformTool.svelte';
 import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import { saveCropVersion } from '#lib/queries/crop-version.query.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { editAsset, removeAssetEdits, type AssetEditsCreateDto, type AssetResponseDto } from '@immich/sdk';
@@ -114,18 +115,25 @@ export class EditManager {
     }
   }
 
+  createsVersion = $derived(this.tools.some((tool) => tool.manager.edits.some((edit) => edit.action === 'crop')));
+
   async applyEdits(): Promise<boolean> {
+    if (this.isApplyingEdits || !this.currentAsset) return false;
     this.isApplyingEdits = true;
 
     const edits = this.tools.flatMap((tool) => tool.manager.edits);
-    if (!this.currentAsset) {
-      return false;
-    }
 
     const assetId = this.currentAsset.id;
     const t = await getFormatter();
 
     try {
+      if (this.createsVersion) {
+        await saveCropVersion(this.currentAsset, edits);
+        this.hasAppliedEdits = true;
+        eventManager.emit('AssetEditsApplied', assetId);
+        toastManager.primary(t('crop_version_saved'));
+        return true;
+      }
       // Setup the websocket listener before sending the edit request
       const editCompleted = waitForWebsocketEvent('AssetEditReadyV2', (event) => event.asset.id === assetId, 10_000);
 

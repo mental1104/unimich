@@ -1,3 +1,11 @@
+2026-12-16 | 照片方向修正与裁剪版本
+- 来源 dev edc6adefd，沿用官方 v3.4.2，未同步上游。Web EditorPanel、CompositionReview 与 iOS AssetEditingView 在保存时区分当前照片的方向编辑和新建裁剪版本。复用官方 edits、叠放封面和详情单张删除。保留原始文件、校验值和手机备份关系，不修改系统相册。编辑缩略图成功后让 worker_followup 再派发 SmartSearch，随后沿用去重流程，未强制重跑原片人脸、OCR 或独立摄影分析快照。
+- Go 在 asset_edits.go 新增 POST /api/fork/assets/{id}/crop-version，仅本人可读写的在线静态图片，需 asset.upload。reframe.go 与 tools/reframe 通过已授权文件描述符、libvips 及拍摄元数据白名单导出 JPEG，复用后期工作台、配额、原生入库及叠放，按源和编辑序列重试同一版本。photo_edit_commit 在发布后再投递上传分析链。photo_versions 识别明确来源，asset_lifecycle 在删除封面的事务里优先递补时间线成员。不改官方 API、OpenAPI、SDK 或数据库结构，旧客户端继续沿用原编辑接口。构建方式与限制见 server/docs/fork-reframe.md。
+- Mac mini 上 Go application、httpapi、photoedit 通过，WorkerRoutesMatchInventory 原路径缺 docs，隔离构建目录映射到现有 doc 后通过。原生 Darwin 不支持已有 Linux Stat_t 字段，交叉编译后在 Linux 运行 PostgreSQL 适配器选测，需专用环境的既有集成测试跳过。另在无网络的独立 PostgreSQL 17 临时库验证版本识别和封面递补。linux/amd64 API 基础镜像加同版工具运行合成 JPEG 的旋转、裁剪、预览暂存及越界测试通过。Web Vite、Prettier、ESLint、tsc、svelte-check 及 Chromium 模拟接口 16 项通过。
+- NAS 已核对镜像平台与摘要并更新 unimich-api 和 unimich-worker 至 reframe-1216-r1，均 healthy，未登录 POST 返回 401，Web 首页与构建摘要一致。未对生产图库执行测试编辑或删除，未验证实际成片全链路、不同编码色彩、老客户端和第三方客户端。临时构建资料约 896 MiB 移至废纸篓，保留增量缓存与核验记录，镜像回收后无删除未释放的 builder out.tar。
+- iOS 0.7.1 (5) Debug，iPhone 18 Pro 模拟器 18 项测试通过。临时合成图片入口验证 iPhone、iPad 编辑页后已移除，最终签名构建成功，已对两台已配对真机原位安装并核对应用，真机真实图库交互未验证。合入时 dev 为 600817860，后续并发人物页发布已包含本次 Web 功能，线上裁剪脚本与其清单一致。回退 Web 也应保留该会话的改动。
+- 若发生方向偏差、叠放或分析异常，恢复部署前 API discovery-1216-r1、worker cal-1215-worker-r2 的配置及 web-reframe-20261216/previous.tar.gz 并回退客户端和本次代码。既有叠放、编辑和任务不随回退自动撤销。
+
 2026-12-16 | Web 合并人物默认顺序与人物主页一致
 - 来源 dev edc6adefd，沿用官方 v3.4.2，未同步上游。MergeFaceSelector、PeopleList 复用主页的 orderCards 和 PeopleInfiniteScroll，按账号顺序展示并滚动续页，排除当前及已选人物，切换相似度时丢弃旧请求结果。保留 Fork 排序请求头与上游相似度入口。未改 API、SDK、数据库、原生端或合并写入逻辑。
 - people-preferences.spec.ts 在旧版复现顺序不符与缺页，增加回归并清理用例间页面拦截。Mac mini Vite、ESLint、Prettier、tsc、svelte-check 通过，Chromium 148.0.7778.96 模拟接口人物组 15 项通过。真实图库登录、实际合并、Safari 和原生端未验证。

@@ -10,6 +10,7 @@ import (
 
 // assetEditRoutes 注册三个原编辑入口，scope 与资产所有权分别验证，不开放匿名共享写入。
 func (s *Server) assetEditRoutes(r chi.Router) {
+	s.route(r, "POST", "/api/fork/assets/{id}/crop-version", "asset.upload", false, s.cropVersion)
 	s.route(r, "GET", "/api/assets/{id}/edits", "asset.edit.get", false, s.assetEditsGet)
 	s.route(r, "PUT", "/api/assets/{id}/edits", "asset.edit.create", false, s.assetEditsReplace)
 	s.route(r, "DELETE", "/api/assets/{id}/edits", "asset.edit.delete", false, s.assetEditsDelete)
@@ -133,5 +134,39 @@ func (s *Server) assetEditsDelete(w http.ResponseWriter, r *http.Request, actor 
 		return e
 	}
 	w.WriteHeader(204)
+	return nil
+}
+
+func (s *Server) cropVersion(w http.ResponseWriter, r *http.Request, actor domain.Actor) error {
+	id, e := tagID(r)
+	if e != nil {
+		return e
+	}
+	var body struct {
+		Checksum string                       `json:"checksum"`
+		Edits    []map[string]json.RawMessage `json:"edits"`
+	}
+	if e = decode(r, &body); e != nil {
+		return e
+	}
+	if len(body.Edits) < 1 || len(body.Edits) > 4 {
+		return invalidBody()
+	}
+	var edits []domain.AssetEdit
+	for _, raw := range body.Edits {
+		edit, err := parseAssetEdit(raw)
+		if err != nil {
+			return err
+		}
+		edits = append(edits, edit)
+	}
+	if s.photoEditCommitter == nil || s.photoEditWriter == nil {
+		return invalidBody()
+	}
+	row, e := s.photoEditCommitter.Crop(r.Context(), actor, s.photoEditWriter, id, body.Checksum, edits)
+	if e != nil {
+		return e
+	}
+	writeJSON(w, 200, map[string]string{"id": row.ID})
 	return nil
 }

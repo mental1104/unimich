@@ -1802,6 +1802,8 @@
   "created_at": "建立於",
   "creating_linked_albums": "建立連結相簿 ...",
   "crop": "裁剪",
+  "crop_as_version": "裁剪另存為版本",
+  "crop_version_saved": "已與原片堆疊，封面保持不變。",
   "crop_aspect_ratio_free": "自由比例",
   "crop_aspect_ratio_original": "原檔",
   "crop_aspect_ratio_square": "方形",

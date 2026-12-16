@@ -28,6 +28,13 @@ function build(tag, context) {
     'restic-proxy-runtime', 'geodata', 'identity', 'certs', 'notices', 'build-versions', 'web-runtime']) {
     assert(fs.statSync(path.join(context, name)).isDirectory(), 'Missing API runtime layer: ' + name);
   }
+  const renderer = path.join(context, 'photo-edit-image-runtime/usr/local/bin/unimich-reframe');
+  if (!fs.existsSync(renderer)) {
+    execFileSync('sh', [path.join(server, 'tools/reframe/build.sh'), context,
+      process.env.UNIMICH_VIPS_LIBRARY || path.join(context, 'photo-edit-image-runtime/usr/local/lib/libvips.so.42')], {stdio: 'inherit'});
+  }
+  const elf = fs.readFileSync(renderer);
+  assert(elf.subarray(0, 6).equals(Buffer.from([127,69,76,70,2,1])) && elf.readUInt16LE(18) === 62, 'Linux amd64 crop renderer required');
   let revision = process.env.UNIMICH_SOURCE_REVISION || 'unknown';
   // 源码归档可以没有Git；本地检出在业务层记录实际HEAD，不把版本写入工具层。
   if (revision === 'unknown') {

@@ -35,8 +35,10 @@ func versionSet(members []photo) bool {
 // 只读取本人完整且可见的小组。先限制组大小，再批量复用配对查询，避免逐张读取。
 func (s *MediaStore) PhotoVersionStacks(ctx context.Context, owner string, ids []string) ([]string, error) {
 	result := []string{}
-	rows, err := s.pool.Query(ctx, `SELECT s.id, array_agg(a.id::text)
+	rows, err := s.pool.Query(ctx, `SELECT s.id, array_agg(a.id::text),bool_or(v.id IS NOT NULL AND source."stackId"=s.id) IS TRUE
  FROM stack s JOIN asset a ON a."stackId"=s.id
+ LEFT JOIN fork_photo_edit_version v ON v.id=a.id AND v."ownerId"=$1 AND v."committedAt" IS NOT NULL
+ LEFT JOIN asset source ON source.id=v."assetId" AND source."ownerId"=$1 AND source."deletedAt" IS NULL
  WHERE s."ownerId"=$1 AND s.id=ANY($2::uuid[]) AND a."deletedAt" IS NULL
  GROUP BY s.id HAVING count(*) BETWEEN 2 AND 16 AND bool_and(a."ownerId"=$1 AND a.visibility IN ('timeline','archive') AND a.type='IMAGE' AND NOT a."isOffline")`, owner, ids)
 	if err != nil {
@@ -48,8 +50,13 @@ func (s *MediaStore) PhotoVersionStacks(ctx context.Context, owner string, ids [
 	for rows.Next() {
 		var id string
 		var members []string
-		if err := rows.Scan(&id, &members); err != nil {
+		var explicit bool
+		if err := rows.Scan(&id, &members, &explicit); err != nil {
 			return nil, err
+		}
+		if explicit {
+			result = append(result, id)
+			continue
 		}
 		assets = append(assets, members...)
 		sizes[id] = len(members)

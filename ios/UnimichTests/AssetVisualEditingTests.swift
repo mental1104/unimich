@@ -8,6 +8,15 @@ import UIKit
 /// 原图坐标、正交变换和真实预览方向的回归；所有尺寸、像素及身份均为合成资料。
 @Suite("Visual non-destructive editing")
 struct AssetVisualEditingTests {
+    @Test func createsVersionOnlyForPartialCrop() throws {
+        let size = try #require(AssetEditPixelSize(width: 1200, height: 800))
+        var draft = try AssetEditDraft(size: size, list: .init(edits: [.init(action: "rotate", parameters: .init(angle: 90))]))
+        draft.crop = .full(size)
+        #expect(draft.savePayload.edits.map { $0.action } == ["rotate"])
+        draft.crop = AssetEditPixelCrop(x: 160, y: 40, width: 900, height: 720, in: size)
+        #expect(draft.savePayload.edits.map { $0.action } == ["crop", "rotate"])
+    }
+
     /// 方向交换规则必须与服务端getDimensions一致，竖拍照片不能使用未校正EXIF宽高裁剪。
     @Test(arguments: ["5", "6", "7", "8", "90", "-90", " 6 "])
     func swapsExifDimensions(_ orientation: String) throws {
