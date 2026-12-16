@@ -32,6 +32,15 @@ import Foundation
     }
     state.toggle(asset(0, false))
     precondition(state.selected.isEmpty)
+    let video = Asset(ID: "v", OriginalFileName: "clip.MP4", Type: "VIDEO", FileCreatedAt: "",
+                      Width: 3840, Height: 2160, IsFavorite: false, Supported: true)
+    state.target = "resolve"
+    state.toggle(video)
+    state.review = true
+    state.didSend()
+    precondition(state.selected.map(\.id) == ["v"] && state.review)
+    state.toggle(video)
+    precondition(state.selected.isEmpty && !state.review)
     state.toggle(asset(2))
     state.toggle(asset(1))
     precondition(state.selected.map(\.id) == ["2", "1"])

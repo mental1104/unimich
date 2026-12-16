@@ -6,7 +6,7 @@
 | --- | --- |
 | [macos/](macos/) 和 [native.go](native.go) | 原生窗口、访达启动器及会话生命周期 |
 | [main.go](main.go) | 命令行参数和目标应用选择 |
-| [selection/](selection/) | API 鉴权、原片下载、校验和相对路径清单 |
+| [selection/](selection/) | API 鉴权、NAS 原片引用、Affinity 下载校验和相对路径清单 |
 | [picker.go](picker.go) 和 [picker/](picker/) | 本机选片窗口、搜索、预览和交接 |
 | [resolve/](resolve/) | Resolve 菜单脚本生成、安装、导入和重连 |
 | [affinity/](affinity/) | Affinity 照片交接和应用启动 |
@@ -25,7 +25,7 @@ bridge="$PWD/.cache/editor-bridge/build/editor-bridge"
 
 ## 浏览选片
 
-构建后双击本目录的 [Unimich.command](Unimich.command)，选择 Resolve 或 Affinity，输入可信的 HTTPS 服务器地址和只读 API Key。需要 asset.read、asset.view、asset.download，相簿列表额外需要 album.read。以下命令也可以启动选片窗口。
+构建后双击本目录的 [Unimich.command](Unimich.command)，选择 Resolve 或 Affinity，输入可信的 HTTPS 服务器地址和只读 API Key。需要 asset.read、asset.view，下载和部分视频预览还需要 asset.download，相簿列表额外需要 album.read。以下命令也可以启动选片窗口。
 
 ```sh
 "$bridge" -browse -server https://photos.example.org -dir "$HOME/Unimich Media" -app resolve < "$KEY_FILE"
@@ -42,12 +42,19 @@ sh editor-bridge/macos/install-launchers.sh "/absolute/path/to/desktop/UnimichPi
 打开“应用程序”中的 Unimich 素材中心，旧的 Unimich Resolve 和 Unimich Affinity 仍可指定目标。左侧可选最近拍摄、收藏及相册，⌘F 聚焦搜索，⌘Return 发送。这些入口依赖原安装目录，移动后需要重新安装入口。
 
 - 浏览缩略图、筛选相簿和收藏，输入关键词后按回车进行语义检索。搜索能力取决于服务器的模型与索引。跨页和切换筛选保留勾选顺序，每次最多 500 项。
-- 点击发送或准备拖放时保存原片，工具在指定目录按本地创作日 YYYY-MM-DD 和批次创建独立子目录，自动生成相对清单。重复发送会产生独立副本，保留工程仍在引用的文件。失败时检查空间、密钥权限及网络。
+- Resolve 发送与准备拖放使用只读 SMB 引用。Affinity 仍下载并校验原片、创建编辑副本。工具在指定目录按本地创作日 YYYY-MM-DD 和批次创建独立子目录，自动生成相对清单。重复发送会产生独立批次，保留工程仍在引用的文件。失败时检查空间、密钥权限及网络。
 - Resolve 使用最近一次成功生成的脚本，发送下一批前先在目标素材箱执行一次菜单。Affinity 仅显示照片。当前没有内嵌面板。
+
+## Resolve 直连 NAS
+
+本机在 ~/.config/unimich/resolve.json 配置 {"Origin":"https://photos.example.org","Host":"nas.example.org"}，替换为可信图库来源和同一图库的 SMB 主机。先通过访达连接 home 共享。Bridge 使用已有 SMB 会话尝试只读挂载到 ~/NAS/UnimichHome。只映射 /mnt/synology-photos/ 到 Photos/，其中 ImmichUploadReview/ 对应 Download/Photos/UploadReview/。其他路径、离线文件、无权限或大小不符会停止交接，不回退下载。路径和可用大小检查不等同于全文件哈希校验。
+
+点击缩略图选择，缩略图失败时右键重试。发送后保留勾选，开始新一批前点「清空」。本地 Media 下只写符号链接，保留批次目录与挂载。重启后先恢复同一路径挂载再打开工程。NAS 离线或移动原片会使素材离线。预览、播放仍有网络流量，剪辑软件可以产生自己的缓存。
 
 ## 按素材 ID 交接或重开
 
-使用可信 HTTPS 地址，标准输入从本机已有的私密文件读取仅有 asset.read 和 asset.download 权限的 API Key，勿把密钥放进命令参数。每次下载需要一个尚不存在的目录，空间需容纳完整原片。
+
+使用可信 HTTPS 地址，标准输入从本机已有的私密文件读取仅有 asset.read 和 asset.download 权限的 API Key，勿把密钥放进命令参数。每次交接需要一个尚不存在的目录，Affinity 需留足下载和编辑空间，Resolve 使用上述 NAS 映射。
 
 ```sh
 "$bridge" -server https://photos.example.org -dir "$HOME/Trial" -app affinity UUID1 UUID2 < "$KEY_FILE"
@@ -64,7 +71,7 @@ Resolve 首次安装菜单后如未显示，重启应用。打开目标工程，
 
 - 运行后按 ⌥空格呼出。可在菜单栏叠层图标切换到 ⌃⌥空格或关闭快捷键。开启「跟随前台」时，呼出会识别 Resolve 或 Affinity。切换目标保留选择，含视频的批次不能发给 Affinity。
 - 空格预览最后选中的素材，或从右键菜单单独预览。Esc 关闭。照片使用图库预览图，可放大至 4 倍。视频默认静音，播放地址不可用或返回 HLS 时可改为按区间读取原片，实际流量取决于播放器，支持格式取决于 macOS。
-- 点击「准备拖放」，等待下载核验后从「拖出 N 项」拖到接收文件的窗口。也可以点击文件夹定位本地文件。紧接着发送同一批会复用这些文件，不会再次核对内容。工程引用期间请勿移动、修改或删除它们。
+- 点击「准备拖放」，等待准备完成后从「拖出 N 项」拖到接收文件的窗口。也可以点击文件夹定位本地文件。紧接着发送同一批会复用这些文件，不会再次核对内容。工程引用期间请勿移动、修改或删除它们。
 
 ## 保存、另存与成片入库（Mac）
 

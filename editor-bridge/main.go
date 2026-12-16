@@ -15,7 +15,7 @@ import (
 )
 
 func run() error {
-	browse := flag.Bool("browse", false, "browse thumbnails before downloading selected assets")
+	browse := flag.Bool("browse", false, "browse thumbnails before handing off selected assets")
 	browser := flag.Bool("browser", false, "use legacy browser UI with -browse")
 	base := flag.String("server", "", "HTTPS server origin, reads API key from stdin")
 	dir := flag.String("dir", "", "new selection directory or existing selection to reopen")
@@ -42,7 +42,16 @@ func run() error {
 		if *browse {
 			return servePicker(client, root, *app, *browser)
 		}
-		if err = client.Stage(root, flag.Args()); err != nil {
+		if *app == "resolve" {
+			mount, e := client.ResolveRoot()
+			if e != nil {
+				return e
+			}
+			err = client.Link(root, flag.Args(), mount)
+		} else {
+			err = client.Stage(root, flag.Args())
+		}
+		if err != nil {
 			return err
 		}
 	} else if flag.NArg() != 0 {

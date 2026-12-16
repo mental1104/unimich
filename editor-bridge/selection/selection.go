@@ -52,6 +52,17 @@ func valid(id, name string) bool {
 }
 
 func (s Client) Stage(root string, ids []string) error {
+	return s.stage(root, ids, "")
+}
+
+func (s Client) Link(root string, ids []string, mount string) error {
+	if !filepath.IsAbs(mount) {
+		return os.ErrInvalid
+	}
+	return s.stage(root, ids, mount)
+}
+
+func (s Client) stage(root string, ids []string, mount string) error {
 	if len(ids) == 0 {
 		return errors.New("provide asset IDs")
 	}
@@ -75,7 +86,11 @@ func (s Client) Stage(root string, ids []string) error {
 		if err != nil {
 			return err
 		}
-		var a struct{ ID, OriginalFileName, Checksum string }
+		var a struct {
+			ID, OriginalFileName, Checksum, OriginalPath string
+			Offline                                      bool
+			ExifInfo                                     struct{ FileSizeInByte int64 }
+		}
 		err = json.NewDecoder(io.LimitReader(body, 16<<20)).Decode(&a)
 		body.Close()
 		if err != nil {
@@ -89,7 +104,15 @@ func (s Client) Stage(root string, ids []string) error {
 		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			return err
 		}
-		if err = s.download(id, path, a.Checksum); err != nil {
+		if mount != "" {
+			if a.Offline {
+				return os.ErrNotExist
+			}
+			err = reference(mount, a.OriginalPath, path, a.ExifInfo.FileSizeInByte)
+		} else {
+			err = s.download(id, path, a.Checksum)
+		}
+		if err != nil {
 			return err
 		}
 		fmt.Fprintf(&index, "%s\t%s\n", id, rel)

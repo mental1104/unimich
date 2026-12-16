@@ -1,3 +1,8 @@
+2026-12-16 | Resolve 只读引用 NAS 原片并保留视频勾选
+- 来源 dev f69e20ee2，沿用官方 v3.4.2，未同步上游。Fork 独立 editor-bridge 的 selection、picker 和 CLI 在 Resolve 交接时使用本机配置的只读 SMB 路径、批次符号链接与原有清单，未映射或无法读取时停止。保留 Affinity 下载编辑副本和现有 Lua 接口。原生 Picker 发送至 Resolve 后保留勾选，失败缩略图仍可选，右键重试；浏览器入口同步保留勾选。无服务端 API、数据库、SDK 或移动端变更。
+- Mac mini 复用内置盘 editor-bridge 缓存，check、build、Go 测试、Swift 状态断言、JS 语法及签名检查通过。覆盖缺失文件不下载、目录越界、大小不符和拖放复用。已原位替换 Mac 选片程序并移除重复临时包，保留约 12 MiB 回退包。Resolve 21 网络演示工程实测视频发送后仍选中，进程文件句柄对应 SMB 原片，批次占用 4 KiB。
+- 仅验证当前主图库映射。重启后重挂、跨机重连、长时间播放、导出和 Affinity 实机回归未验证。离线或移动原片可能断链。异常时还原交付目录 before-nas-direct 中程序和脚本，保留已有批次和挂载。
+
 2026-12-16 | Web 相册左侧分组拖动排序
 - 基于 dev 6345d520d，沿用官方 v3.4.2，未同步上游。Fork 相册列表 +page.svelte 支持拖动具名分组并提示插入位置，上下移按当前可见分组定位，全部分组和未分组固定。复用个人搜索目录排序，旧普通分组首次参与移动时按需补建目录，不修改相册归属。无 API 契约、数据库结构、SDK 或原生客户端变更。
 - Mac mini 隔离构建，TypeScript、Svelte 检查、ESLint、生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 group-menu.spec.ts 20/20，覆盖上下拖动、跨隐藏目录、选中与刷新、旧组和原有相册拖放。

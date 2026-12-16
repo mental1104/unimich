@@ -161,7 +161,11 @@ struct Filter: Encodable {
     }
   }
   func toggle(_ asset: Asset) {
-    guard asset.Supported, !sending else { return }
+    guard !sending else { return }
+    guard asset.Supported else {
+      message = "此格式暂不支持选片：" + asset.OriginalFileName
+      return
+    }
     NSApp?.keyWindow?.makeFirstResponder(nil)
     message = ""
     if let index = selected.firstIndex(where: { $0.id == asset.id }) {
@@ -171,6 +175,16 @@ struct Filter: Encodable {
       selected.append(asset)
     } else {
       message = "每批最多选择 500 项"
+    }
+  }
+
+  func didSend() {
+    if affinity {
+      message = "已交给 Affinity"
+      selected = []
+      review = false
+    } else {
+      message = "已引用 NAS 原片 · Resolve → 工作区 → 脚本 → Unimich"
     }
   }
 
@@ -192,9 +206,7 @@ struct Filter: Encodable {
           return
         }
         folder = URL(fileURLWithPath: String(decoding: data, as: UTF8.self))
-        message = affinity ? "已交给 Affinity" : "请在 Resolve 中点击 工作区 → 脚本 → Unimich"
-        selected = []
-        review = false
+        didSend()
       } catch { message = error.localizedDescription }
     }
   }
@@ -217,7 +229,7 @@ struct Tile: View {
               .frame(width: geo.size.width, height: geo.size.height).clipped()
           }
         } else if failed {
-          Label("重试缩略图", systemImage: "arrow.clockwise").foregroundStyle(.mint)
+          Label("无缩略图 · 仍可选择", systemImage: "photo").foregroundStyle(.mint)
         } else {
           ProgressView().controlSize(.small)
         }
@@ -233,7 +245,7 @@ struct Tile: View {
       }
       .overlay(alignment: .topTrailing) {
         if let order {
-          Text("\(order)").font(.headline).foregroundStyle(.black)
+          Label("\(order)", systemImage: "checkmark").padding(.horizontal, 6).font(.headline).foregroundStyle(.black)
             .frame(minWidth: 24, minHeight: 24).background(.mint, in: Capsule()).padding(8)
         }
       }
@@ -251,8 +263,9 @@ struct Tile: View {
     }
     .opacity(asset.Supported ? 1 : 0.52)
     .contentShape(Rectangle())
-    .onTapGesture { if failed { retry += 1 } else { library.toggle(asset) } }
+    .onTapGesture { library.toggle(asset) }
     .contextMenu {
+      if failed { Button("重试缩略图") { retry += 1 } }
       if asset.Supported {
         Button("预览") { library.preview = asset }
         Button("查看关联选片") { library.showSources(asset) }
@@ -260,8 +273,9 @@ struct Tile: View {
     }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(asset.OriginalFileName)
+    .accessibilityValue(order.map { "已选 · 第 \($0) 项" } ?? "未选")
     .accessibilityAddTraits(.isButton)
-    .accessibilityAction { if failed { retry += 1 } else { library.toggle(asset) } }
+    .accessibilityAction { library.toggle(asset) }
     .task(id: retry) {
       guard image == nil else { return }
       failed = false
@@ -412,6 +426,7 @@ struct PickerWindow: View {
         HStack {
           Button("清空") {
             library.selected = []
+            library.message = ""
             library.review = false
           }
           .disabled(library.selected.isEmpty || library.sending)
@@ -419,7 +434,7 @@ struct PickerWindow: View {
             Text("含视频，请取消视频或切回 Resolve").foregroundStyle(.orange)
           } else if library.sending {
             ProgressView().controlSize(.small)
-            Text("正在下载并核对原片…")
+            Text(library.affinity ? "正在下载并核对原片…" : "正在连接 NAS 原片…")
           } else if !library.message.isEmpty {
             Text(library.message).font(.callout).textSelection(.enabled)
             if let folder = library.folder {
@@ -430,7 +445,7 @@ struct PickerWindow: View {
               }.help("打开本批素材目录")
             }
           } else {
-            Text("已选 \(library.selected.count) 项").foregroundStyle(.secondary)
+            Text(library.affinity ? "已选 \(library.selected.count) 项" : "已选 \(library.selected.count) 项 · NAS 直连").foregroundStyle(.secondary)
           }
           Spacer()
           Button("预览") { library.preview = library.selected.last }.keyboardShortcut(

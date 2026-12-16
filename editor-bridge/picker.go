@@ -33,11 +33,11 @@ func servePicker(client selection.Client, root, app string, browser bool) error 
 	defer listener.Close()
 	host := listener.Addr().String()
 	prefix := "/" + rand.Text() + "/"
-	server := http.Server{Handler: picker(client, root, app, host, prefix, handoff), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute}
+	server := http.Server{Handler: picker(client, root, app, host, prefix, handoff, client.ResolveRoot), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: time.Minute}
 	return launchPicker("http://"+host+prefix, browser, &server, func() error { return server.Serve(listener) })
 }
 
-func picker(client selection.Client, root, app, host, prefix string, send func(string, string) error) http.Handler {
+func picker(client selection.Client, root, app, host, prefix string, send func(string, string) error, resolveRoot func() (string, error)) http.Handler {
 	mux := http.NewServeMux()
 	var active sync.Mutex
 	var seen sync.Map
@@ -125,7 +125,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 	})
 	var pending []string
-	var prepared string
+	var prepared, preparedTarget string
 	stage := func(w http.ResponseWriter, r *http.Request) {
 		target := app
 		if value := r.Header.Get("X-Unimich-Target"); value != "" {
@@ -137,7 +137,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 
 		if !active.TryLock() {
-			http.Error(w, "已有交接任务正在下载", 409)
+			http.Error(w, "正在处理上一批素材", 409)
 			return
 		}
 		defer active.Unlock()
@@ -153,7 +153,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			}
 		}
 		dir := prepared
-		if dir == "" || !slices.Equal(ids, pending) {
+		if dir == "" || preparedTarget != target || !slices.Equal(ids, pending) {
 			now := time.Now()
 			day := filepath.Join(root, now.Format("2006-01-02"))
 			if err := os.MkdirAll(day, 0700); err != nil {
@@ -161,7 +161,17 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 				return
 			}
 			dir = filepath.Join(day, now.Format("150405")+"-"+rand.Text()[:8])
-			if err := client.Stage(dir, ids); err != nil {
+			if target == "resolve" {
+				mount, err := resolveRoot()
+				if err != nil {
+					http.Error(w, err.Error(), 503)
+					return
+				}
+				if err = client.Link(dir, ids, mount); err != nil {
+					http.Error(w, "无法引用 NAS 原片，请检查挂载、路径和文件大小。未下载原片", 502)
+					return
+				}
+			} else if err := client.Stage(dir, ids); err != nil {
 				http.Error(w, "下载或校验失败，请检查原片权限和可用空间", 502)
 				return
 			}
@@ -180,7 +190,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 					return
 				}
 			}
-			prepared, pending = dir, ids
+			prepared, pending, preparedTarget = dir, ids, target
 			w.Header().Set("Content-Type", "application/json")
 			if target == "affinity" {
 				batch.Files, err = batch.EditingCopies()
@@ -193,7 +203,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			return
 		}
 		if err := send(dir, target); err != nil {
-			http.Error(w, "应用启动失败，素材已保存在 "+dir, 500)
+			http.Error(w, "应用启动失败，批次目录为 "+dir, 500)
 			return
 		}
 		pending = nil

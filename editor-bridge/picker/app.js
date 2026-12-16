@@ -132,15 +132,17 @@ $('clear').onclick = () => {
 $('send').onclick = async () => {
   busy = true;
   sync();
-  $('result').textContent = '正在下载所选原片并校验，请保留窗口…';
+  $('result').textContent = target === 'resolve' ? '正在引用 NAS 原片…' : '正在下载所选原片并校验，请保留窗口…';
   try {
     const dir = await (await api('send', [...selected.keys()])).text();
     $('result').textContent =
       (target === 'resolve' ? '在目标素材箱点击「工作区 → 脚本 → Unimich」。' : '照片已交给 Affinity。') +
       '素材目录 ' +
       dir;
-    selected.clear();
-    review = false;
+    if (target === 'affinity') {
+      selected.clear();
+      review = false;
+    }
     render();
   } catch (e) {
     $('result').textContent = e.message;

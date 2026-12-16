@@ -51,7 +51,7 @@ func TestPicker(t *testing.T) {
 			w.Write([]byte("\xff\xd8\xff"))
 		case "/api/assets/" + id:
 			hash := sha1.Sum([]byte("original"))
-			fmt.Fprintf(w, `{"id":%q,"originalFileName":"a.mov","checksum":%q}`, id, base64.StdEncoding.EncodeToString(hash[:]))
+			fmt.Fprintf(w, `{"id":%q,"originalFileName":"a.mov","originalPath":"/mnt/synology-photos/a.mov","checksum":%q}`, id, base64.StdEncoding.EncodeToString(hash[:]))
 		case "/api/assets/" + id + "/original":
 			downloads.Add(1)
 			fmt.Fprint(w, "original")
@@ -66,6 +66,12 @@ func TestPicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
+	mount, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Mkdir(filepath.Join(mount, "Photos"), 0700)
+
 	sent := 0
 	handler := picker(client, root, "resolve", host, "/secret/", func(dir, app string) error {
 		sent++
@@ -77,7 +83,7 @@ func TestPicker(t *testing.T) {
 			t.Fatal(string(data), err)
 		}
 		return nil
-	})
+	}, func() (string, error) { return mount, nil })
 	request := func(path, body, from string, status int) string {
 		t.Helper()
 		method := "GET"
@@ -126,6 +132,14 @@ func TestPicker(t *testing.T) {
 	if downloads.Load() != 0 {
 		t.Fatal("download before selection")
 	}
+
+	request("/secret/send", ids, origin, 502)
+	if downloads.Load() != 0 || sent != 0 {
+		t.Fatal("unexpected fallback")
+	}
+	if err := os.WriteFile(filepath.Join(mount, "Photos/a.mov"), []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	paths := request("/secret/prepare", ids, origin, 200)
 	var files []string
 	if json.Unmarshal([]byte(paths), &files) != nil || len(files) != 1 || filepath.Base(files[0]) != "a.mov" || request("/secret/prepare", ids, origin, 200) != paths || sent != 0 {
@@ -135,7 +149,10 @@ func TestPicker(t *testing.T) {
 		t.Fatal("missing export directory for Resolve drag", err)
 	}
 	request("/secret/send", `["`+id+`"]`, origin, 200)
-	if downloads.Load() != 1 || sent != 1 {
+	if target, err := os.Readlink(files[0]); err != nil || target != filepath.Join(mount, "Photos/a.mov") {
+		t.Fatal("not a reference", err)
+	}
+	if downloads.Load() != 0 || sent != 1 {
 		t.Fatal("incorrect handoff count")
 	}
 }
