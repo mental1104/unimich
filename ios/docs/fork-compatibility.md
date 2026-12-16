@@ -1,3 +1,9 @@
+## 2026-12-16 iOS 本机相册先发布时继续加载云端视频并保留历史分页
+- 基于 dev b07c30c9e，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppSessionController 与 PhotosTimelineStore 根据远端快照是否已接收决定是否读取视频索引，允许本机内容先显示，保留空远端目录语义。设备更新与权限撤销沿用待发布快照的窗口状态，重置时清除，避免合并后中断旧页。保留 Fork 设备合并、账号隔离与 240 条本地续页，未改 API、数据库、播放、备份或服务端。
+- Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 29 组 338 项通过。VideoTimelineReaderTests 覆盖本机先到、远端补入、合并期间本机再次更新、撤权后翻页、重置与远端空快照。SwiftFormat lint 和 git diff --check 通过。
+- 只读核对云端主图库与 iPhone 18 Pro 模拟器视频总数和最早日期一致。LiveDeviceAcceptanceProbe 新增跨年滚动验证，使用已登录账号，首批 110 条，滚动前 350 条，UIKit 向旧页连续滚动 24 次后 5390 条，界面已跨到上一年。移动与停稳共 30065 个可见位置采样，11101 个为预览，其余已解码。iPad Pro 13 M5 模拟器只检查合成视频界面。未验证真机手势、真机当时的发布先后、全量历史逐条展示与发热。
+- 签名构建来自 dev b07c30c9e 加本轮 iOS 修改，复用内置盘增量缓存，保留 140 MiB 签名包与上一版回退包。iPhone 15 Pro 和 iPad Pro 11 第四代均原位更新，iPad 新进程运行，iPhone 锁屏两次拒绝启动。若本机合并或翻页回退，撤销本提交并原位安装上一版，无需清库。
+
 ## 2026-12-16 iOS 视频列表翻旧页时保留本地目录并等待连接恢复
 - 基于 dev 658ffe263，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppSessionController、PhotosView 和 PhotosTimelineStore 将视频网格边缘刷新与整库历史请求分开。窗口模式复用本地 240 条分页，完整索引走既有更新发现，遵守暂停与会话状态。仅有远端视频目录时，已有内容遇 routeUnavailable 保留并在路由恢复时重试，其他失败仍显示。保留 Fork 的原生窗口与索引发布机制，未改服务端、API、数据库、播放器或照片分页策略。
 - Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 25 组 304 项通过，VideoTimelineReaderTests 覆盖窗口扩页、完整索引不重复搜索、断线保留、恢复重试与异常响应。SwiftFormat 及 git diff --check 通过。

@@ -617,7 +617,8 @@
             // 长测只保留最近一段的逐格诊断，按分钟汇总，避免测试报告本身制造持续内存和写入增长。
             let endurance = arguments.contains("-remmich-grid-endurance")
             let started = ContinuousClock.now
-            let standard = [-3.0, 3.0, -8.0, 8.0]
+            let videoHistory = wantsVideoGrid && arguments.contains("-remmich-grid-video-history")
+            let standard = videoHistory ? Array(repeating: -8.0, count: 24) : [-3.0, 3.0, -8.0, 8.0]
             var minutes = [[String: Int]]()
             if endurance {
                 heartbeatTask?.cancel()
@@ -712,7 +713,11 @@
                 }
                 return
             }
-            if paged {
+            if videoHistory {
+                guard let opening = observations["videoOpeningCount"] as? Int, (1 ... 240).contains(opening),
+                      catalogCount() >= initialCount + 18 * 240, catalogCount() <= initialCount + standard.count * 240
+                else { throw CancellationError() }
+            } else if paged {
                 // 视频切页动画结束时可能已预取一页，单独校验初次发布和滑动增量。
                 let opening = wantsVideoGrid ? (observations["videoOpeningCount"] as? Int ?? 0) : initialCount
                 guard opening > 0, opening <= 240, initialCount == opening || initialCount == opening + 240,

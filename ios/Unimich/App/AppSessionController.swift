@@ -184,6 +184,13 @@ final class AppSessionController {
         }
         videos.indexedGridRefreshRequested = { [weak self] in
             guard let self, isAppInForeground, case .signedIn = state else { return }
+            if videos.needsVideoOpening {
+                await prepareVideosOpening()
+                guard !Task.isCancelled, isAppInForeground, case .signedIn = state else { return }
+                if !videos.needsVideoOpening {
+                    return
+                }
+            }
             guard routeStatus == .connected, timelineEndpoint != nil else {
                 scheduleRouteRecovery()
                 return
@@ -1292,13 +1299,13 @@ final class AppSessionController {
             await videoOpeningTask.value
             return
         }
-        guard !Task.isCancelled, isAppInForeground, videos.loadState == .idle,
+        guard !Task.isCancelled, isAppInForeground, videos.needsVideoOpening,
               case let .signedIn(session) = state else { return }
         let generation = preparationGeneration
         let task = Task(priority: .utility) {
             let opening = await libraryIndex.prepareOpeningTimeline(session: session, limit: TimelineGridOrder.openingWindowLimit(),
                                                                     mediaScope: .videos)
-            guard let opening, preparationIsCurrent(generation), isAppInForeground, videos.loadState == .idle else { return }
+            guard let opening, preparationIsCurrent(generation), isAppInForeground, videos.needsVideoOpening else { return }
             await media.prepareGalleryPresence(Array(opening.assetsByBucket.values.joined()))
             guard preparationIsCurrent(generation), isAppInForeground else { return }
             videos.bootstrap(opening, openingWindow: true)
@@ -1315,10 +1322,10 @@ final class AppSessionController {
 
     func openVideosTimeline() async {
         let generation = preparationGeneration
-        if videos.loadState == .idle, photos.isOpeningWindow {
+        if videos.needsVideoOpening, photos.isOpeningWindow || videos.loadState != .idle {
             await prepareVideosOpening()
             guard preparationIsCurrent(generation) else { return }
-            if videos.loadState == .idle {
+            if videos.needsVideoOpening {
                 media.resumeOpeningPhotosHydration()
                 await foregroundPreparationTask?.value
             }

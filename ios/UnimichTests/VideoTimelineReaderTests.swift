@@ -142,6 +142,41 @@ struct VideoTimelineReaderTests {
         #expect(emptyStore.loadState == .empty)
     }
 
+    @Test @MainActor func deviceVideosArrivingFirstStillAllowCloudPaging() async throws {
+        let source = VideoPageFixture()
+        let page = try await source.videos(cursor: nil)
+        var local = page.assets[0]
+        local.deviceIdentity = .init(localID: "synthetic", modifiedAt: local.capturedAt)
+        let remote = page.assets[1]
+        let bucket = TimelineBucketID(rawValue: "2026-09-01")
+        let store = PhotosTimelineStore(reader: VideoTimelineReader(source: source), persistentRefreshPolicy: .acceptedIndexPublication)
+        store.updateDeviceAssets([local])
+        for _ in 0 ..< 100 where store.loadState != .loaded {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.loadState == .loaded)
+        #expect(store.needsVideoOpening)
+        store.bootstrap(.init(generation: 3, summaries: [.init(id: bucket, assetCount: 1)],
+                              assetsByBucket: [bucket: [remote]], groupedCatalogs: .init(), isComplete: false), openingWindow: true)
+        #expect(!store.needsVideoOpening)
+        store.updateDeviceAssets([local])
+        for _ in 0 ..< 100 where store.semanticAssetsSnapshot().count != 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(Set(store.semanticAssetsSnapshot().map(\.id)) == [local.id, remote.id])
+        #expect(store.isOpeningWindow)
+        store.updateDeviceAssets([])
+        #expect(store.semanticAssetsSnapshot().map(\.id) == [remote.id])
+        var pages = 0
+        store.olderWindowRequested = { pages += 1 }
+        await store.loadOlderSemanticPage()
+        #expect(pages == 1)
+        store.reset()
+        #expect(store.needsVideoOpening)
+        store.bootstrap(.init(generation: 4, summaries: [], assetsByBucket: [:], groupedCatalogs: .init(), isComplete: true))
+        #expect(!store.needsVideoOpening)
+    }
+
     @Test @MainActor func videoRefreshWaitsForRouteWithVisibleCatalog() async throws {
         let source = VideoPageFixture()
         let store = PhotosTimelineStore(reader: VideoTimelineReader(source: source))

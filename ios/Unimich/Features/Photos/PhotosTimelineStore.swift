@@ -98,6 +98,11 @@ final class PhotosTimelineStore {
         bucketSummaries.compactMap { sectionsByID[$0.id] }
     }
 
+    /// 本机相册可能先发布为 loaded，只有收到远端快照（包括空快照）才能跳过视频索引。
+    var needsVideoOpening: Bool {
+        remoteBootstrap == nil && (loadState == .idle || retainsPersistentBootstrap)
+    }
+
     /// 服务端变更探测只比较远端目录计数，不能把未上传设备照片误判成服务器索引缺失。
     var serverBucketSummaries: [TimelineBucketSummary] {
         remoteBootstrap?.summaries ?? (deviceAssets.isEmpty ? bucketSummaries : [])
@@ -317,14 +322,15 @@ final class PhotosTimelineStore {
             generation &+= 1
             cancelInFlightWork()
             publishCompleteCatalog(remoteBootstrap ?? .init(generation: 0, summaries: [], assetsByBucket: [:],
-                                                            groupedCatalogs: .init(), isComplete: false))
+                                                            groupedCatalogs: .init(), isComplete: false), openingWindow: deviceMergeOpeningWindow)
             return
         }
         if catalogPublicationDeferred {
             deviceMergeRequested = true
             return
         }
-        mergeDeviceCatalog(openingWindow: isOpeningWindow)
+        // 设备页可能在首批远端目录合并期间抵达，以待发布快照的分页状态为准。
+        mergeDeviceCatalog(openingWindow: deviceMergeOpeningWindow)
     }
 
     /// 查看器接管期间合并目录更新；撤权的空设备目录仍走上面的即时清理路径。
@@ -1053,6 +1059,7 @@ final class PhotosTimelineStore {
         catalogPublicationDeferred = false
         deviceMergeTask?.cancel(); deviceMergeTask = nil; deviceMergeRequested = false; deviceMergeEpoch = UUID()
         remoteBootstrap = nil; deviceAssets = []
+        deviceMergeOpeningWindow = false
         generation &+= 1
         cancelInFlightWork()
         if let query {
