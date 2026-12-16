@@ -1,3 +1,8 @@
+2026-12-16 | Web 普通相簿详情返回键
+- 来源 dev c81c16f91，沿用官方 v3.4.2，未同步上游。webui 普通相簿 [albumId=id] 的 +page.svelte 将返回按钮从可横滚操作栏移至标题左侧，使用 go_back 文案，保留 Fork 的分区、文件夹及分组参数。智能相簿、Esc、API、数据库和原生客户端不变。
+- Web 3.4.2 生产构建、Prettier、ESLint、tsc、svelte-check 通过。Chromium 模拟接口 album.spec.ts 7 项通过，新增长标题在 1440 和 900 像素窗口中返回键完整可见、位于标题左侧及点击后回到原分组的断言。Safari、真实账号图库及原生端未验证。
+- 首次部署入口缓存未刷新，自动回退。检测到并发探索更新后基于新版本重建，NAS 原位更新 Web 并重启 immich_server，healthy，/albums 和详情脚本摘要与产物一致，匿名 /api/albums 返回 401。临时构建目录和重复包约 352 MiB 移至废纸篓。若导航异常，恢复 web-album-back-20261216-r2/previous.tar.gz 并重启 API，回退本次提交。
+
 2026-12-16 | Web 探索沿用个人排除人物设置
 - 来源 dev 65ecec222，沿用官方 v3.4.2，未同步上游。search_explore.go 在专题缓存之外按当前账号 people-timeline 偏好过滤有效、可见人脸，覆盖语义主题、轮播、封面、统计、分页和人像 ID。合照中命中任一排除人物即隐藏该照片。people-preferences.ts 在保存后清理个人探索缓存，更新英文和简繁中文菜单。保留原探索范围，不改普通相簿、人物归属、原片、官方 API、SDK、原生端或表结构。
 - Mac mini Web 3.4.2 生产构建、tsc、svelte-check、改动 TS 的 ESLint、Chromium 人物与探索模拟接口 30 项、Go HTTP 定向测试通过。search_explore_test.go 在隔离 PostgreSQL 17 和 linux/amd64 带 pgvector 的 17.11 上验证缓存后排除与恢复、合照、账号隔离、删除及不可见脸、封面补位、锚点、总数和分页。向量子项仅在后者执行。NAS API excludeexpl-1216-r2 镜像摘要、健康状态、/explore 入口 44feb3348297 和匿名探索请求 401 已核对。未验证真实账号交互、生产负载及原生客户端。

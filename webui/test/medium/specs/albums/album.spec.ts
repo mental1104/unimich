@@ -163,3 +163,22 @@ test('switches album thumbnails to a uniform square grid and remembers the layou
   await toggle.click();
   await expect.poll(async () => new Set(await geometry()).size).toBe(2);
 });
+
+test('ordinary album back button stays left of a long title and returns to the same group', async ({ page, data }) => {
+  const album = factory.album({ albumName: 'Summer trip '.repeat(12), customGroupName: 'Travel' });
+  data.addAlbums(album);
+  const scope = '?category=default&group=Travel';
+  await page.goto(Route.viewAlbum({ id: album.id }) + scope);
+  const back = page.getByRole('button', { name: 'go_back', exact: true });
+  const title = page.getByTitle('edit_title');
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeVisible();
+    const buttonBox = (await back.boundingBox())!;
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual((await title.boundingBox())!.x);
+  }
+  await back.click();
+  await expect(page).toHaveURL(Route.albums() + scope);
+  await expect(page.getByTestId('album-card')).toHaveCount(1);
+});

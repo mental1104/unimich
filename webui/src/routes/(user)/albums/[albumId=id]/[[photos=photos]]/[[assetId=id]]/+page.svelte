@@ -311,15 +311,17 @@
 <CommandPaletteDefaultProvider name={$t('album')} actions={[AddAssets, Upload, Close, ...Object.values(Actions)]} />
 
 <UserPageLayout title={album.albumName || $t('album')} truncateTitle scrollbar={false}>
-  {#snippet titleContent()}<AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />{/snippet}
+  {#snippet titleContent()}
+    <Button
+      class="shrink-0"
+      size="small"
+      variant="ghost"
+      leadingIcon={mdiArrowLeft}
+      onclick={() => goto(withAlbumScope(Route.albums(), page.url))}>{$t('go_back')}</Button
+    >
+    <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />{/snippet}
   {#snippet buttons()}
     <div class="flex max-w-[70%] shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap *:shrink-0">
-      <Button
-        size="small"
-        variant="ghost"
-        leadingIcon={mdiArrowLeft}
-        onclick={() => goto(withAlbumScope(Route.albums(), page.url))}>{$t('albums')}</Button
-      >
       <ActionButton action={Cast} />
 
       {#if isEditor}
