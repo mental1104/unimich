@@ -2307,6 +2307,12 @@
   "people_page_next": "下一頁",
   "people_page_previous": "上一頁",
   "people_graph": {
+    "mine": "我的關係",
+    "person": "人物關係",
+    "world": "全域圖譜",
+    "back": "返回上一層",
+    "home": "回到我",
+    "navigate": "按兩下頭像切換中心，點選連線查看兩人的關聯照片。",
     "inferred": "推測關聯",
     "analysis": "關係分析",
     "source": "照片範圍",

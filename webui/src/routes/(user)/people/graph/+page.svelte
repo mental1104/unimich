@@ -20,6 +20,7 @@
     project,
     scaledRadius,
     suggestion,
+    world,
     type Evidence,
   } from './graph.ts';
 
@@ -36,7 +37,20 @@
     query = $state(''),
     page = $state(0);
   const me = $derived(people.has(prefs.self) ? prefs.self : '');
-  const anchor = $derived(source || me);
+  let globalView = $state(false);
+  let endpoint = $state('');
+  const center = $derived(globalView ? '' : source || me);
+  const anchor = $derived(endpoint || center);
+  type View = {
+    source: string;
+    globalView: boolean;
+    zoom: number;
+    panX: number;
+    panY: number;
+    depth: number;
+    threshold: number;
+  };
+  let trail = $state.raw<View[]>([]);
   const graph = $derived(network(people, facts, prefs));
 
   let threshold = $state(5),
@@ -58,22 +72,28 @@
     });
   }
   function dismiss() {
+    endpoint = '';
     selected = '';
     initial = undefined;
     analysis = false;
   }
 
-  const scene = $derived(layout(graph, me, anchor, selected, threshold, depth));
-  const chart = $derived(project(scene, me, zoom, panX, panY));
+  const scene = $derived(
+    globalView ? world(graph, people, threshold) : layout(graph, center, selected, threshold, depth),
+  );
+  const chart = $derived(project(scene, selected, zoom, panX, panY));
   function reset(scale = 1) {
     zoom = scale;
     panX = 0;
     panY = 0;
   }
-  function magnify(factor: number) {
-    const next = Math.min(3, Math.max(0.12, zoom * factor));
-    panX *= next / zoom;
-    panY *= next / zoom;
+  function fit() {
+    reset(Math.min(1, (globalView ? 296 : 250) / scene.radius));
+  }
+  function magnify(factor: number, x = 0, y = 0) {
+    const next = Math.min(3, Math.max(globalView ? Math.min(0.12, 250 / scene.radius) : 0.12, zoom * factor));
+    panX = x + ((panX - x) * next) / zoom;
+    panY = y + ((panY - y) * next) / zoom;
     zoom = next;
   }
   function canvas(el: HTMLElement) {
@@ -100,7 +120,12 @@
     function wheel(e: WheelEvent) {
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
-      magnify(Math.exp(-Math.max(-130, Math.min(130, e.deltaY)) * 0.002));
+      const box = el.getBoundingClientRect();
+      magnify(
+        Math.exp(-Math.max(-130, Math.min(130, e.deltaY)) * 0.002),
+        globalView ? ((e.clientX - box.left) * 640) / box.width - 320 : 0,
+        globalView ? ((e.clientY - box.top) * 640) / box.height - 320 : 0,
+      );
     }
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('pointerdown', down);
@@ -111,26 +136,31 @@
       el.removeEventListener('pointermove', move);
     };
   }
-  function choose(id: string) {
+  function choose(id: string, locate = true) {
+    endpoint = '';
     selected = id;
     panel();
-    if (id === me) {
+    if (!locate) return;
+    if (id === center) {
       reset();
       return;
     }
     const n = scene.nodes.get(id);
     if (
       n &&
-      (chart.nodes.every((v) => v.id !== id) || Math.abs(n.x * zoom + panX) > 260 || Math.abs(n.y * zoom + panY) > 260)
+      (globalView ||
+        chart.nodes.every((v) => v.id !== id) ||
+        Math.abs(n.x * zoom + panX) > 260 ||
+        Math.abs(n.y * zoom + panY) > 260)
     ) {
       zoom = 1;
-      panX = 145 - n.x;
+      panX = (globalView ? 0 : 145) - n.x;
       panY = -n.y;
     }
   }
-  function inspect(a: string, b: string, f: Evidence) {
-    if (anchor !== a && anchor !== b) source = a;
-    selected = anchor === b ? a : b;
+  function inspect(a: string, b: string, f?: Evidence) {
+    endpoint = center === b ? b : a;
+    selected = endpoint === b ? a : b;
     panel(f);
   }
 
@@ -166,6 +196,7 @@
         }
         facts = data;
         phase = 'ready';
+        if (globalView) fit();
       } catch {
         if (!signal.aborted) phase = 'failed';
       }
@@ -213,11 +244,7 @@
       await account.save({ [field]: value });
       prefs = { ...prefs, [field]: value };
       if (field === 'self') {
-        reset();
-        source = '';
-        selected = '';
-        page = 0;
-        query = '';
+        home();
       }
       return true;
     } catch {
@@ -227,12 +254,33 @@
       saving = false;
     }
   }
-  function focus(id: string) {
-    reset();
-    source = id;
-    selected = '';
+  function clearPanel() {
+    dismiss();
     page = 0;
     query = '';
+  }
+  function home() {
+    trail = [];
+    globalView = false;
+    source = '';
+    clearPanel();
+    reset();
+  }
+  function focus(id: string) {
+    if (!me || (id ? center === id : globalView)) return;
+    trail = [...trail, { source, globalView, zoom, panX, panY, depth, threshold }];
+    globalView = !id;
+    source = id === me ? '' : id;
+    clearPanel();
+    if (globalView) fit();
+    else reset();
+  }
+  function back() {
+    const last = trail.at(-1);
+    if (!last) return;
+    trail = trail.slice(0, -1);
+    ({ source, globalView, zoom, panX, panY, depth, threshold } = last);
+    clearPanel();
   }
 </script>
 
@@ -243,31 +291,63 @@
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
   {:else if status === 'error'}<Button onclick={load}>{$t('retry')}</Button>
   {:else}
-    <div class="controls row">
-      <div class="modes">
-        <button
-          type="button"
-          aria-pressed={depth === 1}
-          onclick={() => {
-            depth = 1;
-            reset();
-          }}>{$t('people_graph.direct')}</button
-        >
-        <button
-          type="button"
-          aria-pressed={depth === 2}
-          onclick={() => {
-            depth = 2;
-            reset();
-          }}>{$t('people_graph.second')}</button
-        >
+    {#if me}
+      <div class="row views">
+        <div class="modes">
+          <button type="button" aria-pressed={center === me} onclick={home}>{$t('people_graph.mine')}</button>
+          <button
+            type="button"
+            disabled={!source && !selected}
+            aria-pressed={!!source}
+            onclick={() => focus(selected || source)}
+            >{$t('people_graph.person')}{source ? ' · ' + name(source) : ''}</button
+          >
+          <button type="button" aria-pressed={globalView} onclick={() => focus('')}>{$t('people_graph.world')}</button>
+        </div>
+        {#if trail.length}
+          <button type="button" class="link" onclick={back}>← {$t('people_graph.back')}</button>
+          <button type="button" class="link" onclick={home}>↩ {$t('people_graph.home')}</button>
+        {/if}
       </div>
+    {/if}
+    <div class="controls row">
+      {#if !globalView}
+        <div class="modes">
+          <button
+            type="button"
+            aria-pressed={depth === 1}
+            onclick={() => {
+              depth = 1;
+              reset();
+            }}>{$t('people_graph.direct')}</button
+          >
+          <button
+            type="button"
+            aria-pressed={depth === 2}
+            onclick={() => {
+              depth = 2;
+              reset();
+            }}>{$t('people_graph.second')}</button
+          >
+        </div>
+      {/if}
       <label
         >{$t('people_graph.strength')}
-        <input type="range" min="0" max="20" step=".5" bind:value={threshold} oninput={() => reset()} />
+        <input
+          type="range"
+          min="0"
+          max="20"
+          step=".5"
+          bind:value={threshold}
+          oninput={() => (globalView ? void tick().then(fit) : reset())}
+        />
         <b>{threshold || $t('people_graph.all')}</b></label
       >
-      <span>{scene.direct} {$t('people_graph.direct')} · {scene.nodes.size - 1} {$t('people_graph.shown')}</span>
+      <span
+        >{#if !globalView}{scene.direct} {$t('people_graph.direct')} ·
+        {/if}{scene.nodes.size - (globalView ? 0 : 1)}
+        {$t('people_graph.shown')}</span
+      >
     </div>
     <div class="workspace">
       <section class="canvas">
@@ -278,7 +358,7 @@
             >↔ {$t('people_graph.confirmed')}</span
           >
         </div>
-        <div class="orbit" {@attach canvas}>
+        <div class="orbit" class:world={globalView} {@attach canvas}>
           <svg viewBox="0 0 640 640">
             <defs>
               {#each ['#5485ca', '#8696aa', '#13977a', '#ab70de'] as color, i (color)}
@@ -294,16 +374,16 @@
                 >
               {/each}
             </defs>
-            {#each [135, 245, 345, 445, 545, 645] as r (r)}<circle
-                cx={320 + panX}
-                cy={320 + panY}
-                r={scaledRadius(r, zoom)}
-                stroke="currentColor"
-                fill="none"
-                opacity=".12"
-                stroke-dasharray="3 6"
-              />{/each}
-            {#each chart.edges as e (e.key)}
+            {#if !globalView}{#each [135, 245, 345, 445, 545, 645] as r (r)}<circle
+                  cx={320 + panX}
+                  cy={320 + panY}
+                  r={scaledRadius(r, zoom)}
+                  stroke="currentColor"
+                  fill="none"
+                  opacity=".12"
+                  stroke-dasharray="3 6"
+                />{/each}
+            {/if}{#each chart.edges as e (e.key)}
               {const style = $derived(
                 e.confirmed
                   ? 2
@@ -362,20 +442,25 @@
             <button
               type="button"
               class="node"
-              class:center={n.id === me}
-              class:tiny={zoom < 0.55 && n.id !== me && n.id !== selected}
+              class:center={!globalView && n.id === center}
+              class:dot={globalView && zoom < 0.35 && n.id !== selected}
+              class:self={n.id === me}
+              aria-label={n.id === me ? $t('people_graph.me') : name(n.id)}
+              class:tiny={zoom < 0.55 && (globalView || n.id !== center) && n.id !== selected}
               class:chosen={!!n.id && n.id === selected}
               data-node={n.id}
               title={p ? name(n.id) : $t('people_graph.me')}
               style:left={n.x / 6.4 + '%'}
               style:top={n.y / 6.4 + '%'}
-              style:width={n.r / 3.2 + '%'}
-              onclick={() => {
-                if (n.id === me) focus('');
-                choose(n.id);
-              }}
+              style:width={(globalView && n.id === selected ? Math.max(n.r, 14) : n.r) / 3.2 + '%'}
+              onclick={() => choose(n.id, false)}
+              ondblclick={() => focus(n.id)}
             >
-              {#if p}<img draggable="false" alt="" src={getPeopleThumbnailUrl(p)} />{:else}{$t('people_graph.me')}{/if}
+              {#if p && (!globalView || zoom >= 0.35 || n.id === selected)}<img
+                  draggable="false"
+                  alt=""
+                  src={getPeopleThumbnailUrl(p)}
+                />{:else if !p}{$t('people_graph.me')}{/if}
               {#if p}<span>{n.id === me ? $t('people_graph.me') : name(n.id)}</span>{/if}
             </button>
           {/each}
@@ -384,10 +469,10 @@
           <button type="button" aria-label={$t('people_graph.out')} onclick={() => magnify(0.8)}>−</button>
           <button type="button" onclick={() => reset()}>{Math.round(zoom * 100)}%</button>
           <button type="button" aria-label={$t('people_graph.in')} onclick={() => magnify(1.25)}>+</button>
-          <button type="button" onclick={() => reset(Math.min(1, 250 / scene.radius))}>{$t('people_graph.fit')}</button>
-          <button type="button" onclick={() => reset()}>{$t('people_graph.reset')}</button>
+          <button type="button" onclick={fit}>{$t('people_graph.fit')}</button>
+          <button type="button" onclick={() => (globalView ? fit() : reset())}>{$t('people_graph.reset')}</button>
         </div>
-        <p class="text-center text-xs text-subtle">{$t('people_graph.help')}</p>
+        <p class="text-center text-xs text-subtle">{$t('people_graph.navigate')} {$t('people_graph.help')}</p>
       </section>
       <aside bind:this={sidebar} class:showing={!!person}>
         {#if phase === 'building'}<p class="notice" role="status">{$t('people_graph.building')}</p>
@@ -398,8 +483,6 @@
         {#if !me && !person}<p class="notice">{$t('people_graph.bind')}</p>{/if}
         {#if anchor && !person}<div class="row">
             <strong>{$t('people_graph.focus')} · {name(anchor)}</strong>
-            {#if source}<button type="button" class="link" onclick={() => focus('')}>↩ {$t('people_graph.me')}</button
-              >{/if}
           </div>{/if}
         {#if person}
           <div class="profile">
@@ -416,6 +499,9 @@
           {#if !me}<Button size="small" disabled={saving} onclick={() => save('self', selected)}
               >{$t('people_graph.set')}</Button
             >{/if}
+          {#if me && selected !== center}
+            <button type="button" class="link" onclick={() => focus(selected)}>{$t('people_graph.explore')} →</button>
+          {/if}
           <div class="modes switches">
             <button type="button" aria-pressed={!analysis} onclick={() => (analysis = false)}
               >{$t('people_graph.album')}</button
@@ -490,11 +576,6 @@
                 </div>
               {/if}
               <div class="row">
-                {#if selected !== me && selected !== anchor}<button
-                    type="button"
-                    class="link"
-                    onclick={() => focus(selected)}>{$t('people_graph.explore')}</button
-                  >{/if}
                 {#if me}<button
                     type="button"
                     disabled={saving}
@@ -619,12 +700,14 @@
     font-weight: 600;
   }
   .node img {
+    pointer-events: none;
     width: 100%;
     height: 100%;
     border-radius: 50%;
     object-fit: cover;
   }
   .node span {
+    pointer-events: none;
     position: absolute;
     left: 50%;
     top: calc(100% + 5px);
@@ -724,6 +807,25 @@
     }
   }
 
+  .views {
+    padding-top: 8px;
+  }
+  .views .modes {
+    flex-wrap: wrap;
+  }
+  .world .node.dot {
+    min-width: 3px;
+    padding: 0;
+    box-shadow: none;
+    background: light-dark(#497ab3, #95c4ff);
+  }
+  .world .node.dot.self {
+    background: #0eb28b;
+    box-shadow: 0 0 0 2px #0eb28b66;
+  }
+  .world .node.dot:hover {
+    box-shadow: 0 0 0 4px #18af9099;
+  }
   .node.tiny span {
     display: none;
   }

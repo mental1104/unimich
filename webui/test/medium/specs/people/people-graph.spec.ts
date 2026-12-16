@@ -94,7 +94,7 @@ test('people graph keeps me centered and separates group suggestions from links'
   await analysis();
   await page.getByText('people_graph.explore').click();
   await choose(c);
-  await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
+  await expect(page.locator('.center[data-node="' + b + '"]')).toHaveAttribute('style', /left: 50%.*top: 50%/);
   await expect(page.locator('aside .tile img')).toHaveCount(2);
   await expect(page.locator('line[stroke-dasharray="2 4"]')).toHaveCount(1);
   await page.locator('aside .tile').click();
@@ -164,4 +164,70 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
   await page.mouse.wheel(0, 120);
   await expect(page.locator('.tools')).not.toContainText('100%');
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
+  await page.getByText('people_graph.world', { exact: true }).click();
+  await expect(page.locator('[data-node]')).toHaveCount(201);
+  await expect(page.locator('.node.dot')).toHaveCount(201);
+  await node.dblclick();
+  await expect(page.locator('.center')).toHaveAttribute('data-node', persons[1].id);
+});
+
+test('people graph keeps identity while exploring unrelated groups and navigating back', async ({
+  page,
+  api,
+  data,
+}) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const people = ['Self', 'Link', 'Other', 'Peer', 'Solo'].map((name) => factory.person({ name }));
+  data.addPeople(people);
+  const [me, b, c, d, solo] = people.map((p) => p.id);
+  let writes = 0,
+    reads = 0;
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) => {
+    if (route.request().method() !== 'GET') writes++;
+    return route.fulfill({ json: { self: me } });
+  });
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) =>
+    route.fulfill({ json: { [b]: 'Family', [solo]: 'Family' } }),
+  );
+  await page.route('**/api/fork/people/graph', (route) => {
+    reads++;
+    return route.fulfill({
+      json: [
+        [me, b],
+        [c, d],
+      ].map(([from, to]) => ({ from, to, count: 8, events: 8, kind: 'together', photo: from })),
+    });
+  });
+  await page.route('**/api/fork/people/graph?*', (route) =>
+    route.fulfill({ json: { items: [{ photo: c, at: 1_700_000_000 }], pages: 1, total: 1 } }),
+  );
+  await page.route('**/api/search/metadata*', (route) => route.fulfill({ json: { assets: { items: [], total: 0 } } }));
+  const node = (id: string) => page.locator('[data-node="' + id + '"]');
+  const centered = (id: string) => expect(page.locator('.center')).toHaveAttribute('data-node', id);
+  const action = (key: string) => page.getByRole('button', { name: 'people_graph.' + key });
+  await page.goto(Route.peopleGraph());
+  await centered(me);
+  await expect(node(b)).toBeVisible();
+  await expect(node(c)).toHaveCount(0);
+  await action('world').click();
+  await expect(page.locator('[data-node]')).toHaveCount(5);
+  await expect(page.locator('[data-edge]')).toHaveCount(2);
+  await expect(node(solo)).toBeVisible();
+  await page.locator('line.hit').and(page.locator('[aria-label*="Other"][aria-label*="Peer"]')).press('Enter');
+  await expect(page.locator('aside .tile img')).toHaveCount(1);
+  await expect(action('world')).toHaveAttribute('aria-pressed', 'true');
+  await node(c).dblclick();
+  await centered(c);
+  await expect(node(me)).toHaveCount(0);
+  await node(d).dblclick();
+  await centered(d);
+  await action('back').click();
+  await centered(c);
+  await action('back').click();
+  await expect(action('world')).toHaveAttribute('aria-pressed', 'true');
+  await action('home').click();
+  await centered(me);
+  await expect(action('back')).toHaveCount(0);
+  expect(writes).toBe(0);
+  expect(reads).toBe(1);
 });

@@ -4090,6 +4090,12 @@
   "people_page_next": "Next page",
   "people_page_previous": "Previous page",
   "people_graph": {
+    "mine": "My relationships",
+    "person": "Person view",
+    "world": "Global graph",
+    "back": "Back",
+    "home": "Back to me",
+    "navigate": "Double-click a person to center them. Click a line to view shared photos.",
     "inferred": "Suggested",
     "analysis": "Relationship details",
     "source": "Photo source",

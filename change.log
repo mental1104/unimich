@@ -1,3 +1,8 @@
+2026-12-16 | Web 人物关系支持切换中心和浏览全局群落
+- 开发与线上构建基于 dev ddb10ac75 对应的线上 Web 工作区，沿用官方 v3.4.2，未同步上游。提交保留并行工作室翻译，NAS 未发布仅供本机演示的工作室页面。people/graph 的 +page.svelte、graph.ts、三语文案及 people-graph.spec.ts 增加人物中心、全局、逐级返回与回到我。单击人物看照片，双击切换中心，点连线查看两人证据。保持原有身份与确认排除偏好，未修改 API、数据库、SDK、DAG 或原生端。
+- 全局按强度筛选，取每人最多六位邻居作有界加权标签传播，小标题只供建议。无有效连线者放在外围。全景用圆点，放大或选中显示头像。群落只供探索，未经人工准确率评估。
+- 复用 Mac mini 隔离构建目录，替换首轮无效约 33 MiB 传输包。ESLint、TypeScript、Svelte、生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 39 项通过，另验证五种合成人物分布。NAS Web 75fac19f 部署、入口、健康、匿名鉴权、备份校验和线上静态页模拟接口 3 项通过。登录 macOS Safari Web App 核实全局、连线照片、双击切换、返回与回到我。移动浏览器及原生端未验证。异常时还原 web-graphworld-20261216 的 previous.tar.gz 并重启服务。
+
 2026-12-16 | Resolve 与 Affinity 桌面工具独立维护
 - 基于 dev 31d529fae，沿用官方 v3.4.2，未同步上游。Fork 的 server/cmd/editor-bridge 移到顶层 editor-bridge，独立 Go 模块内分开维护 selection、resolve 和 affinity，保留命令参数、选片清单和 Lua 模板。根 README、unimich 和 build-env.sh 增加独立检查、构建和缓存。无 API、数据库、Web 或移动客户端变更。
 - Mac mini arm64 上 shell 语法、go vet、三包测试与构建通过。旧版与新版对同一合成 JPEG/MOV 清单的模拟启动参数一致，Affinity 只接收 JPEG，Resolve 生成脚本与已安装版本逐字节一致。原位更新本地交付工具，清理 48 KiB 临时比对文件。未重新实测 Resolve 21.2.1 与 Affinity 3.3.3 图形界面、真实图库或 Windows。回退可撤销本提交并从旧入口重建工具，保留媒体及工程。

@@ -112,7 +112,6 @@ export function suggestion(ids: string[], titles: Record<string, string>) {
 
 export function layout(
   graph: ReturnType<typeof network>,
-  me: string,
   anchor: string,
   selected: string,
   minScore: number,
@@ -121,19 +120,19 @@ export function layout(
   const eligible = graph.links.filter((p) => p.confirmed || p.score >= minScore);
   const ids = new Set<string>();
   const parents = new Set<string>();
-  if (anchor && anchor !== me) ids.add(anchor);
+
   for (const p of eligible) {
     if (p.a !== anchor && p.b !== anchor) continue;
     const n = p.a === anchor ? p.b : p.a;
     parents.add(p.key);
-    if (n !== me) ids.add(n);
+    if (n !== anchor) ids.add(n);
   }
   const direct = ids.size;
   if (depth === 2) {
     const first = new Set(ids);
     for (const p of eligible) {
       const n = first.has(p.a) ? p.b : first.has(p.b) ? p.a : '';
-      if (!n || n === me || ids.has(n)) {
+      if (!n || n === anchor || ids.has(n)) {
         continue;
       }
 
@@ -141,8 +140,8 @@ export function layout(
       parents.add(p.key);
     }
   }
-  if (selected && selected !== me) ids.add(selected);
-  const nodes = new Map([[me, { id: me, x: 0, y: 0, r: 35 }]]);
+  if (selected && selected !== anchor) ids.add(selected);
+  const nodes = new Map([[anchor, { id: anchor, x: 0, y: 0, r: 35 }]]);
   let ring = 0,
     slot = 0,
     capacity = 0;
@@ -160,22 +159,110 @@ export function layout(
     (p) =>
       nodes.has(p.a) && nodes.has(p.b) && (p.confirmed || p.score >= minScore || p.key === pairKey(anchor, selected)),
   );
-  return { nodes, links, parents, anchor, selected, direct, radius: ring <= 1 ? 190 : 300 + 100 * (ring - 2) };
+  return { nodes, links, parents, anchor, direct, radius: ring <= 1 ? 190 : 300 + 100 * (ring - 2) };
+}
+
+// 全局布局只依赖当前可见人物和关系证据。限制每人的投票邻居，避免大型合照淹没稳定的小群体。
+export function world(graph: ReturnType<typeof network>, people: Map<string, PersonResponseDto>, minScore: number) {
+  const links = graph.links.filter((p) => p.confirmed || p.score >= minScore);
+  const neighbors = new Map<string, Map<string, number>>();
+  function connect(a: string, b: string, weight: number) {
+    const votes = neighbors.get(a) ?? new Map<string, number>();
+    if (votes.size < 6) votes.set(b, weight);
+    neighbors.set(a, votes);
+  }
+  for (const p of links) {
+    const weight = Math.log1p(p.score) + (p.confirmed ? 5 : 0);
+    connect(p.a, p.b, weight);
+    connect(p.b, p.a, weight);
+  }
+  const ids = [...neighbors.keys()];
+  const labels = new Map(ids.map((id) => [id, id]));
+  // 按权重传播标签，轮数有界，缩放、平移与选中不重新聚类。
+  for (let pass = 0; pass < 8; pass++) {
+    let changed = false;
+    for (const id of ids) {
+      const votes = new Map<string, number>();
+      for (const [other, weight] of neighbors.get(id)!) {
+        const label = labels.get(other)!;
+        votes.set(label, (votes.get(label) ?? 0) + weight);
+      }
+      const current = labels.get(id)!;
+      let best = current;
+      for (const [label, score] of votes) if (score > (votes.get(best) ?? 0)) best = label;
+      if (best === current) {
+        continue;
+      }
+
+      labels.set(id, best);
+      changed = true;
+    }
+    if (!changed) break;
+  }
+  const groups = new Map<string, string[]>();
+  for (const [id, label] of labels) {
+    const members = groups.get(label) ?? [];
+    members.push(id);
+    groups.set(label, members);
+  }
+  const nodes = new Map<string, { id: string; x: number; y: number; r: number }>();
+  // 群内按黄金角排布，按大小将群落装入互不相交的同心带。
+  const turn = Math.PI * (3 - Math.sqrt(5));
+  let extent = 0,
+    orbit = 0,
+    angle = 0;
+  for (const members of [...groups.values()].sort((a, b) => b.length - a.length)) {
+    const size = 72 * Math.sqrt(members.length - 1) + 46;
+    if (extent && (!orbit || angle + 2 * Math.asin(size / orbit) > 2 * Math.PI)) {
+      orbit = extent + size;
+      angle = 0;
+    }
+    const half = orbit ? Math.asin(size / orbit) : Math.PI;
+    const x = orbit * Math.cos(angle + half),
+      y = orbit * Math.sin(angle + half);
+    angle += 2 * half;
+    extent = Math.max(extent, orbit + size);
+    for (const [i, id] of members.entries()) {
+      const d = 72 * Math.sqrt(i);
+      nodes.set(id, { id, x: x + d * Math.cos(turn * i), y: y + d * Math.sin(turn * i), r: i === 0 ? 24 : 18 });
+    }
+  }
+  // 没有通过强度筛选的独立人物保留在外围，不为其虚构连线。
+  const loose = [...people.keys()].filter((id) => !neighbors.has(id));
+  for (let index = 0; index < loose.length;) {
+    extent += 68;
+    const count = Math.min(loose.length - index, Math.floor((2 * Math.PI * extent) / 60));
+    for (let i = 0; i < count; i++) {
+      const id = loose[index++];
+      const a = (2 * Math.PI * i) / count;
+      nodes.set(id, { id, x: extent * Math.cos(a), y: extent * Math.sin(a), r: 16 });
+    }
+  }
+  return { nodes, links, parents: new Set<string>(), anchor: '', direct: 0, radius: extent + 35 };
 }
 
 // 缩到全景时为固定中心留出空间，内圈不能被本人头像遮住。
 export function scaledRadius(radius: number, zoom: number) {
   return radius * zoom + Math.max(0, 1 - zoom) * 66 * Math.max(0, 1 - radius / 2000);
 }
-export function project(chart: ReturnType<typeof layout>, me: string, zoom: number, x: number, y: number) {
+export function project(chart: ReturnType<typeof layout>, selected: string, zoom: number, x: number, y: number) {
+  const center = chart.anchor;
   const nodes = new Map<string, { id: string; x: number; y: number; r: number }>();
   for (const n of chart.nodes.values()) {
     const radius = Math.hypot(n.x, n.y);
-    const scale = radius ? scaledRadius(radius, zoom) / radius : zoom;
-    const dx = n.id === me ? 0 : x + n.x * scale,
-      dy = n.id === me ? 0 : y + n.y * scale;
-    const r = n.id === me ? n.r : n.r * Math.min(1.36, Math.sqrt(zoom), zoom * 1.55);
-    if (n.id !== me && (Math.hypot(dx, dy) < r + 44 || Math.max(Math.abs(dx), Math.abs(dy)) > 320 + r / 2)) continue;
+    const scale = center && radius ? scaledRadius(radius, zoom) / radius : zoom;
+    const dx = n.id === center ? 0 : x + n.x * scale,
+      dy = n.id === center ? 0 : y + n.y * scale;
+    const r = center
+      ? n.id === center
+        ? n.r
+        : n.r * Math.min(1.36, Math.sqrt(zoom), zoom * 1.55)
+      : n.r * Math.min(1.4, zoom);
+    if (
+      n.id !== center &&
+      ((center && Math.hypot(dx, dy) < r + 44) || Math.max(Math.abs(dx), Math.abs(dy)) > 320 + r / 2)
+    )
+      continue;
     nodes.set(n.id, { id: n.id, x: 320 + dx, y: 320 + dy, r });
   }
   const edges = [];
@@ -187,15 +274,14 @@ export function project(chart: ReturnType<typeof layout>, me: string, zoom: numb
     const dx = b.x - a.x,
       dy = b.y - a.y,
       d = Math.hypot(dx, dy);
-    if (d <= a.r + b.r + 2) continue;
+    if (d <= a.r + b.r + (center ? 2 : 0)) continue;
     // 已按确认状态和强度排序。除主干和选中关系外，每人补一条最强的可见横向联系。
     if (!chart.parents.has(p.key) && p.a !== chart.anchor && p.b !== chart.anchor) {
-      if (!p.confirmed && p.a !== chart.selected && p.b !== chart.selected && connected.has(p.a) && connected.has(p.b))
-        continue;
+      if (!p.confirmed && p.a !== selected && p.b !== selected && connected.has(p.a) && connected.has(p.b)) continue;
       connected.add(p.a);
       connected.add(p.b);
     }
-    const inset = Math.min(6, (d - a.r - b.r) / 3);
+    const inset = Math.min(center ? 6 : 4 * zoom, (d - a.r - b.r) / 3);
     const start = (a.r + inset) / d,
       end = (b.r + inset) / d;
     const both = p.confirmed || p.facts.some((f) => f.kind === 'together');
