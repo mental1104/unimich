@@ -10,6 +10,7 @@
     mdiEyeOutline,
     mdiFullscreen,
     mdiFullscreenExit,
+    mdiImageMultipleOutline,
     mdiImageOutline,
     mdiKeyboardOutline,
     mdiMenu,
@@ -22,23 +23,19 @@
     mdiViewGridOutline,
   } from '@mdi/js';
   import { SvelteMap } from 'svelte/reactivity';
+  import Discovery from './Discovery.svelte';
   import Frame from './Frame.svelte';
-  import {
-    balance,
-    categories,
-    crop,
-    defaults,
-    labels,
-    layers,
-    noise,
-    src,
-    stats,
-    tips,
-    topics,
-    type Photo,
-  } from './catalog.ts';
+  import { balance, categories, crop, defaults, layers, noise, src, tips, topics, type Photo } from './catalog.ts';
+  import { differences, loadPack, observation } from './review.ts';
 
   let { photos }: { photos: Photo[] } = $props();
+  let home = $state(false),
+    quiet = $state(false),
+    exercise = $state(false),
+    trim = $state(0),
+    problem = $state(''),
+    local = $state.raw<Photo[]>([]),
+    backHome = $state(false);
   let topic = $state(0),
     scene = $state(crop),
     group = $state(4),
@@ -69,24 +66,50 @@
     multi = $state(false),
     slot = $state(0),
     order = $state.raw<Photo[]>([]),
-    guides = $state(false),
-    history = $state<string[]>([]);
+    guides = $state(false);
   type View = { z: number; x: number; y: number };
   let views = $state<Record<string, View>>({});
   const kind = $derived(topic === 1 ? 3 : [crop, noise, balance].indexOf(scene));
-  const filtered = $derived(
-    photos.filter(
-      (p) =>
-        (!from || p.date >= from) &&
-        (!to || p.date <= to) &&
-        (!shot || p.shot === shot) &&
-        (!model || p.model === model) &&
-        (!lens || p.lens === lens) &&
-        p[eq ? 'eq' : 'focal'] >= (min ?? 0) &&
-        p[eq ? 'eq' : 'focal'] <= (max ?? Infinity),
-    ),
-  );
-  const active = $derived(!!(from || to || model || lens || shot || min || max));
+  const draft = $derived({ from, to, shot, model, lens, min, max, eq });
+  let applied = $state({
+    from: '',
+    to: '',
+    shot: '',
+    model: '',
+    lens: '',
+    min: undefined as number | undefined,
+    max: undefined as number | undefined,
+    eq: false,
+  });
+  function within(p: Photo, q: typeof draft) {
+    const f = q.eq ? p.eq : p.focal;
+    return (
+      (!q.from || p.date >= q.from) &&
+      (!q.to || p.date <= q.to) &&
+      (!q.shot || p.shot === q.shot) &&
+      (!q.model || p.model === q.model) &&
+      (!q.lens || p.lens === q.lens) &&
+      f !== null &&
+      f >= (q.min ?? 0) &&
+      f <= (q.max ?? Infinity)
+    );
+  }
+  const filtered = $derived(photos.filter((p) => within(p, applied)));
+  const active = $derived(Object.values(applied).some(Boolean));
+  const previewCount = $derived(photos.filter((p) => within(p, draft) && names.some((_, i) => match(p, i))).length);
+  function filters() {
+    ({ from, to, shot, model, lens, min, max, eq } = applied);
+    popup = 'filter';
+  }
+  function apply() {
+    const id = current?.id;
+    applied = { ...draft };
+    popup = '';
+    views = {};
+    exercise = false;
+    if (id && list.some((p) => p.id === id)) selected = id;
+    else if (list.length === 0 && all.length > 0) choose(sets.findIndex((a) => a.length > 0));
+  }
   const names = $derived(categories[kind] ?? topics[topic].slice(1));
   function match(p: Photo, i: number) {
     if (kind === 0) return p.crop === i;
@@ -101,12 +124,17 @@
   const current = $derived(list.find((p) => p.id === selected) ?? list[0]);
   const pool = $derived.by(() => {
     const counts = new SvelteMap<string, number>();
-    for (const p of filtered) counts.set(p.key, (counts.get(p.key) ?? 0) + 1);
-    return filtered.filter((p) => (counts.get(p.key) ?? 0) > 1);
+    if (local.length > 0) return local;
+    const keys = new Set((kind === 3 ? list : all).map((p) => p.key));
+    const scope = kind === 3 ? list : filtered.filter((p) => keys.has(p.key));
+    for (const p of scope) counts.set(p.key, (counts.get(p.key) ?? 0) + 1);
+    return scope.filter((p) => (counts.get(p.key) ?? 0) > 1);
   });
   const candidates = $derived(pool.filter((p) => p.key === order[0]?.key));
   const shown = $derived(order.slice(0, multi ? 4 : 2));
   const matrix = $derived(shown.length > 2 && shown.filter((p) => p.w * p.c[2] >= p.h * p.c[3]).length >= 2);
+  const land = $derived(local.length > 0 || kind === 3);
+  const comparisonRows = $derived(differences(shown, land));
   const hidden = $derived(compare && blind && !pick);
   const modes = $derived(
     kind === 3 && current
@@ -125,6 +153,32 @@
       : (layers[kind] ?? (scene === '景别与占幅' ? ['人物尺度', '人物站位'] : ['构图线'])),
   );
   const mode = $derived(layer === '原图' || modes.includes(layer) ? layer : modes[0]);
+  const compareMode = $derived(
+    local.length > 0
+      ? '主峰与边缘'
+      : kind === 3
+        ? mode === '原图'
+          ? defaults[group]
+          : mode
+        : kind === 2
+          ? '重心连线'
+          : kind === 1
+            ? '干扰区域'
+            : kind === 0
+              ? '边缘距离'
+              : '构图线',
+  );
+  function guideFor(p: Photo) {
+    if (local.length > 0) return compareMode;
+    if (land)
+      return (compareMode === '主峰与边缘' && !p.geom?.[2]) ||
+        (compareMode === '倒影轴' && !p.geom?.[3]) ||
+        (compareMode === '人物尺度' && !p.body)
+        ? defaults[group]
+        : compareMode;
+    if ((kind === 0 && p.crop === undefined) || (kind === 1 && p.noise === undefined)) return '构图线';
+    return compareMode;
+  }
   const tip = $derived(
     tips[kind]?.[group] ??
       [
@@ -163,6 +217,9 @@
     eq = false;
   }
   function choose(i: number, grid = false, id = '') {
+    if (layer === '局部放大') layer = '边缘距离';
+    exercise = false;
+    trim = 0;
     returnWall = wall && !grid && !!id;
     group = i;
     selected = id;
@@ -177,16 +234,29 @@
   }
   function navigate(t: number, i: number) {
     popup = '';
-    wall = false;
+    if (compare) leaveCompare();
     if (t === 6) {
-      compare = false;
+      if (home) {
+        reset();
+        applied = { ...draft };
+        topic = 2;
+        scene = balance;
+        group = 3;
+        selected = '';
+        layer = '重心连线';
+      }
+      if (!current || !pool.includes(current)) {
+        popup = 'unavailable';
+        return;
+      }
+      multi = i === 3;
       start(i === 0);
       guides = i === 1;
       expanded = i === 2;
-      multi = i === 3;
       return;
     }
-    compare = false;
+    home = false;
+    wall = false;
     topic = t;
     scene = topics[t][i + 1];
     const index = kind >= 0 && kind !== 3 ? [4, 0, 3][kind] : i;
@@ -210,6 +280,7 @@
       return;
     }
     if (!current) return;
+    if (kind === 2) trim = 0;
     selected = list[(list.indexOf(current) + n + list.length) % list.length].id;
     views = {};
   }
@@ -223,24 +294,52 @@
         photo.id,
       );
   }
-  function begin(p: Photo, b: boolean) {
-    const a = pool.filter((q) => q.key === p.key && q.id !== p.id);
-    if (a.length === 0) return;
+  type Round = { order: Photo[]; pick: string; slot: number; guides: boolean; multi: boolean };
+  let history = $state.raw<Round[]>([]);
+  let previousViews: Record<string, View> = {};
+  function remember() {
+    history = [...history.slice(-39), { order: [...order], pick, slot, guides, multi }];
+  }
+  function leaveCompare() {
+    compare = false;
+    home = backHome;
+    local = [];
+    views = previousViews;
+    order = [];
+    history = [];
+    quiet = false;
     expanded = false;
-    order = [p, ...a];
-    if (b) shuffle();
-    blind = b;
+    blind = false;
+    multi = false;
+    slot = 0;
+    pick = '';
+  }
+  function begin(p: Photo, b: boolean) {
+    const rest = pool.filter((q) => q.key === p.key && q.id !== p.id);
+    if (rest.length === 0) return;
+    if (!compare) {
+      previousViews = views;
+      backHome = home;
+    }
+    home = false;
+    compare = true;
+    order = [p, ...rest];
+    if (rest.length < 2) multi = false;
+    popup = '';
+    resetPair(b);
+  }
+  function resetPair(b: boolean) {
+    expanded = false;
     pick = '';
     history = [];
-    compare = true;
+    guides = false;
     slot = 0;
     views = {};
-    guides = false;
-    popup = '';
-  }
-  function shuffle() {
-    let a = [...order];
-    for (let i = a.length - 1; i > 0; i--) {
+    blind = b;
+    if (!b) return;
+    const a = [...order];
+    // Randomize only the occupied slots. Off-screen candidates stay in the filmstrip.
+    for (let i = shown.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const temp = a[i];
       a[i] = a[j];
@@ -249,17 +348,29 @@
     order = a;
   }
   function start(b: boolean) {
-    const p = pool.find((q) => q.id === current?.id) ?? pool[0];
-    if (p) begin(p, b);
-    else popup = 'filter';
+    if (current && pool.includes(current)) begin(current, b);
+    else popup = 'unavailable';
   }
   function next() {
-    let keys = [...new Set(pool.map((p) => p.key))];
+    const keys = [...new Set(pool.map((p) => p.key))];
+    if (keys.length < 2) return;
     const key = keys[(keys.indexOf(order[0].key) + 1) % keys.length];
     begin(
       pool.find((p) => p.key === key)!,
       blind,
     );
+  }
+  function layout(m: boolean) {
+    if (m === multi) return;
+    if (blind) remember();
+    multi = m;
+    slot = 0;
+    expanded = false;
+    views = {};
+    if (shown.every((p) => p.id !== pick)) {
+      pick = '';
+      if (blind) guides = false;
+    }
   }
   function replace(p: Photo) {
     let a = [...order],
@@ -269,6 +380,7 @@
       slot = i;
       return;
     }
+    if (blind) remember();
     const old = a[slot];
     a[slot] = p;
     a[i] = old;
@@ -276,20 +388,27 @@
     else a.splice(shown.length, 0, ...a.splice(i, 1));
     order = a;
     views = {};
+    expanded = false;
     pick = '';
-    history = [];
+    if (blind) guides = false;
   }
   function vote(p: Photo) {
-    if (p.id === pick) return;
-    if (!blind) return;
-    history = [...history, pick];
+    if (!blind || p.id === pick) return;
+    remember();
     pick = p.id;
     guides = true;
   }
   function undo() {
-    pick = history.at(-1) ?? '';
+    const saved = history.at(-1);
+    if (!saved) return;
     history = history.slice(0, -1);
-    guides = !!pick;
+    order = saved.order;
+    pick = saved.pick;
+    multi = saved.multi;
+    slot = saved.slot;
+    guides = saved.guides;
+    expanded = false;
+    views = {};
   }
   function view(p: Photo) {
     return views[p.id] ?? { z: 1, x: 0, y: 0 };
@@ -298,6 +417,7 @@
     for (const q of compare && sync ? shown : [p]) views[q.id] = { z: Math.max(1, Math.min(5, z)), x, y };
   }
   function zoom(n: number) {
+    if (!compare && (exercise || mode === '局部放大')) return;
     const p = compare ? shown[slot] : current;
     if (p) transform(p, n ? view(p).z + n : 1);
   }
@@ -311,8 +431,11 @@
   function close() {
     if (viewer) viewer = undefined;
     else if (popup) popup = '';
+    else if (quiet) quiet = false;
+    else if (expanded) expanded = false;
+    else if (exercise) exercise = false;
     else if (full) void fullscreen();
-    else if (compare) compare = false;
+    else if (compare) leaveCompare();
     else if (wall) wall = false;
     else if (returnWall) {
       wall = true;
@@ -333,10 +456,17 @@
   }
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      if (!document.fullscreenElement) close();
+      if (!document.fullscreenElement || quiet) close();
       return;
     }
-    if (viewer || popup || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || wall)
+    if (
+      viewer ||
+      popup ||
+      home ||
+      (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || e.key.startsWith('Arrow'))) ||
+      e.target instanceof HTMLSelectElement ||
+      wall
+    )
       return;
     if (e.code === 'Space') {
       e.preventDefault();
@@ -347,6 +477,10 @@
       case 'ArrowRight': {
         e.preventDefault();
         step(e.key === 'ArrowLeft' ? -1 : 1);
+        break;
+      }
+      case 'h': {
+        quiet = !quiet;
         break;
       }
       case 'f': {
@@ -393,11 +527,65 @@
         document.querySelector('.strip .selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
       );
   });
+  async function load(file: File) {
+    problem = '';
+    try {
+      local = await loadPack(file);
+      multi = false;
+      begin(local[0], true);
+    } catch {
+      local = [];
+      problem = '无法读取，请使用完整的本机 .unimich 样片包。';
+    }
+  }
+  function showHome() {
+    if (compare) leaveCompare();
+    popup = '';
+    home = true;
+    quiet = false;
+    problem = '';
+  }
+  function practice(route: string) {
+    if (route === 'menu') {
+      popup = 'menu';
+      return;
+    }
+    reset();
+    applied = { ...draft };
+    home = false;
+    switch (route) {
+      case 'balance': {
+        navigate(2, 2);
+        exercise = true;
+        break;
+      }
+      case 'noise': {
+        navigate(2, 1);
+        choose(2);
+        break;
+      }
+      case 'crop': {
+        navigate(0, 2);
+        choose(7, false, 'P8-0');
+        break;
+      }
+      case 'lake': {
+        navigate(1, 3);
+        break;
+      }
+      case 'blind': {
+        navigate(2, 1);
+        home = true;
+        start(true);
+        break;
+      }
+    }
+  }
   // Direct links only select local fixtures. No library requests or background jobs.
-  const entry = new URLSearchParams(location.search).get('scene') ?? 'crop';
+  const entry = new URLSearchParams(location.search).get('scene') ?? 'intro';
   switch (entry) {
     case 'intro': {
-      popup = 'menu';
+      home = true;
       break;
     }
     case 'noise': {
@@ -431,7 +619,7 @@
     viewer = p;
   }
   $effect(() => {
-    if (!viewer) return;
+    if (!viewer || viewer.image) return;
     let ready = false;
     const t = setInterval(() => {
       const doc = iframe?.contentDocument;
@@ -471,6 +659,7 @@
       }}>{@render icon(mdiEyeOutline)}</button
     >
   {/if}
+  {@render tool('纯照片 · H', mdiImageMultipleOutline, () => (quiet = true))}
   {@render tool(full ? '退出全屏' : '全屏', full ? mdiFullscreenExit : mdiFullscreen, () => void fullscreen())}
 {/snippet}
 {#snippet zooms(p: Photo)}
@@ -483,7 +672,10 @@
 {#snippet frame(p: Photo, l: string)}
   <Frame
     {p}
-    layer={hold ? '' : l}
+    layer={hold || quiet || (exercise && !compare) ? '' : l}
+    trim={exercise && kind === 2 && !compare && !hold && !quiet ? trim : 0}
+    resize={exercise && kind === 2 && !compare && !quiet && !hold ? (value) => (trim = value) : undefined}
+    dim={exercise && kind === 1 && !compare && !quiet && !hold ? trim : 0}
     zoom={view(p).z}
     pan={[view(p).x, view(p).y]}
     move={(x, y) => transform(p, view(p).z, x, y)}
@@ -498,23 +690,25 @@
     aria-label={'样片 ' + (compare ? candidates : list).indexOf(p)}><Frame {p} mini /></button
   >
 {/snippet}
-<div class="lab" class:light class:full>
+<div class="lab" class:light class:full class:quiet>
   {#if !full}
     <header>
-      <button type="button" class="brand" onclick={() => (popup = 'menu')}
+      <button type="button" class="brand" onclick={showHome}
         ><img src="/icon.svg" width="31" height="31" alt="" />Unimich</button
       >
       <span class="crumb">探索 /</span>
-      <button type="button" class="entry" onclick={() => (popup = 'menu')}
-        >摄影探索 {@render icon(mdiChevronDown)}</button
-      >
-      {#if !compare}<button type="button" class="topic" onclick={() => (popup = 'menu')}
+      <button type="button" class="entry" onclick={showHome}>摄影探索</button>
+      {#if home}<button type="button" class="topic" onclick={() => (popup = 'menu')}
+          >专题目录 {@render icon(mdiChevronDown, 16)}</button
+        >
+      {:else if !compare}<button type="button" class="topic" onclick={() => (popup = 'menu')}
           >{topics[topic][0]} / {scene} {@render icon(mdiChevronDown, 16)}</button
-        >{:else}<b>相似场景</b>{/if}
+        >
+      {:else}<b>相似场景</b>{#if !hidden}<small>{local.length > 0 ? '雪山与山峰' : scene}</small>{/if}{/if}
       <span class="spacer"></span>
-      <small>本地原型 · 模拟数据</small>
-      {#if !compare}<button type="button" class:on={active} onclick={() => (popup = 'filter')}
-          >{@render icon(mdiTuneVariant)} 筛选{active ? ' · ' + filtered.length : ''}</button
+      <small>{local.length > 0 ? '本机样片 · 仅本页可见' : '本地原型 · 模拟数据'}</small>
+      {#if !compare && !home}<button type="button" class:on={active} onclick={filters}
+          >{@render icon(mdiTuneVariant)} 筛选{active ? ' · ' + all.length : ''}</button
         >{/if}
       {@render tool('操作说明', mdiKeyboardOutline, () => (popup = 'keys'))}
       {@render tool('切换主题', mdiThemeLightDark, () => {
@@ -523,23 +717,23 @@
       })}
     </header>
   {/if}
-  {#if compare}
-    <section class="compare">
+  {#if quiet}<button type="button" class="restore" onclick={() => (quiet = false)}>退出纯照片 · H</button>{/if}
+  {#if home}<Discovery go={practice} load={(file) => void load(file)} {problem} />
+  {:else if compare}
+    <section class="compare" class:drawer={expanded && !hidden && !quiet}>
       <div class="bar">
-        <button type="button" onclick={() => (compare = false)}>{@render icon(mdiArrowLeft)} 返回复盘</button>
+        <button type="button" onclick={leaveCompare}
+          >{@render icon(mdiArrowLeft)} {backHome ? '返回首页' : '返回复盘'}</button
+        >
         <div class="switch">
-          {#each ['双图', '多图'] as t, i (i)}<button
+          {#each ['双图', '多图'] as t, i (t)}
+            <button
               type="button"
+              disabled={i === 1 && order.length < 3}
               class:on={multi === !!i}
-              onclick={() => {
-                multi = !!i;
-                slot = 0;
-                if (!multi && history.length > 0) {
-                  if (shown.every((p) => p.id !== pick)) pick = '';
-                  history = pick ? [''] : [];
-                }
-              }}>{t}</button
-            >{/each}
+              onclick={() => layout(!!i)}>{t}</button
+            >
+          {/each}
         </div>
         <button
           type="button"
@@ -550,9 +744,11 @@
           }}>{sync ? '同步缩放' : '独立缩放'}</button
         >
         {@render zooms(shown[slot])}
-        {#if !hidden}<button type="button" class:on={guides} onclick={() => (guides = !guides)}>构图线</button>{/if}
+        {#if !hidden}<button type="button" class:on={guides} onclick={() => (guides = !guides)}
+            >{guides ? compareMode : '构图线'}</button
+          >{/if}
         <span class="spacer"></span>
-        <button type="button" class:on={blind} onclick={() => begin(order[0], !blind)}
+        <button type="button" class:on={blind} onclick={() => resetPair(!blind)}
           >{blind ? '退出盲选' : '开始盲选'}</button
         >
         <button type="button" disabled={new Set(pool.map((p) => p.key)).size < 2} onclick={next}
@@ -578,53 +774,58 @@
                 >{/if}
             </div>
             <div class="canvas" role="presentation" onpointerdown={() => (slot = i)}>
-              {@render frame(p, guides && !hidden ? '构图线' : '')}
+              {@render frame(p, guides && !hidden ? guideFor(p) : '')}
             </div>
           </div>
         {/each}
       </div>
       <div class="row note">
-        {#if hidden}先看画面，选一张你想留下的。<small>按 1 – {shown.length} 选择</small>
-        {:else}<b>{pick ? '已揭示偏好' : '取景对照'}</b><small>同一底片的模拟取景 · 参数示意 · 不写入评分</small><button
-            type="button"
-            onclick={() => (expanded = !expanded)}>{expanded ? '收起差异' : '全部差异 ↗'}</button
-          >
-          {#if pick}<button type="button" onclick={undo}>撤销</button><button
-              type="button"
-              onclick={() => begin(order[0], true)}>重新盲选</button
-            >{/if}
+        {#if hidden}<span>只看画面，选一张想留下的。</span><small>按 1 – {shown.length} 选择</small>
+        {:else}
+          <b>{pick ? '已揭示偏好' : '取景对照'}</b>
+          <small>{local.length > 0 ? '摄影快照与拍摄参数 · 仅本次选择' : '同一底片裁切 · 焦距与曝光为模拟值'}</small>
+          <button type="button" onclick={() => (expanded = !expanded)}>{expanded ? '收起差异' : '全部差异 ↗'}</button>
         {/if}
+        {#if history.length}<button type="button" onclick={undo}>撤销</button>{/if}
+        {#if pick}<button type="button" onclick={() => resetPair(true)}>重新盲选</button>{/if}
       </div>
       {#if !hidden}
-        {const rows = $derived(labels.map((name, i) => ({ name, values: shown.map((p) => stats(p)[i]) })))}
-        <div class="diff" class:expanded>
-          {#if !expanded}
-            <div class="summary" class:many={shown.length > 2}>
-              {#each [0, 5, 6, 7, 9].filter((i) => new Set(rows[i].values).size > 1).slice(0, 3) as i (i)}
-                <div>
-                  <small>{rows[i].name}</small>
-                  <div>
-                    {#each rows[i].values as value, j (j)}<span
-                        ><small>{String.fromCodePoint(65 + j)}</small> {value}</span
-                      >{/each}
-                  </div>
-                </div>
-              {/each}
+        {#if expanded}
+          <section class="inspector" aria-label="全部差异">
+            <div class="row">
+              <b>取景与参数</b><span class="spacer"></span>{@render tool(
+                '关闭参数',
+                mdiClose,
+                () => (expanded = false),
+              )}
             </div>
-          {:else}
             {#each [true, false] as changed (changed)}
-              {#each rows.filter((row) => new Set(row.values).size > 1 === changed) as row (row.name)}
+              {#if comparisonRows.some((r) => r.changed === changed)}<h3>{changed ? '有变化' : '相同'}</h3>{/if}
+              {#each comparisonRows.filter((r) => r.changed === changed) as row (row.name)}
                 <div class="metric" class:muted={!changed}>
-                  <span>{row.name}</span>{#each row.values as value, i (i)}<span
-                      ><small>{String.fromCodePoint(65 + i)}</small> {value}</span
+                  <span>{row.name}</span>
+                  {#each row.values as value, i (i)}<span><small>{String.fromCodePoint(65 + i)}</small> {value}</span
                     >{/each}
                 </div>
-              {/each}{/each}
-          {/if}
-        </div>
+              {/each}
+            {/each}
+          </section>
+        {:else if shown.length === 2}
+          <div class="summary">
+            {#each comparisonRows.filter((row) => row.changed).slice(0, 3) as row (row.name)}
+              <div>
+                <small>{row.name}</small>
+                <div>
+                  {#each row.values as value, i (i)}<span><small>{String.fromCodePoint(65 + i)}</small> {value}</span
+                    >{/each}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
       {/if}
       <div class="film">
-        <span>替换 {String.fromCodePoint(65 + slot)}</span>
+        <span>{candidates.length > shown.length ? '替换' : '选中'} {String.fromCodePoint(65 + slot)}</span>
         <div class="strip">
           {#each candidates as p (p.id)}{@render thumb(p, shown.includes(p), () => replace(p))}{/each}
         </div>
@@ -708,19 +909,37 @@
                 })}{/if}{@render tool('复盘分类', mdiMenu, () => (rail = !rail))}{:else}<b>{scene}</b>{/if}
             <div class="switch layers">
               {#each ['原图', ...modes] as l (l)}
-                <button type="button" class:on={mode === l} onclick={() => (layer = l)}>{l}</button>
+                <button
+                  type="button"
+                  class:on={!exercise && mode === l}
+                  onclick={() => {
+                    exercise = false;
+                    layer = l;
+                  }}>{l}</button
+                >
               {/each}
             </div>
             <span class="spacer"></span>
-            {@render zooms(current)}
+            {#if kind === 2 || kind === 1}<button
+                type="button"
+                class:on={exercise}
+                onclick={() => {
+                  exercise = !exercise;
+                  trim = kind === 1 ? 44 : 0;
+                  views = {};
+                }}>{kind === 2 ? '遮挡练习' : '压暗背景'}</button
+              >{/if}
+            {#if mode !== '局部放大' && !exercise}{@render zooms(current)}{/if}
             {@render tool('打开原照片', mdiImageOutline, () => open(current))}
             {@render controls()}
           </div>
           <div
             class="stage"
-            class:split={kind === 1 && mode !== '原图' && current.w * current.c[2] < current.h * current.c[3]}
+            class:split={kind === 1 &&
+              (mode !== '原图' || exercise) &&
+              current.w * current.c[2] < current.h * current.c[3]}
           >
-            {#if kind === 1 && mode !== '原图' && current.w * current.c[2] < current.h * current.c[3]}
+            {#if kind === 1 && (mode !== '原图' || exercise) && current.w * current.c[2] < current.h * current.c[3]}
               <div class="reference"><Frame p={current} mini /><span>原图参照</span></div>
             {/if}
             <div class="analysis">{@render frame(current, mode)}</div>
@@ -729,13 +948,28 @@
               {@render tool('下一张', mdiChevronRight, () => step(1))}
             {/if}
           </div>
+          {#if exercise}
+            <div class="practice">
+              <label for="trim">{kind === 1 ? '背景压暗 · 模拟' : '遮住右侧'}</label><input
+                id="trim"
+                type="range"
+                min="0"
+                max="80"
+                bind:value={trim}
+              /><output>{trim}%</output>
+              <button type="button" onclick={() => (trim = 0)}>复位</button><button
+                type="button"
+                onclick={() => (exercise = false)}>结束练习</button
+              >
+            </div>
+          {/if}
           <div class="caption">
             <div>
               <div class="row info">
                 <small>本张</small><b
                   >{kind === 0 && group !== 7 ? '疑似 · ' : kind === 1 && group !== 6 ? '观察 · ' : ''}{names[group]}</b
                 >
-                {#if mode !== '原图' && !hold}
+                {#if mode !== '原图' && !hold && !exercise}
                   {#if mode === '重心连线'}<span class="legend">● 主体 <em>● 视觉重心</em> ＋ 中心</span>
                   {:else if mode === '干扰区域' && group !== 6}<span class="legend">● 主体 <em>◌ 注意区域</em></span>
                   {:else if mode.startsWith('显著性')}<small>暖色处可能更吸引视线</small>
@@ -744,13 +978,21 @@
                   {:else if mode === '局部放大'}<small>3× 边缘细节</small>{/if}
                 {/if}
               </div>
-              <p>{topic === 7 ? current.model + ' · ' + current.lens + ' · ' + current.date + '\u{3000}' : ''}{tip}</p>
+              <p>
+                {topic === 7 ? current.model + ' · ' + current.lens + ' · ' + current.date + '\u{3000}' : ''}{exercise
+                  ? kind === 1
+                    ? '拖动滑块，观察背景亮度如何影响人物轮廓。按住空格恢复原图。'
+                    : current.id === 'M13-0'
+                      ? '把边界拖到石堆左边，按住空格还原。人物在山谷里的位置看起来变了吗？'
+                      : '拖动边界，再按住空格看完整画面。第一眼落在哪里？'
+                  : observation(current, kind, group, tip)}
+              </p>
             </div>
             <span class="spacer"></span>
             <button
               type="button"
               class="action"
-              disabled={!pool.includes(current)}
+              class:unavailable={!pool.includes(current)}
               title={pool.includes(current) ? '进入同场景对照' : '筛选范围内没有同组候选'}
               onclick={() => start(false)}>{@render icon(mdiCompareHorizontal)} 取景对照</button
             >
@@ -774,7 +1016,7 @@
               type="button"
               onclick={() => {
                 reset();
-                choose(group);
+                apply();
               }}>清除筛选</button
             ><button type="button" onclick={() => (popup = 'menu')}>切换场景</button>
           </div>
@@ -792,7 +1034,15 @@
     >
       <div class="modal" class:wide={popup === 'menu'} role="dialog" aria-modal="true" aria-label="摄影探索">
         <div class="row">
-          <h2>{{ menu: '摄影探索', filter: '筛选样片', keys: '操作说明', status: '分析状态' }[popup]}</h2>
+          <h2>
+            {{
+              menu: '摄影探索',
+              filter: '筛选样片',
+              keys: '操作说明',
+              status: '分析状态',
+              unavailable: '没有同组取景',
+            }[popup]}
+          </h2>
           <span class="spacer"></span>{@render tool('关闭', mdiClose, () => (popup = ''))}
         </div>
         {#if popup === 'menu'}
@@ -817,8 +1067,14 @@
               </div>
             {/each}
           </div>
+        {:else if popup === 'unavailable'}
+          <p>当前筛选下，这张照片暂时没有同场景候选。可换一张胶卷里的照片，或调整筛选条件。</p>
+          <div class="row">
+            <button type="button" onclick={() => (popup = '')}>保留当前照片</button>
+            {#if !home}<button type="button" class="action" onclick={filters}>调整筛选</button>{/if}
+          </div>
         {:else if popup === 'filter'}
-          {#if pool.length === 0}<p>当前筛选范围没有可对照的同组样片。</p>{/if}
+          <p>只统计本专题内符合条件的取景。取消或按 Esc 可保留当前结果。</p>
           <div class="filters">
             <label
               >机身<select bind:value={model}
@@ -853,22 +1109,24 @@
               >最长 mm<input type="number" min="1" bind:value={max} /></label
             >
           </div>
+          {#if !previewCount}<p role="alert">本专题无匹配取景，请放宽筛选条件。</p>{/if}
           <div class="row">
-            <button type="button" onclick={reset}>重置</button><span class="spacer"></span><button
-              type="button"
-              class="action"
-              onclick={() => {
-                popup = '';
-                if (list.length === 0 && all.length > 0) choose(sets.findIndex((a) => a.length));
-              }}>本专题 · {all.length} 个取景</button
+            <button type="button" onclick={reset}>重置</button><span class="spacer"></span>
+            <button type="button" onclick={() => (popup = '')}>取消</button>
+            <button type="button" class="action" disabled={!previewCount} onclick={apply}
+              >应用 · {previewCount} 个取景</button
             >
           </div>
         {:else if popup === 'keys'}
           <p>← → 翻片或替换当前候选 空格 按住看原图</p>
-          <p>G 隐藏或恢复标记 F 全屏 Esc 返回</p>
+          <p>G 隐藏或恢复标记 F 全屏 H 纯照片 Esc 返回</p>
           <p>＋ / − 放大缩小 拖动平移 0 适合窗口</p>
           <p>Tab 切换对照位 1–4 选择 Z 撤销 N 下一组</p>
-          <p>公开样片来自 Unsplash。裁切、分析、日期和拍摄参数为模拟数据，偏好仅在本次对照中有效。</p>
+          <p>
+            {local.length > 0
+              ? '本机预览与快照点位仅在本页展示，退出后释放。'
+              : '公开样片来自 Unsplash，拍摄参数与图层均为示意。'}偏好仅在本次对照中有效。
+          </p>
           {#if current && !compare}<small>样片来源 images.unsplash.com/photo-{current.source}</small>{/if}
         {:else}
           <p>当前范围 {all.length} 个模拟取景。以下演示缺失状态，均不计入分类。</p>
@@ -885,15 +1143,15 @@
     <div class="viewer">
       <div class="bar">
         <button type="button" onclick={() => (viewer = undefined)}>{@render icon(mdiArrowLeft)} 返回复盘</button><small
-          >原始样片 · 本地只读演示 · 参数模拟</small
+          >{viewer.image ? '图库预览 · 只读' : '原始样片 · 本地只读演示 · 参数模拟'}</small
         >
       </div>
-      <iframe
-        title="Unimich 照片查看器"
-        bind:this={iframe}
-        src={'/photos/aaaaaaaa-aaaa-4aaa-baaa-' +
-          String(photos.findIndex((p) => p.id === viewer?.id)).padStart(12, '0')}
-      ></iframe>
+      {#if viewer.image}<div class="canvas"><Frame p={viewer} mini /></div>{:else}<iframe
+          title="Unimich 照片查看器"
+          bind:this={iframe}
+          src={'/photos/aaaaaaaa-aaaa-4aaa-baaa-' +
+            String(photos.findIndex((p) => p.id === viewer?.id)).padStart(12, '0')}
+        ></iframe>{/if}
     </div>
   {/if}
 </div>

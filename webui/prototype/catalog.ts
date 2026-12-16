@@ -27,7 +27,8 @@ export type Photo = {
   lens: string;
   date: string;
   focal: number;
-  eq: number;
+  eq: number | null;
+  image?: string;
   av: number;
   tv: string;
   iso: number;
@@ -106,7 +107,7 @@ export const layers = [
   ['重心连线', '主体重心', '视觉重心', '几何中心', '四象限', '显著性分布'],
 ];
 export const defaults = ['主峰与边缘', '地平线', '天地比例', '倒影轴', '天际线', '人物尺度'];
-export const src = (p: Photo) => './media/' + p.key + '.jpg';
+export const src = (p: Photo) => p.image ?? './media/' + p.key + '.jpg';
 export function position(p: Photo, [x, y]: Point) {
   return [((x - p.c[0]) * 100) / p.c[2], ((y - p.c[1]) * 100) / p.c[3]];
 }
@@ -121,7 +122,7 @@ export function stats(p: Photo) {
       .join(' / ');
   return [
     p.focal + ' mm',
-    p.eq + ' mm',
+    p.eq === null ? '—' : p.eq + ' mm',
     'ƒ/' + p.av,
     p.tv + ' s',
     String(p.iso),

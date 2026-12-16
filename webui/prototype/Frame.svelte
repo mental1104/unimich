@@ -5,6 +5,9 @@
   let {
     p,
     layer = '',
+    trim = 0,
+    dim = 0,
+    resize,
     zoom = 1,
     pan = [0, 0],
     mini = false,
@@ -12,6 +15,9 @@
   }: {
     p: Photo;
     layer?: string;
+    trim?: number;
+    dim?: number;
+    resize?: (value: number) => void;
     zoom?: number;
     pan?: number[];
     mini?: boolean;
@@ -25,7 +31,9 @@
     h = $derived(size.height);
   const s = $derived(position(p, p.subject)),
     e = $derived(position(p, p.eye)),
-    f = $derived(position(p, p.focus ?? p.subject));
+    f = $derived(
+      position(p, p.crop === 7 && p.body ? [p.focus?.[0] ?? p.subject[0], p.body[3]] : (p.focus ?? p.subject)),
+    );
   const x = (v: number) => ((v - rect[0]) * w) / rect[2],
     y = (v: number) => ((v - rect[1]) * h) / rect[3];
   const points = (path: string) =>
@@ -45,7 +53,16 @@
   const dx = $derived(clamp(detail ? ((50 - f[0]) * z) / 100 : pan[0])),
     dy = $derived(clamp(detail ? ((50 - f[1]) * z) / 100 : pan[1]));
   let dragging = $state(false);
+  function adjust(event: PointerEvent) {
+    if (!resize || !w) return;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    resize(Math.max(0, Math.min(80, Math.round((0.5 - (event.clientX - box.left - box.width / 2) / w) * 100))));
+  }
   function drag(event: PointerEvent) {
+    if (resize && dragging && event.buttons) {
+      adjust(event);
+      return;
+    }
     if (!dragging || !event.buttons || z <= 1) return;
     move(clamp(dx + event.movementX / w), clamp(dy + event.movementY / h));
   }
@@ -59,9 +76,10 @@
   role="presentation"
   bind:clientWidth={width}
   bind:clientHeight={height}
-  style:cursor={zoom > 1 ? 'grab' : undefined}
+  style:cursor={resize ? 'ew-resize' : zoom > 1 ? 'grab' : undefined}
   onpointerdown={(ev) => {
     dragging = true;
+    adjust(ev);
     ev.currentTarget.setPointerCapture(ev.pointerId);
   }}
   onpointermove={drag}
@@ -80,6 +98,22 @@
         class:mono={layer === '明度对照'}
       />
     </div>
+    {#if dim > 0 && p.path}
+      <svg width={w} height={h} aria-hidden="true">
+        <defs
+          ><filter id={id + 'blur'}><feGaussianBlur stdDeviation={Math.max(3, w / 45)} /></filter>
+          <mask id={id + 'dim'}
+            ><rect width={w} height={h} fill="white" /><polygon
+              points={points(p.path)}
+              fill="black"
+              filter={'url(#' + id + 'blur)'}
+            /></mask
+          ></defs
+        >
+        <rect width={w} height={h} fill="black" opacity={dim / 100} mask={'url(#' + id + 'dim)'} />
+      </svg>
+    {/if}
+    {#if trim > 0}<div class="mask" style:width={trim + '%'}></div>{/if}
     {#if !mini && layer && layer !== '原图' && w > 0}
       <svg width={w} height={h} aria-hidden="true">
         <defs
@@ -289,6 +323,12 @@
 </div>
 
 <style>
+  .mask {
+    position: absolute;
+    inset: 0 0 0 auto;
+    background: var(--stage);
+    border-left: 1px solid #ffffff88;
+  }
   .frame,
   .window,
   .print {
@@ -320,7 +360,7 @@
   }
   line,
   circle,
-  polygon,
+  polygon[stroke],
   polyline,
   ellipse,
   rect[stroke] {
