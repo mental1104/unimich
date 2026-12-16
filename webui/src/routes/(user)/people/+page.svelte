@@ -30,15 +30,7 @@
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { getClusterGroupUsers, getPerson, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
-  import {
-    mdiAccountOff,
-    mdiCheckCircle,
-    mdiCircleOutline,
-    mdiDragVertical,
-    mdiGraphOutline,
-    mdiPencilOutline,
-    mdiTune,
-  } from '@mdi/js';
+  import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiDragVertical, mdiPencilOutline, mdiTune } from '@mdi/js';
   import { onMount, tick, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -48,6 +40,7 @@
   import PeopleInfiniteScroll from './PeopleInfiniteScroll.svelte';
   import PeoplePortrait from './PeoplePortrait.svelte';
   import PeopleSortSelect from './PeopleSortSelect.svelte';
+  import PeopleTabs from './PeopleTabs.svelte';
   import { peopleSections } from './people-directory.ts';
 
   interface Props {
@@ -56,6 +49,10 @@
 
   let { data }: Props = $props();
 
+  function listUrl(url: URL) {
+    if (!url.search) url.searchParams.set('view', 'list');
+    return url;
+  }
   const preferences = browsePreferences('people');
   let hideNames = $state(preferences.read('hideNames') === 'true');
   function changeNameVisibility(hidden: boolean) {
@@ -70,7 +67,7 @@
     const url = new URL(page.url.href);
     url.searchParams.delete('peoplePage');
     url.searchParams.set('ratings', next.length > 0 ? encodeRatings(next) : 'all');
-    await goto(url, { reset: false, replace: true });
+    await goto(listUrl(url), { reset: false, replace: true });
   }
   let searchName = $state('');
   let newName = $state('');
@@ -115,7 +112,7 @@
       } else {
         url.searchParams.delete(QueryParameter.SEARCHED_PEOPLE);
       }
-      await goto(url, { reset: false, replace: true, refreshAll: true });
+      await goto(listUrl(url), { reset: false, replace: true, refreshAll: true });
     }
   };
 
@@ -180,7 +177,7 @@
       }
     }
 
-    await goto(url, { reset: false });
+    await goto(listUrl(url), { reset: false });
   };
 
   let people = $derived(data.people.people);
@@ -222,7 +219,7 @@
     if (custom) url.searchParams.set('peopleSort', 'custom');
     else url.searchParams.delete('peopleSort');
     cancelSelection();
-    await goto(url, { replace: true, reset: false });
+    await goto(listUrl(url), { replace: true, reset: false });
   }
   const sections = $derived(peopleSections(visiblePeople, data.custom ? headings : undefined, headingOrder));
   // 所有小标题也包含未加载或被搜索条件过滤的人物所属的组。
@@ -372,7 +369,7 @@
     else url.searchParams.set('peoplePage', String(target));
     paging = true;
     try {
-      await goto(url, { reset: false, replace: true });
+      await goto(listUrl(url), { reset: false, replace: true });
       await tick();
       pageTop?.scrollIntoView({ block: 'start' });
     } finally {
@@ -455,7 +452,8 @@
   {@attach scrollMemory({ routeStartsWith: Route.people() })}
 >
   {#snippet buttons()}
-    {#if data.ignored}<Button size="small" variant="outline" onclick={() => goto(Route.people())}>{$t('people')}</Button
+    {#if data.ignored}<Button size="small" variant="outline" onclick={() => goto(Route.people() + '?view=list')}
+        >{$t('people')}</Button
       >{:else}
       <div class="flex min-w-0 items-center gap-2">
         <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
@@ -492,18 +490,11 @@
       </div>
     {/if}{/snippet}
 
+  {#if !data.ignored}<PeopleTabs />{/if}
   {#if data.ignored}<p class="py-3 text-sm text-subtle">{$t('ignored_people_description')}</p>{/if}
   {#if countVisiblePeople > 0 || !data.ignored}
     <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
       {#if !data.ignored && !selecting}
-        <Button
-          leadingIcon={mdiGraphOutline}
-          size="small"
-          variant="ghost"
-          onclick={() =>
-            goto(Route.peopleGraph() + '?ratings=' + (ratings.length > 0 ? encodeRatings(ratings) : 'all'))}
-          >{$t('people_graph.title')}</Button
-        >
         <Button
           leadingIcon={mdiAccountOff}
           onclick={() => goto(Route.ignoredPeople())}

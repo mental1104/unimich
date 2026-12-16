@@ -5,14 +5,18 @@ import {
   loadPeopleOrder,
   loadPersonExclusions,
 } from '#lib/queries/people-preferences.ts';
+import { Route } from '#lib/route.ts';
 import type { PeopleFilter } from '#lib/types.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { browsePreferences } from '#lib/utils/browse-preferences.ts';
 import { encodeRatings } from '#lib/utils/browse-ratings.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
+import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
+  // 保留已有列表深链，默认入口直接由图谱路由鉴权加载。
+  if (!url.search) redirect(307, Route.peopleGraph());
   await authenticate(url);
   const ignored = url.searchParams.get('peopleSort') === 'ignored';
   const custom = url.searchParams.get('peopleSort') === 'custom';

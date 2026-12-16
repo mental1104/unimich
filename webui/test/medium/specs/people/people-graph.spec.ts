@@ -47,7 +47,7 @@ test('people graph keeps me centered and separates group suggestions from links'
     });
   });
   await page.goto(Route.people());
-  await page.getByText('people_graph.title', { exact: true }).click();
+  await expect(page).toHaveURL(Route.peopleGraph());
   const analysis = () => page.getByText('people_graph.analysis', { exact: true }).click();
   const choose = async (id: string) => {
     if (await page.locator('aside .dismiss').count()) await page.locator('aside .dismiss').click();
@@ -289,4 +289,30 @@ test('people graph keeps only photos containing every picked person across views
   await page.locator('aside').getByText('clear', { exact: true }).click();
   await expect(tiles).toHaveCount(0);
   await expect(page.locator('[data-picked]')).toHaveCount(0);
+});
+
+test('people graph keeps the list tab and legacy sort links while opening the graph by default', async ({
+  page,
+  api,
+  data,
+}) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  data.addPeople(factory.person({ name: 'Ari' }));
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) => route.fulfill({ json: {} }));
+  const tab = (key: string) => page.getByRole('link', { name: 'people_graph.' + key, exact: true });
+  await page.goto(Route.people());
+  await expect(tab('tab')).toHaveAttribute('aria-current', 'page');
+  await tab('list').click();
+  await expect(tab('list')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-order-id]')).toHaveCount(1);
+  await page.reload();
+  await expect(tab('list')).toHaveAttribute('aria-current', 'page');
+  await page.goto(Route.people() + '?peopleSort=custom');
+  await tab('tab').click();
+  await expect(tab('tab')).toHaveAttribute('aria-current', 'page');
+  await tab('list').click();
+  await expect(page).toHaveURL(Route.people() + '?peopleSort=custom');
+  await page.getByRole('combobox', { name: 'people', exact: true }).selectOption('recent');
+  await expect(page).toHaveURL(Route.people() + '?view=list');
+  await expect(page.locator('[data-order-id]')).toHaveCount(1);
 });

@@ -4090,6 +4090,8 @@
   "people_page_next": "Next page",
   "people_page_previous": "Previous page",
   "people_graph": {
+    "tab": "Relationship graph",
+    "list": "People list",
     "pick": "Find group photos",
     "pick_help": "Select two or more people on the graph or in the list. Click again to remove someone.",
     "shared": "Photos with everyone selected",

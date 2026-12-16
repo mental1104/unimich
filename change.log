@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物首页默认图谱，第二个标签保留人物列表
+- 基于 dev 0728e97f1，沿用官方 v3.4.2，未同步上游。people/+page.ts 将无参数入口导向已鉴权的图谱，PeopleTabs.svelte 在图谱与列表共用，保留列表查询条件、旧分组链接和详情返回路径。清掉最后一个筛选项后仍停留在列表。只调整 Web 路由、两个页面、三语文案和浏览器用例，保留 Fork 列表管理、分页、排除与评分，未改 API、数据库、SDK、DAG 和原生端。
+- 复用 Mac mini 隔离 Web 构建区，与 0728e97f1 一同部署，未带入仅限本机的工作室。修正首轮标签图标参数，清理两次过渡传输包约 66 MiB。ESLint、TypeScript、Svelte 检查和生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 50 项、线上页面模拟接口 5 项通过。NAS Web 4a96de3d 部署、健康、入口摘要、匿名鉴权和备份校验通过。登录 macOS Safari Web App 实测列表、侧栏默认图谱、两人及三人选取和照片返回、退出多选。未逐张核实识别准确率，移动浏览器及原生端未验证。异常时还原 web-graphtabs-20261216 的 previous.tar.gz 并重启服务，同时回退本轮两项 Web 变更。
+
 2026-12-16 | Web 人物图谱多选查找共同合照
 - 基于 dev fb6ead961，沿用官方 v3.4.2，未同步上游。people/graph 的 +page.svelte、Evidence.svelte、三语文案和 people-graph.spec.ts 支持从图谱和目录连续选人、取消和清空，跨视图保留选择。复用 searchAssets 的 personIds 全部匹配和可见人脸过滤，仅查询图片，按 nextPage 翻页。未改身份、DAG、SDK、数据库、API 或原生端。
 - Chrome for Testing 156.0.8078.4 模拟接口 40 项通过，含两人、三人、四人空结果、分页和预览。TypeScript、Svelte、生产构建通过，ESLint 回调写法修正后复查通过。与本轮人物首页调整一并构建部署，线上及实际客户端验证见该记录。异常时撤销本变更，无需恢复数据。

@@ -338,7 +338,7 @@ test('recent is flat by default and custom headings survive switching, editing a
     modes.push(route.request().headers()['x-unimich-people-order']);
     return route.fulfill({ json: { people, total: 3, hidden: 0, hasNextPage: false } });
   });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   const sort = page.getByRole('combobox', { name: 'people', exact: true });
   const cards = page.locator('[data-order-id]');
   const set = page.getByRole('button', { name: 'album_heading_set' });
@@ -734,7 +734,7 @@ test('ignore and restore are independent of hidden people and photo exclusion', 
   await page.getByRole('button', { name: 'restore (1)' }).click();
   await expect(cards).toHaveCount(1);
   expect(writes).toEqual([{ [items[0].id]: 'true', [items[1].id]: 'true' }, { [items[0].id]: 'false' }]);
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   await expect(cards).toHaveCount(2);
 });
 
@@ -771,7 +771,7 @@ test('directory pages jump to the last person and reset after sorting', async ({
       json: { people: results, hidden: 0, total: people.length, hasNextPage: n * size < people.length },
     });
   });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   const cards = page.locator('[data-order-id]');
   await expect(cards).toHaveCount(100);
   await page.getByRole('button', { name: 'people_page_next' }).last().click();

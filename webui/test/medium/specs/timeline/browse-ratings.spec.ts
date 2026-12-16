@@ -46,7 +46,7 @@ test('people cards carry ratings into the person timeline', async ({ page, api, 
     getPerson: () => ({ json: person }),
     getPersonStatistics: () => ({ json: { assets: 2 } }),
   });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   const group = page.getByRole('group', { name: 'rating' });
   await group.getByText('all', { exact: true }).click();
   await expect.poll(() => api.getAllPeople.calls.at(-1)?.params?.ratings).toBe('5,4,3,2,1,0');

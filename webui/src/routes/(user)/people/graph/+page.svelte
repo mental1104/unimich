@@ -8,8 +8,8 @@
   import { Button, toastManager } from '@immich/ui';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
   import { page as routePage } from '$app/state';
+  import PeopleTabs from '../PeopleTabs.svelte';
   import Album from './Evidence.svelte';
   import {
     directory,
@@ -306,10 +306,8 @@
   }
 </script>
 
-<UserPageLayout title={$t('people_graph.title')}>
-  {#snippet buttons()}<Button variant="outline" size="small" onclick={() => goto(Route.people())}
-      >← {$t('people')}</Button
-    >{/snippet}
+<UserPageLayout title={$t('people')}>
+  <PeopleTabs graph />
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
   {:else if status === 'error'}<Button onclick={load}>{$t('retry')}</Button>
   {:else}
@@ -541,7 +539,9 @@
           <div class="profile">
             <img src={getPeopleThumbnailUrl(person)} alt="" />
             <div>
-              <a class="link" href={Route.viewPerson(person, { previousRoute: Route.peopleGraph() })}
+              <a
+                class="link"
+                href={Route.viewPerson(person, { previousRoute: routePage.url.pathname + routePage.url.search })}
                 >{selected === me ? $t('people_graph.me') : name(selected)} ↗</a
               >
               {#if key}<small>{$t('people_graph.focus')} · {anchor === me ? $t('people_graph.me') : name(anchor)}</small

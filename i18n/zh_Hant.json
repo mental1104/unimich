@@ -2307,6 +2307,8 @@
   "people_page_next": "下一頁",
   "people_page_previous": "上一頁",
   "people_graph": {
+    "tab": "關係圖譜",
+    "list": "人物清單",
     "pick": "選人看合照",
     "pick_help": "在畫布或清單中點選兩人或更多人，再點一次可取消。",
     "shared": "所選人物全部同框的照片",

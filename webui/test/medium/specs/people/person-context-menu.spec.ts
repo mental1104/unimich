@@ -11,7 +11,7 @@ test('right click targets the chosen portrait and uses its own favorite state', 
   const second = factory.person({ name: 'Bo' });
   data.addPeople([first, second]);
   api.on({ updatePerson: () => ({ json: { ...second, isFavorite: true } }) });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   const portrait = (id: string) => page.locator(`[data-order-id="${id}"] a`);
   const menu = page.getByRole('menu', { name: 'show_person_options' });
   await portrait(first.id).click({ button: 'right' });
@@ -25,7 +25,7 @@ test('right click targets the chosen portrait and uses its own favorite state', 
   }
   await menu.getByRole('menuitem', { name: 'to_favorite' }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page).toHaveURL(Route.people());
+  await expect(page).toHaveURL(Route.people() + '?view=list');
   expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: second.id }, body: { isFavorite: true } });
   expect(api.updatePerson.calls).toHaveLength(1);
 });
@@ -33,7 +33,7 @@ test('right click targets the chosen portrait and uses its own favorite state', 
 test('portrait menu works with hidden names and preserves the name input context menu', async ({ page, api, data }) => {
   const person = factory.person({ name: 'Ari' });
   data.addPeople(person);
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   const card = page.locator('[data-order-id]');
   await card.locator('input').click({ button: 'right' });
   await expect(page.getByRole('menu')).toHaveCount(0);

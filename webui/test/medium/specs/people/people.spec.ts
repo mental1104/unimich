@@ -32,7 +32,7 @@ test('person close and Escape preserve the list and browser Forward', async ({ p
 test('hiding names keeps portraits and remembers the choice without renaming anyone', async ({ page, api, data }) => {
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
   data.addPeople([factory.person({ name: 'Ari' }), factory.person({ name: '' })]);
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?view=list');
   const toggle = page.getByRole('switch', { name: 'hide_people_names' });
   const names = page.locator('[data-order-id] input');
   await expect(names).toHaveCount(2);
@@ -152,7 +152,7 @@ test('zooming out fits more people per row without stretching their portraits', 
   data.addPeople(Array.from({ length: 24 }, (_, i) => factory.person({ name: 'Person ' + i })));
   const initial = page.viewportSize()!;
   try {
-    await page.goto(Route.people());
+    await page.goto(Route.people() + '?view=list');
     const portraits = page.locator('[data-order-id] img');
     await expect(portraits.first()).toBeVisible();
     const measure = async (width: number) => {
