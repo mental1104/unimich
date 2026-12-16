@@ -51,6 +51,8 @@ test('people graph keeps me centered and separates group suggestions from links'
   const analysis = () => page.getByText('people_graph.analysis', { exact: true }).click();
   const choose = async (id: string) => {
     if (await page.locator('aside .dismiss').count()) await page.locator('aside .dismiss').click();
+    if (await page.locator('.controls button[aria-expanded]').count())
+      await page.locator('.controls button[aria-expanded]').click();
     await page.locator('[data-person="' + id + '"]').click();
   };
 
@@ -169,11 +171,15 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
   await expect(page.locator('.node.dot')).toHaveCount(201);
   await node.dblclick();
   await expect(page.locator('.center')).toHaveAttribute('data-node', persons[1].id);
+  const previousViewport = page.viewportSize();
   await page.setViewportSize({ width: 2200, height: 1000 });
   const orbit = page.locator('.orbit');
   const sidebar = page.locator('.workspace > aside');
-  await expect.poll(() => sidebar.evaluate((el) => el.clientWidth)).toBeLessThanOrEqual(360);
-  await expect.poll(() => orbit.evaluate((el) => el.clientWidth / el.clientHeight)).toBeGreaterThan(2);
+  await expect(sidebar).toHaveCount(0);
+  await page.route('**/api/search/metadata*', (route) => route.fulfill({ json: { assets: { items: [], total: 0 } } }));
+  await page.locator('.center').click();
+  await expect.poll(() => sidebar.evaluate((el) => el.clientWidth)).toBeLessThanOrEqual(560);
+  await expect.poll(() => orbit.evaluate((el) => el.clientWidth / el.clientHeight)).toBeGreaterThan(1.8);
   await page.setViewportSize({ width: 800, height: 900 });
   await expect
     .poll(() =>
@@ -182,6 +188,7 @@ test('people graph keeps strong direct neighbors when zooming and dragging large
       ),
     )
     .toBe(true);
+  if (previousViewport) await page.setViewportSize(previousViewport);
 });
 
 test('people graph keeps identity while exploring unrelated groups and navigating back', async ({
@@ -278,9 +285,15 @@ test('people graph keeps only photos containing every picked person across views
   const tiles = page.locator('aside .tile');
   await page.goto(Route.peopleGraph());
   await page.getByText('people_graph.pick', { exact: true }).click();
+  const centerX = () => page.locator('.orbit').evaluate((el) => el.getBoundingClientRect().left + el.clientWidth / 2);
+  const original = await centerX();
+  await expect(page.locator('.workspace > aside')).toHaveCount(0);
   await node(b).click();
-  await expect(page.locator('[data-picked]')).toHaveCount(1);
-  expect(queries).toHaveLength(0);
+  await expect(page.locator('.graph-column .selection [data-picked]')).toHaveCount(1);
+  await expect.poll(centerX).toBeLessThan(original - 100);
+  await expect(page.locator('aside .directory, aside input[type=search], aside [data-picked]')).toHaveCount(0);
+  await expect(tiles).toHaveCount(2);
+  expect(queries.at(-1)?.personIds).toEqual([b]);
   await node(c).click();
   await expect(tiles).toHaveCount(2);
   expect(queries.at(-1)).toMatchObject({ personIds: [b, c], type: 'IMAGE', withDeleted: false, page: 1 });
@@ -294,13 +307,15 @@ test('people graph keeps only photos containing every picked person across views
   await page.keyboard.press('Escape');
   await page.getByText('people_graph.world', { exact: true }).click();
   await expect(page.locator('[data-picked]')).toHaveCount(3);
-  await page.locator('[data-person="' + d + '"]').click();
+  await node(d).click();
   await expect(page.getByText('people_graph.no_shared')).toBeVisible();
   expect(queries.at(-1)?.personIds).toEqual([b, c, me, d]);
   await page.locator('[data-picked="' + d + '"]').click();
   await expect(tiles).toHaveCount(1);
-  await page.locator('aside').getByText('clear', { exact: true }).click();
+  await page.locator('.selection').getByText('clear', { exact: true }).click();
   await expect(tiles).toHaveCount(0);
+  await expect(page.locator('.workspace > aside')).toHaveCount(0);
+  await expect.poll(centerX).toBeCloseTo(original, 0);
   await expect(page.locator('[data-picked]')).toHaveCount(0);
 });
 
@@ -367,14 +382,18 @@ test('people graph keeps edit, ignore and hide scoped to the right-clicked portr
   await field.fill('Renamed');
   await page.getByRole('button', { name: 'submit', exact: true }).click();
   await expect(node(a.id)).toHaveAttribute('title', 'Renamed');
+  await page.locator('.controls button[aria-expanded]').click();
   await expect(row(a.id)).toContainText('Renamed');
+  await page.locator('.controls button[aria-expanded]').click();
   expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: a.id }, body: { name: 'Renamed', birthDate: null } });
   await page.getByText('people_graph.pick', { exact: true }).click();
+  await page.route('**/api/search/metadata*', (route) => route.fulfill({ json: { assets: { items: [], total: 0 } } }));
   await node(a.id).click();
   await page.locator('[data-picked]').click({ button: 'right' });
   await item('ignore_people').click();
   await expect(node(a.id)).toHaveCount(0);
   await expect(page.locator('[data-picked]')).toHaveCount(0);
+  await page.locator('.controls button[aria-expanded]').click();
   await expect(row(a.id)).toHaveCount(0);
   expect(ignored).toEqual([{ [a.id]: 'true' }]);
   expect(api.updatePerson.calls).toHaveLength(1);
@@ -433,6 +452,7 @@ test('people graph keeps the clicked merge target and returns after cancellation
   await page.getByTestId('control-bar').getByRole('button', { name: 'close', exact: true }).click();
   await expect(page).toHaveURL(graph);
   expect(api.mergePeople).not.toHaveBeenCalled();
+  await page.locator('.controls button[aria-expanded]').click();
   await start('[data-person="' + a.id + '"]');
   await page.getByRole('button', { name: 'merge', exact: true }).click();
   await expect(app.dialog).toBeVisible();

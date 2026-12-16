@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱按选择展开照片列表
+- 基于 dev 05277343c，沿用官方 v3.4.2，未同步上游。Fork people/graph/+page.svelte 在已设置本人后默认全宽，选择后左移，清空恢复。多人选择条移至画布下，人物搜索改为工具栏按需展开。Evidence.svelte 自适应照片列数，选人看合照时单人展示个人照片，多人取同框交集。保留初次绑定、关系分析和双击切换中心。无 API、数据库、SDK 或原生变更。
+- Mac mini 复用构建区，清理本轮失效的 33MB 压缩包后重建。ESLint、TypeScript、Svelte、生产构建通过。修复首次点击影响双击和测试窗口尺寸残留后，Chrome for Testing 156.0.8078.4 模拟接口 54/54，线上静态页模拟接口 9/9。people-graph.spec.ts 验证筛选、清空、分页与窄屏；线上 2200×1000 画布中心从 1228px 移到 940px。NAS Web dc81f396 健康、入口摘要、匿名鉴权、备份校验通过。真实图库、Safari 与原生端未验证。异常恢复 web-graphphotos-20261216 的 previous.tar.gz 并重启服务。
+
 2026-12-16 | 照片指纹失效自动增量复核与完整上传隔离
 - 基于 dev 79d2d2fb1，沿用官方 v3.4.2，未同步上游。server/internal/transport/httpapi/media.go 仅在收到完整 multipart 文件后标记来源，content/photo_uploads.go 和 postgres/content_binding.go 对分类型普通照片上传保留实际文件、命中候选、内容对象和版本事务校验，移除对无关历史照片覆盖的依赖。免传、内部编辑、视频和全库封存语义不变，无 API、SDK、数据库结构或客户端变更。
 - app/content_collection.go、postgres/photo_recheck.go 复用存量索引与稳定读取，启动及每轮结束 30 秒后限量复核 16 项，20 秒预算，跨实例互斥，事务内重查版本和状态。临时不可读或读取期间变化且有旧摘要时 5 分钟后补一次，仍失败等待源变化或人工复核。操作说明见 server/docs/fork-global-content.md 与 fork-content-dedupe.md。

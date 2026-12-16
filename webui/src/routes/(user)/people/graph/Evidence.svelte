@@ -224,9 +224,9 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 90px), 1fr));
     gap: 4px;
-    max-height: 49dvh;
+    max-height: var(--photo-height, 49dvh);
     overflow: auto;
     overscroll-behavior: contain;
   }
