@@ -389,7 +389,8 @@ func (s *Server) peopleList(w http.ResponseWriter, r *http.Request, actor domain
 	}
 	if actor.SharedLink == nil && q.ClosestPersonID == nil && q.ClosestFaceID == nil {
 		switch r.Header.Get("X-Unimich-People-Order") {
-		case "saved":
+		case "saved", "grouped":
+			q.Grouped = r.Header.Get("X-Unimich-People-Order") == "grouped"
 			q.WebOrder = true
 		case "recent":
 			q.Recent = true

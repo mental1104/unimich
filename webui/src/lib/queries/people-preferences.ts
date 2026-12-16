@@ -90,8 +90,10 @@ function queueOrderUpdate(user: string, update: () => Promise<void>) {
   pending.set(user, request);
   return request;
 }
-export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0], custom = true) {
-  return getAllPeople(params, { headers: { 'X-Unimich-People-Order': custom ? 'saved' : 'recent' } });
+export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0], custom?: boolean) {
+  return getAllPeople(params, {
+    headers: { 'X-Unimich-People-Order': custom === undefined ? 'saved' : custom ? 'grouped' : 'recent' },
+  });
 }
 
 export async function loadPersonExclusions(signal?: AbortSignal) {

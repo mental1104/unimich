@@ -275,14 +275,21 @@
     nextPage = data.people.hasNextPage ? 2 : null;
   }
   const sections = $derived.by(() => {
-    const groups = new SvelteMap<string, PersonResponseDto[]>([['', []]]);
+    const groups = new SvelteMap<string, PersonResponseDto[]>();
+    const ungrouped: PersonResponseDto[] = [];
     for (const person of visiblePeople) {
       const title = data.custom ? (headings[person.id] ?? '') : '';
+      if (!title) {
+        ungrouped.push(person);
+        continue;
+      }
       const group = groups.get(title);
       if (group) group.push(person);
       else groups.set(title, [person]);
     }
-    return [...groups].filter(([, members]) => members.length || groups.size === 1);
+    // 即使本页全部被隐藏，也要保留触发后续翻页的网格。
+    if (ungrouped.length > 0 || groups.size === 0) groups.set('', ungrouped);
+    return [...groups];
   });
   async function editHeading(title?: string) {
     const scope = data;
@@ -300,7 +307,14 @@
         if (data === scope) headings = { ...headings, ...patch };
       },
     });
-    if (saved) cancelSelection();
+    if (!saved || scope !== data) return;
+    cancelSelection();
+    // 改组后分页边界可能变化，重新取第一页，防止后续滚动漏掉人物。
+    if (nextPage) {
+      await goto(page.url.href, { replace: true, reset: false, refreshAll: true });
+      currentPage = 1;
+      nextPage = data.people.hasNextPage ? 2 : null;
+    }
   }
   const movePerson = (members: PersonResponseDto[], source: string, target: string) => {
     savePeopleOrder(
@@ -468,10 +482,12 @@
       </div>
     {/if}
     {#each sections as [title, members], index (title)}
-      {#if title}
+      {#if title || index > 0}
         <div class="mt-5 flex items-center gap-2">
-          <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">{title}</h3>
-          {#if !selecting}<IconButton
+          <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">
+            {title || $t('ungrouped')}
+          </h3>
+          {#if title && !selecting}<IconButton
               size="small"
               variant="ghost"
               icon={mdiPencilOutline}

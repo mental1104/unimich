@@ -314,22 +314,56 @@ test('recent is flat by default and custom headings survive switching, editing a
   await input.fill('Family');
   await save.click();
   const heading = page.locator('h3');
-  await expect(heading).toHaveText('Family');
-  await expect(cards.first()).toHaveAttribute('data-order-id', people[1].id);
+  await expect(heading).toHaveText(['Family', 'ungrouped']);
+  await expect(cards.last()).toHaveAttribute('data-order-id', people[1].id);
+  await expect(cards.nth(1)).toHaveAttribute('data-order-id', people[2].id);
   await sort.selectOption('recent');
   await expect(heading).toHaveCount(0);
   await expect(cards.first()).toHaveAttribute('data-order-id', people[0].id);
   await sort.selectOption('custom');
-  await expect(heading).toHaveText('Family');
-  expect(modes).toEqual(['recent', 'saved', 'recent', 'saved']);
+  await expect(heading).toHaveText(['Family', 'ungrouped']);
+  expect(modes).toEqual(['recent', 'grouped', 'recent', 'grouped']);
   const edit = page.getByRole('button', { name: 'album_heading_edit' });
   await edit.click();
   await input.fill('Friends');
   await save.click();
-  await expect(heading).toHaveText('Friends');
+  await expect(heading).toHaveText(['Friends', 'ungrouped']);
   await edit.click();
   await page.getByRole('button', { name: 'album_heading_clear' }).click();
   await expect(heading).toHaveCount(0);
   expect(headings).toEqual({ [people[0].id]: '', [people[2].id]: '' });
   expect(api.updatePerson).not.toHaveBeenCalled();
+});
+test('clearing a heading reloads the boundary and leaves no missing people', async ({ page, api, data }) => {
+  const people = Array.from({ length: 85 }, (_, i) => factory.person({ name: 'X' + i }));
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  let grouped = true;
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      grouped = false;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: grouped ? { [people[84].id]: 'Family' } : {} });
+  });
+  await page.route('**/api/people?*', (route) => {
+    const p = Number(new URL(route.request().url()).searchParams.get('page') ?? 1);
+    const list = grouped ? [people[84], ...people.slice(0, 84)] : people;
+    return route.fulfill({
+      json: { people: list.slice((p - 1) * 60, p * 60), hasNextPage: p === 1, total: 85, hidden: 0 },
+    });
+  });
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const cards = page.locator('[data-order-id]');
+  await expect(cards.first()).toHaveAttribute('data-order-id', people[84].id);
+  await expect(page.locator('h3')).toHaveText(['Family', 'ungrouped']);
+  await page.getByRole('button', { name: 'album_heading_edit' }).click();
+  await page.getByRole('button', { name: 'album_heading_clear' }).click();
+  await expect(page.locator('h3')).toHaveCount(0);
+  await expect(cards.last()).toHaveAttribute('data-order-id', people[59].id);
+  await cards.last().scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(85);
+  expect(await cards.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).dataset.orderId))).toEqual(
+    people.map((p) => p.id),
+  );
 });

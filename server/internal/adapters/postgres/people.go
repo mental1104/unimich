@@ -80,11 +80,17 @@ func (s *MediaStore) People(ctx context.Context, viewerID string, query domain.P
 	// 仅 Web 人物目录请求使用账号顺序。在同一只读快照里先排列授权 ID，再取本页详情。
 	take, skip := query.Size+1, (query.Page-1)*int64(query.Size)
 	var saved string
+	var headings map[string]string
 	if query.WebOrder {
 		if e := tx.QueryRow(ctx, `SELECT coalesce((SELECT value->>'order' FROM user_metadata WHERE "userId"=$1 AND key='fork-browse:people'),'')`, viewerID).Scan(&saved); e != nil {
 			return result, e
 		}
-		if saved != "" {
+		if query.Grouped {
+			if e := tx.QueryRow(ctx, `SELECT coalesce((SELECT value FROM user_metadata WHERE "userId"=$1 AND key='fork-browse:people-headings'),'{}'::jsonb)`, viewerID).Scan(&headings); e != nil {
+				return result, e
+			}
+		}
+		if saved != "" || len(headings) > 0 {
 			take, skip = 2147483647, 0
 		}
 	}
@@ -92,8 +98,8 @@ func (s *MediaStore) People(ctx context.Context, viewerID string, query domain.P
 	if e != nil {
 		return result, e
 	}
-	if saved != "" {
-		page.Ids = orderedPersonPage(page.Ids, saved, query.Page, query.Size)
+	if saved != "" || len(headings) > 0 {
+		page.Ids = orderedPersonPage(page.Ids, saved, headings, query.Page, query.Size)
 	}
 	result.Total = page.Total
 	result.Hidden = page.HiddenCount
@@ -147,7 +153,7 @@ func (s *MediaStore) DeleteEmptyPersonGroups(ctx context.Context, groups []strin
 	return s.q.DeleteEmptyPersonGroups(ctx, groups)
 }
 
-func orderedPersonPage(ids []string, saved string, page int64, size int32) []string {
+func orderedPersonPage(ids []string, saved string, headings map[string]string, page int64, size int32) []string {
 	if size <= 0 || page < 1 || page-1 > int64(len(ids))/int64(size) {
 		return nil
 	}
@@ -166,6 +172,23 @@ func orderedPersonPage(ids []string, saved string, page int64, size int32) []str
 		if allowed[id] {
 			ordered = append(ordered, id)
 		}
+	}
+	// 只对已授权并符合筛选的 ID 分组，先拼接完整分组再分页，避免小标题被未分组人物挤到后页。
+	if len(headings) > 0 {
+		groups := make(map[string][]string)
+		var titles []string
+		for _, id := range ordered {
+			title := headings[id]
+			if title != "" && len(groups[title]) == 0 {
+				titles = append(titles, title)
+			}
+			groups[title] = append(groups[title], id)
+		}
+		ordered = ordered[:0]
+		for _, title := range titles {
+			ordered = append(ordered, groups[title]...)
+		}
+		ordered = append(ordered, groups[""]...)
 	}
 	start := int((page - 1) * int64(size))
 	return ordered[start:min(len(ordered), start+int(size)+1)]

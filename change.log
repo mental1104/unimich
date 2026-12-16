@@ -1,3 +1,8 @@
+2026-12-16 | Web 人物自定义排序优先显示已分组人物
+- 来源 dev 82404683d，沿用官方 v3.4.2，未同步上游。人物目录、people-preferences 和 Go people 查询沿用 Fork 排序请求头，增加 grouped 模式。在授权及筛选范围内按已有顺序合并同名小标题，再将未分组人物放到末尾后分页。混排时显示「未分组」分隔标题，改组且有后续页时重取首屏，保留默认最近出镜顺序、组内顺序及合并候选原排序。无数据库迁移、SDK、官方协议和原生端变更。
+- Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check、Chromium 模拟接口 18 项通过，people-preferences.spec.ts 覆盖创建与移除标题以及 85 人跨页恢复。Go 应用和 HTTP 定向测试、Linux amd64 的 web_people_test.go 排序和分页测试通过。NAS groupfirst-1216-r2 摘要、健康状态、/people 入口 4a4a202b0bfe 和匿名人物请求 401 已核对。真实图库交互、Safari 和原生端未验证。
+- 布局或分页异常时恢复 NAS web-groupfirst-20261216/previous.tar.gz 和 groupfirst-1216/previous.yml 并重建 API，原个人设置保留。清理约 410 MiB 隔离构建文件、临时镜像及传输包，镜像回收后 builder 残余 0，末次核验可用空间增加约 983 MB。
+
 2026-12-16 | Web 人物头像随浏览器缩放
 - 来源 dev a5016ccc6，沿用官方 v3.4.2，未同步上游。PeopleInfiniteScroll 的默认网格从固定断点列数改为按可用宽度自动排入 10rem 卡片，窄屏保留双列。应用于人物目录和显示隐藏管理，保留自定义分组、排序、分页及合并选择器独立布局。无服务端、API、SDK、数据库或原生端变更。
 - Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check 和 Chromium 模拟接口人物测试 17 项通过，people.spec.ts 新增宽屏列数、头像直径和窄屏边界断言。Chrome for Testing 148.0.7778.96 在 1440×950 窗口、44 个合成人物下调用浏览器缩放，125/100/90/80/67/50% 的头像直径约从 192/143/100/105/111/119 变为 176/140/128/113/94/70 像素。Safari、真实账号未验证。
