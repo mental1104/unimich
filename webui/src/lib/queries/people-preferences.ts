@@ -13,7 +13,7 @@ const exclusions = new SvelteMap<string, Values>();
 const saving = new Set<string>();
 const revisions = new Map<string, number>();
 
-function endpoint(user: string, scope: 'people' | 'people-timeline') {
+function endpoint(user: string, scope: 'people' | 'people-headings' | 'people-timeline') {
   return `${getBaseUrl()}/fork/browse-preferences/${scope}?userId=${encodeURIComponent(user)}`;
 }
 async function read(url: string, signal?: AbortSignal): Promise<Values | undefined> {
@@ -90,8 +90,8 @@ function queueOrderUpdate(user: string, update: () => Promise<void>) {
   pending.set(user, request);
   return request;
 }
-export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0]) {
-  return getAllPeople(params, { headers: { 'X-Unimich-People-Order': 'saved' } });
+export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0], custom = true) {
+  return getAllPeople(params, { headers: { 'X-Unimich-People-Order': custom ? 'saved' : 'recent' } });
 }
 
 export async function loadPersonExclusions(signal?: AbortSignal) {
@@ -127,4 +127,11 @@ export async function togglePersonTimeline(id: string) {
   } finally {
     saving.delete(key);
   }
+}
+
+export function loadPeopleHeadings() {
+  return read(endpoint(authManager.user.id, 'people-headings'));
+}
+export function savePeopleHeadings(user: string, patch: Values) {
+  return write(endpoint(user, 'people-headings'), patch);
 }

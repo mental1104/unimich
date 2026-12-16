@@ -27,7 +27,7 @@ test('people cards keep their relative order after dragging and reloading', asyn
   api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
   const people = ['Ari', 'Bo', 'Cheng'].map((name) => factory.person({ name }));
   data.addPeople(people);
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?peopleSort=custom');
   const cards = page.locator('[data-order-id]');
   const ids = () => cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
   await expect(cards).toHaveCount(3);
@@ -75,7 +75,7 @@ test('dragging across pages preserves hidden people and restores the loaded orde
       return { json: { people: [[a], [hidden], [b]][index], total: 3, hidden: 1, hasNextPage: index < 2 } };
     },
   });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?peopleSort=custom');
   const cards = page.locator('[data-order-id]');
   await expect(cards).toHaveCount(2);
   await cards.last().dragTo(cards.first());

@@ -4,6 +4,8 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/mental1104/immich/server/internal/domain"
 )
@@ -29,6 +31,9 @@ var browseScope = regexp.MustCompile(`^(album:(smart:)?|person:)[0-9a-f]{8}-[0-9
 func validBrowseOption(scope, key, value string) bool {
 	if scope == "people" {
 		return key == "order" && validPeopleOrder(value)
+	}
+	if scope == "people-headings" {
+		return peopleID.MatchString(key) && strings.TrimSpace(value) == value && utf8.RuneCountInString(value) <= 60 && strings.IndexFunc(value, unicode.IsControl) < 0
 	}
 	if scope == "people-timeline" {
 		return peopleID.MatchString(key) && (value == "true" || value == "false")
@@ -64,7 +69,7 @@ func (s *Identity) BrowseSnapshot(ctx context.Context, actor domain.Actor, scope
 	if err := s.Authorize(actor, "userPreference.read", false); err != nil {
 		return nil, err
 	}
-	if scope != "people" && scope != "people-timeline" && !browseScope.MatchString(scope) {
+	if scope != "people" && scope != "people-timeline" && scope != "people-headings" && !browseScope.MatchString(scope) {
 		return nil, fault(domain.Invalid, "Invalid scope")
 	}
 	return s.store.BrowseSnapshot(ctx, actor.User.ID, scope)
@@ -74,7 +79,7 @@ func (s *Identity) SaveBrowseSnapshot(ctx context.Context, actor domain.Actor, s
 	if err := s.Authorize(actor, "userPreference.update", false); err != nil {
 		return err
 	}
-	if (scope != "people" && scope != "people-timeline" && !browseScope.MatchString(scope)) || len(patch) == 0 {
+	if (scope != "people" && scope != "people-timeline" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
 		return fault(domain.Invalid, "Invalid snapshot")
 	}
 	for k, v := range patch {

@@ -4,7 +4,8 @@
 
   interface Props {
     gridClass?: string;
-    onMove?: MoveCard;
+    onMove?: MoveCard | undefined;
+    directory?: boolean;
     pageKey?: number | undefined;
     people: PersonResponseDto[];
     hasNextPage?: boolean | undefined;
@@ -15,6 +16,7 @@
   let {
     gridClass = 'grid w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-10',
     people,
+    directory = false,
     onMove,
     pageKey,
     hasNextPage = undefined,
@@ -44,7 +46,7 @@
 
 <div use:cardReorder={onMove} class={gridClass}>
   {#each people as person, index (person.id)}
-    <div data-order-id={onMove ? person.id : undefined} draggable={!!onMove} class:cursor-grab={!!onMove}>
+    <div data-order-id={directory || onMove ? person.id : undefined} draggable={!!onMove} class:cursor-grab={!!onMove}>
       {@render children?.({ person, index })}
     </div>
   {/each}

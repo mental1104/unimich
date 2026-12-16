@@ -51,7 +51,10 @@ OR EXISTS(SELECT 1 FROM album_asset aa JOIN album a ON a.id=aa."albumId" AND a."
 -- 人物必须有可见面孔；命名只免除 minimumFaces 阈值，不免除面孔存在条件。
 -- name: ListPersonIDs :one
 WITH faces AS (
- SELECT f."personGroupId",count(*) AS face_count FROM asset_face f
+ SELECT f."personGroupId",count(*) AS face_count,
+ max(media."fileCreatedAt") FILTER (WHERE sqlc.narg(ratings)::integer[] IS NULL OR COALESCE(e.rating,0)=ANY(sqlc.narg(ratings)::integer[])) AS last_seen
+ FROM asset_face f
+ LEFT JOIN asset media ON sqlc.arg(recent)::boolean AND media.id=f."assetId" AND media.type IN ('IMAGE','VIDEO')
  LEFT JOIN asset_exif e ON e."assetId"=f."assetId" AND sqlc.narg(ratings)::integer[] IS NOT NULL
  WHERE f."deletedAt" IS NULL AND f."isVisible" AND f."assetVisibility"='timeline' AND f."assetDeletedAt" IS NULL
  AND f."personGroupId" IN (SELECT "personGroupId" FROM person WHERE "ownerId"=sqlc.arg(viewer_id)::uuid)
@@ -60,7 +63,7 @@ WITH faces AS (
  GROUP BY f."personGroupId"
  HAVING sqlc.narg(ratings)::integer[] IS NULL OR bool_or(COALESCE(e.rating,0)=ANY(sqlc.narg(ratings)::integer[]))
 ), people AS (
- SELECT p.*,f.face_count FROM person p JOIN faces f ON f."personGroupId"=p."personGroupId"
+ SELECT p.*,f.face_count,f.last_seen FROM person p JOIN faces f ON f."personGroupId"=p."personGroupId"
  WHERE p."ownerId"=sqlc.arg(viewer_id)::uuid AND (p.name!='' OR f.face_count>=coalesce((SELECT (m.value->'people'->>'minimumFaces')::integer FROM user_metadata m WHERE m."userId"=sqlc.arg(viewer_id)::uuid AND m.key='preferences'),3))
  AND (sqlc.narg(hidden)::boolean IS NULL OR p."isHidden"=sqlc.narg(hidden)::boolean)
  AND (sqlc.narg(favorite)::boolean IS NULL OR p."isFavorite"=sqlc.narg(favorite)::boolean)
@@ -68,7 +71,7 @@ WITH faces AS (
  AND ((sqlc.narg(shared_by)::uuid IS NULL AND sqlc.narg(shared_with)::uuid IS NULL) OR EXISTS(SELECT 1 FROM person_user pu WHERE pu."personGroupId"=p."personGroupId" AND (pu."sharedById"=p."ownerId" OR pu."sharedWithId"=p."ownerId") AND (sqlc.narg(shared_by)::uuid IS NULL OR pu."sharedById"=sqlc.narg(shared_by)::uuid) AND (sqlc.narg(shared_with)::uuid IS NULL OR pu."sharedWithId"=sqlc.narg(shared_with)::uuid)))
 ), page AS (
  SELECT p."personGroupId" FROM people p WHERE sqlc.arg(with_hidden)::boolean OR sqlc.narg(hidden)::boolean IS NOT NULL OR NOT p."isHidden"
- ORDER BY p."isHidden",p."isFavorite" DESC,
+ ORDER BY p."isHidden",p.last_seen DESC NULLS LAST,p."isFavorite" DESC,
  CASE WHEN sqlc.narg(closest_person)::uuid IS NOT NULL THEN (SELECT embedding FROM face_search WHERE "faceId"=p."faceAssetId") <=> (SELECT f.embedding FROM face_search f JOIN person cp ON cp."faceAssetId"=f."faceId" WHERE cp."ownerId"=sqlc.arg(viewer_id)::uuid AND cp."personGroupId"=sqlc.narg(closest_person)::uuid)
  WHEN sqlc.narg(closest_face)::uuid IS NOT NULL THEN (SELECT embedding FROM face_search WHERE "faceId"=p."faceAssetId") <=> (SELECT embedding FROM face_search WHERE "faceId"=sqlc.narg(closest_face)::uuid) END,
  (p.name=''),p.face_count DESC,p.name,p."createdAt",p."personGroupId"

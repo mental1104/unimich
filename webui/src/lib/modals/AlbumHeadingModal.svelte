@@ -5,7 +5,8 @@
   import { t } from 'svelte-i18n';
 
   interface Props {
-    groupName: string;
+    groupName?: string;
+    savePeople?: (title: string) => Promise<void>;
     label: string;
     keys: string[];
     choices: string[];
@@ -13,19 +14,29 @@
     editing: boolean;
     onClose: (saved?: boolean) => void;
   }
-  const { groupName, label, keys, choices, headings, editing, onClose }: Props = $props();
+  const { savePeople, groupName, label, keys, choices, headings, editing, onClose }: Props = $props();
   const current = new Set(keys.map((key) => headings[key] ?? ''));
   const initial = current.size === 1 ? (headings[keys[0]] ?? '') : '';
   const canClear = current.size > 1 || !!initial;
   let title = $state(initial);
   let busy = $state(false);
   let failed = $state(false);
-  const tooMany = keys.length > 1000;
+  const tooMany = !savePeople && keys.length > 1000;
   async function save(heading: string) {
     if (busy || tooMany || (current.size === 1 && heading === initial)) return;
     busy = true;
     failed = false;
     try {
+      if (savePeople) {
+        try {
+          await savePeople(heading);
+          onClose(true);
+        } catch {
+          failed = true;
+        }
+        return;
+      }
+      if (groupName === undefined) return;
       await executeMutation(albumCategoryMutation, [{ method: 'PUT', groupName, keys, heading }], {
         onSuccess: () => onClose(true),
         onError: () => {
@@ -55,17 +66,21 @@
     >
       <div class="space-y-1">
         <p class="font-medium wrap-anywhere">
-          {$t(editing ? 'album_heading_section' : 'album_heading_selection', {
-            values: { group: label, count: keys.length },
-          })}
+          {savePeople
+            ? $t(editing ? 'people_heading_section' : 'people_heading_selection', { values: { count: keys.length } })
+            : $t(editing ? 'album_heading_section' : 'album_heading_selection', {
+                values: { group: label, count: keys.length },
+              })}
         </p>
-        <p class="text-sm text-gray-600 dark:text-gray-300">{$t('album_heading_hint')}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-300">
+          {$t(savePeople ? 'people_heading_hint' : 'album_heading_hint')}
+        </p>
       </div>
       <Field label={$t('album_heading_name')}>
         <Input
           required
           maxlength={60}
-          placeholder={$t('album_heading_placeholder')}
+          placeholder={$t(savePeople ? 'people_heading_placeholder' : 'album_heading_placeholder')}
           bind:value={title}
           disabled={busy || tooMany}
         />
@@ -84,7 +99,7 @@
         </div>
       {/if}
       {#if tooMany || failed}<p role="alert" class="text-sm text-danger">
-          {$t(tooMany ? 'album_heading_limit' : 'album_heading_failed')}
+          {$t(savePeople ? 'errors.unable_to_save_settings' : tooMany ? 'album_heading_limit' : 'album_heading_failed')}
         </p>{/if}
       <div class="flex flex-wrap items-center justify-end gap-2">
         {#if canClear}<div class="me-auto">

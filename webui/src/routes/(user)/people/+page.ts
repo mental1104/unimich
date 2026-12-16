@@ -1,6 +1,7 @@
 import { QueryParameter } from '#lib/constants.ts';
 import {
   getOrderedPeople as getAllPeople,
+  loadPeopleHeadings,
   loadPeopleOrder,
   loadPersonExclusions,
 } from '#lib/queries/people-preferences.ts';
@@ -13,7 +14,12 @@ import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
-  await Promise.all([loadPeopleOrder(), loadPersonExclusions()]);
+  const custom = url.searchParams.get('peopleSort') === 'custom';
+  const [headings] = await Promise.all([
+    custom ? loadPeopleHeadings() : undefined,
+    custom && loadPeopleOrder(),
+    loadPersonExclusions(),
+  ]);
 
   const getBoolean = (key: QueryParameter) => {
     const value = url.searchParams.get(key);
@@ -28,10 +34,12 @@ export const load = (async ({ url }) => {
     name: url.searchParams.get(QueryParameter.SEARCHED_PEOPLE) ?? undefined,
   };
   const ratings = browsePreferences('people').ratings(url.searchParams.get('ratings'));
-  const people = await getAllPeople({ withHidden: true, ...filter, ratings: encodeRatings(ratings) });
+  const people = await getAllPeople({ withHidden: true, ...filter, ratings: encodeRatings(ratings) }, custom);
   const $t = await getFormatter();
 
   return {
+    custom,
+    headings,
     ratings,
     people,
     filter,

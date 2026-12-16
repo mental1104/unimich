@@ -20,7 +20,7 @@ test('successive drags persist the complete last order without browser storage',
     }
     return route.fulfill({ json: { order: writes.at(-1) } });
   });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?peopleSort=custom');
   const cards = page.locator('[data-order-id]');
   const ids = () => cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
   await expect(cards).toHaveCount(3);
@@ -53,7 +53,7 @@ test('the person timeline exclusion covers photos and videos and can be restored
     return route.fulfill({ json: [] });
   });
   const change = async (name: string) => {
-    await page.goto(Route.people());
+    await page.goto(Route.people() + '?peopleSort=custom');
     await page.locator('[data-order-id] a').first().click({ button: 'right' });
     await page.getByRole('menuitem', { name, exact: true }).click();
   };
@@ -150,7 +150,7 @@ test('merge follows the main list across pages even when the API returns a diffe
     const second = new URL(r.request().url()).searchParams.get('page') === '2';
     return r.fulfill({ json: { people: second ? [c] : [person, a, b], hasNextPage: !second, total: 4, hidden: 0 } });
   });
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?peopleSort=custom');
   const cards = page.locator('[data-order-id]');
   await expect(cards).toHaveCount(4);
   expect(await cards.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId))).toEqual([
@@ -268,10 +268,68 @@ test('moving a person first from a direct link preserves saved order and allows 
   await expect(move).toBeEnabled();
   expect(writes).toEqual([[b.id, c.id, a.id].join(',')]);
   await page.evaluate(() => localStorage.removeItem('people-custom-orders'));
-  await page.goto(Route.people());
+  await page.goto(Route.people() + '?peopleSort=custom');
   const cards = page.locator('[data-order-id]');
   await expect(cards.first()).toHaveAttribute('data-order-id', b.id);
   await cards.first().dragTo(cards.last());
   await expect.poll(() => order).toEqual([c.id, a.id, b.id].join(','));
+  expect(api.updatePerson).not.toHaveBeenCalled();
+});
+
+test('recent is flat by default and custom headings survive switching, editing and clearing', async ({
+  page,
+  api,
+  data,
+}) => {
+  const people = ['Ari', 'Bo', 'Cal'].map((name) => factory.person({ name }));
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const headings: Record<string, string> = {};
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      Object.assign(headings, route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  const modes: string[] = [];
+  await page.route('**/api/people?*', (route) => {
+    modes.push(route.request().headers()['x-unimich-people-order']);
+    return route.fulfill({ json: { people, total: 3, hidden: 0, hasNextPage: false } });
+  });
+  await page.goto(Route.people());
+  const sort = page.getByRole('combobox', { name: 'people', exact: true });
+  const cards = page.locator('[data-order-id]');
+  const set = page.getByRole('button', { name: 'album_heading_set' });
+  await expect(sort).toHaveValue('recent');
+  await expect(cards.first()).toHaveAttribute('draggable', 'false');
+  await expect(set).toHaveCount(0);
+  await sort.selectOption('custom');
+  await set.click();
+  await cards.first().locator('button[aria-pressed]').click();
+  await cards.last().locator('button[aria-pressed]').click();
+  await set.click();
+  const input = page.getByPlaceholder('people_heading_placeholder');
+  const save = page.getByRole('button', { name: 'save', exact: true });
+  await input.fill('Family');
+  await save.click();
+  const heading = page.locator('h3');
+  await expect(heading).toHaveText('Family');
+  await expect(cards.first()).toHaveAttribute('data-order-id', people[1].id);
+  await sort.selectOption('recent');
+  await expect(heading).toHaveCount(0);
+  await expect(cards.first()).toHaveAttribute('data-order-id', people[0].id);
+  await sort.selectOption('custom');
+  await expect(heading).toHaveText('Family');
+  expect(modes).toEqual(['recent', 'saved', 'recent', 'saved']);
+  const edit = page.getByRole('button', { name: 'album_heading_edit' });
+  await edit.click();
+  await input.fill('Friends');
+  await save.click();
+  await expect(heading).toHaveText('Friends');
+  await edit.click();
+  await page.getByRole('button', { name: 'album_heading_clear' }).click();
+  await expect(heading).toHaveCount(0);
+  expect(headings).toEqual({ [people[0].id]: '', [people[2].id]: '' });
   expect(api.updatePerson).not.toHaveBeenCalled();
 });

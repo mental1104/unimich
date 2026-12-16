@@ -1,3 +1,9 @@
+2026-12-16 | Web 人物最近出镜排序和可选小标题
+- dev 08facdefc（隔离构建采用 600817860 加已上线并归入 08facdefc 的裁剪文件），沿用官方 v3.4.2，未同步上游。人物页默认平铺，右上角按 URL 切到自定义才加载个人顺序和小标题。复用 AlbumHeadingModal，多选设置、同名合并、整段改名和移除，保留段内拖动和未标注人物优先。更新 people 路由、个人偏好查询、三种文案和测试。
+- Go people 处理器、领域参数和 people.sql 通过现有 Fork 请求头 recent 按可见且符合星级的照片或视频最新 fileCreatedAt 分页，未指定该模式、相似度和 saved 请求保留原规则。个人 browse_snapshot 新增 people-headings 范围，按人物 ID 保存，不修改人脸归属。无数据库迁移、SDK 或原生客户端修改。
+- Mac mini 上 Go 应用与 HTTP 定向测试、sqlc 1.31.1 生成、Linux 适配器测试及隔离 PostgreSQL 17 合成数据核验通过，覆盖视频、星级、删除人脸、翻页及旧顺序。Web 3.4.2 生产构建、tsc、svelte-check、改动文件 ESLint、Chromium 模拟接口人物 16 项和相簿 6 项通过。NAS linux/amd64 API peoplehd-1216-r2 摘要核对通过，healthy，/people 入口 1eb0b6dd48b2 与构建一致，匿名读取人物及小标题返回 401。真实账号图库交互、生产负载和官方客户端未验证。
+- 异常时恢复 NAS web-peoplehd-20261216/previous.tar.gz 和 peoplehd-1216/previous.yml 并重建 API，保留个人偏好。清理隔离源码、测试二进制及 Web 包约 404 MiB 和临时镜像归档，镜像回收后 builder 残留 0，末次核验可用空间增加约 950 MB。
+
 2026-12-16 | 照片方向修正与裁剪版本
 - 来源 dev edc6adefd，沿用官方 v3.4.2，未同步上游。Web EditorPanel、CompositionReview 与 iOS AssetEditingView 在保存时区分当前照片的方向编辑和新建裁剪版本。复用官方 edits、叠放封面和详情单张删除。保留原始文件、校验值和手机备份关系，不修改系统相册。编辑缩略图成功后让 worker_followup 再派发 SmartSearch，随后沿用去重流程，未强制重跑原片人脸、OCR 或独立摄影分析快照。
 - Go 在 asset_edits.go 新增 POST /api/fork/assets/{id}/crop-version，仅本人可读写的在线静态图片，需 asset.upload。reframe.go 与 tools/reframe 通过已授权文件描述符、libvips 及拍摄元数据白名单导出 JPEG，复用后期工作台、配额、原生入库及叠放，按源和编辑序列重试同一版本。photo_edit_commit 在发布后再投递上传分析链。photo_versions 识别明确来源，asset_lifecycle 在删除封面的事务里优先递补时间线成员。不改官方 API、OpenAPI、SDK 或数据库结构，旧客户端继续沿用原编辑接口。构建方式与限制见 server/docs/fork-reframe.md。

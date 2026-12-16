@@ -7,9 +7,14 @@
   import { QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
   import PeopleFilterModal from '#lib/modals/PeopleFilterModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
-  import { getOrderedPeople as getAllPeople, savePeopleOrder } from '#lib/queries/people-preferences.ts';
+  import {
+    getOrderedPeople as getAllPeople,
+    savePeopleHeadings,
+    savePeopleOrder,
+  } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { getPeopleUserActions } from '#lib/services/person-user.service.ts';
   import { handleUpdatePersonName } from '#lib/services/person.service.ts';
@@ -29,9 +34,10 @@
     type UserResponseDto,
   } from '@immich/sdk';
   import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
-  import { mdiAccountOff, mdiEyeOutline, mdiTune } from '@mdi/js';
+  import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiEyeOutline, mdiPencilOutline, mdiTune } from '@mdi/js';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageData } from './$types';
@@ -53,6 +59,7 @@
 
   const ratings = $derived(data.ratings);
   async function changeRatings(next: (number | null)[]) {
+    cancelSelection();
     preferences.saveRatings(next);
     const url = new URL(page.url.href);
     url.searchParams.set('ratings', next.length > 0 ? encodeRatings(next) : 'all');
@@ -104,12 +111,15 @@
           handlePromiseError(
             Promise.all(
               Array.from({ length: pagesToLoad }, (_, i) => {
-                return getAllPeople({
-                  withHidden: true,
-                  ratings: encodeRatings(ratings),
-                  page: startingPage + i,
-                  ...data.filter,
-                });
+                return getAllPeople(
+                  {
+                    withHidden: true,
+                    ratings: encodeRatings(ratings),
+                    page: startingPage + i,
+                    ...data.filter,
+                  },
+                  scope.custom,
+                );
               }),
             ).then((pages) => {
               if (scope !== data || nextPage !== startingPage) return resolve();
@@ -138,12 +148,15 @@
     try {
       const scope = data;
       const requested = nextPage;
-      const { people: newPeople, hasNextPage } = await getAllPeople({
-        withHidden: true,
-        ratings: encodeRatings(ratings),
-        page: nextPage,
-        ...data.filter,
-      });
+      const { people: newPeople, hasNextPage } = await getAllPeople(
+        {
+          withHidden: true,
+          ratings: encodeRatings(ratings),
+          page: nextPage,
+          ...data.filter,
+        },
+        scope.custom,
+      );
       if (scope !== data || requested !== nextPage) return;
       people = [...new Map([...people, ...newPeople].map((p) => [p.id, p])).values()];
       if (nextPage !== null) {
@@ -159,12 +172,15 @@
     const url = new URL(page.url.href);
     const getSearchedPeople = url.searchParams.get(QueryParameter.SEARCHED_PEOPLE);
     if (getSearchedPeople !== searchName) {
+      cancelSelection();
+      currentPage = 1;
       if (searchName) {
         url.searchParams.set(QueryParameter.SEARCHED_PEOPLE, searchName);
       } else {
         url.searchParams.delete(QueryParameter.SEARCHED_PEOPLE);
       }
       await goto(url, { reset: false, replace: true, refreshAll: true });
+      nextPage = data.people.hasNextPage ? 2 : null;
     }
   };
 
@@ -215,6 +231,7 @@
     }
 
     const url = new URL(page.url.href);
+    cancelSelection();
     for (const [key, value] of [
       [QueryParameter.SHARED_BY_ID, filter.sharedById],
       [QueryParameter.SHARED_WITH_ID, filter.sharedWithId],
@@ -239,12 +256,57 @@
   // hidden people are only shown when explicitly filtering for them
   const filteredPeople = $derived(data.filter.isHidden ? people : people.filter((people) => !people.isHidden));
   const order = $derived($customPeopleOrders[authManager.user.id] ?? []);
-  const visiblePeople = $derived(order.length > 0 ? orderCards(filteredPeople, order) : filteredPeople);
-  const movePerson = (source: string, target: string) => {
+  const visiblePeople = $derived(data.custom && order.length > 0 ? orderCards(filteredPeople, order) : filteredPeople);
+
+  let headings = $derived(data.headings ?? {});
+  let selecting = $state(false);
+  let selected = $state<string[]>([]);
+  function cancelSelection() {
+    selecting = false;
+    selected = [];
+  }
+  async function changeSort(custom: boolean) {
+    const url = new URL(page.url.href);
+    if (custom) url.searchParams.set('peopleSort', 'custom');
+    else url.searchParams.delete('peopleSort');
+    cancelSelection();
+    await goto(url, { replace: true, reset: false });
+    currentPage = 1;
+    nextPage = data.people.hasNextPage ? 2 : null;
+  }
+  const sections = $derived.by(() => {
+    const groups = new SvelteMap<string, PersonResponseDto[]>([['', []]]);
+    for (const person of visiblePeople) {
+      const title = data.custom ? (headings[person.id] ?? '') : '';
+      const group = groups.get(title);
+      if (group) group.push(person);
+      else groups.set(title, [person]);
+    }
+    return [...groups].filter(([, members]) => members.length || groups.size === 1);
+  });
+  async function editHeading(title?: string) {
+    const scope = data;
+    const user = authManager.user.id;
+    const keys = title ? Object.keys(headings).filter((id) => headings[id] === title) : selected;
+    const saved = await modalManager.show(AlbumHeadingModal, {
+      label: '',
+      keys,
+      editing: !!title,
+      headings,
+      choices: [...new Set(Object.values(headings).filter(Boolean))],
+      savePeople: async (value: string) => {
+        const patch = Object.fromEntries(keys.map((id) => [id, value]));
+        await savePeopleHeadings(user, patch);
+        if (data === scope) headings = { ...headings, ...patch };
+      },
+    });
+    if (saved) cancelSelection();
+  }
+  const movePerson = (members: PersonResponseDto[], source: string, target: string) => {
     savePeopleOrder(
       moveCard(
         order,
-        visiblePeople.map(({ id }) => id),
+        members.map(({ id }) => id),
         source,
         target,
       ),
@@ -340,78 +402,140 @@
   })}
 >
   {#snippet buttons()}
-    <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
-      <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
-        <Switch bind:checked={() => hideNames, changeNameVisibility} />
-      </Field>
-      <RatingFilter {ratings} onchange={changeRatings} />
-      <div class="hidden sm:block">
-        <div class="h-10 w-40 lg:w-80">
-          <SearchBar
-            bind:name={searchName}
-            placeholder={$t('search_people')}
-            onSearch={() => handleSearchByName()}
-            showLoadingSpinner={false}
-            onReset={() => handleSearchByName()}
-          />
+    <div class="flex min-w-0 items-center gap-2">
+      <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
+        <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
+          <Switch bind:checked={() => hideNames, changeNameVisibility} />
+        </Field>
+        <RatingFilter {ratings} onchange={changeRatings} />
+        <div class="hidden sm:block">
+          <div class="h-10 w-40 lg:w-80">
+            <SearchBar
+              bind:name={searchName}
+              placeholder={$t('search_people')}
+              onSearch={() => handleSearchByName()}
+              showLoadingSpinner={false}
+              onReset={() => handleSearchByName()}
+            />
+          </div>
         </div>
+        <Button
+          leadingIcon={mdiEyeOutline}
+          onclick={() => goto('/people/manage')}
+          size="small"
+          variant="ghost"
+          color="secondary">{$t('show_and_hide_people')}</Button
+        >
+        <ActionButton action={ManageAccess} />
+        <IconButton
+          shape="round"
+          color="secondary"
+          variant="ghost"
+          indicator={hasFilter ? 'primary' : undefined}
+          icon={mdiTune}
+          aria-label={$t('filters')}
+          onclick={handleFilter}
+        />
       </div>
-      <Button
-        leadingIcon={mdiEyeOutline}
-        onclick={() => goto('/people/manage')}
-        size="small"
-        variant="ghost"
-        color="secondary">{$t('show_and_hide_people')}</Button
+      <select
+        aria-label={$t('people')}
+        class="shrink-0 rounded-lg border border-gray-200 bg-transparent p-2 text-sm text-primary dark:border-zinc-700 dark:bg-immich-dark-gray"
+        value={data.custom ? 'custom' : 'recent'}
+        onchange={(event) => changeSort(event.currentTarget.value === 'custom')}
       >
-      <ActionButton action={ManageAccess} />
-      <IconButton
-        shape="round"
-        color="secondary"
-        variant="ghost"
-        indicator={hasFilter ? 'primary' : undefined}
-        icon={mdiTune}
-        aria-label={$t('filters')}
-        onclick={handleFilter}
-      />
+        <option value="recent">{$t('people_sort_time')}</option><option value="custom"
+          >{$t('people_sort_custom')}</option
+        >
+      </select>
     </div>
   {/snippet}
 
   {#if countVisiblePeople > 0}
-    {#if visiblePeople.length > 1}<p class="mt-2 text-sm text-subtle">{$t('drag_to_reorder')}</p>{/if}
-    <PeopleInfiniteScroll
-      onMove={movePerson}
-      pageKey={currentPage}
-      people={visiblePeople}
-      hasNextPage={!!nextPage && !searchName}
-      {loadNextPage}
-    >
-      {#snippet children({ person })}
-        <div
-          class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
-        >
-          <PeopleCard
-            ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
-              (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
-            {person}
-            {hideNames}
-            onMergePeople={() => handleMergePeople(person)}
-          />
-
-          {#if !hideNames}
-            <input
-              type="text"
-              class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
-              value={person.name}
-              placeholder={$t('add_a_name')}
-              use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
-              onfocusin={() => onNameChangeInputFocus(person)}
-              onfocusout={() => onNameChangeSubmit(newName, person)}
-              oninput={(event) => onNameChangeInputUpdate(event)}
-            />
-          {/if}
+    {#if data.custom}
+      <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
+        {#if selecting}
+          <Button size="small" disabled={selected.length === 0} onclick={() => editHeading()}
+            >{$t('album_heading_set')} ({selected.length})</Button
+          >
+          <Button size="small" variant="ghost" onclick={cancelSelection}>{$t('cancel')}</Button>
+        {:else}
+          <Button size="small" variant="outline" disabled={!data.headings} onclick={() => (selecting = true)}
+            >{$t('album_heading_set')}</Button
+          >
+          {#if !data.headings}<span role="alert">{$t('errors.something_went_wrong')}</span>
+          {:else if visiblePeople.length > 1}<span class="text-sm text-subtle">{$t('drag_to_reorder')}</span>{/if}
+        {/if}
+      </div>
+    {/if}
+    {#each sections as [title, members], index (title)}
+      {#if title}
+        <div class="mt-5 flex items-center gap-2">
+          <h3 class="min-w-0 text-base font-semibold wrap-anywhere text-immich-fg dark:text-immich-dark-fg">{title}</h3>
+          {#if !selecting}<IconButton
+              size="small"
+              variant="ghost"
+              icon={mdiPencilOutline}
+              aria-label={$t('album_heading_edit')}
+              onclick={() => editHeading(title)}
+            />{/if}
+          <span class="min-w-4 grow border-t border-gray-200 dark:border-zinc-700"></span>
         </div>
-      {/snippet}
-    </PeopleInfiniteScroll>
+      {/if}
+      <PeopleInfiniteScroll
+        directory
+        onMove={data.custom && !selecting ? (from, to) => movePerson(members, from, to) : undefined}
+        pageKey={currentPage}
+        people={members}
+        hasNextPage={index === sections.length - 1 && !!nextPage}
+        {loadNextPage}
+      >
+        {#snippet children({ person })}
+          <div class="relative">
+            <div
+              inert={selecting}
+              class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
+            >
+              <PeopleCard
+                ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
+                  (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
+                {person}
+                {hideNames}
+                onMergePeople={() => handleMergePeople(person)}
+              />
+
+              {#if !hideNames}
+                <input
+                  type="text"
+                  class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
+                  value={person.name}
+                  placeholder={$t('add_a_name')}
+                  use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
+                  onfocusin={() => onNameChangeInputFocus(person)}
+                  onfocusout={() => onNameChangeSubmit(newName, person)}
+                  oninput={(event) => onNameChangeInputUpdate(event)}
+                />
+              {/if}
+            </div>
+            {#if selecting}
+              <button
+                type="button"
+                aria-label={hideNames || !person.name ? $t('select_people') : person.name}
+                aria-pressed={selected.includes(person.id)}
+                class="absolute inset-0 flex justify-end rounded-xl p-2 text-immich-primary hover:bg-immich-primary/10 aria-pressed:bg-immich-primary/10 aria-pressed:ring-2 aria-pressed:ring-immich-primary"
+                onclick={() =>
+                  (selected = selected.includes(person.id)
+                    ? selected.filter((id) => id !== person.id)
+                    : [...selected, person.id])}
+              >
+                <span class="h-fit rounded-full bg-white"
+                  ><Icon icon={selected.includes(person.id) ? mdiCheckCircle : mdiCircleOutline} size="24" /></span
+                >
+              </button>
+            {/if}
+          </div>
+        {/snippet}
+      </PeopleInfiniteScroll>
+    {/each}
   {:else}
     <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
       <div class="flex flex-col content-center items-center text-center">
