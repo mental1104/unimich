@@ -1,3 +1,7 @@
+2026-12-16 | 重启时独立恢复已建立的人物关系图谱
+- 基于 dev 959b40954，沿用官方 v3.4.2，未同步上游。Fork people_graph_runtime.go 允许已有游标的冷启动恢复在构图索引更新时先运行，发布前仍回放变更、删除审计并检查账号绑定。首次构建及后续增量继续等待构图索引，等待不计失败。无数据库、接口、SDK、Web 和原生变更。
+- Mac mini Go 应用与 HTTP 定向测试及 PostgreSQL 17 隔离测试通过，people_graph_integration_test.go 覆盖等待期间重启恢复、删除、增量等待。NAS linux/amd64 graphrestore-1216-r1 已部署，镜像摘要、健康、入口及匿名鉴权通过，重启约 3 秒发布已有图谱，真实账号 Safari Web App 确认连线、多人筛选和预览。原生端未验证。已清理本轮测试及 API 二进制约 124 MiB，本机镜像和传输包已核验回收，构建器残留 0。异常恢复 graphrestore-1216-r1 的 previous.yml 并原位更新 API 至 photo-recheck-1216-r1。
+
 2026-12-16 | Resolve 只读引用 NAS 原片并保留视频勾选
 - 来源 dev f69e20ee2，沿用官方 v3.4.2，未同步上游。Fork 独立 editor-bridge 的 selection、picker 和 CLI 在 Resolve 交接时使用本机配置的只读 SMB 路径、批次符号链接与原有清单，未映射或无法读取时停止。保留 Affinity 下载编辑副本和现有 Lua 接口。原生 Picker 发送至 Resolve 后保留勾选，失败缩略图仍可选，右键重试；浏览器入口同步保留勾选。无服务端 API、数据库、SDK 或移动端变更。
 - Mac mini 复用内置盘 editor-bridge 缓存，check、build、Go 测试、Swift 状态断言、JS 语法及签名检查通过。覆盖缺失文件不下载、目录越界、大小不符和拖放复用。已原位替换 Mac 选片程序并移除重复临时包，保留约 12 MiB 回退包。Resolve 21 网络演示工程实测视频发送后仍选中，进程文件句柄对应 SMB 原片，批次占用 4 KiB。

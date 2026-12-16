@@ -108,15 +108,12 @@ func (s *MediaStore) graphTail(ctx context.Context, files graphFiles, jobs map[s
 		if j.failures >= 3 || time.Now().Before(j.next) {
 			continue
 		}
-		// 仅在上游人像构图索引发布后运行。没有摄影快照的安装可直接使用人脸数据。
-		if files.ResearchRevision() != "" && s.Portraits != nil {
-			if _, err := s.Portraits(id); err != nil {
-				continue
-			}
-		}
 		run, cancel := context.WithTimeout(ctx, 3*time.Minute)
 		err = s.runGraph(run, files, id, j)
 		cancel()
+		if errors.Is(err, errGraphWaiting) {
+			continue
+		}
 		if err != nil {
 			j.state = nil
 			j.failures++
@@ -134,6 +131,8 @@ func (s *MediaStore) graphTail(ctx context.Context, files graphFiles, jobs map[s
 	return nil
 }
 
+var errGraphWaiting = errors.New("waiting for portrait index")
+
 func (s *MediaStore) runGraph(ctx context.Context, files graphFiles, owner string, j *graphJob) error {
 	cold := j.state == nil
 	if cold {
@@ -144,6 +143,16 @@ func (s *MediaStore) runGraph(ctx context.Context, files graphFiles, owner strin
 	}
 	st := j.state
 	initial := st.Cursor == ""
+	// 首次建图和常规增量仍在构图索引之后。重启时已有游标的快照可先恢复，
+	// 但必须先回放删除、隐藏等变化并复核账号绑定，不能直接发布磁盘旧数据。
+	if (!cold || initial) && files.ResearchRevision() != "" && s.Portraits != nil {
+		if _, err := s.Portraits(owner); err != nil {
+			if initial {
+				j.state = nil
+			}
+			return errGraphWaiting
+		}
+	}
 	changes, cursor, ignored, err := s.graphDelta(ctx, owner, st)
 	if err != nil {
 		return err

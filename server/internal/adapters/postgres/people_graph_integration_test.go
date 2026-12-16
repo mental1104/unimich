@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestPeopleGraphTail(t *testing.T) {
@@ -102,9 +103,21 @@ func TestPeopleGraphTail(t *testing.T) {
 		t.Fatal("rebound triggered rebuild")
 	}
 	check(1)
-	// 模拟重启，已缓存的旧照片只有依赖删除审计才能被移除。
+	// 服务重启时构图索引正在重建，仍能恢复已有关系。
+	pending := func(string) (map[string]ports.PortraitFeature, error) { return nil, errors.New("pending") }
 	jobs = map[string]*graphJob{}
-	s = &MediaStore{pool: pool}
+	s = &MediaStore{pool: pool, Portraits: pending}
+	run()
+	check(1)
+	jobs[owner].next = time.Time{}
+	run()
+	if jobs[owner].failures != 0 || !jobs[owner].next.IsZero() {
+		t.Fatal("warm job bypassed portrait stage")
+	}
+	check(1)
+	// 恢复时仍须先应用删除审计，不能把已删除照片的旧关系发布给客户端。
+	jobs = map[string]*graphJob{}
+	s = &MediaStore{pool: pool, Portraits: pending}
 	exec(`INSERT INTO asset_audit SELECT 'ffffffff-ffff-ffff-ffff-ffffffffffff',"ownerId",id FROM asset;DELETE FROM asset;`)
 	run()
 	check(0)
