@@ -288,13 +288,17 @@
     nextPage = data.people.hasNextPage ? 2 : null;
   }
   const sections = $derived(peopleSections(visiblePeople, data.custom ? headings : undefined, headingOrder));
+  // 所有小标题也包含未加载或被搜索条件过滤的人物所属的组。
+  const allTitles = $derived.by(() => {
+    const all = new Set(Object.values(headings).filter(Boolean));
+    return [...new Set([...headingOrder.filter((title) => all.has(title)), ...sections.titles, ...all])];
+  });
   const canMoveHeading = $derived(!selecting && sections.titles.length > 1);
   async function moveHeading(source: string, target: string) {
     if (!canMoveHeading || savingHeadings || source === target) return;
     const scope = data;
     const visible = sections.titles;
-    const all = new Set(Object.values(headings).filter(Boolean));
-    const base = [...new Set([...headingOrder.filter((title) => all.has(title)), ...visible, ...all])];
+    const base = allTitles;
     const next = moveCard(base, visible, source, target);
     if (next === base) return;
     const focused = document.activeElement;
@@ -353,7 +357,7 @@
       keys,
       editing: !!title,
       headings,
-      choices: [...new Set(Object.values(headings).filter(Boolean))],
+      choices: allTitles,
       savePeople: async (value: string) => {
         await assignHeading(scope, user, keys, value, title);
       },
@@ -370,6 +374,23 @@
       nextPage = data.people.hasNextPage ? 2 : null;
     }
   }
+  async function moveToHeading(ids: string[], to: string, placement?: PeoplePlacement) {
+    if (!data.headings || savingHeadings) return;
+    const keys = ids.filter((id) => (headings[id] ?? '') !== to);
+    if (keys.length === 0) return;
+    const scope = data;
+    savingHeadings = true;
+    try {
+      await assignHeading(scope, authManager.user.id, keys, to, undefined, placement);
+      if (scope !== data) return;
+      cancelSelection();
+      await refreshGroups();
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_save_settings'));
+    } finally {
+      savingHeadings = false;
+    }
+  }
   const draggable = $derived(data.custom && !selecting && !savingHeadings);
   async function movePerson(source: string, target: string, side?: InsertSide) {
     if (!draggable) return;
@@ -377,26 +398,15 @@
     const groupDrop = target.startsWith('group:');
     const to = groupDrop ? target.slice(6) : (headings[target] ?? '');
     if (from !== to) {
-      if (!data.headings) return;
-      const scope = data;
-      savingHeadings = true;
-      try {
-        let placement: PeoplePlacement | undefined;
-        if (side) {
-          const visible = visiblePeople.map(({ id }) => id);
-          placement = {
-            previous: order.length > 0 ? order : visible,
-            next: moveCard(order, visible, source, target, side),
-          };
-        }
-        await assignHeading(scope, authManager.user.id, [source], to, undefined, placement);
-        if (scope === data) await refreshGroups();
-      } catch (error) {
-        handleError(error, $t('errors.unable_to_save_settings'));
-      } finally {
-        savingHeadings = false;
+      let placement: PeoplePlacement | undefined;
+      if (side) {
+        const visible = visiblePeople.map(({ id }) => id);
+        placement = {
+          previous: order.length > 0 ? order : visible,
+          next: moveCard(order, visible, source, target, side),
+        };
       }
-      return;
+      return moveToHeading([source], to, placement);
     }
     if (groupDrop) return;
     const members = from ? sections.groups.get(from) : sections.ungrouped;
@@ -543,10 +553,32 @@
     {#if data.custom}
       <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
         {#if selecting}
-          <Button size="small" disabled={selected.length === 0} onclick={() => editHeading()}
+          {#if allTitles.length}
+            <select
+              aria-label={$t('move_to')}
+              class="max-w-60 rounded-lg border border-gray-200 bg-transparent p-2 text-sm text-primary disabled:opacity-50 dark:border-zinc-700 dark:bg-immich-dark-gray"
+              disabled={selected.length === 0 || savingHeadings}
+              onchange={(event) => {
+                const menu = event.currentTarget;
+                const destination = menu.value;
+                menu.selectedIndex = 0;
+                void moveToHeading(selected, destination);
+              }}
+            >
+              <option disabled selected>{$t('move_to')}</option>
+              {#each [...allTitles, ''] as destination (destination)}
+                <option value={destination} disabled={selected.every((id) => (headings[id] ?? '') === destination)}>
+                  {destination || $t('ungrouped')}
+                </option>
+              {/each}
+            </select>
+          {/if}
+          <Button size="small" disabled={selected.length === 0 || savingHeadings} onclick={() => editHeading()}
             >{$t('album_heading_set')} ({selected.length})</Button
           >
-          <Button size="small" variant="ghost" onclick={cancelSelection}>{$t('cancel')}</Button>
+          <Button size="small" variant="ghost" disabled={savingHeadings} onclick={cancelSelection}
+            >{$t('cancel')}</Button
+          >
         {:else}
           <Button
             size="small"
@@ -652,6 +684,7 @@
                   type="button"
                   aria-label={hideNames || !person.name ? $t('select_people') : person.name}
                   aria-pressed={selected.includes(person.id)}
+                  disabled={savingHeadings}
                   class="absolute inset-0 flex justify-end rounded-xl p-2 text-immich-primary hover:bg-immich-primary/10 aria-pressed:bg-immich-primary/10 aria-pressed:ring-2 aria-pressed:ring-immich-primary"
                   onclick={() =>
                     (selected = selected.includes(person.id)

@@ -633,3 +633,68 @@ test('cross-group insertion restores order on failure and keeps the next page on
     [a, c, b, ...people.slice(3)].map((p) => p.id),
   );
 });
+
+test('moving selected portraits to an existing heading keeps the selection on failure and supports ungrouping', async ({
+  page,
+  api,
+  data,
+  logger,
+}) => {
+  const people = ['Ari', 'Bo', 'Cal', 'Dee'].map((name) => factory.person({ name }));
+  const [a, b, c, d] = people;
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const headings: Record<string, string> = {
+    [a.id]: 'First',
+    [b.id]: 'Second',
+    [d.id]: 'First',
+    [crypto.randomUUID()]: 'Offscreen',
+    headingOrder: JSON.stringify(['Second', 'Offscreen', 'First']),
+  };
+  const writes: Record<string, string>[] = [];
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      writes.push(route.request().postDataJSON());
+      if (writes.length === 1) return route.fulfill({ status: 500 });
+      Object.assign(headings, writes.at(-1));
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.route('**/api/people?*', (route) =>
+    route.fulfill({ json: { people, total: 4, hidden: 0, hasNextPage: false } }),
+  );
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const start = page.getByRole('button', { name: 'album_heading_set' });
+  const move = page.getByRole('combobox', { name: 'move_to', exact: true });
+  const select = (id: string) => page.locator('[data-order-id="' + id + '"] button[aria-pressed]');
+  const members = (title: string) => page.locator('[data-order-target="group:' + title + '"] [data-order-id]');
+  await start.click();
+  await expect(move).toBeDisabled();
+  await select(a.id).click();
+  await select(c.id).click();
+  await expect(move.locator('option')).toHaveText(['move_to', 'Second', 'Offscreen', 'First', 'ungrouped']);
+  await move.selectOption('Second');
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(move).toBeEnabled();
+  await expect(select(a.id)).toHaveAttribute('aria-pressed', 'true');
+  await expect(select(c.id)).toHaveAttribute('aria-pressed', 'true');
+  expect(logger.error).toHaveBeenCalledWith(/500/);
+  expect(logger.error).toHaveBeenCalledWith(/People preferences update failed/);
+  await move.selectOption('Second');
+  await expect(move).toHaveCount(0);
+  expect(writes[1]).toEqual({ [a.id]: 'Second', [c.id]: 'Second' });
+  await expect(members('Second')).toHaveCount(3);
+  await page.reload();
+  await expect(members('Second')).toHaveCount(3);
+  await expect(members('First')).toHaveAttribute('data-order-id', d.id);
+  await start.click();
+  await select(a.id).click();
+  await select(c.id).click();
+  await expect(move.locator('option[value="Second"]')).toBeDisabled();
+  await move.selectOption({ label: 'ungrouped' });
+  await expect(members('')).toHaveCount(2);
+  await expect(members('Second')).toHaveAttribute('data-order-id', b.id);
+  expect(writes[2]).toEqual({ [a.id]: '', [c.id]: '' });
+  expect(api.updatePerson).not.toHaveBeenCalled();
+});

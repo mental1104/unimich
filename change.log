@@ -1,3 +1,8 @@
+2026-12-16 | Web 人物页多选移动到已有小标题
+- 基于 dev a292f729a，沿用官方 v3.4.2，未同步上游。人物页自定义排序的多选工具栏增加“移动到”，按个人分组顺序列出已有小标题，包含未加载和搜索过滤项，支持移回未分组。与头像拖动共用改组逻辑，跳过目标组已有成员，保存失败保留勾选。保留新建、编辑小标题和默认时间模式。
+- 复用 people-headings 个人偏好，无 API、数据库、SDK、原生端或人脸归属变动。Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check 和 Chromium 人物与相簿 30 项通过。people-preferences.spec.ts 覆盖混选、失败重试、刷新和取消分组。
+- NAS 入口 6c52258ae7d8、服务健康、匿名人物 401 及生产页面模拟接口复测 4 项通过。真实账号、Safari 和触屏未验证。若多选异常，恢复 NAS web-move-selected-20261216/previous.tar.gz 并重启 API，保留已保存分组。清理本轮临时副本和传输包约 249 MiB。
+
 2026-12-16 | Web 合并人物候选区沿用人物目录
 - 基于 dev ef6e957d5，沿用官方 v3.4.2，未同步上游。人物目录、PeopleCard 与 MergeFaceSelector 共用 PeoplePortrait、PeopleSortSelect、peopleSections 与自适应网格。由人物页进入时继承排序，直接进入默认按最近出镜显示，支持自定义分组、组内顺序和相似度。搜索和分页排除当前人物，选中项留在原位可取消，保留合并确认及数量限制。PeopleList 保留拆分人物用途。
 - 沿用现有个人偏好及人物查询，合并写入逻辑、API、数据库、SDK 和原生客户端无变化。Web 3.4.2 生产构建、Prettier、ESLint、tsc、svelte-check 通过。Chromium 模拟接口首轮旧选择器及分页断言失败，更新合并用例后 29 项通过，含分页的 3 项再次通过。未验证真实账号合并、Safari、触屏和原生客户端。
