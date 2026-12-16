@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱头像右键编辑、忽略与隐藏
+- 基于 dev 991ab59ad，沿用官方 v3.4.2，未同步上游。PeopleCard 与图谱共用 person-menu.ts 定位逻辑，graph/+page.svelte 在画布、目录、侧栏和合照选择头像提供三项菜单。复用官方人物编辑、隐藏及 Fork 忽略偏好。成功后同步人物、连线和选择，不改 API、数据库、SDK、DAG 或原生端。
+- Mac mini 复用隔离构建区，替换约 33 MiB 过渡包。与人脸提示共同部署 NAS Web 571b7da9，入口、健康、匿名鉴权及回退包核验通过。ESLint、TypeScript、Svelte、生产构建以及 Chrome for Testing 156.0.8078.4 模拟接口 52 项、线上静态页模拟接口 7 项通过。登录 macOS Safari Web App 核实右键三项，写入只在模拟环境验证。移动端未验证。异常时恢复 web-graphmenu-20261216 的 previous.tar.gz 并重启服务，已保存的用户偏好保留。
+
 2026-12-16 | Mac 素材中心统一呼出、预览和准备拖放
 - 基于 dev 991ab59ad，沿用 Immich v3.4.2，无上游同步。上游 main 87ef89504 无 editor-bridge。保留 Fork 的只读鉴权、原片校验、相对清单及两个兼容入口，不改 API、数据库、Web 或移动端。
 - editor-bridge/macos 增加统一启动器、菜单栏、快捷键、目标切换、空格预览和本地文件拖放。picker.go、selection 支持受限预览、视频区间读取和同批准备后发送复用。关闭窗口改为隐藏，退出应用结束会话。

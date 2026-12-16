@@ -316,3 +316,60 @@ test('people graph keeps the list tab and legacy sort links while opening the gr
   await expect(page).toHaveURL(Route.people() + '?view=list');
   await expect(page.locator('[data-order-id]')).toHaveCount(1);
 });
+
+test('people graph keeps edit, ignore and hide scoped to the right-clicked portrait', async ({ page, api, data }) => {
+  const [me, a, b] = ['Self', 'Alpha', 'Beta'].map((name) => factory.person({ name, otherPeople: [] }));
+  data.addPeople([me, a, b]);
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    updatePerson: ({ params, body }) => ({ json: { ...(params.id === a.id ? a : b), ...body } }),
+  });
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) =>
+    route.fulfill({ json: { self: me.id } }),
+  );
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/fork/people/graph', (route) =>
+    route.fulfill({
+      json: [a, b].map((p) => ({ from: me.id, to: p.id, count: 5, events: 5, kind: 'together', photo: me.id })),
+    }),
+  );
+  const ignored: Record<string, string>[] = [];
+  await page.route('**/api/fork/browse-preferences/people-ignored?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      ignored.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(Route.peopleGraph());
+  const node = (id: string) => page.locator('[data-node="' + id + '"]');
+  const row = (id: string) => page.locator('[data-person="' + id + '"]');
+  const menu = page.getByRole('menu', { name: 'show_person_options' });
+  const item = (name: string) => menu.getByRole('menuitem', { name, exact: true });
+  await node(a.id).click({ button: 'right' });
+  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  await item('edit_person').click();
+  const field = page.getByRole('textbox', { name: 'name', exact: true });
+  await expect(field).toHaveValue('Alpha');
+  await field.fill('Renamed');
+  await page.getByRole('button', { name: 'submit', exact: true }).click();
+  await expect(node(a.id)).toHaveAttribute('title', 'Renamed');
+  await expect(row(a.id)).toContainText('Renamed');
+  expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: a.id }, body: { name: 'Renamed', birthDate: null } });
+  await page.getByText('people_graph.pick', { exact: true }).click();
+  await node(a.id).click();
+  await page.locator('[data-picked]').click({ button: 'right' });
+  await item('ignore_people').click();
+  await expect(node(a.id)).toHaveCount(0);
+  await expect(page.locator('[data-picked]')).toHaveCount(0);
+  await expect(row(a.id)).toHaveCount(0);
+  expect(ignored).toEqual([{ [a.id]: 'true' }]);
+  expect(api.updatePerson.calls).toHaveLength(1);
+  await row(b.id).click({ button: 'right' });
+  await item('hide_person').click();
+  await expect(node(b.id)).toHaveCount(0);
+  await expect(row(b.id)).toHaveCount(0);
+  await expect(page.locator('[data-edge]')).toHaveCount(0);
+  await expect(node(me.id)).toBeVisible();
+  expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: b.id }, body: { isHidden: true } });
+});

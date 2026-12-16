@@ -1,15 +1,21 @@
 <script lang="ts">
+  import OnEvents from '#lib/components/OnEvents.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { graphPreferences, loadPeopleHeadings } from '#lib/queries/people-preferences.ts';
+  import { graphPreferences, loadPeopleHeadings, setIgnoredPeople } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
+  import { getPersonActions } from '#lib/services/person.service.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
+  import type { PersonResponseDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
+  import { mdiAccountOff } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { SvelteMap } from 'svelte/reactivity';
   import { page as routePage } from '$app/state';
   import PeopleTabs from '../PeopleTabs.svelte';
+  import { showPersonMenu } from '../person-menu.ts';
   import Album from './Evidence.svelte';
   import {
     directory,
@@ -39,6 +45,39 @@
   const me = $derived(people.has(prefs.self) ? prefs.self : '');
   let picking = $state(false);
   let picked = $state.raw<string[]>([]);
+  function removePerson(id: string) {
+    const next = new SvelteMap(people);
+    next.delete(id);
+    people = next;
+    picked = picked.filter((value) => value !== id);
+    trail = trail.filter((view) => view.source !== id);
+    if (id === source || id === prefs.self) home();
+    else if (selected === id || endpoint === id) dismiss();
+    page = Math.min(page, Math.max(0, Math.ceil(matches.length / 20) - 1));
+  }
+  function onPersonUpdate(updated: PersonResponseDto) {
+    if (!people.has(updated.id)) return;
+    if (updated.isHidden) removePerson(updated.id);
+    else people = new SvelteMap(people).set(updated.id, updated);
+  }
+  function menu(event: MouseEvent, id: string) {
+    const entry = people.get(id);
+    if (!entry) return;
+    const { Edit, HidePerson } = getPersonActions($t, entry);
+    const ignore = {
+      title: $t('ignore_people'),
+      icon: mdiAccountOff,
+      onAction: async () => {
+        try {
+          await setIgnoredPeople([id], true);
+          removePerson(id);
+        } catch {
+          toastManager.danger($t('errors.unable_to_save_settings'));
+        }
+      },
+    };
+    return showPersonMenu(event, [Edit, ignore, HidePerson], $t('show_person_options'));
+  }
   function togglePicker() {
     picking = !picking;
     picked = picking && selected ? (endpoint ? [endpoint, selected] : [selected]) : [];
@@ -306,6 +345,7 @@
   }
 </script>
 
+<OnEvents {onPersonUpdate} />
 <UserPageLayout title={$t('people')}>
   <PeopleTabs graph />
   {#if status === 'loading'}<p role="status">{$t('loading')}…</p>
@@ -473,6 +513,7 @@
               class:chosen={picking ? picked.includes(n.id) : !!n.id && n.id === selected}
               aria-pressed={picking ? picked.includes(n.id) : undefined}
               data-node={n.id}
+              oncontextmenu={(event) => menu(event, n.id)}
               title={p ? name(n.id) : $t('people_graph.me')}
               style:left={n.x / 6.4 + '%'}
               style:top={n.y / 6.4 + '%'}
@@ -524,7 +565,12 @@
             <div class="row chips">
               {#each picked as id (id)}
                 {const entry = $derived(people.get(id))}
-                {#if entry}<button type="button" data-picked={id} onclick={() => togglePerson(id)}>
+                {#if entry}<button
+                    type="button"
+                    data-picked={id}
+                    oncontextmenu={(event) => menu(event, id)}
+                    onclick={() => togglePerson(id)}
+                  >
                     <img src={getPeopleThumbnailUrl(entry)} alt="" />{id === me ? $t('people_graph.me') : name(id)} ×
                   </button>{/if}
               {/each}
@@ -537,7 +583,12 @@
           </div>{/if}
         {#if person}
           <div class="profile">
-            <img src={getPeopleThumbnailUrl(person)} alt="" />
+            <button
+              type="button"
+              aria-label={$t('show_person_options')}
+              oncontextmenu={(event) => menu(event, person.id)}
+              onclick={(event) => menu(event, person.id)}><img src={getPeopleThumbnailUrl(person)} alt="" /></button
+            >
             <div>
               <a
                 class="link"
@@ -659,6 +710,7 @@
                   class:active={picked.includes(id)}
                   aria-pressed={picking ? picked.includes(id) : undefined}
                   data-person={id}
+                  oncontextmenu={(event) => menu(event, id)}
                   onclick={() => choose(id)}
                 >
                   <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{name(id)}</span>
