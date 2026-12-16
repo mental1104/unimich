@@ -1,3 +1,8 @@
+2026-12-16 | Web 人物头像随浏览器缩放
+- 来源 dev a5016ccc6，沿用官方 v3.4.2，未同步上游。PeopleInfiniteScroll 的默认网格从固定断点列数改为按可用宽度自动排入 10rem 卡片，窄屏保留双列。应用于人物目录和显示隐藏管理，保留自定义分组、排序、分页及合并选择器独立布局。无服务端、API、SDK、数据库或原生端变更。
+- Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check 和 Chromium 模拟接口人物测试 17 项通过，people.spec.ts 新增宽屏列数、头像直径和窄屏边界断言。Chrome for Testing 148.0.7778.96 在 1440×950 窗口、44 个合成人物下调用浏览器缩放，125/100/90/80/67/50% 的头像直径约从 192/143/100/105/111/119 变为 176/140/128/113/94/70 像素。Safari、真实账号未验证。
+- NAS Web 入口 6bdf47acc950，重启原 API 后健康、入口与构建一致，匿名人物接口返回 401。清理约 249 MiB 隔离构建和传输包，保留共享依赖和测试记录。若布局异常，恢复 web-avatar-zoom-20261216/previous.tar.gz 并重启原 API。
+
 2026-12-16 | Web 人像构图详情与焦距切换
 - 来源 dev cb5647466，沿用官方 v3.4.2，未同步上游。保留 Fork 摄影分析，ExampleStage、PhotographyResearch 及单站位 SearchResults 经 GalleryViewer 等入口传递构图上下文，AssetViewer、PhotoViewer 和 photo-review 按照片复用样片证据、默认开构图线。PortraitBoard、PortraitZoom 保留焦距控件，应用前预取，按用户、抽样轮次和条件复用 30 秒。API、SDK、数据库和原生端不变。
 - Web 3.4.2 生产构建、Prettier、ESLint、tsc、svelte-check 通过，含 photography-research.spec.ts 的 Chromium 模拟接口测试 21 项通过。Mac mini 单浏览器模拟统计请求延迟 750 ms，点击至封面可见（含 60 ms 检查等待），57–60、58–60、57–60 mm 单次依序由 873/874/865 变为 877/878/101 ms，末次无请求，控件全程可用。提前悬停 400 ms 后点击首轮等待 393 ms。未证实首次直点提速，真实账号、Safari 和原生端未验证。

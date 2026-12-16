@@ -120,3 +120,34 @@ test('right-click sets the current person’s portrait from the clicked photo on
   await expect(page).toHaveURL(Route.viewPerson(person));
   expect(api.updatePerson.calls).toHaveLength(1);
 });
+
+test('zooming out fits more people per row without stretching their portraits', async ({ page, api, data }) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  data.addPeople(Array.from({ length: 24 }, (_, i) => factory.person({ name: 'Person ' + i })));
+  const initial = page.viewportSize()!;
+  try {
+    await page.goto(Route.people());
+    const portraits = page.locator('[data-order-id] img');
+    await expect(portraits.first()).toBeVisible();
+    const measure = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 });
+      return portraits.evaluateAll((images) => {
+        const boxes = images.map((image) => image.getBoundingClientRect());
+        return {
+          diameter: boxes[0].width,
+          columns: boxes.filter((box) => box.top === boxes[0].top).length,
+          right: Math.max(...boxes.map((box) => box.right)),
+        };
+      });
+    };
+    const desktop = await measure(1800);
+    const wide = await measure(2400);
+    expect(wide.diameter).toBeCloseTo(desktop.diameter, 0);
+    expect(wide.columns).toBeGreaterThan(desktop.columns);
+    const narrow = await measure(360);
+    expect(narrow.columns).toBe(2);
+    expect(narrow.right).toBeLessThanOrEqual(360);
+  } finally {
+    await page.setViewportSize(initial);
+  }
+});

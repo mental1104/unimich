@@ -14,7 +14,7 @@
   }
 
   let {
-    gridClass = 'grid w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-10',
+    gridClass = 'grid w-full grid-cols-[repeat(auto-fill,min(10rem,calc(50%_-_0.125rem)))] justify-around gap-1',
     people,
     directory = false,
     onMove,
