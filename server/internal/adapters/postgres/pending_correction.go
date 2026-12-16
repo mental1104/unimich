@@ -33,6 +33,7 @@ var (
 type pendingFile struct {
 	domain.PendingPlan
 	Checksum, SHA256 []byte
+	LockedReceipt    []byte
 	Stage            string
 	TransferStage    string
 	Library          string
@@ -127,15 +128,30 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
  WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
  AND value->>'phase'='embedded' AND value#>>'{plan,afterChecksum}'=encode($2::bytea,'hex') FOR UPDATE`, c.AssetID, f.Checksum).Scan(&f.Stage)
 	if errors.Is(err, pgx.ErrNoRows) {
-		var ok bool
-		err = tx.QueryRow(ctx, `SELECT status='skipped' AND "errorMessage"='TIMELINE_EXIF_PRESENT'
- FROM fork_asset_task_status WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&ok)
-		if err != nil || !ok {
+		var status, reason string
+		err = tx.QueryRow(ctx, `SELECT status, coalesce("errorMessage",'')
+ FROM fork_asset_task_status WHERE "assetId"=$1 AND "taskName"='timeline-date-freeze' FOR UPDATE`, c.AssetID).Scan(&status, &reason)
+		if err != nil {
 			return f, errPendingCorrection
 		}
-		// 行锁等待结束后用新快照确认没有任何待恢复的日期记录。
-		err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, c.AssetID).Scan(&ok)
-		if err != nil || !ok {
+		if status == "skipped" && reason == "TIMELINE_EXIF_PRESENT" {
+			// 行锁等待结束后用新快照确认没有任何待恢复的日期记录。
+			var ok bool
+			err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM asset_metadata WHERE "assetId"=$1 AND key='fork.timeline-date-freeze')`, c.AssetID).Scan(&ok)
+			if err != nil || !ok {
+				return f, errPendingCorrection
+			}
+		} else if status == "completed" && reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" {
+			// 只接受无发布计划、无共享回执且原片摘要仍一致的日期锁。
+			err = tx.QueryRow(ctx, `SELECT value FROM asset_metadata
+ WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'
+ AND value->>'phase'='locked' AND jsonb_typeof(value->'date')='object'
+ AND jsonb_typeof(value->'previous')='object' AND value#>>'{previous,contentChecksum}'=encode($2::bytea,'hex')
+ AND value - 'version' - 'phase' - 'date' - 'previous' = '{}'::jsonb FOR UPDATE`, c.AssetID, f.Checksum).Scan(&f.LockedReceipt)
+			if err != nil {
+				return f, errPendingCorrection
+			}
+		} else {
 			return f, errPendingCorrection
 		}
 	} else if err != nil {
@@ -176,7 +192,11 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	if err != nil || !safe {
 		return f, errPendingCorrection
 	}
-	digest := sha256.Sum256([]byte(strings.Join([]string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage}, "\x00")))
+	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage}
+	if f.LockedReceipt != nil {
+		proofParts = append(proofParts, string(f.LockedReceipt))
+	}
+	digest := sha256.Sum256([]byte(strings.Join(proofParts, "\x00")))
 	f.Proof = hex.EncodeToString(digest[:])
 	return f, nil
 }
