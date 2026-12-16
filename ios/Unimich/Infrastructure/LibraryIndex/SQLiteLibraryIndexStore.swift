@@ -926,9 +926,99 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
         return asset
     }
 
+    /// 每次只读一个月。网络等待期间不持有写事务，所有月份和游标最后一起发布。
+    private var collectionRefreshes: [String: UUID] = [:]
+
+    func refreshCollectionTimeline(_ catalog: LibraryTimelineCatalog, key: String, scope: MediaAccountScope,
+                                   reviewing buckets: [TimelineBucketSummary], removing: Set<TimelineBucketID>,
+                                   load: @Sendable (TimelineBucketSummary) async throws -> [TimelineAssetSummary],
+                                   validate: @Sendable () async throws -> Void) async throws
+    {
+        let owner = UUID()
+        let token = scope.cacheNamespace + "|" + key
+        collectionRefreshes[token] = owner
+        defer {
+            if collectionRefreshes[token] == owner {
+                collectionRefreshes[token] = nil
+            }
+        }
+        var pending = CollectionWrites()
+        for bucket in buckets {
+            try Task.checkCancellation()
+            let assets = try await load(bucket)
+            try Task.checkCancellation()
+            guard collectionRefreshes[token] == owner else { throw TimelineReadError.staleGeneration }
+            try planCollectionMonth(assets, key: key, bucket: bucket.id, scope: scope, database: preparedDatabase(scope: scope)) {
+                try pending.append($0)
+            }
+        }
+        try await validate()
+        guard collectionRefreshes[token] == owner else { throw TimelineReadError.staleGeneration }
+        try publishCollectionTimeline(catalog, key: key, scope: scope, removing: removing) { db in
+            try pending.replay { try applyCollectionWrite($0, key: key, scope: scope, database: db) }
+        }
+    }
+
+    private nonisolated enum CollectionWrite: Codable {
+        case month(TimelineBucketID, clear: Bool)
+        case remove(TimelineBucketID, String)
+        indirect case insert(TimelineBucketID, Int, TimelineAssetSummary)
+    }
+
+    /// 常规复查只保留差量。首次建库或大量改序时使用匿名临时文件，关闭或进程退出即释放。
+    private nonisolated struct CollectionWrites {
+        private var buffer: [CollectionWrite] = []
+        private var file: FileHandle?
+        private var sizes: [Int] = []
+
+        mutating func append(_ change: CollectionWrite) throws {
+            buffer.append(change)
+            guard buffer.count == 1024 else { return }
+            try Task.checkCancellation()
+            if file == nil {
+                var path = Array(FileManager.default.temporaryDirectory.appendingPathComponent("collection-XXXXXX").path.utf8CString)
+                let fd = mkstemp(&path)
+                guard fd >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+                file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+                guard unlink(path) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            }
+            guard let file else { throw CocoaError(.fileWriteUnknown) }
+            let bytes = try JSONEncoder().encode(buffer)
+            try file.write(contentsOf: bytes)
+            sizes.append(bytes.count)
+            buffer.removeAll(keepingCapacity: true)
+        }
+
+        func replay(_ apply: (CollectionWrite) throws -> Void) throws {
+            if let file {
+                try file.seek(toOffset: 0)
+                for size in sizes {
+                    try Task.checkCancellation()
+                    guard let bytes = try file.read(upToCount: size), bytes.count == size else { throw CocoaError(.fileReadCorruptFile) }
+                    for change in try JSONDecoder().decode([CollectionWrite].self, from: bytes) {
+                        try apply(change)
+                    }
+                }
+            }
+            try buffer.forEach(apply)
+        }
+    }
+
     func saveCollectionTimeline(_ catalog: LibraryTimelineCatalog, key: String, scope: MediaAccountScope,
                                 replacing: [TimelineBucketID: [TimelineAssetSummary]], removing: Set<TimelineBucketID>) throws
     {
+        try publishCollectionTimeline(catalog, key: key, scope: scope, removing: removing) { db in
+            for (bucket, assets) in replacing {
+                try Task.checkCancellation()
+                try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db)
+            }
+        }
+    }
+
+    private func publishCollectionTimeline(_ catalog: LibraryTimelineCatalog, key: String, scope: MediaAccountScope,
+                                           removing: Set<TimelineBucketID>, write: (SQLiteConnection) throws -> Void) throws
+    {
+        collectionRefreshes[scope.cacheNamespace + "|" + key] = nil
         try Task.checkCancellation()
         let db = try preparedDatabase(scope: scope)
         let catalogArguments: [SQLiteValue] = [.text(scope.cacheNamespace), .text(key)]
@@ -937,10 +1027,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                 try db.execute("DELETE FROM library_months WHERE scope=? AND catalog_key=? AND bucket=?",
                                catalogArguments + [.text(bucket.rawValue)])
             }
-            for (bucket, assets) in replacing {
-                try Task.checkCancellation()
-                try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db)
-            }
+            try write(db)
             try db.execute("""
             INSERT INTO library_timelines(scope,catalog_key,payload) VALUES(?,?,?)
             ON CONFLICT(scope,catalog_key) DO UPDATE SET payload=excluded.payload
@@ -953,6 +1040,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     func saveCollectionMonth(_ assets: [TimelineAssetSummary], key: String, bucket: TimelineBucketID, scope: MediaAccountScope) throws {
         try Task.checkCancellation()
         let db = try preparedDatabase(scope: scope)
+        collectionRefreshes[scope.cacheNamespace + "|" + key] = nil
         try db.transaction {
             try replaceCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db)
             try Task.checkCancellation()
@@ -962,57 +1050,90 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     private func replaceCollectionMonth(_ assets: [TimelineAssetSummary], key: String, bucket: TimelineBucketID,
                                         scope: MediaAccountScope, database db: SQLiteConnection) throws
     {
+        try planCollectionMonth(assets, key: key, bucket: bucket, scope: scope, database: db) {
+            try applyCollectionWrite($0, key: key, scope: scope, database: db)
+        }
+    }
+
+    private func planCollectionMonth(_ assets: [TimelineAssetSummary], key: String, bucket: TimelineBucketID,
+                                     scope: MediaAccountScope, database db: SQLiteConnection, emit: (CollectionWrite) throws -> Void) throws
+    {
         func matches<T: Decodable & Equatable>(_ type: T.Type, _ payload: String?, _ expected: T?) -> Bool {
             guard let payload else { return expected == nil }
             guard let value = try? Self.decode(type, from: payload) else { return false }
             return value == expected
         }
-        func placeKey(_ asset: TimelineAssetSummary) -> String? {
-            key == LibraryIndexCard.places.timelineKey && (asset.mediaKind == .image || asset.mediaKind == .video)
-                ? asset.place?.directoryID : nil
-        }
         let values: [SQLiteValue] = [.text(scope.cacheNamespace), .text(key), .text(bucket.rawValue)]
-        try db.execute("INSERT OR IGNORE INTO library_months(scope,catalog_key,bucket) VALUES(?,?,?)", values)
         // 最近添加的单月可能有数万项。只取出需要替换的 ID，不在内存中复制整月对象。
-        var retained = Set<Int>()
-        if Set(assets.lazy.map(\.id)).count == assets.count {
-            let obsolete: [String?] = try db.query("""
-            SELECT m.asset_id,m.position,m.place_key,m.stack_payload,m.place_payload,a.payload
-            FROM library_assets m LEFT JOIN catalog_assets a ON a.scope=m.scope AND a.asset_id=m.asset_id
-            WHERE m.scope=? AND m.catalog_key=? AND m.bucket=?
-            """, values) { row in
-                try Task.checkCancellation()
-                let id = row.text(0)
-                let position = row.int(1)
-                guard assets.indices.contains(position), assets[position].id == id else { return id }
-                var canonical = assets[position]
-                let stack = canonical.stack
-                canonical.stack = nil
-                guard row.optionalText(2) == placeKey(canonical),
-                      let payload = row.optionalText(5),
-                      (try? Self.decode(TimelineAssetSummary.self, from: payload)) == canonical,
-                      matches(TimelineStackSummary.self, row.optionalText(3), stack),
-                      matches(TimelinePlace.self, row.optionalText(4), canonical.place)
-                else { return id }
-                retained.insert(position)
-                return nil
+        var retained = Array(repeating: false, count: assets.count)
+        var obsolete: [String] = []
+        let _: [Void] = try db.query("""
+        SELECT m.asset_id,m.position,m.place_key,m.stack_payload,m.place_payload,a.payload
+        FROM library_assets m LEFT JOIN catalog_assets a ON a.scope=m.scope AND a.asset_id=m.asset_id
+        WHERE m.scope=? AND m.catalog_key=? AND m.bucket=?
+        """, values) { row in
+            try Task.checkCancellation()
+            let id = row.text(0)
+            let position = row.int(1)
+            guard assets.indices.contains(position), assets[position].id == id else {
+                obsolete.append(id)
+                return
             }
-            for case let id? in obsolete {
-                try Task.checkCancellation()
-                try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=? AND asset_id=?", values + [.text(id)])
+            var canonical = assets[position]
+            let stack = canonical.stack
+            canonical.stack = nil
+            guard row.optionalText(2) == collectionPlaceKey(canonical, key: key),
+                  let payload = row.optionalText(5),
+                  (try? Self.decode(TimelineAssetSummary.self, from: payload)) == canonical,
+                  matches(TimelineStackSummary.self, row.optionalText(3), stack),
+                  matches(TimelinePlace.self, row.optionalText(4), canonical.place)
+            else {
+                obsolete.append(id)
+                return
             }
-        } else {
-            // 重复 ID 保持原有的首个位置和按版本写入共享摘要的顺序。
-            try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=?", values)
+            retained[position] = true
         }
-        for (position, asset) in assets.enumerated() where !retained.contains(position) {
-            if position.isMultiple(of: 128) {
+        // 匹配项由数据库主键保证唯一，只在有未匹配位置时检查服务端是否发来重复 ID。
+        let duplicates = retained.contains(false) && Set(assets.lazy.map(\.id)).count != assets.count
+        try emit(.month(bucket, clear: duplicates))
+        if !duplicates {
+            for id in obsolete {
                 try Task.checkCancellation()
+                try emit(.remove(bucket, id))
             }
+        }
+        // 重复 ID 保持原有的首个位置和按版本写入共享摘要的顺序。
+        for (position, asset) in assets.enumerated() where duplicates || !retained[position] {
+            try Task.checkCancellation()
+            try emit(.insert(bucket, position, asset))
+        }
+    }
+
+    private func collectionPlaceKey(_ asset: TimelineAssetSummary, key: String) -> String? {
+        key == LibraryIndexCard.places.timelineKey && (asset.mediaKind == .image || asset.mediaKind == .video)
+            ? asset.place?.directoryID : nil
+    }
+
+    private func applyCollectionWrite(_ change: CollectionWrite, key: String, scope: MediaAccountScope, database db: SQLiteConnection) throws {
+        func arguments(_ bucket: TimelineBucketID) -> [SQLiteValue] {
+            [.text(scope.cacheNamespace), .text(key), .text(bucket.rawValue)]
+        }
+        try Task.checkCancellation()
+        switch change {
+        case let .month(bucket, clear):
+            let values = arguments(bucket)
+            try db.execute("INSERT OR IGNORE INTO library_months(scope,catalog_key,bucket) VALUES(?,?,?)", values)
+            if clear {
+                try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=?", values)
+            }
+        case let .remove(bucket, id):
+            try db.execute("DELETE FROM library_assets WHERE scope=? AND catalog_key=? AND bucket=? AND asset_id=?", arguments(bucket) + [.text(id)])
+        case let .insert(bucket, position, asset):
+            let values = arguments(bucket)
             var canonical = asset
             canonical.stack = nil
             try saveCanonicalAsset(canonical, scope: scope, database: db)
-            let place = placeKey(asset)
+            let place = collectionPlaceKey(asset, key: key)
             try db.execute("""
             INSERT OR IGNORE INTO library_assets(scope,catalog_key,bucket,asset_id,position,place_key,stack_payload,place_payload)
             VALUES(?,?,?,?,?,?,?,?)
@@ -2773,6 +2894,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     func removeAccount(namespace: String) async throws {
         guard AccountStorageLayout.isValidNamespace(namespace) else { throw CancellationError() }
         removedNamespaces.insert(namespace)
+        collectionRefreshes = collectionRefreshes.filter { !$0.key.hasPrefix(namespace + "|") }
         if activeNamespace == namespace {
             connection = nil
             activeNamespace = nil

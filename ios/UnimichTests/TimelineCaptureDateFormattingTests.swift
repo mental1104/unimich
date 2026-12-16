@@ -121,6 +121,36 @@ struct TimelineCaptureDateFormattingTests {
             #expect(await source.requestedBuckets == [november, october])
         }
 
+        @Test func collectionReadBudgetDropsOversizedMonthsAndExpiresWithoutAnotherRead() async throws {
+            let first = TimelineBucketID(rawValue: "2026-09-01")
+            let second = TimelineBucketID(rawValue: "2026-10-01")
+            let large = TimelineBucketID(rawValue: "2026-11-01")
+            let asset = try Self.asset(instant: "2026-09-20T00:00:00Z", offset: 0)
+            let query = LibraryAssetCollection.recentlyAdded.query
+            let source = OpeningTimelineTestReader(summaries: [], assets: [first: [asset], second: [asset, asset], large: [asset, asset, asset]])
+            let perAsset = MemoryLayout<TimelineAssetSummary>.stride + asset.id.utf8.count + asset.ownerID.utf8.count
+            let reader = LibraryOpeningBuckets(source: source, query: query, byteLimit: 2 * perAsset)
+            _ = try await reader.assets(in: first, query: query)
+            _ = try await reader.assets(in: second, query: query)
+            #expect(await reader.retainedBytes == 2 * perAsset)
+            _ = try await reader.assets(in: large, query: query)
+            _ = try await reader.assets(in: large, query: query)
+            _ = try await reader.assets(in: second, query: query)
+            _ = try await reader.assets(in: first, query: query)
+            #expect(await source.requestedBuckets == [first, second, large, large, first])
+            await reader.invalidateCompletedReads()
+            #expect(await reader.retainedBytes == 0)
+
+            let short = LibraryOpeningBuckets(source: source, query: query, lifetime: .milliseconds(80))
+            _ = try await short.assets(in: first, query: query)
+            #expect(await short.retainedBytes > 0)
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while await short.retainedBytes != 0, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(await short.retainedBytes == 0)
+        }
+
         @MainActor @Test func recentlyTakenAndPlacesShareReadsByFullQuery() async throws {
             let month = TimelineBucketID(rawValue: "2026-10-01")
             let taken = LibraryAssetCollection.recentlyTaken.query

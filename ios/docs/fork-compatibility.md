@@ -1,3 +1,10 @@
+## 2026-12-16 iOS 分月复查图库分类并主动释放已完成的读取结果
+- 基于 dev 05277343c，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。LibraryCollectionTimeline 的 LibraryOpeningBuckets 保留同查询并发合并，已完成的月份按每个查询最多 3 个月和估算 2 MiB 限制，超额大月不驻留，60 秒到时主动回收。估算包含数组和字符串内容，不是进程总内存上限。LibraryCollectionIndexController 与 SQLiteLibraryIndexStore 按原顺序逐月比对，匹配位置只存布尔标记，变化累计每 1024 条写入已解除目录链接的临时文件。网络读取不持有写事务，最后校验账号和任务，差量、移除和游标同事务发布。未更改复查范围、服务端、协议、数据库结构或原片。
+- LibraryIndexStoreTests 与 TimelineCaptureDateFormattingTests 覆盖跨批回放、后续月断网、SQLite 失败回滚与重试、旧任务失效、取消、重复 ID、共享读取、超额淘汰与主动过期。Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 24 组 297 项通过，SwiftFormat 5 文件通过。
+- Mac mini M6 24 GiB 内置 SSD，iPhone 17e 模拟器独立热库，单账号串行复查 757/10310/52253/73820 条合成图片摘要，无改动，含发布不含建库。三次耗时 2375/2306/2106 → 1538/2623/2232 ms，按中位耗时约 5.95 万 → 6.14 万项/秒。进程 CPU 中位 1911 → 1726 ms，完成时物理占用中位 211.9 → 163.8 MiB，完成时 RSS 中位 552.6 → 499.7 MiB，测试进程累计峰值 RSS 596.7 → 582.7 MiB，截断后 WAL 帧 1/0/1 → 1/1/0。计时有波动，未证明持续提速。
+- iPhone 18 Pro 模拟器已登录账号保留原缓存，静置至分类复查成功后再观察约 70 秒。旧版主时间线 157986 → 157988 项，新版前后均 157988 项。进程末 10 次平均物理占用 207.8 → 97.2 MiB，峰值 241.6 → 147.7 MiB。两轮历时 120/134 秒，读取 1144/974 MiB，写入 195/48 MiB，缓存、后台活动和实际数据不同，不能直接归因。iPad Pro 13 英寸 M5 模拟器仅用小型测试图库查看启动布局。
+- 复用模拟器 1.9 GiB 和设备 1.5 GiB DerivedData，移除临时基准测试代码，交付目录保留 139 MiB 签名包与验证记录。真机包 UUID 96D39DC6-EB09-3181-8910-50411AE8BCC5 深度签名校验通过，iPhone 15 Pro 和 iPad Pro 11 英寸第四代均确认原位替换，iPhone 启动后核对到新版进程，iPad 锁定未核验启动。仍需读取单月完整网络结果，大批改序会有临时磁盘开销，未验证真机温升、实际弱网和满盘行为。若出现分类缺项或回滚异常，回退本提交并原位安装上一版，保留原索引与缓存。
+
 ## 2026-12-16 iOS 降低首页静置预热与图库分类复查写入
 - 基于 dev 991ab59ad，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。LibraryIndexController 对分页图库自动预热在电池或未知供电且预热与静置均满 30 秒后，将常温每批间隔从 1 秒延到 3 秒，轻微升温延到 5 秒。自动分页进度整表统计从 5 秒延到 60 秒，保持可见请求优先、手动缓存、充电节奏和完成核对。SQLiteLibraryIndexStore 仍复核月份，事务内按位置、资产标识、共享摘要、叠图、地点核对并跳过不变行，重复标识沿用原处理。未改服务端、协议、数据库结构和原片。
 - LiveDeviceAcceptanceProbe 与 TimelineScrollPerformanceDiagnostics 增加 Debug 往返长测和按分钟统计。LibraryIndexSynchronizationTests、LibraryIndexStoreTests 覆盖节流边界、禁止重写未变行、等量替换、叠图、同版本元数据、改序和失败回滚。Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 25 组 362 项通过，SwiftFormat 6 文件通过。

@@ -54,14 +54,18 @@ final class LibraryCameraCoverage {
 /// Share raw reads between Library consumers of one exact timeline query.
 actor LibraryOpeningBuckets: TimelineReading {
     static let monthLimit = 3
-    static let lifetime: Duration = .seconds(60)
+    private let lifetime: Duration
+    private let byteLimit: Int
+    private var expiryTask: Task<Void, Never>?
+    private var expiryDeadline: ContinuousClock.Instant?
 
     private struct Read<Value: Sendable> {
         let task: Task<Value, Error>
-        var finishedAt: ContinuousClock.Instant?
+        var expiresAt: ContinuousClock.Instant?
+        var bytes = 0
 
         var isFresh: Bool {
-            finishedAt.map { ContinuousClock.now - $0 < LibraryOpeningBuckets.lifetime } ?? true
+            expiresAt.map { ContinuousClock.now < $0 } ?? true
         }
     }
 
@@ -73,7 +77,11 @@ actor LibraryOpeningBuckets: TimelineReading {
     private var months: [TimelineBucketID: Read<[TimelineAssetSummary]>] = [:]
     private var generation: UInt64?
 
-    init(source: any TimelineReading, query: TimelineQuery, readsCatalog: Bool = true) {
+    init(source: any TimelineReading, query: TimelineQuery, readsCatalog: Bool = true,
+         byteLimit: Int = 2 * 1024 * 1024, lifetime: Duration = .seconds(60))
+    {
+        self.byteLimit = max(0, byteLimit)
+        self.lifetime = lifetime
         self.source = source
         self.query = query
         self.readsCatalog = readsCatalog
@@ -96,7 +104,8 @@ actor LibraryOpeningBuckets: TimelineReading {
             let value = try await task.value
             try await validate(generation)
             if summaries?.task == task {
-                summaries?.finishedAt = .now
+                summaries?.expiresAt = .now.advanced(by: lifetime)
+                scheduleExpiry()
             }
             return value
         } catch {
@@ -124,12 +133,24 @@ actor LibraryOpeningBuckets: TimelineReading {
             let value = try await task.value
             try await validate(generation)
             if months[bucket]?.task == task {
-                months[bucket]?.finishedAt = .now
-                let completed = months.compactMap { id, read in read.finishedAt.map { (id, $0) } }
-                    .sorted { $0.1 > $1.1 }
-                for (id, _) in completed.dropFirst(Self.monthLimit) {
-                    months[id] = nil
+                // 大月份仍合并并发请求，但完成后不让 Task 长期持有整月结果。
+                guard let bytes = estimatedBytes(value) else {
+                    months[bucket] = nil
+                    return value
                 }
+                months[bucket]?.expiresAt = .now.advanced(by: lifetime)
+                months[bucket]?.bytes = bytes
+                let completed = months.compactMap { id, read in read.expiresAt.map { (id: id, deadline: $0, bytes: read.bytes) } }
+                    .sorted { $0.deadline > $1.deadline }
+                var remaining = byteLimit
+                for (index, item) in completed.enumerated() {
+                    if index >= Self.monthLimit || item.bytes > remaining {
+                        months[item.id] = nil
+                    } else {
+                        remaining -= item.bytes
+                    }
+                }
+                scheduleExpiry()
             }
             return value
         } catch {
@@ -144,6 +165,54 @@ actor LibraryOpeningBuckets: TimelineReading {
         []
     }
 
+    /// 估算数组和字符串，不为测量重新编码，也不遍历明显超预算的大月。
+    private func estimatedBytes(_ assets: [TimelineAssetSummary]) -> Int? {
+        var bytes = assets.count * MemoryLayout<TimelineAssetSummary>.stride
+        guard bytes <= byteLimit else { return nil }
+        for asset in assets {
+            bytes += asset.id.utf8.count + asset.ownerID.utf8.count
+            bytes += asset.livePhotoVideoID?.utf8.count ?? 0
+            bytes += asset.stack?.id.utf8.count ?? 0
+            bytes += asset.projectionType?.utf8.count ?? 0
+            bytes += asset.thumbhash?.utf8.count ?? 0
+            bytes += asset.place?.city?.utf8.count ?? 0
+            bytes += asset.place?.country?.utf8.count ?? 0
+            bytes += asset.deviceIdentity?.localID.utf8.count ?? 0
+            bytes += asset.deviceIdentity?.remoteID?.utf8.count ?? 0
+            guard bytes <= byteLimit else { return nil }
+        }
+        return bytes
+    }
+
+    private func scheduleExpiry() {
+        let next = (months.values.compactMap(\.expiresAt) + [summaries?.expiresAt].compactMap(\.self)).min()
+        guard next != expiryDeadline else { return }
+        expiryTask?.cancel()
+        expiryDeadline = next
+        guard let next else { return }
+        expiryTask = Task { [weak self] in
+            do {
+                try await Task.sleep(until: next, clock: .continuous)
+            } catch { return }
+            await self?.expireCompletedReads()
+        }
+    }
+
+    private func expireCompletedReads() {
+        guard !Task.isCancelled else { return }
+        if summaries?.isFresh == false {
+            summaries = nil
+        }
+        months = months.filter(\.value.isFresh)
+        scheduleExpiry()
+    }
+
+    #if DEBUG
+        var retainedBytes: Int {
+            months.values.reduce(0) { $0 + $1.bytes }
+        }
+    #endif
+
     private var wantsRefresh: Bool {
         refreshUntil.map { $0 > .now } ?? false
     }
@@ -152,13 +221,14 @@ actor LibraryOpeningBuckets: TimelineReading {
         if readsCatalog, let repository = source as? ImmichTimelineRepository,
            LibraryIndexCard.timelineKey(for: query) != nil
         {
-            refreshUntil = .now.advanced(by: Self.lifetime)
+            refreshUntil = .now.advanced(by: lifetime)
             await repository.collectionNetworkReader(for: query).invalidateCompletedReads()
         }
-        if summaries?.finishedAt != nil {
+        if summaries?.expiresAt != nil {
             summaries = nil
         }
-        months = months.filter { $0.value.finishedAt == nil }
+        months = months.filter { $0.value.expiresAt == nil }
+        scheduleExpiry()
     }
 
     private func prepareRead() async throws -> UInt64? {
@@ -175,6 +245,7 @@ actor LibraryOpeningBuckets: TimelineReading {
                 read.task.cancel()
             }
             months.removeAll()
+            scheduleExpiry()
         }
         return current
     }

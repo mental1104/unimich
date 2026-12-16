@@ -238,19 +238,21 @@ final class LibraryCollectionIndexController {
         guard Set(summaries.map(\.id)).count == summaries.count else { throw TimelineReadError.invalidResponse }
         let delta = LibraryTimelineCatalog.delta(from: saved, summaries: summaries, rebuild: rebuild)
         monthsToCheck = delta.buckets.count
-        var replacing: [TimelineBucketID: [TimelineAssetSummary]] = [:]
-        for bucket in delta.buckets {
-            let assets = try await reader.assets(in: bucket.id, query: query)
-            try check(request)
-            guard !assets.isEmpty || bucket.assetCount == 0 else { throw TimelineReadError.invalidResponse }
-            replacing[bucket.id] = assets
-            checkedMonths += 1
-        }
         let removed = Set(saved?.summaries.map(\.id) ?? []).subtracting(summaries.map(\.id))
-        try await source.requireCollectionAccount(scope)
-        try check(request)
-        try await store.saveCollectionTimeline(.init(summaries: summaries, olderCursor: delta.cursor), key: key,
-                                               scope: scope, replacing: replacing, removing: removed)
+        try await store.refreshCollectionTimeline(.init(summaries: summaries, olderCursor: delta.cursor), key: key,
+                                                  scope: scope, reviewing: delta.buckets, removing: removed)
+        { [self] bucket in
+            let assets = try await reader.assets(in: bucket.id, query: query)
+            try await MainActor.run {
+                try check(request)
+                guard !assets.isEmpty || bucket.assetCount == 0 else { throw TimelineReadError.invalidResponse }
+                checkedMonths += 1
+            }
+            return assets
+        } validate: { [self] in
+            try await source.requireCollectionAccount(scope)
+            try await check(request)
+        }
     }
 
     private func syncDirectory(_ card: LibraryIndexCard, source: ImmichTimelineRepository,

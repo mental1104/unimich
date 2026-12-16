@@ -226,6 +226,88 @@ struct LibraryIndexStoreTests {
         #expect(cacheClearedSnapshot.syncState.lastCacheSyncAt == nil)
     }
 
+    @Test func collectionRefreshRespectsCancellationAndDuplicatePositions() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "owner")
+        let key = LibraryIndexCard.recentlyAdded.timelineKey
+        let bucket = TimelineBucketID(rawValue: "2026-09-01")
+        let a = Self.asset(id: "a").timelineAssetSummary
+        let b = Self.asset(id: "b").timelineAssetSummary
+        let catalog = LibraryTimelineCatalog(summaries: [.init(id: bucket, assetCount: 3)], olderCursor: 1)
+        try await store.saveCollectionMonth([b, a], key: key, bucket: bucket, scope: scope)
+        let load: @Sendable (TimelineBucketSummary) async throws -> [TimelineAssetSummary] = { _ in [a, a, b] }
+        let task = Task {
+            try await store.refreshCollectionTimeline(catalog, key: key, scope: scope, reviewing: catalog.summaries,
+                                                      removing: [], load: load)
+            {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == [b, a])
+        #expect(try await store.collectionTimeline(key, scope: scope) == nil)
+        try await store.refreshCollectionTimeline(catalog, key: key, scope: scope, reviewing: catalog.summaries,
+                                                  removing: [], load: load, validate: {})
+        #expect(try await store.collectionAssets(key, bucket: bucket, scope: scope) == [a, b])
+    }
+
+    @Test func collectionRefreshPublishesAllMonthsTogetherAndRollsBackAfterSpill() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "owner")
+        let key = LibraryIndexCard.recentlyAdded.timelineKey
+        let first = TimelineBucketID(rawValue: "2026-10-01")
+        let last = TimelineBucketID(rawValue: "2026-09-01")
+        let old = Self.asset(id: "old").timelineAssetSummary
+        let tail = Self.asset(id: "tail").timelineAssetSummary
+        let assets = (0 ..< 2050).map { Self.asset(id: "row-\($0)").timelineAssetSummary }
+        let buckets = [TimelineBucketSummary(id: first, assetCount: assets.count), .init(id: last, assetCount: 1)]
+        let next = LibraryTimelineCatalog(summaries: buckets, olderCursor: 2)
+        try await store.saveCollectionTimeline(.init(summaries: [.init(id: first, assetCount: 1)], olderCursor: 0),
+                                               key: key, scope: scope, replacing: [first: [old]], removing: [])
+        await #expect(throws: TimelineReadError.routeUnavailable) {
+            try await store.refreshCollectionTimeline(next, key: key, scope: scope, reviewing: buckets, removing: []) { bucket in
+                guard bucket.id == first else { throw TimelineReadError.routeUnavailable }
+                return assets
+            } validate: {}
+        }
+        #expect(try await store.collectionAssets(key, bucket: first, scope: scope) == [old])
+        #expect(try await store.collectionTimeline(key, scope: scope)?.olderCursor == 0)
+
+        let file = await store.databaseFiles(scope: scope).catalog
+        var handle: OpaquePointer?
+        defer { sqlite3_close(handle) }
+        try #require(sqlite3_open_v2(file.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        let sql = """
+        CREATE TRIGGER fail_tail BEFORE INSERT ON library_assets WHEN NEW.asset_id='tail'
+        BEGIN SELECT RAISE(ABORT,'rollback'); END;
+        """
+        try #require(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+        let load: @Sendable (TimelineBucketSummary) async throws -> [TimelineAssetSummary] = { $0.id == first ? assets : [tail] }
+        await #expect(throws: LibraryIndexStoreError.self) {
+            try await store.refreshCollectionTimeline(next, key: key, scope: scope, reviewing: buckets, removing: [], load: load, validate: {})
+        }
+        #expect(try await store.collectionAssets(key, bucket: first, scope: scope) == [old])
+        #expect(try await store.collectionAssets(key, bucket: last, scope: scope) == nil)
+        #expect(try await store.collectionTimeline(key, scope: scope)?.olderCursor == 0)
+        try #require(sqlite3_exec(handle, "DROP TRIGGER fail_tail", nil, nil, nil) == SQLITE_OK)
+        try await store.refreshCollectionTimeline(next, key: key, scope: scope, reviewing: buckets, removing: [], load: load, validate: {})
+        #expect(try await store.collectionAssets(key, bucket: first, scope: scope) == assets)
+        #expect(try await store.collectionAssets(key, bucket: last, scope: scope) == [tail])
+        #expect(try await store.collectionTimeline(key, scope: scope)?.olderCursor == 2)
+
+        await #expect(throws: TimelineReadError.staleGeneration) {
+            try await store.refreshCollectionTimeline(next, key: key, scope: scope, reviewing: [buckets[1]], removing: [first], load: load) {
+                try await store.saveCollectionMonth([old], key: key, bucket: last, scope: scope)
+            }
+        }
+        #expect(try await store.collectionAssets(key, bucket: last, scope: scope) == [old])
+        #expect(try await store.collectionAssets(key, bucket: first, scope: scope)?.count == assets.count)
+    }
+
     @Test func collectionMonthRetainsUnchangedRowsAndReconcilesSameCountChanges() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanup() }
