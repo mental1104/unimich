@@ -21,19 +21,24 @@ test('people graph keeps me centered and separates group suggestions from links'
   await page.route('**/api/fork/browse-preferences/people-headings?*', (route) =>
     route.fulfill({ json: { [a]: 'Family', [d]: 'Family' } }),
   );
+  let requests = 0;
   await page.route('**/api/fork/people/graph', (route) =>
-    route.fulfill({
-      json: [
-        { from: a, to: b, count: 7, events: 2, kind: 'together', photo: a },
-        { from: b, to: c, count: 1, events: 1, kind: 'near', photo: b, other: c },
-      ],
-    }),
+    ++requests === 1
+      ? route.fulfill({ status: 202, json: [] })
+      : route.fulfill({
+          json: [
+            { from: a, to: b, count: 7, events: 2, kind: 'together', photo: a },
+            { from: b, to: c, count: 1, events: 1, kind: 'near', photo: b, other: c },
+          ],
+        }),
   );
   await page.goto(Route.people());
   await page.getByText('people_graph.title', { exact: true }).click();
   const choose = (id: string) => page.locator('[data-person="' + id + '"]').click();
   await choose(a);
+  expect(requests).toBe(0);
   await page.getByText('people_graph.set').click();
+  await expect(page.getByText('people_graph.building')).toBeVisible();
   const center = page.locator('.center[data-node="' + a + '"]');
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
   await expect(page.locator('[data-edge]')).toHaveCount(2);
@@ -51,6 +56,13 @@ test('people graph keeps me centered and separates group suggestions from links'
   await choose(c);
   await expect(center).toHaveAttribute('style', /left: 50%.*top: 50%/);
   await expect(page.locator('.detail a[href^="/photos/"]')).toHaveCount(2);
+  await choose(c);
+  await page.getByText('people_graph.set').click();
+  await expect(page.locator('.center[data-node="' + c + '"]')).toHaveCount(1);
+  await choose(a);
+  await page.getByText('people_graph.set').click();
+  await expect(center).toHaveCount(1);
+  expect(requests).toBe(2);
   await page.reload();
   await expect(center).toHaveCount(1);
   await expect(page.locator('[data-edge]')).toHaveCount(3);

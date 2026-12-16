@@ -4058,7 +4058,9 @@
   "people_graph": {
     "title": "People graph",
     "me": "Me",
-    "bind": "Choose your portrait and select “Set as me”. Only you can set your identity.",
+    "bind": "Choose your portrait and select “Set as me” to start building connections.",
+    "building": "Building connections in the background. You can leave this page.",
+    "failed": "Could not load connections.",
     "set": "Set as me",
     "unset": "Unlink my portrait",
     "focus": "Exploring",

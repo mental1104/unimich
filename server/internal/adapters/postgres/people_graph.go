@@ -1,15 +1,16 @@
 package postgres
 
 import (
-	"context"
 	"github.com/mental1104/immich/server/internal/domain"
+	"slices"
+	"sort"
 )
 
 // 相簿中无人出镜的照片也参与计算间隔。分组、人物自定义排序均不参与推断。
 const graphPhotos = `WITH faces AS (
  SELECT f."assetId",array_agg(DISTINCT f."personGroupId"::text ORDER BY f."personGroupId"::text) ids
  FROM asset_face f JOIN person p ON p."personGroupId"=f."personGroupId" AND p."ownerId"=$1
- WHERE f."ownerId"=$1 AND f."deletedAt" IS NULL AND f."isVisible" AND f."assetVisibility"='timeline'
+ WHERE ($2::uuid[] IS NULL OR f."assetId"=ANY($2)) AND f."ownerId"=$1 AND f."deletedAt" IS NULL AND f."isVisible" AND f."assetVisibility"='timeline'
  AND f."assetDeletedAt" IS NULL AND NOT p."isHidden"
  AND f."personGroupId" NOT IN (SELECT pref.key::uuid FROM user_metadata m CROSS JOIN LATERAL jsonb_each_text(m.value) pref
  WHERE m."userId"=$1 AND m.key='fork-browse:people-ignored' AND pref.value='true')
@@ -17,24 +18,24 @@ const graphPhotos = `WITH faces AS (
 ), albums AS (
  SELECT aa."assetId",array_agg(aa."albumId"::text ORDER BY aa."albumId") ids FROM album_asset aa
  JOIN album l ON l.id=aa."albumId" AND l."deletedAt" IS NULL
- JOIN album_user au ON au."albumId"=l.id AND au."userId"=$1 GROUP BY 1
+ JOIN album_user au ON au."albumId"=l.id AND au."userId"=$1 WHERE ($2::uuid[] IS NULL OR aa."assetId"=ANY($2)) GROUP BY 1
 )
 SELECT a.id::text,extract(epoch from a."fileCreatedAt")::bigint,f.ids,l.ids
 FROM asset a LEFT JOIN faces f ON f."assetId"=a.id LEFT JOIN albums l ON l."assetId"=a.id
-WHERE a."ownerId"=$1 AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL
+WHERE ($2::uuid[] IS NULL OR a.id=ANY($2)) AND a."ownerId"=$1 AND a.visibility='timeline' AND a.status='active' AND a."deletedAt" IS NULL
 AND NOT a."isOffline" AND a.type='IMAGE' AND (f.ids IS NOT NULL OR l.ids IS NOT NULL)
 ORDER BY a."fileCreatedAt",a.id`
 
 type graphPhoto struct {
-	id             string
-	at             int64
-	people, albums []string
+	ID             string
+	At             int64
+	People, Albums []string
 }
 type graphBuilder struct {
-	recent map[string][]graphPhoto
-	index  map[[3]string]int
-	last   []int64
-	edges  []domain.PeopleEdge
+	recent      map[string][]graphPhoto
+	index       map[[3]string]int
+	first, last []int64
+	edges       []domain.PeopleEdge
 }
 
 func newGraphBuilder() *graphBuilder {
@@ -53,38 +54,39 @@ func (g *graphBuilder) add(p graphPhoto) {
 			i = len(g.edges)
 			g.index[key] = i
 			g.edges = append(g.edges, domain.PeopleEdge{From: a, To: b, Kind: kind})
+			g.first = append(g.first, p.At)
 			g.last = append(g.last, 0)
 		}
 		e := &g.edges[i]
-		if e.Photo == p.id {
+		if e.Photo == p.ID {
 			return
 		}
-		if e.Count == 0 || p.at-g.last[i] > 1800 {
+		if e.Count == 0 || p.At-g.last[i] > 1800 {
 			e.Events++
 		}
-		g.last[i] = p.at
+		g.last[i] = p.At
 		e.Count++
-		e.Photo = p.id
+		e.Photo = p.ID
 		e.Other = other
 	}
-	for i, a := range p.people {
-		for _, b := range p.people[i+1:] {
+	for i, a := range p.People {
+		for _, b := range p.People[i+1:] {
 			record("together", a, b, "")
 		}
 	}
-	for _, album := range p.albums {
+	for _, album := range p.Albums {
 		history := g.recent[album]
 		for i := len(history) - 1; i >= 0; i-- {
 			prev := history[i]
-			if p.at-prev.at > 900 {
+			if p.At-prev.At > 900 {
 				break
 			}
-			if p.at == prev.at || len(prev.people) == 0 {
+			if p.At == prev.At || len(prev.People) == 0 {
 				continue
 			}
-			for _, a := range prev.people {
-				for _, b := range p.people {
-					record("near", a, b, prev.id)
+			for _, a := range prev.People {
+				for _, b := range p.People {
+					record("near", a, b, prev.ID)
 				}
 			}
 			break
@@ -96,19 +98,109 @@ func (g *graphBuilder) add(p graphPhoto) {
 	}
 }
 
-func (s *MediaStore) PeopleGraph(ctx context.Context, owner string) ([]domain.PeopleEdge, error) {
-	rows, err := s.pool.Query(ctx, graphPhotos, owner)
-	if err != nil {
-		return nil, err
+// 按 UTC 日保留局部汇总，跨日补前 15 分钟的邻片，合并时修正跨日连拍。
+type graphDay struct {
+	Edges       []domain.PeopleEdge
+	First, Last []int64
+}
+type graphSnapshot struct {
+	Cursor  string
+	Ignored []string
+	Photos  map[string]graphPhoto
+	Days    map[int64]graphDay
+}
+
+func dayOf(t int64) int64 {
+	if t < 0 {
+		return (t - 86399) / 86400
 	}
-	defer rows.Close()
-	g := newGraphBuilder()
-	for rows.Next() {
-		var p graphPhoto
-		if err := rows.Scan(&p.id, &p.at, &p.people, &p.albums); err != nil {
-			return nil, err
+	return t / 86400
+}
+
+func (s *graphSnapshot) update(changes map[string]graphPhoto) int {
+	if s.Photos == nil {
+		s.Photos = map[string]graphPhoto{}
+		s.Days = map[int64]graphDay{}
+	}
+	dirty := map[int64]bool{}
+	mark := func(t int64) { dirty[dayOf(t)] = true; dirty[dayOf(t+900)] = true }
+	for id, p := range changes {
+		old := s.Photos[id]
+		if old.ID == p.ID && old.At == p.At && slices.Equal(old.People, p.People) && slices.Equal(old.Albums, p.Albums) {
+			continue
 		}
-		g.add(p)
+		if old.ID != "" {
+			mark(old.At)
+			delete(s.Photos, id)
+		}
+		if p.ID != "" {
+			mark(p.At)
+			s.Photos[id] = p
+		}
 	}
-	return g.edges, rows.Err()
+	if len(dirty) == 0 {
+		return 0
+	}
+	groups := map[int64][]graphPhoto{}
+	for _, p := range s.Photos {
+		d := dayOf(p.At)
+		if dirty[d] {
+			groups[d] = append(groups[d], p)
+		}
+		if dirty[d+1] && dayOf(p.At+900) > d {
+			groups[d+1] = append(groups[d+1], p)
+		}
+	}
+	for d := range dirty {
+		rows := groups[d]
+		sort.Slice(rows, func(i, j int) bool { a, b := rows[i], rows[j]; return a.At < b.At || a.At == b.At && a.ID < b.ID })
+		g := newGraphBuilder()
+		for _, p := range rows {
+			if dayOf(p.At) < d {
+				for _, album := range p.Albums {
+					h := append(g.recent[album], p)
+					g.recent[album] = h[max(0, len(h)-5):]
+				}
+				continue
+			}
+			g.add(p)
+		}
+		if len(g.edges) == 0 {
+			delete(s.Days, d)
+		} else {
+			s.Days[d] = graphDay{g.edges, g.first, g.last}
+		}
+	}
+	return len(dirty)
+}
+
+func (s *graphSnapshot) edges() []domain.PeopleEdge {
+	days := make([]int64, 0, len(s.Days))
+	for d := range s.Days {
+		days = append(days, d)
+	}
+	slices.Sort(days)
+	g := newGraphBuilder()
+	for _, d := range days {
+		part := s.Days[d]
+		for i, e := range part.Edges {
+			key := [3]string{e.Kind, e.From, e.To}
+			j, ok := g.index[key]
+			if !ok {
+				g.index[key] = len(g.edges)
+				g.edges = append(g.edges, e)
+				g.last = append(g.last, part.Last[i])
+				continue
+			}
+			prev := g.edges[j]
+			e.Count += prev.Count
+			e.Events += prev.Events
+			if part.First[i]-g.last[j] <= 1800 {
+				e.Events--
+			}
+			g.edges[j] = e
+			g.last[j] = part.Last[i]
+		}
+	}
+	return g.edges
 }

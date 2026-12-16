@@ -456,6 +456,10 @@ func (s *Server) peopleGraph(w http.ResponseWriter, r *http.Request, actor domai
 	if err != nil {
 		return err
 	}
+	if edges == nil {
+		writeJSON(w, 202, []domain.PeopleEdge{})
+		return nil
+	}
 	writeJSON(w, 200, edges)
 	return nil
 }

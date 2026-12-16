@@ -24,12 +24,13 @@ export async function directory() {
     if (people.size === before) throw new Error('People pagination stalled');
   }
 }
-export async function evidence(): Promise<Evidence[]> {
+export async function evidence(signal: AbortSignal): Promise<Evidence[] | undefined> {
   const res = await fetch(getBaseUrl() + '/fork/people/graph', {
     credentials: 'include',
     cache: 'no-store',
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
   });
+  if (res.status === 202) return;
   if (!res.ok) throw new Error('Graph unavailable');
   return res.json();
 }

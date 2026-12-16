@@ -14,7 +14,7 @@
   const hideNames = browsePreferences('people').read('hideNames') === 'true';
   const account = graphPreferences(authManager.user.id);
   let people = $state.raw<Awaited<ReturnType<typeof directory>>>(new Map());
-  let facts = $state.raw<Awaited<ReturnType<typeof evidence>>>([]);
+  let facts = $state.raw<NonNullable<Awaited<ReturnType<typeof evidence>>>>([]);
   let prefs = $state.raw<Record<string, string>>({});
   let titles = $state.raw<Record<string, string>>({});
   let status = $state('loading'),
@@ -40,18 +40,52 @@
     const ids = [...new Set([...(graph.adjacent.get(anchor) ?? []), ...people.keys()])];
     return ids.filter((id) => (people.get(id)?.name || name(id)).toLowerCase().includes(query.trim().toLowerCase()));
   });
+
+  const enabled = $derived(Boolean(me));
+  let phase = $state('idle'),
+    revision = $state(0);
+  $effect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const data = await evidence(signal);
+        if (signal.aborted) return;
+        if (data === undefined) {
+          phase = 'building';
+          timer = setTimeout(() => void refresh(), 4000);
+          return;
+        }
+        facts = data;
+        phase = 'ready';
+      } catch {
+        if (!signal.aborted) phase = 'failed';
+      }
+    }
+    void revision;
+    if (enabled) {
+      phase = 'loading';
+      void refresh();
+    } else {
+      facts = [];
+      phase = 'idle';
+    }
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+  async function retry() {
+    if (await save('self', me)) revision++;
+  }
   async function load() {
     status = 'loading';
     try {
-      const [list, edges, values, headings] = await Promise.all([
-        directory(),
-        evidence(),
-        account.load(),
-        loadPeopleHeadings(),
-      ]);
+      const [list, values, headings] = await Promise.all([directory(), account.load(), loadPeopleHeadings()]);
       if (!values) throw new Error('Graph preferences unavailable');
       people = list;
-      facts = edges;
+
       prefs = values;
       titles = headings?.titles ?? {};
       status = 'ready';
@@ -73,8 +107,10 @@
         page = 0;
         query = '';
       }
+      return true;
     } catch {
       toastManager.danger($t('errors.unable_to_save_settings'));
+      return false;
     } finally {
       saving = false;
     }
@@ -173,6 +209,11 @@
         <p class="text-center text-xs text-subtle">{$t('people_graph.help')}</p>
       </section>
       <aside>
+        {#if phase === 'building'}<p class="notice" role="status">{$t('people_graph.building')}</p>
+        {:else if phase === 'failed'}<p class="notice" role="alert">
+            {$t('people_graph.failed')}
+            <button type="button" class="link" disabled={saving} onclick={retry}>{$t('retry')}</button>
+          </p>{/if}
         {#if !me}<p class="notice">{$t('people_graph.bind')}</p>{/if}
         {#if anchor}<div class="row">
             <strong>{$t('people_graph.focus')} · {name(anchor)}</strong>
