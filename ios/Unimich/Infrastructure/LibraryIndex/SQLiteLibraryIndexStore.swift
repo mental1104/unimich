@@ -1351,25 +1351,29 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                 "DELETE FROM grouped_catalogs WHERE scope = ? AND generation = ?",
                 [.text(scope.cacheNamespace), .int64(generation)]
             )
-            for group in groups {
-                let buckets = try Self.encode(group.owningBucketKeys)
-                let covers = try Self.encode(group.coverAssetIDs)
-                try database.execute(
-                    """
-                    INSERT INTO grouped_catalogs(
-                        scope, generation, media_scope, level, group_key,
-                        interval_start, interval_end, asset_count, owning_buckets,
-                        cover_asset_ids, mosaic_seed
-                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    [
-                        .text(scope.cacheNamespace), .int64(generation),
-                        .text(group.mediaScope.rawValue), .text(group.level), .text(group.key),
-                        .date(group.intervalStart), .date(group.intervalEnd), .int(group.assetCount),
-                        .text(buckets), .text(covers), .text(String(group.mosaicSeed)),
-                    ]
-                )
-            }
+            try insertGroups(groups, scope: scope, generation: generation, database: database)
+        }
+    }
+
+    private func insertGroups(_ groups: [LibraryIndexGroupRecord], scope: MediaAccountScope, generation: Int64, database: SQLiteConnection) throws {
+        for group in groups {
+            let buckets = try Self.encode(group.owningBucketKeys)
+            let covers = try Self.encode(group.coverAssetIDs)
+            try database.execute(
+                """
+                INSERT INTO grouped_catalogs(
+                    scope, generation, media_scope, level, group_key,
+                    interval_start, interval_end, asset_count, owning_buckets,
+                    cover_asset_ids, mosaic_seed
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    .text(scope.cacheNamespace), .int64(generation),
+                    .text(group.mediaScope.rawValue), .text(group.level), .text(group.key),
+                    .date(group.intervalStart), .date(group.intervalEnd), .int(group.assetCount),
+                    .text(buckets), .text(covers), .text(String(group.mosaicSeed)),
+                ]
+            )
         }
     }
 
@@ -1409,9 +1413,71 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
                              expectedAssetCount: expectedAssetCount, scope: scope)
     }
 
-    private func commitGeneration(_ generation: Int64, base: Int64?, retiredIDs: Set<String>, watermark: Date?,
-                                  historicalCursor: String?, expectedAssetCount: Int?, scope: MediaAccountScope) throws -> LibraryIndexGenerationCleanup
+    /// 完整索引下只暂存变化行。跨月迁移必须同时退休旧行，不允许覆盖未核对月份的同名资产。
+    func commitOpeningDelta(base: Int64, retired: [LibraryIndexAssetRecord], additions: [LibraryIndexAssetRecord],
+                            expectedCount: Int, policy: PartnerTimelinePolicy, scope: MediaAccountScope) async throws -> LibraryIndexGenerationCleanup?
     {
+        let database = try preparedDatabase(scope: scope)
+        let namespace = SQLiteValue.text(scope.cacheNamespace)
+        let retiredIDs = Set(retired.map(\.id))
+        let newIDs = additions.map(\.id).filter { !retiredIDs.contains($0) }
+        if !newIDs.isEmpty {
+            let collisions = try database.query("""
+            SELECT asset_id FROM assets WHERE scope = ? AND generation = ?
+            AND lower(asset_id) IN (SELECT value FROM json_each(?))
+            """, [namespace, .int64(base), .text(Self.encode(newIDs.map { $0.lowercased() }))]) { $0.text(0) }
+            guard collisions.allSatisfy(retiredIDs.contains) else { return nil }
+        }
+        try Task.checkCancellation()
+        let generation = try beginGeneration(scope: scope, copiesAcceptedGeneration: false)
+        try await upsert(assets: additions, generation: generation, scope: scope)
+        guard try database.scalarInt64("SELECT accepted_generation FROM sync_state WHERE scope = ?", [namespace]) == base,
+              try loadPartnerTimelineCertificate(scope: scope)?.matches(generation: base, policy: policy, scope: scope) == true
+        else { throw CancellationError() }
+        try stagePartnerTimelineCertificate(.init(generation: generation, policy: policy), scope: scope)
+        return try commitGeneration(generation, base: base, retiredIDs: retiredIDs, watermark: nil, historicalCursor: nil,
+                                    expectedAssetCount: expectedCount, scope: scope, affected: retired + additions)
+    }
+
+    /// 周可能跨月、年可能跨桶。按新旧键的并集重算成员，只读排序、封面和时间范围需要的列。
+    private func refreshGroups(_ affected: [LibraryIndexAssetRecord], scope: MediaAccountScope, base: Int64,
+                               generation: Int64, database: SQLiteConnection) throws
+    {
+        let namespace = SQLiteValue.text(scope.cacheNamespace)
+        try database.execute("UPDATE grouped_catalogs SET generation = ? WHERE scope = ? AND generation = ?",
+                             [.int64(generation), namespace, .int64(base)])
+        for (level, keys) in [("day", Set(affected.map(\.dayKey))), ("week", Set(affected.map(\.weekKey))),
+                              ("month", Set(affected.map(\.monthKey))), ("year", Set(affected.map(\.yearKey)))]
+        {
+            for key in keys {
+                try Task.checkCancellation()
+                let args: [SQLiteValue] = [namespace, .int64(generation), .text(key)]
+                try database.execute("DELETE FROM grouped_catalogs WHERE scope = ? AND generation = ? AND group_key = ? AND level = ?",
+                                     args + [.text(level)])
+                let rows = try database.query("""
+                SELECT asset_id, kind, bucket_key, captured_at, local_offset_hours FROM assets
+                WHERE scope = ? AND generation = ? AND \(level)_key = ? AND tombstone = 0
+                ORDER BY captured_at, asset_id
+                """, args) { row in
+                    (id: row.text(0), video: row.text(1) == "video", bucket: row.text(2),
+                     date: row.date(3).addingTimeInterval((row.double(4) * 3600).rounded()))
+                }
+                for mediaScope in LibraryIndexMediaScope.allCases {
+                    let members = rows.filter { $0.video == (mediaScope == .videos) }
+                    guard let start = members.lazy.map(\.date).min(), let end = members.lazy.map(\.date).max() else { continue }
+                    let group = LibraryIndexCatalogBuilder.group(mediaScope: mediaScope, level: level, key: key,
+                                                                 start: start, end: end, buckets: Set(members.map(\.bucket)), ids: members.map(\.id))
+                    try insertGroups([group], scope: scope, generation: generation, database: database)
+                }
+            }
+        }
+    }
+
+    private func commitGeneration(_ generation: Int64, base: Int64?, retiredIDs: Set<String>, watermark: Date?,
+                                  historicalCursor: String?, expectedAssetCount: Int?, scope: MediaAccountScope,
+                                  affected: [LibraryIndexAssetRecord] = []) throws -> LibraryIndexGenerationCleanup
+    {
+        var watermark = watermark
         let database = try preparedDatabase(scope: scope)
         try requireBuildingGeneration(generation, scope: scope, database: database)
         let removedGenerations = try Int(database.scalarInt64(
@@ -1445,6 +1511,13 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             if let base {
                 try database.execute("UPDATE assets SET generation = ? WHERE scope = ? AND generation = ?",
                                      [.int64(generation), namespace, .int64(base)])
+                if !affected.isEmpty {
+                    try refreshGroups(affected, scope: scope, base: base, generation: generation, database: database)
+                    let stats = try database.queryOne("SELECT COUNT(*), MAX(updated_at) FROM assets WHERE scope = ? AND generation = ?",
+                                                      [namespace, .int64(generation)]) { ($0.int(0), $0.optionalDate(1)) }
+                    guard let stats, stats.0 == expectedAssetCount else { throw PartnerTimelinePolicyError.incompleteMonths }
+                    watermark = stats.1
+                }
             }
             try Task.checkCancellation()
             try database.execute(
@@ -1659,7 +1732,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
     }
 
     /// 只用 (scope, generation, asset_id) 主键查通知涉及的原桶，未命中交回原同步流程。
-    func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64) throws -> Set<String>? {
+    func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64, allowMissing: Bool = false) throws -> Set<String>? {
         guard !ids.isEmpty else { return [] }
         let database = try preparedDatabase(scope: scope)
         let values = Array(ids)
@@ -1672,7 +1745,7 @@ actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, Album
             SELECT bucket_key FROM assets
             WHERE scope = ? AND generation = ? AND asset_id IN (\(placeholders)) AND tombstone = 0
             """, [.text(scope.cacheNamespace), .int64(generation)] + batch.map { .text($0) }) { $0.text(0) }
-            guard rows.count == batch.count else { return nil }
+            guard allowMissing || rows.count == batch.count else { return nil }
             keys.formUnion(rows)
         }
         return keys

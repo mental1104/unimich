@@ -86,6 +86,8 @@ final class LibraryIndexController {
     private(set) var thumbnailWarmingThermalState: ProcessInfo.ThermalState?
     private(set) var thumbnailWarmingFailures: [LibraryThumbnailCache.ThumbnailFailure] = []
     @ObservationIgnored
+    var acceptedWindowDidChange: ((LibraryIndexMediaScope, TimelineBootstrapSnapshot) -> Void)?
+    @ObservationIgnored
     var acceptedBootstrapDidChange: ((LibraryTimelineBootstrap) -> Void)?
     @ObservationIgnored
     var acceptedGroupedCatalogsDidChange: ((LibraryTimelineBootstrap) -> Void)?
@@ -487,7 +489,8 @@ final class LibraryIndexController {
         #endif
         let thumbnails = await thumbnailCache.indexedThumbnails(records: records, scope: nextScope)
         guard !Task.isCancelled, scope == nextScope, sessionRevision == revision,
-              lastPublishedBootstrapGeneration == nil
+              lastPublishedBootstrapGeneration == nil,
+              !timelineWindows.values.contains(where: { $0.generation > window.generation })
         else {
             return nil
         }
@@ -536,6 +539,7 @@ final class LibraryIndexController {
             let next = try await store.openingTimelineWindow(scope: expected, limit: 240, mediaScope: mediaScope,
                                                              afterID: cursor, expectedGeneration: current.generation)
             guard sessionRevision == revision, scope == expected, !Task.isCancelled,
+                  timelineWindows[mediaScope]?.generation == current.generation,
                   timelineWindows[mediaScope]?.assets.last?.id == cursor else { return nil }
             guard let next else {
                 exhaustedWindows.insert(mediaScope)
@@ -549,6 +553,7 @@ final class LibraryIndexController {
                 LibraryTimelineBootstrapBuilder.buildOpeningTimeline(from: combined)
             }.value
             guard sessionRevision == revision, scope == expected, !Task.isCancelled,
+                  timelineWindows[mediaScope]?.generation == current.generation,
                   timelineWindows[mediaScope]?.assets.last?.id == cursor else { return nil }
             timelineWindows[mediaScope] = combined
             if next.assets.count < 240 {
@@ -631,6 +636,9 @@ final class LibraryIndexController {
                 scope: nextScope
             )
             guard !Task.isCancelled, scope == nextScope, sessionRevision == revision else { return nil }
+            if timelineWindows.values.contains(where: { $0.generation > snapshot.generation }) {
+                return nil
+            }
             if let published = lastPublishedBootstrapGeneration, snapshot.generation < published {
                 return nil
             }
@@ -1496,7 +1504,12 @@ final class LibraryIndexController {
                 try await validateDateContext?()
                 guard currentRunID == runID else { return }
                 publish(result, force: false)
-                let keepsWindow = result.preservesOpeningWindow(generation: timelineWindows[.photos]?.generation)
+                var keepsWindow = result.preservesOpeningWindow(generation: timelineWindows[.photos]?.generation)
+                if result.updatedOpeningIndex, let base = openingState?.acceptedGeneration {
+                    publish(result, force: true)
+                    keepsWindow = await refreshOpeningWindows(from: base, to: result.generation, scope: scope, owner: currentRunID)
+                    guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
+                }
                 if !keepsWindow {
                     // 最新月份已原子accept后立即交付页面，不等待历史、统计、压缩和图片预热。
                     if let snapshot = try? await store.snapshot(scope: scope) {
@@ -1628,6 +1641,57 @@ final class LibraryIndexController {
     private func requirePartnerTimelineContext(scope expectedScope: MediaAccountScope, endpoint expectedEndpoint: URL?, run expectedRun: UInt64) throws {
         try Task.checkCancellation()
         guard runID == expectedRun, scope == expectedScope, endpoint == expectedEndpoint else { throw CancellationError() }
+    }
+
+    /// 只更新已打开的分页，不将局部目录作为整库交给设备相册。翻页与同步并发时拒绝旧代际游标。
+    private func refreshOpeningWindows(from base: Int64, to generation: Int64, scope expected: MediaAccountScope, owner: UInt64) async -> Bool {
+        guard let publish = acceptedWindowDidChange, timelineWindows[.photos] != nil,
+              !timelinePublicationDeferred, deferredBootstrapPublication == nil, lastPublishedBootstrapGeneration == nil else { return false }
+        let previous = timelineWindows
+        var windows = [LibraryIndexMediaScope: TimelineIndexOpeningWindow]()
+        var snapshots = [LibraryIndexMediaScope: TimelineBootstrapSnapshot]()
+        var records = [String: LibraryIndexDerivativeRecord]()
+        for (kind, old) in previous {
+            guard old.generation == base else { return false }
+            var rows = [LibraryIndexAssetRecord]()
+            while rows.count < old.assets.count {
+                guard !Task.isCancelled, owner == runID, scope == expected else { return false }
+                do {
+                    guard let page = try await store.openingTimelineWindow(scope: expected, limit: old.assets.count - rows.count,
+                                                                           mediaScope: kind, afterID: rows.last?.id,
+                                                                           expectedGeneration: generation) else { break }
+                    let revisions = Dictionary(uniqueKeysWithValues: page.assets.map { ($0.id, $0.updatedAt.ISO8601Format()) })
+                    for record in page.thumbnails where revisions[record.assetID] == record.sourceRevision {
+                        records[record.assetID] = record
+                    }
+                    rows += page.assets
+                } catch { return false }
+            }
+            guard !rows.isEmpty else { return false }
+            let window = TimelineIndexOpeningWindow(generation: generation, assets: rows, thumbnails: [])
+            windows[kind] = window
+            snapshots[kind] = await Task.detached(priority: .utility) {
+                LibraryTimelineBootstrapBuilder.buildOpeningTimeline(from: window)
+            }.value
+        }
+        let thumbnails = await thumbnailCache.indexedThumbnails(records: Array(records.values), scope: expected)
+        guard !Task.isCancelled, owner == runID, scope == expected, lastPublishedBootstrapGeneration == nil,
+              !timelinePublicationDeferred, deferredBootstrapPublication == nil, previous.count == timelineWindows.count,
+              previous.allSatisfy({ kind, old in
+                  timelineWindows[kind]?.generation == base && timelineWindows[kind]?.assets.count == old.assets.count
+              }) else { return false }
+        if activeThumbnailRequest?.manual == false, warmingTask != nil {
+            cancelThumbnailWarming(reason: "index-changed")
+        }
+        if !thumbnails.isEmpty {
+            media?.registerWarmedThumbnails(thumbnails, replacing: false)
+        }
+        timelineWindows = windows
+        exhaustedWindows.removeAll()
+        for (kind, snapshot) in snapshots {
+            publish(kind, snapshot)
+        }
+        return true
     }
 
     private func publishAcceptedBootstrapIfNeeded(

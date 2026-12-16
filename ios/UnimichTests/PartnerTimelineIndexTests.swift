@@ -5,6 +5,102 @@ import Testing
 /// 真实SQLite/原索引同步器的伙伴查询作用域回归；只有合成服务端读取可控，不注入已接受索引或私有映射。
 @Suite("Partner timeline accepted policy")
 nonisolated struct PartnerTimelineIndexTests {
+    @Test(.timeLimit(.minutes(1))) @MainActor func openingDeltaKeepsBrowsingAndNeverPublishesFullHistory() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        var buckets = try partnerIndexBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        _ = try await LibraryIndexSynchronizer(source: source, store: store).fullSyncAndVerify(scope: fixture.scope)
+        let suite = "PartnerIndex-\(UUID().uuidString)"; let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        _ = AccountCachePreferences.adoptingThumbnailRetention(from: preferences, scope: fixture.scope)
+        AccountCachePreferences(enabled: false).save(to: preferences, scope: fixture.scope)
+        let controller = LibraryIndexController(source: source, store: store, cacheRootURL: fixture.root.appending(path: "cache"), preferences: preferences)
+        defer { controller.suspend() }
+        let session = partnerIndexSession()
+        let first = try #require(await controller.prepareOpeningTimeline(session: session, limit: 2))
+        var windows = [TimelineBootstrapSnapshot]()
+        controller.acceptedWindowDidChange = { _, page in windows.append(page) }
+        controller.acceptedBootstrapDidChange = { _ in Issue.record("Unexpected full catalog") }
+        let reads = await store.snapshotReadCount
+        controller.start(session: session, endpoint: session.apiURL)
+        _ = await controller.finishBackgroundSync(kind: .refresh)
+        buckets = try partnerIndexBuckets(partnerEnabled: false)
+        await source.replace(buckets: buckets, enabled: true)
+        controller.assetsChanged(ids: [partnerIndexRemoteAsset], months: ["2019-06"])
+        _ = await controller.finishBackgroundSync(kind: .refresh)
+        let second = try #require(windows.last)
+        #expect(second.generation > first.generation)
+        #expect(second.assetsByBucket.values.joined().count == 2)
+        buckets["2026-12-01"] = try [partnerIndexAsset("arrival", month: "2026-12")]
+        await source.replace(buckets: buckets, enabled: true)
+        let gate = PartnerIndexGate()
+        await source.holdFreshOld(gate)
+        defer { Task { await gate.close() } }
+        controller.assetsChanged(ids: ["arrival"], months: ["2026-12", "2019-06"])
+        let observation = Task { _ = await controller.finishBackgroundSync(kind: .refresh); await gate.operationFinished() }
+        try await withTaskCancellationHandler {
+            try #require(await gate.waitForEntry())
+            let next = try #require(await controller.extendOpeningTimeline(session: session, mediaScope: .photos))
+            #expect(next.assetsByBucket.values.joined().contains { $0.id == partnerIndexOwnAsset })
+            await gate.release()
+            await observation.value
+        } onCancel: {
+            Task { await gate.close() }
+        }
+        let latest = try #require(windows.last)
+        #expect(latest.assetsByBucket.values.joined().count == 3)
+        #expect(controller.indexedAssetCount == 4)
+        #expect(latest.generation > second.generation)
+        #expect(latest.assetsByBucket.values.joined().contains { $0.id == "arrival" })
+        let last = try #require(await controller.extendOpeningTimeline(session: session, mediaScope: .photos))
+        #expect(Set(last.assetsByBucket.values.joined().map(\.id)).count == 4)
+        #expect(await store.snapshotReadCount == reads)
+    }
+
+    @Test func openingConflictWithUnselectedHistoryCannotReplaceThatRow() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        var buckets = try partnerIndexBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let state = try await store.syncState(scope: fixture.scope)
+        buckets[partnerIndexRecentMonth] = try [partnerIndexAsset(partnerIndexRemoteAsset.uppercased(), month: "2026-11")]
+        await source.replace(buckets: buckets, enabled: true)
+        let result = try await sync.unchangedOpening(scope: fixture.scope, state: state, generation: first.generation,
+                                                     changedMonths: ["2026-11"], applyChanges: true, validate: nil)
+        #expect(result == nil)
+        #expect(try await store.syncState(scope: fixture.scope).acceptedGeneration == first.generation)
+        let old = try await store.acceptedMonth("2019-06", scope: fixture.scope, generation: first.generation)
+        #expect(old.map(\.id) == [partnerIndexRemoteAsset])
+    }
+
+    @Test func openingIncrementMatchesFullCatalog() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        var buckets = try partnerIndexBatchedBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        _ = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let state = try await store.syncState(scope: fixture.scope)
+        let reads = await store.snapshotReadCount
+        let moved = try #require(buckets[partnerIndexRecentMonth]?.first?.id)
+        buckets[partnerIndexRecentMonth] = try [partnerIndexAsset("video", month: "2026-11", kind: .video)]
+        try buckets["2026-10-01", default: []].append(partnerIndexAsset(moved, month: "2026-10"))
+        await source.replace(buckets: buckets, enabled: true)
+        let result = try await sync.synchronizeRecent(scope: fixture.scope, openingState: state, changedIDs: [moved], changedMonths: ["2026-10"])
+        #expect(result.updatedOpeningIndex)
+        #expect(result.indexedVideoCount == 1)
+        #expect(await store.snapshotReadCount == reads)
+        let delta = try #require(try await store.snapshot(scope: fixture.scope))
+        _ = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let rebuilt = try #require(try await store.snapshot(scope: fixture.scope))
+        #expect(delta.assets == rebuilt.assets)
+        #expect(Set(delta.groups) == Set(rebuilt.groups))
+        #expect(delta.syncState.lastSuccessfulWatermark == rebuilt.syncState.lastSuccessfulWatermark)
+    }
+
     @Test func unchangedCertifiedRefreshReusesAcceptedRows() async throws {
         let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
         let buckets = try partnerIndexBuckets(partnerEnabled: true)
@@ -64,6 +160,25 @@ nonisolated struct PartnerTimelineIndexTests {
         #expect(keys == ["2018-01-01"])
         #expect(await source.reads().filter { $0 == "fresh:\(partnerIndexOldMonth)" }.count == 5)
         #expect(await !source.reads().contains("fresh:2018-01-01"))
+
+        // 同一 SQLite 库交替走普通增量与分页增量，每次只替换旧月的一项，比较快照次数而不依赖运行时间。
+        for iteration in 0 ..< 6 {
+            let paged = iteration.isMultiple(of: 2)
+            let id = "replacement-\(iteration)"
+            buckets[partnerIndexOldMonth] = try [partnerIndexAsset(id, month: "2019-06")]
+            await source.replace(buckets: buckets, enabled: true)
+            let base = try await store.syncState(scope: fixture.scope)
+            let before = await store.snapshotReadCount
+            let start = ContinuousClock.now
+            let started = Date().timeIntervalSince1970
+            let result = try await sync.synchronizeRecent(scope: fixture.scope, openingState: paged ? base : nil, changedMonths: ["2019-06"])
+            print("Index delta paged=\(paged) start=\(started) end=\(Date().timeIntervalSince1970) elapsed=\(start.duration(to: .now))")
+            #expect(result.updatedOpeningIndex == paged)
+            #expect(result.indexedAssetCount == 4099)
+            #expect(await store.snapshotReadCount == before + (paged ? 0 : 1))
+            let updated = try await store.acceptedMonth("2019-06", scope: fixture.scope, generation: result.generation)
+            #expect(updated.map(\.id) == [id])
+        }
     }
 
     @Test func cacheTimestampDoesNotInvalidateAnOtherwiseUnchangedIndex() async throws {
@@ -104,7 +219,9 @@ nonisolated struct PartnerTimelineIndexTests {
         // 旧缓存和总数相同，只替换通知月份中的一项，必须发布新代际。
         buckets["2026-09-01"] = try [partnerIndexAsset("replacement", month: "2026-09")]
         await source.replace(buckets: buckets, enabled: true)
+        let readsBefore = await store.snapshotReadCount
         let changed = try await sync.synchronizeRecent(scope: fixture.scope, openingState: state, changedMonths: ["2026-09"])
+        #expect(await store.snapshotReadCount == readsBefore)
         #expect(changed.generation != first.generation)
         let rows = try await store.acceptedMonth("2026-09", scope: fixture.scope, generation: changed.generation)
         #expect(rows.map(\.id) == ["replacement"])

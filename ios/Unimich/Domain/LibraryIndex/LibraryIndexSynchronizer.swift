@@ -23,6 +23,7 @@ nonisolated struct LibraryIndexSyncResult: Sendable {
     var deferredBucketReadCount = 0
     /// 只有完整默认时间线accept成功且持久证书与此代际一致时返回；不代表SwiftUI已经完成绘制。
     var appliedPartnerPolicy: PartnerTimelinePolicy?
+    var updatedOpeningIndex = false
 
     /// 重复推送仍要核对受影响的月份。核对后复用同一已接受代际时，保留用户正在浏览的分页窗口。
     func preservesOpeningWindow(generation current: Int64?) -> Bool {
@@ -48,9 +49,11 @@ nonisolated protocol LibraryDeltaAccepting: Sendable {
 }
 
 nonisolated protocol LibraryOpeningIndexReading: PartnerTimelineCertificateStoring {
+    func commitOpeningDelta(base: Int64, retired: [LibraryIndexAssetRecord], additions: [LibraryIndexAssetRecord],
+                            expectedCount: Int, policy: PartnerTimelinePolicy, scope: MediaAccountScope) async throws -> LibraryIndexGenerationCleanup?
     func acceptedMonthCounts(scope: MediaAccountScope, generation: Int64) async throws -> [String: Int]?
     func acceptedVideoCount(scope: MediaAccountScope, generation: Int64) async throws -> Int
-    func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64) async throws -> Set<String>?
+    func acceptedBucketKeys(for ids: Set<String>, scope: MediaAccountScope, generation: Int64, allowMissing: Bool) async throws -> Set<String>?
     func acceptedMonth(_ month: String, scope: MediaAccountScope, generation: Int64) async throws -> [LibraryIndexAssetRecord]
     func syncState(scope: MediaAccountScope) async throws -> LibraryIndexSyncState
 }
@@ -79,10 +82,10 @@ actor LibraryIndexSynchronizer {
     }
 
     /// 首屏已有完整代际时，只核对持久月份统计和普通增量策略选中的月份。
-    /// 任一条件不成立就交给原同步器处理，不用相同数量推断成员相同。
+    /// 默认仅检查，applyChanges 开启后可提交已验证的差量。权限变化、缺月或冲突交给完整同步器。
     func unchangedOpening(scope: MediaAccountScope, state: LibraryIndexSyncState,
                           generation: Int64, changedIDs: Set<String> = [], changedMonths: Set<String> = [],
-                          validate: (@Sendable () async throws -> Void)?) async throws -> LibraryIndexSyncResult?
+                          applyChanges: Bool = false, validate: (@Sendable () async throws -> Void)?) async throws -> LibraryIndexSyncResult?
     {
         guard let database = store as? any LibraryOpeningIndexReading, let policyReader = source as? any PartnerTimelinePolicyReading,
               state.acceptedGeneration == generation, !state.isPaused, state.historicalCursor == nil, state.lastError == nil,
@@ -101,20 +104,26 @@ actor LibraryIndexSynchronizer {
         } else {
             // 推送可能伴随跨月移动。旧月取自主键查询，新月取自通知，二者都必须绕过旧 GET。
             guard let provider = source as? any ManagementTimelineProviding,
-                  let original = try await database.acceptedBucketKeys(for: changedIDs, scope: scope, generation: generation),
+                  let original = try await database.acceptedBucketKeys(for: changedIDs, scope: scope, generation: generation,
+                                                                       allowMissing: applyChanges && !changedMonths.isEmpty),
                   original.allSatisfy({ counts[$0] != nil }) else { return nil }
             forcedKeys = original
             reader = try await provider.managementTimelineReader()
             try await validate?()
         }
         let summaries = try await reader.bucketSummaries(query: .init()).sorted { $0.id.rawValue > $1.id.rawValue }
-        guard counts.count == summaries.count, Set(summaries.map(\.id)).count == summaries.count,
-              summaries.allSatisfy({ counts[$0.id.rawValue] == $0.assetCount }) else { return nil }
+        let keys = Set(summaries.map(\.id.rawValue))
+        guard keys.count == summaries.count, Set(counts.keys).isSubset(of: keys),
+              Set(keys.map { String($0.prefix(7)) }).count == keys.count else { return nil }
+        let suspects = summaries.filter { counts[$0.id.rawValue] != $0.assetCount }
+        guard suspects.isEmpty || (applyChanges && suspects.count <= 8) else { return nil }
         let forced = summaries.filter {
             forcedKeys.contains($0.id.rawValue) || changedMonths.contains(String($0.id.rawValue.prefix(7)))
         }
         guard changedMonths.isSubset(of: Set(forced.map { String($0.id.rawValue.prefix(7)) })) else { return nil }
-        for summary in Self.deduplicate(Array(summaries.prefix(batchSize)) + forced) {
+        var retired = [LibraryIndexAssetRecord]()
+        var additions = [LibraryIndexAssetRecord]()
+        for summary in Self.deduplicate(Array(summaries.prefix(batchSize)) + forced + suspects) {
             try Task.checkCancellation()
             try await validate?()
             let assets = try await reader.assets(in: summary.id, query: .init())
@@ -124,8 +133,14 @@ actor LibraryIndexSynchronizer {
             guard assets.count == summary.assetCount, Set(assets.map { $0.id.lowercased() }).count == assets.count,
                   assets.allSatisfy({ month.contains($0.captureLocalDate) }) else { return nil }
             let rows = try await database.acceptedMonth(String(summary.id.rawValue.prefix(7)), scope: scope, generation: generation)
-            guard rows.count == assets.count, Set(rows) == Set(assets.map { LibraryIndexAssetRecord(asset: $0, bucketID: summary.id) })
-            else { return nil }
+            guard rows.count == counts[summary.id.rawValue, default: 0],
+                  rows.allSatisfy({ $0.bucketKey == summary.id.rawValue }) else { return nil }
+            let old = Set(rows)
+            let fresh = Set(assets.map { LibraryIndexAssetRecord(asset: $0, bucketID: summary.id) })
+            guard old != fresh else { continue }
+            guard applyChanges else { return nil }
+            retired += old.subtracting(fresh)
+            additions += fresh.subtracting(old)
         }
         let after = try await policyReader.partnerTimelinePolicy(scope: scope)
         try after.validate(scope: scope)
@@ -136,6 +151,18 @@ actor LibraryIndexSynchronizer {
         try Task.checkCancellation()
         try await validate?()
         try Task.checkCancellation()
+        if !retired.isEmpty || !additions.isEmpty {
+            let total = summaries.reduce(0) { $0 + $1.assetCount }
+            guard total == state.indexedAssetCount - retired.count + additions.count,
+                  Set(additions.map { $0.id.lowercased() }).count == additions.count,
+                  let cleanup = try await database.commitOpeningDelta(base: generation, retired: retired, additions: additions,
+                                                                      expectedCount: total, policy: after, scope: scope)
+            else { return nil }
+            let videoCount = videos - retired.count { $0.kind == .video } + additions.count { $0.kind == .video }
+            return .init(mode: .incremental, generation: cleanup.generation, indexedAssetCount: total,
+                         indexedPhotoCount: total - videoCount, indexedVideoCount: videoCount, expectedAssetCount: total,
+                         hasMoreHistory: false, cleanup: cleanup, appliedPartnerPolicy: after, updatedOpeningIndex: true)
+        }
         return .init(mode: .incremental, generation: generation, indexedAssetCount: state.indexedAssetCount,
                      indexedPhotoCount: state.indexedAssetCount - videos, indexedVideoCount: videos,
                      expectedAssetCount: state.indexedAssetCount, hasMoreHistory: false,
@@ -156,7 +183,7 @@ actor LibraryIndexSynchronizer {
     ) async throws -> LibraryIndexSyncResult {
         if !recentOnly, dateProjections.isEmpty, let openingState, let generation = openingState.acceptedGeneration {
             if let result = try await unchangedOpening(scope: scope, state: openingState, generation: generation,
-                                                       changedIDs: changedIDs, changedMonths: changedMonths, validate: validateContext)
+                                                       changedIDs: changedIDs, changedMonths: changedMonths, applyChanges: true, validate: validateContext)
             {
                 return result
             }
@@ -721,7 +748,7 @@ private extension LibraryIndexProgress {
     }
 }
 
-private nonisolated enum LibraryIndexCatalogBuilder {
+nonisolated enum LibraryIndexCatalogBuilder {
     static func build(from assets: [LibraryIndexAssetRecord]) -> [LibraryIndexGroupRecord] {
         LibraryIndexMediaScope.allCases.flatMap { scope in
             let scopedAssets = assets.filter { scope == .videos ? $0.kind == .video : $0.kind != .video }
@@ -748,26 +775,20 @@ private nonisolated enum LibraryIndexCatalogBuilder {
             let sorted = members.sorted { $0.capturedAt < $1.capturedAt }
             guard let start = members.map(\.captureLocalDate).min(),
                   let end = members.map(\.captureLocalDate).max() else { return nil }
-            return LibraryIndexGroupRecord(
-                mediaScope: mediaScope,
-                level: level,
-                key: key,
-                intervalStart: start,
-                intervalEnd: end.addingTimeInterval(0.001),
-                assetCount: sorted.count,
-                owningBucketKeys: Array(Set(sorted.map(\.bucketKey))).sorted(),
-                coverAssetIDs: boundedIDs(from: sorted, limit: 12),
-                mosaicSeed: stableSeed("\(mediaScope.rawValue):\(level):\(key):\(sorted.count)")
-            )
+            return group(mediaScope: mediaScope, level: level, key: key, start: start, end: end,
+                         buckets: Set(sorted.map(\.bucketKey)), ids: sorted.map(\.id))
         }
         .sorted { $0.intervalStart < $1.intervalStart }
     }
 
-    private static func boundedIDs(from assets: [LibraryIndexAssetRecord], limit: Int) -> [String] {
-        guard assets.count > limit else { return assets.map(\.id) }
-        return (0 ..< limit).map { slot in
-            assets[slot * (assets.count - 1) / (limit - 1)].id
-        }
+    static func group(mediaScope: LibraryIndexMediaScope, level: String, key: String, start: Date, end: Date,
+                      buckets: Set<String>, ids: [String]) -> LibraryIndexGroupRecord
+    {
+        let covers = ids.count <= 12 ? ids : (0 ..< 12).map { ids[$0 * (ids.count - 1) / 11] }
+        return .init(mediaScope: mediaScope, level: level, key: key, intervalStart: start,
+                     intervalEnd: end.addingTimeInterval(0.001), assetCount: ids.count,
+                     owningBucketKeys: buckets.sorted(), coverAssetIDs: covers,
+                     mosaicSeed: stableSeed("\(mediaScope.rawValue):\(level):\(key):\(ids.count)"))
     }
 
     private static func stableSeed(_ value: String) -> UInt64 {

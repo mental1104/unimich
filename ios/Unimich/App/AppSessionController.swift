@@ -185,6 +185,11 @@ final class AppSessionController {
         videos.openingHistoryRequested = { [weak self] in
             await self?.requestOpeningPhotosHistory()
         }
+        libraryIndex.acceptedWindowDidChange = { [weak self] kind, snapshot in
+            guard let self else { return }
+            let timeline = kind == .videos ? videos : photos
+            timeline.bootstrap(snapshot, openingWindow: true)
+        }
         libraryIndex.acceptedBootstrapDidChange = { [weak self] bootstrap in
             guard let self else { return }
             media.deviceGallery.observeRemoteCatalog(bootstrap.photos)
