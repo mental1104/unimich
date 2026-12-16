@@ -2,13 +2,14 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { isIgnoredPerson } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { type AssetResponseDto } from '@immich/sdk';
   import { IconButton, Text } from '@immich/ui';
-  import { mdiEye, mdiEyeOff, mdiPencil, mdiPlus } from '@mdi/js';
+  import { mdiPencil, mdiPlus } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
 
@@ -23,7 +24,7 @@
   const people = $derived(Array.from(faceManager.people));
   const visiblePeople = $derived(
     people
-      .filter((p) => assetViewerManager.isShowingHiddenPeople || !p.isHidden)
+      .filter((p) => !p.isHidden && !isIgnoredPerson(p.id))
       .map((person) => {
         if (!person.birthDate) {
           return { formattedBirthDate: undefined, formattedAge: undefined, ...person };
@@ -64,17 +65,6 @@
         <Text size="small" color="muted">{$t('people')}</Text>
         <div class="flex items-center gap-2">
           {#if isOwner}
-            {#if people.some((person) => person.isHidden)}
-              <IconButton
-                aria-label={$t('show_hidden_people')}
-                icon={assetViewerManager.isShowingHiddenPeople ? mdiEyeOff : mdiEye}
-                size="medium"
-                shape="round"
-                color="secondary"
-                variant="ghost"
-                onclick={() => assetViewerManager.toggleHiddenPeople()}
-              />
-            {/if}
             <IconButton
               aria-label={$t('tag_people')}
               icon={mdiPlus}

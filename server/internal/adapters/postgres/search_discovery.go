@@ -50,8 +50,8 @@ func (s *MediaStore) SearchCityAssets(ctx context.Context, viewer string) ([]dom
 }
 
 // SearchPeopleByName 在 ctx 下按原数据库排名加载本人完整共享投影；不让批量投影的无序结果改变搜索次序。
-func (s *MediaStore) SearchPeopleByName(ctx context.Context, viewer, name string, hidden bool) ([]domain.Person, error) {
-	ids, e := s.q.SearchPersonNameIDs(ctx, sqlcgen.SearchPersonNameIDsParams{ViewerID: viewer, Name: name, WithHidden: hidden})
+func (s *MediaStore) SearchPeopleByName(ctx context.Context, viewer, name string, hidden, regular bool) ([]domain.Person, error) {
+	ids, e := s.q.SearchPersonNameIDs(ctx, sqlcgen.SearchPersonNameIDsParams{Regular: regular, ViewerID: viewer, Name: name, WithHidden: hidden})
 	if e != nil {
 		return nil, e
 	}

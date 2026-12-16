@@ -24,6 +24,18 @@ func (s *IdentityStore) MergeBrowseSnapshot(ctx context.Context, user, scope str
 	if err != nil {
 		return err
 	}
+	// 忽略与恢复保留按批次记录的操作时间，重复提交相同状态不追加历史。
+	if scope == "people-ignored" {
+		_, err = s.pool.Exec(ctx, `WITH changed AS (
+ INSERT INTO public.user_metadata AS m ("userId",key,value) VALUES ($1,'fork-browse:people-ignored',$2::jsonb)
+ ON CONFLICT ("userId",key) DO UPDATE SET value=m.value || EXCLUDED.value
+ WHERE NOT $3::boolean AND NOT (m.value @> EXCLUDED.value)
+ RETURNING "userId")
+ INSERT INTO public.user_metadata AS log ("userId",key,value)
+ SELECT "userId",'fork-browse:people-ignore-history',jsonb_build_object('events',jsonb_build_array(jsonb_build_object('at',clock_timestamp(),'changes',$2::jsonb))) FROM changed
+ ON CONFLICT ("userId",key) DO UPDATE SET value=jsonb_build_object('events',(log.value->'events') || (EXCLUDED.value->'events'))`, user, data, initial)
+		return err
+	}
 	_, err = s.pool.Exec(ctx, `INSERT INTO public.user_metadata AS m ("userId",key,value) VALUES ($1,$2,$3::jsonb)
  ON CONFLICT ("userId",key) DO UPDATE SET value=m.value || EXCLUDED.value
  WHERE NOT $4::boolean AND NOT (m.value @> EXCLUDED.value)`, user, "fork-browse:"+scope, data, initial)

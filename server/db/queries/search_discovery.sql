@@ -2,6 +2,9 @@
 -- 原 initplan 必须先设置当前事务 word_similarity_threshold，不能用 ILIKE 替代 pg_trgm 的排序和阈值。
 SELECT "personGroupId" FROM person WHERE "ownerId"=sqlc.arg(viewer_id)::uuid
 AND (sqlc.arg(with_hidden)::boolean OR NOT "isHidden")
+AND (NOT sqlc.arg(regular)::boolean OR "personGroupId" NOT IN (
+ SELECT pref.key::uuid FROM user_metadata m CROSS JOIN LATERAL jsonb_each_text(m.value) pref
+ WHERE m."userId"=sqlc.arg(viewer_id)::uuid AND m.key='fork-browse:people-ignored' AND pref.value='true'))
 AND f_unaccent(name) %> (SELECT f_unaccent(sqlc.arg(name)::text) WHERE set_config('pg_trgm.word_similarity_threshold','0.5',true) IS NOT NULL)
 ORDER BY f_unaccent(name) <->>> f_unaccent(sqlc.arg(name)::text) LIMIT 100;
 

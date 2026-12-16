@@ -266,7 +266,7 @@
       viewer.destroy();
     }
     assetViewerManager.clearHighlightedFaces();
-    assetViewerManager.hideHiddenPeople();
+
     assetViewerManager.zoom = 1;
   });
 </script>

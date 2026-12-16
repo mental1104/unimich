@@ -94,7 +94,7 @@ func (s *MediaStore) People(ctx context.Context, viewerID string, query domain.P
 			take, skip = 2147483647, 0
 		}
 	}
-	page, e := q.ListPersonIDs(ctx, sqlcgen.ListPersonIDsParams{Recent: query.Recent, Ratings: query.Ratings, ViewerID: viewerID, Hidden: query.Hidden, Favorite: query.Favorite, Name: query.Name, SharedBy: query.SharedByID, SharedWith: query.SharedWithID, WithHidden: query.WithHidden, ClosestPerson: query.ClosestPersonID, ClosestFace: query.ClosestFaceID, Take: take, Skip: skip})
+	page, e := q.ListPersonIDs(ctx, sqlcgen.ListPersonIDsParams{Ignored: query.Ignored, Recent: query.Recent, Ratings: query.Ratings, ViewerID: viewerID, Hidden: query.Hidden, Favorite: query.Favorite, Name: query.Name, SharedBy: query.SharedByID, SharedWith: query.SharedWithID, WithHidden: query.WithHidden, ClosestPerson: query.ClosestPersonID, ClosestFace: query.ClosestFaceID, Take: take, Skip: skip})
 	if e != nil {
 		return result, e
 	}

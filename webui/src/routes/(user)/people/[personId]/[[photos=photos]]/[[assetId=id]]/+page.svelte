@@ -28,6 +28,7 @@
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import PersonEditModal from '#lib/modals/PersonEditModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
+  import { searchDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { movePersonFirst } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
@@ -41,7 +42,7 @@
   import { pageReturn } from '#lib/utils/page-return.ts';
   import { photoOrder } from '#lib/utils/photo-order.svelte.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { AssetTypeEnum, AssetVisibility, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
+  import { AssetTypeEnum, AssetVisibility, updatePerson, type PersonResponseDto } from '@immich/sdk';
   import {
     ActionButton,
     CommandPaletteDefaultProvider,
@@ -298,7 +299,7 @@
       return;
     }
 
-    const result = await searchPerson({ name: personName, withHidden: true });
+    const result = await searchDirectoryPeople({ name: personName, withHidden: false });
 
     const normalizedPersonName = normalizeSearchString(personName);
     const existingPerson = result.find(

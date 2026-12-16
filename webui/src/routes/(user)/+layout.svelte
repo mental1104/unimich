@@ -1,8 +1,13 @@
 <script lang="ts">
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import type { Snippet } from 'svelte';
+  import { loadIgnoredPeople } from '#lib/queries/people-preferences.ts';
+  import { onMount, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import UploadCover from './DragAndDropUploadOverlay.svelte';
+
+  onMount(() => {
+    void loadIgnoredPeople();
+  });
 
   interface Props {
     children?: Snippet;

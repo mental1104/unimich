@@ -2,13 +2,14 @@
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { getDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { getOrderedPeople, loadPeopleHeadings, loadPeopleOrder } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { customPeopleOrders } from '#lib/stores/preferences.store.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { orderCards } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { getAllPeople, getPerson, mergePeople, type PersonResponseDto } from '@immich/sdk';
+  import { getPerson, mergePeople, type PersonResponseDto } from '@immich/sdk';
   import { Button, Icon, IconButton, modalManager, toastManager } from '@immich/ui';
   import { mdiCallMerge, mdiMerge, mdiSwapHorizontal } from '@mdi/js';
   import { onMount } from 'svelte';
@@ -62,7 +63,7 @@
       const params = { withHidden: false, page, name: searchName.trim() || undefined };
       const data =
         sort === 'similar'
-          ? await getAllPeople({ ...params, closestPersonId: person.id })
+          ? await getDirectoryPeople({ ...params, closestPersonId: person.id })
           : await getOrderedPeople(params, sort === 'custom');
       if (revision !== searchRevision) return;
       people = [...new Map([...people, ...data.people].map((p) => [p.id, p])).values()];

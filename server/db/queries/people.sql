@@ -64,7 +64,10 @@ WITH faces AS (
  HAVING sqlc.narg(ratings)::integer[] IS NULL OR bool_or(COALESCE(e.rating,0)=ANY(sqlc.narg(ratings)::integer[]))
 ), people AS (
  SELECT p.*,f.face_count,f.last_seen FROM person p JOIN faces f ON f."personGroupId"=p."personGroupId"
- WHERE p."ownerId"=sqlc.arg(viewer_id)::uuid AND (p.name!='' OR f.face_count>=coalesce((SELECT (m.value->'people'->>'minimumFaces')::integer FROM user_metadata m WHERE m."userId"=sqlc.arg(viewer_id)::uuid AND m.key='preferences'),3))
+ WHERE p."ownerId"=sqlc.arg(viewer_id)::uuid AND (sqlc.narg(ignored)::boolean IS NULL OR sqlc.narg(ignored)::boolean = (p."personGroupId" IN (
+ SELECT pref.key::uuid FROM user_metadata m CROSS JOIN LATERAL jsonb_each_text(m.value) pref
+ WHERE m."userId"=sqlc.arg(viewer_id)::uuid AND m.key='fork-browse:people-ignored' AND pref.value='true')))
+ AND (sqlc.narg(ignored)::boolean IS TRUE OR p.name!='' OR f.face_count>=coalesce((SELECT (m.value->'people'->>'minimumFaces')::integer FROM user_metadata m WHERE m."userId"=sqlc.arg(viewer_id)::uuid AND m.key='preferences'),3))
  AND (sqlc.narg(hidden)::boolean IS NULL OR p."isHidden"=sqlc.narg(hidden)::boolean)
  AND (sqlc.narg(favorite)::boolean IS NULL OR p."isFavorite"=sqlc.narg(favorite)::boolean)
  AND (sqlc.narg(name)::text IS NULL OR f_unaccent(p.name) %> (SELECT f_unaccent(sqlc.narg(name)::text) WHERE set_config('pg_trgm.word_similarity_threshold','0.5',true) IS NOT NULL))

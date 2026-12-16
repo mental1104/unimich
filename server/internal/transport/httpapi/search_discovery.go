@@ -114,7 +114,7 @@ func (s *Server) searchPeopleByName(w http.ResponseWriter, r *http.Request, acto
 	if len(issues) > 0 {
 		return hlsValidation(issues)
 	}
-	people, e := s.people.SearchByName(r.Context(), actor, name, hidden)
+	people, e := s.people.SearchByName(r.Context(), actor, name, hidden, r.Header.Get("X-Unimich-People-Visibility") == "regular")
 	if e != nil {
 		return faceError(e, "Failed to search person")
 	}

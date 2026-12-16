@@ -2,10 +2,12 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import { ToggleVisibility } from '#lib/constants.ts';
+  import { getManagedPeople } from '#lib/queries/people-directory.ts';
+  import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { getAllPeople, updatePeople, type PersonResponseDto } from '@immich/sdk';
+  import { updatePeople, type PersonResponseDto } from '@immich/sdk';
   import { Button, IconButton, toastManager } from '@immich/ui';
   import { mdiClose, mdiEye, mdiEyeOff, mdiEyeSettings, mdiRestart } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -22,12 +24,18 @@
 
   let people = $derived(data.people.people);
   const totalPeopleCount = $derived(data.people.total);
-  let nextPage = $state(data.people.hasNextPage ? 2 : null);
+  let nextPage = $derived(data.people.hasNextPage ? 2 : null);
   let toggleVisibility = $state(ToggleVisibility.SHOW_ALL);
   let showLoadingSpinner = $state(false);
   const overrides = new SvelteMap<string, boolean>();
 
+  $effect.pre(() => {
+    toggleVisibility = data.hiddenOnly ? ToggleVisibility.HIDE_ALL : ToggleVisibility.SHOW_ALL;
+    overrides.clear();
+  });
   const getNextVisibility = (toggleVisibility: ToggleVisibility) => {
+    if (data.hiddenOnly)
+      return toggleVisibility === ToggleVisibility.HIDE_ALL ? ToggleVisibility.SHOW_ALL : ToggleVisibility.HIDE_ALL;
     if (toggleVisibility === ToggleVisibility.SHOW_ALL) {
       return ToggleVisibility.HIDE_UNNANEMD;
     }
@@ -96,7 +104,7 @@
       return;
     }
     try {
-      const { people: newPeople, hasNextPage } = await getAllPeople({ withHidden: true, page: nextPage });
+      const { people: newPeople, hasNextPage } = await getManagedPeople(data.hiddenOnly, nextPage);
       people = people.concat(newPeople);
       nextPage = hasNextPage ? nextPage + 1 : null;
     } catch (error) {
@@ -112,9 +120,15 @@
   let toggleButton = $derived(toggleButtonOptions[getNextVisibility(toggleVisibility)]);
 </script>
 
-<UserPageLayout title={$t('show_and_hide_people')} description={`(${totalPeopleCount.toLocaleString($locale)})`}>
+<UserPageLayout
+  title={$t(data.hiddenOnly ? 'show_hidden_people' : 'show_and_hide_people')}
+  description={`(${totalPeopleCount.toLocaleString($locale)})`}
+>
   {#snippet buttons()}
     <div class="flex items-center justify-end">
+      {#if data.hiddenOnly}<Button variant="ghost" size="small" onclick={() => goto(Route.managePeople())}
+          >{$t('show_and_hide_people')}</Button
+        >{/if}
       <div class="flex items-center md:me-4">
         <IconButton
           shape="round"

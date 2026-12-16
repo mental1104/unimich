@@ -54,7 +54,7 @@ func validBrowseOption(scope, key, value string) bool {
 		}
 		return true
 	}
-	if scope == "people-timeline" {
+	if scope == "people-timeline" || scope == "people-ignored" {
 		return peopleID.MatchString(key) && (value == "true" || value == "false")
 	}
 	switch key {
@@ -88,7 +88,7 @@ func (s *Identity) BrowseSnapshot(ctx context.Context, actor domain.Actor, scope
 	if err := s.Authorize(actor, "userPreference.read", false); err != nil {
 		return nil, err
 	}
-	if scope != "people" && scope != "people-timeline" && scope != "people-headings" && !browseScope.MatchString(scope) {
+	if scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "people-headings" && !browseScope.MatchString(scope) {
 		return nil, fault(domain.Invalid, "Invalid scope")
 	}
 	return s.store.BrowseSnapshot(ctx, actor.User.ID, scope)
@@ -98,7 +98,7 @@ func (s *Identity) SaveBrowseSnapshot(ctx context.Context, actor domain.Actor, s
 	if err := s.Authorize(actor, "userPreference.update", false); err != nil {
 		return err
 	}
-	if (scope != "people" && scope != "people-timeline" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
+	if (scope != "people" && scope != "people-timeline" && scope != "people-ignored" && scope != "people-headings" && !browseScope.MatchString(scope)) || len(patch) == 0 {
 		return fault(domain.Invalid, "Invalid snapshot")
 	}
 	for k, v := range patch {

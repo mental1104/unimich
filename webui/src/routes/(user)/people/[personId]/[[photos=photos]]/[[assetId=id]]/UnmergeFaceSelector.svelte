@@ -1,14 +1,9 @@
 <script lang="ts">
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
   import { timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
+  import { getDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import {
-    createPerson,
-    getAllPeople,
-    reassignFaces,
-    type AssetFaceUpdateItem,
-    type PersonResponseDto,
-  } from '@immich/sdk';
+  import { createPerson, reassignFaces, type AssetFaceUpdateItem, type PersonResponseDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
   import { mdiMerge, mdiPlus } from '@mdi/js';
   import { onMount, type Snippet } from 'svelte';
@@ -45,7 +40,7 @@
   }));
 
   onMount(async () => {
-    const data = await getAllPeople({ withHidden: false });
+    const data = await getDirectoryPeople({ withHidden: false });
     people = data.people;
   });
 

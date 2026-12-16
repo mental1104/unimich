@@ -1,8 +1,9 @@
 import { localizedLocationManager } from '#lib/managers/localized-location-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { searchDirectoryPeople } from '#lib/queries/people-directory.ts';
 import { getPeopleThumbnailUrl } from '#lib/utils.ts';
 import { cameraLabel, deviceLabel } from '#lib/utils/capture-devices.ts';
-import { SearchSuggestionType as Type, getSearchSuggestions, searchPerson } from '@immich/sdk';
+import { SearchSuggestionType as Type, getSearchSuggestions } from '@immich/sdk';
 
 const sources = {
   country: Type.Country,
@@ -55,7 +56,7 @@ export function suggest(user: string, text: string, signal: AbortSignal, update:
     found.push(...matches.sort((a, b) => a.rank - b.rank).slice(0, 4));
     update(found.sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label)).slice(0, 8));
   }
-  void searchPerson({ name: text, withHidden: false }, { signal })
+  void searchDirectoryPeople({ name: text, withHidden: false }, { signal })
     .then((people) => {
       publish(
         people

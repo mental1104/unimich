@@ -13,7 +13,7 @@ const exclusions = new SvelteMap<string, Values>();
 const saving = new Set<string>();
 const revisions = new Map<string, number>();
 
-function endpoint(user: string, scope: 'people' | 'people-headings' | 'people-timeline') {
+function endpoint(user: string, scope: 'people' | 'people-headings' | 'people-timeline' | 'people-ignored') {
   return `${getBaseUrl()}/fork/browse-preferences/${scope}?userId=${encodeURIComponent(user)}`;
 }
 async function read(url: string, signal?: AbortSignal): Promise<Values | undefined> {
@@ -91,9 +91,12 @@ function queueOrderUpdate(user: string, update: () => Promise<void>) {
   pending.set(user, settled);
   return request;
 }
-export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0], custom?: boolean) {
+export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0], custom?: boolean, ignored = false) {
   return getAllPeople(params, {
-    headers: { 'X-Unimich-People-Order': custom === undefined ? 'saved' : custom ? 'grouped' : 'recent' },
+    headers: {
+      'X-Unimich-People-Visibility': ignored ? 'ignored' : 'regular',
+      'X-Unimich-People-Order': custom === undefined ? 'saved' : custom ? 'grouped' : 'recent',
+    },
   });
 }
 
@@ -159,4 +162,22 @@ export function savePeopleHeadings(user: string, patch: Values, placement?: Peop
     }
     displayOrder(user, placement.next);
   });
+}
+
+const ignoredByUser = new SvelteMap<string, Values>();
+export function isIgnoredPerson(id: string) {
+  return authManager.authenticated && ignoredByUser.get(authManager.user.id)?.[id] === 'true';
+}
+export async function loadIgnoredPeople() {
+  if (!authManager.authenticated || authManager.isSharedLink) return;
+  const user = authManager.user.id;
+  const before = ignoredByUser.get(user);
+  const values = await read(endpoint(user, 'people-ignored'));
+  if (values && before === ignoredByUser.get(user)) ignoredByUser.set(user, values);
+}
+export async function setIgnoredPeople(ids: string[], ignored: boolean) {
+  const user = authManager.user.id;
+  const patch = Object.fromEntries(ids.map((id) => [id, String(ignored)]));
+  await write(endpoint(user, 'people-ignored'), patch);
+  ignoredByUser.set(user, { ...ignoredByUser.get(user), ...patch });
 }

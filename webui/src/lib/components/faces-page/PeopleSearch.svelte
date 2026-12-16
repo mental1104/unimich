@@ -2,9 +2,10 @@
   import { initInput } from '#lib/actions/focus.ts';
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { searchDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
-  import { searchPerson, type PersonResponseDto } from '@immich/sdk';
+  import { type PersonResponseDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
 
   let searchedPeople: PersonResponseDto[] = [];
@@ -83,7 +84,7 @@
     abortController = new AbortController();
     timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
     try {
-      const data = await searchPerson({ name: searchName }, { signal: abortController?.signal });
+      const data = await searchDirectoryPeople({ name: searchName }, { signal: abortController?.signal });
       searchedPeople = data;
       searchWord = searchName;
     } catch (error) {

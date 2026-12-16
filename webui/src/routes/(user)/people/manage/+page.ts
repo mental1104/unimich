@@ -1,13 +1,15 @@
+import { getManagedPeople } from '#lib/queries/people-directory.ts';
 import { authenticate } from '#lib/utils/auth.ts';
-import { getAllPeople } from '@immich/sdk';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
 
-  const people = await getAllPeople({ withHidden: true });
+  const hiddenOnly = url.searchParams.get('isHidden') === 'true';
+  const people = await getManagedPeople(hiddenOnly);
 
   return {
     people,
+    hiddenOnly,
   };
 }) satisfies PageLoad;

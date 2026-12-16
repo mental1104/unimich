@@ -5,12 +5,13 @@
   import FaceCreateTagModal from '#lib/modals/CreateFaceModal.svelte';
   import { executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
+  import { getDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { getNaturalSize, scaleToFit } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { getAllPeople, type PersonResponseDto } from '@immich/sdk';
+  import { type PersonResponseDto } from '@immich/sdk';
   import { Button, Input, modalManager, toastManager } from '@immich/ui';
   import { Canvas, InteractiveFabricObject, Rect } from 'fabric';
   import { clamp } from 'lodash-es';
@@ -148,7 +149,7 @@
   };
 
   const getPeople = async () => {
-    const { hasNextPage, people, total } = await getAllPeople({ page, size: 1000, withHidden: false });
+    const { hasNextPage, people, total } = await getDirectoryPeople({ page, size: 1000, withHidden: false });
 
     if (candidates.length === total) {
       return;

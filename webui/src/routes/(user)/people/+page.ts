@@ -14,6 +14,7 @@ import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
+  const ignored = url.searchParams.get('peopleSort') === 'ignored';
   const custom = url.searchParams.get('peopleSort') === 'custom';
   const [headings] = await Promise.all([
     custom ? loadPeopleHeadings() : undefined,
@@ -30,21 +31,21 @@ export const load = (async ({ url }) => {
     sharedById: url.searchParams.get(QueryParameter.SHARED_BY_ID) ?? undefined,
     sharedWithId: url.searchParams.get(QueryParameter.SHARED_WITH_ID) ?? undefined,
     isFavorite: getBoolean(QueryParameter.IS_FAVORITE),
-    isHidden: getBoolean(QueryParameter.IS_HIDDEN),
     name: url.searchParams.get(QueryParameter.SEARCHED_PEOPLE) ?? undefined,
   };
-  const ratings = browsePreferences('people').ratings(url.searchParams.get('ratings'));
-  const people = await getAllPeople({ withHidden: true, ...filter, ratings: encodeRatings(ratings) }, custom);
+  const ratings = ignored ? [] : browsePreferences('people').ratings(url.searchParams.get('ratings'));
+  const people = await getAllPeople({ withHidden: false, ...filter, ratings: encodeRatings(ratings) }, custom, ignored);
   const $t = await getFormatter();
 
   return {
+    ignored,
     custom,
     headings,
     ratings,
     people,
     filter,
     meta: {
-      title: $t('people'),
+      title: $t(ignored ? 'ignored_people' : 'people'),
     },
   };
 }) satisfies PageLoad;

@@ -41,4 +41,17 @@ func TestBrowseSnapshotJSONB(t *testing.T) {
 	if got, err := s.BrowseSnapshot(ctx, "other", a); err != nil || len(got) != 0 {
 		t.Fatal(got, err)
 	}
+	for _, v := range []string{"true", "true", "false"} {
+		save("people-ignored", "p", v, false)
+	}
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT jsonb_array_length(value->'events') FROM user_metadata WHERE key='fork-browse:people-ignore-history' AND "userId"='u'`).Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+	if got, err := s.BrowseSnapshot(ctx, "u", "people-ignored"); err != nil || got["p"] != "false" {
+		t.Fatal(got, err)
+	}
+	if got, err := s.BrowseSnapshot(ctx, "other", "people-ignored"); err != nil || len(got) != 0 {
+		t.Fatal(got, err)
+	}
 }

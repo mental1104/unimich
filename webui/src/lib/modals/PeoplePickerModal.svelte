@@ -1,10 +1,11 @@
 <script lang="ts">
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { getDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { getAllPeople, type PersonResponseDto } from '@immich/sdk';
+  import { type PersonResponseDto } from '@immich/sdk';
   import { Button, HStack, LoadingSpinner, Modal, ModalBody, ModalFooter } from '@immich/ui';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -33,7 +34,7 @@
   onMount(async () => {
     try {
       loading = true;
-      const result = await getAllPeople({ withHidden: false });
+      const result = await getDirectoryPeople({ withHidden: false });
       people = result.people;
       loading = false;
     } catch (error) {

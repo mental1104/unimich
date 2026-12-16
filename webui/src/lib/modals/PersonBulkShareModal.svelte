@@ -3,10 +3,11 @@
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PeopleSelectionModal from '#lib/modals/PeopleSelectionModal.svelte';
+  import { getDirectoryPeople } from '#lib/queries/people-directory.ts';
   import { handleBulkUpsert } from '#lib/services/person-user.service.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { getAllPeople, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
+  import { type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import {
     ActionButton,
     Field,
@@ -59,10 +60,10 @@
     const sharedPeople: PersonResponseDto[] = [];
 
     for (let page = 1, hasNextPage = true; hasNextPage; page++) {
-      const result = await getAllPeople({
+      const result = await getDirectoryPeople({
         sharedById: authManager.user.id,
         sharedWithId,
-        withHidden: true,
+        withHidden: false,
         page,
         size: 1000,
       });
@@ -106,7 +107,7 @@
     const allPeople: PersonResponseDto[] = [];
 
     for (let page = 1, hasNextPage = true; hasNextPage; page++) {
-      const result = await getAllPeople({ withHidden: true, page, size: 1000 });
+      const result = await getDirectoryPeople({ withHidden: false, page, size: 1000 });
       allPeople.push(...result.people);
       hasNextPage = result.hasNextPage ?? false;
     }

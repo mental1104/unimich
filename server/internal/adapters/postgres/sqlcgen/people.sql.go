@@ -107,18 +107,21 @@ WITH faces AS (
  HAVING $1::integer[] IS NULL OR bool_or(COALESCE(e.rating,0)=ANY($1::integer[]))
 ), people AS (
  SELECT p."createdAt", p."updatedAt", p."ownerId", p.name, p."thumbnailPath", p."isHidden", p."birthDate", p."faceAssetId", p."isFavorite", p.color, p."updateId", p."personGroupId",f.face_count,f.last_seen FROM person p JOIN faces f ON f."personGroupId"=p."personGroupId"
- WHERE p."ownerId"=$3::uuid AND (p.name!='' OR f.face_count>=coalesce((SELECT (m.value->'people'->>'minimumFaces')::integer FROM user_metadata m WHERE m."userId"=$3::uuid AND m.key='preferences'),3))
- AND ($4::boolean IS NULL OR p."isHidden"=$4::boolean)
- AND ($5::boolean IS NULL OR p."isFavorite"=$5::boolean)
- AND ($6::text IS NULL OR f_unaccent(p.name) %> (SELECT f_unaccent($6::text) WHERE set_config('pg_trgm.word_similarity_threshold','0.5',true) IS NOT NULL))
- AND (($7::uuid IS NULL AND $8::uuid IS NULL) OR EXISTS(SELECT 1 FROM person_user pu WHERE pu."personGroupId"=p."personGroupId" AND (pu."sharedById"=p."ownerId" OR pu."sharedWithId"=p."ownerId") AND ($7::uuid IS NULL OR pu."sharedById"=$7::uuid) AND ($8::uuid IS NULL OR pu."sharedWithId"=$8::uuid)))
+ WHERE p."ownerId"=$3::uuid AND ($4::boolean IS NULL OR $4::boolean = (p."personGroupId" IN (
+ SELECT pref.key::uuid FROM user_metadata m CROSS JOIN LATERAL jsonb_each_text(m.value) pref
+ WHERE m."userId"=$3::uuid AND m.key='fork-browse:people-ignored' AND pref.value='true')))
+ AND ($4::boolean IS TRUE OR p.name!='' OR f.face_count>=coalesce((SELECT (m.value->'people'->>'minimumFaces')::integer FROM user_metadata m WHERE m."userId"=$3::uuid AND m.key='preferences'),3))
+ AND ($5::boolean IS NULL OR p."isHidden"=$5::boolean)
+ AND ($6::boolean IS NULL OR p."isFavorite"=$6::boolean)
+ AND ($7::text IS NULL OR f_unaccent(p.name) %> (SELECT f_unaccent($7::text) WHERE set_config('pg_trgm.word_similarity_threshold','0.5',true) IS NOT NULL))
+ AND (($8::uuid IS NULL AND $9::uuid IS NULL) OR EXISTS(SELECT 1 FROM person_user pu WHERE pu."personGroupId"=p."personGroupId" AND (pu."sharedById"=p."ownerId" OR pu."sharedWithId"=p."ownerId") AND ($8::uuid IS NULL OR pu."sharedById"=$8::uuid) AND ($9::uuid IS NULL OR pu."sharedWithId"=$9::uuid)))
 ), page AS (
- SELECT p."personGroupId" FROM people p WHERE $9::boolean OR $4::boolean IS NOT NULL OR NOT p."isHidden"
+ SELECT p."personGroupId" FROM people p WHERE $10::boolean OR $5::boolean IS NOT NULL OR NOT p."isHidden"
  ORDER BY p."isHidden",p.last_seen DESC NULLS LAST,p."isFavorite" DESC,
- CASE WHEN $10::uuid IS NOT NULL THEN (SELECT embedding FROM face_search WHERE "faceId"=p."faceAssetId") <=> (SELECT f.embedding FROM face_search f JOIN person cp ON cp."faceAssetId"=f."faceId" WHERE cp."ownerId"=$3::uuid AND cp."personGroupId"=$10::uuid)
- WHEN $11::uuid IS NOT NULL THEN (SELECT embedding FROM face_search WHERE "faceId"=p."faceAssetId") <=> (SELECT embedding FROM face_search WHERE "faceId"=$11::uuid) END,
+ CASE WHEN $11::uuid IS NOT NULL THEN (SELECT embedding FROM face_search WHERE "faceId"=p."faceAssetId") <=> (SELECT f.embedding FROM face_search f JOIN person cp ON cp."faceAssetId"=f."faceId" WHERE cp."ownerId"=$3::uuid AND cp."personGroupId"=$11::uuid)
+ WHEN $12::uuid IS NOT NULL THEN (SELECT embedding FROM face_search WHERE "faceId"=p."faceAssetId") <=> (SELECT embedding FROM face_search WHERE "faceId"=$12::uuid) END,
  (p.name=''),p.face_count DESC,p.name,p."createdAt",p."personGroupId"
- LIMIT $13::integer OFFSET $12::bigint
+ LIMIT $14::integer OFFSET $13::bigint
 )
 SELECT (SELECT count(*) FROM people)::bigint AS total,(SELECT count(*) FROM people WHERE "isHidden")::bigint AS hidden_count,coalesce((SELECT array_agg("personGroupId") FROM page),ARRAY[]::uuid[])::uuid[] AS ids
 `
@@ -127,6 +130,7 @@ type ListPersonIDsParams struct {
 	Ratings       []int32
 	Recent        bool
 	ViewerID      string
+	Ignored       *bool
 	Hidden        *bool
 	Favorite      *bool
 	Name          *string
@@ -151,6 +155,7 @@ func (q *Queries) ListPersonIDs(ctx context.Context, arg ListPersonIDsParams) (L
 		arg.Ratings,
 		arg.Recent,
 		arg.ViewerID,
+		arg.Ignored,
 		arg.Hidden,
 		arg.Favorite,
 		arg.Name,

@@ -396,6 +396,10 @@ func (s *Server) peopleList(w http.ResponseWriter, r *http.Request, actor domain
 			q.Recent = true
 		}
 	}
+	if mode := r.Header.Get("X-Unimich-People-Visibility"); actor.SharedLink == nil && (mode == "regular" || mode == "ignored") {
+		ignored := mode == "ignored"
+		q.Ignored = &ignored
+	}
 	page, e := s.people.List(r.Context(), actor, q)
 	if e != nil {
 		return e

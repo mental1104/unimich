@@ -19,7 +19,6 @@
   let sharedById = $state(untrack(() => filter.sharedById ?? ''));
   let sharedWithId = $state(untrack(() => filter.sharedWithId ?? ''));
   let isFavorite = $state(untrack(() => filter.isFavorite));
-  let isHidden = $state(untrack(() => filter.isHidden));
   let users = $state<UserResponseDto[]>([]);
 
   const cycle = (value?: boolean) => {
@@ -87,11 +86,10 @@
     sharedById = '';
     sharedWithId = '';
     isFavorite = undefined;
-    isHidden = undefined;
   };
 
   const onSubmit = () => {
-    onClose({ sharedById: sharedById || undefined, sharedWithId: sharedWithId || undefined, isFavorite, isHidden });
+    onClose({ sharedById: sharedById || undefined, sharedWithId: sharedWithId || undefined, isFavorite });
   };
 </script>
 
@@ -133,15 +131,6 @@
         aria-labelledby="people-filter-favorite-label"
         bind:checked={() => isFavorite === true, () => (isFavorite = cycle(isFavorite))}
         indeterminate={isFavorite === undefined}
-      />
-    </div>
-    <div class="flex items-center justify-between gap-2">
-      <Label id="people-filter-hidden-label" for="people-filter-hidden">{$t('hidden')}</Label>
-      <Checkbox
-        id="people-filter-hidden"
-        aria-labelledby="people-filter-hidden-label"
-        bind:checked={() => isHidden === true, () => (isHidden = cycle(isHidden))}
-        indeterminate={isHidden === undefined}
       />
     </div>
     <div class="flex justify-end">

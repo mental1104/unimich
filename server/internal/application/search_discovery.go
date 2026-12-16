@@ -16,8 +16,8 @@ func (s *Search) Cities(ctx context.Context, actor domain.Actor) ([]domain.Asset
 }
 
 // SearchByName 在 ctx 下搜索 actor 自己的人物命名版本，不因管理员身份扩大范围。
-func (s *People) SearchByName(ctx context.Context, actor domain.Actor, name string, hidden bool) ([]domain.Person, error) {
-	return s.store.SearchPeopleByName(ctx, actor.User.ID, name, hidden)
+func (s *People) SearchByName(ctx context.Context, actor domain.Actor, name string, hidden, regular bool) ([]domain.Person, error) {
+	return s.store.SearchPeopleByName(ctx, actor.User.ID, name, hidden, regular)
 }
 
 // Suggestions 在 ctx 下执行原 EXIF 建议并按请求在末尾追加 null；不会因查到空数据而省略用户要求的 null。

@@ -8,7 +8,7 @@ import (
 // PersonStore 保存原人物版本及共享关系；ctx 取消必须终止数据库请求，不执行文件操作。
 type PersonStore interface {
 	// SearchPeopleByName 在 ctx 下按原 unaccent/pg_trgm 阈值与距离搜索本人版本，最多一百项，不要求已有面孔。
-	SearchPeopleByName(context.Context, string, string, bool) ([]domain.Person, error)
+	SearchPeopleByName(context.Context, string, string, bool, bool) ([]domain.Person, error)
 	// MergePeopleVersions 返回 groups 的所有 owner 版本，用于保留原跨用户冲突处理，不用于公开读取。
 	MergePeopleVersions(ctx context.Context, groups []string) ([]domain.Person, error)
 	// MovePersonGroup 在事务内把 owner/source 的人物版本及其资产面孔迁至 target，返回迁后版本。

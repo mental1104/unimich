@@ -3,7 +3,7 @@
   import { getPersonActions } from '#lib/services/person.service.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { ContextMenuButton, menuManager } from '@immich/ui';
-  import { mdiAccountMultipleCheckOutline } from '@mdi/js';
+  import { mdiAccountMultipleCheckOutline, mdiAccountOff } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import PeoplePortrait from './PeoplePortrait.svelte';
@@ -12,16 +12,18 @@
     hideNames: boolean;
     ratings?: string | undefined;
     person: PersonResponseDto;
+    onIgnore: () => void;
     onMergePeople: () => void;
   };
 
-  let { hideNames, ratings, person, onMergePeople }: Props = $props();
+  let { hideNames, ratings, person, onIgnore, onMergePeople }: Props = $props();
 
   const { Timeline, Edit, HidePerson, Favorite, Unfavorite, Access } = $derived(getPersonActions($t, person));
 
   const items = $derived([
     Edit,
     Timeline,
+    { title: $t('ignore_people'), icon: mdiAccountOff, onAction: onIgnore },
     HidePerson,
     {
       icon: mdiAccountMultipleCheckOutline,

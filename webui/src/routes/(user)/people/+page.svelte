@@ -11,10 +11,12 @@
   import AlbumHeadingModal from '#lib/modals/AlbumHeadingModal.svelte';
   import PeopleFilterModal from '#lib/modals/PeopleFilterModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
+  import { searchDirectoryPeople } from '#lib/queries/people-directory.ts';
   import {
     getOrderedPeople as getAllPeople,
     savePeopleHeadings,
     savePeopleOrder,
+    setIgnoredPeople,
     type PeoplePlacement,
   } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
@@ -28,23 +30,9 @@
   import { cardReorder, moveCard, orderCards, type InsertSide } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import {
-    getClusterGroupUsers,
-    getPerson,
-    searchPerson,
-    type PersonResponseDto,
-    type UserResponseDto,
-  } from '@immich/sdk';
+  import { getClusterGroupUsers, getPerson, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { ActionButton, Button, Field, Icon, IconButton, Switch, modalManager } from '@immich/ui';
-  import {
-    mdiAccountOff,
-    mdiCheckCircle,
-    mdiCircleOutline,
-    mdiDragVertical,
-    mdiEyeOutline,
-    mdiPencilOutline,
-    mdiTune,
-  } from '@mdi/js';
+  import { mdiAccountOff, mdiCheckCircle, mdiCircleOutline, mdiDragVertical, mdiPencilOutline, mdiTune } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -52,6 +40,7 @@
   import type { PageData } from './$types';
   import PeopleCard from './PeopleCard.svelte';
   import PeopleInfiniteScroll from './PeopleInfiniteScroll.svelte';
+  import PeoplePortrait from './PeoplePortrait.svelte';
   import PeopleSortSelect from './PeopleSortSelect.svelte';
   import { peopleSections } from './people-directory.ts';
 
@@ -81,7 +70,12 @@
   let searchName = $state('');
   let newName = $state('');
   let currentPage = $state(1);
-  let nextPage = $state(data.people.hasNextPage ? 2 : null);
+  let nextPage = $derived(data.people.hasNextPage ? 2 : null);
+  $effect(() => {
+    currentPage = 1;
+    searchName = data.filter.name ?? '';
+    cancelSelection();
+  });
   let personMerge1 = $state<PersonResponseDto>();
   let personMerge2 = $state<PersonResponseDto>();
   let potentialMergePeople: PersonResponseDto[] = $state([]);
@@ -124,12 +118,13 @@
               Array.from({ length: pagesToLoad }, (_, i) => {
                 return getAllPeople(
                   {
-                    withHidden: true,
+                    withHidden: false,
                     ratings: encodeRatings(ratings),
                     page: startingPage + i,
                     ...data.filter,
                   },
                   scope.custom,
+                  scope.ignored,
                 );
               }),
             ).then((pages) => {
@@ -161,12 +156,13 @@
       const requested = nextPage;
       const { people: newPeople, hasNextPage } = await getAllPeople(
         {
-          withHidden: true,
+          withHidden: false,
           ratings: encodeRatings(ratings),
           page: nextPage,
           ...data.filter,
         },
         scope.custom,
+        scope.ignored,
       );
       if (scope !== data || requested !== nextPage) return;
       people = [...new Map([...people, ...newPeople].map((p) => [p.id, p])).values()];
@@ -247,7 +243,6 @@
       [QueryParameter.SHARED_BY_ID, filter.sharedById],
       [QueryParameter.SHARED_WITH_ID, filter.sharedWithId],
       [QueryParameter.IS_FAVORITE, filter.isFavorite],
-      [QueryParameter.IS_HIDDEN, filter.isHidden],
     ] as const) {
       if (value === undefined) {
         url.searchParams.delete(key);
@@ -264,8 +259,7 @@
   let people = $derived(data.people.people);
   const { ManageAccess } = $derived(getPeopleUserActions($t, clusterGroupUsers, nextPage ? undefined : people));
 
-  // hidden people are only shown when explicitly filtering for them
-  const filteredPeople = $derived(data.filter.isHidden ? people : people.filter((people) => !people.isHidden));
+  const filteredPeople = $derived(people.filter((person) => !person.isHidden));
   const order = $derived($customPeopleOrders[authManager.user.id] ?? []);
   const visiblePeople = $derived(data.custom && order.length > 0 ? orderCards(filteredPeople, order) : filteredPeople);
 
@@ -277,6 +271,23 @@
   function cancelSelection() {
     selecting = false;
     selected = [];
+  }
+  async function changeIgnored(ids: string[]) {
+    if (ids.length === 0 || savingHeadings) return;
+    savingHeadings = true;
+    const scope = data;
+    try {
+      await setIgnoredPeople(ids, !scope.ignored);
+      if (scope !== data) return;
+      cancelSelection();
+      await goto(page.url.href, { replace: true, reset: false, refreshAll: true });
+      currentPage = 1;
+      nextPage = data.people.hasNextPage ? 2 : null;
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_save_settings'));
+    } finally {
+      savingHeadings = false;
+    }
   }
   async function changeSort(custom: boolean) {
     const url = new URL(page.url.href);
@@ -420,7 +431,7 @@
       ),
     );
   }
-  let countVisiblePeople = $derived(data.people.total - (data.filter.isHidden ? 0 : data.people.hidden));
+  let countVisiblePeople = $derived(data.people.total - data.people.hidden);
 
   const onNameChangeInputFocus = (person: PersonResponseDto) => {
     editingPerson = person;
@@ -472,7 +483,7 @@
   };
 
   const findPeopleWithSimilarName = async (name: string, personId: string) => {
-    const searchResult = await searchPerson({ name, withHidden: true });
+    const searchResult = await searchDirectoryPeople({ name, withHidden: false });
     const normalizedName = normalizeSearchString(name);
     return searchResult.find(
       (person) => normalizeSearchString(person.name) === normalizedName && person.id !== personId && person.name,
@@ -494,7 +505,7 @@
 <OnEvents {onPersonUpdate} />
 
 <UserPageLayout
-  title={$t('people')}
+  title={$t(data.ignored ? 'ignored_people' : 'people')}
   description={countVisiblePeople === 0 && !searchName ? undefined : `(${countVisiblePeople.toLocaleString($locale)})`}
   {@attach scrollMemory({
     routeStartsWith: Route.people(),
@@ -510,31 +521,27 @@
   })}
 >
   {#snippet buttons()}
-    <div class="flex min-w-0 items-center gap-2">
-      <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
-        <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
-          <Switch bind:checked={() => hideNames, changeNameVisibility} />
-        </Field>
-        <RatingFilter {ratings} onchange={changeRatings} />
-        <div class="hidden sm:block">
-          <div class="h-10 w-40 lg:w-80">
-            <SearchBar
-              bind:name={searchName}
-              placeholder={$t('search_people')}
-              onSearch={() => handleSearchByName()}
-              showLoadingSpinner={false}
-              onReset={() => handleSearchByName()}
-            />
+    {#if data.ignored}<Button size="small" variant="outline" onclick={() => goto(Route.people())}>{$t('people')}</Button
+      >{:else}
+      <div class="flex min-w-0 items-center gap-2">
+        <div class="flex min-w-0 items-center gap-2 overflow-x-auto">
+          <Field label={$t('hide_people_names')} class="w-auto shrink-0 whitespace-nowrap">
+            <Switch bind:checked={() => hideNames, changeNameVisibility} />
+          </Field>
+          <RatingFilter {ratings} onchange={changeRatings} />
+          <div class="hidden sm:block">
+            <div class="h-10 w-40 lg:w-80">
+              <SearchBar
+                bind:name={searchName}
+                placeholder={$t('search_people')}
+                onSearch={() => handleSearchByName()}
+                showLoadingSpinner={false}
+                onReset={() => handleSearchByName()}
+              />
+            </div>
           </div>
+          <ActionButton action={ManageAccess} />
         </div>
-        <Button
-          leadingIcon={mdiEyeOutline}
-          onclick={() => goto('/people/manage')}
-          size="small"
-          variant="ghost"
-          color="secondary">{$t('show_and_hide_people')}</Button
-        >
-        <ActionButton action={ManageAccess} />
         <IconButton
           shape="round"
           color="secondary"
@@ -544,15 +551,30 @@
           aria-label={$t('filters')}
           onclick={handleFilter}
         />
+        <PeopleSortSelect
+          value={data.custom ? 'custom' : 'recent'}
+          onchange={(sort) => changeSort(sort === 'custom')}
+        />
       </div>
-      <PeopleSortSelect value={data.custom ? 'custom' : 'recent'} onchange={(sort) => changeSort(sort === 'custom')} />
-    </div>
-  {/snippet}
+    {/if}{/snippet}
 
-  {#if countVisiblePeople > 0}
-    {#if data.custom}
-      <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
-        {#if selecting}
+  {#if data.ignored}<p class="py-3 text-sm text-subtle">{$t('ignored_people_description')}</p>{/if}
+  {#if countVisiblePeople > 0 || !data.ignored}
+    <div class="sticky top-0 z-10 flex flex-wrap items-center gap-3 bg-immich-bg py-2 dark:bg-immich-dark-bg">
+      {#if !data.ignored && !selecting}
+        <Button
+          leadingIcon={mdiAccountOff}
+          onclick={() => goto(Route.ignoredPeople())}
+          size="small"
+          variant="ghost"
+          color="secondary">{$t('ignored_people')}</Button
+        >
+      {/if}
+      {#if selecting}
+        <Button size="small" disabled={selected.length === 0 || savingHeadings} onclick={() => changeIgnored(selected)}
+          >{$t(data.ignored ? 'restore' : 'ignore_people')} ({selected.length})</Button
+        >
+        {#if data.custom}
           {#if allTitles.length}
             <select
               aria-label={$t('move_to')}
@@ -576,21 +598,26 @@
           <Button size="small" disabled={selected.length === 0 || savingHeadings} onclick={() => editHeading()}
             >{$t('album_heading_set')} ({selected.length})</Button
           >
-          <Button size="small" variant="ghost" disabled={savingHeadings} onclick={cancelSelection}
-            >{$t('cancel')}</Button
-          >
-        {:else}
-          <Button
-            size="small"
-            variant="outline"
-            disabled={!data.headings || savingHeadings}
-            onclick={() => (selecting = true)}>{$t('album_heading_set')}</Button
-          >
-          {#if !data.headings}<span role="alert">{$t('errors.something_went_wrong')}</span>
-          {:else if visiblePeople.length > 1}<span class="text-sm text-subtle">{$t('drag_to_reorder')}</span>{/if}
-        {/if}
-      </div>
-    {/if}
+        {/if}<Button size="small" variant="ghost" disabled={savingHeadings} onclick={cancelSelection}
+          >{$t('cancel')}</Button
+        >
+      {:else if countVisiblePeople > 0}
+        <Button
+          size="small"
+          variant="outline"
+          disabled={(data.custom && !data.headings) || savingHeadings}
+          onclick={() => (selecting = true)}
+          >{$t(data.custom ? 'album_heading_set' : 'select_people') +
+            (data.custom ? ' · ' + $t('ignore_people') : '')}</Button
+        >
+        {#if data.custom && !data.headings}<span role="alert">{$t('errors.something_went_wrong')}</span>
+        {:else if data.custom && visiblePeople.length > 1}<span class="text-sm text-subtle"
+            >{$t('drag_to_reorder')}</span
+          >{/if}
+      {/if}
+    </div>
+  {/if}
+  {#if countVisiblePeople > 0}
     <div class="people-directory" use:cardReorder={draggable ? movePerson : undefined}>
       <div data-heading-list={authManager.user.id}>
         {#each sections.titles as title, index (title)}
@@ -658,25 +685,35 @@
                 inert={selecting}
                 class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
               >
-                <PeopleCard
-                  ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
-                    (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
-                  {person}
-                  {hideNames}
-                  onMergePeople={() => handleMergePeople(person)}
-                />
-
-                {#if !hideNames}
-                  <input
-                    type="text"
-                    class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
-                    value={person.name}
-                    placeholder={$t('add_a_name')}
-                    use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
-                    onfocusin={() => onNameChangeInputFocus(person)}
-                    onfocusout={() => onNameChangeSubmit(newName, person)}
-                    oninput={(event) => onNameChangeInputUpdate(event)}
+                {#if data.ignored}<a
+                    href={Route.viewPerson(person, { previousRoute: Route.ignoredPeople(), ratings: 'all' })}
+                    ><PeoplePortrait {person} {hideNames} />{#if !hideNames && person.name}<p
+                        class="mt-2 truncate text-center text-sm"
+                      >
+                        {person.name}
+                      </p>{/if}</a
+                  >{:else}
+                  <PeopleCard
+                    onIgnore={() => changeIgnored([person.id])}
+                    ratings={browsePreferences(`person:${person.id}`).read('ratings') ??
+                      (ratings.length > 0 ? encodeRatings(ratings) : 'all')}
+                    {person}
+                    {hideNames}
+                    onMergePeople={() => handleMergePeople(person)}
                   />
+
+                  {#if !hideNames}
+                    <input
+                      type="text"
+                      class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
+                      value={person.name}
+                      placeholder={$t('add_a_name')}
+                      use:shortcut={{ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() }}
+                      onfocusin={() => onNameChangeInputFocus(person)}
+                      onfocusout={() => onNameChangeSubmit(newName, person)}
+                      oninput={(event) => onNameChangeInputUpdate(event)}
+                    />
+                  {/if}
                 {/if}
               </div>
               {#if selecting}
@@ -706,7 +743,9 @@
       <div class="flex flex-col content-center items-center text-center">
         <Icon icon={mdiAccountOff} size="3.5em" />
         <p class="mt-5 line-clamp-2 max-w-lg overflow-hidden text-3xl font-medium">
-          {$t(searchName ? 'search_no_people_named' : 'search_no_people', { values: { name: searchName } })}
+          {$t(data.ignored ? 'ignored_people_empty' : searchName ? 'search_no_people_named' : 'search_no_people', {
+            values: { name: searchName },
+          })}
         </p>
       </div>
     </div>

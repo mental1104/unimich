@@ -38,3 +38,10 @@ func TestPeopleHeadingOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestPeopleIgnoredPreference(t *testing.T) {
+	const id = "12345678-1234-1234-1234-123456789abc"
+	if !validBrowseOption("people-ignored", id, "true") || !validBrowseOption("people-ignored", id, "false") || validBrowseOption("people-ignored", "order", "true") || validBrowseOption("people-ignored", id, "1") {
+		t.Fatal("invalid ignore preference validation")
+	}
+}

@@ -1,6 +1,7 @@
 import { MediaType } from '#lib/constants.ts';
+import { getDirectoryPeople } from '#lib/queries/people-directory.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
-import { getAllPeople, type PersonResponseDto, type TagResponseDto } from '@immich/sdk';
+import { type PersonResponseDto, type TagResponseDto } from '@immich/sdk';
 import { DateTime } from 'luxon';
 import { t } from 'svelte-i18n';
 import type { SvelteSet } from 'svelte/reactivity';
@@ -140,7 +141,7 @@ export const getSearchMediaTitle = (mediaType: MediaType) => {
 export const getPeople = async (selected: SvelteSet<string>): Promise<PersonResponseDto[]> => {
   const $t = get(t);
   try {
-    const res = await getAllPeople({ withHidden: false });
+    const res = await getDirectoryPeople({ withHidden: false });
     res.people.sort((a, b) => (selected.has(a.id) ? -1 : selected.has(b.id) ? 1 : 0));
     return res.people;
   } catch (error) {

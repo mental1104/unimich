@@ -160,19 +160,28 @@ func (q *Queries) SearchEXIFSuggestions(ctx context.Context, arg SearchEXIFSugge
 const searchPersonNameIDs = `-- name: SearchPersonNameIDs :many
 SELECT "personGroupId" FROM person WHERE "ownerId"=$1::uuid
 AND ($2::boolean OR NOT "isHidden")
-AND f_unaccent(name) %> (SELECT f_unaccent($3::text) WHERE set_config('pg_trgm.word_similarity_threshold','0.5',true) IS NOT NULL)
-ORDER BY f_unaccent(name) <->>> f_unaccent($3::text) LIMIT 100
+AND (NOT $3::boolean OR "personGroupId" NOT IN (
+ SELECT pref.key::uuid FROM user_metadata m CROSS JOIN LATERAL jsonb_each_text(m.value) pref
+ WHERE m."userId"=$1::uuid AND m.key='fork-browse:people-ignored' AND pref.value='true'))
+AND f_unaccent(name) %> (SELECT f_unaccent($4::text) WHERE set_config('pg_trgm.word_similarity_threshold','0.5',true) IS NOT NULL)
+ORDER BY f_unaccent(name) <->>> f_unaccent($4::text) LIMIT 100
 `
 
 type SearchPersonNameIDsParams struct {
 	ViewerID   string
 	WithHidden bool
+	Regular    bool
 	Name       string
 }
 
 // 原 initplan 必须先设置当前事务 word_similarity_threshold，不能用 ILIKE 替代 pg_trgm 的排序和阈值。
 func (q *Queries) SearchPersonNameIDs(ctx context.Context, arg SearchPersonNameIDsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, searchPersonNameIDs, arg.ViewerID, arg.WithHidden, arg.Name)
+	rows, err := q.db.Query(ctx, searchPersonNameIDs,
+		arg.ViewerID,
+		arg.WithHidden,
+		arg.Regular,
+		arg.Name,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -698,3 +698,64 @@ test('moving selected portraits to an existing heading keeps the selection on fa
   expect(writes[2]).toEqual({ [a.id]: '', [c.id]: '' });
   expect(api.updatePerson).not.toHaveBeenCalled();
 });
+
+test('ignore and restore are independent of hidden people and photo exclusion', async ({ page, api }) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const items = ['Ari', 'Bo', 'Cal'].map((name) => factory.person({ name }));
+  const state: Record<string, string> = {};
+  const writes: Record<string, string>[] = [];
+  await page.route('**/api/fork/browse-preferences/people-ignored?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON();
+      writes.push(patch);
+      Object.assign(state, patch);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: state });
+  });
+  await page.route('**/api/people?*', (route) => {
+    const mode = route.request().headers()['x-unimich-people-visibility'];
+    const people = items.filter((p) => (state[p.id] === 'true' ? 'ignored' : 'regular') === mode);
+    return route.fulfill({ json: { people, total: people.length, hidden: 0, hasNextPage: false } });
+  });
+  await page.goto(Route.people() + '?isHidden=true');
+  const cards = page.locator('[data-order-id]');
+  await expect(cards).toHaveCount(3);
+  await expect(page.getByText('show_and_hide_people')).toHaveCount(0);
+  const select = page.getByRole('button', { name: 'select_people', exact: true });
+  await select.click();
+  await cards.nth(0).locator('[aria-pressed]').click();
+  await cards.nth(1).locator('[aria-pressed]').click();
+  await page.getByRole('button', { name: 'ignore_people (2)' }).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole('button', { name: 'ignored_people', exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  await select.click();
+  await cards.first().locator('[aria-pressed]').click();
+  await page.getByRole('button', { name: 'restore (1)' }).click();
+  await expect(cards).toHaveCount(1);
+  expect(writes).toEqual([{ [items[0].id]: 'true', [items[1].id]: 'true' }, { [items[0].id]: 'false' }]);
+  await page.goto(Route.people());
+  await expect(cards).toHaveCount(2);
+});
+
+test('hidden portraits are only requested through settings management', async ({ page, api }) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const hidden = factory.person({ name: 'Hidden portrait', isHidden: true });
+  const queries: string[] = [];
+  await page.route('**/api/people?*', (route) => {
+    const u = new URL(route.request().url());
+    const people = u.searchParams.get('isHidden') === 'true' ? [hidden] : [];
+    queries.push(u.search);
+    return route.fulfill({ json: { people, total: people.length, hidden: people.length, hasNextPage: false } });
+  });
+  await page.goto(Route.people() + '?isHidden=true');
+  await expect(page.getByText('search_no_people', { exact: true })).toBeVisible();
+  expect(queries.some((q) => q.includes('isHidden=true'))).toBe(false);
+  await page.getByRole('button', { name: 'filters', exact: true }).click();
+  await expect(page.locator('#people-filter-favorite')).toBeVisible();
+  await expect(page.locator('#people-filter-hidden')).toHaveCount(0);
+  await page.goto(Route.managePeople(true));
+  await expect(page.getByRole('button', { name: 'hide_named_person' })).toHaveCount(1);
+  expect(queries.at(-1)).toContain('isHidden=true');
+});

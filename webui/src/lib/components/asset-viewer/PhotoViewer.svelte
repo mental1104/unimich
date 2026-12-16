@@ -10,6 +10,7 @@
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { portraitGuideQuery } from '#lib/queries/framing.query.ts';
+  import { isIgnoredPerson } from '#lib/queries/people-preferences.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
@@ -66,7 +67,6 @@
 
   onDestroy(() => {
     assetViewerManager.clearHighlightedFaces();
-    assetViewerManager.hideHiddenPeople();
   });
 
   let containerWidth = $state(0);
@@ -237,7 +237,7 @@
       if (!face.person) {
         continue;
       }
-      if (face.person.isHidden && !assetViewerManager.isShowingHiddenPeople) {
+      if (face.person.isHidden || isIgnoredPerson(face.person.id)) {
         continue;
       }
       map.set(face, face.person.name);

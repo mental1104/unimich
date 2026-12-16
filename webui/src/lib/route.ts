@@ -96,6 +96,8 @@ export const Route = {
 
   // people
   people: () => '/people',
+  managePeople: (hiddenOnly = false) => '/people/manage' + (hiddenOnly ? '?isHidden=true' : ''),
+  ignoredPeople: () => '/people?peopleSort=ignored',
   viewPerson: (
     { id }: { id: string },
     params?: { previousRoute?: string; action?: 'merge'; ratings?: string | undefined },
