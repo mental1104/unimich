@@ -1,3 +1,8 @@
+2026-12-16 | Mac 素材中心统一呼出、预览和准备拖放
+- 基于 dev 991ab59ad，沿用 Immich v3.4.2，无上游同步。上游 main 87ef89504 无 editor-bridge。保留 Fork 的只读鉴权、原片校验、相对清单及两个兼容入口，不改 API、数据库、Web 或移动端。
+- editor-bridge/macos 增加统一启动器、菜单栏、快捷键、目标切换、空格预览和本地文件拖放。picker.go、selection 支持受限预览、视频区间读取和同批准备后发送复用。关闭窗口改为隐藏，退出应用结束会话。
+- Mac mini macOS 27.2.1 通过 ./unimich editor-bridge check、build 和签名校验，复用组件缓存，移出约 254 MiB 临时验证工具。生产图库实测 JPEG、NEF 预览放大、MP4/MOV 播放、多选防误发、准备原片及 Affinity 3.3.3 打开 JPEG。未验证跨应用全局快捷键和拖放落点、Resolve 21.2.1 导出、保存回传和其他客户端。异常时退出并恢复上一版桥接程序、窗口与启动器，保留钥匙串与本地素材。
+
 2026-12-16 | Mac 桌面选片默认使用原生窗口
 - 基于 dev 9d8f0d7d4，集成到 8edc5bfa1 后的工作区，沿用 Immich v3.4.2 基线，未同步上游。上游 main 87ef89504 无 editor-bridge。保留 Fork 的 Go 选片服务、只读认证、校验、相对路径清单和编辑器交接。未更改生产 API、数据库、Web 或移动端。
 - editor-bridge/macos、native.go 和 unimich 增加 SwiftUI 选片窗口、进程退出联动和可选访达入口，复用已有本机钥匙串助手。-browse 默认原生，故障可显式加 -browser 回退。窗口本身不接触 API Key。

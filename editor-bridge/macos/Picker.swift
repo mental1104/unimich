@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SwiftUI
 
 struct Asset: Decodable, Identifiable {
@@ -28,7 +29,17 @@ struct Filter: Encodable {
   @Published var albumError = false
   @Published var filter = Filter()
   @Published var results: [Asset] = []
-  @Published var selected: [Asset] = []
+  @Published var selected: [Asset] = [] { didSet { files = [] } }
+  @Published var files: [URL] = []
+  @Published var preview: Asset?
+  @Published var automatic = true
+  @Published var shortcutWarning = ""
+  var incompatible: Bool { affinity && selected.contains { $0.Type != "IMAGE" } }
+  func choose(_ value: String) {
+    guard !sending, value != target, !target.isEmpty else { return }
+    target = value
+    search()
+  }
   @Published var review = false
   @Published var loading = false
   @Published var sending = false
@@ -58,7 +69,8 @@ struct Filter: Encodable {
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
       request.setValue("http://127.0.0.1:" + String(base.port!), forHTTPHeaderField: "Origin")
     }
-    if path == "send" { request.timeoutInterval = 7200 }
+    request.setValue(target, forHTTPHeaderField: "X-Unimich-Target")
+    if path == "send" || path == "prepare" { request.timeoutInterval = 7200 }
     let (data, response) = try await session.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
       throw NSError(
@@ -118,6 +130,8 @@ struct Filter: Encodable {
 
   func toggle(_ asset: Asset) {
     guard asset.Supported, !sending else { return }
+    NSApp?.keyWindow?.makeFirstResponder(nil)
+    message = ""
     if let index = selected.firstIndex(where: { $0.id == asset.id }) {
       selected.remove(at: index)
       if selected.isEmpty { review = false }
@@ -128,8 +142,8 @@ struct Filter: Encodable {
     }
   }
 
-  func send() {
-    guard !loading, !sending, !selected.isEmpty else { return }
+  func send(prepare: Bool = false) {
+    guard !incompatible, !loading, !sending, !selected.isEmpty else { return }
     sending = true
     message = ""
     failure = ""
@@ -137,7 +151,14 @@ struct Filter: Encodable {
     Task {
       defer { sending = false }
       do {
-        let data = try await request("send", JSONEncoder().encode(selected.map(\.id)))
+        let data = try await request(
+          prepare ? "prepare" : "send", JSONEncoder().encode(selected.map(\.id)))
+        if prepare {
+          files = try JSONDecoder().decode([String].self, from: data).map {
+            URL(fileURLWithPath: $0)
+          }
+          return
+        }
         folder = URL(fileURLWithPath: String(decoding: data, as: UTF8.self))
         message = affinity ? "已交给 Affinity" : "请在 Resolve 中点击 工作区 → 脚本 → Unimich"
         selected = []
@@ -199,6 +220,7 @@ struct Tile: View {
     .opacity(asset.Supported ? 1 : 0.52)
     .contentShape(Rectangle())
     .onTapGesture { if failed { retry += 1 } else { library.toggle(asset) } }
+    .contextMenu { if asset.Supported { Button("预览") { library.preview = asset } } }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(asset.OriginalFileName)
     .accessibilityAddTraits(.isButton)
@@ -328,6 +350,11 @@ struct PickerWindow: View {
         controls.disabled(library.sending || library.target.isEmpty)
         HStack {
           Text(title).font(.title2.bold()).lineLimit(1)
+          Picker("发送目标", selection: Binding(get: { library.target }, set: { library.choose($0) })) {
+            Text("Resolve").tag("resolve")
+            Text("Affinity").tag("affinity")
+          }.labelsHidden().pickerStyle(.segmented).frame(width: 176).disabled(library.sending)
+          Toggle("跟随前台", isOn: $library.automatic).help("通过快捷键呼出时识别当前编辑器")
           Spacer()
           Image(systemName: "square.grid.3x3.fill").foregroundStyle(.secondary)
           Slider(value: $size, in: 148...360).frame(width: 108).accessibilityLabel("缩略图大小")
@@ -344,7 +371,9 @@ struct PickerWindow: View {
             library.review = false
           }
           .disabled(library.selected.isEmpty || library.sending)
-          if library.sending {
+          if library.incompatible {
+            Text("含视频，请取消视频或切回 Resolve").foregroundStyle(.orange)
+          } else if library.sending {
             ProgressView().controlSize(.small)
             Text("正在下载并核对原片…")
           } else if !library.message.isEmpty {
@@ -360,19 +389,46 @@ struct PickerWindow: View {
             Text("已选 \(library.selected.count) 项").foregroundStyle(.secondary)
           }
           Spacer()
+          Button("预览") { library.preview = library.selected.last }.keyboardShortcut(
+            .space, modifiers: []
+          ).disabled(library.selected.isEmpty)
+          if library.files.isEmpty {
+            Button("准备拖放") { library.send(prepare: true) }.disabled(
+              library.incompatible || library.selected.isEmpty || library.sending || library.loading
+            )
+          } else {
+            Label("拖出 " + String(library.files.count) + " 项", systemImage: "hand.draw.fill")
+              .foregroundStyle(.mint).padding(9).background(
+                .mint.opacity(0.16), in: RoundedRectangle(cornerRadius: 8)
+              ).overlay(DragHandle(urls: library.files)).disabled(library.sending)
+            Button {
+              NSWorkspace.shared.activateFileViewerSelecting(library.files)
+            } label: {
+              Image(systemName: "folder")
+            }.help("在访达中显示")
+          }
           Button("发送到 " + library.editor) { library.send() }
             .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(
               .return, modifiers: .command
             )
-            .disabled(library.selected.isEmpty || library.sending || library.loading)
+            .disabled(
+              library.incompatible || library.selected.isEmpty || library.sending || library.loading
+            )
         }
       }.padding(20)
-    }.frame(minWidth: 860, minHeight: 560).tint(.mint)
+    }.frame(minWidth: 998, minHeight: 560).tint(.mint)
+      .sheet(item: $library.preview) { PreviewPane(library: library, asset: $0) }
+      .overlay(alignment: .top) {
+        if !library.shortcutWarning.isEmpty { Text(library.shortcutWarning).background(.black) }
+      }
       .preferredColorScheme(.dark).task { await library.start() }
   }
 }
 
 final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+  var status: NSStatusItem?
+  var shortcuts: [NSMenuItem] = []
+  var hotKey: EventHotKeyRef?
   var model: Library?
   var window: NSWindow?
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -392,6 +448,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     let library = Library(base: base)
     model = library
+    installMenu()
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
@@ -406,11 +463,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
-  func windowShouldClose(_ sender: NSWindow) -> Bool { model?.sending != true }
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    sender.orderOut(nil)
+    return false
+  }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     model?.sending == true ? .terminateCancel : .terminateNow
   }
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 #if !PICKER_CHECK

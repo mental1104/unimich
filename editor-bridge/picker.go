@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -62,7 +63,8 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			http.Error(w, "筛选条件无效", 400)
 			return
 		}
-		if app == "affinity" {
+		target := r.Header.Get("X-Unimich-Target")
+		if target == "affinity" || (target == "" && app == "affinity") {
 			filter.Type = "IMAGE"
 		}
 		results, err := client.Search(r.Context(), filter)
@@ -71,8 +73,8 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			return
 		}
 		for _, item := range results.Items {
-			if item.Supported && (app == "resolve" || item.Type == "IMAGE") {
-				seen.Store(item.ID, true)
+			if item.Supported {
+				seen.Store(item.ID, item.Type)
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -95,7 +97,29 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		w.Header().Set("Content-Type", mime)
 		io.Copy(w, reader)
 	})
-	mux.HandleFunc("POST /send", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /preview/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSuffix(strings.TrimSuffix(r.PathValue("id"), ".mov"), ".mp4")
+		kind, ok := seen.Load(id)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		if err := client.Preview(r.Context(), id, kind == "VIDEO", r.Header.Get("Range"), w); err != nil {
+			http.Error(w, "preview unavailable", http.StatusBadGateway)
+		}
+	})
+	var pending []string
+	var prepared string
+	stage := func(w http.ResponseWriter, r *http.Request) {
+		target := app
+		if value := r.Header.Get("X-Unimich-Target"); value != "" {
+			if value != "affinity" && value != "resolve" {
+				http.Error(w, "invalid target", 400)
+				return
+			}
+			target = value
+		}
+
 		if !active.TryLock() {
 			http.Error(w, "已有交接任务正在下载", 409)
 			return
@@ -107,22 +131,42 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 			return
 		}
 		for _, id := range ids {
-			if _, ok := seen.Load(id); !ok {
+			if kind, ok := seen.Load(id); !ok || (target == "affinity" && kind != "IMAGE") {
 				http.Error(w, "请重新检索素材", 400)
 				return
 			}
 		}
-		dir := filepath.Join(root, time.Now().Format("20060102-150405")+"-"+rand.Text()[:8])
-		if err := client.Stage(dir, ids); err != nil {
-			http.Error(w, "下载或校验失败，请检查原片权限和可用空间", 502)
+		dir := prepared
+		if dir == "" || !slices.Equal(ids, pending) {
+			dir = filepath.Join(root, time.Now().Format("20060102-150405")+"-"+rand.Text()[:8])
+			if err := client.Stage(dir, ids); err != nil {
+				http.Error(w, "下载或校验失败，请检查原片权限和可用空间", 502)
+				return
+			}
+		}
+		batch, err := selection.Read(dir)
+		if err != nil {
+			pending = nil
+			prepared = ""
+			http.Error(w, "本地素材已移动，请重新准备", 409)
 			return
 		}
-		if err := send(dir, app); err != nil {
+		if r.URL.Path == "/prepare" {
+			prepared, pending = dir, ids
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(batch.Files)
+			return
+		}
+		if err := send(dir, target); err != nil {
 			http.Error(w, "应用启动失败，素材已保存在 "+dir, 500)
 			return
 		}
+		pending = nil
+		prepared = ""
 		fmt.Fprint(w, dir)
-	})
+	}
+	mux.HandleFunc("POST /prepare", stage)
+	mux.HandleFunc("POST /send", stage)
 	routes := http.StripPrefix(prefix[:len(prefix)-1], mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

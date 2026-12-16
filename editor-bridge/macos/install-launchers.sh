@@ -1,5 +1,5 @@
 #!/bin/sh
-# 在已有钥匙串助手的 Mac 安装两个无终端入口。参数是受信任的本机助手路径。
+# 在已有钥匙串助手的 Mac 安装统一入口和两个兼容入口。参数是受信任的本机助手路径。
 set -eu
 cd "$(dirname "$0")"
 helper=${1:?provide absolute path to the existing UnimichPicker.app}
@@ -11,8 +11,8 @@ root="$(cd ../.. && pwd)/.cache/editor-bridge"
 export CLANG_MODULE_CACHE_PATH="$root/swift-modules"
 mkdir -p "$root/build" "$HOME/Applications"
 xcrun swiftc Launcher.swift -o "$root/build/Launcher"
-for target in resolve affinity; do
-  case "$target" in resolve) name="Unimich Resolve";; affinity) name="Unimich Affinity";; esac
+for target in auto resolve affinity; do
+  case "$target" in auto) name="Unimich 素材中心";; resolve) name="Unimich Resolve";; affinity) name="Unimich Affinity";; esac
   app="$HOME/Applications/$name.app"
   plist="$app/Contents/Info.plist"
   id="local.unimich.launch.$target"

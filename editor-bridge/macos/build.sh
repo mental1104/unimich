@@ -6,12 +6,12 @@ export CLANG_MODULE_CACHE_PATH="$UNIMICH_BUILD_ROOT/swift-modules"
 if [ "${2:-}" = check ]; then
   mkdir -p "$root"
   trap 'rm -f "$root/check-picker"' EXIT
-  xcrun swiftc -parse-as-library -D PICKER_CHECK macos/Picker.swift macos/Check.swift -o "$root/check-picker"
+  xcrun swiftc -parse-as-library -D PICKER_CHECK macos/Picker.swift macos/Hub.swift macos/Check.swift -o "$root/check-picker"
   "$root/check-picker"
   xcrun swiftc -typecheck macos/Launcher.swift
   exit 0
 fi
 mkdir -p "$app/Contents/MacOS"
 cp macos/Info.plist "$app/Contents/Info.plist"
-xcrun swiftc -parse-as-library macos/Picker.swift -o "$app/Contents/MacOS/Picker"
+xcrun swiftc -parse-as-library macos/Picker.swift macos/Hub.swift -o "$app/Contents/MacOS/Picker"
 codesign --force -s - "$app"

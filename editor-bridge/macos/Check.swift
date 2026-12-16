@@ -13,8 +13,12 @@ import Foundation
     state.toggle(asset(2))
     state.toggle(asset(1))
     precondition(state.selected.map(\.id) == ["2", "1"])
+    state.files = [URL(fileURLWithPath: "/tmp/fixture.jpg")]
+    state.target = "affinity"
+    precondition(!state.incompatible)
     state.review = true
     state.toggle(asset(2))
+    precondition(state.files.isEmpty)
     precondition(state.review && state.selected.map(\.id) == ["1"])
     state.toggle(asset(1))
     precondition(!state.review && state.selected.isEmpty)

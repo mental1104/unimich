@@ -39,6 +39,14 @@ func TestPicker(t *testing.T) {
 				t.Error(args)
 			}
 			fmt.Fprintf(w, `{"assets":{"items":[{"id":%q,"type":"VIDEO","originalFileName":"a.mov","originalPath":"do-not-expose"}],"nextPage":"3"}}`, id)
+		case "/api/assets/" + id + "/video/playback":
+			if r.Header.Get("Range") != "bytes=0-1" {
+				t.Error("missing range")
+			}
+			w.Header().Set("Content-Type", "video/mp4")
+			w.Header().Set("Content-Range", "bytes 0-1/5")
+			w.WriteHeader(206)
+			fmt.Fprint(w, "ab")
 		case "/api/assets/" + id + "/thumbnail":
 			w.Write([]byte("\xff\xd8\xff"))
 		case "/api/assets/" + id:
@@ -87,6 +95,7 @@ func TestPicker(t *testing.T) {
 		return result
 	}
 	request("/", "", origin, 404)
+	request("/secret/preview/"+id, "", origin, 404)
 	request("/secret/search", `{"Page":1}`, "https://invalid.example", 404)
 	request("/secret/search", `{"Page":1}`, origin, 200)
 	result := request("/secret/search", `{"Page":2,"Query":"海边","Favorite":true,"Type":"VIDEO","Album":"`+other+`"}`, origin, 200)
@@ -95,8 +104,32 @@ func TestPicker(t *testing.T) {
 	}
 	request("/secret/thumb/"+id, "", origin, 200)
 	request("/secret/send", `["`+other+`"]`, origin, 400)
+	req := httptest.NewRequest("GET", origin+"/secret/preview/"+id+".mp4", nil)
+	req.Header.Set("Range", "bytes=0-1")
+	out := httptest.NewRecorder()
+	handler.ServeHTTP(out, req)
+	if out.Code != 206 || out.Body.String() != "ab" || out.Header().Get("Content-Range") != "bytes 0-1/5" {
+		t.Fatal("preview range failed")
+	}
+	ids := fmt.Sprintf("[%q]", id)
+	request("/secret/prepare", ids, "https://invalid.example", 404)
+	for _, target := range []string{"affinity", "other"} {
+		req := httptest.NewRequest("POST", origin+"/secret/prepare", strings.NewReader(ids))
+		req.Header.Set("Origin", origin)
+		req.Header.Set("X-Unimich-Target", target)
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		if out.Code != 400 {
+			t.Fatal("accepted wrong target", target)
+		}
+	}
 	if downloads.Load() != 0 {
 		t.Fatal("download before selection")
+	}
+	paths := request("/secret/prepare", ids, origin, 200)
+	var files []string
+	if json.Unmarshal([]byte(paths), &files) != nil || len(files) != 1 || filepath.Base(files[0]) != "a.mov" || request("/secret/prepare", ids, origin, 200) != paths || sent != 0 {
+		t.Fatal("invalid drag selection")
 	}
 	request("/secret/send", `["`+id+`"]`, origin, 200)
 	if downloads.Load() != 1 || sent != 1 {

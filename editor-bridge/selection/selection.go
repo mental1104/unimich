@@ -84,7 +84,7 @@ func (s Client) Stage(root string, ids []string) error {
 		if a.ID != id || !valid(id, a.OriginalFileName) {
 			return fmt.Errorf("unexpected asset or unsupported filename for %s", id)
 		}
-		rel := filepath.Join("Media", id, a.OriginalFileName)
+		rel := filepath.ToSlash(filepath.Join("Media", id, a.OriginalFileName))
 		path := filepath.Join(root, rel)
 		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			return err
@@ -147,10 +147,11 @@ type Selection struct {
 	Root   string
 	Lines  []string
 	Photos []string
+	Files  []string
 }
 
 func Read(root string) (Selection, error) {
-	var photos []string
+	var photos, files []string
 	data, err := os.ReadFile(filepath.Join(root, "selection.tsv"))
 	if err != nil {
 		return Selection{}, err
@@ -158,17 +159,18 @@ func Read(root string) (Selection, error) {
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 	for _, line := range lines {
 		id, rel, _ := strings.Cut(line, "\t")
-		name := filepath.Base(rel)
-		if !valid(id, name) || rel != filepath.Join("Media", id, name) {
+		name := filepath.Base(filepath.FromSlash(rel))
+		if !valid(id, name) || rel != filepath.ToSlash(filepath.Join("Media", id, name)) {
 			return Selection{}, errors.New("invalid selection")
 		}
 		path := filepath.Join(root, rel)
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return Selection{}, fmt.Errorf("missing asset %s", id)
 		}
+		files = append(files, path)
 		if photo.MatchString(name) {
 			photos = append(photos, path)
 		}
 	}
-	return Selection{Root: root, Lines: lines, Photos: photos}, nil
+	return Selection{Root: root, Lines: lines, Photos: photos, Files: files}, nil
 }
