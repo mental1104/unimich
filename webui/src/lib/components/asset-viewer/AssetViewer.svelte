@@ -63,7 +63,7 @@
   import VideoViewer from './VideoWrapperViewer.svelte';
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
-  import { PhotoReviewSession } from './photo-review.svelte.ts';
+  import { PhotoReviewSession, type PortraitContext } from './photo-review.svelte.ts';
   import X5InspViewer from './x5/X5InspViewer.svelte';
   import { isX5InspAsset, type X5InspFallback } from './x5/x5-insp';
   import { isPanoramaImage } from './x5/x5-jpg';
@@ -76,6 +76,7 @@
 
   interface Props {
     cursor: AssetCursor;
+    initialPortrait?: PortraitContext;
     showNavigation?: boolean;
     withStacked?: boolean;
     stackAssetIds?: ReadonlySet<string>;
@@ -95,6 +96,7 @@
 
   let {
     cursor,
+    initialPortrait,
     showNavigation = true,
     withStacked = false,
     stackAssetIds,
@@ -193,6 +195,7 @@
   const review = new PhotoReviewSession(
     () => asset,
     () => photoExif,
+    untrack(() => initialPortrait),
   );
   $effect(() => {
     // 只在用户收起侧栏时结束本轮对比，切图或遇到缺失元数据的照片不中断。

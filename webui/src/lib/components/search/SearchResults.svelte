@@ -170,6 +170,11 @@
   let collectionFailed = $state(false);
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchTerms ?? (searchQuery ? JSON.parse(searchQuery) : {}));
+  const portraitPlacement = $derived.by(() => {
+    const filter = terms.filter as { forkPlacement?: { in?: string[] } } | undefined;
+    const positions = filter?.forkPlacement?.in;
+    if (Array.isArray(positions) && positions.length === 1 && typeof positions[0] === 'string') return positions[0];
+  });
   const scoped = $derived(albumSearch(terms, scope));
   let members: Set<string> | undefined;
   let searchTermKeys = $derived(getObjectKeys(terms));
@@ -837,6 +842,7 @@
         enableAssetContextMenu={!onAssetClick}
         {onAssetClick}
         {onSetCover}
+        initialPlacement={portraitPlacement}
         assets={searchResultAssets}
         {square}
         matchTimelineSize={embedded}

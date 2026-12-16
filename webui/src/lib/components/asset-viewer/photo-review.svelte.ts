@@ -1,8 +1,10 @@
+import type { PortraitGuide } from '#lib/queries/framing.query.ts';
 import { estimateFocusPoints, projectRegion, type PhotoExif } from '#lib/utils/photo-review.ts';
 import { AssetTypeEnum, type AssetResponseDto } from '@immich/sdk';
 import type { ZoomImageWheelState } from '@zoom-image/core';
 import { exposureSeconds } from './composition-geometry.ts';
 
+export type PortraitContext = { bucket?: string; key?: string; guide?: PortraitGuide };
 export type ReviewFrame = {
   key: string;
   width: number;
@@ -27,7 +29,12 @@ export class PhotoReviewSession {
   private readonly getAsset: () => AssetResponseDto;
   private readonly getExif: () => PhotoExif | undefined;
 
-  constructor(getAsset: () => AssetResponseDto, getExif: () => PhotoExif | undefined) {
+  constructor(
+    getAsset: () => AssetResponseDto,
+    getExif: () => PhotoExif | undefined,
+    readonly portrait?: PortraitContext,
+  ) {
+    this.showThirds = !!portrait;
     this.getAsset = getAsset;
     this.getExif = getExif;
   }

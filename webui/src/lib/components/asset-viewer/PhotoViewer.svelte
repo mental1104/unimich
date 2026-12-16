@@ -100,10 +100,12 @@
       !ocrManager.showOverlay &&
       $slideshowState === SlideshowState.None,
   );
+  // 样片证据只能用于打开时的同一张图，切片或更换版本后重新查对应照片。
+  const sampleGuide = $derived(review?.portrait?.key === reviewKey ? review?.portrait?.guide : undefined);
   const distances = createQuery(
     () => ({
       ...portraitGuideQuery(asset.ownerId, asset.id, reviewKey),
-      enabled: !!review?.showThirds && canReview && !sharedLink,
+      enabled: !sampleGuide && !!review?.showThirds && canReview && !sharedLink,
     }),
     () => queryClient,
   );
@@ -321,9 +323,11 @@
     {/snippet}
     {#snippet overlays()}
       {#if review?.showThirds && canReview && !sharedLink && visibleImageReady}
-        {#if distances.data && !distances.isFetching}
+        {const guide = $derived(sampleGuide ?? (distances.isFetching ? undefined : distances.data))}
+        {#if guide}
           {#key asset.id}<PortraitDistances
-              guide={distances.data}
+              {guide}
+              bucket={review.portrait?.bucket}
               readoutTop={Math.max(8, 72 - (containerHeight - overlaySize.height) / 2)}
               width={overlaySize.width}
               height={overlaySize.height}

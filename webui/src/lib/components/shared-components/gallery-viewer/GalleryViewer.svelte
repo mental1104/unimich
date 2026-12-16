@@ -44,6 +44,7 @@
     matchTimelineSize?: boolean;
     square?: boolean;
     viewerAssets?: AssetResponseDto[];
+    initialPlacement?: string;
     withStacked?: boolean;
     stackAssetIds?: ReadonlySet<string>;
     onSetCover?: (assetId: string) => Promise<void>;
@@ -71,6 +72,7 @@
     matchTimelineSize = false,
     square = false,
     viewerAssets,
+    initialPlacement,
     withStacked = false,
     stackAssetIds,
     onSetCover,
@@ -439,6 +441,7 @@
     {#await import('#lib/components/asset-viewer/AssetViewer.svelte') then { default: AssetViewer }}
       <AssetViewer
         cursor={assetCursor}
+        initialPortrait={initialPlacement ? { bucket: initialPlacement } : undefined}
         {withStacked}
         {stackAssetIds}
         onAction={handleAction}

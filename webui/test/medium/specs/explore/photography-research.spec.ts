@@ -421,6 +421,19 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     'portrait/full/all/portraitJoint': { axisLeftOn: c },
     'portrait/full/all/portraitLesson': { axisGap: d },
   });
+  await context.route('**/api/fork/framing/*', (route) =>
+    route.fulfill({
+      json: {
+        id: route.request().url().split('/').at(-1),
+        portraitGuide: {
+          layout: 'axisCenter',
+          target: { x: 0.48, y: 0.45 },
+          reference: { x: 0.5, y: 0.5 },
+          body: { from: { x: 0.45, y: 0.3 }, to: { x: 0.51, y: 0.62 } },
+        },
+      },
+    }),
+  );
   let generating = true;
   await context.route('**/api/fork/photography/**', (route) => {
     const path = route.request().url().split('/').at(-1);
@@ -617,11 +630,20 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
     .toBe(true);
   await page.getByTestId('evidence').click();
   await expect(page.locator('#immich-asset-viewer')).toBeVisible();
-  await expect(page.getByTestId('viewer-thirds')).toBeInViewport({ ratio: 1 });
+  const toggle = page.getByTestId('viewer-thirds');
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const overlay = page.locator('#immich-asset-viewer').getByTestId('portrait-distances');
+  await expect(overlay).toBeVisible();
+  await expect(page.locator('#immich-asset-viewer').getByTestId('portrait-readout')).toContainText('1.7%');
+  await toggle.click();
+  await expect(overlay).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#immich-asset-viewer')).toHaveCount(0);
   await expect(film.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await film.first().dblclick();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#immich-asset-viewer').getByTestId('portrait-readout')).toContainText('2.0%');
   await expect(page.locator('#immich-asset-viewer')).toBeVisible();
   await page.keyboard.press('Escape');
   const expand = page.getByRole('button', { name: 'photoStudy.expand' });
@@ -656,7 +678,10 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await page.getByTestId('zone-standings').click();
   await page.locator('summary').filter({ hasText: 'photoStudy.zoom' }).click();
   await page.getByLabel('photoStudy.allLenses').selectOption('Zoom');
-  await page.getByLabel('photoStudy.exact').selectOption('155');
+  const exact = page.getByLabel('photoStudy.exact');
+  await expect(page.getByTestId('layout-axisLeft')).toHaveAttribute('href', /Zoom/);
+  const count = () => queries.filter((q) => q.portraitSummary && q.filters.some((f) => f.bucket === '155:155')).length;
+  await exact.selectOption('155');
   await expect
     .poll(() => queries.at(-1)?.filters)
     .toEqual(
@@ -672,6 +697,9 @@ test('one chart at a time, normalized favorites, spatial evidence and one exampl
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /105/);
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /180/);
   await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /Zoom/);
+  await exact.selectOption('155');
+  await expect(page.getByTestId('layout-axisLeftOn')).toHaveAttribute('href', /155/);
+  expect(count()).toBe(1);
   await page.getByText('photoStudy.reviewCases').click();
   await expect(page.getByTestId('layout-axisGap')).toHaveAttribute('href', /photography=.*portraitLesson.*axisGap/);
   await expect(page.getByText('photoStudy.axisGapTip')).toBeVisible();

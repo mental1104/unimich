@@ -718,6 +718,9 @@
 {#if asset}<Portal target="body"
     ><AssetViewer
       cursor={{ current: asset }}
+      initialPortrait={search?.x.startsWith('portrait')
+        ? { bucket: search.filters.find((f) => f.field.startsWith('portrait'))?.bucket }
+        : undefined}
       canPrevious={index > 0}
       canNext={index >= 0 && index < photos.length - 1}
       onNavigate={navigate}

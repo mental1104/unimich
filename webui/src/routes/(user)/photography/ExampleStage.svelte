@@ -1,6 +1,7 @@
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import AssetViewer from '#lib/components/asset-viewer/AssetViewer.svelte';
+  import { photoReviewKey } from '#lib/components/asset-viewer/photo-review.svelte.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
@@ -23,6 +24,8 @@
   const result = createQuery(
     () => ({
       ...getResearchQuery(owner, query),
+      staleTime: field.startsWith('portrait') ? 30_000 : 0,
+      gcTime: field.startsWith('portrait') ? 30_000 : 0,
       retry: (n: number, e: Error) => n < 3 && e.message.endsWith('503'),
       retryDelay: 550,
     }),
@@ -64,7 +67,8 @@
     const controller = (request = new AbortController());
     failed = false;
     try {
-      const value = await getAssetInfo({ id }, { signal: controller.signal });
+      const value =
+        studio && mainInfo.data?.id === id ? mainInfo.data : await getAssetInfo({ id }, { signal: controller.signal });
       if (!controller.signal.aborted && value.ownerId === owner && !value.isTrashed) asset = value;
     } catch {
       if (!controller.signal.aborted) failed = true;
@@ -214,6 +218,13 @@
 {#if asset}<Portal target="body"
     ><AssetViewer
       cursor={{ current: asset }}
+      initialPortrait={studio
+        ? {
+            bucket,
+            key: photoReviewKey(asset),
+            guide: photos.find((item) => item.id === asset?.id)?.evidence?.portraitGuide,
+          }
+        : undefined}
       canPrevious={false}
       canNext={false}
       onNavigate={() => Promise.resolve(false)}

@@ -34,22 +34,39 @@
   let round = $state(draw());
   let opened = $state(false),
     tab = $state('standings');
-  const summary = createQuery(
-    () => ({
+  function summaryOptions(selected: ResearchFilter[]) {
+    return {
       ...getResearchQuery(owner, {
-        ...sampleQuery('portraitLayout', '', scope, true),
-        filters: scope,
+        ...sampleQuery('portraitLayout', '', selected, true),
+        filters: selected,
         evidence: false,
         portraitSummary: true,
         sort: 'random',
         seed: round.seed,
       }),
-      retry: 2,
+      staleTime: 30_000,
+      gcTime: 30_000,
+      retry: (attempt: number, error: Error) => attempt < 2 && error.message.endsWith('503'),
       retryDelay: 600,
-    }),
+    };
+  }
+  function warm(next: ResearchFilter) {
+    if (next.bucket !== range?.bucket || next.field !== range?.field)
+      void queryClient.prefetchQuery({
+        ...summaryOptions([...filters, ...(lens ? [{ field: 'lens', bucket: lens }] : []), next]),
+        retry: false,
+      });
+  }
+  const summary = createQuery(
+    () => summaryOptions(scope),
     () => queryClient,
   );
   const facets = $derived(summary.data?.facets ?? {});
+  // 焦距直方图不受当前区间限制。只保留筛选控件，旧分组、数量和跳转不参与新查询。
+  let zoomFacets = $state.raw<typeof facets>({});
+  $effect(() => {
+    if (summary.data) zoomFacets = summary.data.facets;
+  });
   function rows(field: string) {
     return (
       summary.data?.covers || lens || range
@@ -121,9 +138,13 @@
   }
 </script>
 
-<PortraitZoom {facets} bind:lens bind:range />
+<PortraitZoom {warm} facets={zoomFacets} pending={summary.isPending} bind:lens bind:range />
 <section class="overflow-hidden rounded-2xl bg-[#131518] text-zinc-100">
-  {#if summary.isPending}<p class="grid h-[48dvh] place-items-center">{$t('loading')}</p>
+  {#if summary.isPending}<p role="status" class="flex items-center justify-center gap-3 p-6">
+      <span class="size-4 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin"></span>{$t(
+        'loading',
+      )}
+    </p>
   {:else if summary.isError}<button type="button" class="p-10" onclick={() => summary.refetch()}>{$t('retry')}</button>
   {:else if !bucket}<p class="p-10">{$t('nothing_here_yet')}</p>
   {:else}

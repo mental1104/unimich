@@ -4,9 +4,17 @@
 
   let {
     facets,
+    pending,
+    warm,
     lens = $bindable(),
     range = $bindable(),
-  }: { facets: Record<string, Record<string, number>>; lens: string; range: ResearchFilter | undefined } = $props();
+  }: {
+    pending: boolean;
+    warm: (range: ResearchFilter) => void;
+    facets: Record<string, Record<string, number>>;
+    lens: string;
+    range: ResearchFilter | undefined;
+  } = $props();
   let equivalent = $state(false),
     lo = $state<number>(),
     hi = $state<number>();
@@ -35,6 +43,11 @@
   });
   const max = $derived(Math.max(1, ...bins.map((b) => b.n)));
   const label = (k: string) => $t(('photoStudy.' + k) as Translations);
+  function prepare() {
+    const a = lo ?? values[0]?.mm,
+      b = hi ?? values.at(-1)?.mm;
+    if (b !== undefined && a > 0 && a <= b && b <= 100_000) warm({ field, bucket: a + ':' + b });
+  }
   function apply(a?: number, b?: number) {
     lo = a;
     hi = b;
@@ -156,6 +169,8 @@
         <button
           type="button"
           class="rounded-lg bg-primary px-3 py-2 text-white disabled:opacity-50"
+          onpointerenter={prepare}
+          onfocus={prepare}
           disabled={(lo ?? values[0].mm) <= 0 ||
             (lo ?? values[0].mm) > (hi ?? values.at(-1)!.mm) ||
             (hi ?? 0) > 100_000}
@@ -163,6 +178,6 @@
         >
         <button type="button" class="p-2 text-primary" onclick={() => apply()}>{label('anyFocal')}</button>
       </div>
-    {:else}<span>{$t('nothing_here_yet')}</span>{/if}
+    {:else}<span>{$t(pending ? 'loading' : 'nothing_here_yet')}</span>{/if}
   </div>
 </details>
