@@ -178,18 +178,19 @@ struct Filter: Encodable {
     }
   }
 
-  func didSend() {
+  func didSend(triggered: Bool = false) {
     if affinity {
       message = "已交给 Affinity"
       selected = []
       review = false
     } else {
-      message = "已引用 NAS 原片 · Resolve → 工作区 → 脚本 → Unimich"
+      message = triggered ? "已请求导入，请查看当前素材箱" : "手动导入 · 工作区 → 脚本 → Unimich"
     }
   }
 
   func send(prepare: Bool = false) {
     guard !incompatible, !loading, !sending, !selected.isEmpty else { return }
+    ResolveNotice.shared.close()
     sending = true
     message = ""
     failure = ""
@@ -206,7 +207,13 @@ struct Filter: Encodable {
           return
         }
         folder = URL(fileURLWithPath: String(decoding: data, as: UTF8.self))
-        didSend()
+        if affinity {
+          didSend()
+        } else {
+          let triggered = await ResolveMenu.invoke()
+          didSend(triggered: triggered)
+          ResolveNotice.shared.show(count: selected.count, triggered: triggered)
+        }
       } catch { message = error.localizedDescription }
     }
   }
@@ -414,6 +421,10 @@ struct PickerWindow: View {
           }.labelsHidden().pickerStyle(.segmented).frame(width: 176).disabled(library.sending)
           Toggle("跟随前台", isOn: $library.automatic).help("通过快捷键呼出时识别当前编辑器")
           Spacer()
+          if !library.affinity && !AXIsProcessTrusted() {
+            Button("设置一键导入…") { ResolveMenu.requestAccess() }
+              .help("允许素材中心通过 macOS 辅助功能调用 Resolve 的 Unimich 菜单")
+          }
           Image(systemName: "square.grid.3x3.fill").foregroundStyle(.secondary)
           Slider(value: $size, in: 148...360).frame(width: 108).accessibilityLabel("缩略图大小")
           Button(library.review ? "返回图库" : "查看已选 · \(library.selected.count)") {
@@ -466,7 +477,7 @@ struct PickerWindow: View {
               Image(systemName: "folder")
             }.help("在访达中显示")
           }
-          Button("发送到 " + library.editor) { library.send() }
+          Button(library.affinity ? "发送到 Affinity" : (AXIsProcessTrusted() ? "导入 Resolve 当前素材箱" : "准备并切到 Resolve")) { library.send() }
             .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(
               .return, modifiers: .command
             )

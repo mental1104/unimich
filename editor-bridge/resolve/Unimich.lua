@@ -13,6 +13,7 @@ local function run()
         end
     end
     local added, linked, skipped = 0, 0, 0
+    local last
     for _, line in ipairs(lines) do
         local id, name = line:match("^([a-f0-9%-]+)\tMedia/[%da-f%-]+/([^/]+)$")
         assert(id and name ~= "." and name ~= ".." and line == id .. "\tMedia/" .. id .. "/" .. name, "Invalid selection")
@@ -32,7 +33,9 @@ local function run()
             skipped = skipped + 1
         end
         assert(clip:GetClipProperty("File Path") == path, "Unexpected path " .. id)
+        last = clip
     end
+    if last then pool:SetSelectedClip(last) end
     return string.format("Imported %d, relinked %d, unchanged %d", added, linked, skipped)
 end
 print("Unimich: " .. run())

@@ -38,6 +38,13 @@ import Foundation
     state.toggle(video)
     state.review = true
     state.didSend()
+    precondition(state.message.contains("手动导入"))
+    precondition(ResolveMenu.matches("工作区", level: 0))
+    precondition(ResolveMenu.matches("Scripts", level: 1))
+    precondition(ResolveMenu.matches("Unimich", level: 2))
+    precondition(!ResolveMenu.matches("Unimich Export", level: 2))
+    state.didSend(triggered: true)
+    precondition(state.message.contains("已请求导入"))
     precondition(state.selected.map(\.id) == ["v"] && state.review)
     state.toggle(video)
     precondition(state.selected.isEmpty && !state.review)
