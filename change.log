@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱多选查找共同合照
+- 基于 dev fb6ead961，沿用官方 v3.4.2，未同步上游。people/graph 的 +page.svelte、Evidence.svelte、三语文案和 people-graph.spec.ts 支持从图谱和目录连续选人、取消和清空，跨视图保留选择。复用 searchAssets 的 personIds 全部匹配和可见人脸过滤，仅查询图片，按 nextPage 翻页。未改身份、DAG、SDK、数据库、API 或原生端。
+- Chrome for Testing 156.0.8078.4 模拟接口 40 项通过，含两人、三人、四人空结果、分页和预览。TypeScript、Svelte、生产构建通过，ESLint 回调写法修正后复查通过。与本轮人物首页调整一并构建部署，线上及实际客户端验证见该记录。异常时撤销本变更，无需恢复数据。
+
 2026-12-16 | iOS 主页分页期间按通知月份核对重复同步
 - 基于 dev 1bebc1aa8，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。原同步器先读完整快照。LibraryIndexController 只传入当前分页与已接受代际一致的状态。LibraryIndexSynchronizer 对已有完整权限凭证的索引，按原增量策略核对最近月份及通知涉及的新旧月份。通知读取绕过可重放 GET，逐项核对成员，前后验证权限及索引状态，忽略独立缩略图缓存时间变化。
 - SQLiteLibraryIndexStore 使用现有主键分批定位旧月份，每批最多 400 个 ID。保留后台短同步、完整重建、日期投影、未知 ID、缺少凭证、索引不完整及真实变化的原有处理。未修改 API、数据库格式、缓存预算或上传行为。现有有效资产 COUNT 仍遍历当前版本，回退时仍可能读取完整快照。

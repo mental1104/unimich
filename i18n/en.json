@@ -4090,6 +4090,10 @@
   "people_page_next": "Next page",
   "people_page_previous": "Previous page",
   "people_graph": {
+    "pick": "Find group photos",
+    "pick_help": "Select two or more people on the graph or in the list. Click again to remove someone.",
+    "shared": "Photos with everyone selected",
+    "no_shared": "No photos include everyone selected.",
     "mine": "My relationships",
     "person": "Person view",
     "world": "Global graph",

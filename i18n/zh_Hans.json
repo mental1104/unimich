@@ -4066,6 +4066,10 @@
   "people_page_next": "下一页",
   "people_page_previous": "上一页",
   "people_graph": {
+    "pick": "选人看合照",
+    "pick_help": "在画布或列表中点选两人或更多人，再点一次可取消。",
+    "shared": "所选人物全部同框的照片",
+    "no_shared": "没有找到所有人都同框的照片",
     "mine": "我的关系",
     "person": "人物关系",
     "world": "全局图谱",

@@ -37,6 +37,18 @@
     query = $state(''),
     page = $state(0);
   const me = $derived(people.has(prefs.self) ? prefs.self : '');
+  let picking = $state(false);
+  let picked = $state.raw<string[]>([]);
+  function togglePicker() {
+    picking = !picking;
+    picked = picking && selected ? (endpoint ? [endpoint, selected] : [selected]) : [];
+    dismiss();
+  }
+  function togglePerson(id: string) {
+    picked = picked.includes(id) ? picked.filter((person) => person !== id) : [...picked, id];
+    if (sidebar) sidebar.scrollTop = 0;
+  }
+
   let globalView = $state(false);
   let endpoint = $state('');
   const center = $derived(globalView ? '' : source || me);
@@ -137,6 +149,10 @@
     };
   }
   function choose(id: string, locate = true) {
+    if (picking) {
+      if (id) togglePerson(id);
+      return;
+    }
     endpoint = '';
     selected = id;
     panel();
@@ -159,6 +175,10 @@
     }
   }
   function inspect(a: string, b: string, f?: Evidence) {
+    if (picking) {
+      picked = [...new Set([...picked, a, b])];
+      return;
+    }
     endpoint = center === b ? b : a;
     selected = endpoint === b ? a : b;
     panel(f);
@@ -244,6 +264,8 @@
       await account.save({ [field]: value });
       prefs = { ...prefs, [field]: value };
       if (field === 'self') {
+        picking = false;
+        picked = [];
         home();
       }
       return true;
@@ -311,6 +333,9 @@
       </div>
     {/if}
     <div class="controls row">
+      <div class="modes">
+        <button type="button" aria-pressed={picking} onclick={togglePicker}>{$t('people_graph.pick')}</button>
+      </div>
       {#if !globalView}
         <div class="modes">
           <button
@@ -447,14 +472,19 @@
               class:self={n.id === me}
               aria-label={n.id === me ? $t('people_graph.me') : name(n.id)}
               class:tiny={zoom < 0.55 && (globalView || n.id !== center) && n.id !== selected}
-              class:chosen={!!n.id && n.id === selected}
+              class:chosen={picking ? picked.includes(n.id) : !!n.id && n.id === selected}
+              aria-pressed={picking ? picked.includes(n.id) : undefined}
               data-node={n.id}
               title={p ? name(n.id) : $t('people_graph.me')}
               style:left={n.x / 6.4 + '%'}
               style:top={n.y / 6.4 + '%'}
               style:width={(globalView && n.id === selected ? Math.max(n.r, 14) : n.r) / 3.2 + '%'}
-              onclick={() => choose(n.id, false)}
-              ondblclick={() => focus(n.id)}
+              onclick={(event) => {
+                if (!picking || event.detail < 2) choose(n.id, false);
+              }}
+              ondblclick={() => {
+                if (!picking) focus(n.id);
+              }}
             >
               {#if p && (!globalView || zoom >= 0.35 || n.id === selected)}<img
                   draggable="false"
@@ -472,16 +502,39 @@
           <button type="button" onclick={fit}>{$t('people_graph.fit')}</button>
           <button type="button" onclick={() => (globalView ? fit() : reset())}>{$t('people_graph.reset')}</button>
         </div>
-        <p class="text-center text-xs text-subtle">{$t('people_graph.navigate')} {$t('people_graph.help')}</p>
+        <p class="text-center text-xs text-subtle">
+          {picking ? $t('people_graph.pick_help') : $t('people_graph.navigate')}
+          {$t('people_graph.help')}
+        </p>
       </section>
-      <aside bind:this={sidebar} class:showing={!!person}>
+      <aside bind:this={sidebar} class:showing={!!person || picking} class:picking>
         {#if phase === 'building'}<p class="notice" role="status">{$t('people_graph.building')}</p>
         {:else if phase === 'failed'}<p class="notice" role="alert">
             {$t('people_graph.failed')}
             <button type="button" class="link" disabled={saving} onclick={retry}>{$t('retry')}</button>
           </p>{/if}
         {#if !me && !person}<p class="notice">{$t('people_graph.bind')}</p>{/if}
-        {#if anchor && !person}<div class="row">
+        {#if picking}
+          <div class="row">
+            <strong>{$t('people_graph.pick')} · {picked.length}</strong>
+            <button type="button" class="link" disabled={picked.length === 0} onclick={() => (picked = [])}
+              >{$t('clear')}</button
+            >
+            <button type="button" class="dismiss" aria-label={$t('close')} onclick={togglePicker}>✕</button>
+          </div>
+          {#if picked.length}
+            <div class="row chips">
+              {#each picked as id (id)}
+                {const entry = $derived(people.get(id))}
+                {#if entry}<button type="button" data-picked={id} onclick={() => togglePerson(id)}>
+                    <img src={getPeopleThumbnailUrl(entry)} alt="" />{id === me ? $t('people_graph.me') : name(id)} ×
+                  </button>{/if}
+              {/each}
+            </div>
+          {/if}
+          {#if picked.length < 2}<p class="notice">{$t('people_graph.pick_help')}</p>{/if}
+        {/if}
+        {#if anchor && !person && !picking}<div class="row">
             <strong>{$t('people_graph.focus')} · {name(anchor)}</strong>
           </div>{/if}
         {#if person}
@@ -601,9 +654,16 @@
             {#each matches.slice(page * 20, page * 20 + 20) as id (id)}
               {const entry = $derived(people.get(id))}
               {#if entry}
-                <button type="button" class:active={id === selected} data-person={id} onclick={() => choose(id)}>
+                <button
+                  type="button"
+                  class:active={picked.includes(id)}
+                  aria-pressed={picking ? picked.includes(id) : undefined}
+                  data-person={id}
+                  onclick={() => choose(id)}
+                >
                   <img src={getPeopleThumbnailUrl(entry)} alt="" /><span>{name(id)}</span>
-                  {#if id === me}<small>{$t('people_graph.me')}</small
+                  {#if picked.includes(id)}<small class="green">✓</small>{:else if id === me}<small
+                      >{$t('people_graph.me')}</small
                     >{:else if anchor && prefs[pairKey(anchor, id)] === 'confirmed'}<small class="green">✓</small>{/if}
                 </button>
               {/if}
@@ -616,6 +676,11 @@
                 >{$t('next')}</button
               >
             </div>{/if}
+          {#if picking && picked.length >= 2}
+            {#key picked.join(':')}
+              <Album facts={[]} {name} id={picked[0]} participants={picked} />
+            {/key}
+          {/if}
         {/if}
       </aside>
     </div>
@@ -782,6 +847,27 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .picking .directory {
+    flex-shrink: 0;
+    max-height: 15dvh;
+  }
+  .chips button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #659de62b;
+    border-radius: 18px;
+    padding: 3px 10px 3px 3px;
+  }
+  .chips img {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+  }
+  .world .node.dot.chosen {
+    background: #0eb28b;
+    box-shadow: 0 0 0 3px #18af90;
   }
   .directory button:hover,
   .active {

@@ -9,7 +9,9 @@
     initial,
     name,
     id,
-  }: { facts: Evidence[]; initial?: Evidence; name: (id: string) => string; id: string } = $props();
+    participants,
+  }: { facts: Evidence[]; initial?: Evidence; name: (id: string) => string; id: string; participants?: string[] } =
+    $props();
   type Sample = { photo: string; other?: string; at: number; gapSeconds?: number; nearby?: boolean };
   let modal: HTMLDialogElement;
   let choice = $state<number>(),
@@ -38,12 +40,21 @@
   async function load(signal: AbortSignal, source: Evidence | undefined, n: number) {
     if (!source) {
       const { assets } = await searchAssets(
-        { metadataSearchDto: { personIds: [id], type: AssetTypeEnum.Image, withDeleted: false, size: 24, page: n } },
+        {
+          metadataSearchDto: {
+            personIds: participants ?? [id],
+            type: AssetTypeEnum.Image,
+            withDeleted: false,
+            size: 24,
+            page: n,
+          },
+        },
         { signal },
       );
       return {
         items: assets.items.map((asset) => ({ photo: asset.id, at: Date.parse(asset.fileCreatedAt) / 1000 })),
-        pages: Math.max(n + (assets.nextPage ? 1 : 0), Math.ceil(assets.total / 24)),
+        // 元数据搜索的 total 只统计本页，是否可翻页以 nextPage 为准。
+        pages: assets.nextPage ? n + 1 : n,
       };
     }
     const query = new URLSearchParams({ from: source.from, to: source.to, kind: source.kind, page: String(n) });
@@ -95,7 +106,7 @@
     {/each}
     <option value={-1}>{$t('people_graph.personal')}</option>
   </select>
-{:else}<p class="caption">{$t('people_graph.personal')}</p>{/if}
+{:else}<p class="caption">{participants ? $t('people_graph.shared') : $t('people_graph.personal')}</p>{/if}
 {#if status === 'loading'}<p role="status">{$t('loading')}</p>
 {:else if status === 'failed'}<button type="button" onclick={() => retry++}>{$t('retry')}</button>
 {:else}
@@ -115,15 +126,12 @@
         <img loading="lazy" src={url(item.photo)} alt={name(fact?.to ?? id)} />
         {#if item.gapSeconds}<span>{item.gapSeconds} {$t('people_graph.seconds')}</span>{/if}
       </button>
-    {:else}<p>{$t('people_graph.none')}</p>{/each}
+    {:else}<p>{participants ? $t('people_graph.no_shared') : $t('people_graph.none')}</p>{/each}
   </div>
   {#if pages > 1}
     <footer>
-      <button type="button" disabled={page === 1} onclick={() => page--}>{$t('previous')}</button>{page} / {pages}<button
-        type="button"
-        disabled={page >= pages}
-        onclick={() => page++}>{$t('next')}</button
-      >
+      <button type="button" disabled={page === 1} onclick={() => page--}>{$t('previous')}</button>{page}{#if fact}
+        / {pages}{/if}<button type="button" disabled={page >= pages} onclick={() => page++}>{$t('next')}</button>
     </footer>
   {/if}
 {/if}
@@ -131,7 +139,7 @@
   {#if active}
     <header>
       <strong
-        >{name(fact?.from ?? id)}
+        >{participants ? participants.map((personId) => name(personId)).join(' · ') : name(fact?.from ?? id)}
         {#if fact}{fact.other ? '→' : '↔'} {name(fact.to)}{/if}</strong
       >
       <button type="button" aria-label={$t('close')} onclick={() => modal.close()}>✕</button>

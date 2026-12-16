@@ -231,3 +231,62 @@ test('people graph keeps identity while exploring unrelated groups and navigatin
   expect(writes).toBe(0);
   expect(reads).toBe(1);
 });
+
+test('people graph keeps only photos containing every picked person across views and pages', async ({
+  page,
+  api,
+  data,
+}) => {
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const people = ['Self', 'Ben', 'Cam', 'Dee'].map((name) => factory.person({ name }));
+  data.addPeople(people);
+  const [me, b, c, d] = people.map((p) => p.id);
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) => route.fulfill({ json: { self: me } }));
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/fork/people/graph', (route) =>
+    route.fulfill({ json: [b, c].map((to) => ({ from: me, to, count: 8, events: 8, kind: 'together', photo: me })) }),
+  );
+  const queries: { personIds: string[]; page: number }[] = [];
+  await page.route('**/api/search/metadata*', (route) => {
+    const q = route.request().postDataJSON();
+    queries.push(q);
+    const ids = q.personIds.includes(d) ? [] : q.personIds.length === 3 ? [b] : q.page === 1 ? [c, d] : [b];
+    return route.fulfill({
+      json: {
+        assets: {
+          items: ids.map((id) => ({ id, fileCreatedAt: '2023-01-01T00:00:00Z' })),
+          total: ids.length,
+          nextPage: ids.length === 2 ? '2' : null,
+        },
+      },
+    });
+  });
+  const node = (id: string) => page.locator('[data-node="' + id + '"]');
+  const tiles = page.locator('aside .tile');
+  await page.goto(Route.peopleGraph());
+  await page.getByText('people_graph.pick', { exact: true }).click();
+  await node(b).click();
+  await expect(page.locator('[data-picked]')).toHaveCount(1);
+  expect(queries).toHaveLength(0);
+  await node(c).click();
+  await expect(tiles).toHaveCount(2);
+  expect(queries.at(-1)).toMatchObject({ personIds: [b, c], type: 'IMAGE', withDeleted: false, page: 1 });
+  await page.locator('aside footer').getByText('next', { exact: true }).click();
+  await expect(tiles).toHaveCount(1);
+  expect(queries.at(-1)).toMatchObject({ personIds: [b, c], page: 2 });
+  await node(me).click();
+  await expect.poll(() => queries.at(-1)).toMatchObject({ personIds: [b, c, me], page: 1 });
+  await tiles.click();
+  await expect(page.locator('dialog header')).toContainText('Ben · Cam · Self');
+  await page.keyboard.press('Escape');
+  await page.getByText('people_graph.world', { exact: true }).click();
+  await expect(page.locator('[data-picked]')).toHaveCount(3);
+  await page.locator('[data-person="' + d + '"]').click();
+  await expect(page.getByText('people_graph.no_shared')).toBeVisible();
+  expect(queries.at(-1)?.personIds).toEqual([b, c, me, d]);
+  await page.locator('[data-picked="' + d + '"]').click();
+  await expect(tiles).toHaveCount(1);
+  await page.locator('aside').getByText('clear', { exact: true }).click();
+  await expect(tiles).toHaveCount(0);
+  await expect(page.locator('[data-picked]')).toHaveCount(0);
+});
