@@ -81,6 +81,8 @@ final class PhotosTimelineStore {
     @ObservationIgnored private var deviceMergeRequested = false
     @ObservationIgnored private var catalogPublicationDeferred = false
     @ObservationIgnored private var deviceMergeOpeningWindow = false
+    @ObservationIgnored var indexedGridRefreshRequested: (() async -> Void)?
+    @ObservationIgnored private var refreshWhenReachable = false
     @ObservationIgnored var olderWindowRequested: (() async -> Void)?
     @ObservationIgnored var openingHistoryRequested: (() async -> Void)?
     @ObservationIgnored private var openingDisplaySignal: AsyncStream<Void>.Continuation?
@@ -416,6 +418,7 @@ final class PhotosTimelineStore {
             )
         })
         groupedCatalogs = snapshot.groupedCatalogs
+        refreshWhenReachable = false
         retainsPersistentBootstrap = true
         persistentBootstrapGeneration = snapshot.generation
         persistentBootstrapDayCatalogRevision = groupedCatalogs.catalog(for: .day).revision
@@ -702,6 +705,15 @@ final class PhotosTimelineStore {
         await loadBucket(bucketID, force: true)
     }
 
+    func refreshFromGrid() async {
+        // 在旧视频一端越界也会触发刷新，窗口模式只扩一页，避免加载全部历史。
+        if isOpeningWindow, retainsPersistentBootstrap, indexedGridRefreshRequested != nil, olderWindowRequested != nil {
+            await loadOlderSemanticPage()
+            return
+        }
+        await refresh()
+    }
+
     func refresh() async {
         if isOpeningWindow {
             if let openingHistoryRequested {
@@ -718,6 +730,11 @@ final class PhotosTimelineStore {
                 return
             }
         }
+        if retainsPersistentBootstrap, persistentRefreshPolicy == .acceptedIndexPublication, let indexedGridRefreshRequested {
+            await indexedGridRefreshRequested()
+            return
+        }
+        refreshWhenReachable = false
         if let refreshTask {
             await refreshTask.value
             return
@@ -991,6 +1008,14 @@ final class PhotosTimelineStore {
             Task { [weak self] in await self?.load() }
             return
         }
+        if refreshWhenReachable {
+            let current = generation
+            Task { [weak self] in
+                guard let self, current == generation, refreshWhenReachable else { return }
+                await refresh()
+            }
+            return
+        }
         let retryIDs = recoveryBucketIDs()
         Task { [weak self] in
             guard let self else { return }
@@ -1024,6 +1049,7 @@ final class PhotosTimelineStore {
     }
 
     func reset(query: TimelineQuery? = nil) {
+        refreshWhenReachable = false
         catalogPublicationDeferred = false
         deviceMergeTask?.cancel(); deviceMergeTask = nil; deviceMergeRequested = false; deviceMergeEpoch = UUID()
         remoteBootstrap = nil; deviceAssets = []
@@ -1288,6 +1314,11 @@ final class PhotosTimelineStore {
             )
         } catch {
             guard requestGeneration == generation else { return }
+            if Self.isRouteUnavailable(error), reader is VideoTimelineReader, !bucketSummaries.isEmpty {
+                refreshWhenReachable = true
+                refreshState = .idle
+                return
+            }
             refreshState = .failed(message: Self.message(for: error))
             Self.logger.error(
                 "Refresh failed generation=\(requestGeneration) elapsedMs=\(Self.elapsedMilliseconds(since: startedAt)) error=\(Self.errorSummary(error), privacy: .public)"

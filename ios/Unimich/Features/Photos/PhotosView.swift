@@ -982,7 +982,7 @@ struct PhotosView: View {
                             presentViewer(AssetViewerRoute(selectedAsset: asset, initialAssets: [asset],
                                                            origin: .timeline(bucketID: semanticBucketID(for: asset), contentName: contentName)))
                         }
-                    } else if probe.scenario == .details, tabDestination == .photos {
+                    } else if probe.scenario == .details, tabDestination == (probe.wantsVideoGrid ? .videos : .photos) {
                         probe.startDetails(open: { semanticRuntime.controller?.liveDetailSelection(preview: false) == true },
                                            preview: { semanticRuntime.controller?.liveDetailSelection(preview: true) == true },
                                            closePreview: { dismissPreview() },
@@ -1398,7 +1398,7 @@ struct PhotosView: View {
                         },
                         refresh: {
                             await refreshSource?()
-                            await store.refresh()
+                            await store.refreshFromGrid()
                         },
                         loadOlder: {
                             if semanticCatalogIsOpeningWindow {
@@ -1476,7 +1476,7 @@ struct PhotosView: View {
                 }
                 if case let .failed(message) = store.refreshState {
                     TimelineRefreshError(message: message) {
-                        Task { await store.refresh() }
+                        Task { await store.refreshFromGrid() }
                     }
                 } else if case let .failed(message) = store.semanticHistoryState {
                     TimelineRefreshError(message: message) { Task { await store.loadOlderSemanticPage() } }

@@ -182,6 +182,14 @@ final class AppSessionController {
         photos.openingHistoryRequested = { [weak self] in
             await self?.requestOpeningPhotosHistory()
         }
+        videos.indexedGridRefreshRequested = { [weak self] in
+            guard let self, isAppInForeground, case .signedIn = state else { return }
+            guard routeStatus == .connected, timelineEndpoint != nil else {
+                scheduleRouteRecovery()
+                return
+            }
+            await libraryIndex.discoverServerUpdates(visibleSummaries: photos.serverBucketSummaries)
+        }
         videos.openingHistoryRequested = { [weak self] in
             await self?.requestOpeningPhotosHistory()
         }
@@ -1294,6 +1302,9 @@ final class AppSessionController {
             await media.prepareGalleryPresence(Array(opening.assetsByBucket.values.joined()))
             guard preparationIsCurrent(generation), isAppInForeground else { return }
             videos.bootstrap(opening, openingWindow: true)
+            #if DEBUG
+                LiveDeviceAcceptanceProbe.current?.recordVideoOpening(count: opening.assetsByBucket.values.reduce(0) { $0 + $1.count })
+            #endif
         }
         videoOpeningTask = task
         await task.value

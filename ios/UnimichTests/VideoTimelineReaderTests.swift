@@ -97,6 +97,31 @@ struct VideoTimelineReaderTests {
         #expect(await source.videoRequestCount == 0)
         #expect(store.sections.first?.assets.map(\.id) == ["indexed-video"])
 
+        var discoveries = 0
+        store.indexedGridRefreshRequested = { discoveries += 1 }
+        store.routeDidChange(isReachable: false)
+        await store.refreshFromGrid()
+        #expect(discoveries == 1)
+        #expect(await source.videoRequestCount == 0)
+        #expect(store.refreshState == .idle)
+
+        var extensions = 0
+        var fullLoads = 0
+        store.olderWindowRequested = { extensions += 1 }
+        store.openingHistoryRequested = { fullLoads += 1 }
+        store.bootstrap(.init(
+            generation: 2,
+            summaries: [.init(id: bucketID, assetCount: 1)],
+            assetsByBucket: [bucketID: [asset]],
+            groupedCatalogs: .init(),
+            isComplete: true
+        ), openingWindow: true)
+        await store.refreshFromGrid()
+        #expect(extensions == 1)
+        #expect(fullLoads == 0)
+        #expect(discoveries == 1)
+        #expect(await source.videoRequestCount == 0)
+
         let emptySource = VideoRefreshCountingFixture()
         let emptyStore = PhotosTimelineStore(
             reader: VideoTimelineReader(source: emptySource),
@@ -115,6 +140,31 @@ struct VideoTimelineReaderTests {
         await emptySource.waitUntilMemoryRequested()
         #expect(await emptySource.videoRequestCount == 0)
         #expect(emptyStore.loadState == .empty)
+    }
+
+    @Test @MainActor func videoRefreshWaitsForRouteWithVisibleCatalog() async throws {
+        let source = VideoPageFixture()
+        let store = PhotosTimelineStore(reader: VideoTimelineReader(source: source))
+        await store.load()
+        let original = store.bucketSummaries
+        #expect(!original.isEmpty)
+        await source.failNext(.invalidResponse)
+        await store.refreshFromGrid()
+        guard case .failed = store.refreshState else {
+            Issue.record("Invalid video responses must remain visible")
+            return
+        }
+        await source.failNext(.routeUnavailable)
+        await store.refreshFromGrid()
+        #expect(store.refreshState == .idle)
+        #expect(store.bucketSummaries == original)
+        store.routeDidChange(isReachable: false)
+        #expect(await source.starts == 3)
+        store.routeDidChange(isReachable: true)
+        for _ in 0 ..< 100 where await source.starts < 4 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await source.starts == 4)
     }
 
     @Test func memoryStacksKeepEveryVideoAndExcludeOtherMedia() async throws {
@@ -198,7 +248,21 @@ private actor VideoPageFixture: VideoReading {
         []
     }
 
+    private(set) var starts = 0
+    private var nextError: TimelineReadError?
+
+    func failNext(_ error: TimelineReadError) {
+        nextError = error
+    }
+
     func videos(cursor: String?) async throws -> VideoPage {
+        if cursor == nil {
+            starts += 1
+        }
+        if let nextError {
+            self.nextError = nil
+            throw nextError
+        }
         if cursor == nil {
             return VideoPage(
                 assets: [

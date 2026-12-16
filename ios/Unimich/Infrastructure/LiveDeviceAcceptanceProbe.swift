@@ -96,6 +96,10 @@
         }()
 
         let scenario: Scenario
+        var wantsVideoGrid: Bool {
+            scenario == .details && ProcessInfo.processInfo.arguments.contains("-remmich-grid-videos")
+        }
+
         private let run: UUID
         private let startedAt = Date()
         private var finished = false
@@ -168,6 +172,11 @@
             guard scenario == .details, !finished, detailActions?.id == id else { return }
             detailOpeningDone = true
             detailEvent("openingInputReady")
+        }
+
+        func recordVideoOpening(count: Int) {
+            guard wantsVideoGrid, observations["videoOpeningCount"] == nil else { return }
+            observations["videoOpeningCount"] = count
         }
 
         func detailOpeningFinished(id: UUID) {
@@ -704,8 +713,10 @@
                 return
             }
             if paged {
-                guard initialCount > 0, initialCount <= 240, catalogCount() > initialCount,
-                      catalogCount() <= initialCount + 480 else { throw CancellationError() }
+                // 视频切页动画结束时可能已预取一页，单独校验初次发布和滑动增量。
+                let opening = wantsVideoGrid ? (observations["videoOpeningCount"] as? Int ?? 0) : initialCount
+                guard opening > 0, opening <= 240, initialCount == opening || initialCount == opening + 240,
+                      catalogCount() > initialCount, catalogCount() <= opening + 480 else { throw CancellationError() }
             }
             observations["programmaticScrollLegs"] = reports.count
         }

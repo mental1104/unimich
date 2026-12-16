@@ -1,3 +1,9 @@
+## 2026-12-16 iOS 视频列表翻旧页时保留本地目录并等待连接恢复
+- 基于 dev 658ffe263，沿用 Immich v3.4.2 与 Remmich 86410ce84，未同步上游。AppSessionController、PhotosView 和 PhotosTimelineStore 将视频网格边缘刷新与整库历史请求分开。窗口模式复用本地 240 条分页，完整索引走既有更新发现，遵守暂停与会话状态。仅有远端视频目录时，已有内容遇 routeUnavailable 保留并在路由恢复时重试，其他失败仍显示。保留 Fork 的原生窗口与索引发布机制，未改服务端、API、数据库、播放器或照片分页策略。
+- Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 25 组 304 项通过，VideoTimelineReaderTests 覆盖窗口扩页、完整索引不重复搜索、断线保留、恢复重试与异常响应。SwiftFormat 及 git diff --check 通过。
+- AppShellView 和 LiveDeviceAcceptanceProbe 增加视频网格调试入口。前两轮沿用照片计数点，将滑动前已预取的 350 条误作首批，验收失败。改为发布时单独计数并保留首批上限，iPhone 18 Pro 模拟器真实账号首批 110 条，滑动前 350 条，UIKit 四段往返后 590 条，通过。移动期 1800 个可见位置采样中 617 个为预览，停稳期 3200 个中 24 个为预览，其余均已解码。iPad Pro 13 M5 模拟器使用合成视频，仅检查界面。
+- 真机签名构建来自 dev d34762869 加本轮 iOS 修改，复用增量缓存和同一路径 139 MiB 安装包。iPhone 15 Pro 与 iPad Pro 11 第四代均已原位替换，iPhone 新进程运行，iPad 锁屏两次拒绝启动。原 iPhone 手势与当时网络状态、真机断网及发热未验证。若旧页或刷新异常，回退本提交并重装上版，无需清库。
+
 ## 2026-12-16 iOS 分月复查图库分类并主动释放已完成的读取结果
 - 基于 dev 05277343c，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。LibraryCollectionTimeline 的 LibraryOpeningBuckets 保留同查询并发合并，已完成的月份按每个查询最多 3 个月和估算 2 MiB 限制，超额大月不驻留，60 秒到时主动回收。估算包含数组和字符串内容，不是进程总内存上限。LibraryCollectionIndexController 与 SQLiteLibraryIndexStore 按原顺序逐月比对，匹配位置只存布尔标记，变化累计每 1024 条写入已解除目录链接的临时文件。网络读取不持有写事务，最后校验账号和任务，差量、移除和游标同事务发布。未更改复查范围、服务端、协议、数据库结构或原片。
 - LibraryIndexStoreTests 与 TimelineCaptureDateFormattingTests 覆盖跨批回放、后续月断网、SQLite 失败回滚与重试、旧任务失效、取消、重复 ID、共享读取、超额淘汰与主动过期。Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 24 组 297 项通过，SwiftFormat 5 文件通过。

@@ -614,7 +614,7 @@ struct AppShellView: View {
                     if probe.scenario == .cache {
                         showAccount()
                     } else {
-                        tabSelectionState.selectMedia(probe.scenario == .video ? .videos : .all, scope: nil)
+                        tabSelectionState.selectMedia(probe.scenario == .video || probe.wantsVideoGrid ? .videos : .all, scope: nil)
                     }
                     if probe.scenario == .arrivals, let sessionController {
                         probe.startArrivals(session: sessionController)
