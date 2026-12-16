@@ -6,37 +6,28 @@ import (
 	"testing"
 )
 
-func TestReferenceBoundaries(t *testing.T) {
-	mount, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
+func TestUUIDReference(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	dir := t.TempDir()
+	path := filepath.Join(dir, id+".mov")
+	if err := os.WriteFile(path, []byte("abc"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, folder := range []string{"Photos", "Download/Photos/UploadReview"} {
-		dir := filepath.Join(mount, folder)
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "clip.MP4"), []byte("123"), 0600); err != nil {
-			t.Fatal(err)
+	for _, name := range []string{"old.mov", "renamed.MOV"} {
+		if got, err := source(dir, id, name, 3); got != path || err != nil {
+			t.Fatal(got, err)
 		}
 	}
-	if err := os.Symlink(filepath.Join(mount, "Download"), filepath.Join(mount, "Photos/escape")); err != nil {
-		t.Fatal(err)
-	}
-	const prefix = "/mnt/synology-photos/"
-	dst := filepath.Join(mount, "selected.mp4")
-	for _, path := range []string{"/data/clip.MP4", prefix + "../Photos/clip.MP4", prefix + "missing.mp4", prefix + "escape/Photos/UploadReview/clip.MP4"} {
-		if reference(mount, path, dst, 3) == nil {
-			t.Fatal("accepted", path)
-		}
-	}
-	if reference(mount, prefix+"clip.MP4", dst, 4) == nil {
+	if _, err := source(dir, id, "a.mov", 4); err == nil {
 		t.Fatal("wrong size")
 	}
-	if err := reference(mount, prefix+"ImmichUploadReview/clip.MP4", dst, 3); err != nil {
+	if _, err := source(dir, "../"+id, "a.mov", 0); err == nil {
+		t.Fatal("escape")
+	}
+	if err := os.Symlink(path, filepath.Join(dir, id+".jpg")); err != nil {
 		t.Fatal(err)
 	}
-	if path, err := os.Readlink(dst); err != nil || path != filepath.Join(mount, "Download/Photos/UploadReview/clip.MP4") {
-		t.Fatal(path, err)
+	if _, err := source(dir, id, "a.jpg", 3); err == nil {
+		t.Fatal("symbolic link")
 	}
 }

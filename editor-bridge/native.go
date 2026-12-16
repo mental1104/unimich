@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -18,6 +19,13 @@ func runNative(server *http.Server, endpoint string, done <-chan error) error {
 	}
 	path := filepath.Join(filepath.Dir(exe), "Unimich Picker.app", "Contents", "MacOS", "Picker")
 	cmd := exec.Command(path, "--session")
+	if runtime.GOOS == "windows" {
+		script := filepath.Join(filepath.Dir(exe), "Picker.ps1")
+		if _, err := os.Stat(script); err != nil {
+			return err
+		}
+		cmd = exec.Command("powershell.exe", "-NoProfile", "-STA", "-File", script, "-Session")
+	}
 	cmd.Stdin = strings.NewReader(endpoint + "\n")
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {

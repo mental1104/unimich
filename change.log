@@ -1,3 +1,8 @@
+2026-12-16 | Resolve 按 Unimich 素材 UUID 读取 NAS 原片
+- 基于 dev 72f93419c，提交前 dev 37938793a，沿用官方 v3.4.2，未同步上游。Fork editor-bridge/selection 不再按容器目录映射，nasfs 独立 Go 模块经鉴权详情与原片 Range 提供个人只读 FUSE 视图。桌面启动时可经已验证的 SSH 会话恢复挂载，密钥仅在进程内存使用。Mac 保留批次相对清单和符号链接，Windows 试验入口通过 UNC 拖放；Affinity 副本流程保留。无 API、数据库、SDK 或移动端变更。
+- Mac mini 复用内置盘缓存，桌面 check/build、Go 非缓存测试与 vet、独立模块模拟原片改名移动后继续读取、拒绝写入与凭据撤销测试通过。NAS linux/amd64 构建与 vet、文件摘要核对通过。初测缺少 Open，Resolve 异常退出。补齐只读打开及交接首尾预读后，NAS 与 Mac 原位更新，Resolve 21 网络演示工程两项重新交接并保存，进程持有两个 UUID 文件，MOV 全量校验、MP4 首中尾样本比对通过，批次 4 KiB。NAS 运行进程与最终拆文件后的构建逻辑相同，未中断已打开的流。清理探针、临时打包文件，保留约 10 MiB 回退包。
+- Windows x64 交叉构建和压缩包校验通过，SSH 超时，未部署或真机验证。跨平台工程路径自动转换、生产原片移动、重启恢复、长时间播放与 Affinity 回归未验证。保留 UUID、扩展名、访问权限并同步更新图库路径。旧物理引用需重新发送重连。异常时保留新工程所需挂载，恢复 before-uuid 和原客户端配置；停用挂载前关闭依赖工程并重连。
+
 2026-12-16 | Web 人物图谱选人反馈、共同关系证据与平移
 - 基于 dev 658ffe263，沿用官方 v3.4.2，未同步上游。Fork people/graph 的 +page.svelte、graph.ts、Evidence.svelte 及中英繁文案支持即时编号、顶部已选条、换一组、虚化无关人物、整体拖动和双指平移，选第二人不强制缩放。第三人须与前两人分别有符合当前条件且未被拒绝的照片证据。无三人同框时独立展示两组同框或相邻拍摄样本，保留手动确认语义及全员同框搜索。沿用原 API、SDK、数据库、图谱任务和原生端。
 - Mac mini Web 构建、ESLint、tsc、svelte-check 通过。Chrome for Testing 156 自动测试 55 项通过，含 people-graph.spec.ts 的拖动、双击、编号、虚化、单边拦截及两组证据。NAS Web 入口 2a19b226 已核验文件摘要、健康、匿名鉴权和图谱恢复日志，线上静态页面配模拟接口复测 9 项通过。新版 Safari 实际图库、实体触控板和原生端未验证。已移除本轮被替代的临时 Web 包及 124 MiB 实验二进制，未启用实验 API，本机测试镜像和归档按摘要回收，构建器残留 0。异常用 web-graphpan-20261216 的 previous.tar.gz 恢复静态入口并重启 API。

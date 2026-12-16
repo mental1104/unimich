@@ -62,6 +62,31 @@ func (s Client) Link(root string, ids []string, mount string) error {
 	return s.stage(root, ids, mount)
 }
 
+type assetInfo struct {
+	ID, OriginalFileName, Checksum string
+	Offline                        bool
+	ExifInfo                       struct{ FileSizeInByte int64 }
+}
+
+func (s Client) asset(id string) (assetInfo, error) {
+	var a assetInfo
+	if !uuid.MatchString(id) {
+		return a, os.ErrInvalid
+	}
+	body, err := s.get(id)
+	if err != nil {
+		return a, err
+	}
+	defer body.Close()
+	if err = json.NewDecoder(io.LimitReader(body, 16<<20)).Decode(&a); err != nil {
+		return a, err
+	}
+	if a.ID != id || !valid(id, a.OriginalFileName) {
+		return a, os.ErrInvalid
+	}
+	return a, nil
+}
+
 func (s Client) stage(root string, ids []string, mount string) error {
 	if len(ids) == 0 {
 		return errors.New("provide asset IDs")
@@ -77,27 +102,14 @@ func (s Client) stage(root string, ids []string, mount string) error {
 	}()
 	var index strings.Builder
 	seen := map[string]bool{}
-	for _, id := range ids {
+	for i, id := range ids {
 		if !uuid.MatchString(id) || seen[id] {
 			return errors.New("invalid or repeated ID")
 		}
 		seen[id] = true
-		body, err := s.get(id)
+		a, err := s.asset(id)
 		if err != nil {
-			return err
-		}
-		var a struct {
-			ID, OriginalFileName, Checksum, OriginalPath string
-			Offline                                      bool
-			ExifInfo                                     struct{ FileSizeInByte int64 }
-		}
-		err = json.NewDecoder(io.LimitReader(body, 16<<20)).Decode(&a)
-		body.Close()
-		if err != nil {
-			return err
-		}
-		if a.ID != id || !valid(id, a.OriginalFileName) {
-			return fmt.Errorf("unexpected asset or unsupported filename for %s", id)
+			return referenceError(i)
 		}
 		rel := filepath.ToSlash(filepath.Join("Media", id, a.OriginalFileName))
 		path := filepath.Join(root, rel)
@@ -105,10 +117,11 @@ func (s Client) stage(root string, ids []string, mount string) error {
 			return err
 		}
 		if mount != "" {
-			if a.Offline {
-				return os.ErrNotExist
+			src, e := source(mount, id, a.OriginalFileName, a.ExifInfo.FileSizeInByte)
+			if a.Offline || e != nil {
+				return referenceError(i)
 			}
-			err = reference(mount, a.OriginalPath, path, a.ExifInfo.FileSizeInByte)
+			err = os.Symlink(src, path)
 		} else {
 			err = s.download(id, path, a.Checksum)
 		}

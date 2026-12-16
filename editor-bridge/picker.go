@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -152,6 +153,25 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 				return
 			}
 		}
+		if runtime.GOOS == "windows" {
+			if target != "resolve" || r.URL.Path != "/prepare" {
+				http.Error(w, "Use Windows drag and drop", 400)
+				return
+			}
+			mount, err := resolveRoot()
+			if err != nil {
+				http.Error(w, err.Error(), 503)
+				return
+			}
+			paths, err := client.NetworkFiles(ids, mount)
+			if err != nil {
+				http.Error(w, err.Error(), 502)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(paths)
+			return
+		}
 		dir := prepared
 		if dir == "" || preparedTarget != target || !slices.Equal(ids, pending) {
 			now := time.Now()
@@ -168,7 +188,7 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 					return
 				}
 				if err = client.Link(dir, ids, mount); err != nil {
-					http.Error(w, "无法引用 NAS 原片，请检查挂载、路径和文件大小。未下载原片", 502)
+					http.Error(w, err.Error(), 502)
 					return
 				}
 			} else if err := client.Stage(dir, ids); err != nil {

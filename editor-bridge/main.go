@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/mental1104/unimich/editor-bridge/affinity"
@@ -21,6 +22,9 @@ func run() error {
 	dir := flag.String("dir", "", "new selection directory or existing selection to reopen")
 	app := flag.String("app", "", "resolve or affinity")
 	flag.Parse()
+	if runtime.GOOS == "windows" && (!*browse || *browser || *app != "resolve") {
+		return errors.New("use Windows Resolve drag and drop")
+	}
 	if *dir == "" || (*app != "resolve" && *app != "affinity") {
 		return errors.New("specify -dir and -app resolve|affinity")
 	}
@@ -40,6 +44,10 @@ func run() error {
 			return err
 		}
 		if *browse {
+			// 恢复 NAS 挂载，允许重启后直接打开已有 Resolve 工程。发送时再次核验。
+			if *app == "resolve" {
+				go client.ResolveRoot()
+			}
 			return servePicker(client, root, *app, *browser)
 		}
 		if *app == "resolve" {

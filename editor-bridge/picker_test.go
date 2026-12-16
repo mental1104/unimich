@@ -70,7 +70,6 @@ func TestPicker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.Mkdir(filepath.Join(mount, "Photos"), 0700)
 
 	sent := 0
 	handler := picker(client, root, "resolve", host, "/secret/", func(dir, app string) error {
@@ -137,8 +136,12 @@ func TestPicker(t *testing.T) {
 	if downloads.Load() != 0 || sent != 0 {
 		t.Fatal("unexpected fallback")
 	}
-	if err := os.WriteFile(filepath.Join(mount, "Photos/a.mov"), []byte("original"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(mount, id+".mov"), []byte("original"), 0600); err != nil {
 		t.Fatal(err)
+	}
+	unc, err := client.NetworkFiles([]string{id}, mount)
+	if err != nil || len(unc) != 1 || unc[0] != filepath.Join(mount, id+".mov") {
+		t.Fatal(unc, err)
 	}
 	paths := request("/secret/prepare", ids, origin, 200)
 	var files []string
@@ -149,7 +152,7 @@ func TestPicker(t *testing.T) {
 		t.Fatal("missing export directory for Resolve drag", err)
 	}
 	request("/secret/send", `["`+id+`"]`, origin, 200)
-	if target, err := os.Readlink(files[0]); err != nil || target != filepath.Join(mount, "Photos/a.mov") {
+	if target, err := os.Readlink(files[0]); err != nil || target != filepath.Join(mount, id+".mov") {
 		t.Fatal("not a reference", err)
 	}
 	if downloads.Load() != 0 || sent != 1 {

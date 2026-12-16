@@ -1,6 +1,6 @@
 # Unimich 桌面选片工具（macOS）
 
-本目录使用独立 Go 模块和 macOS 原生 SwiftUI 窗口。Go 端仅依赖标准库，使用现有 HTTP API。修改桌面工具时可以单独构建和测试，无需重建 NAS 服务。
+本目录使用独立 Go 模块和 macOS 原生 SwiftUI 窗口。桌面 Go 模块仅依赖标准库，使用现有 HTTP API。修改桌面工具时可以单独构建和测试，无需重建 NAS 服务。
 
 | 位置 | 维护范围 |
 | --- | --- |
@@ -45,11 +45,28 @@ sh editor-bridge/macos/install-launchers.sh "/absolute/path/to/desktop/UnimichPi
 - Resolve 发送与准备拖放使用只读 SMB 引用。Affinity 仍下载并校验原片、创建编辑副本。工具在指定目录按本地创作日 YYYY-MM-DD 和批次创建独立子目录，自动生成相对清单。重复发送会产生独立批次，保留工程仍在引用的文件。失败时检查空间、密钥权限及网络。
 - Resolve 使用最近一次成功生成的脚本，发送下一批前先在目标素材箱执行一次菜单。Affinity 仅显示照片。当前没有内嵌面板。
 
-## Resolve 直连 NAS
+## Resolve 按 UUID 引用 NAS 原片
 
-本机在 ~/.config/unimich/resolve.json 配置 {"Origin":"https://photos.example.org","Host":"nas.example.org"}，替换为可信图库来源和同一图库的 SMB 主机。先通过访达连接 home 共享。Bridge 使用已有 SMB 会话尝试只读挂载到 ~/NAS/UnimichHome。只映射 /mnt/synology-photos/ 到 Photos/，其中 ImmichUploadReview/ 对应 Download/Photos/UploadReview/。其他路径、离线文件、无权限或大小不符会停止交接，不回退下载。路径和可用大小检查不等同于全文件哈希校验。
+Resolve 使用只读文件视图 `UnimichMedia/Originals/<素材 UUID>.<小写扩展名>`。NAS 通过现有鉴权接口查询素材并按 Range 读取原片。访问需要 asset.read 和 asset.download。保留 UUID、扩展名和读取权限，在 Unimich 内正确更新原片位置后，目录变化不需要修改工程。删除再入库、替换 UUID 或直接在磁盘移动但未更新图库会断链。旧版直指物理目录的批次需重新发送并在原素材箱重连。Mac 的批次清单和符号链接仍须保留。
 
-点击缩略图选择，缩略图失败时右键重试。发送后保留勾选，开始新一批前点「清空」。本地 Media 下只写符号链接，保留批次目录与挂载。重启后先恢复同一路径挂载再打开工程。NAS 离线或移动原片会使素材离线。预览、播放仍有网络流量，剪辑软件可以产生自己的缓存。
+### NAS 部署
+
+在 Mac 的 editor-bridge/nasfs 下运行以下命令。独立 Linux 模块依赖 go-fuse。测试在 Mac 运行，目标为 linux/amd64。
+
+```sh
+UNIMICH_BUILD_COMPONENT=editor-bridge ../../docker/mac-development/build-env.sh go test ./...
+UNIMICH_BUILD_COMPONENT=editor-bridge GOOS=linux GOARCH=amd64 CGO_ENABLED=0 ../../docker/mac-development/build-env.sh go build -trimpath -o ../../.cache/editor-bridge/build/nasfs .
+```
+
+在已有 FUSE 和个人 SMB home 共享的 NAS 上，以个人账号创建仅本人可访问的 `~/UnimichMedia/Originals` 空目录和 `~/.local/share/unimich-nasfs/`。后者放置 nasfs 可执行文件和单行 origin 文件，内容为可信 HTTPS 图库来源。保持父目录为 0700。挂载只读，目录 0500、文件 0400，内核按用户检查权限，允许 SMB 服务查询属性。此视图供同一私人账号使用，能按 UUID 打开该 API Key 有权下载的素材，不作为多人共享目录。缓存和预读由系统管理，不生成完整原片副本。
+
+### 客户端
+
+Mac 与 Windows 都使用用户主目录下的 `.config/unimich/resolve.json`。例如 `{"Origin":"https://photos.example.org","Host":"192.168.1.10","StartNAS":false}`，Host 为可信 NAS 的局域网 IPv4。两端先用本人的 SMB 账号连接 home。Mac 将 home/UnimichMedia 只读挂载至 ~/NAS/UnimichUUID。选中后点「发送到 DaVinci Resolve」，到对应素材箱执行「工作区 → 脚本 → Unimich」。发送后保留勾选，点「清空」开始下一批。
+
+只有已经配置免交互 SSH 且核实主机密钥的受信任客户端可开启 StartNAS。开启后，通过 SSH 标准输入传递图库来源和只读 API Key，NAS 挂载进程在内存中持有凭据直至退出。已有挂载沿用启动它的凭据。NAS 重启后先打开启用 StartNAS 的素材中心再开工程。停用时先退出剪辑程序，在 NAS 以挂载用户执行 `fusermount -u "$(realpath ~/UnimichMedia/Originals)"`，再按需更换密钥或程序。
+
+Windows x64 试验版与 Picker.ps1 放在同一目录，在允许本地脚本的 Windows PowerShell 运行 `powershell.exe -NoProfile -STA -File .\Picker.ps1`。输入匹配的图库来源及只读 Key。搜索后按 Ctrl 多选，点击 Prepare files，再从 Drag files 拖到媒体池。路径为 `\\NAS\home\UnimichMedia\Originals\<UUID>.<扩展名>`。无需本地符号链接。Windows 只提供拖放，没有自动转换旧 Mac 工程的本地批次路径。
 
 ## 按素材 ID 交接或重开
 
