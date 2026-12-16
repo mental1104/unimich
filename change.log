@@ -1,3 +1,8 @@
+2026-12-16 | Web 人物图谱右侧优先显示照片
+- 基于 dev 9936a3c28，沿用官方 v3.4.2，未同步上游。仅修改 Web people/graph、三语文案和相关浏览器测试。点画布头像、人物列表或连线时就地打开照片栏。默认优先合照，可选时间相邻、相簿邻片和个人照片。无关系证据时直接查询此人照片。关系得分、共同联系人、小标题建议及确认操作放入关系分析页签，关闭照片预览保留画布和侧栏，关闭侧栏恢复人物目录。
+- 复用已有图谱分页和 searchAssets 人物过滤，未改服务端接口、图库数据、关系算法、SDK、数据库或原生端。窄窗口下照片放在画布下方，自动滚到侧栏。
+- Web ESLint、TypeScript、Svelte 检查和生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 38 项、线上静态页模拟交互 2 项通过。NAS 已部署 Web 54558a6b，健康、入口摘要和匿名鉴权检查通过。登录 macOS Safari Web App 实测点选人物、每页 24 张、翻页、切换关系分析后保留页码和换人回到首页。移动浏览器及原生端未验证。异常时恢复本次部署 previous.tar.gz 并重启服务，无需回退图库或偏好数据。
+
 2026-12-16 | iOS 图库首屏与历史分页、增量核对和自动预缓存
 - 基于 dev 9936a3c28，未合入上游。保留 Immich v3.4.2 协议，调整 Remmich 86410ce84 的首屏展示后自动加载全部历史行为。AppSessionController、PhotosTimelineStore、PhotosView、TimelineSemanticCollectionView 改为首屏后等待浏览需求，照片和视频按日、拍摄时间、资产 ID 续读，每页最多 240 条。LibraryIndexController 校验账号、会话、游标和索引版本，保留翻页锚点和当前已加载的历史。LiveDeviceAcceptanceProbe 记录滚动前后目录规模。
 - LibraryIndexSynchronizer、SQLiteLibraryIndexStore 复用已接受的月份分组与现有索引。普通启动在完整凭据、月份统计、最近两个月成员与前后权限一致时直接复用已接受版本。保留相簿和暂停状态恢复。LibraryThumbnailCache 自动预缓存按页读取对应的缩略图、文件和详情 ID，按账号及代际保存续读位置，末尾绕回验证，不凭游标声明已完成。手动重建、权限复核、缺损目录与实际变化仍走原校验和发布流程。未改 API 或数据库格式。

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { AssetMediaSize, getBaseUrl } from '@immich/sdk';
-  import { onMount } from 'svelte';
+  import { AssetMediaSize, AssetTypeEnum, getBaseUrl, searchAssets } from '@immich/sdk';
   import { t } from 'svelte-i18n';
   import type { Evidence } from './graph.ts';
 
@@ -9,44 +8,61 @@
     facts,
     initial,
     name,
-    close,
-  }: { facts: Evidence[]; initial: Evidence; name: (id: string) => string; close: () => void } = $props();
+    id,
+  }: { facts: Evidence[]; initial?: Evidence; name: (id: string) => string; id: string } = $props();
   type Sample = { photo: string; other?: string; at: number; gapSeconds?: number; nearby?: boolean };
   let modal: HTMLDialogElement;
-  let current = $state.raw<Evidence>(),
+  let choice = $state<number>(),
     page = $state(1),
     items = $state.raw<Sample[]>([]),
     pages = $state(1),
     index = $state(-1),
     status = $state('loading'),
     retry = $state(0);
-  const fact = $derived(current ?? initial);
+  const preferred = $derived(
+    initial
+      ? facts.findIndex((f) => f.from === initial.from && f.kind === initial.kind)
+      : Math.max(
+          0,
+          facts.findIndex((f) => f.kind === 'together'),
+        ),
+  );
+  const fact = $derived(facts[choice ?? preferred] as Evidence | undefined);
   const active = $derived(items[index]);
-  function url(id: string, large = false) {
-    return getAssetMediaUrl({ id, size: large ? AssetMediaSize.Preview : AssetMediaSize.Thumbnail });
+  function url(photo: string, large = false) {
+    return getAssetMediaUrl({ id: photo, size: large ? AssetMediaSize.Preview : AssetMediaSize.Thumbnail });
   }
   function date(v: Sample) {
     return new Date(v.at * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   }
-  onMount(() => {
-    modal.showModal();
-  });
+  async function load(signal: AbortSignal, source: Evidence | undefined, n: number) {
+    if (!source) {
+      const { assets } = await searchAssets(
+        { metadataSearchDto: { personIds: [id], type: AssetTypeEnum.Image, withDeleted: false, size: 24, page: n } },
+        { signal },
+      );
+      return {
+        items: assets.items.map((asset) => ({ photo: asset.id, at: Date.parse(asset.fileCreatedAt) / 1000 })),
+        pages: Math.max(n + (assets.nextPage ? 1 : 0), Math.ceil(assets.total / 24)),
+      };
+    }
+    const query = new URLSearchParams({ from: source.from, to: source.to, kind: source.kind, page: String(n) });
+    const res = await fetch(getBaseUrl() + '/fork/people/graph?' + query, {
+      signal,
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (res.status !== 200) throw new Error('Evidence unavailable');
+    return res.json() as Promise<{ items: Sample[]; pages: number }>;
+  }
   $effect(() => {
-    const { from, to, kind } = fact;
-    const query = new URLSearchParams({ from, to, kind, page: String(page) });
     const ctrl = new AbortController();
     void retry;
     status = 'loading';
     items = [];
     index = -1;
-    void fetch(getBaseUrl() + '/fork/people/graph?' + query, {
-      signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(15_000)]),
-      credentials: 'include',
-      cache: 'no-store',
-    })
-      .then(async (res) => {
-        if (res.status !== 200) throw new Error('Evidence unavailable');
-        const data = await res.json();
+    void load(AbortSignal.any([ctrl.signal, AbortSignal.timeout(15_000)]), fact, page)
+      .then((data) => {
         if (!ctrl.signal.aborted) {
           items = data.items;
           pages = Math.max(1, data.pages);
@@ -60,92 +76,116 @@
   });
 </script>
 
-<dialog
-  bind:this={modal}
-  aria-label={$t('people_graph.album')}
-  onclose={close}
-  oncancel={(event) => {
-    if (active) {
-      event.preventDefault();
-      index = -1;
-    }
-  }}
->
-  <header>
-    <strong>{name(fact.from)} {fact.other ? '→' : '↔'} {name(fact.to)}</strong>
-    {#if active}<button type="button" onclick={() => (index = -1)}>← {$t('people_graph.album')}</button>{/if}
-    <button type="button" aria-label={$t('close')} onclick={close}>✕</button>
-  </header>
+{#if facts.length}
+  <select
+    aria-label={$t('people_graph.source')}
+    value={choice ?? preferred}
+    onchange={(event) => {
+      choice = Number(event.currentTarget.value);
+      page = 1;
+    }}
+  >
+    {#each facts as f, i (f.from + f.kind)}
+      <option value={i}
+        >{$t(
+          f.kind === 'time' ? 'people_graph.time' : f.kind === 'near' ? 'people_graph.near' : 'people_graph.together',
+        )}
+        {f.other ? name(f.from) + ' → ' + name(f.to) : ''} · {f.count}</option
+      >
+    {/each}
+    <option value={-1}>{$t('people_graph.personal')}</option>
+  </select>
+{:else}<p class="caption">{$t('people_graph.personal')}</p>{/if}
+{#if status === 'loading'}<p role="status">{$t('loading')}</p>
+{:else if status === 'failed'}<button type="button" onclick={() => retry++}>{$t('retry')}</button>
+{:else}
+  <div class="grid" class:paired={!!fact?.other}>
+    {#each items as item, i (item.photo)}
+      <button
+        type="button"
+        class="tile"
+        title={date(item)}
+        aria-label={date(item)}
+        onclick={() => {
+          index = i;
+          modal.showModal();
+        }}
+      >
+        {#if item.other}<img loading="lazy" src={url(item.other)} alt={name(fact?.from ?? id)} />{/if}
+        <img loading="lazy" src={url(item.photo)} alt={name(fact?.to ?? id)} />
+        {#if item.gapSeconds}<span>{item.gapSeconds} {$t('people_graph.seconds')}</span>{/if}
+      </button>
+    {:else}<p>{$t('people_graph.none')}</p>{/each}
+  </div>
+  {#if pages > 1}
+    <footer>
+      <button type="button" disabled={page === 1} onclick={() => page--}>{$t('previous')}</button>{page} / {pages}<button
+        type="button"
+        disabled={page >= pages}
+        onclick={() => page++}>{$t('next')}</button
+      >
+    </footer>
+  {/if}
+{/if}
+<dialog bind:this={modal} aria-label={$t('people_graph.album')} onclose={() => (index = -1)}>
   {#if active}
+    <header>
+      <strong
+        >{name(fact?.from ?? id)}
+        {#if fact}{fact.other ? '→' : '↔'} {name(fact.to)}{/if}</strong
+      >
+      <button type="button" aria-label={$t('close')} onclick={() => modal.close()}>✕</button>
+    </header>
     <div class="preview">
-      {#if active.other}<img src={url(active.other, true)} alt={name(fact.from)} />{/if}
-      <img src={url(active.photo, true)} alt={name(fact.to)} />
+      {#if active.other}<img src={url(active.other, true)} alt={name(fact?.from ?? id)} />{/if}<img
+        src={url(active.photo, true)}
+        alt={name(fact?.to ?? id)}
+      />
     </div>
     <footer>
-      <button type="button" disabled={!index} onclick={() => index--}>←</button>
+      <button type="button" disabled={!index} aria-label={$t('previous')} onclick={() => index--}>←</button>
       <span
-        >{date(active)}
-        {#if active.gapSeconds}
-          · {active.gapSeconds} {$t('people_graph.seconds')}{/if}</span
+        >{date(active)}{#if active.gapSeconds}
+          · {active.gapSeconds} {$t('people_graph.seconds')}{/if}{#if active.nearby}
+          · {$t('people_graph.place')}{/if}</span
       >
-      <button type="button" disabled={index === items.length - 1} onclick={() => index++}>→</button>
+      <button type="button" disabled={index === items.length - 1} aria-label={$t('next')} onclick={() => index++}
+        >→</button
+      >
     </footer>
-  {:else}
-    <nav>
-      {#each facts as f (f.from + f.kind)}
-        <button
-          type="button"
-          aria-pressed={fact === f}
-          onclick={() => {
-            current = f;
-            page = 1;
-          }}
-          >{$t(
-            f.kind === 'time' ? 'people_graph.time' : f.kind === 'near' ? 'people_graph.near' : 'people_graph.together',
-          )}
-          {f.other ? name(f.from) + ' → ' + name(f.to) : ''} · {f.count}</button
-        >
-      {/each}
-    </nav>
-    {#if status === 'loading'}<p>{$t('loading')}</p>
-    {:else if status === 'failed'}<button type="button" onclick={() => retry++}>{$t('retry')}</button>
-    {:else}
-      <div class="grid" class:paired={!!fact.other}>
-        {#each items as item, i (item.photo)}
-          <button type="button" class="tile" onclick={() => (index = i)}>
-            <div>
-              {#if item.other}<img loading="lazy" src={url(item.other)} alt={name(fact.from)} />{/if}
-              <img loading="lazy" src={url(item.photo)} alt={name(fact.to)} />
-            </div>
-            <span
-              >{date(item)}
-              {#if item.gapSeconds}
-                · {item.gapSeconds} {$t('people_graph.seconds')}{/if}{#if item.nearby}
-                · {$t('people_graph.place')}{/if}</span
-            >
-          </button>
-        {:else}<p>{$t('people_graph.none')}</p>{/each}
-      </div>
-      <footer>
-        <button type="button" disabled={page === 1} onclick={() => page--}>{$t('previous')}</button>{page} / {pages}<button
-          type="button"
-          disabled={page >= pages}
-          onclick={() => page++}>{$t('next')}</button
-        >
-      </footer>
-    {/if}
   {/if}
 </dialog>
 
 <style>
+  select {
+    width: 100%;
+    font: inherit;
+    font-size: 13px;
+    background: transparent;
+    color: inherit;
+    border: 1px solid #8295b240;
+    border-radius: 9px;
+    padding: 8px;
+    margin-bottom: 10px;
+    text-overflow: ellipsis;
+  }
+  option {
+    color: CanvasText;
+    background: Canvas;
+  }
+  .caption {
+    font-size: 13px;
+    margin-bottom: 8px;
+    opacity: 0.7;
+  }
   dialog {
     margin: auto;
     width: min(94vw, 1050px);
     border: 0;
-    border-radius: 22px;
-    padding: 18px;
-    color: inherit;
-    background: light-dark(#fff, #19202d);
+    border-radius: 20px;
+    padding: 16px;
+    color: white;
+    background: #121723;
     max-height: 92dvh;
   }
   dialog::backdrop {
@@ -153,20 +193,12 @@
     backdrop-filter: blur(5px);
   }
   header,
-  footer,
-  nav {
+  footer {
     display: flex;
     gap: 8px;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-  }
-  strong {
-    margin-right: auto;
-  }
-  nav {
-    justify-content: flex-start;
-    margin: 12px 0;
+    font-size: 13px;
   }
   button {
     padding: 7px 10px;
@@ -174,7 +206,6 @@
     border-radius: 10px;
     font-size: 13px;
   }
-  button[aria-pressed='true'],
   button:hover {
     background: #366ccb;
     color: white;
@@ -184,38 +215,55 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
-    gap: 10px;
-    max-height: 57dvh;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    max-height: 49dvh;
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .grid.paired {
-    grid-template-columns: repeat(auto-fill, minmax(min(295px, 100%), 1fr));
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
   .tile {
+    display: flex;
+    position: relative;
     padding: 0;
     overflow: hidden;
-  }
-  .tile div,
-  .preview {
-    display: flex;
+    aspect-ratio: 1;
+    border-radius: 6px;
     gap: 2px;
+    width: 100%;
+  }
+  .paired .tile {
+    aspect-ratio: 2.55;
   }
   .tile img {
     flex: 1;
     min-width: 0;
-    aspect-ratio: 1;
-    object-fit: cover;
     width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .tile:hover img {
+    opacity: 0.84;
   }
   .tile span {
-    display: block;
-    padding: 6px;
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #080f21ba;
+    color: white;
+    padding: 2px 7px;
+    border-radius: 8px;
     font-size: 11px;
   }
   .preview {
     margin: 12px 0;
     background: #090e18;
+    display: flex;
+    gap: 2px;
   }
   .preview img {
     width: 100%;
@@ -224,7 +272,7 @@
     max-height: 70dvh;
   }
   footer {
-    margin-top: 12px;
+    margin-top: 10px;
   }
   @media (max-width: 640px) {
     .preview {
