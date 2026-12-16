@@ -2,6 +2,7 @@
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize, AssetTypeEnum, getBaseUrl, searchAssets } from '@immich/sdk';
   import { t } from 'svelte-i18n';
+  import GraphPhoto from './GraphPhoto.svelte';
   import type { Evidence } from './graph.ts';
 
   let {
@@ -31,8 +32,8 @@
   );
   const fact = $derived(facts[choice ?? preferred] as Evidence | undefined);
   const active = $derived(items[index]);
-  function url(photo: string, large = false) {
-    return getAssetMediaUrl({ id: photo, size: large ? AssetMediaSize.Preview : AssetMediaSize.Thumbnail });
+  function url(photo: string) {
+    return getAssetMediaUrl({ id: photo, size: AssetMediaSize.Thumbnail });
   }
   function date(v: Sample) {
     return new Date(v.at * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -145,10 +146,10 @@
       <button type="button" aria-label={$t('close')} onclick={() => modal.close()}>✕</button>
     </header>
     <div class="preview">
-      {#if active.other}<img src={url(active.other, true)} alt={name(fact?.from ?? id)} />{/if}<img
-        src={url(active.photo, true)}
-        alt={name(fact?.to ?? id)}
-      />
+      {#key active.photo}
+        {#if active.other}<GraphPhoto id={active.other} alt={name(fact?.from ?? id)} />{/if}
+        <GraphPhoto id={active.photo} alt={name(fact?.to ?? id)} />
+      {/key}
     </div>
     <footer>
       <button type="button" disabled={!index} aria-label={$t('previous')} onclick={() => index--}>←</button>
@@ -273,21 +274,12 @@
     display: flex;
     gap: 2px;
   }
-  .preview img {
-    width: 100%;
-    min-width: 0;
-    object-fit: contain;
-    max-height: 70dvh;
-  }
   footer {
     margin-top: 10px;
   }
   @media (max-width: 640px) {
     .preview {
       flex-direction: column;
-    }
-    .preview img:not(:only-child) {
-      max-height: 32dvh;
     }
   }
 </style>

@@ -786,7 +786,7 @@
     {:else if viewerKind === 'CropArea'}
       <CropArea {asset} />
     {:else if viewerKind === 'PhotoViewer'}
-      <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {onSwipe} {review} />
+      <PhotoViewer showFaceRings={!!person} cursor={{ ...cursor, current: asset }} {sharedLink} {onSwipe} {review} />
       {#if motionPreview === asset.id && asset.livePhotoVideoId && !previewStackedAsset && !assetViewerManager.isShowEditor && assetViewerManager.zoom <= 1 && $slideshowState === SlideshowState.None}
         {#key asset.id}
           <video

@@ -6,6 +6,7 @@ import { SvelteMap } from 'svelte/reactivity';
 
 class FaceManager {
   #data = $state<AssetFaceResponseDto[]>([]);
+  #assetId = $state<string>();
   #faceLoader = new CancellableTask();
   #cleared = false;
 
@@ -52,6 +53,10 @@ class FaceManager {
     return map;
   });
 
+  get assetId() {
+    return this.#assetId;
+  }
+
   get data() {
     return this.#data;
   }
@@ -63,12 +68,14 @@ class FaceManager {
     }
     await this.#faceLoader.execute(async () => {
       this.#data = await assetCacheManager.getAssetFaces(id);
+      this.#assetId = id;
     }, false);
   }
 
   clear() {
     this.#cleared = true;
     assetCacheManager.clearFaceCache();
+    this.#assetId = undefined;
     this.#data = [];
   }
 }

@@ -28,11 +28,13 @@
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import type { AssetCursor } from './AssetViewer.svelte';
+  import FaceRings from './FaceRings.svelte';
   import PortraitDistances from './PortraitDistances.svelte';
   import { photoReviewKey, type PhotoReviewSession } from './photo-review.svelte.ts';
 
   type Props = {
     cursor: AssetCursor;
+    showFaceRings?: boolean;
     review?: PhotoReviewSession;
     element?: HTMLDivElement;
     sharedLink?: SharedLinkResponseDto;
@@ -41,7 +43,16 @@
     onSwipe?: (event: SwipeCustomEvent) => void;
   };
 
-  let { cursor, review, element = $bindable(), sharedLink, onReady, onError, onSwipe }: Props = $props();
+  let {
+    cursor,
+    showFaceRings = false,
+    review,
+    element = $bindable(),
+    sharedLink,
+    onReady,
+    onError,
+    onSwipe,
+  }: Props = $props();
 
   const { slideshowState, slideshowLook } = slideshowStore;
   const asset = $derived(cursor.current);
@@ -322,6 +333,9 @@
       {/if}
     {/snippet}
     {#snippet overlays()}
+      {#if showFaceRings && !sharedLink && visibleImageReady && faceManager.assetId === asset.id && !assetViewerManager.isFaceEditMode && !ocrManager.showOverlay && $slideshowState === SlideshowState.None}
+        {#key reviewKey}<FaceRings faces={faceManager.data} />{/key}
+      {/if}
       {#if review?.showThirds && canReview && !sharedLink && visibleImageReady}
         {const guide = $derived(sampleGuide ?? (distances.isFetching ? undefined : distances.data))}
         {#if guide}

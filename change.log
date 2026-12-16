@@ -1,3 +1,7 @@
+2026-12-16 | Web 从人物视角打开照片时短暂圈出人脸
+- 基于 dev 991ab59ad，沿用官方 v3.4.2，未同步上游。AssetViewer、PhotoViewer、face.svelte.ts 与图谱 Evidence、GraphPhoto 共用 FaceRings 标记。按当前照片的识别坐标展示约两秒再淡出，过滤隐藏及忽略人物。图谱仅打开大图才请求现有人脸接口，切换时取消旧请求。保留原有普通看图行为，无 API、SDK、数据库、DAG 或原生端变更。
+- 与图谱菜单共同部署 Web 571b7da9。ESLint、TypeScript、Svelte、生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口 52 项、线上静态页模拟接口 7 项通过，含标记过滤、淡出、人物详情和普通照片回归。登录 macOS Safari Web App 核实合照预览、切换和返回，真实照片标记位置精度、移动浏览器与原生端未验证。异常时还原 web-graphmenu-20261216 的 previous.tar.gz 并重启服务，连同本轮菜单一起回退。
+
 2026-12-16 | Web 人物图谱头像右键编辑、忽略与隐藏
 - 基于 dev 991ab59ad，沿用官方 v3.4.2，未同步上游。PeopleCard 与图谱共用 person-menu.ts 定位逻辑，graph/+page.svelte 在画布、目录、侧栏和合照选择头像提供三项菜单。复用官方人物编辑、隐藏及 Fork 忽略偏好。成功后同步人物、连线和选择，不改 API、数据库、SDK、DAG 或原生端。
 - Mac mini 复用隔离构建区，替换约 33 MiB 过渡包。与人脸提示共同部署 NAS Web 571b7da9，入口、健康、匿名鉴权及回退包核验通过。ESLint、TypeScript、Svelte、生产构建以及 Chrome for Testing 156.0.8078.4 模拟接口 52 项、线上静态页模拟接口 7 项通过。登录 macOS Safari Web App 核实右键三项，写入只在模拟环境验证。移动端未验证。异常时恢复 web-graphmenu-20261216 的 previous.tar.gz 并重启服务，已保存的用户偏好保留。

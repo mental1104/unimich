@@ -826,3 +826,68 @@ test('grouped directory keeps headings together and pages only ungrouped portrai
   await expect(ungrouped.first()).toHaveAttribute('data-order-id', people[413].id);
   await expect(ungrouped.last()).toHaveAttribute('data-order-id', people[512].id);
 });
+
+test('people graph keeps face rings on visible faces in photo details and fades them out', async ({
+  page,
+  api,
+  data,
+  app,
+}) => {
+  const person = factory.person({ name: 'Ari' });
+  const other = factory.person({ name: 'Bo' });
+  const hidden = factory.person({ isHidden: true });
+  await page.route('**/api/fork/scene-stacks/query', (r) => r.fulfill({ json: { groups: [] } }));
+  const ignored = factory.person({ name: 'Cal' });
+  const photo = factory.asset({ ownerId: data.user.id });
+  data.addPeople([person, other]).addAssets(photo);
+  const faces = [person, other, hidden, ignored].map((p, i) => ({
+    id: p.id,
+    person: p,
+    imageWidth: 1000,
+    imageHeight: 500,
+    boundingBoxX1: 100 + i * 150,
+    boundingBoxY1: 200,
+    boundingBoxX2: 200 + i * 150,
+    boundingBoxY2: 300,
+  }));
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: () => ({ json: person }),
+    getPersonStatistics: () => ({ json: { assets: 1 } }),
+    getFaces: () => ({ json: faces }),
+  });
+  await page.route('**/api/fork/browse-preferences/people-ignored?*', (route) =>
+    route.fulfill({ json: { [ignored.id]: 'true' } }),
+  );
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) =>
+    route.fulfill({ json: { self: person.id } }),
+  );
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/fork/people/graph', (route) =>
+    route.fulfill({
+      json: [{ from: person.id, to: other.id, count: 5, events: 5, kind: 'together', photo: photo.id }],
+    }),
+  );
+  await page.route('**/api/fork/people/graph?*', (route) =>
+    route.fulfill({ json: { items: [{ photo: photo.id, at: 1_700_000_000 }], pages: 1 } }),
+  );
+  const rings = page.getByTestId('person-face-ring');
+  await page.goto(Route.peopleGraph());
+  await page.locator('[data-node="' + other.id + '"]').click();
+  await expect(rings).toHaveCount(0);
+  await page.locator('aside .tile').click();
+  await expect(rings).toHaveCount(2);
+  await expect(rings.first()).toHaveAttribute('cx', '150');
+  const overlay = rings.first().locator('..');
+  await expect(overlay).toHaveCSS('opacity', '1');
+  await expect(overlay).toHaveCSS('opacity', '0');
+  await page.keyboard.press('Escape');
+  await expect(rings).toHaveCount(0);
+  await page.goto(Route.viewPerson(person));
+  await app.timeline.thumbnail(photo).click();
+  await app.viewer.waitForAsset(photo);
+  await expect(rings).toHaveCount(2);
+  await page.goto(Route.viewAsset({ id: photo.id }));
+  await app.viewer.waitForAsset(photo);
+  await expect(rings).toHaveCount(0);
+});
