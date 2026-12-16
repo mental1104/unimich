@@ -356,6 +356,59 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		exec(`DELETE FROM asset WHERE id=$1`, asset)
 	}
 
+	// 来源快照必须保留，索引继续指向快照；任何摘要变化都不得移动外部文件。
+	{
+		from := filepath.Join(inbox, prefix+screenshot)
+		to := filepath.Join(target, prefix+screenshot)
+		snapshot := filepath.Join(root, "snapshot.jpg")
+		add(asset, from)
+		write(snapshot)
+		exec(`INSERT INTO fork_iphone_source_snapshot VALUES ($1,$2,$3,'immutable-fixture')`, asset, digest[:], snapshot)
+		exec(`UPDATE fork_content_index SET signature=jsonb_set(signature::jsonb,'{path}',to_jsonb($2::text))::text WHERE "assetId"=$1`, asset, snapshot)
+		request := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		plan, e := store.CorrectPending(ctx, owner, preset, request)
+		if e != nil || plan.From != from || plan.To != to {
+			t.Fatalf("snapshot preview: %+v %v", plan, e)
+		}
+		request.Confirm = plan.Proof
+		exec(`UPDATE fork_iphone_source_snapshot SET signature='changed' WHERE "sourceId"=$1`, asset)
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("changed snapshot record accepted: %v", e)
+		}
+		exec(`UPDATE fork_iphone_source_snapshot SET signature='immutable-fixture' WHERE "sourceId"=$1`, asset)
+		if e = os.WriteFile(snapshot, []byte("changed"), 0600); e != nil {
+			t.Fatal(e)
+		}
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("changed snapshot accepted: %v", e)
+		}
+		write(snapshot)
+		plan, e = store.CorrectPending(ctx, owner, preset, domain.PendingCorrection{AssetID: asset, Action: "directory"})
+		if e != nil {
+			t.Fatalf("snapshot second preview: %v", e)
+		}
+		request.Confirm = plan.Proof
+		if result, e := store.CorrectPending(ctx, owner, preset, request); e != nil || !result.Applied {
+			t.Fatalf("snapshot apply: %+v %v", result, e)
+		}
+		var preserved bool
+		err = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN fork_content_index i ON i."assetId"=a.id JOIN fork_iphone_source_snapshot s ON s."sourceId"=a.id WHERE a.id=$1 AND a."originalPath"=$2 AND i.status='ready' AND i.signature::jsonb->>'path'=$3 AND i."fileSHA256"=$4 AND s.path=$3 AND s.checksum=$5)`, asset, to, snapshot, full[:], digest[:]).Scan(&preserved)
+		if err != nil || !preserved {
+			t.Fatalf("snapshot index lost: %v", err)
+		}
+		if data, e := os.ReadFile(snapshot); e != nil || !bytes.Equal(data, body) {
+			t.Fatalf("snapshot changed: %v", e)
+		}
+		if _, e := os.Stat(from); !os.IsNotExist(e) {
+			t.Fatalf("source not moved: %v", e)
+		}
+		if e = os.Remove(to); e != nil {
+			t.Fatal(e)
+		}
+		exec(`DELETE FROM fork_iphone_source_snapshot WHERE "sourceId"=$1`, asset)
+		exec(`DELETE FROM asset WHERE id=$1`, asset)
+	}
+
 	// 已有 EXIF 的照片无需伪造日期回执；堆栈和普通相簿的关联以资产 ID 保持。
 	from := filepath.Join(inbox, prefix+screenshot)
 	to := filepath.Join(target, prefix+screenshot)

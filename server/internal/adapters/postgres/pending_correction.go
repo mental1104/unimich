@@ -38,6 +38,8 @@ type pendingFile struct {
 	TransferStage    string
 	Library          string
 	OriginalName     string
+	SnapshotPath     string
+	SnapshotRecord   string
 }
 
 func correctionTarget(raw []byte, from, action string) string {
@@ -100,24 +102,36 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	var raw, previous []byte
 	var version string
 	var roots, excludes []string
-	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",a."originalFileName"
+	err := tx.QueryRow(ctx, `SELECT a."originalPath",a."contentChecksum",l.id::text,l."importPaths",l."exclusionPatterns",p.conditions,a.checksum,a."updateId"::text,i."fileSHA256",a."originalFileName",coalesce(s.path,''),coalesce(s.signature,'')
  FROM asset a JOIN library l ON l.id=a."libraryId" AND l."ownerId"=a."ownerId"
  JOIN fork_search_preset p ON p."userId"=a."ownerId" AND p.id=$2
+ LEFT JOIN fork_iphone_source_snapshot s ON s."sourceId"=a.id AND s.checksum=a."contentChecksum"
  JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='ready'
- AND i.signature::jsonb->>'path'=a."originalPath" AND i."fileSHA1"=a."contentChecksum" AND octet_length(i."fileSHA256")=32
+ AND i.signature::jsonb->>'path'=coalesce(s.path,a."originalPath") AND i."fileSHA1"=a."contentChecksum" AND octet_length(i."fileSHA256")=32
  WHERE a."ownerId"=$1 AND a.id=$3 AND a.status='active' AND a."deletedAt" IS NULL AND l."deletedAt" IS NULL
  AND a.visibility='timeline' AND a.type='IMAGE' AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
  AND a."checksumAlgorithm"='sha1-path' AND octet_length(a."contentChecksum")=20 AND a."backupMetadata" IS NULL
- AND NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)
+ AND (SELECT count(*) FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)<=1
+ AND (s.path IS NOT NULL OR NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id))
  AND a."backupChecksum" IS NULL AND a."backupSourceId" IS NULL AND a."backupOriginalPath" IS NULL
  AND a."livePhotoVideoId" IS NULL
  AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id OR x."backupSourceId"=a.id)
  AND NOT EXISTS(SELECT FROM asset_file WHERE "assetId"=a.id AND type='sidecar')
  AND NOT EXISTS(SELECT FROM fork_asset_version WHERE "assetId"=a.id)
  AND NOT EXISTS(SELECT FROM user_metadata WHERE "userId"=$1 AND key IN ($4,$5))
- FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName)
+ FOR UPDATE OF a,i FOR SHARE OF p,l`, user, preset, c.AssetID, sharePrefix+preset, keepPendingPrefix+preset).Scan(&f.From, &f.Checksum, &f.Library, &roots, &excludes, &raw, &previous, &version, &f.SHA256, &f.OriginalName, &f.SnapshotPath, &f.SnapshotRecord)
 	if err != nil {
 		return f, err
+	}
+	if f.SnapshotPath != "" {
+		if !path.IsAbs(f.SnapshotPath) || path.Clean(f.SnapshotPath) != f.SnapshotPath || f.SnapshotPath == f.From || f.SnapshotRecord == "" {
+			return f, errPendingCorrection
+		}
+		var snapshotPath, snapshotRecord string
+		err = tx.QueryRow(ctx, `SELECT path,signature FROM fork_iphone_source_snapshot WHERE "sourceId"=$1 AND checksum=$2 FOR SHARE`, c.AssetID, f.Checksum).Scan(&snapshotPath, &snapshotRecord)
+		if err != nil || snapshotPath != f.SnapshotPath || snapshotRecord != f.SnapshotRecord {
+			return f, errPendingCorrection
+		}
 	}
 	if f.OriginalName == "" || path.Base(f.OriginalName) != f.OriginalName || strings.HasPrefix(f.OriginalName, ".") || !strings.EqualFold(path.Ext(f.OriginalName), path.Ext(f.From)) || (c.Action != "directory" && f.OriginalName != path.Base(f.From)) {
 		return f, errPendingCorrection
@@ -192,7 +206,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	if err != nil || !safe {
 		return f, errPendingCorrection
 	}
-	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage}
+	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage, f.SnapshotPath, f.SnapshotRecord}
 	if f.LockedReceipt != nil {
 		proofParts = append(proofParts, string(f.LockedReceipt))
 	}
@@ -258,7 +272,7 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 		return err
 	})
 	digests := storage.PendingDigests{SHA1: f.Checksum, SHA256: f.SHA256}
-	if err != nil || storage.CheckPendingFile(ctx, f.From, f.To, digests) != nil {
+	if err != nil || !pendingSnapshotMatches(ctx, f) || storage.CheckPendingFile(ctx, f.From, f.To, digests) != nil {
 		return empty, errPendingCorrection
 	}
 	if c.Confirm == "" {
@@ -285,7 +299,7 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 			return err
 		}
 		fresh, err := readPendingFile(ctx, tx, user, preset, c)
-		if err != nil || fresh.Proof != f.Proof {
+		if err != nil || fresh.Proof != f.Proof || !pendingSnapshotMatches(ctx, fresh) {
 			return errPendingCorrection
 		}
 		sum := sha1.Sum([]byte("path:" + f.To))
@@ -332,6 +346,15 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 	return f.PendingPlan, nil
 }
 
+// 快照保持原位；其内容必须与即将移动的外部文件逐字节一致。
+func pendingSnapshotMatches(ctx context.Context, f pendingFile) bool {
+	if f.SnapshotPath == "" {
+		return true
+	}
+	evidence, _, err := (&storage.ContentFiles{}).Inspect(ctx, f.SnapshotPath)
+	return err == nil && bytes.Equal(evidence.FileSHA1, f.Checksum) && bytes.Equal(evidence.FileSHA256, f.SHA256)
+}
+
 // 文件改名会改变 ctime。用相同原片的双摘要更新索引和已完成的日期写入回执，
 // 让上传判重与目录监听仍能验证同一文件。保留写入前证据及备份，绝不改动未发布的计划。
 func refreshPendingEvidence(ctx context.Context, tx pgx.Tx, id string, f pendingFile) error {
@@ -339,10 +362,22 @@ func refreshPendingEvidence(ctx context.Context, tx pgx.Tx, id string, f pending
 	if err != nil || !bytes.Equal(evidence.FileSHA1, f.Checksum) || !bytes.Equal(evidence.FileSHA256, f.SHA256) {
 		return errPendingRecovery
 	}
+	indexPath, indexSignature := f.To, signature
+	if f.SnapshotPath != "" {
+		snapshot, sig, e := (&storage.ContentFiles{}).Inspect(ctx, f.SnapshotPath)
+		if e != nil || !bytes.Equal(snapshot.FileSHA1, f.Checksum) || !bytes.Equal(snapshot.FileSHA256, f.SHA256) {
+			return errPendingRecovery
+		}
+		indexPath, indexSignature = f.SnapshotPath, sig
+	}
+	oldIndexPath := f.From
+	if f.SnapshotPath != "" {
+		oldIndexPath = f.SnapshotPath
+	}
 	tag, err := tx.Exec(ctx, `UPDATE fork_content_index i SET status='ready',
- signature=(i.signature::jsonb || jsonb_build_object('path',$2::text,'file',$3::text,'updateId',a."updateId"::text))::text,"checkedAt"=now()
+ signature=(i.signature::jsonb || jsonb_build_object('path',$7::text,'file',$3::text,'updateId',a."updateId"::text))::text,"checkedAt"=now()
  FROM asset a WHERE a.id=$1 AND i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='changed'
- AND i.signature::jsonb->>'path'=$4 AND i."fileSHA1"=$5 AND i."fileSHA256"=$6 AND a."originalPath"=$2`, id, f.To, signature, f.From, f.Checksum, f.SHA256)
+ AND i.signature::jsonb->>'path'=$4 AND i."fileSHA1"=$5 AND i."fileSHA256"=$6 AND a."originalPath"=$2`, id, f.To, indexSignature, oldIndexPath, f.Checksum, f.SHA256, indexPath)
 	if err != nil || tag.RowsAffected() != 1 {
 		return errPendingRecovery
 	}
@@ -354,6 +389,6 @@ func refreshPendingEvidence(ctx context.Context, tx pgx.Tx, id string, f pending
 			return errPendingRecovery
 		}
 	}
-	_, err = tx.Exec(ctx, `UPDATE fork_iphone_image_fingerprint SET signature=$2 WHERE "assetId"=$1 AND "fileChecksum"=$3`, id, signature, f.Checksum)
+	_, err = tx.Exec(ctx, `UPDATE fork_iphone_image_fingerprint SET signature=$2 WHERE "assetId"=$1 AND "fileChecksum"=$3`, id, indexSignature, f.Checksum)
 	return err
 }
