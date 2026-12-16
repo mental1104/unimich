@@ -1,3 +1,7 @@
+2026-12-16 | Web 人物图谱头像菜单支持设置小标题
+- 基于 dev 2f080fb44，沿用官方 v3.4.2，未同步上游。people/graph/+page.svelte 复用 AlbumHeadingModal 及人物偏好，按右键目标加入已有组、新建或清除分组，更新图谱分组提示，保留列表排序和关系计算。无 API、数据库、SDK 或原生端改动。
+- Mac mini 复用 Web 构建区，ESLint、TypeScript、Svelte 和生产构建通过。Chrome for Testing 156.0.8078.4 模拟接口首次 53/54（照片详情用例一次未拦截场景堆叠请求），复跑 54/54，线上静态页模拟接口 9/9，含 people-graph.spec.ts 分组与自定义列表同步。NAS Web 1a69e8c4 已部署，健康、入口摘要、匿名鉴权、备份校验通过。真实分组写入、移动浏览器和原生端未验证。异常时还原 web-graphgroup-20261216 的 previous.tar.gz 并重启服务，已保存分组仍可在列表管理。
+
 2026-12-16 | Web 人物图谱头像菜单支持合并人物
 - 基于 dev 87f7d9161，沿用官方 v3.4.2，未同步上游。people/graph 与人物详情 +page.svelte 复用已有 MergeFaceSelector，保留搜索、相似度、自定义分组、方向和不可撤销确认。由图谱进入时取消或完成后返回原图谱地址，重新加载人物。不改服务端 API、数据库、SDK、DAG 或原生端。
 - Mac mini 复用隔离构建区，ESLint、TypeScript、Svelte 检查和生产构建通过，Chrome for Testing 156.0.8078.4 模拟接口 53 项及线上静态页模拟接口 8 项通过，含 people-graph.spec.ts 的右键目标、候选排除、取消和确认提交。NAS Web c6a2bc5c 已部署，健康、入口摘要、匿名鉴权和备份包校验通过。真实图库合并、移动浏览器及原生端未验证。异常时恢复 web-graphmerge-20261216 的 previous.tar.gz 并重启服务，回退页面无法撤销已确认的合并。

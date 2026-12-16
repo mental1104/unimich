@@ -347,7 +347,7 @@ test('people graph keeps edit, ignore and hide scoped to the right-clicked portr
   const menu = page.getByRole('menu', { name: 'show_person_options' });
   const item = (name: string) => menu.getByRole('menuitem', { name, exact: true });
   await node(a.id).click({ button: 'right' });
-  await expect(menu.getByRole('menuitem')).toHaveCount(4);
+  await expect(menu.getByRole('menuitem')).toHaveCount(5);
   await item('edit_person').click();
   const field = page.getByRole('textbox', { name: 'name', exact: true });
   await expect(field).toHaveValue('Alpha');
@@ -429,4 +429,51 @@ test('people graph keeps the clicked merge target and returns after cancellation
   await expect(page.locator('[data-node="' + a.id + '"]')).toBeVisible();
   await expect(page.locator('[data-node="' + b.id + '"]')).toHaveCount(0);
   expect(api.mergePeople).toHaveBeenCalledWith({ body: { ids: [a.id, b.id] } });
+});
+
+test('people graph keeps portrait headings in sync with custom list groups', async ({ page, api, data }) => {
+  const persons = ['Self', 'Alpha', 'Beta'].map((name) => factory.person({ name }));
+  const [me, a, b] = persons;
+  data.addPeople(persons);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const headings: Record<string, string> = { [b.id]: 'Family', headingOrder: '["Family"]' };
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      Object.assign(headings, route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) =>
+    route.fulfill({ json: { self: me.id } }),
+  );
+  await page.route('**/api/fork/people/graph', (route) =>
+    route.fulfill({
+      json: [a, b].map((p) => ({ from: me.id, to: p.id, count: 5, events: 5, kind: 'together', photo: me.id })),
+    }),
+  );
+  await page.goto(Route.peopleGraph());
+  const open = async () => {
+    await page.locator('[data-node="' + a.id + '"]').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'album_heading_set' }).click();
+  };
+  const input = page.getByPlaceholder('people_heading_placeholder');
+  const save = page.getByRole('button', { name: 'save', exact: true });
+  await open();
+  await page.getByRole('button', { name: 'Family', exact: true }).click();
+  await save.click();
+  await expect(input).toBeHidden();
+  expect(headings[a.id]).toBe('Family');
+  await open();
+  await expect(input).toHaveValue('Family');
+  await page.getByRole('button', { name: 'album_heading_clear' }).click();
+  await expect(input).toBeHidden();
+  expect(headings[a.id]).toBe('');
+  await open();
+  await input.fill('Friends');
+  await save.click();
+  await expect(input).toBeHidden();
+  expect(headings).toEqual({ [b.id]: 'Family', [a.id]: 'Friends', headingOrder: '["Family"]' });
+  await page.goto(Route.people() + '?peopleSort=custom');
+  await expect(page.locator('h3')).toHaveText(['Family', 'Friends', 'ungrouped']);
 });
