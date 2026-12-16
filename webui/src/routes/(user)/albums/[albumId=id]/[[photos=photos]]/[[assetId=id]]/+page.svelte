@@ -55,6 +55,7 @@
     mdiAccountEye,
     mdiAccountEyeOutline,
     mdiArrowLeft,
+    mdiCameraIris,
     mdiDotsHorizontal,
     mdiDotsVertical,
     mdiImageOutline,
@@ -320,7 +321,12 @@
     <AlbumTitle id={album.id} albumName={album.albumName} {isEditor} />{/snippet}
   {#snippet buttons()}
     <div class="flex max-w-[70%] shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap *:shrink-0">
-      <ActionButton action={Cast} />
+      <ActionButton action={Cast} /><a
+        class="rounded-full p-2 hover:bg-subtle"
+        href={Route.studio(album.id)}
+        aria-label={$t('studio.title')}
+        title={$t('studio.title')}><Icon icon={mdiCameraIris} size="22" /></a
+      >
 
       {#if isEditor}
         <IconButton

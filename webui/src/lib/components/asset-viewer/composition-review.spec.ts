@@ -11,6 +11,8 @@ import type { CompositionAnalysis } from './composition-geometry.ts';
 vi.mock('#lib/managers/auth-manager.svelte.ts', () => ({
   authManager: { authenticated: true, user: { id: 'owner' } },
 }));
+vi.mock('#lib/managers/event-manager.svelte.ts', () => ({ eventManager: { emit: vi.fn() } }));
+vi.mock('#lib/utils/asset-utils.ts', () => ({ getDimensions: vi.fn() }));
 vi.mock('#lib/utils.ts', () => ({
   getAssetMediaUrl: () =>
     'data:image/svg+xml,' +
@@ -72,6 +74,17 @@ describe('Composition review', () => {
     await button('golden').click();
     await expectText('measure', /61\.8% · 38\.2%/);
     expect(onpoint).not.toHaveBeenCalled();
+  });
+  it('allows studio alignment without offering a saved crop', async () => {
+    await render(CompositionReview, {
+      asset: { ...asset, exifInfo: { ...asset.exifInfo!, exifImageWidth: 1200, exifImageHeight: 800 } },
+      analysis,
+      readOnly: true,
+      onclose: vi.fn(),
+    });
+    await button('align').click();
+    await expect.element(button('reset')).toBeEnabled();
+    await expect.element(button('save')).not.toBeInTheDocument();
   });
   it('reports original coordinates after cropping and isolates escape from the viewer', async () => {
     const onpoint = vi.fn();

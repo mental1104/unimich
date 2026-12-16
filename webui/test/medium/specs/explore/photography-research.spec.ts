@@ -67,10 +67,11 @@ test('explore uses persisted photography research, drills buckets and restores t
   await context.route('**/api/fork/framing**', (route) => route.fulfill({ json: { items: [], nextOffset: null } }));
   await context.route('**/api/fork/search/explore', (route) => route.fulfill({ json: { themes: {} } }));
   await page.goto(Route.explore());
-  await expect(page.getByTestId('explore-photography')).toHaveAttribute('href', Route.photography());
+  await expect(page.getByTestId('explore-rediscover')).toBeVisible();
   await expect(page.getByTestId('research-photos')).toHaveCount(0);
   expect(queries).toHaveLength(0);
-  await page.getByTestId('explore-photography').click();
+  await page.locator('a[href="/studio"]').first().click();
+  await page.getByTestId('studio-analysis').click();
   await expect(page).toHaveURL(Route.photography());
   await expect(page.getByTestId('review-analysis')).toBeVisible();
   await expect(page.getByTestId('enroll')).toBeVisible();

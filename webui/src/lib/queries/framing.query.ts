@@ -214,3 +214,16 @@ export const getScenePairQuery = (owner: string, pair?: ScenePair) =>
       );
     },
   });
+
+export function studioFrameQuery(owner: string, id: string) {
+  return queryOptions({
+    queryKey: [framingKey, owner, 'studio', id],
+    enabled: !!id,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const entry = await request<FramingEntry>('/' + encodeURIComponent(id), signal);
+      return entry.id === id ? entry : null;
+    },
+  });
+}

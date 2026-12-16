@@ -18,7 +18,7 @@ test('shows photos only with explore second and no separate random, videos or fa
     params: expect.objectContaining({ assetType: AssetTypeEnum.Image }),
   });
   const links = app.sidebar.links.elements().map((link) => link.getAttribute('href'));
-  expect(links.slice(0, 3)).toEqual([Route.photos(), Route.explore(), Route.photography()]);
+  expect(links.slice(0, 3)).toEqual([Route.photos(), Route.explore(), Route.studio()]);
   expect(links).not.toContain(Route.randomPhotos());
   expect(links).not.toContain(Route.videos());
   expect(links).not.toContain(Route.favorites());

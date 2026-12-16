@@ -13,6 +13,7 @@
   import {
     mdiAccount,
     mdiAccountOutline,
+    mdiCameraIris,
     mdiCards,
     mdiCardsOutline,
     mdiCompass,
@@ -51,7 +52,13 @@
     href={Route.explore()}
     icon={mdiCompassOutline}
     activeIcon={mdiCompass}
-    active={page.url.pathname.startsWith(Route.explore()) || page.url.pathname.startsWith(Route.photography())}
+    active={page.url.pathname.startsWith(Route.explore())}
+  />
+  <NavbarItem
+    title={$t('studio.title')}
+    href={Route.studio()}
+    icon={mdiCameraIris}
+    active={page.url.pathname === Route.studio() || page.url.pathname.startsWith(Route.photography())}
   />
 
   <SidebarGroupHeader

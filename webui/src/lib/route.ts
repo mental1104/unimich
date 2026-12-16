@@ -65,6 +65,7 @@ export const Route = {
   reviewSearch: (reviewTopic: string) => '/search' + asQueryString({ reviewTopic }),
   themeSearch: (theme: string, assetId?: string) =>
     '/search' + (assetId ? '/photos/' + assetId : '') + asQueryString({ theme }),
+  studio: (album?: string, pick = false) => '/studio' + asQueryString({ album, goal: pick ? 'pick' : undefined }),
   photography: (theme?: string) => '/photography' + asQueryString({ theme }),
   places: () => '/places',
 

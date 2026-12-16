@@ -12,6 +12,8 @@ describe('Route', () => {
 
   describe(Route.photography.name, () => {
     it('opens the photography page independently of Explore and links to a review topic', () => {
+      expect(Route.studio()).toBe('/studio');
+      expect(Route.studio('album', true)).toBe('/studio?album=album&goal=pick');
       expect(Route.photography()).toBe('/photography');
       expect(Route.photography('')).toBe('/photography');
       expect(Route.photography('subjects')).toBe('/photography?theme=subjects');

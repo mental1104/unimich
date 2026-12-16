@@ -45,6 +45,7 @@
   import { measurePortraitPoint, type PortraitMeasure, type PortraitRule } from './portrait-ranking.ts';
 
   interface Props {
+    readOnly?: boolean;
     asset: AssetResponseDto;
     analysis?: CompositionAnalysis;
     ranked?: { rule: PortraitRule; measure?: PortraitMeasure };
@@ -58,6 +59,7 @@
   }
   let {
     asset,
+    readOnly = false,
     analysis,
     ranked,
     manual,
@@ -283,7 +285,7 @@
   }
   let saving = $state(false);
   async function saveFrame() {
-    if (saving || !cropped || !permitted || asset.isEdited || !asset.exifInfo) return;
+    if (readOnly || saving || !cropped || !permitted || asset.isEdited || !asset.exifInfo) return;
     const { width, height } = getDimensions(asset.exifInfo);
     if (!width || !height) return;
     const x = Math.round(width * crop.x),
@@ -642,7 +644,7 @@
               crop = panCrop({ x: active.x - projected.x * scale, y: active.y - projected.y * scale, scale }, active);
             }}
           />
-          {#if cropped && permitted && !asset.isEdited && !asset.livePhotoVideoId && exif?.exifImageWidth && exif.exifImageHeight}
+          {#if !readOnly && cropped && permitted && !asset.isEdited && !asset.livePhotoVideoId && exif?.exifImageWidth && exif.exifImageHeight}
             <button type="button" class="primary" data-testid="composition-save" disabled={saving} onclick={saveFrame}
               >{$t('crop_as_version')}</button
             >

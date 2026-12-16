@@ -309,7 +309,7 @@ test('explore home rotates featured photos, shuffles eight topics and reuses sea
   const hero = page
     .getByRole('main')
     .locator('section')
-    .filter({ has: page.getByTestId('explore-photography') });
+    .filter({ has: page.getByTestId('explore-rediscover') });
   await expect(hero).toContainText('golden_sunlit_snow_peaks');
   await hero.getByRole('button').last().click();
   await expect(hero).toContainText('lake');

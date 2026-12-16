@@ -72,14 +72,14 @@
     <div class="absolute inset-0 -z-10 bg-linear-to-r from-slate-950/70 to-transparent to-65%"></div>
     <div class="absolute inset-0 -z-10 bg-linear-to-t from-slate-950/55 to-transparent to-50%"></div>
     <div class="absolute bottom-[25%] left-5 pr-4 sm:bottom-[14%] sm:left-[4%]">
-      <h2 class="text-[clamp(32px,3.2vw,50px)] font-semibold tracking-wide">{$t('explore_research')}</h2>
-      <p class="mt-2 mb-5 text-sm text-white/95 sm:mb-6 sm:text-[15px]">{$t('explore_research_hint')}</p>
+      <h2 class="text-[clamp(32px,3.2vw,50px)] font-semibold tracking-wide">{slide ? name(slide) : $t('explore')}</h2>
+      <p class="mt-2 mb-5 text-sm text-white/95 sm:mb-6 sm:text-[15px]">{$t('studio.discover')}</p>
       <a
-        href={Route.photography()}
-        data-testid="explore-photography"
+        href={slide ? Route.themeSearch(slide.id) : Route.explore('all')}
+        data-testid="explore-rediscover"
         class="inline-flex items-center gap-4 rounded-full bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:shadow-lg motion-safe:hover:-translate-y-0.5"
       >
-        {$t('explore_research_open')}
+        {$t('view_all')}
         <Icon icon={mdiArrowRight} size="18" />
       </a>
     </div>
