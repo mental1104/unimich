@@ -27,6 +27,14 @@ WITH capture AS (
      OR ('dateTimeOriginal'=ANY(e."lockedProperties") AND
        (e."dateTimeOriginal" IS DISTINCT FROM sqlc.arg(original_date)::timestamptz OR e."timeZone" IS DISTINCT FROM sqlc.narg(zone)::varchar))
    )
+ ) OR EXISTS (
+   SELECT 1 FROM asset_metadata m JOIN fork_asset_task_status t ON t."assetId"=m."assetId"
+   JOIN asset_exif e ON e."assetId"=m."assetId"
+   WHERE m."assetId"=sqlc.arg(id)::uuid AND m.key='fork.timeline-date-freeze'
+     AND m.value->>'version'='1' AND m.value->>'phase'='locked' AND NOT (m.value ? 'plan')
+     AND t."taskName"='timeline-date-freeze' AND t.status='completed'
+     AND t."errorMessage" IN ('TIMELINE_DATABASE_DATE','TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED')
+     AND 'dateTimeOriginal'=ANY(e."lockedProperties")
  ) AS keep
 )
 UPDATE asset SET duration=sqlc.narg(duration)::float8,

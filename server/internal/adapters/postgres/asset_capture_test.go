@@ -34,6 +34,8 @@ CREATE TABLE asset(id uuid PRIMARY KEY, "ownerId" uuid, "fileCreatedAt" timestam
  duration float8, "fileModifiedAt" timestamptz, width float8, height float8);
 CREATE TABLE asset_exif("assetId" uuid PRIMARY KEY,"dateTimeOriginal" timestamptz,"timeZone" varchar,"lockedProperties" varchar[],
  description text, latitude float8, longitude float8, rating int);
+CREATE TABLE asset_metadata("assetId" uuid,key varchar,value jsonb);
+CREATE TABLE fork_asset_task_status("assetId" uuid,"taskName" text,status text,"errorMessage" text);
 INSERT INTO asset SELECT ('00000000-0000-4000-8000-00000000000'||i)::uuid,'00000000-0000-4000-8000-000000000900',
  '2025-01-01T01:15:10.123456Z','2025-01-01T09:15:10.123456Z' FROM generate_series(1,3) i;
 INSERT INTO asset_exif("assetId","dateTimeOriginal","timeZone","lockedProperties") SELECT id,
@@ -91,4 +93,66 @@ INSERT INTO asset_exif("assetId","dateTimeOriginal","timeZone","lockedProperties
 		t.Fatal(err)
 	}
 	check(ids[0], "2025-03-09T07:30:00Z", "2025-03-09T04:00:00Z")
+
+	// 已完成的日期保护记录应阻止重提取覆盖不一致的既有时间线，手动日期仍由正常编辑流程决定。
+	for _, statement := range []string{
+		`UPDATE asset SET "fileCreatedAt"='2025-03-09T15:30:00Z',"localDateTime"='2025-03-09T12:00:00Z' WHERE id=$1`,
+		`INSERT INTO asset_metadata VALUES($1,'fork.timeline-date-freeze','{"version":1,"phase":"locked"}')`,
+		`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_DATABASE_DATE')`,
+	} {
+		if _, err = pool.Exec(ctx, statement, ids[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	previous := time.Date(2025, 3, 9, 15, 30, 0, 0, time.UTC)
+	previousLocal := time.Date(2025, 3, 9, 12, 0, 0, 0, time.UTC)
+	lockedDate := time.Date(2025, 3, 9, 7, 30, 0, 0, time.UTC)
+	lockedLocal := time.Date(2025, 3, 9, 4, 0, 0, 0, time.UTC)
+	lockedZone := "-03:30"
+	params := sqlcgen.SaveWorkerMetadataAssetParams{ID: ids[0], PreviousCreated: previous, PreviousLocal: previousLocal, LocalDate: lockedLocal, OriginalDate: lockedDate, Zone: &lockedZone, Modified: old}
+	if err = s.q.SaveWorkerMetadataAsset(ctx, params); err != nil {
+		t.Fatal(err)
+	}
+	var file, local time.Time
+	if err = pool.QueryRow(ctx, `SELECT "fileCreatedAt","localDateTime" FROM asset WHERE id=$1`, ids[0]).Scan(&file, &local); err != nil || !file.Equal(previous) || !local.Equal(previousLocal) {
+		t.Fatalf("frozen timeline changed: %v %v %v", file, local, err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE fork_asset_task_status SET "errorMessage"='TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED' WHERE "assetId"=$1`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.q.SaveWorkerMetadataAsset(ctx, params); err != nil {
+		t.Fatal(err)
+	}
+	if err = pool.QueryRow(ctx, `SELECT "fileCreatedAt","localDateTime" FROM asset WHERE id=$1`, ids[0]).Scan(&file, &local); err != nil || !file.Equal(previous) || !local.Equal(previousLocal) {
+		t.Fatalf("protected timeline changed: %v %v %v", file, local, err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE asset_metadata SET value=value||'{"plan":{}}'::jsonb WHERE "assetId"=$1`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.q.SaveWorkerMetadataAsset(ctx, params); err != nil {
+		t.Fatal(err)
+	}
+	check(ids[0], "2025-03-09T07:30:00Z", "2025-03-09T04:00:00Z")
+	if _, err = pool.Exec(ctx, `UPDATE asset SET "fileCreatedAt"=$2,"localDateTime"=$3 WHERE id=$1`, ids[0], previous, previousLocal); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE asset_metadata SET value=value-'plan' WHERE "assetId"=$1`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=$1`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.q.SaveWorkerMetadataAsset(ctx, params); err != nil {
+		t.Fatal(err)
+	}
+	check(ids[0], "2025-03-09T07:30:00Z", "2025-03-09T04:00:00Z")
+	if _, err = pool.Exec(ctx, `UPDATE fork_asset_task_status SET status='completed' WHERE "assetId"=$1`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	manual := "2025-04-01T10:00:00Z"
+	manualZone := "UTC"
+	if err = s.PatchEXIF(ctx, owner, ids[:1], domain.EXIFPatch{Date: &manual, Zone: &manualZone}, true); err != nil {
+		t.Fatal(err)
+	}
+	check(ids[0], "2025-04-01T10:00:00Z", "2025-04-01T10:00:00Z")
 }
