@@ -9,9 +9,14 @@ if [ "${2:-}" = check ]; then
   xcrun swiftc -parse-as-library -D PICKER_CHECK macos/Picker.swift macos/ResolveMenu.swift macos/Hub.swift macos/Publish.swift macos/Check.swift -o "$root/check-picker"
   "$root/check-picker"
   xcrun swiftc -typecheck macos/Launcher.swift
+  xcrun swiftc -typecheck macos/Helper.swift
+  xcrun swiftc -typecheck macos/Stop.swift
   exit 0
 fi
 mkdir -p "$app/Contents/MacOS"
 cp macos/Info.plist "$app/Contents/Info.plist"
 xcrun swiftc -parse-as-library macos/Picker.swift macos/ResolveMenu.swift macos/Hub.swift macos/Publish.swift -o "$app/Contents/MacOS/Picker"
-codesign --force -s - "$app"
+codesign --force -s "${UNIMICH_BRIDGE_SIGN_IDENTITY:--}" "$app"
+if [ -n "${UNIMICH_BRIDGE_SIGN_IDENTITY:-}" ]; then
+  codesign --force -s "$UNIMICH_BRIDGE_SIGN_IDENTITY" -i local.unimich.bridge "$root/editor-bridge"
+fi

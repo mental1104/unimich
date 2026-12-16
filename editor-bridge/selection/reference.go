@@ -11,16 +11,21 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
 // 只信任本机配置的服务器和共享。服务端返回的路径不能决定挂载地址。
+var resolveMount sync.Mutex
+
 type Share struct {
 	Origin, Host string
 	StartNAS     bool
 }
 
 func (s Client) ResolveRoot() (string, error) {
+	resolveMount.Lock()
+	defer resolveMount.Unlock()
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err

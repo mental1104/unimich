@@ -1,3 +1,8 @@
+2026-12-17 | Mac 素材中心原位签名升级与 Resolve 整簿交接
+- 来源 dev 04c581a57，沿用官方 v3.4.2，未同步上游。保留 Fork editor-bridge UUID 只读共享、手选与现有钥匙串助手。unimich editor-bridge install 固定签名、保留入口和配置，预置菜单，支持首次配置和 NAS 重连。macos/Picker.swift 分时间线与相簿，picker.go 和 selection/browse.go 用已有相簿和分页搜索接口核对成员后按全部、照片或视频生成独立批次。未改服务端、数据库、公共 API 或其他客户端。
+- Mac mini macOS 27.2.1 复用内置盘缓存，Go vet/test、Swift 状态和类型检查、签名验证通过，覆盖 505 项跨页、类型、重复、截断、变更和不支持格式。两轮原位编译安装，程序摘要变化、签名要求相同、原助手和配置摘要不变，未重授权。Resolve 21 演示工程首轮单图、升级后 18 张照片和 3 段视频各整簿一次，媒体池末项与清单一致，混合批次 21 个 NAS 链接占用 4 KiB。
+- 整簿按点击时读取，不持续同步删除。未验证全新用户、重启断网恢复、证书轮换、超大真实相簿和 Windows 整簿导入。Resolve 仍以媒体池为准。异常时退出并从安装目录 .previous-bridge 恢复上一版程序，保留助手、配置和素材批次。
+
 2026-12-16 | iOS 本机相册先发布时继续加载云端视频并保留历史分页
 - 基于 dev b07c30c9e，沿用 Immich v3.4.2 和 Remmich 86410ce84，未同步上游。AppSessionController 与 PhotosTimelineStore 根据远端快照是否已接收决定是否读取视频索引，允许本机内容先显示，保留空远端目录语义。设备更新与权限撤销沿用待发布快照的窗口状态，重置时清除，避免合并后中断旧页。保留 Fork 设备合并、账号隔离与 240 条本地续页，未改 API、数据库、播放、备份或服务端。
 - Xcode 27.2，Unimich 0.7.1 (5) Debug，iOS 27.2 iPhone 17e 模拟器 29 组 338 项通过。VideoTimelineReaderTests 覆盖本机先到、远端补入、合并期间本机再次更新、撤权后翻页、重置与远端空快照。SwiftFormat lint 和 git diff --check 通过。

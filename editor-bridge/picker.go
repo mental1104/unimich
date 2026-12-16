@@ -51,6 +51,13 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 	mux.HandleFunc("GET /origin", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, client.Origin()) })
 	mux.HandleFunc("GET /library-root", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, root) })
 	mux.HandleFunc("GET /target", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, app) })
+	mux.HandleFunc("POST /connection", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := resolveRoot(); err != nil {
+			http.Error(w, err.Error(), 503)
+			return
+		}
+		fmt.Fprint(w, "ok")
+	})
 	mux.HandleFunc("GET /albums", func(w http.ResponseWriter, r *http.Request) {
 		albums, err := client.Albums(r.Context())
 		if err != nil {
@@ -143,14 +150,30 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		defer active.Unlock()
 		var ids []string
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&ids) != nil || len(ids) == 0 || len(ids) > 500 {
-			http.Error(w, "每次请选择 1 至 500 项", 400)
-			return
-		}
-		for _, id := range ids {
-			if kind, ok := seen.Load(id); !ok || (target == "affinity" && kind != "IMAGE") {
-				http.Error(w, "请重新检索素材", 400)
+		if r.URL.Path == "/send-album" {
+			var input struct{ Album, Type string }
+			if target != "resolve" || runtime.GOOS != "darwin" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&input) != nil {
+				http.Error(w, "请选择 Resolve 相簿", 400)
 				return
+			}
+			var err error
+			ids, err = client.AlbumSnapshot(r.Context(), input.Album, input.Type)
+			if err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+			// 每次整簿导入独立生成当次快照，不能复用手选拖放的旧路径。
+			prepared = ""
+		} else {
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&ids) != nil || len(ids) == 0 || len(ids) > 500 {
+				http.Error(w, "每次请选择 1 至 500 项", 400)
+				return
+			}
+			for _, id := range ids {
+				if kind, ok := seen.Load(id); !ok || (target == "affinity" && kind != "IMAGE") {
+					http.Error(w, "请重新检索素材", 400)
+					return
+				}
 			}
 		}
 		if runtime.GOOS == "windows" {
@@ -228,10 +251,15 @@ func picker(client selection.Client, root, app, host, prefix string, send func(s
 		}
 		pending = nil
 		prepared = ""
+		if r.URL.Path == "/send-album" {
+			json.NewEncoder(w).Encode(map[string]any{"Count": len(ids), "Directory": dir})
+			return
+		}
 		fmt.Fprint(w, dir)
 	}
 	mux.HandleFunc("POST /prepare", stage)
 	mux.HandleFunc("POST /send", stage)
+	mux.HandleFunc("POST /send-album", stage)
 	routes := http.StripPrefix(prefix[:len(prefix)-1], mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

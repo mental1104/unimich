@@ -79,6 +79,12 @@ import SwiftUI
     present()
   }
   func present() {
+    if let model, !model.sending {
+      Task {
+        if model.albumMode { await model.loadAlbums() }
+        await model.checkConnection()
+      }
+    }
     NSApp.unhide(nil)
     window?.deminiaturize(nil)
     window?.makeKeyAndOrderFront(nil)

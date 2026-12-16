@@ -35,6 +35,12 @@ import Foundation
     let video = Asset(ID: "v", OriginalFileName: "clip.MP4", Type: "VIDEO", FileCreatedAt: "",
                       Width: 3840, Height: 2160, IsFavorite: false, Supported: true)
     state.target = "resolve"
+    precondition(state.albumAction == "导入整个相簿")
+    state.filter.Type = "VIDEO"
+    precondition(state.albumAction == "导入相簿全部视频")
+    state.filter.Type = "IMAGE"
+    precondition(state.albumAction == "导入相簿全部照片")
+    state.filter.Type = ""
     state.toggle(video)
     state.review = true
     state.didSend()

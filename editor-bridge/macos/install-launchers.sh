@@ -29,5 +29,5 @@ for target in auto resolve affinity; do
   plutil -insert PickerHelper -string "$helper" "$plist"
   plutil -insert PickerTarget -string "$target" "$plist"
   plutil -insert LSUIElement -bool true "$plist"
-  codesign --force -s - "$app"
+  codesign --force -s "${UNIMICH_BRIDGE_SIGN_IDENTITY:--}" "$app"
 done

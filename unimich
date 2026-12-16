@@ -13,7 +13,7 @@ if [ "$(uname -s)" = Darwin ]; then
 fi
 unimich_build_dir="${UNIMICH_BUILD_ROOT:-$(pwd)}/build"
 case "${1:-}:${2:-}" in
-  editor-bridge:build|editor-bridge:check)
+  editor-bridge:build|editor-bridge:install|editor-bridge:check)
     cd editor-bridge
     if [ "$2" = check ]; then
       "${GO:-go}" vet ./...
@@ -22,7 +22,14 @@ case "${1:-}:${2:-}" in
     fi
     mkdir -p "$unimich_build_dir"
     "${GO:-go}" build -trimpath -o "$unimich_build_dir/editor-bridge" .
-    if [ "$(uname -s)" = Darwin ]; then sh macos/build.sh "$unimich_build_dir"; fi
+    if [ "$(uname -s)" = Darwin ]; then
+      if [ "$2" = install ] || [ -f "$HOME/.config/unimich/bridge-signing-id" ]; then
+        export UNIMICH_BRIDGE_SIGN_IDENTITY="$(sh macos/identity.sh)"
+        test -n "$UNIMICH_BRIDGE_SIGN_IDENTITY" || exit 1
+      fi
+      sh macos/build.sh "$unimich_build_dir"
+      if [ "$2" = install ]; then sh macos/install.sh "$unimich_build_dir"; fi
+    elif [ "$2" = install ]; then exit 1; fi
     ;;
   api:image)
     if [ "$#" -ne 4 ]; then

@@ -10,6 +10,7 @@ struct Asset: Decodable, Identifiable {
 }
 struct Album: Decodable, Identifiable {
   let ID, AlbumName: String
+  let AssetCount: Int
   var id: String { self.ID }
 }
 struct Page: Decodable {
@@ -25,6 +26,8 @@ struct Filter: Encodable {
   let base: URL
   let session: URLSession
   @Published var target = ""
+  @Published var albumMode = false
+  @Published var connection = ""
   @Published var albums: [Album] = []
   @Published var albumError = false
   @Published var filter = Filter()
@@ -43,6 +46,7 @@ struct Filter: Encodable {
     guard !sending, value != target, !target.isEmpty else { return }
     files = []
     target = value
+    if !affinity { Task { await checkConnection() } }
     search()
   }
   @Published var review = false
@@ -75,7 +79,7 @@ struct Filter: Encodable {
       request.setValue("http://127.0.0.1:" + String(base.port!), forHTTPHeaderField: "Origin")
     }
     request.setValue(target, forHTTPHeaderField: "X-Unimich-Target")
-    if path == "send" || path == "prepare" { request.timeoutInterval = 7200 }
+    if path == "send-album" || path == "send" || path == "prepare" { request.timeoutInterval = 7200 }
     let (data, response) = try await session.data(for: request)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
       throw NSError(
@@ -95,8 +99,21 @@ struct Filter: Encodable {
       files = []
       target = value
       search()
+      Task { await checkConnection() }
       await loadAlbums()
     } catch { failure = "连接选片服务失败，请重新打开窗口" }
+  }
+
+  private var checking = false
+  func checkConnection() async {
+    guard !affinity, !checking else { return }
+    checking = true
+    defer { checking = false }
+    connection = "正在检查 NAS…"
+    do {
+      _ = try await request("connection", Data())
+      connection = "NAS 已连接"
+    } catch { connection = error.localizedDescription }
   }
 
   func loadAlbums() async {
@@ -117,6 +134,7 @@ struct Filter: Encodable {
       next = nil
       review = false
     }
+    if albumMode && filter.Album.isEmpty { loading = false; failure = ""; message = ""; return }
     var input = applied
     if more { input.Page = next ?? 1 }
     loading = true
@@ -185,6 +203,38 @@ struct Filter: Encodable {
       review = false
     } else {
       message = triggered ? "已请求导入，请查看当前素材箱" : "手动导入 · 工作区 → 脚本 → Unimich"
+    }
+  }
+
+  var albumAction: String {
+    switch filter.Type {
+    case "IMAGE": return "导入相簿全部照片"
+    case "VIDEO": return "导入相簿全部视频"
+    default: return "导入整个相簿"
+    }
+  }
+
+  func importAlbum() {
+    guard albumMode, !filter.Album.isEmpty, !affinity, !sending, !review, !showingSources else { return }
+    struct Receipt: Decodable { let Count: Int; let Directory: String }
+    let snapshot = ["Album": filter.Album, "Type": filter.Type]
+    ResolveNotice.shared.close()
+    searchTask?.cancel()
+    loading = false
+    sending = true
+    message = ""
+    folder = nil
+    Task {
+      defer { sending = false }
+      do {
+        let data = try await request("send-album", JSONEncoder().encode(snapshot))
+        let batch = try JSONDecoder().decode(Receipt.self, from: data)
+        folder = URL(fileURLWithPath: batch.Directory)
+        let triggered = await ResolveMenu.invoke()
+        Task { await loadAlbums() }
+        message = triggered ? "已请求导入相簿 · \(batch.Count) 项" : "手动导入 · 工作区 → 脚本 → Unimich"
+        ResolveNotice.shared.show(count: batch.Count, triggered: triggered)
+      } catch { message = error.localizedDescription }
     }
   }
 
@@ -308,14 +358,16 @@ struct PickerWindow: View {
   var title: String {
     if library.review { return "已选素材" }
     if library.showingSources { return "关联选片" }
+    if library.albumMode && library.filter.Album.isEmpty { return "相簿" }
     if library.showingSearch { return "搜索结果" }
     if library.filter.Favorite { return "我的收藏" }
-    return library.albums.first(where: { $0.id == library.filter.Album })?.AlbumName ?? "最近拍摄"
+    return library.albums.first(where: { $0.id == library.filter.Album })?.AlbumName ?? "照片时间线"
   }
   func source(_ name: String, icon: String, id: String = "", favorite: Bool = false) -> some View {
     let active =
       library.filter.Album == id && library.filter.Favorite == favorite && !library.review
     return Button {
+      library.filter.Query = ""
       library.filter.Album = id
       library.filter.Favorite = favorite
       library.search()
@@ -331,28 +383,57 @@ struct PickerWindow: View {
       Label("Unimich", systemImage: "square.stack.3d.up.fill").font(.title2.bold()).foregroundStyle(
         .mint
       ).padding(9)
-      source("最近拍摄", icon: "clock")
-      source("我的收藏", icon: "heart", favorite: true)
-      Button {
-        library.publishing = true
-      } label: {
-        Label("成片入库", systemImage: "square.and.arrow.up").padding(9).foregroundStyle(.mint)
-      }.buttonStyle(.plain).disabled(library.archive == nil)
-      Divider().padding(.vertical, 9)
-      Text("相册").font(.headline).foregroundStyle(.secondary).padding(.horizontal, 8)
-      TextField("筛选相册", text: $albumQuery).textFieldStyle(.roundedBorder).padding(5)
-      if library.albumError { Button("重新加载相册") { Task { await library.loadAlbums() } } }
-      ScrollView {
-        LazyVStack(spacing: 1) {
-          ForEach(
-            library.albums.filter {
+      Picker("浏览", selection: $library.albumMode) {
+        Text("照片时间线").tag(false)
+        Text("相簿").tag(true)
+      }.labelsHidden().pickerStyle(.segmented)
+        .onChange(of: library.albumMode) { _, albums in
+          library.filter = Filter()
+          library.search()
+          if albums { Task { await library.loadAlbums() } }
+        }
+      if library.albumMode {
+        HStack {
+          TextField("筛选相簿", text: $albumQuery).textFieldStyle(.roundedBorder)
+          Button { Task { await library.loadAlbums() } } label: {
+            Image(systemName: "arrow.clockwise")
+          }.help("刷新相簿")
+        }.padding(.vertical, 6)
+        if library.albumError { Text("无法读取相簿，请检查 album.read 权限后刷新").foregroundStyle(.orange) }
+        ScrollView {
+          LazyVStack(spacing: 2) {
+            ForEach(library.albums.filter {
               albumQuery.isEmpty || $0.AlbumName.localizedCaseInsensitiveContains(albumQuery)
+            }) { album in
+              source(album.AlbumName, icon: "rectangle.stack", id: album.id)
+                .help(album.AlbumName + " · " + String(album.AssetCount) + " 项")
             }
-          ) { album in
-            source(album.AlbumName, icon: "rectangle.stack", id: album.id)
           }
         }
+      } else {
+        source("全部素材", icon: "photo.on.rectangle")
+        source("我的收藏", icon: "heart", favorite: true)
+        Spacer()
       }
+      Divider()
+      if !library.affinity {
+        Button {
+          Task { await library.checkConnection() }
+        } label: {
+          Label(library.connection.isEmpty ? "检查 NAS" : library.connection, systemImage: "externaldrive.connected.to.line.below")
+            .font(.caption).foregroundStyle(library.connection == "NAS 已连接" ? Color.mint : .orange)
+        }.buttonStyle(.plain).help("重新连接只读 NAS")
+        if !AXIsProcessTrusted() {
+          Text("首次一键导入，请在辅助功能中允许 UnimichPicker，再返回这里。").font(.caption)
+          Button("设置一键导入…") { ResolveMenu.requestAccess() }
+        }
+        if NSRunningApplication.runningApplications(withBundleIdentifier: ResolveMenu.bundleID).isEmpty {
+          Text("请打开 Resolve 工程并选择素材箱").font(.caption).foregroundStyle(.secondary)
+        }
+      }
+      Button { library.publishing = true } label: {
+        Label("成片入库", systemImage: "square.and.arrow.up").padding(9).foregroundStyle(.mint)
+      }.buttonStyle(.plain).disabled(library.archive == nil)
     }.padding(12).frame(width: 206).background(.white.opacity(0.035))
   }
   var controls: some View {
@@ -404,14 +485,14 @@ struct PickerWindow: View {
           Button("加载更多") { library.search(more: true) }.padding()
         }
       }
-    }.id(library.review)
+    }.id(library.review ? "review" : library.filter.Album)
   }
   var body: some View {
     HStack(spacing: 0) {
       sidebar.disabled(library.sending)
       Divider()
       VStack(spacing: 14) {
-        controls.disabled(library.sending || library.target.isEmpty)
+        controls.disabled(library.sending || library.target.isEmpty || (library.albumMode && library.filter.Album.isEmpty))
         HStack {
           if library.showingSources { Button("返回") { library.search() } }
           Text(title).font(.title2.bold()).lineLimit(1)
@@ -421,10 +502,7 @@ struct PickerWindow: View {
           }.labelsHidden().pickerStyle(.segmented).frame(width: 176).disabled(library.sending)
           Toggle("跟随前台", isOn: $library.automatic).help("通过快捷键呼出时识别当前编辑器")
           Spacer()
-          if !library.affinity && !AXIsProcessTrusted() {
-            Button("设置一键导入…") { ResolveMenu.requestAccess() }
-              .help("允许素材中心通过 macOS 辅助功能调用 Resolve 的 Unimich 菜单")
-          }
+
           Image(systemName: "square.grid.3x3.fill").foregroundStyle(.secondary)
           Slider(value: $size, in: 148...360).frame(width: 108).accessibilityLabel("缩略图大小")
           Button(library.review ? "返回图库" : "查看已选 · \(library.selected.count)") {
@@ -432,7 +510,23 @@ struct PickerWindow: View {
           }
           .disabled(library.selected.isEmpty || library.sending)
         }
-        grid
+        if library.albumMode && library.filter.Album.isEmpty && !library.review && !library.showingSources {
+          ContentUnavailableView("从左侧选择相簿", systemImage: "rectangle.stack",
+            description: Text("选择相簿后，可以逐项选片，也可以将整个相簿交给 Resolve。"))
+        } else {
+          if library.albumMode && !library.review && !library.showingSources && !library.affinity,
+            let album = library.albums.first(where: { $0.id == library.filter.Album }) {
+            HStack {
+              Label(album.AlbumName + " · " + String(album.AssetCount) + " 项", systemImage: "rectangle.stack")
+                .lineLimit(1).font(.headline)
+              Spacer()
+              Text("按最新内容导入当前素材箱，忽略搜索和手选").font(.caption).foregroundStyle(.secondary)
+              Button(library.albumAction) { library.importAlbum() }
+                .buttonStyle(.borderedProminent).disabled(library.sending)
+            }.padding(10).background(.mint.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
+          }
+          grid
+        }
         Divider()
         HStack {
           Button("清空") {
@@ -445,7 +539,7 @@ struct PickerWindow: View {
             Text("含视频，请取消视频或切回 Resolve").foregroundStyle(.orange)
           } else if library.sending {
             ProgressView().controlSize(.small)
-            Text(library.affinity ? "正在下载并核对原片…" : "正在连接 NAS 原片…")
+            Text(library.affinity ? "正在下载并核对原片…" : "正在读取素材并核对 NAS 原片…")
           } else if !library.message.isEmpty {
             Text(library.message).font(.callout).textSelection(.enabled)
             if let folder = library.folder {

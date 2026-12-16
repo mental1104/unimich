@@ -45,7 +45,7 @@ func run() error {
 		}
 		if *browse {
 			// 恢复 NAS 挂载，允许重启后直接打开已有 Resolve 工程。发送时再次核验。
-			if *app == "resolve" {
+			if *app == "resolve" && (*browser || runtime.GOOS != "darwin") {
 				go client.ResolveRoot()
 			}
 			return servePicker(client, root, *app, *browser)

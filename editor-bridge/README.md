@@ -13,7 +13,20 @@
 
 各目录的 Go 测试与实现放在一起。Resolve 运行的脚本由 [Unimich.lua](resolve/Unimich.lua) 模板生成。修改模板后重新构建并交接一次选片，避免直接编辑已安装的脚本。
 
+## Mac 安装与升级
+
+在仓库根目录运行 `./unimich editor-bridge install`。需要 Go、Xcode 和可用的 Apple Development 或 Developer ID Application 证书。首次有多个候选时通过 UNIMICH_BRIDGE_SIGN_IDENTITY 指定证书 SHA-1。成功后在 ~/.config/unimich/bridge-signing-id 固定指纹，后续 build 和 install 都使用此身份，证书不可用时中止。build 仅编译，install 负责重编、正常退出空闲的 Picker、更新并打开。升级前完成交接，未发送勾选不会跨进程保留。
+
+从已有素材中心启动器读取助手位置并原位保留助手。不要移动或删除原安装目录。新装使用 ~/Library/Application Support/Unimich/Bridge，首次引导填写图库站点、NAS 局域网地址和钥匙串密钥。NAS 需已有下文的 UUID 服务和 SMB 权限。首次启用自动导入要在系统辅助功能内允许 UnimichPicker。新机器、证书更换或系统重置权限后可能需重新确认。安装时为新环境预置 Resolve 菜单，实际发送时更新脚本。异常时退出素材中心，从安装目录的 .previous-bridge 恢复上版 editor-bridge 和 Unimich Picker.app，保留助手、配置和批次。
+
+## Resolve 相簿交接
+
+打开目标工程并选中素材箱。素材中心运行时按 ⌥ 空格，进入「照片时间线」手选，或点「相簿」选择一个相簿。选「全部」「照片」「视频」后点击相簿标题旁对应的导入按钮。⌘ Return 只发送底部手选列表。相簿导入独立于搜索框、已选列表和已加载页数，不受手选 500 项限制。
+
+每次点击重新查询该相簿的全部分页，核对前后数量、更新时间和 UUID 唯一性，再按类型生成新批次。无法完整读取或有不支持的目标文件时停止，避免静默漏片。相簿变化后再次导入即可追加或重连，移出相簿的素材不会自动从工程删除。大批次请等 Resolve 处理结束再发送下一批，具体格式支持和最终结果以素材箱为准。
+
 ## 构建与使用
+
 
 在仓库根目录执行以下命令。检查包含 go vet 和 go test。Mac 还会执行 Swift 选片状态检查和启动器类型检查。Mac 默认将缓存和工具放在 .cache/editor-bridge/。
 
@@ -39,11 +52,11 @@ bridge="$PWD/.cache/editor-bridge/build/editor-bridge"
 sh editor-bridge/macos/install-launchers.sh "/absolute/path/to/desktop/UnimichPicker.app"
 ```
 
-打开“应用程序”中的 Unimich 素材中心，旧的 Unimich Resolve 和 Unimich Affinity 仍可指定目标。左侧可选最近拍摄、收藏及相册，⌘F 聚焦搜索，⌘Return 发送。这些入口依赖原安装目录，移动后需要重新安装入口。
+打开“应用程序”中的 Unimich 素材中心，旧的 Unimich Resolve 和 Unimich Affinity 仍可指定目标。左侧可选照片时间线、收藏及相簿，⌘F 聚焦搜索，⌘Return 发送。这些入口依赖原安装目录，移动后需要重新安装入口。
 
-- 浏览缩略图、筛选相簿和收藏，输入关键词后按回车进行语义检索。搜索能力取决于服务器的模型与索引。跨页和切换筛选保留勾选顺序，每次最多 500 项。
+- 浏览缩略图、筛选相簿和收藏，输入关键词后按回车进行语义检索。搜索能力取决于服务器的模型与索引。跨页和切换筛选保留勾选顺序，手选每次最多 500 项。
 - Resolve 发送与准备拖放使用只读 SMB 引用。Affinity 仍下载并校验原片、创建编辑副本。工具在指定目录按本地创作日 YYYY-MM-DD 和批次创建独立子目录，自动生成相对清单。重复发送会产生独立批次，保留工程仍在引用的文件。失败时检查空间、密钥权限及网络。
-- Resolve 使用最近一次成功生成的脚本，发送下一批前先在目标素材箱执行一次菜单。Affinity 仅显示照片。当前没有内嵌面板。
+- Resolve 使用最近一次成功生成的脚本，手动模式下发送下一批前先在目标素材箱执行一次菜单。Affinity 仅显示照片。当前没有内嵌面板。
 
 ## Resolve 按 UUID 引用 NAS 原片
 
