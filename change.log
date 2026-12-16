@@ -1,3 +1,9 @@
+2026-12-16 | Web 人物跨组拖动直接插入指定位置
+- 基于 dev 4ddbd9f24，沿用官方 v3.4.2，未同步上游。人物目录与 card-order 在自定义排序下按目标头像左右半区显示插入线，支持一次跨组插到目标前后。保留标题及空白区改组、原组内排序、时间模式和相簿行为。
+- people-preferences 复用现有个人偏好接口，按序保存位置和分组后刷新分页。分组写入失败尝试恢复原顺序，两个请求不具备事务保证。无 API、数据库、SDK 和原生端改动。
+- Web 3.4.2 构建、Prettier、ESLint、tsc、svelte-check 和 Chromium 人物及相簿 28 项通过。people-preferences.spec.ts 覆盖换边预览、刷新、隐藏顺序、失败恢复和 85 人分页。NAS 入口 2f82ac06d67a、服务健康和匿名人物 401 已核验，线上静态页模拟接口复测 4 项通过。真实账号、Safari、触屏未验证。
+- 若发生持久化或拖放异常，恢复 NAS web-portrait-insert-20261216/previous.tar.gz 并重启 API，保留已保存偏好。清理本轮临时工作副本和最终传输包约 249 MiB，前两次构建及传输包已在重建前清理。
+
 2026-12-16 | Web 人物小标题重排与头像跨组移动
 - 基于 dev 2fe51ffc9，沿用官方 v3.4.2，未同步上游。自定义排序复用相簿手柄，支持拖动和 Alt 上下键整组重排。人物目录、PeopleInfiniteScroll 和 card-order 允许将头像拖到另一组标题、头像或空白处，未分组固定最后，空时拖动中出现落点。组内排序和默认最近出镜模式保留，改组只保存个人偏好，不改人物身份及人脸归属。
 - people-preferences、Go browse_snapshot 和 people 在个人 people-headings 内保存并校验 headingOrder，按授权筛选后的分组顺序分页，保留同组头像顺序，改名及移除同步更新顺序。无数据库迁移、SDK 或原生端修改。

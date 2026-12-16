@@ -1,4 +1,5 @@
-export type MoveCard = (source: string, target: string) => void;
+export type InsertSide = 'before' | 'after';
+export type MoveCard = (source: string, target: string, side?: InsertSide) => void;
 
 export function orderCards<T extends { id: string }>(cards: T[], order: string[]) {
   const rank = new Map(order.map((id, index) => [id, index]));
@@ -6,13 +7,14 @@ export function orderCards<T extends { id: string }>(cards: T[], order: string[]
 }
 
 // 仅替换筛选结果所占的位置，保留其他分组、暂未加载的卡片以及搜索隐藏项。
-export function moveCard(order: string[], visible: string[], source: string, target: string) {
+export function moveCard(order: string[], visible: string[], source: string, target: string, side?: InsertSide) {
   const from = visible.indexOf(source);
   const to = visible.indexOf(target);
   if (from === -1 || to === -1 || from === to) return order;
   const reordered = [...visible];
   reordered.splice(from, 1);
-  reordered.splice(to, 0, source);
+  const insertion = side ? reordered.indexOf(target) + Number(side === 'after') : to;
+  reordered.splice(insertion, 0, source);
   const ids = new Set(visible);
   let cursor = 0;
   return [...new Set([...order, ...visible])].map((id) => (ids.has(id) ? reordered[cursor++] : id));
@@ -23,7 +25,15 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
   let target: HTMLElement | undefined;
   const item = (event: Event) =>
     event.target instanceof Element ? event.target.closest<HTMLElement>('[data-order-id],[data-order-target]') : null;
+  function insertSide(card: HTMLElement | null, event: DragEvent): InsertSide | undefined {
+    const group = card?.closest('[data-order-target]');
+    if (!card?.dataset.orderId || !group || group === source?.closest('[data-order-target]')) return;
+    const rect = card.getBoundingClientRect();
+    const left = event.clientX < rect.left + rect.width / 2;
+    return left === (getComputedStyle(card).direction === 'rtl') ? 'after' : 'before';
+  }
   function clearTarget() {
+    if (target) delete target.dataset.insertSide;
     target?.classList.remove('ring-2', 'ring-primary');
     target = undefined;
   }
@@ -46,11 +56,13 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
     if (!source) return;
     event.preventDefault();
     const card = item(event);
-    if (card === target) return;
+    const side = insertSide(card, event);
+    if (card === target && side === target?.dataset.insertSide) return;
     clearTarget();
     if (card && card !== source) {
       target = card;
-      card.classList.add('ring-2', 'ring-primary');
+      if (side) card.dataset.insertSide = side;
+      else card.classList.add('ring-2', 'ring-primary');
     }
   }
   function drop(event: DragEvent) {
@@ -58,10 +70,12 @@ export function cardReorder(container: HTMLElement, move: MoveCard | undefined) 
     event.preventDefault();
     event.stopPropagation();
     const from = source.dataset.orderId;
-    const destination = item(event)?.dataset;
+    const card = item(event);
+    const side = insertSide(card, event);
+    const destination = card?.dataset;
     const to = destination?.orderId ?? destination?.orderTarget;
     reset();
-    if (from && to && from !== to) move?.(from, to);
+    if (from && to && from !== to) move?.(from, to, side);
   }
   function key(event: KeyboardEvent) {
     if (event.target instanceof HTMLInputElement) return;

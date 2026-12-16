@@ -15,6 +15,7 @@
     getOrderedPeople as getAllPeople,
     savePeopleHeadings,
     savePeopleOrder,
+    type PeoplePlacement,
   } from '#lib/queries/people-preferences.ts';
   import { Route } from '#lib/route.ts';
   import { getPeopleUserActions } from '#lib/services/person-user.service.ts';
@@ -24,7 +25,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import { encodeRatings } from '#lib/utils/browse-ratings.ts';
-  import { cardReorder, moveCard, orderCards } from '#lib/utils/card-order.ts';
+  import { cardReorder, moveCard, orderCards, type InsertSide } from '#lib/utils/card-order.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import {
@@ -332,7 +333,14 @@
         focused.focus({ preventScroll: true });
     }
   }
-  async function assignHeading(scope: PageData, user: string, keys: string[], value: string, title?: string) {
+  async function assignHeading(
+    scope: PageData,
+    user: string,
+    keys: string[],
+    value: string,
+    title?: string,
+    placement?: PeoplePlacement,
+  ) {
     const patch = Object.fromEntries(keys.map((id) => [id, value]));
     const updated = { ...headings, ...patch };
     const remaining = new Set(Object.values(updated).filter(Boolean));
@@ -344,7 +352,7 @@
       next.push(...sections.titles.filter((name) => remaining.has(name)));
     }
     const changed = next.some((name, i) => headingOrder[i] !== name) || next.length !== headingOrder.length;
-    await savePeopleHeadings(user, changed ? { ...patch, headingOrder: JSON.stringify(next) } : patch);
+    await savePeopleHeadings(user, changed ? { ...patch, headingOrder: JSON.stringify(next) } : patch, placement);
     if (data === scope) {
       headings = updated;
       headingOrder = next;
@@ -377,7 +385,7 @@
     }
   }
   const draggable = $derived(data.custom && !selecting && !savingHeadings);
-  async function movePerson(source: string, target: string) {
+  async function movePerson(source: string, target: string, side?: InsertSide) {
     if (!draggable) return;
     const from = headings[source] ?? '';
     const groupDrop = target.startsWith('group:');
@@ -387,7 +395,15 @@
       const scope = data;
       savingHeadings = true;
       try {
-        await assignHeading(scope, authManager.user.id, [source], to);
+        let placement: PeoplePlacement | undefined;
+        if (side) {
+          const visible = visiblePeople.map(({ id }) => id);
+          placement = {
+            previous: order.length > 0 ? order : visible,
+            next: moveCard(order, visible, source, target, side),
+          };
+        }
+        await assignHeading(scope, authManager.user.id, [source], to, undefined, placement);
         if (scope === data) await refreshGroups();
       } catch (error) {
         handleError(error, $t('errors.unable_to_save_settings'));
@@ -688,6 +704,24 @@
 </UserPageLayout>
 
 <style>
+  .people-directory :global([data-insert-side]) {
+    position: relative;
+  }
+  .people-directory :global([data-insert-side])::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--color-primary);
+    pointer-events: none;
+  }
+  .people-directory :global([data-insert-side='before'])::after {
+    inset-inline-start: 0;
+  }
+  .people-directory :global([data-insert-side='after'])::after {
+    inset-inline-end: 0;
+  }
   .people-directory:not(:has([data-order-id]:global(.opacity-50))) .empty-group {
     display: none;
   }

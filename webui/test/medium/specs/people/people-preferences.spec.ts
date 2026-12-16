@@ -472,3 +472,123 @@ test('moving a portrait between headings, onto another portrait and back to ungr
   expect(headings[d.id]).toBe('');
   expect(api.updatePerson).not.toHaveBeenCalled();
 });
+
+test('cross-group insertion lands before or after the hovered portrait in one drag', async ({ page, api, data }) => {
+  const people = ['A', 'B', 'C', 'D', 'E'].map((name) => factory.person({ name }));
+  const [a, b, c, d, e] = people;
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const headings: Record<string, string> = { [a.id]: 'First', [b.id]: 'Family', [c.id]: 'Family', [d.id]: 'Family' };
+  const hidden = crypto.randomUUID();
+  let order = [a.id, b.id, hidden, c.id, d.id, e.id].join(',');
+  await page.route('**/api/fork/browse-preferences/people?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      order = route.request().postDataJSON().order;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: { order } });
+  });
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      Object.assign(headings, route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.route('**/api/people?*', (route) =>
+    route.fulfill({ json: { people, total: 5, hidden: 0, hasNextPage: false } }),
+  );
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const card = (id: string) => page.locator('[data-order-id="' + id + '"]');
+  const family = page.locator('[data-order-target="group:Family"] [data-order-id]');
+  const ids = () => family.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.orderId));
+  await card(a.id).hover();
+  const box = (await card(c.id).boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(box.x + 125, box.y + 55, { steps: 8 });
+  await page.mouse.move(box.x + 120, box.y + 55);
+  await expect(card(c.id)).toHaveAttribute('data-insert-side', 'after');
+  await page.mouse.move(box.x + 25, box.y + 55, { steps: 6 });
+  await expect(card(c.id)).toHaveAttribute('data-insert-side', 'before');
+  const line = await card(c.id).evaluate((node) => getComputedStyle(node, '::after').backgroundColor);
+  expect(line).not.toBe('rgba(0, 0, 0, 0)');
+  await page.mouse.up();
+  await expect.poll(ids).toEqual([b.id, a.id, c.id, d.id]);
+  await card(e.id).dragTo(card(c.id), { targetPosition: { x: 125, y: 55 } });
+  const expected = [b.id, a.id, c.id, e.id, d.id];
+  await expect.poll(ids).toEqual(expected);
+  expect(order.split(',')).toEqual([b.id, a.id, hidden, c.id, e.id, d.id]);
+  await page.evaluate(() => localStorage.removeItem('people-custom-orders'));
+  await page.reload();
+  await expect.poll(ids).toEqual(expected);
+});
+
+test('cross-group insertion restores order on failure and keeps the next page on retry', async ({
+  page,
+  logger,
+  api,
+  data,
+}) => {
+  const people = Array.from({ length: 85 }, (_, i) => factory.person({ name: 'X' + i }));
+  data.addPeople(people);
+  api.on({ getClusterGroupUsers: () => ({ json: [] }), getForkLocalizedNames: () => ({ json: [] }) });
+  const [a, b, c] = people;
+  const headings: Record<string, string> = { [a.id]: 'Family', [b.id]: 'Family' };
+  const writes: string[] = [];
+  let reject = true;
+  await page.route('**/api/fork/browse-preferences/people?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      writes.push(route.request().postDataJSON().order);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({
+      json: {
+        order:
+          writes.at(-1) ??
+          people
+            .slice(0, 60)
+            .map((p) => p.id)
+            .join(','),
+      },
+    });
+  });
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => {
+    if (route.request().method() === 'PATCH') {
+      if (reject) return route.fulfill({ status: 500 });
+      Object.assign(headings, route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: headings });
+  });
+  await page.route('**/api/people?*', (route) => {
+    const p = Number(new URL(route.request().url()).searchParams.get('page') ?? 1);
+    const list = headings[c.id] === 'Family' ? [a, c, b, ...people.slice(3)] : people;
+    return route.fulfill({
+      json: { people: list.slice((p - 1) * 60, p * 60), hasNextPage: p === 1, total: 85, hidden: 0 },
+    });
+  });
+  await page.goto(Route.people() + '?peopleSort=custom');
+  const cards = page.locator('[data-order-id]');
+  const drag = () => cards.nth(2).dragTo(cards.nth(1), { targetPosition: { x: 20, y: 40 } });
+  await drag();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toBe(
+    people
+      .slice(0, 60)
+      .map((p) => p.id)
+      .join(','),
+  );
+  await expect(cards.nth(2)).toHaveAttribute('draggable', 'true');
+  await expect(cards.nth(2)).toHaveAttribute('data-order-id', c.id);
+  expect(logger.error).toHaveBeenCalledWith(/500/);
+  expect(logger.error).toHaveBeenCalledWith(/People preferences update failed/);
+  reject = false;
+  await drag();
+  await expect(cards.nth(1)).toHaveAttribute('data-order-id', c.id);
+  await expect(cards.nth(1)).toHaveAttribute('draggable', 'true');
+  await cards.last().scrollIntoViewIfNeeded();
+  await expect(cards).toHaveCount(85);
+  expect(await cards.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).dataset.orderId))).toEqual(
+    [a, c, b, ...people.slice(3)].map((p) => p.id),
+  );
+});

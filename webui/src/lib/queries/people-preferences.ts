@@ -63,7 +63,7 @@ export function savePeopleOrder(ids: string[]) {
   const user = authManager.user.id;
   displayOrder(user, ids);
   // 每次提交完整顺序，连续拖动按发生顺序写入。
-  void queueOrderUpdate(user, () => write(endpoint(user, 'people'), { order: ids.join(',') }));
+  void queueOrderUpdate(user, () => write(endpoint(user, 'people'), { order: ids.join(',') })).catch(failed);
 }
 export function movePersonFirst(id: string) {
   const user = authManager.user.id;
@@ -78,16 +78,17 @@ export function movePersonFirst(id: string) {
     if (values.order !== ids.join(',')) await write(url, { order: ids.join(',') });
     if (local === get(customPeopleOrders)[user]) displayOrder(user, ids);
     toastManager.primary(get(t)('person_moved_first'));
-  });
+  }).catch(failed);
 }
 function queueOrderUpdate(user: string, update: () => Promise<void>) {
-  const request = (pending.get(user) ?? Promise.resolve())
-    .then(update)
-    .catch(failed)
+  const request = (pending.get(user) ?? Promise.resolve()).then(update);
+  // 调用方处理本次失败，后续排序仍可继续。
+  const settled = request
+    .catch(() => undefined)
     .finally(() => {
-      if (pending.get(user) === request) pending.delete(user);
+      if (pending.get(user) === settled) pending.delete(user);
     });
-  pending.set(user, request);
+  pending.set(user, settled);
   return request;
 }
 export function getOrderedPeople(params: Parameters<typeof getAllPeople>[0], custom?: boolean) {
@@ -141,6 +142,21 @@ export async function loadPeopleHeadings() {
   const order: string[] = headingOrder ? JSON.parse(headingOrder) : [];
   return { titles, order };
 }
-export function savePeopleHeadings(user: string, patch: Values) {
-  return write(endpoint(user, 'people-headings'), patch);
+export type PeoplePlacement = { previous: string[]; next: string[] };
+export function savePeopleHeadings(user: string, patch: Values, placement?: PeoplePlacement) {
+  const url = endpoint(user, 'people-headings');
+  if (!placement) return write(url, patch);
+
+  // 跨组落位先保存顺序，改组成功后再一起显示，避免分页刷新读到旧顺序。
+  return queueOrderUpdate(user, async () => {
+    const orderUrl = endpoint(user, 'people');
+    await write(orderUrl, { order: placement.next.join(',') });
+    try {
+      await write(url, patch);
+    } catch (error) {
+      await write(orderUrl, { order: placement.previous.join(',') });
+      throw error;
+    }
+    displayOrder(user, placement.next);
+  });
 }
