@@ -141,7 +141,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 			if err != nil || !ok {
 				return f, errPendingCorrection
 			}
-		} else if status == "completed" && reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" {
+		} else if status == "completed" && (reason == "TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED" || reason == "TIMELINE_DATABASE_DATE") {
 			// 只接受无发布计划、无共享回执且原片摘要仍一致的日期锁。
 			err = tx.QueryRow(ctx, `SELECT value FROM asset_metadata
  WHERE "assetId"=$1 AND key='fork.timeline-date-freeze' AND value->>'version'='1'

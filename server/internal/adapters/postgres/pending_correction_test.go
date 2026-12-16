@@ -474,58 +474,60 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 		exec(`UPDATE fork_search_preset SET conditions=$2 WHERE id=$1`, preset, rule)
 	})
 
-	t.Run("locked timeline receipt", func(t *testing.T) {
-		lockedFrom := filepath.Join(inbox, prefix+"locked.jpg")
-		lockedTo := filepath.Join(target, prefix+"locked.jpg")
-		add(asset, lockedFrom)
-		locked, _ := json.Marshal(map[string]any{"version": 1, "phase": "locked", "date": map[string]any{"instant": "2025-01-01T00:00:00Z"}, "previous": map[string]any{"contentChecksum": hex.EncodeToString(digest[:])}})
-		exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId"=$1`, asset, locked)
-		exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed','TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED')`, asset)
-		cmd := domain.PendingCorrection{AssetID: asset, Action: "directory"}
-		preview, e := store.CorrectPending(ctx, owner, preset, cmd)
-		if e != nil || preview.From != lockedFrom || preview.To != lockedTo {
-			t.Fatalf("locked preview: %+v %v", preview, e)
-		}
-		cmd.Confirm = preview.Proof
-		for _, invalid := range []string{
-			`{"plan":{}}`, `{"verifiedShared":{}}`, `{"phase":"prepared"}`,
-			`{"previous":{"contentChecksum":"bad"}}`, `{"date":{"instant":"2025-01-02T00:00:00Z"}}`,
-		} {
-			exec(`UPDATE asset_metadata SET value=$2::jsonb || $3::jsonb WHERE "assetId"=$1`, asset, locked, invalid)
-			if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
-				t.Fatalf("unsafe locked receipt accepted: %s %v", invalid, e)
+	for _, reason := range []string{"TIMELINE_DISPLAY_DATE/TIMELINE_EXIF_PROTECTED", "TIMELINE_DATABASE_DATE"} {
+		t.Run("locked timeline receipt "+reason, func(t *testing.T) {
+			lockedFrom := filepath.Join(inbox, prefix+"locked.jpg")
+			lockedTo := filepath.Join(target, prefix+"locked.jpg")
+			add(asset, lockedFrom)
+			locked, _ := json.Marshal(map[string]any{"version": 1, "phase": "locked", "date": map[string]any{"instant": "2025-01-01T00:00:00Z"}, "previous": map[string]any{"contentChecksum": hex.EncodeToString(digest[:])}})
+			exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId"=$1`, asset, locked)
+			exec(`INSERT INTO fork_asset_task_status VALUES($1,'timeline-date-freeze','completed',$2)`, asset, reason)
+			cmd := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+			preview, e := store.CorrectPending(ctx, owner, preset, cmd)
+			if e != nil || preview.From != lockedFrom || preview.To != lockedTo {
+				t.Fatalf("locked preview: %+v %v", preview, e)
 			}
-		}
-		exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId"=$1`, asset, locked)
-		exec(`UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=$1`, asset)
-		if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
-			t.Fatalf("running timeline task accepted: %v", e)
-		}
-		exec(`UPDATE fork_asset_task_status SET status='completed' WHERE "assetId"=$1`, asset)
-		result, e := store.CorrectPending(ctx, owner, preset, cmd)
-		if e != nil || !result.Applied {
-			t.Fatalf("locked apply: %+v %v", result, e)
-		}
-		var valid bool
-		e = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN asset_metadata m ON m."assetId"=a.id JOIN fork_content_index i ON i."assetId"=a.id
+			cmd.Confirm = preview.Proof
+			for _, invalid := range []string{
+				`{"plan":{}}`, `{"verifiedShared":{}}`, `{"phase":"prepared"}`,
+				`{"previous":{"contentChecksum":"bad"}}`, `{"date":{"instant":"2025-01-02T00:00:00Z"}}`,
+			} {
+				exec(`UPDATE asset_metadata SET value=$2::jsonb || $3::jsonb WHERE "assetId"=$1`, asset, locked, invalid)
+				if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+					t.Fatalf("unsafe locked receipt accepted: %s %v", invalid, e)
+				}
+			}
+			exec(`UPDATE asset_metadata SET value=$2 WHERE "assetId"=$1`, asset, locked)
+			exec(`UPDATE fork_asset_task_status SET status='running' WHERE "assetId"=$1`, asset)
+			if _, e = store.CorrectPending(ctx, owner, preset, cmd); !errors.Is(e, errPendingCorrection) {
+				t.Fatalf("running timeline task accepted: %v", e)
+			}
+			exec(`UPDATE fork_asset_task_status SET status='completed' WHERE "assetId"=$1`, asset)
+			result, e := store.CorrectPending(ctx, owner, preset, cmd)
+			if e != nil || !result.Applied {
+				t.Fatalf("locked apply: %+v %v", result, e)
+			}
+			var valid bool
+			e = pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM asset a JOIN asset_metadata m ON m."assetId"=a.id JOIN fork_content_index i ON i."assetId"=a.id
  WHERE a.id=$1 AND a."originalPath"=$2 AND m.key='fork.timeline-date-freeze' AND m.value=$3::jsonb
  AND i.status='ready' AND i.signature::jsonb->>'path'=$2 AND i."fileSHA1"=$4 AND i."fileSHA256"=$5)
  AND NOT EXISTS(SELECT FROM user_metadata WHERE key=$6)`, asset, lockedTo, locked, digest[:], full[:], "fork-pending-correction:"+asset).Scan(&valid)
-		if e != nil || !valid {
-			t.Fatalf("locked receipt or index changed: %v", e)
-		}
-		if b, e := os.ReadFile(lockedTo); e != nil || !bytes.Equal(b, body) {
-			t.Fatalf("locked destination: %v", e)
-		}
-		if _, e := os.Stat(lockedFrom); !os.IsNotExist(e) {
-			t.Fatalf("locked source remains: %v", e)
-		}
-		exec(`DELETE FROM fork_asset_task_status WHERE "assetId"=$1`, asset)
-		exec(`DELETE FROM asset WHERE id=$1`, asset)
-		if e = os.Remove(lockedTo); e != nil {
-			t.Fatal(e)
-		}
-	})
+			if e != nil || !valid {
+				t.Fatalf("locked receipt or index changed: %v", e)
+			}
+			if b, e := os.ReadFile(lockedTo); e != nil || !bytes.Equal(b, body) {
+				t.Fatalf("locked destination: %v", e)
+			}
+			if _, e := os.Stat(lockedFrom); !os.IsNotExist(e) {
+				t.Fatalf("locked source remains: %v", e)
+			}
+			exec(`DELETE FROM fork_asset_task_status WHERE "assetId"=$1`, asset)
+			exec(`DELETE FROM asset WHERE id=$1`, asset)
+			if e = os.Remove(lockedTo); e != nil {
+				t.Fatal(e)
+			}
+		})
+	}
 
 	// 文件系统写入成功后再拒绝 SQL 提交，保留恢复依据且绝不报告成功。
 	from = filepath.Join(target, screenshot)
