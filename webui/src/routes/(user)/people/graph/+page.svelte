@@ -9,10 +9,11 @@
   import { browsePreferences } from '#lib/utils/browse-preferences.ts';
   import type { PersonResponseDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
-  import { mdiAccountOff } from '@mdi/js';
+  import { mdiAccountMultipleCheckOutline, mdiAccountOff } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
+  import { goto } from '$app/navigation';
   import { page as routePage } from '$app/state';
   import PeopleTabs from '../PeopleTabs.svelte';
   import { showPersonMenu } from '../person-menu.ts';
@@ -76,7 +77,15 @@
         }
       },
     };
-    return showPersonMenu(event, [Edit, ignore, HidePerson], $t('show_person_options'));
+    const merge = {
+      title: $t('merge_people'),
+      icon: mdiAccountMultipleCheckOutline,
+      onAction: () =>
+        goto(
+          Route.viewPerson(entry, { previousRoute: routePage.url.pathname + routePage.url.search, action: 'merge' }),
+        ),
+    };
+    return showPersonMenu(event, [Edit, merge, ignore, HidePerson], $t('show_person_options'));
   }
   function togglePicker() {
     picking = !picking;

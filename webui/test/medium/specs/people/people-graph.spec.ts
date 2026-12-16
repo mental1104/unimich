@@ -347,7 +347,7 @@ test('people graph keeps edit, ignore and hide scoped to the right-clicked portr
   const menu = page.getByRole('menu', { name: 'show_person_options' });
   const item = (name: string) => menu.getByRole('menuitem', { name, exact: true });
   await node(a.id).click({ button: 'right' });
-  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  await expect(menu.getByRole('menuitem')).toHaveCount(4);
   await item('edit_person').click();
   const field = page.getByRole('textbox', { name: 'name', exact: true });
   await expect(field).toHaveValue('Alpha');
@@ -372,4 +372,61 @@ test('people graph keeps edit, ignore and hide scoped to the right-clicked portr
   await expect(page.locator('[data-edge]')).toHaveCount(0);
   await expect(node(me.id)).toBeVisible();
   expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: b.id }, body: { isHidden: true } });
+});
+
+test('people graph keeps the clicked merge target and returns after cancellation or confirmation', async ({
+  page,
+  api,
+  data,
+  app,
+}) => {
+  const [me, a, b] = ['Self', 'Alpha', 'Beta'].map((name) => factory.person({ name }));
+  data.addPeople([me, a, b]);
+  let merged = false;
+  api.on({
+    getForkLocalizedNames: () => ({ json: [] }),
+    getPerson: ({ params }) => ({ json: params.id === a.id ? a : b }),
+    getPersonStatistics: () => ({ json: { assets: 0 } }),
+    mergePeople: () => {
+      merged = true;
+      return { json: [a, b].map((p) => ({ id: p.id, success: true })) };
+    },
+  });
+  await page.route('**/api/people?*', (route) => {
+    const people = merged ? [me, a] : [me, a, b];
+    return route.fulfill({ json: { people, total: people.length, hidden: 0, hasNextPage: false } });
+  });
+  await page.route('**/api/fork/browse-preferences/people-graph?*', (route) =>
+    route.fulfill({ json: { self: me.id } }),
+  );
+  await page.route('**/api/fork/browse-preferences/people-headings?*', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/fork/people/graph', (route) =>
+    route.fulfill({
+      json: [a, b].map((p) => ({ from: me.id, to: p.id, count: 5, events: 5, kind: 'together', photo: me.id })),
+    }),
+  );
+  const graph = Route.peopleGraph() + '?ratings=all';
+  await page.goto(graph);
+  const start = async (selector: string) => {
+    await page.locator(selector).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'merge_people', exact: true }).click();
+    await expect(page).toHaveURL(Route.viewPerson(a, { previousRoute: graph, action: 'merge' }));
+    const candidates = page.locator('#merge-face-selector button[aria-pressed]');
+    await expect(candidates).toHaveCount(2);
+    await expect(candidates.filter({ hasText: 'Alpha' })).toHaveCount(0);
+    await candidates.filter({ hasText: 'Beta' }).click();
+  };
+  await start('[data-node="' + a.id + '"]');
+  await page.getByTestId('control-bar').getByRole('button', { name: 'close', exact: true }).click();
+  await expect(page).toHaveURL(graph);
+  expect(api.mergePeople).not.toHaveBeenCalled();
+  await start('[data-person="' + a.id + '"]');
+  await page.getByRole('button', { name: 'merge', exact: true }).click();
+  await expect(app.dialog).toBeVisible();
+  expect(api.mergePeople).not.toHaveBeenCalled();
+  await app.dialog.getByRole('button', { name: 'confirm', exact: true }).click();
+  await expect(page).toHaveURL(graph);
+  await expect(page.locator('[data-node="' + a.id + '"]')).toBeVisible();
+  await expect(page.locator('[data-node="' + b.id + '"]')).toHaveCount(0);
+  expect(api.mergePeople).toHaveBeenCalledWith({ body: { ids: [a.id, b.id] } });
 });

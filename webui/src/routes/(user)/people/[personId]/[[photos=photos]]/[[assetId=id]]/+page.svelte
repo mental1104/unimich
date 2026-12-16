@@ -199,7 +199,12 @@
     viewMode = PersonPageViewMode.UNASSIGN_ASSETS;
   };
 
+  const fromGraphMerge = () =>
+    page.url.searchParams.get(QueryParameter.ACTION) === 'merge' &&
+    new URL(previousRoute, document.baseURI).pathname === Route.peopleGraph();
+
   const handleMerge = async (person: PersonResponseDto) => {
+    if (fromGraphMerge()) return handleGoBack();
     await updateAssetCount();
     await handleGoBack();
 
@@ -327,6 +332,10 @@
   };
 
   const handleGoBack = async () => {
+    if (fromGraphMerge()) {
+      await goto(previousRoute, { replace: true });
+      return;
+    }
     viewMode = PersonPageViewMode.VIEW_ASSETS;
     if (page.url.searchParams.has(QueryParameter.ACTION)) {
       const url = new URL(page.url.href);
