@@ -1,3 +1,7 @@
+2026-12-16 | Resolve 与 Affinity 桌面工具独立维护
+- 基于 dev 31d529fae，沿用官方 v3.4.2，未同步上游。Fork 的 server/cmd/editor-bridge 移到顶层 editor-bridge，独立 Go 模块内分开维护 selection、resolve 和 affinity，保留命令参数、选片清单和 Lua 模板。根 README、unimich 和 build-env.sh 增加独立检查、构建和缓存。无 API、数据库、Web 或移动客户端变更。
+- Mac mini arm64 上 shell 语法、go vet、三包测试与构建通过。旧版与新版对同一合成 JPEG/MOV 清单的模拟启动参数一致，Affinity 只接收 JPEG，Resolve 生成脚本与已安装版本逐字节一致。原位更新本地交付工具，清理 48 KiB 临时比对文件。未重新实测 Resolve 21.2.1 与 Affinity 3.3.3 图形界面、真实图库或 Windows。回退可撤销本提交并从旧入口重建工具，保留媒体及工程。
+
 2026-12-16 | iOS 时间线双向滑动预览和分页保护
 - 基于 dev 69e7cc5e0，验证期间 dev 前进，沿用 Immich v3.4.2 与 Remmich 86410ce84 客户端基线，未同步上游。TimelineSemanticCollectionView 将相邻预取扩展至上下各 1.25 屏，快速滚动时把合并更新间隔从 120 ms 调到 50 ms，朝历史方向拖动时提前检查两屏范围和系统预测落点。MediaLibraryController 在 144 项预取预算内先排 48 个屏外候选，保持可见请求优先、共 6 个加载槽、推测请求最多 2 个。
 - ImmichThumbnail 优先复用内存图和交接图，未命中时按已有 ThumbHash 计算 3×3 低频背景，复用或加载完成即清除。LiveDeviceAcceptanceProbe 将预览与真实图像分别计数。LibraryIndexSynchronizer 和 LibraryIndexController 在通知核对完整、权限已确认且沿用同一代际时保留分页窗口。未增加文件、请求协议或数据库迁移，保留来源校验与显式刷新。

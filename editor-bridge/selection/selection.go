@@ -1,0 +1,167 @@
+package selection
+
+import (
+	"crypto/sha1"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+var uuid = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")
+var photo = regexp.MustCompile("(?i)\\.(jpg|jpeg|png|tiff?|heic|dng|nef|arw|cr[23]|raf|rw2|psd)$")
+var video = regexp.MustCompile("(?i)\\.(mp4|mov|mxf|m4v|braw)$")
+
+type source struct{ base, key string }
+
+func (s source) get(path string) (io.ReadCloser, error) {
+	req, err := http.NewRequest("GET", s.base+"/api/assets/"+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("x-api-key", s.key)
+	client := http.Client{Timeout: 2 * time.Hour, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, fmt.Errorf("asset request: %s", resp.Status)
+	}
+	return resp.Body, nil
+}
+
+func valid(id, name string) bool {
+	return uuid.MatchString(id) && !strings.ContainsAny(name, "/\\:\t\r\n\x00") && (photo.MatchString(name) || video.MatchString(name))
+}
+
+func (s source) stage(root string, ids []string) error {
+	if len(ids) == 0 {
+		return errors.New("provide asset IDs")
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		return err
+	}
+	complete := false
+	defer func() {
+		if !complete {
+			os.RemoveAll(root)
+		}
+	}()
+	var index strings.Builder
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if !uuid.MatchString(id) || seen[id] {
+			return errors.New("invalid or repeated ID")
+		}
+		seen[id] = true
+		body, err := s.get(id)
+		if err != nil {
+			return err
+		}
+		var a struct{ ID, OriginalFileName, Checksum string }
+		err = json.NewDecoder(io.LimitReader(body, 16<<20)).Decode(&a)
+		body.Close()
+		if err != nil {
+			return err
+		}
+		if a.ID != id || !valid(id, a.OriginalFileName) {
+			return fmt.Errorf("unexpected asset or unsupported filename for %s", id)
+		}
+		rel := filepath.Join("Media", id, a.OriginalFileName)
+		path := filepath.Join(root, rel)
+		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			return err
+		}
+		if err = s.download(id, path, a.Checksum); err != nil {
+			return err
+		}
+		fmt.Fprintf(&index, "%s\t%s\n", id, rel)
+	}
+	if err := os.WriteFile(filepath.Join(root, "selection.tsv"), []byte(index.String()), 0600); err != nil {
+		return err
+	}
+	complete = true
+	return nil
+}
+
+func (s source) download(id, path, checksum string) error {
+	body, err := s.get(id + "/original")
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	h := sha1.New() // 对照 Immich 原片 checksum
+	n, err := io.Copy(io.MultiWriter(f, h), body)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if n == 0 || base64.StdEncoding.EncodeToString(h.Sum(nil)) != checksum {
+		return fmt.Errorf("checksum mismatch for %s", id)
+	}
+	return nil
+}
+
+func Stage(base, root string, ids []string, input io.Reader) error {
+	u, err := url.Parse(strings.TrimSuffix(base, "/"))
+	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !(u.Scheme == "https" || u.Scheme == "http" && u.Hostname() == "127.0.0.1") {
+		return errors.New("expected HTTPS origin or loopback")
+	}
+	key, err := io.ReadAll(io.LimitReader(input, 4096))
+	if err != nil {
+		return err
+	}
+	s := source{u.String(), strings.TrimSpace(string(key))}
+	if s.key == "" {
+		return errors.New("missing API key")
+	}
+
+	return s.stage(root, ids)
+}
+
+type Selection struct {
+	Root   string
+	Lines  []string
+	Photos []string
+}
+
+func Read(root string) (Selection, error) {
+	var photos []string
+	data, err := os.ReadFile(filepath.Join(root, "selection.tsv"))
+	if err != nil {
+		return Selection{}, err
+	}
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	for _, line := range lines {
+		id, rel, _ := strings.Cut(line, "\t")
+		name := filepath.Base(rel)
+		if !valid(id, name) || rel != filepath.Join("Media", id, name) {
+			return Selection{}, errors.New("invalid selection")
+		}
+		path := filepath.Join(root, rel)
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+			return Selection{}, fmt.Errorf("missing asset %s", id)
+		}
+		if photo.MatchString(name) {
+			photos = append(photos, path)
+		}
+	}
+	return Selection{Root: root, Lines: lines, Photos: photos}, nil
+}

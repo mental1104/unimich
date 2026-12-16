@@ -1,4 +1,4 @@
-package main
+package selection
 
 import (
 	"crypto/sha1"
@@ -45,7 +45,8 @@ func TestStage(t *testing.T) {
 	if err := os.Rename(root, next); err != nil {
 		t.Fatal(err)
 	}
-	paths, _, err := selection(next)
+	batch, err := Read(next)
+	paths := batch.Photos
 	if err != nil || len(paths) != 2 || paths[0] != filepath.Join(next, "Media", id, name) || paths[0] == paths[1] {
 		t.Fatal(paths, err)
 	}
@@ -86,36 +87,13 @@ func TestSelection(t *testing.T) {
 		}
 	}
 	write("Media/" + id + "/clip.mov")
-	if p, _, err := selection(root); err != nil || len(p) != 0 {
+	if p, err := Read(root); err != nil || len(p.Photos) != 0 || len(p.Lines) != 1 || p.Root != root {
 		t.Fatal(p, err)
 	}
 	for _, rel := range []string{"../clip.mov", "Media/" + id + "/missing.jpg", "Media/" + id + "/../clip.mov"} {
 		write(rel)
-		if _, _, err := selection(root); err == nil {
+		if _, err := Read(root); err == nil {
 			t.Fatal(rel)
 		}
-	}
-}
-
-func TestInstall(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "Unimich.lua")
-	if literal("a\"\n") != `"\097\034\010"` {
-		t.Fatal("unsafe Lua literal")
-	}
-	for _, root := range []string{"A", "B"} {
-		if err := install(dir, root, []string{"test"}); err != nil {
-			t.Fatal(err)
-		}
-		data, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(data), "local root = "+literal(root)) {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(path, []byte("user script"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := install(dir, "C", nil); err == nil {
-		t.Fatal("overwrote user script")
 	}
 }

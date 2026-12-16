@@ -1,18 +1,27 @@
 #!/bin/sh
-# Unimich 单仓构建入口。参数为 api/worker/web/ios 与 build/check/image；不部署或迁移数据库。
+# Unimich 单仓构建入口。参数为 api/worker/web/ios/editor-bridge 与 build/check/image；不部署或迁移数据库。
 # 依赖 Go、pnpm（或 corepack）、macOS Xcode；Mac 缓存与主要产物默认使用内置 SSD。
 set -eu
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 # Mac 入口通过环境包装器统一缓存位置，不依赖外置卷。
 if [ "$(uname -s)" = Darwin ]; then
   if [ -z "${UNIMICH_BUILD_ROOT:-}" ]; then
-    case "${1:-}" in ios) UNIMICH_BUILD_COMPONENT=ios;; web) UNIMICH_BUILD_COMPONENT=web;; *) UNIMICH_BUILD_COMPONENT=server;; esac
+    case "${1:-}" in ios) UNIMICH_BUILD_COMPONENT=ios;; web|editor-bridge) UNIMICH_BUILD_COMPONENT=$1;; *) UNIMICH_BUILD_COMPONENT=server;; esac
     export UNIMICH_BUILD_COMPONENT
     exec ./docker/mac-development/build-env.sh "$(pwd)/unimich" "$@"
   fi
 fi
 unimich_build_dir="${UNIMICH_BUILD_ROOT:-$(pwd)}/build"
 case "${1:-}:${2:-}" in
+  editor-bridge:build|editor-bridge:check)
+    cd editor-bridge
+    if [ "$2" = check ]; then
+      "${GO:-go}" vet ./...
+      exec "${GO:-go}" test ./...
+    fi
+    mkdir -p "$unimich_build_dir"
+    exec "${GO:-go}" build -trimpath -o "$unimich_build_dir/editor-bridge" .
+    ;;
   api:image)
     if [ "$#" -ne 4 ]; then
       echo 'Usage: ./unimich api image unimich-api:TAG /absolute/prepared-context' >&2
@@ -66,7 +75,7 @@ case "${1:-}:${2:-}" in
     exec ruby docker/mac-development/ios-build.rb "$action" "$@"
     ;;
   *)
-    echo 'Usage: ./unimich {api|worker|web|ios} {build|check}; ./unimich ios {test|test-built|finish|clean} [options]; ./unimich {api|worker} image ...' >&2
+    echo 'Usage: ./unimich {api|worker|web|ios|editor-bridge} {build|check}; ./unimich ios {test|test-built|finish|clean} [options]; ./unimich {api|worker} image ...' >&2
     exit 2
     ;;
 esac

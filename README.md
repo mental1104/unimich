@@ -13,6 +13,7 @@
 | Go API / worker | [分层与构建](server/README.md) · [验收进度](server/docs/go-api/implementation-progress.md) |
 | Go worker 与历史数据库兼容资料 | [server/](server/) |
 | Web | [webui/](webui/README.md) |
+| Resolve 与 Affinity 桌面选片工具 | [editor-bridge/](editor-bridge/README.md) |
 | iOS | [ios/](ios/README.md) |
 | API 契约 | [完整 OpenAPI](openapi/README.md) |
 

@@ -4,9 +4,11 @@ set -eu
 [ "$(uname -s)" = Darwin ] || { echo 'Mac development host required.' >&2; exit 1; }
 unimich_repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 export UNIMICH_BUILD_ROOT="${UNIMICH_BUILD_ROOT:-$unimich_repo/.cache/${UNIMICH_BUILD_COMPONENT:-server}}"
-export GOCACHE="$unimich_repo/.cache/server/go-build"
-export GOMODCACHE="$unimich_repo/.cache/server/go-mod"
-export GOPATH="$unimich_repo/.cache/server/go"
+unimich_go_cache="$unimich_repo/.cache/server"
+if [ "${UNIMICH_BUILD_COMPONENT:-}" = editor-bridge ]; then unimich_go_cache="$UNIMICH_BUILD_ROOT"; fi
+export GOCACHE="$unimich_go_cache/go-build"
+export GOMODCACHE="$unimich_go_cache/go-mod"
+export GOPATH="$unimich_go_cache/go"
 export XDG_CACHE_HOME="$UNIMICH_BUILD_ROOT/cache/xdg"
 export npm_config_cache="$unimich_repo/.cache/web/npm"
 export npm_config_store_dir="$unimich_repo/.cache/web/pnpm"
