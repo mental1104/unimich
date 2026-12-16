@@ -5,6 +5,21 @@ import Testing
 /// 真实SQLite/原索引同步器的伙伴查询作用域回归；只有合成服务端读取可控，不注入已接受索引或私有映射。
 @Suite("Partner timeline accepted policy")
 nonisolated struct PartnerTimelineIndexTests {
+    @Test func unchangedCertifiedRefreshReusesAcceptedRows() async throws {
+        let fixture = try PartnerIndexFixture(); defer { fixture.cleanup() }
+        let buckets = try partnerIndexBuckets(partnerEnabled: true)
+        let source = PartnerIndexSource(scope: fixture.scope, buckets: buckets, enabled: true)
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.database)
+        let sync = LibraryIndexSynchronizer(source: source, store: store)
+        let first = try await sync.fullSyncAndVerify(scope: fixture.scope)
+        let second = try await sync.synchronizeRecent(scope: fixture.scope)
+        #expect(second.isComplete)
+        #expect(first.generation == second.generation)
+        #expect(second.cleanup.removedAssetRows == 0)
+        #expect(second.appliedPartnerPolicy == first.appliedPartnerPolicy)
+        #expect(second.indexedAssetCount == first.indexedAssetCount)
+    }
+
     /// 第三个旧月总数不变但成员换人，开启和关闭都必须fresh重读；证书、旧GET退休及accepted真实目录一致。
     @Test(arguments: [false, true])
     func equalCountHistoricalMembersChangeWithThePolicy(_ initiallyEnabled: Bool) async throws {

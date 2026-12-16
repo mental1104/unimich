@@ -149,10 +149,10 @@ actor LibraryThumbnailCache {
         scope: MediaAccountScope,
         endpoint: URL,
         accessToken: String,
+        automatic: Bool = false,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
         try Task.checkCancellation()
-        let assets = Self.newestFirstForWarming(assets)
         let directory = rootURL
             .appending(path: scope.cacheNamespace, directoryHint: .isDirectory)
             .appending(path: MediaDerivative.thumbnail.rawValue, directoryHint: .isDirectory)
@@ -161,12 +161,7 @@ actor LibraryThumbnailCache {
         let eligibleIDs = Set(assets.map(\.id))
         let detailSource = assetDetails
         let transfer = transfers.map { TransferContext(queue: $0, scope: scope, endpoint: endpoint, accessToken: accessToken) }
-        let assetKeys = Set(assets.map { "\($0.id)|\($0.updatedAt.ISO8601Format())|\(Self.displayThumbnailFilename(assetID: $0.id, updatedAt: $0.updatedAt))" })
-        let currentExisting = existing.filter {
-            Self.isEditedDisplayRecord($0)
-                && assetKeys.contains("\($0.assetID)|\($0.sourceRevision)|\(URL(filePath: $0.relativeFileKey).lastPathComponent)")
-        }
-        let existingKeys = Set(currentExisting.map { "\($0.assetID)|\($0.sourceRevision)" })
+        let currentExisting = Self.matchingThumbnails(existing, assets: assets)
         var thumbnailIDs = Set(currentExisting.map(\.assetID))
         var metadataIDs = if assetDetails == nil {
             eligibleIDs
@@ -174,10 +169,9 @@ actor LibraryThumbnailCache {
             try await store.cachedAssetDetailIDs(scope: scope)
         }
         try Task.checkCancellation()
-        let pending = assets.filter {
-            !existingKeys.contains("\($0.id)|\($0.updatedAt.ISO8601Format())")
-                || !metadataIDs.contains($0.id)
-        }
+        let pending = Self.newestFirstForWarming(assets.filter {
+            !thumbnailIDs.contains($0.id) || !metadataIDs.contains($0.id)
+        })
         let existingBytes = currentExisting.reduce(Int64(0)) { $0 + $1.byteCount }
         var processedCount = 0
         var successfulBytes: Int64 = 0
@@ -198,14 +192,17 @@ actor LibraryThumbnailCache {
         lastProgressAt = Date()
 
         try await withThrowingTaskGroup(of: AssetCacheResult.self) { group in
+            // 自动补齐只保留较小的待传窗口，避免每张照片都重写数百个传输任务。
+            let windowSize = automatic ? min(12, LibraryTransferQueue.cacheLookAheadAssets) : LibraryTransferQueue.cacheLookAheadAssets
             var iterator = pending.makeIterator()
             var remaining: [LibraryIndexAssetRecord] = []
-            for _ in 0 ..< LibraryTransferQueue.cacheLookAheadAssets {
+            for _ in 0 ..< windowSize {
                 if let asset = iterator.next() {
                     remaining.append(asset)
                 }
             }
-            var lastPrefetchedCount = -LibraryTransferQueue.cacheLookAheadAssets
+            let refillInterval = min(16, windowSize / 2)
+            var lastPrefetchedCount = -refillInterval
             var inFlight = 0
             let owner = LibraryTransferOwner(scope: scope, endpoint: endpoint, accessToken: accessToken)
             while !remaining.isEmpty || inFlight > 0 {
@@ -213,8 +210,8 @@ actor LibraryThumbnailCache {
                 var receiptRevision: UInt64 = 0
                 var readyIDs: Set<String>?
                 if let transfers, !remaining.isEmpty {
-                    let window = Array(remaining.prefix(LibraryTransferQueue.cacheLookAheadAssets))
-                    if processedCount - lastPrefetchedCount >= 16 || inFlight == 0 {
+                    let window = remaining
+                    if processedCount - lastPrefetchedCount >= refillInterval || inFlight == 0 {
                         await transfers.prefetchCache(window, scope: scope, endpoint: endpoint,
                                                       thumbnailIDs: thumbnailIDs, metadataIDs: metadataIDs)
                         lastPrefetchedCount = processedCount
@@ -263,6 +260,13 @@ actor LibraryThumbnailCache {
                 }
                 failures.append(contentsOf: result.failures)
                 processedCount += 1
+                if automatic, processedCount < pending.count, processedCount.isMultiple(of: 8) {
+                    // 每批已落盘后才让出资源。温度升高时延长间隔，严重过热由控制器暂停。
+                    let nominal = ProcessInfo.processInfo.thermalState == .nominal
+                    try await Task.sleep(for: .milliseconds(nominal ? 500 : 1500))
+                }
+                let now = Date()
+                guard processedCount == pending.count || now.timeIntervalSince(lastProgressAt) >= 1 else { continue }
                 currentProgress = .init(
                     processedCount: processedCount,
                     pendingCount: pending.count,
@@ -273,15 +277,23 @@ actor LibraryThumbnailCache {
                     eligibleCount: assets.count,
                     failures: failures
                 )
-                let now = Date()
-                if processedCount == pending.count || now.timeIntervalSince(lastProgressAt) >= 1 {
-                    await progress?(currentProgress)
-                    lastProgressAt = now
-                }
+                await progress?(currentProgress)
+                lastProgressAt = now
             }
         }
         try Task.checkCancellation()
         return currentProgress
+    }
+
+    private nonisolated static func matchingThumbnails(_ records: [LibraryIndexDerivativeRecord],
+                                                       assets: [LibraryIndexAssetRecord]) -> [LibraryIndexDerivativeRecord]
+    {
+        let revisions = Dictionary(assets.lazy.map { ($0.id, $0.updatedAt) }, uniquingKeysWith: max)
+        return records.filter { record in
+            guard record.derivative == .thumbnail, record.isVerified, let date = revisions[record.assetID] else { return false }
+            return record.sourceRevision == date.ISO8601Format()
+                && URL(filePath: record.relativeFileKey).lastPathComponent == displayThumbnailFilename(assetID: record.assetID, updatedAt: date)
+        }
     }
 
     func cachedProgress(
@@ -305,11 +317,7 @@ actor LibraryThumbnailCache {
         derivatives: [LibraryIndexDerivativeRecord],
         metadataIDs: Set<String>? = nil
     ) -> WarmProgress {
-        let assetKeys = Set(assets.map { "\($0.id)|\($0.updatedAt.ISO8601Format())|\(Self.displayThumbnailFilename(assetID: $0.id, updatedAt: $0.updatedAt))" })
-        let currentExisting = derivatives.filter {
-            Self.isEditedDisplayRecord($0)
-                && assetKeys.contains("\($0.assetID)|\($0.sourceRevision)|\(URL(filePath: $0.relativeFileKey).lastPathComponent)")
-        }
+        let currentExisting = matchingThumbnails(derivatives, assets: assets)
         let thumbnailIDs = Set(currentExisting.map(\.assetID))
         let currentMetadataIDs = metadataIDs.map { $0.intersection(Set(assets.map(\.id))) }
             ?? thumbnailIDs

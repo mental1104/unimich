@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import SQLite3
 
-actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, PartnerTimelineCertificateStoring {
+actor SQLiteLibraryIndexStore: LibraryDeltaAccepting, LibraryIndexStoring, AlbumCatalogStoring, PartnerTimelineCertificateStoring {
     static let currentSchemaVersion = 2
     static let currentCacheSchemaVersion = 1
     private static let logger = Logger(subsystem: "io.github.ender-wang.Remmich", category: "AccountStorage")
@@ -10,6 +10,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
     private let layout: AccountStorageLayout
     private var connection: SQLiteConnection?
     private var activeNamespace: String?
+    private var detailUpdatesSincePrune = 0
     private var removedNamespaces: Set<String> = []
 
     init(databaseURL: URL? = nil) {
@@ -1397,6 +1398,20 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         expectedAssetCount: Int?,
         scope: MediaAccountScope
     ) async throws -> LibraryIndexGenerationCleanup {
+        try commitGeneration(generation, base: nil, retiredIDs: [], watermark: watermark, historicalCursor: historicalCursor,
+                             expectedAssetCount: expectedAssetCount, scope: scope)
+    }
+
+    func acceptDelta(_ generation: Int64, base: Int64, retiredIDs: Set<String>, watermark: Date?,
+                     historicalCursor: String?, expectedAssetCount: Int?, scope: MediaAccountScope) async throws -> LibraryIndexGenerationCleanup
+    {
+        try commitGeneration(generation, base: base, retiredIDs: retiredIDs, watermark: watermark, historicalCursor: historicalCursor,
+                             expectedAssetCount: expectedAssetCount, scope: scope)
+    }
+
+    private func commitGeneration(_ generation: Int64, base: Int64?, retiredIDs: Set<String>, watermark: Date?,
+                                  historicalCursor: String?, expectedAssetCount: Int?, scope: MediaAccountScope) throws -> LibraryIndexGenerationCleanup
+    {
         let database = try preparedDatabase(scope: scope)
         try requireBuildingGeneration(generation, scope: scope, database: database)
         let removedGenerations = try Int(database.scalarInt64(
@@ -1412,9 +1427,26 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             [.text(scope.cacheNamespace), .int64(generation)]
         ) ?? 0)
         try database.transaction {
+            let namespace = SQLiteValue.text(scope.cacheNamespace)
+            if let base {
+                guard try database.scalarInt64("SELECT accepted_generation FROM sync_state WHERE scope = ?", [namespace]) == base else {
+                    throw LibraryIndexStoreError.invalidGeneration(base)
+                }
+                for id in retiredIDs {
+                    try database.execute("DELETE FROM assets WHERE scope = ? AND generation = ? AND asset_id = ?",
+                                         [namespace, .int64(base), .text(id)])
+                }
+            }
+            // 暂存表此时仅含变化的行。先编码，再在同一事务内移交其余行，失败时旧代际完整回滚。
             for asset in try readAssets(scope: scope, generation: generation, database: database) {
                 try saveCanonicalAsset(asset.timelineAssetSummary, scope: scope, database: database)
             }
+            try Task.checkCancellation()
+            if let base {
+                try database.execute("UPDATE assets SET generation = ? WHERE scope = ? AND generation = ?",
+                                     [.int64(generation), namespace, .int64(base)])
+            }
+            try Task.checkCancellation()
             try database.execute(
                 "UPDATE generations SET state = 'accepted', completed_at = ? WHERE scope = ? AND generation = ?",
                 [.date(Date()), .text(scope.cacheNamespace), .int64(generation)]
@@ -1537,14 +1569,22 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             "SELECT EXISTS(SELECT 1 FROM generations WHERE scope = ? AND generation <> ? LIMIT 1)",
             [.text(scope.cacheNamespace), .int64(accepted)]
         ) == 1
+        // 中断的差量可能只有几行。先清理，再按实际空闲页决定是否值得重写整个数据库。
+        let cleanup = hasAbandonedGeneration ? try await finishMaintenance(scope: scope, compact: false) : nil
         let pageSize = try database.scalarInt64("PRAGMA page_size") ?? 0
         let pageCount = try database.scalarInt64("PRAGMA page_count") ?? 0
         let freePageCount = try database.scalarInt64("PRAGMA freelist_count") ?? 0
         let reclaimableBytes = pageSize * freePageCount
         let hasMaterialAmplification = reclaimableBytes >= 4_000_000
             && freePageCount * 5 >= pageCount
-        guard hasAbandonedGeneration || hasMaterialAmplification else { return nil }
-        return try await finishMaintenance(scope: scope, compact: true)
+        guard hasMaterialAmplification else { return cleanup }
+        let before = cleanup?.metadataBytesBefore ?? metadataFileBytes()
+        try Task.checkCancellation()
+        try database.execute("VACUUM")
+        try database.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return .init(removedGenerations: cleanup?.removedGenerations ?? 0, removedAssetRows: cleanup?.removedAssetRows ?? 0,
+                     removedGroupRows: cleanup?.removedGroupRows ?? 0, metadataBytesBefore: before,
+                     metadataBytesAfter: metadataFileBytes(), didCompact: true)
     }
 
     func snapshot(scope: MediaAccountScope) async throws -> LibraryIndexSnapshot? {
@@ -1882,8 +1922,12 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
                 ]
             )
             try reconcilePlaceAsset(detail.id, coordinate: PlaceCoordinate(latitude: detail.latitude, longitude: detail.longitude), scope: scope, database: database)
-            try pruneUnusedDetailStrings(scope: scope, database: database)
+            // 新增详情不会产生孤立字符串；批量回收替换详情留下的旧值。
+            if detailUpdatesSincePrune >= 511 {
+                try pruneUnusedDetailStrings(scope: scope, database: database)
+            }
         }
+        detailUpdatesSincePrune = (detailUpdatesSincePrune + 1) % 512
     }
 
     func clearAssetDetails(scope: MediaAccountScope) async throws {
@@ -2617,6 +2661,7 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
         try prepareSchema(opened)
         try prepareCacheSchema(opened)
         connection = opened
+        detailUpdatesSincePrune = 0
         activeNamespace = namespace
         return opened
     }
@@ -3056,14 +3101,14 @@ actor SQLiteLibraryIndexStore: LibraryIndexStoring, AlbumCatalogStoring, Partner
             """
             DELETE FROM cache.asset_detail_strings
             WHERE scope = ? AND id NOT IN (
-                SELECT mime_type_id FROM cache.asset_details WHERE scope = ?
+                SELECT value FROM (SELECT mime_type_id AS value FROM cache.asset_details WHERE scope = ?
                 UNION SELECT camera_make_id FROM cache.asset_details WHERE scope = ?
                 UNION SELECT camera_model_id FROM cache.asset_details WHERE scope = ?
                 UNION SELECT lens_model_id FROM cache.asset_details WHERE scope = ?
                 UNION SELECT exposure_time_id FROM cache.asset_details WHERE scope = ?
                 UNION SELECT city_id FROM cache.asset_details WHERE scope = ?
                 UNION SELECT state_id FROM cache.asset_details WHERE scope = ?
-                UNION SELECT country_id FROM cache.asset_details WHERE scope = ?
+                UNION SELECT country_id FROM cache.asset_details WHERE scope = ?) WHERE value IS NOT NULL
             )
             """,
             Array(repeating: .text(scope.cacheNamespace), count: 9)

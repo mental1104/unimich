@@ -1425,6 +1425,12 @@ final class LibraryIndexController {
                     await publishAcceptedBootstrapIfNeeded(snapshot, scope: scope, runID: currentRunID)
                 }
                 while result.hasMoreHistory, !pendingAssetRefresh, result.deferredBucketReadCount == 0, !Task.isCancelled, !refreshOnly {
+                    // 近期照片已可浏览。温度升高时在持久检查点之间退让，不中断事务。
+                    let conditions = resourceConditions()
+                    if conditions.thermalState != .nominal || conditions.lowPowerMode {
+                        try await Task.sleep(for: .seconds(conditions.waitReason == nil ? 2 : 10))
+                        guard currentRunID == runID, !pendingAssetRefresh else { break }
+                    }
                     await Task.yield()
                     result = try await synchronizer.resumeHistorical(scope: scope, progress: progress)
                     try await validateDateContext?()
@@ -1433,14 +1439,8 @@ final class LibraryIndexController {
                 }
                 guard currentRunID == runID else { return }
                 if !refreshOnly, !pendingAssetRefresh {
-                    let maintenance = try await store.finishMaintenance(
-                        scope: scope,
-                        compact: true
-                    )
+                    _ = try await store.finishMaintenanceIfNeeded(scope: scope)
                     guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
-                    Self.logger.info(
-                        "Library index maintenance finished removedGenerations=\(maintenance.removedGenerations) removedAssets=\(maintenance.removedAssetRows) removedGroups=\(maintenance.removedGroupRows) compacted=\(maintenance.didCompact) bytesBefore=\(maintenance.metadataBytesBefore) bytesAfter=\(maintenance.metadataBytesAfter)"
-                    )
                     publish(result, force: true)
                     let report = try await store.storageReport(scope: scope)
                     guard currentRunID == runID, self.scope == scope, !Task.isCancelled else { return }
@@ -1808,6 +1808,7 @@ final class LibraryIndexController {
                         scope: scope,
                         endpoint: endpoint,
                         accessToken: accessToken,
+                        automatic: !manual,
                         progress: progress
                     )
                 }

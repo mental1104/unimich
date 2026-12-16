@@ -352,6 +352,30 @@ struct LibraryIndexStoreTests {
         #expect(try await store.snapshot(scope: scope)?.groups.count == 1)
     }
 
+    @Test func deltaCommitRetainsUntouchedAssetsAndRejectsStaleBases() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let scope = Self.scope(userID: "delta")
+        let first = try await store.beginGeneration(scope: scope)
+        try await store.upsert(assets: [Self.asset(id: "retained"), Self.asset(id: "retired")], generation: first, scope: scope)
+        _ = try await store.acceptGeneration(first, watermark: nil, historicalCursor: nil, expectedAssetCount: 2, scope: scope)
+        let second = try await store.beginReconciliation(scope: scope)
+        try await store.upsert(assets: [Self.asset(id: "new")], generation: second, scope: scope)
+        #expect(try await store.snapshot(scope: scope)?.generation == first)
+        _ = try await store.acceptDelta(second, base: first, retiredIDs: ["retired"], watermark: nil,
+                                        historicalCursor: nil, expectedAssetCount: 2, scope: scope)
+        let third = try await store.beginReconciliation(scope: scope)
+        await #expect(throws: LibraryIndexStoreError.self) {
+            _ = try await store.acceptDelta(third, base: first, retiredIDs: ["retained"], watermark: nil,
+                                            historicalCursor: nil, expectedAssetCount: 1, scope: scope)
+        }
+        let cold = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        let snapshot = try await cold.snapshot(scope: scope)
+        #expect(snapshot?.generation == second)
+        #expect(snapshot?.assets.map(\.id).sorted() == ["new", "retained"])
+    }
+
     @Test func promotionAndMaintenanceKeepOnlyAcceptedGenerationData() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanup() }
@@ -390,8 +414,7 @@ struct LibraryIndexStoreTests {
         #expect(try await store.snapshot(scope: scope)?.assets.map(\.id) == ["first", "second"])
 
         let abandoned = try await store.beginGeneration(scope: scope)
-        // Reclaim actual asset pages; a tiny row-only fixture cannot promise a
-        // monotonic file size after VACUUM repacks the enlarged schema/indexes.
+        // 少量遗留记录只清理，不应触发整库重写。显式压缩仍应可用。
         try await store.upsert(
             assets: (0 ..< 256).map { Self.asset(id: "abandoned-\($0)") },
             generation: abandoned,
@@ -402,8 +425,11 @@ struct LibraryIndexStoreTests {
         )
         #expect(maintenance.removedGenerations == 1)
         #expect(maintenance.removedAssetRows == 258)
-        #expect(maintenance.metadataBytesAfter <= maintenance.metadataBytesBefore)
-        #expect(maintenance.didCompact)
+        #expect(!maintenance.didCompact)
+        #expect(try await store.finishMaintenanceIfNeeded(scope: scope) == nil)
+        let compacted = try await store.finishMaintenance(scope: scope, compact: true)
+        #expect(compacted.didCompact)
+        #expect(compacted.metadataBytesAfter <= maintenance.metadataBytesBefore)
         #expect(try await store.snapshot(scope: scope)?.generation == second)
         #expect(try await store.snapshot(scope: scope)?.assets.map(\.id) == ["first", "second"])
     }
@@ -460,6 +486,38 @@ struct LibraryIndexStoreTests {
         #expect(remaining.map(\.namespace) == [second.cacheNamespace])
         #expect(try await store.snapshot(scope: second)?.assets.map(\.id) == ["second"])
         #expect(try await store.snapshot(scope: second)?.derivatives.count == 1)
+    }
+
+    @Test func detailCleanupBatchesWritesAndIgnoresNullReferences() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let scope = Self.scope(userID: "detail-batch")
+        let store = SQLiteLibraryIndexStore(databaseURL: fixture.databaseURL)
+        func detail(_ make: String) -> AssetDetail {
+            .init(id: "asset", capturedAt: Date(timeIntervalSince1970: 100), originalFileName: "fixture.jpg",
+                  originalMimeType: nil, width: nil, height: nil, description: nil, cameraMake: make, cameraModel: nil,
+                  lensModel: nil, fileSizeBytes: nil, iso: nil, focalLength: nil, aperture: nil, exposureTime: nil,
+                  latitude: nil, longitude: nil, city: nil, state: nil, country: nil)
+        }
+        try await store.upsert(assetDetail: detail("old"), scope: scope)
+        let files = await store.databaseFiles(scope: scope)
+        var handle: OpaquePointer?
+        try #require(sqlite3_open_v2(files.cache.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        func count() throws -> Int32 {
+            var statement: OpaquePointer?
+            try #require(sqlite3_prepare_v2(handle, "SELECT COUNT(*) FROM asset_detail_strings", -1, &statement, nil) == SQLITE_OK)
+            defer { sqlite3_finalize(statement) }
+            try #require(sqlite3_step(statement) == SQLITE_ROW)
+            return sqlite3_column_int(statement, 0)
+        }
+        for _ in 1 ..< 511 {
+            try await store.upsert(assetDetail: detail("new"), scope: scope)
+        }
+        #expect(try count() == 2)
+        try await store.upsert(assetDetail: detail("new"), scope: scope)
+        #expect(try count() == 1)
+        #expect(try await store.cachedAssetDetail(id: "asset", scope: scope)?.cameraMake == "new")
     }
 
     @Test func persistsRichAssetDetailPerAccount() async throws {

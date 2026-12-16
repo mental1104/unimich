@@ -36,6 +36,12 @@ nonisolated struct LibraryIndexProgress: Sendable {
     let expectedAssetCount: Int
 }
 
+/// 只有支持在提交事务中移交未变化行的存储才使用差量暂存。
+nonisolated protocol LibraryDeltaAccepting: Sendable {
+    func acceptDelta(_ generation: Int64, base: Int64, retiredIDs: Set<String>, watermark: Date?,
+                     historicalCursor: String?, expectedAssetCount: Int?, scope: MediaAccountScope) async throws -> LibraryIndexGenerationCleanup
+}
+
 actor LibraryIndexSynchronizer {
     private let source: any TimelineReading
     private let store: any LibraryIndexStoring
@@ -59,10 +65,9 @@ actor LibraryIndexSynchronizer {
         validateContext: (@Sendable () async throws -> Void)? = nil,
         progress: (@Sendable (LibraryIndexProgress) async -> Void)? = nil
     ) async throws -> LibraryIndexSyncResult {
-        let snapshot = try await store.snapshot(scope: scope)
-        return try await synchronize(
+        try await synchronize(
             scope: scope,
-            mode: snapshot == nil ? .recent : .incremental,
+            mode: .incremental,
             fullReconciliation: false,
             recentOnly: recentOnly,
             dateProjections: dateProjections,
@@ -106,7 +111,7 @@ actor LibraryIndexSynchronizer {
     /// scope隔离持久数据，fullReconciliation决定是否复制旧代际，recentOnly限制普通选择，progress报告读取进度。
     private func synchronize(
         scope: MediaAccountScope,
-        mode: LibraryIndexSyncMode,
+        mode requestedMode: LibraryIndexSyncMode,
         fullReconciliation: Bool,
         recentOnly: Bool = false,
         dateProjections: [AssetMetadataDateProjection] = [],
@@ -117,6 +122,7 @@ actor LibraryIndexSynchronizer {
         try await validateContext?()
         try await store.prepare(scope: scope)
         let previous = try await store.snapshot(scope: scope)
+        let mode: LibraryIndexSyncMode = requestedMode == .incremental && previous == nil ? .recent : requestedMode
         guard previous?.syncState.isPaused != true else {
             guard dateProjections.isEmpty else { throw AssetMetadataError.dateRefreshUnavailable }
             return .init(
@@ -144,6 +150,7 @@ actor LibraryIndexSynchronizer {
             let partnerPolicy: PartnerTimelinePolicy?
             var forceFreshAllMonths = false
             var forceFreshAcceptedMonths = false
+            var completeCertificate = false
             var needsFreshPartnerRead = false
             var canRetainIncompleteMonths = false
             var canPublishFreshIncompleteMonths = false
@@ -154,6 +161,7 @@ actor LibraryIndexSynchronizer {
                 try current.validate(scope: scope); try await validateContext?()
                 let certificate = try await certificateStore.loadPartnerTimelineCertificate(scope: scope)
                 try await validateContext?()
+                completeCertificate = certificate?.matches(generation: previous?.generation, policy: current, scope: scope) == true
                 needsFreshPartnerRead = certificate?.allowsIncrementalReuse(generation: previous?.generation, policy: current, scope: scope) != true
                 if !needsFreshPartnerRead {
                     incompleteBucketKeys = Set(certificate?.incompleteBucketKeys ?? [])
@@ -239,10 +247,11 @@ actor LibraryIndexSynchronizer {
                 try Task.checkCancellation()
                 var assets = try await reader.assets(in: summary.id, query: .init())
                 try await validateContext?()
+                let month = MonthCheck(summary.id)
                 if usesOrdinaryReader, partnerPolicy != nil,
                    assets.count != summary.assetCount,
                    Set(assets.map { $0.id.lowercased() }).count == assets.count,
-                   assets.allSatisfy({ Self.belongsToMonth($0.captureLocalDate, bucket: summary.id) }),
+                   assets.allSatisfy({ month.contains($0.captureLocalDate) }),
                    let provider = source as? any ManagementTimelineProviding
                 {
                     // 普通队列可能重放较旧的月成员，但摘要已经更新。只对这个数量不一致的响应绕过缓存复核一次。
@@ -256,7 +265,7 @@ actor LibraryIndexSynchronizer {
                 }
                 if forcedKeys.contains(summary.id.rawValue) || partnerPolicy != nil {
                     let uniqueIDCount = Set(assets.map { $0.id.lowercased() }).count
-                    let wrongMonthCount = assets.count { !Self.belongsToMonth($0.captureLocalDate, bucket: summary.id) }
+                    let wrongMonthCount = assets.count { !month.contains($0.captureLocalDate) }
                     guard assets.count == summary.assetCount,
                           uniqueIDCount == assets.count,
                           wrongMonthCount == 0
@@ -294,7 +303,9 @@ actor LibraryIndexSynchronizer {
                         }
                         throw AssetMetadataError.dateProjectionChanged
                     }
-                    dateMembers.append(contentsOf: assets)
+                    if !dateProjections.isEmpty {
+                        dateMembers.append(contentsOf: assets)
+                    }
                 }
                 verifiedBucketReadCount += 1
                 incompleteBucketKeys.remove(summary.id.rawValue)
@@ -315,6 +326,30 @@ actor LibraryIndexSynchronizer {
                 let matches = dateMembers.filter { $0.id.lowercased() == projection.assetID.lowercased() }
                 guard matches.count == 1 else { throw AssetMetadataError.dateAssetNotVisible }
                 guard projection.matches(matches[0]) else { throw AssetMetadataError.dateProjectionChanged }
+            }
+
+            // 完整索引仅在前后权限一致、月份数量及本轮内容均未变时复用，不能将部分索引升级为完整。
+            if mode == .incremental, usesOrdinaryReader, completeCertificate, deferredBucketReadCount == 0,
+               let previous, previous.syncState.historicalCursor == nil, previous.syncState.lastError == nil,
+               previous.syncState.expectedAssetCount == expectedCount, previous.assets.count == expectedCount,
+               let partnerPolicy, let policyReader, let certificateStore,
+               removedBuckets.isEmpty, acceptedBuckets.count == summaries.count,
+               summaries.allSatisfy({ acceptedBuckets[$0.id.rawValue]?.count == $0.assetCount }),
+               replacements.allSatisfy({ Set(acceptedBuckets[$0.key] ?? []) == Set($0.value) })
+            {
+                let after = try await policyReader.partnerTimelinePolicy(scope: scope)
+                try after.validate(scope: scope)
+                guard after == partnerPolicy,
+                      try await certificateStore.loadPartnerTimelineCertificate(scope: scope)?
+                          .matches(generation: previous.generation, policy: after, scope: scope) == true
+                else { throw PartnerTimelinePolicyError.changedPolicy }
+                try await validateContext?()
+                try Task.checkCancellation()
+                return .init(mode: mode, generation: previous.generation, indexedAssetCount: previous.assets.count,
+                             indexedPhotoCount: progressCounts.indexedPhotoCount, indexedVideoCount: progressCounts.indexedVideoCount,
+                             expectedAssetCount: expectedCount, hasMoreHistory: false,
+                             cleanup: .init(generation: previous.generation, removedGenerations: 0, removedAssetRows: 0, removedGroupRows: 0),
+                             appliedPartnerPolicy: after)
             }
 
             // 串行完整月仍可能在并发迁移中重复非目标资产；先核全局唯一，避免SQLite覆盖行而groups重复计数。
@@ -361,24 +396,46 @@ actor LibraryIndexSynchronizer {
             // accepted generation until every selected response is available.
             try Task.checkCancellation()
             try await validateContext?()
-            let generation = if fullReconciliation {
+            // 只比较本轮触及的月份。保留原代际直到权限复核完成，跨月移动按资产 ID 合并。
+            let deltaStore = !fullReconciliation && previous != nil ? store as? any LibraryDeltaAccepting : nil
+            var retiredIDs = Set<String>()
+            var changes = [LibraryIndexAssetRecord]()
+            if deltaStore != nil {
+                var old = [String: LibraryIndexAssetRecord]()
+                for key in replacements.keys {
+                    for record in acceptedBuckets[key] ?? [] {
+                        old[record.id] = record
+                    }
+                }
+                for record in replacements.values.joined() where old[record.id] != record {
+                    changes.append(record)
+                }
+                retiredIDs = Set(old.keys)
+                for record in replacements.values.joined() where old[record.id] == record {
+                    retiredIDs.remove(record.id)
+                }
+            }
+            let generation = if fullReconciliation || deltaStore != nil {
                 try await store.beginReconciliation(scope: scope)
             } else {
                 try await store.beginGeneration(scope: scope)
             }
-            try await store.removeAssets(
-                in: Set(replacements.keys),
-                generation: generation,
-                scope: scope
-            )
-            for records in replacements.values {
-                try await store.upsert(assets: records, generation: generation, scope: scope)
+            if deltaStore != nil {
+                try await store.upsert(assets: changes, generation: generation, scope: scope)
+            } else {
+                try await store.removeAssets(in: Set(replacements.keys), generation: generation, scope: scope)
+                for records in replacements.values {
+                    try await store.upsert(assets: records, generation: generation, scope: scope)
+                }
             }
             let stagedAssets = verifiedDateAssets ?? mergedAssets(
                 previous: fullReconciliation ? nil : previous,
                 replacing: replacements
             )
-            let stagedCounts = Dictionary(grouping: stagedAssets, by: \.bucketKey).mapValues(\.count)
+            var stagedCounts = [String: Int]()
+            for asset in stagedAssets {
+                stagedCounts[asset.bucketKey, default: 0] += 1
+            }
             incompleteBucketKeys.formIntersection(serverBucketKeys)
             let hasPendingBucketChanges = !incompleteBucketKeys.isEmpty || deferredBucketReadCount > 0 || (recentOnly && summaries.contains {
                 stagedCounts[$0.id.rawValue, default: 0] != $0.assetCount
@@ -389,7 +446,7 @@ actor LibraryIndexSynchronizer {
                 scope: scope
             )
             let nextCursor = fullReconciliation ? nil : summaries
-                .first { !Set(stagedAssets.map(\.bucketKey)).contains($0.id.rawValue) }?
+                .first { stagedCounts[$0.id.rawValue] == nil }?
                 .id.rawValue
             // 伙伴偏好在月读取期间改变时，暂存数据也不能accept；完全索引的证书先绑定新generation原子保存。
             // 崩溃若发生在accept前，证书与旧accepted代际不符，冷启动必强制重读，而不是丢失内存dirty标记。
@@ -422,13 +479,15 @@ actor LibraryIndexSynchronizer {
             try Task.checkCancellation()
             try await validateContext?()
             try Task.checkCancellation()
-            let cleanup = try await store.acceptGeneration(
-                generation,
-                watermark: stagedAssets.map(\.updatedAt).max(),
-                historicalCursor: nextCursor,
-                expectedAssetCount: expectedCount,
-                scope: scope
-            )
+            let watermark = stagedAssets.lazy.map(\.updatedAt).max()
+            let cleanup: LibraryIndexGenerationCleanup = if let deltaStore, let previous {
+                try await deltaStore.acceptDelta(generation, base: previous.generation, retiredIDs: retiredIDs,
+                                                 watermark: watermark, historicalCursor: nextCursor,
+                                                 expectedAssetCount: expectedCount, scope: scope)
+            } else {
+                try await store.acceptGeneration(generation, watermark: watermark, historicalCursor: nextCursor,
+                                                 expectedAssetCount: expectedCount, scope: scope)
+            }
             try await store.setLastError(deferredBucketReadCount > 0 ? Self.message(for: PartnerTimelinePolicyError.incompleteMonths) : nil, scope: scope)
             return .init(
                 mode: mode,
@@ -454,11 +513,21 @@ actor LibraryIndexSynchronizer {
     }
 
     /// date是实际成员的墙上日期；只在现有桶的UTC年月内接受完整替换，不自造桶或改变过滤范围。
-    private static func belongsToMonth(_ date: Date, bucket: TimelineBucketID) -> Bool {
-        guard date.timeIntervalSinceReferenceDate.isFinite, let start = bucket.displayDate else { return false }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        return calendar.dateComponents([.year, .month], from: date) == calendar.dateComponents([.year, .month], from: start)
+    private struct MonthCheck {
+        let calendar: Calendar
+        let target: DateComponents?
+
+        init(_ bucket: TimelineBucketID) {
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(secondsFromGMT: 0)!
+            calendar = utc
+            target = bucket.displayDate.map { utc.dateComponents([.year, .month], from: $0) }
+        }
+
+        func contains(_ date: Date) -> Bool {
+            guard date.timeIntervalSinceReferenceDate.isFinite, let target else { return false }
+            return calendar.dateComponents([.year, .month], from: date) == target
+        }
     }
 
     private func bucketsToFetch(
@@ -477,7 +546,18 @@ actor LibraryIndexSynchronizer {
             return Array(summaries.prefix(batchSize))
         case .historical:
             let indexed = Set(previous?.assets.map(\.bucketKey) ?? [])
-            return Array(summaries.filter { !indexed.contains($0.id.rawValue) }.prefix(batchSize))
+            let missing = summaries.filter { !indexed.contains($0.id.rawValue) }
+            // 大目录补齐稀疏历史时合并小月，摊薄目录构建成本。首屏和显式自定义批量仍按原约定。
+            var batch = Array(missing.prefix(batchSize))
+            if batchSize == 2, let previous, previous.assets.count >= 10000 {
+                var count = batch.reduce(0) { $0 + $1.assetCount }
+                for month in missing.dropFirst(batchSize).prefix(10) {
+                    guard count + month.assetCount <= 3000 else { break }
+                    count += month.assetCount
+                    batch.append(month)
+                }
+            }
+            return batch
         case .incremental:
             let indexedCounts = Dictionary(grouping: previous?.assets ?? [], by: \.bucketKey)
                 .mapValues(\.count)
