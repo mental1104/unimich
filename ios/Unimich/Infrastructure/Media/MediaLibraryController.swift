@@ -52,6 +52,12 @@ final class MediaLibraryController {
     /// 登录会话代际不随同账号的地址重检变化；账号、凭证或登出会退休旧查看器。
     private(set) var playbackSessionGeneration = UUID()
     @ObservationIgnored let thumbnailEngine = ThumbnailEngine()
+    @ObservationIgnored private(set) var lastTimelineMovement: CFTimeInterval = -.infinity
+
+    func noteTimelineMovement(at time: CFTimeInterval) {
+        lastTimelineMovement = time
+    }
+
     private(set) var pipeline: ImagePipeline?
     private(set) var downloadService: MediaDownloadService?
     private let imageDataLoader: (any DataLoading)?

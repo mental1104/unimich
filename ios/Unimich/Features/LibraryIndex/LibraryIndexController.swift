@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OSLog
+import UIKit
 
 @MainActor
 @Observable
@@ -1777,6 +1778,39 @@ final class LibraryIndexController {
         }
     }
 
+    /// 每批最多四项。未知电源按电池处理，轻微升温时即使接电也降速。
+    nonisolated static func automaticCacheDelay(externalPower: Bool, thermal: ProcessInfo.ThermalState,
+                                                visibleDemand: Int, idleSeconds: TimeInterval, afterBatch: Bool) -> Duration
+    {
+        if visibleDemand > 0 || idleSeconds < 2 {
+            return .seconds(2)
+        }
+        guard afterBatch else { return .zero }
+        guard thermal == .nominal else { return .seconds(2) }
+        return externalPower ? .milliseconds(250) : .seconds(1)
+    }
+
+    private func waitForAutomaticCache(run: UInt64, afterBatch: Bool) async throws {
+        var needsInterval = afterBatch
+        while true {
+            try Task.checkCancellation()
+            guard warmingRunID == run else { throw CancellationError() }
+            let conditions = resourceConditions()
+            if conditions.waitReason != nil {
+                resourceConditionsChanged(isAppActive: true)
+                throw CancellationError()
+            }
+            let power = UIDevice.current.batteryState
+            let delay = Self.automaticCacheDelay(externalPower: power == .charging || power == .full,
+                                                 thermal: conditions.thermalState, visibleDemand: media?.thumbnailEngine.visibleDemand ?? 0,
+                                                 idleSeconds: CACurrentMediaTime() - (media?.lastTimelineMovement ?? -.infinity),
+                                                 afterBatch: needsInterval)
+            guard delay > .zero else { return }
+            try await Task.sleep(for: delay)
+            needsInterval = false
+        }
+    }
+
     private func warmThumbnails(manual: Bool = false, rebuild: Bool = false, resetTransfers: Bool = false) {
         refreshPlaces(onlyIfNeeded: true)
         guard !backgroundRefreshOnly, warmingTask == nil, thumbnailWarmingEnabled || manual, !thumbnailWarmingPaused else { return }
@@ -1831,7 +1865,27 @@ final class LibraryIndexController {
         warmingTask = Task(priority: .utility) { [weak self] in
             guard let self, currentWarmingRunID == warmingRunID, !Task.isCancelled, self.scope == scope else { return }
             let startedAt = runStartedAt
+            let automatic = !manual && !rebuild
+            let monitor = automatic && !UIDevice.current.isBatteryMonitoringEnabled
+            if monitor {
+                UIDevice.current.isBatteryMonitoringEnabled = true
+            }
+            defer {
+                if monitor {
+                    UIDevice.current.isBatteryMonitoringEnabled = false
+                }
+            }
+            let pacing: LibraryThumbnailCache.AutomaticPacing = { [weak self] afterBatch in
+                guard let self else { throw CancellationError() }
+                try await waitForAutomaticCache(run: currentWarmingRunID, afterBatch: afterBatch)
+            }
             do {
+                if automatic {
+                    if timelineWindows[.photos] != nil {
+                        try await Task.sleep(for: .seconds(3))
+                    }
+                    try await pacing(false)
+                }
                 if resetTransfers {
                     await transfers?.invalidate(namespace: scope.cacheNamespace, lane: "cache")
                 }
@@ -1850,7 +1904,7 @@ final class LibraryIndexController {
                     let cursor = (saved?["generation"] as? NSNumber)?.int64Value == generation ? saved?["id"] as? String : nil
                     finalProgress = try await cache.warmPages(database: store, scope: scope, generation: generation,
                                                               total: indexedAssetCount, endpoint: endpoint, accessToken: accessToken,
-                                                              resumeAfter: cursor, checkpoint: { [weak self] id in
+                                                              resumeAfter: cursor, automaticPacing: pacing, checkpoint: { [weak self] id in
                                                                   await self?.checkpointCache(id, key: key, generation: generation, run: currentWarmingRunID)
                                                               }, progress: progress)
                 } else {
@@ -1900,7 +1954,7 @@ final class LibraryIndexController {
                             scope: scope,
                             endpoint: endpoint,
                             accessToken: accessToken,
-                            automatic: !manual,
+                            automaticPacing: automatic ? pacing : nil,
                             progress: progress
                         )
                     }

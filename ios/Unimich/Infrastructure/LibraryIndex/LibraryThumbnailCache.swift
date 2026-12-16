@@ -142,6 +142,8 @@ actor LibraryThumbnailCache {
         self.rootURL = rootURL ?? Self.defaultRootURL
     }
 
+    typealias AutomaticPacing = @MainActor @Sendable (_ afterBatch: Bool) async throws -> Void
+
     /// assets为当前索引资产，scope隔离账户，endpoint/accessToken为已验证下载通道，progress报告已完成图/元数据对。
     /// 返回本轮统计；旧展示语义的文件不算完成，但不会隐式删除旧文件或修改原片。
     func warm(
@@ -149,7 +151,7 @@ actor LibraryThumbnailCache {
         scope: MediaAccountScope,
         endpoint: URL,
         accessToken: String,
-        automatic: Bool = false,
+        automaticPacing: AutomaticPacing? = nil,
         page: TimelineIndexOpeningWindow? = nil,
         progress: (@Sendable (WarmProgress) async -> Void)? = nil
     ) async throws -> WarmProgress {
@@ -204,14 +206,17 @@ actor LibraryThumbnailCache {
         lastProgressAt = Date()
 
         try await withThrowingTaskGroup(of: AssetCacheResult.self) { group in
-            // 自动补齐只保留较小的待传窗口，避免每张照片都重写数百个传输任务。
-            let windowSize = automatic ? min(12, LibraryTransferQueue.cacheLookAheadAssets) : LibraryTransferQueue.cacheLookAheadAssets
+            // 自动缓存不滚动补队列。先提交本批回执，再检查浏览状态，避免等待时仍有新下载。
+            let windowSize = automaticPacing == nil ? LibraryTransferQueue.cacheLookAheadAssets : 4
             var iterator = pending.makeIterator()
             var remaining: [LibraryIndexAssetRecord] = []
             for _ in 0 ..< windowSize {
                 if let asset = iterator.next() {
                     remaining.append(asset)
                 }
+            }
+            if !remaining.isEmpty {
+                try await automaticPacing?(false)
             }
             let refillInterval = min(16, windowSize / 2)
             var lastPrefetchedCount = -refillInterval
@@ -251,7 +256,7 @@ actor LibraryThumbnailCache {
                 guard let result = try await group.next() else { break }
                 try Task.checkCancellation()
                 inFlight -= 1
-                if let asset = iterator.next() {
+                if automaticPacing == nil, let asset = iterator.next() {
                     remaining.append(asset)
                 }
                 if let record = result.thumbnailRecord {
@@ -281,10 +286,12 @@ actor LibraryThumbnailCache {
                 }
                 failures.append(contentsOf: result.failures)
                 processedCount += 1
-                if automatic, processedCount < pending.count, processedCount.isMultiple(of: 8) {
-                    // 每批已落盘后才让出资源。温度升高时延长间隔，严重过热由控制器暂停。
-                    let nominal = ProcessInfo.processInfo.thermalState == .nominal
-                    try await Task.sleep(for: .milliseconds(nominal ? 500 : 1500))
+                if let automaticPacing, inFlight == 0, remaining.isEmpty, processedCount < pending.count {
+                    try await automaticPacing(true)
+                    for _ in 0 ..< windowSize {
+                        guard let asset = iterator.next() else { break }
+                        remaining.append(asset)
+                    }
                 }
                 let now = Date()
                 guard processedCount == pending.count || now.timeIntervalSince(lastProgressAt) >= 1 else { continue }
@@ -309,6 +316,7 @@ actor LibraryThumbnailCache {
     /// 断点只决定起读位置，不能作为完成证明。到达末尾再核对起点之前的页。
     func warmPages(database: SQLiteLibraryIndexStore, scope: MediaAccountScope, generation: Int64,
                    total: Int, endpoint: URL, accessToken: String, resumeAfter: String?,
+                   automaticPacing: @escaping AutomaticPacing,
                    checkpoint: @Sendable (String?) async -> Void,
                    progress: @escaping @Sendable (WarmProgress) async -> Void) async throws -> WarmProgress
     {
@@ -320,6 +328,7 @@ actor LibraryThumbnailCache {
         var failures: [ThumbnailFailure] = []
         var lastProgress = Date.distantPast
         while scanned < total {
+            try await automaticPacing(false)
             try Task.checkCancellation()
             let page = try await database.cachePage(scope: scope, generation: generation, afterID: cursor)
             guard !page.assets.isEmpty else {
@@ -330,7 +339,7 @@ actor LibraryThumbnailCache {
             }
             let assets = Array(page.assets.prefix(total - scanned))
             let result = try await warm(assets: assets, scope: scope, endpoint: endpoint, accessToken: accessToken,
-                                        automatic: true, page: page)
+                                        automaticPacing: automaticPacing, page: page)
             { [processed, scanned, paired, thumbnails, details, bytes] partial in
                 guard partial.processedCount > 0, partial.processedCount < partial.pendingCount else { return }
                 await progress(.init(processedCount: processed + partial.processedCount,
@@ -358,7 +367,11 @@ actor LibraryThumbnailCache {
                 lastProgress = Date()
             }
             if scanned < total {
-                try await Task.sleep(for: .milliseconds(result.processedCount == 0 ? 40 : 500))
+                if result.processedCount == 0 {
+                    try await Task.sleep(for: .milliseconds(40))
+                } else {
+                    try await automaticPacing(true)
+                }
             }
         }
         guard try await database.syncState(scope: scope).acceptedGeneration == generation else { throw CancellationError() }

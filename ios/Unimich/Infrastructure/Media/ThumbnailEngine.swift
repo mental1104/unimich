@@ -47,7 +47,7 @@ import Nuke
     private var running = 0
     var visibleDemandChanged: ((Int) -> Void)?
     private var publishedVisibleDemand = 0
-    private var visibleDemand = 0
+    private(set) var visibleDemand = 0
 
     private func publishVisibleDemand() {
         let count = visibleDemand

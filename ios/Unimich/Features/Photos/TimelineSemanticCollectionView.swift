@@ -3579,6 +3579,9 @@ final class TimelineSemanticCollectionController: UIViewController, UICollection
         #endif
         guard !isInstalling, gesture == nil, animator == nil, input?.isActive == true else { return }
         let now = CACurrentMediaTime()
+        if scrollView.contentOffset.y != lastOffset {
+            input?.media.noteTimelineMovement(at: now)
+        }
         if let previous = scrollSampleTimestamp, now > previous {
             scrollVelocity = (scrollView.contentOffset.y - lastOffset) / (now - previous)
         }
