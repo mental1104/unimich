@@ -9,8 +9,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -234,6 +236,103 @@ func TestPendingCorrectionDatabase(t *testing.T) {
 			t.Fatalf("unexpected iPhone fingerprint for matching checksum=%v: %v", match, err)
 		}
 	}
+	t.Run("independent same-stem asset", func(t *testing.T) {
+		const peer = "08000000-0000-4000-8000-000000000008"
+		const peerBackup = "09000000-0000-4000-8000-000000000009"
+		const impostor = "0a000000-0000-4000-8000-00000000000a"
+		from, to := filepath.Join(inbox, prefix+screenshot), filepath.Join(target, prefix+screenshot)
+		peerPath := strings.TrimSuffix(from, filepath.Ext(from)) + ".mp4"
+		add(asset, from)
+		write(peerPath)
+		request := domain.PendingCorrection{AssetID: asset, Action: "directory"}
+		if _, e := store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("unregistered peer accepted: %v", e)
+		}
+		add(peer, peerPath)
+		var peerBody []byte
+		for n := 0; ; n++ {
+			peerBody = []byte(fmt.Sprintf("independent peer %d", n))
+			sum := sha256.Sum256(peerBody)
+			if bytes.Contains(sum[:], []byte{0}) {
+				break
+			}
+		}
+		if e := os.WriteFile(peerPath, peerBody, 0600); e != nil {
+			t.Fatal(e)
+		}
+		peerSHA1, peerSHA256 := sha1.Sum(peerBody), sha256.Sum256(peerBody)
+		exec(`UPDATE asset SET type='VIDEO',"contentChecksum"=$2 WHERE id=$1`, peer, peerSHA1[:])
+		seedIndex(peer, peerPath)
+		exec(`UPDATE fork_content_index SET "fileSHA1"=$2,"fileSHA256"=$3 WHERE "assetId"=$1`, peer, peerSHA1[:], peerSHA256[:])
+		peerSnapshot := filepath.Join(root, "peer-snapshot.mp4")
+		if e := os.WriteFile(peerSnapshot, peerBody, 0600); e != nil {
+			t.Fatal(e)
+		}
+		exec(`INSERT INTO fork_iphone_source_snapshot VALUES($1,$2,$3,'fixture')`, peer, peerSHA1[:], peerSnapshot)
+		exec(`UPDATE fork_content_index SET signature=jsonb_set(signature::jsonb,'{path}',to_jsonb($2::text))::text WHERE "assetId"=$1`, peer, peerSnapshot)
+		exec(`INSERT INTO asset(id,"ownerId","libraryId","originalPath","originalFileName","contentChecksum",checksum,"backupSourceId") SELECT $1,"ownerId","libraryId","originalPath","originalFileName","contentChecksum",checksum,id FROM asset WHERE id=$2`, peerBackup, peer)
+		p, e := store.CorrectPending(ctx, owner, preset, request)
+		if e != nil || p.From != from || p.To != to || p.Proof == "" {
+			t.Fatalf("independent peer rejected: %+v %v", p, e)
+		}
+		exec(`INSERT INTO asset_file VALUES($1,'sidecar')`, peer)
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("peer with sidecar accepted: %v", e)
+		}
+		exec(`DELETE FROM asset_file WHERE "assetId"=$1`, peer)
+		exec(`INSERT INTO asset(id,"ownerId","libraryId","originalPath","originalFileName","contentChecksum",checksum) SELECT $1,"ownerId","libraryId","originalPath","originalFileName","contentChecksum",checksum FROM asset WHERE id=$2`, impostor, peer)
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("unrelated duplicate accepted: %v", e)
+		}
+		exec(`DELETE FROM asset WHERE id=$1`, impostor)
+		exec(`UPDATE asset SET "livePhotoVideoId"=$2 WHERE id=$1`, asset, peer)
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("live photo accepted: %v", e)
+		}
+		exec(`UPDATE asset SET "livePhotoVideoId"=NULL WHERE id=$1`, asset)
+		seedIndex(asset, from)
+		p, e = store.CorrectPending(ctx, owner, preset, request)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = os.WriteFile(peerPath, []byte("changed peer"), 0600); e != nil {
+			t.Fatal(e)
+		}
+		request.Confirm = p.Proof
+		if _, e = store.CorrectPending(ctx, owner, preset, request); !errors.Is(e, errPendingCorrection) {
+			t.Fatalf("changed peer accepted: %v", e)
+		}
+		if e = os.WriteFile(peerPath, peerBody, 0600); e != nil {
+			t.Fatal(e)
+		}
+		request.Confirm = ""
+		p, e = store.CorrectPending(ctx, owner, preset, request)
+		if e != nil {
+			t.Fatal(e)
+		}
+		request.Confirm = p.Proof
+		applied, e := store.CorrectPending(ctx, owner, preset, request)
+		if e != nil || !applied.Applied {
+			t.Fatalf("move failed: %+v %v", applied, e)
+		}
+		if b, e := os.ReadFile(peerPath); e != nil || !bytes.Equal(b, peerBody) {
+			t.Fatalf("peer changed: %v", e)
+		}
+		if b, e := os.ReadFile(to); e != nil || !bytes.Equal(b, body) {
+			t.Fatalf("target changed: %v", e)
+		}
+		exec(`DELETE FROM fork_iphone_source_snapshot WHERE "sourceId"=$1`, peer)
+		exec(`DELETE FROM asset WHERE id IN ($1,$2,$3)`, asset, peer, peerBackup)
+		if e = os.Remove(peerSnapshot); e != nil {
+			t.Fatal(e)
+		}
+		if e = os.Remove(to); e != nil {
+			t.Fatal(e)
+		}
+		if e = os.Remove(peerPath); e != nil {
+			t.Fatal(e)
+		}
+	})
 	for _, action := range []string{"directory", "prefix"} {
 		from, to := filepath.Join(inbox, prefix+screenshot), filepath.Join(target, prefix+screenshot)
 		if action == "prefix" {

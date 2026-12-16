@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -21,6 +22,12 @@ import (
 )
 
 type PendingDigests struct{ SHA1, SHA256 []byte }
+
+// PendingIndependentFile 是已由数据库确认独立的同名资产的不可变证据。
+type PendingIndependentFile struct {
+	Name         string
+	SHA1, SHA256 []byte
+}
 
 // ErrPendingPublished 表示目标或暂存文件可能已发布，调用方必须保留恢复记录。
 var ErrPendingPublished = errors.New("pending file publication requires recovery")
@@ -54,12 +61,20 @@ func pendingNoXattrsWith(list func([]byte) (int, error)) bool {
 
 // CheckPendingFile 只读核验单一原片、关联文件和目标位置。调用方另行检查库归属与写权限。
 func CheckPendingFile(ctx context.Context, from, to string, checksum PendingDigests) error {
-	return pendingFile(ctx, from, to, checksum, false)
+	return pendingFile(ctx, from, to, checksum, false, nil)
 }
 
 // MovePendingFile 在同一挂载上移入既有目录或为游戏截图补编号，不复制、不覆盖、不创建目录。
 func MovePendingFile(ctx context.Context, from, to string, checksum PendingDigests) error {
-	return pendingFile(ctx, from, to, checksum, true)
+	return pendingFile(ctx, from, to, checksum, true, nil)
+}
+
+func CheckPendingFileIndependent(ctx context.Context, from, to string, checksum PendingDigests, independent []PendingIndependentFile) error {
+	return pendingFile(ctx, from, to, checksum, false, independent)
+}
+
+func MovePendingFileIndependent(ctx context.Context, from, to string, checksum PendingDigests, independent []PendingIndependentFile) error {
+	return pendingFile(ctx, from, to, checksum, true, independent)
 }
 
 var (
@@ -144,8 +159,19 @@ func pendingParent(path string) (*os.File, pendingIdentity, error) {
 }
 
 // 包括不同大小写的同 stem 旁车、RAW/JPEG、Live Photo，以及附加在完整文件名后的旁车。
-func pendingCompanions(ctx context.Context, dir *os.File, name string, source bool) error {
+func pendingCompanions(ctx context.Context, dir *os.File, name string, source bool, independent []PendingIndependentFile) error {
 	stem := strings.TrimSuffix(name, filepath.Ext(name))
+	allowed := make(map[string]PendingIndependentFile, len(independent))
+	for _, candidate := range independent {
+		if !source || candidate.Name == name || filepath.Base(candidate.Name) != candidate.Name || len(candidate.SHA1) != sha1.Size || len(candidate.SHA256) != sha256.Size {
+			return unix.EINVAL
+		}
+		if _, exists := allowed[candidate.Name]; exists {
+			return unix.EINVAL
+		}
+		allowed[candidate.Name] = candidate
+	}
+	seen := make(map[string]bool, len(allowed))
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -157,10 +183,41 @@ func pendingCompanions(ctx context.Context, dir *os.File, name string, source bo
 			}
 			base := strings.TrimSuffix(other, filepath.Ext(other))
 			if strings.EqualFold(other, name) || strings.EqualFold(base, stem) || strings.EqualFold(base, name) {
-				return unix.EEXIST
+				candidate, ok := allowed[other]
+				if !ok || domain.MediaType(filepath.Ext(other)) == "" || strings.EqualFold(other, name) {
+					return unix.EEXIST
+				}
+				fd, e := unix.Openat(int(dir.Fd()), other, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NONBLOCK|unix.O_NOFOLLOW, 0)
+				if e != nil {
+					return e
+				}
+				file := os.NewFile(uintptr(fd), "pending-independent")
+				before, e := pendingStat(fd, "", false)
+				if e == nil {
+					one, two := sha1.New(), sha256.New()
+					var n int64
+					n, e = io.Copy(io.MultiWriter(one, two), workerLibraryReader{ctx, file})
+					if e == nil && (uint64(n) != before.size || !bytes.Equal(one.Sum(nil), candidate.SHA1) || !bytes.Equal(two.Sum(nil), candidate.SHA256)) {
+						e = unix.ESTALE
+					}
+					if after, statErr := pendingStat(fd, "", false); e == nil && (statErr != nil || after != before) {
+						e = unix.ESTALE
+					}
+					if after, statErr := pendingStat(int(dir.Fd()), other, false); e == nil && (statErr != nil || after != before) {
+						e = unix.ESTALE
+					}
+				}
+				file.Close()
+				if e != nil {
+					return e
+				}
+				seen[other] = true
 			}
 		}
 		if err == io.EOF {
+			if len(seen) != len(allowed) {
+				return unix.ESTALE
+			}
 			return nil
 		}
 		if err != nil {
@@ -169,7 +226,41 @@ func pendingCompanions(ctx context.Context, dir *os.File, name string, source bo
 	}
 }
 
-func pendingFile(ctx context.Context, from, to string, checksum PendingDigests, write bool) error {
+// PendingCompanionNames 只列出同 stem 候选，不判断候选是否安全或属于图库。
+func PendingCompanionNames(ctx context.Context, from string) ([]string, error) {
+	dir, _, err := pendingParent(from)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	name := filepath.Base(from)
+	stem := strings.TrimSuffix(name, filepath.Ext(name))
+	var result []string
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		names, err := dir.Readdirnames(256)
+		for _, other := range names {
+			if other == name {
+				continue
+			}
+			base := strings.TrimSuffix(other, filepath.Ext(other))
+			if strings.EqualFold(other, name) || strings.EqualFold(base, stem) || strings.EqualFold(base, name) {
+				result = append(result, other)
+			}
+		}
+		if err == io.EOF {
+			sort.Strings(result)
+			return result, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+}
+
+func pendingFile(ctx context.Context, from, to string, checksum PendingDigests, write bool, independent []PendingIndependentFile) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -199,10 +290,10 @@ func pendingFile(ctx context.Context, from, to string, checksum PendingDigests, 
 	if before.mount != left.mount {
 		return unix.EXDEV
 	}
-	if err = pendingCompanions(ctx, src, name, true); err != nil {
+	if err = pendingCompanions(ctx, src, name, true, independent); err != nil {
 		return err
 	}
-	if err = pendingCompanions(ctx, dst, target, false); err != nil {
+	if err = pendingCompanions(ctx, dst, target, false, nil); err != nil {
 		return err
 	}
 	fd, err := unix.Openat(sfd, name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NONBLOCK|unix.O_NOFOLLOW, 0)
@@ -239,8 +330,24 @@ func pendingFile(ctx context.Context, from, to string, checksum PendingDigests, 
 	if current, err := pendingStat(sfd, name, false); err != nil || current != before {
 		return unix.ESTALE
 	}
+	// 读取大文件期间，独立同名文件或目标旁车可能被并发替换。
+	for _, check := range []struct {
+		path   string
+		source bool
+		files  []PendingIndependentFile
+	}{{from, true, independent}, {to, false, nil}} {
+		dir, _, e := pendingParent(check.path)
+		if e != nil {
+			return e
+		}
+		e = pendingCompanions(ctx, dir, filepath.Base(check.path), check.source, check.files)
+		dir.Close()
+		if e != nil {
+			return e
+		}
+	}
 	if crossMount {
-		return copyPendingAcrossMounts(ctx, file, src, dst, from, to, before, checksum, write, nil)
+		return copyPendingAcrossMountsIndependent(ctx, file, src, dst, from, to, before, checksum, write, nil, independent)
 	}
 	if err := ctx.Err(); err != nil || !write {
 		return err
@@ -252,6 +359,10 @@ func pendingFile(ctx context.Context, from, to string, checksum PendingDigests, 
 // copyPendingAcrossMounts 先将完整副本同步到目标目录，再无覆盖发布并移除源文件。
 // 发布后任何异常都保留调用方的恢复记录；进程崩溃时暂存名由源和目标确定。
 func copyPendingAcrossMounts(ctx context.Context, source, src, dst *os.File, from, to string, before pendingIdentity, checksum PendingDigests, write bool, checkpoint func(string) error) error {
+	return copyPendingAcrossMountsIndependent(ctx, source, src, dst, from, to, before, checksum, write, checkpoint, nil)
+}
+
+func copyPendingAcrossMountsIndependent(ctx context.Context, source, src, dst *os.File, from, to string, before pendingIdentity, checksum PendingDigests, write bool, checkpoint func(string) error, independent []PendingIndependentFile) error {
 	sfd, dfd := int(src.Fd()), int(dst.Fd())
 	left, err := pendingStat(sfd, "", true)
 	if err != nil {
@@ -371,7 +482,11 @@ func copyPendingAcrossMounts(ctx context.Context, source, src, dst *os.File, fro
 		if e != nil {
 			return cleanup(e)
 		}
-		e = pendingCompanions(ctx, dir, filepath.Base(item.path), item.source)
+		var files []PendingIndependentFile
+		if item.source {
+			files = independent
+		}
+		e = pendingCompanions(ctx, dir, filepath.Base(item.path), item.source, files)
 		dir.Close()
 		if e != nil {
 			return cleanup(e)

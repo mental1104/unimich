@@ -44,6 +44,8 @@ type pendingFile struct {
 	DependentProof   string
 	DependentIndex   string
 	DependentSHA256  []byte
+	Independent      []storage.PendingIndependentFile
+	IndependentProof []string
 }
 
 func correctionTarget(raw []byte, from, action string) string {
@@ -139,6 +141,41 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 	}
 	if f.OriginalName == "" || path.Base(f.OriginalName) != f.OriginalName || strings.HasPrefix(f.OriginalName, ".") || !strings.EqualFold(path.Ext(f.OriginalName), path.Ext(f.From)) || (c.Action != "directory" && f.OriginalName != path.Base(f.From)) {
 		return f, errPendingCorrection
+	}
+	// 同 stem 文件只有在数据库明确登记为独立资产且原片索引可验证时才能留在原处。
+	// 未登记文件、旁车和 Live Photo 仍然拒绝，不能靠扩展名推断独立性。
+	names, err := storage.PendingCompanionNames(ctx, f.From)
+	if err != nil {
+		return f, errPendingCorrection
+	}
+	for _, name := range names {
+		if domain.MediaType(path.Ext(name)) == "" || strings.EqualFold(name, path.Base(f.From)) {
+			return f, errPendingCorrection
+		}
+		var peerID, peerVersion, signature string
+		var sha1, sha256 []byte
+		peerPath := path.Join(path.Dir(f.From), name)
+		err = tx.QueryRow(ctx, `SELECT a.id::text,a."updateId"::text,i.signature,i."fileSHA1",i."fileSHA256"
+ FROM asset a JOIN fork_content_index i ON i."assetId"=a.id AND i."fingerprintVersion"=1 AND i.status='ready'
+ LEFT JOIN fork_iphone_source_snapshot snap ON snap."sourceId"=a.id AND snap.checksum=a."contentChecksum"
+ WHERE a."originalPath"=$1 AND a."ownerId"=$2 AND a."libraryId"=$3 AND a.id<>$4
+ AND a.status='active' AND a."deletedAt" IS NULL AND a."isExternal" AND NOT a."isOffline" AND NOT a."isEdited" AND NOT coalesce(a.is_raw,false)
+ AND a.type IN ('IMAGE','VIDEO') AND a."backupSourceId" IS NULL AND a."backupOriginalPath" IS NULL AND a."backupChecksum" IS NULL AND a."backupMetadata" IS NULL
+ AND a."livePhotoVideoId" IS NULL AND NOT EXISTS(SELECT FROM asset x WHERE x."livePhotoVideoId"=a.id)
+ AND NOT EXISTS(SELECT FROM asset x WHERE x."originalPath"=a."originalPath" AND x.id<>a.id AND (x."backupSourceId" IS DISTINCT FROM a.id OR x."ownerId"<>a."ownerId" OR x."libraryId" IS DISTINCT FROM a."libraryId"))
+ AND NOT EXISTS(SELECT FROM asset x WHERE x.id=$4 AND x."backupSourceId"=a.id)
+ AND (SELECT count(*) FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id)<=1
+ AND (snap.path IS NOT NULL OR NOT EXISTS(SELECT FROM fork_iphone_source_snapshot WHERE "sourceId"=a.id))
+ AND NOT EXISTS(SELECT FROM asset_file af WHERE af."assetId"=a.id AND af.type='sidecar')
+ AND NOT EXISTS(SELECT FROM fork_asset_version v WHERE v."assetId"=a.id)
+ AND i.signature::jsonb->>'path'=coalesce(snap.path,a."originalPath") AND i.signature::jsonb->>'updateId'=a."updateId"::text
+ AND i."fileSHA1"=a."contentChecksum" AND octet_length(i."fileSHA1")=20 AND octet_length(i."fileSHA256")=32
+ FOR UPDATE OF a,i`, peerPath, user, f.Library, c.AssetID).Scan(&peerID, &peerVersion, &signature, &sha1, &sha256)
+		if err != nil {
+			return f, errPendingCorrection
+		}
+		f.Independent = append(f.Independent, storage.PendingIndependentFile{Name: name, SHA1: sha1, SHA256: sha256})
+		f.IndependentProof = append(f.IndependentProof, name, peerID, peerVersion, signature, hex.EncodeToString(sha1), hex.EncodeToString(sha256))
 	}
 	// 已改写日期的资源保留原回执校验；未改写的原片必须有 EXIF 已存在的终态任务。
 	// 锁住任务行可阻止正常任务领取，避免迁移时并发启动日期写入。
@@ -254,6 +291,7 @@ func readPendingFile(ctx context.Context, tx pgx.Tx, user, preset string, c doma
 		return f, errPendingCorrection
 	}
 	proofParts := []string{user, c.AssetID, preset, c.Action, f.Library, f.From, f.To, f.OriginalName, version, string(previous), string(raw), string(f.Checksum), string(f.SHA256), f.Stage, f.SnapshotPath, f.SnapshotRecord, f.DependentID, f.DependentProof}
+	proofParts = append(proofParts, f.IndependentProof...)
 	if f.LockedReceipt != nil {
 		proofParts = append(proofParts, string(f.LockedReceipt))
 	}
@@ -319,7 +357,7 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 		return err
 	})
 	digests := storage.PendingDigests{SHA1: f.Checksum, SHA256: f.SHA256}
-	if err != nil || !pendingSnapshotMatches(ctx, f) || storage.CheckPendingFile(ctx, f.From, f.To, digests) != nil {
+	if err != nil || !pendingSnapshotMatches(ctx, f) || storage.CheckPendingFileIndependent(ctx, f.From, f.To, digests, f.Independent) != nil {
 		return empty, errPendingCorrection
 	}
 	if c.Confirm == "" {
@@ -369,7 +407,7 @@ func (s *MediaStore) CorrectPending(ctx context.Context, user, preset string, c 
 		if _, err = tx.Exec(ctx, "SET CONSTRAINTS fork_content_inventory_generation IMMEDIATE"); err != nil {
 			return err
 		}
-		if err = storage.MovePendingFile(ctx, f.From, f.To, digests); err != nil {
+		if err = storage.MovePendingFileIndependent(ctx, f.From, f.To, digests, fresh.Independent); err != nil {
 			if errors.Is(err, storage.ErrPendingPublished) {
 				moved = true
 			}

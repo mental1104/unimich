@@ -8,6 +8,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,6 +70,68 @@ func TestPendingFileMove(t *testing.T) {
 				t.Fatal(err)
 			}
 			check(to, from)
+		})
+	}
+}
+
+func TestPendingIndependentFiles(t *testing.T) {
+	for _, scenario := range []string{"independent", "wrong-hash", "missing-proof", "extra-sidecar", "symlink", "hardlink"} {
+		t.Run(scenario, func(t *testing.T) {
+			from, to, sum := pendingTestPaths(t)
+			peer := strings.TrimSuffix(from, filepath.Ext(from)) + ".mp4"
+			content := []byte("independently indexed video")
+			if err := os.WriteFile(peer, content, 0600); err != nil {
+				t.Fatal(err)
+			}
+			peerSum := pendingTestDigests(content)
+			proof := []PendingIndependentFile{{Name: filepath.Base(peer), SHA1: peerSum.SHA1, SHA256: peerSum.SHA256}}
+			switch scenario {
+			case "wrong-hash":
+				proof[0].SHA256[0] ^= 1
+			case "missing-proof":
+				proof = nil
+			case "extra-sidecar":
+				if err := os.WriteFile(from+".xmp", []byte("sidecar"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "symlink":
+				if err := os.Remove(peer); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(from, peer); err != nil {
+					t.Fatal(err)
+				}
+			case "hardlink":
+				if err := os.Link(peer, peer+".other"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			names, err := PendingCompanionNames(t.Context(), from)
+			if err != nil || len(names) == 0 {
+				t.Fatal("missing candidate", err)
+			}
+			err = CheckPendingFileIndependent(t.Context(), from, to, sum, proof)
+			if scenario != "independent" {
+				if err == nil {
+					t.Fatal("unsafe candidate accepted")
+				}
+				if _, err := os.Stat(from); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = MovePendingFileIndependent(t.Context(), from, to, sum, proof); err != nil {
+				t.Fatal(err)
+			}
+			if b, err := os.ReadFile(peer); err != nil || !bytes.Equal(b, content) {
+				t.Fatal("independent file changed", err)
+			}
+			if _, err := os.Stat(to); err != nil {
+				t.Fatal(err)
+			}
 		})
 	}
 }
@@ -231,6 +294,76 @@ func TestPendingFileCrossMount(t *testing.T) {
 	after, err := os.Stat(to)
 	if err != nil || after.Mode() != info.Mode() || !after.ModTime().Equal(info.ModTime()) {
 		t.Fatal("metadata differs", err)
+	}
+}
+
+func TestPendingIndependentCrossMount(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("peer-changed-%t", changed), func(t *testing.T) {
+			from, _, sum := pendingTestPaths(t)
+			root, err := os.MkdirTemp("/dev/shm", "pending-independent")
+			if err != nil {
+				t.Skip("no temporary secondary mount")
+			}
+			defer os.RemoveAll(root)
+			to := filepath.Join(root, pendingTestShot)
+			peer := strings.TrimSuffix(from, filepath.Ext(from)) + ".mp4"
+			body := []byte("independent video")
+			if err = os.WriteFile(peer, body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			ps := pendingTestDigests(body)
+			proof := []PendingIndependentFile{{Name: filepath.Base(peer), SHA1: ps.SHA1, SHA256: ps.SHA256}}
+			if err = CheckPendingFileIndependent(t.Context(), from, to, sum, proof); err != nil {
+				t.Fatal(err)
+			}
+			if !changed {
+				if err = MovePendingFileIndependent(t.Context(), from, to, sum, proof); err != nil {
+					t.Fatal(err)
+				}
+				if b, e := os.ReadFile(peer); e != nil || !bytes.Equal(b, body) {
+					t.Fatal("peer changed", e)
+				}
+				if _, e := os.Stat(to); e != nil {
+					t.Fatal(e)
+				}
+				return
+			}
+			src, _, err := pendingParent(from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer src.Close()
+			dst, _, err := pendingParent(to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer dst.Close()
+			before, err := pendingStat(int(src.Fd()), filepath.Base(from), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.Open(from)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			err = copyPendingAcrossMountsIndependent(t.Context(), file, src, dst, from, to, before, sum, true, func(stage string) error {
+				if stage == "copied" {
+					return os.WriteFile(peer, []byte("replacement"), 0600)
+				}
+				return nil
+			}, proof)
+			if err == nil {
+				t.Fatal("changed peer accepted")
+			}
+			if _, err = os.Stat(from); err != nil {
+				t.Fatal("source lost", err)
+			}
+			if _, err = os.Stat(to); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("destination published", err)
+			}
+		})
 	}
 }
 
